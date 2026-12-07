@@ -25,7 +25,11 @@ pub const FALLBACK_LANGUAGE: &str = "en";
 
 /// Text keys used directly by this crate's formatters.
 pub fn code_keys() -> Vec<String> {
-    let mut keys = vec!["money-amount".to_string(), "money-currency-name".to_string(), "time-game".to_string()];
+    let mut keys = vec![
+        "money-amount".to_string(),
+        "money-currency-name".to_string(),
+        "time-game".to_string(),
+    ];
     keys.extend((0..7).map(|d| format!("time-weekday-{d}")));
     keys
 }
@@ -33,11 +37,18 @@ pub fn code_keys() -> Vec<String> {
 #[derive(Debug, thiserror::Error)]
 pub enum L10nError {
     #[error("cannot read {path}: {source}")]
-    Io { path: PathBuf, source: std::io::Error },
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
     #[error("syntax error in {path}: {message}")]
     Syntax { path: PathBuf, message: String },
     #[error("duplicate key {key} in language {lang} ({path})")]
-    DuplicateKey { lang: String, key: String, path: PathBuf },
+    DuplicateKey {
+        lang: String,
+        key: String,
+        path: PathBuf,
+    },
     #[error("unknown language {0}")]
     UnknownLanguage(String),
 }
@@ -69,8 +80,14 @@ impl Localizer {
             languages.insert(lang.to_string(), build_language(lang, &sources, false)?);
         }
         let en = read_language(dir, FALLBACK_LANGUAGE)?;
-        languages.insert(PSEUDO_LANGUAGE.to_string(), build_language(PSEUDO_LANGUAGE, &en, true)?);
-        Ok(Self { languages, active: FALLBACK_LANGUAGE.to_string() })
+        languages.insert(
+            PSEUDO_LANGUAGE.to_string(),
+            build_language(PSEUDO_LANGUAGE, &en, true)?,
+        );
+        Ok(Self {
+            languages,
+            active: FALLBACK_LANGUAGE.to_string(),
+        })
     }
 
     pub fn languages(&self) -> impl Iterator<Item = &str> {
@@ -109,7 +126,9 @@ impl Localizer {
             }
         }
         let mut errors = Vec::new();
-        let text = lang.bundle.format_pattern(pattern, Some(&fargs), &mut errors);
+        let text = lang
+            .bundle
+            .format_pattern(pattern, Some(&fargs), &mut errors);
         if !errors.is_empty() {
             tracing::warn!(code = "E-L10N-0003", key, ?errors, "text formatting errors");
         }
@@ -118,7 +137,10 @@ impl Localizer {
 
     /// Format an integer with the grouping of the active language.
     pub fn format_int(&self, value: i64) -> String {
-        self.languages[&self.active].decimal.format(&Decimal::from(value)).to_string()
+        self.languages[&self.active]
+            .decimal
+            .format(&Decimal::from(value))
+            .to_string()
     }
 
     /// Format money given in cents, e.g. `1.234,56 C` in German.
@@ -136,7 +158,11 @@ impl Localizer {
         let clock = format!("{hour:02}:{minute:02}");
         self.text(
             "time-game",
-            &[("weekday", Arg::Text(&weekday_text)), ("day", Arg::Int(i64::from(day))), ("clock", Arg::Text(&clock))],
+            &[
+                ("weekday", Arg::Text(&weekday_text)),
+                ("day", Arg::Int(i64::from(day))),
+                ("clock", Arg::Text(&clock)),
+            ],
         )
     }
 }
@@ -144,7 +170,10 @@ impl Localizer {
 /// All `.ftl` files of one language, sorted by path.
 pub(crate) fn read_language(dir: &Path, lang: &str) -> Result<Vec<(PathBuf, String)>, L10nError> {
     let lang_dir = dir.join(lang);
-    let entries = std::fs::read_dir(&lang_dir).map_err(|source| L10nError::Io { path: lang_dir.clone(), source })?;
+    let entries = std::fs::read_dir(&lang_dir).map_err(|source| L10nError::Io {
+        path: lang_dir.clone(),
+        source,
+    })?;
     let mut paths: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.extension().is_some_and(|e| e == "ftl"))
@@ -153,12 +182,18 @@ pub(crate) fn read_language(dir: &Path, lang: &str) -> Result<Vec<(PathBuf, Stri
     paths
         .into_iter()
         .map(|p| {
-            std::fs::read_to_string(&p).map(|s| (p.clone(), s)).map_err(|source| L10nError::Io { path: p, source })
+            std::fs::read_to_string(&p)
+                .map(|s| (p.clone(), s))
+                .map_err(|source| L10nError::Io { path: p, source })
         })
         .collect()
 }
 
-fn build_language(lang: &str, sources: &[(PathBuf, String)], pseudo: bool) -> Result<Language, L10nError> {
+fn build_language(
+    lang: &str,
+    sources: &[(PathBuf, String)],
+    pseudo: bool,
+) -> Result<Language, L10nError> {
     let langid: LanguageIdentifier = if pseudo { FALLBACK_LANGUAGE } else { lang }
         .parse()
         .map_err(|_| L10nError::UnknownLanguage(lang.to_string()))?;
@@ -167,7 +202,11 @@ fn build_language(lang: &str, sources: &[(PathBuf, String)], pseudo: bool) -> Re
     // UI only shows left-to-right languages for now.
     bundle.set_use_isolating(false);
     for (path, source) in sources {
-        let source = if pseudo { pseudolocalize_ftl(source) } else { source.clone() };
+        let source = if pseudo {
+            pseudolocalize_ftl(source)
+        } else {
+            source.clone()
+        };
         let resource = FluentResource::try_new(source).map_err(|(_, errs)| L10nError::Syntax {
             path: path.clone(),
             message: format!("{errs:?}"),
@@ -180,7 +219,11 @@ fn build_language(lang: &str, sources: &[(PathBuf, String)], pseudo: bool) -> Re
                     _ => None,
                 })
                 .unwrap_or_default();
-            L10nError::DuplicateKey { lang: lang.to_string(), key, path: path.clone() }
+            L10nError::DuplicateKey {
+                lang: lang.to_string(),
+                key,
+                path: path.clone(),
+            }
         })?;
     }
     let locale: icu_locale_core::Locale = if pseudo { FALLBACK_LANGUAGE } else { lang }
@@ -201,12 +244,16 @@ fn pseudolocalize_ftl(source: &str) -> String {
             if trimmed.starts_with('#') || trimmed.is_empty() {
                 return line.to_string();
             }
-            if let Some((key, value)) = line.split_once(" = ") {
-                if !key.starts_with(' ') {
-                    return format!("{key} = {}", pseudolocalize(value));
-                }
+            if let Some((key, value)) = line.split_once(" = ")
+                && !key.starts_with(' ')
+            {
+                return format!("{key} = {}", pseudolocalize(value));
             }
-            if line.starts_with(' ') && !trimmed.starts_with('[') && !trimmed.starts_with('*') && !trimmed.starts_with('}') {
+            if line.starts_with(' ')
+                && !trimmed.starts_with('[')
+                && !trimmed.starts_with('*')
+                && !trimmed.starts_with('}')
+            {
                 return pseudolocalize(line);
             }
             line.to_string()
@@ -245,10 +292,19 @@ mod tests {
     fn pseudo_language_is_longer() {
         let mut l = locales();
         l.set_language("en").unwrap();
-        let en = l.text("reject-vehicle-buy-insufficient-funds", &[("needed", Arg::Text("10")), ("available", Arg::Text("5"))]);
+        let en = l.text(
+            "reject-vehicle-buy-insufficient-funds",
+            &[("needed", Arg::Text("10")), ("available", Arg::Text("5"))],
+        );
         l.set_language(PSEUDO_LANGUAGE).unwrap();
-        let qps = l.text("reject-vehicle-buy-insufficient-funds", &[("needed", Arg::Text("10")), ("available", Arg::Text("5"))]);
-        assert!(qps.chars().count() >= en.chars().count() * 13 / 10, "{en} / {qps}");
+        let qps = l.text(
+            "reject-vehicle-buy-insufficient-funds",
+            &[("needed", Arg::Text("10")), ("available", Arg::Text("5"))],
+        );
+        assert!(
+            qps.chars().count() >= en.chars().count() * 13 / 10,
+            "{en} / {qps}"
+        );
         assert!(qps.contains("10") && qps.contains('5'));
     }
 

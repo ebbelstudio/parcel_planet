@@ -1,0 +1,799 @@
+//! The game: state, fixed time step, command execution.
+
+use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
+use crate::clock::Clock;
+use crate::queue::Queue;
+use crate::rng::{Rng, roll_below};
+use crate::world::{self, Building, City};
+use content::ContentSet;
+use protocol::ids::*;
+use protocol::{
+    Account, COMMAND_VERSION, Cause, Cents, CitizenActivity, Command, CommandEnvelope,
+    CommandOutcome, Event, EventEnvelope, EventId, GameSettings, MoneyReason, Reject, RejectCode,
+    ServiceRef, Tick, TravelMode,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+/// Format version of save games. Bump with a converter when `State` changes.
+pub const SAVE_FORMAT_VERSION: u16 = 1;
+
+// Keys for stateless citizen rolls.
+const ROLL_WORK_START: u64 = 1;
+const ROLL_ERRAND: u64 = 2;
+const ROLL_ERRAND_TIME: u64 = 3;
+const ROLL_SHOP_AFTER_WORK: u64 = 4;
+
+#[derive(Debug, thiserror::Error)]
+pub enum GameError {
+    #[error("unknown setup {0}")]
+    UnknownSetup(String),
+    #[error("invalid settings: {0}")]
+    InvalidSettings(String),
+    #[error(
+        "save game was made with content checksum {expected:016x}, loaded content has {found:016x}"
+    )]
+    ContentMismatch { expected: u64, found: u64 },
+    #[error("save game format {0} is not supported")]
+    UnsupportedFormat(u16),
+    #[error("cannot decode save game: {0}")]
+    Decode(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Firm {
+    pub id: FirmId,
+    pub name: String,
+    pub home_city: CityId,
+    pub prices: BTreeMap<ServiceRef, PriceTierId>,
+    pub vehicles: Vec<VehicleId>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VehicleRecord {
+    pub id: VehicleId,
+    pub owner: FirmId,
+    pub model: VehicleModelId,
+    pub purchased: Tick,
+}
+
+/// All money outside citizens' pockets. Citizens keep their money in the
+/// column `Citizens::wealth_cents`. `Mint` is negative by the amount created.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ledger {
+    pub balances: BTreeMap<Account, Cents>,
+}
+
+impl Ledger {
+    pub fn balance(&self, account: &Account) -> Cents {
+        self.balances.get(account).copied().unwrap_or(Cents::ZERO)
+    }
+
+    fn add(&mut self, account: Account, amount: Cents) {
+        *self.balances.entry(account).or_insert(Cents::ZERO) += amount;
+    }
+
+    fn transfer(&mut self, from: &Account, to: &Account, amount: Cents) {
+        self.add(from.clone(), -amount);
+        self.add(to.clone(), amount);
+    }
+}
+
+/// Complete simulation state. Saved, hashed and compared in replays.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct State {
+    pub content_checksum: u64,
+    pub settings: GameSettings,
+    pub world_wealth: u32,
+    pub tick: Tick,
+    pub next_event_id: u64,
+    pub cities: Vec<City>,
+    pub buildings: Vec<Building>,
+    pub citizens: Citizens,
+    pub firms: Vec<Firm>,
+    pub vehicles: Vec<VehicleRecord>,
+    pub ledger: Ledger,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SaveFile {
+    format_version: u16,
+    state: State,
+}
+
+/// Values derived from content once per game, not saved.
+pub(crate) struct Rules {
+    pub clock: Clock,
+    pub modes: [u8; 3],
+    pub speed_kmh: [u64; 3],
+    pub work_start_earliest: u64,
+    pub work_start_spread: u64,
+    pub shift_ticks: u64,
+    pub shopping_permille: [u64; 3],
+    pub shop_stay_ticks: u64,
+    pub errand_earliest: u64,
+    pub errand_spread: u64,
+}
+
+impl Rules {
+    fn new(content: &ContentSet) -> Self {
+        let clock = Clock::new(&content.balance.time);
+        let b = &content.balance.citizens;
+        Self {
+            modes: b.travel_mode,
+            speed_kmh: [
+                u64::from(b.walk_speed_kmh),
+                u64::from(b.bus_speed_kmh),
+                u64::from(b.car_speed_kmh),
+            ],
+            work_start_earliest: u64::from(b.work_start_earliest_minute),
+            work_start_spread: u64::from(b.work_start_spread_minutes),
+            shift_ticks: clock.minutes_to_ticks(u64::from(b.shift_minutes)),
+            shopping_permille: b.shopping_permille.map(u64::from),
+            shop_stay_ticks: clock.minutes_to_ticks(u64::from(b.shopping_stay_minutes)),
+            errand_earliest: u64::from(b.errand_earliest_minute),
+            errand_spread: u64::from(b.errand_spread_minutes),
+            clock,
+        }
+    }
+
+    /// Travel time in ticks for a distance, at least 1.
+    pub fn travel_ticks(&self, dist_m: u64, mode: TravelMode) -> u64 {
+        let divisor = self.speed_kmh[mode.index()] * 1000 * self.clock.seconds_per_tick;
+        (dist_m * 3600).div_ceil(divisor).max(1)
+    }
+}
+
+/// Which citizens emit their internal events. Runtime option, not game state.
+#[derive(Default)]
+struct Watch {
+    all: bool,
+    citizens: BTreeSet<u32>,
+}
+
+/// A running game.
+pub struct Game {
+    pub(crate) content: Arc<ContentSet>,
+    pub(crate) rules: Rules,
+    pub(crate) state: State,
+    queue: Queue,
+    watch: Watch,
+    due: Vec<u32>,
+    /// Citizen events handled since start (performance counter).
+    pub(crate) handled_citizen_events: u64,
+}
+
+/// Collects events with running ids for one tick.
+struct Emitter<'a> {
+    next_id: &'a mut u64,
+    tick: Tick,
+    out: &'a mut Vec<EventEnvelope>,
+}
+
+impl Emitter<'_> {
+    fn emit(&mut self, cause: Cause, event: Event) -> EventId {
+        let id = EventId(*self.next_id);
+        *self.next_id += 1;
+        self.out.push(EventEnvelope {
+            id,
+            tick: self.tick,
+            cause,
+            event,
+        });
+        id
+    }
+}
+
+impl Game {
+    /// Create a new game. Returns the game and the events of world generation.
+    pub fn new(
+        settings: GameSettings,
+        content: Arc<ContentSet>,
+    ) -> Result<(Game, Vec<EventEnvelope>), GameError> {
+        let setup = content
+            .setups
+            .get(&settings.setup)
+            .ok_or_else(|| GameError::UnknownSetup(settings.setup.to_string()))?
+            .clone();
+        if settings.firms == 0 {
+            return Err(GameError::InvalidSettings(
+                "at least one firm is needed".into(),
+            ));
+        }
+        let population = settings.citizens.unwrap_or(setup.citizens);
+        let cities = settings.cities.unwrap_or(setup.cities);
+        if population == 0 || cities == 0 {
+            return Err(GameError::InvalidSettings(
+                "citizens and cities must be at least 1".into(),
+            ));
+        }
+        let rules = Rules::new(&content);
+        let generated = world::generate(settings.seed, &content, &setup, cities, population);
+        let content_checksum = content.checksum();
+
+        let mut state = State {
+            content_checksum,
+            settings: settings.clone(),
+            world_wealth: setup.world_wealth,
+            tick: Tick::ZERO,
+            next_event_id: 0,
+            cities: generated.cities,
+            buildings: generated.buildings,
+            citizens: generated.citizens,
+            firms: Vec::new(),
+            vehicles: Vec::new(),
+            ledger: Ledger::default(),
+        };
+
+        // Citizens' starting money comes from the mint.
+        let citizen_money: i64 = state.citizens.wealth_cents.iter().sum();
+        state.ledger.add(Account::Mint, Cents(-citizen_money));
+
+        let mut events = Vec::new();
+        let mut em = Emitter {
+            next_id: &mut state.next_event_id,
+            tick: Tick::ZERO,
+            out: &mut events,
+        };
+        em.emit(
+            Cause::WorldGen,
+            Event::GameStarted {
+                seed: settings.seed,
+                cities: state.cities.len() as u16,
+                citizens: state.citizens.len() as u32,
+                firms: settings.firms,
+            },
+        );
+
+        let wg = &content.worldgen[&setup.worldgen];
+        let mut name_rng = Rng::stream(settings.seed, 2);
+        let default_tier = content.balance.prices.default_tier.clone();
+        let services: Vec<ServiceRef> = content
+            .parcel_tiers
+            .keys()
+            .cloned()
+            .map(ServiceRef::Parcel)
+            .chain(content.add_ons.keys().cloned().map(ServiceRef::AddOn))
+            .collect();
+        for f in 0..settings.firms {
+            let id = FirmId(f);
+            let home_city = CityId((f % u32::from(cities)) as u16);
+            let name = world::generate_name(&mut name_rng, wg);
+            state.firms.push(Firm {
+                id,
+                name: name.clone(),
+                home_city,
+                prices: services
+                    .iter()
+                    .map(|s| (s.clone(), default_tier.clone()))
+                    .collect(),
+                vehicles: Vec::new(),
+            });
+            let founded = em.emit(
+                Cause::WorldGen,
+                Event::FirmFounded {
+                    firm: id,
+                    home_city,
+                    name,
+                },
+            );
+            let capital = Cents(setup.start_capital_cents);
+            state
+                .ledger
+                .transfer(&Account::Mint, &Account::Firm(id), capital);
+            em.emit(
+                Cause::Event { id: founded },
+                Event::MoneyTransferred {
+                    from: Account::Mint,
+                    to: Account::Firm(id),
+                    amount: capital,
+                    reason: MoneyReason::StartCapital,
+                },
+            );
+        }
+
+        let mut game = Game::assemble(content, rules, state);
+        for c in 0..game.state.citizens.len() as u32 {
+            game.schedule_day(c, 0, Tick::ZERO);
+        }
+        Ok((game, events))
+    }
+
+    fn assemble(content: Arc<ContentSet>, rules: Rules, state: State) -> Game {
+        // Horizon of two days: every citizen event lies within that.
+        let queue = Queue::new(rules.clock.ticks_per_day * 2);
+        Game {
+            content,
+            rules,
+            state,
+            queue,
+            watch: Watch::default(),
+            due: Vec::new(),
+            handled_citizen_events: 0,
+        }
+    }
+
+    /// Load a save game made with the same content data.
+    pub fn load(bytes: &[u8], content: Arc<ContentSet>) -> Result<Game, GameError> {
+        let save: SaveFile =
+            postcard::from_bytes(bytes).map_err(|e| GameError::Decode(e.to_string()))?;
+        if save.format_version != SAVE_FORMAT_VERSION {
+            return Err(GameError::UnsupportedFormat(save.format_version));
+        }
+        let found = content.checksum();
+        if save.state.content_checksum != found {
+            return Err(GameError::ContentMismatch {
+                expected: save.state.content_checksum,
+                found,
+            });
+        }
+        let rules = Rules::new(&content);
+        let mut game = Game::assemble(content, rules, save.state);
+        let now = game.state.tick.0;
+        for c in 0..game.state.citizens.len() {
+            let at = game.state.citizens.next_tick[c];
+            if at > now {
+                game.queue.push(now, at, c as u32);
+            }
+        }
+        Ok(game)
+    }
+
+    /// Save game: full state in the compact binary format.
+    pub fn save(&self) -> Vec<u8> {
+        #[derive(Serialize)]
+        struct SaveRef<'a> {
+            format_version: u16,
+            state: &'a State,
+        }
+        postcard::to_stdvec(&SaveRef {
+            format_version: SAVE_FORMAT_VERSION,
+            state: &self.state,
+        })
+        .expect("state always serializes")
+    }
+
+    /// Stable checksum over the complete state.
+    pub fn checksum(&self) -> u64 {
+        protocol::hash::stable_hash(&self.save())
+    }
+
+    pub fn tick(&self) -> Tick {
+        self.state.tick
+    }
+
+    pub fn settings(&self) -> &GameSettings {
+        &self.state.settings
+    }
+
+    pub fn content(&self) -> &Arc<ContentSet> {
+        &self.content
+    }
+
+    pub fn clock(&self) -> &Clock {
+        &self.rules.clock
+    }
+
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// Emit `citizen.*` events for these citizens (or all with `watch_all`).
+    pub fn watch_citizens(&mut self, citizens: impl IntoIterator<Item = CitizenId>) {
+        self.watch
+            .citizens
+            .extend(citizens.into_iter().map(|c| c.0));
+    }
+
+    pub fn watch_all_citizens(&mut self, all: bool) {
+        self.watch.all = all;
+    }
+
+    fn watched(&self, c: u32) -> bool {
+        self.watch.all || self.watch.citizens.contains(&c)
+    }
+
+    // ----- commands -----
+
+    /// Execute a command at the start of the next tick. The caller (server)
+    /// is responsible for the order (tick, firm, arrival number).
+    pub fn apply(&mut self, env: &CommandEnvelope) -> CommandOutcome {
+        match self.try_apply(env) {
+            Ok(events) => CommandOutcome::Accepted { events },
+            Err(reject) => {
+                tracing::info!(
+                    system = "sim",
+                    tick = self.state.tick.0,
+                    firm = env.firm.0,
+                    command = env.command.name(),
+                    reject = reject.code.code(),
+                    "command rejected"
+                );
+                CommandOutcome::Rejected { reject }
+            }
+        }
+    }
+
+    fn try_apply(&mut self, env: &CommandEnvelope) -> Result<Vec<EventEnvelope>, Reject> {
+        if env.version != COMMAND_VERSION {
+            return Err(
+                Reject::new(RejectCode::UnsupportedVersion).arg("version", i64::from(env.version))
+            );
+        }
+        let firm = env.firm;
+        if firm.index() >= self.state.firms.len() {
+            return Err(Reject::new(RejectCode::UnknownFirm).arg("firm", i64::from(firm.0)));
+        }
+        let cause = Cause::Command { firm, seq: env.seq };
+        let mut events = Vec::new();
+        let tick = self.state.tick;
+        match &env.command {
+            Command::VehicleBuy { model } => {
+                let Some(vehicle) = self.content.vehicles.get(model) else {
+                    return Err(Reject::new(RejectCode::VehicleBuyUnknownModel)
+                        .arg("model", model.as_str()));
+                };
+                if vehicle.available.min_world_wealth > self.state.world_wealth {
+                    return Err(Reject::new(RejectCode::VehicleBuyNotAvailable)
+                        .arg("model", model.as_str()));
+                }
+                let price = Cents(vehicle.price_cents);
+                let cash = self.state.ledger.balance(&Account::Firm(firm));
+                if cash < price {
+                    return Err(Reject::new(RejectCode::VehicleBuyInsufficientFunds)
+                        .arg("needed", price.0)
+                        .arg("available", cash.0));
+                }
+                let id = VehicleId(self.state.vehicles.len() as u32);
+                let seller = Account::Manufacturer(vehicle.manufacturer.clone());
+                self.state
+                    .ledger
+                    .transfer(&Account::Firm(firm), &seller, price);
+                self.state.vehicles.push(VehicleRecord {
+                    id,
+                    owner: firm,
+                    model: model.clone(),
+                    purchased: tick,
+                });
+                self.state.firms[firm.index()].vehicles.push(id);
+                let mut em = Emitter {
+                    next_id: &mut self.state.next_event_id,
+                    tick,
+                    out: &mut events,
+                };
+                em.emit(
+                    cause.clone(),
+                    Event::MoneyTransferred {
+                        from: Account::Firm(firm),
+                        to: seller,
+                        amount: price,
+                        reason: MoneyReason::VehiclePurchase,
+                    },
+                );
+                em.emit(
+                    cause,
+                    Event::VehiclePurchased {
+                        firm,
+                        vehicle: id,
+                        model: model.clone(),
+                        price,
+                    },
+                );
+            }
+            Command::PriceSetTier { service, tier } => {
+                let known = match service {
+                    ServiceRef::Parcel(p) => self.content.parcel_tiers.contains_key(p),
+                    ServiceRef::AddOn(a) => self.content.add_ons.contains_key(a),
+                };
+                if !known {
+                    return Err(Reject::new(RejectCode::PriceSetTierUnknownService));
+                }
+                if !self.content.price_tiers.contains_key(tier) {
+                    return Err(
+                        Reject::new(RejectCode::PriceSetTierUnknownTier).arg("tier", tier.as_str())
+                    );
+                }
+                self.state.firms[firm.index()]
+                    .prices
+                    .insert(service.clone(), tier.clone());
+                let mut em = Emitter {
+                    next_id: &mut self.state.next_event_id,
+                    tick,
+                    out: &mut events,
+                };
+                em.emit(
+                    cause,
+                    Event::PriceTierChanged {
+                        firm,
+                        service: service.clone(),
+                        tier: tier.clone(),
+                    },
+                );
+            }
+        }
+        Ok(events)
+    }
+
+    // ----- time step -----
+
+    /// Advance by one fixed tick and return the events of that tick.
+    pub fn step(&mut self) -> Vec<EventEnvelope> {
+        let tick = self.state.tick.next();
+        self.state.tick = tick;
+        let mut events = Vec::new();
+
+        if self.rules.clock.is_day_start(tick) {
+            self.start_day(tick, &mut events);
+        }
+
+        let mut due = std::mem::take(&mut self.due);
+        self.queue.pop_due(tick.0, &mut due);
+        for &c in &due {
+            self.handle_citizen(c, tick, &mut events);
+        }
+        self.handled_citizen_events += due.len() as u64;
+        self.due = due;
+        events
+    }
+
+    fn start_day(&mut self, tick: Tick, events: &mut Vec<EventEnvelope>) {
+        let day = self.rules.clock.day(tick);
+        for city in &mut self.state.cities {
+            city.trips_yesterday = city.trips_today;
+            city.trips_today = [0; 3];
+            city.shop_visits_yesterday = city.shop_visits_today;
+            city.shop_visits_today = 0;
+        }
+        let mut em = Emitter {
+            next_id: &mut self.state.next_event_id,
+            tick,
+            out: events,
+        };
+        let day_event = em.emit(
+            Cause::Rule {
+                rule: "time.day_start".into(),
+            },
+            Event::DayStarted {
+                day: day as u32,
+                weekday: self.rules.clock.weekday(day),
+            },
+        );
+
+        // Daily vehicle maintenance. Firms may go below zero; credit and
+        // bankruptcy follow with the finance system.
+        for firm in &self.state.firms {
+            let cost: i64 = firm
+                .vehicles
+                .iter()
+                .map(|v| {
+                    self.content.vehicles[&self.state.vehicles[v.index()].model]
+                        .maintenance_cents_per_day
+                })
+                .sum();
+            if cost > 0 {
+                let amount = Cents(cost);
+                self.state
+                    .ledger
+                    .transfer(&Account::Firm(firm.id), &Account::Upkeep, amount);
+                em.emit(
+                    Cause::Event { id: day_event },
+                    Event::MoneyTransferred {
+                        from: Account::Firm(firm.id),
+                        to: Account::Upkeep,
+                        amount,
+                        reason: MoneyReason::VehicleMaintenance,
+                    },
+                );
+            }
+        }
+    }
+
+    // ----- citizens -----
+
+    fn schedule(&mut self, c: u32, now: Tick, at: Tick, kind: NextKind) {
+        let at = at.max(now.next());
+        self.state.citizens.next_tick[c as usize] = at.0;
+        self.state.citizens.next_kind[c as usize] = kind as u8;
+        self.queue.push(now.0, at.0, c);
+    }
+
+    fn seed(&self) -> u64 {
+        self.state.settings.seed
+    }
+
+    /// Plan `day` for a citizen who is at home.
+    fn schedule_day(&mut self, c: u32, day: u64, now: Tick) {
+        let clock = &self.rules.clock;
+        let cit = &self.state.citizens;
+        let class = cit.class[c as usize] as usize;
+        let home = cit.home[c as usize];
+        if let Some(work) = cit.work_of(c).filter(|_| clock.is_workday(day)) {
+            let start_minute = self.rules.work_start_earliest
+                + roll_below(
+                    self.seed(),
+                    u64::from(c),
+                    0,
+                    ROLL_WORK_START,
+                    self.rules.work_start_spread + 1,
+                );
+            let mode = cit.travel_mode(c, &self.rules.modes);
+            let dist = self.building_distance(home, work);
+            let travel = self.rules.travel_ticks(dist, mode);
+            let arrive = clock.at(day, start_minute);
+            let leave = Tick(arrive.0.saturating_sub(travel));
+            self.schedule(c, now, leave, NextKind::LeaveHome);
+        } else if self.errand_today(c, day, class) {
+            let minute = self.rules.errand_earliest
+                + roll_below(
+                    self.seed(),
+                    u64::from(c),
+                    day,
+                    ROLL_ERRAND_TIME,
+                    self.rules.errand_spread + 1,
+                );
+            let at = clock.at(day, minute);
+            self.schedule(c, now, at, NextKind::LeaveHome);
+        } else {
+            let at = clock.at(day + 1, 0);
+            self.schedule(c, now, at, NextKind::PlanDay);
+        }
+    }
+
+    fn errand_today(&self, c: u32, day: u64, class: usize) -> bool {
+        roll_below(self.seed(), u64::from(c), day, ROLL_ERRAND, 1000)
+            < self.rules.shopping_permille[class]
+    }
+
+    fn building_distance(&self, a: u32, b: u32) -> u64 {
+        self.state.buildings[a as usize]
+            .pos
+            .manhattan_m(self.state.buildings[b as usize].pos)
+    }
+
+    fn handle_citizen(&mut self, c: u32, tick: Tick, events: &mut Vec<EventEnvelope>) {
+        let i = c as usize;
+        let day = self.rules.clock.day(tick);
+        match NextKind::from_u8(self.state.citizens.next_kind[i]) {
+            NextKind::PlanDay => self.schedule_day(c, day, tick),
+            NextKind::LeaveHome => {
+                let home = self.state.citizens.home[i];
+                match self
+                    .state
+                    .citizens
+                    .work_of(c)
+                    .filter(|_| self.rules.clock.is_workday(day))
+                {
+                    Some(work) => self.travel(c, home, work, CitizenActivity::Work, tick, events),
+                    None => {
+                        let shop = self.state.buildings[home as usize].nearest_shop;
+                        self.travel(c, home, shop, CitizenActivity::Shopping, tick, events);
+                    }
+                }
+            }
+            NextKind::Arrive => {
+                let at = self.state.citizens.location[i];
+                let purpose = citizens::purpose_from_u8(self.state.citizens.purpose[i]);
+                let state = match purpose {
+                    CitizenActivity::Home => CitizenState::AtHome,
+                    CitizenActivity::Work => CitizenState::AtWork,
+                    CitizenActivity::Shopping => CitizenState::AtShop,
+                };
+                self.state.citizens.state[i] = state as u8;
+                if self.watched(c) {
+                    let mut em = Emitter {
+                        next_id: &mut self.state.next_event_id,
+                        tick,
+                        out: events,
+                    };
+                    em.emit(
+                        Cause::Rule {
+                            rule: "citizen.schedule".into(),
+                        },
+                        Event::CitizenArrived {
+                            citizen: CitizenId(c),
+                            at: BuildingId(at),
+                            purpose,
+                        },
+                    );
+                }
+                match purpose {
+                    CitizenActivity::Work => {
+                        self.schedule(c, tick, tick.plus(self.rules.shift_ticks), NextKind::Leave)
+                    }
+                    CitizenActivity::Shopping => {
+                        let city = self.state.citizens.city[i] as usize;
+                        self.state.cities[city].shop_visits_today += 1;
+                        self.schedule(
+                            c,
+                            tick,
+                            tick.plus(self.rules.shop_stay_ticks),
+                            NextKind::Leave,
+                        );
+                    }
+                    CitizenActivity::Home => self.schedule_day(c, day + 1, tick),
+                }
+            }
+            NextKind::Leave => {
+                let from = self.state.citizens.location[i];
+                let home = self.state.citizens.home[i];
+                let was_working = self.state.citizens.state[i] == CitizenState::AtWork as u8;
+                let class = self.state.citizens.class[i] as usize;
+                let shop_after_work = was_working
+                    && roll_below(self.seed(), u64::from(c), day, ROLL_SHOP_AFTER_WORK, 1000)
+                        < self.rules.shopping_permille[class];
+                if shop_after_work {
+                    let shop = self.state.buildings[from as usize].nearest_shop;
+                    self.travel(c, from, shop, CitizenActivity::Shopping, tick, events);
+                } else {
+                    self.travel(c, from, home, CitizenActivity::Home, tick, events);
+                }
+            }
+        }
+    }
+
+    fn travel(
+        &mut self,
+        c: u32,
+        from: u32,
+        to: u32,
+        purpose: CitizenActivity,
+        tick: Tick,
+        events: &mut Vec<EventEnvelope>,
+    ) {
+        let i = c as usize;
+        let mode = self.state.citizens.travel_mode(c, &self.rules.modes);
+        let ticks = self
+            .rules
+            .travel_ticks(self.building_distance(from, to), mode);
+        let arrival = tick.plus(ticks);
+        let cit = &mut self.state.citizens;
+        cit.state[i] = CitizenState::Travelling as u8;
+        cit.location[i] = to;
+        cit.purpose[i] = citizens::purpose_to_u8(purpose);
+        let city = cit.city[i] as usize;
+        self.state.cities[city].trips_today[mode.index()] += 1;
+        if self.watched(c) {
+            let mut em = Emitter {
+                next_id: &mut self.state.next_event_id,
+                tick,
+                out: events,
+            };
+            em.emit(
+                Cause::Rule {
+                    rule: "citizen.schedule".into(),
+                },
+                Event::CitizenDeparted {
+                    citizen: CitizenId(c),
+                    from: BuildingId(from),
+                    to: BuildingId(to),
+                    purpose,
+                    mode,
+                    arrival,
+                },
+            );
+        }
+        self.schedule(c, tick, arrival, NextKind::Arrive);
+    }
+
+    // ----- counters -----
+
+    /// Number of pending citizen events in the queue.
+    pub fn queued_events(&self) -> usize {
+        self.queue.len()
+    }
+
+    /// Citizen events handled since this game object was created.
+    pub fn handled_citizen_events(&self) -> u64 {
+        self.handled_citizen_events
+    }
+
+    /// Estimated memory of the simulation state in bytes.
+    pub fn memory_estimate(&self) -> usize {
+        self.state.citizens.memory_bytes()
+            + self.state.buildings.capacity() * std::mem::size_of::<Building>()
+            + self.state.cities.capacity() * std::mem::size_of::<City>()
+            + self.state.vehicles.capacity() * std::mem::size_of::<VehicleRecord>()
+            + self.queue.memory_bytes()
+    }
+}

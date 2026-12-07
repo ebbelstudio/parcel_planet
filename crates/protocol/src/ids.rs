@@ -64,7 +64,11 @@ pub struct InvalidContentId(pub String);
 
 impl fmt::Display for InvalidContentId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "invalid content id {:?}: use a-z, 0-9 and _ only, starting with a letter", self.0)
+        write!(
+            f,
+            "invalid content id {:?}: use a-z, 0-9 and _ only, starting with a letter",
+            self.0
+        )
     }
 }
 
@@ -163,6 +167,9 @@ mod tests {
     #[test]
     fn numeric_ids_serialize_transparently() {
         assert_eq!(serde_json::to_string(&FirmId(7)).unwrap(), "7");
-        assert_eq!(serde_json::to_string(&VehicleModelId::new("postvan_a").unwrap()).unwrap(), "\"postvan_a\"");
+        assert_eq!(
+            serde_json::to_string(&VehicleModelId::new("postvan_a").unwrap()).unwrap(),
+            "\"postvan_a\""
+        );
     }
 }

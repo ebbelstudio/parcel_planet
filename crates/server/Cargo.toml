@@ -1,5 +1,6 @@
 [package]
 name = "server"
+description = "Authoritative game session: command order, replay recording, save games, replay check."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +10,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+sim.workspace = true
+protocol.workspace = true
+content.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+postcard.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

@@ -72,7 +72,9 @@ pub const QUERIES: &[QueryInfo] = &[
 pub fn command_examples() -> Vec<(Command, &'static str)> {
     vec![
         (
-            Command::VehicleBuy { model: VehicleModelId("postvan_a".into()) },
+            Command::VehicleBuy {
+                model: VehicleModelId("postvan_a".into()),
+            },
             "Buy a new vehicle from its manufacturer. Price comes from the content data.",
         ),
         (
@@ -88,9 +90,18 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
 /// One example of every event.
 pub fn event_examples() -> Vec<Event> {
     vec![
-        Event::GameStarted { seed: 1, cities: 3, citizens: 600, firms: 1 },
+        Event::GameStarted {
+            seed: 1,
+            cities: 3,
+            citizens: 600,
+            firms: 1,
+        },
         Event::DayStarted { day: 1, weekday: 1 },
-        Event::FirmFounded { firm: FirmId(0), home_city: CityId(0), name: "Torvalo".into() },
+        Event::FirmFounded {
+            firm: FirmId(0),
+            home_city: CityId(0),
+            name: "Torvalo".into(),
+        },
         Event::MoneyTransferred {
             from: Account::Firm(FirmId(0)),
             to: Account::Manufacturer(ManufacturerId("karlsen_motors".into())),
@@ -116,7 +127,11 @@ pub fn event_examples() -> Vec<Event> {
             mode: TravelMode::Walk,
             arrival: Tick(800),
         },
-        Event::CitizenArrived { citizen: CitizenId(5), at: BuildingId(42), purpose: CitizenActivity::Work },
+        Event::CitizenArrived {
+            citizen: CitizenId(5),
+            at: BuildingId(42),
+            purpose: CitizenActivity::Work,
+        },
     ]
 }
 
@@ -143,25 +158,45 @@ fn exhaustive(c: &Command, e: &Event) {
 pub fn render_markdown() -> String {
     let mut out = String::new();
     out.push_str("# Katalog: Kommandos, Events, Abfragen\n\n");
-    out.push_str("Automatisch erzeugt aus `crates/protocol/src/catalog.rs`. Nicht von Hand bearbeiten,\n");
+    out.push_str(
+        "Automatisch erzeugt aus `crates/protocol/src/catalog.rs`. Nicht von Hand bearbeiten,\n",
+    );
     out.push_str("sondern `UPDATE_CATALOG=1 cargo test -p protocol catalog` ausführen.\n\n");
     out.push_str("## Kommandos\n\n");
-    out.push_str("Gesendet als `CommandEnvelope` mit `version`, `tick`, `firm`, `seq` und `command`.\n\n");
+    out.push_str(
+        "Gesendet als `CommandEnvelope` mit `version`, `tick`, `firm`, `seq` und `command`.\n\n",
+    );
     for (cmd, desc) in command_examples() {
-        out.push_str(&format!("### `{}`\n\n{}\n\n```json\n{}\n```\n\n", cmd.name(), desc, json(&cmd)));
+        out.push_str(&format!(
+            "### `{}`\n\n{}\n\n```json\n{}\n```\n\n",
+            cmd.name(),
+            desc,
+            json(&cmd)
+        ));
     }
     out.push_str("## Ablehnungen\n\n| Code | Text-Schlüssel |\n| --- | --- |\n");
     for code in RejectCode::ALL {
-        out.push_str(&format!("| `{}` | `{}` |\n", code.code(), code.message_key()));
+        out.push_str(&format!(
+            "| `{}` | `{}` |\n",
+            code.code(),
+            code.message_key()
+        ));
     }
     out.push_str("\n## Events\n\n");
     out.push_str("Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.\n\n");
     for ev in event_examples() {
-        out.push_str(&format!("### `{}`\n\n```json\n{}\n```\n\n", ev.name(), json(&ev)));
+        out.push_str(&format!(
+            "### `{}`\n\n```json\n{}\n```\n\n",
+            ev.name(),
+            json(&ev)
+        ));
     }
     out.push_str("## Abfragen\n\nAufruf über die Testschnittstelle als `query.<name>`; optional `viewer` (Firma).\n\n");
     for q in QUERIES {
-        out.push_str(&format!("### `query.{}`\n\n{}\n\n```json\n{}\n```\n\n", q.name, q.description, q.example_args));
+        out.push_str(&format!(
+            "### `query.{}`\n\n{}\n\n```json\n{}\n```\n\n",
+            q.name, q.description, q.example_args
+        ));
     }
     out
 }

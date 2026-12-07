@@ -91,7 +91,11 @@ pub struct Reject {
 
 impl Reject {
     pub fn new(code: RejectCode) -> Self {
-        Self { code, message_key: code.message_key(), args: BTreeMap::new() }
+        Self {
+            code,
+            message_key: code.message_key(),
+            args: BTreeMap::new(),
+        }
     }
 
     pub fn arg(mut self, name: &str, value: impl Into<ArgValue>) -> Self {

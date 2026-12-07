@@ -6,7 +6,9 @@ use std::ops::{Add, AddAssign, Neg, Sub, SubAssign};
 
 /// One fixed simulation step. The length of a tick in game seconds is a
 /// balance value (`balance/time.ron`), never a constant in code.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 #[serde(transparent)]
 pub struct Tick(pub u64);
 
@@ -30,7 +32,9 @@ impl fmt::Display for Tick {
 
 /// Money in whole hundredths of the planet currency ("Coins").
 /// Never a floating point number, so every platform computes the same result.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 #[serde(transparent)]
 pub struct Cents(pub i64);
 

@@ -82,7 +82,12 @@ impl ContentSet {
 
     /// Price of a service for a price tier, in cents.
     pub fn base_price(&self, tier: &ParcelTierId) -> Option<i64> {
-        self.balance.prices.base_price_cents.iter().find(|(t, _)| t == tier).map(|(_, p)| *p)
+        self.balance
+            .prices
+            .base_price_cents
+            .iter()
+            .find(|(t, _)| t == tier)
+            .map(|(_, p)| *p)
     }
 }
 

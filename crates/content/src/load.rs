@@ -69,7 +69,14 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
-    fn issue(&mut self, severity: Severity, src: Option<usize>, entry: Option<&str>, field: Option<&str>, message: String) {
+    fn issue(
+        &mut self,
+        severity: Severity,
+        src: Option<usize>,
+        entry: Option<&str>,
+        field: Option<&str>,
+        message: String,
+    ) {
         let (file, line) = match src {
             Some(i) => {
                 let s = &self.sources[i];
@@ -88,14 +95,32 @@ impl Ctx<'_> {
     }
 
     /// Report an error for an entry of `kind`.
-    fn entry_error(&mut self, kind: &'static str, id: &str, field: &str, message: impl Into<String>) {
+    fn entry_error(
+        &mut self,
+        kind: &'static str,
+        id: &str,
+        field: &str,
+        message: impl Into<String>,
+    ) {
         let src = self.origin.get(&(kind, id.to_string())).copied();
         self.issue(Severity::Error, src, Some(id), Some(field), message.into());
     }
 
-    fn entry_warning(&mut self, kind: &'static str, id: &str, field: &str, message: impl Into<String>) {
+    fn entry_warning(
+        &mut self,
+        kind: &'static str,
+        id: &str,
+        field: &str,
+        message: impl Into<String>,
+    ) {
         let src = self.origin.get(&(kind, id.to_string())).copied();
-        self.issue(Severity::Warning, src, Some(id), Some(field), message.into());
+        self.issue(
+            Severity::Warning,
+            src,
+            Some(id),
+            Some(field),
+            message.into(),
+        );
     }
 
     fn add_source(&mut self, path: &Path) -> Option<usize> {
@@ -140,7 +165,9 @@ impl Ctx<'_> {
             .collect();
         paths.sort();
         for path in paths {
-            let Some(src) = self.add_source(&path) else { continue };
+            let Some(src) = self.add_source(&path) else {
+                continue;
+            };
             let text = &self.sources[src].text;
             match ron::from_str::<Vec<T>>(text) {
                 Ok(list) => out.extend(list.into_iter().map(|t| (t, src))),
@@ -148,7 +175,11 @@ impl Ctx<'_> {
                     Ok(single) => out.push((single, src)),
                     Err(single_err) => {
                         // Report the error of the form the file most likely uses.
-                        let err = if text.trim_start().starts_with('[') { list_err } else { single_err };
+                        let err = if text.trim_start().starts_with('[') {
+                            list_err
+                        } else {
+                            single_err
+                        };
                         let rel = self.sources[src].rel.clone();
                         self.issues.push(ContentError {
                             severity: Severity::Error,
@@ -196,10 +227,22 @@ impl Ctx<'_> {
             let k = key(&entry);
             let id = k.to_string();
             if !is_valid_content_id(&id) {
-                self.issue(Severity::Error, Some(src), Some(&id), Some("id"), "id must use a-z, 0-9 and _ only".into());
+                self.issue(
+                    Severity::Error,
+                    Some(src),
+                    Some(&id),
+                    Some("id"),
+                    "id must use a-z, 0-9 and _ only".into(),
+                );
             }
             if map.contains_key(&k) {
-                self.issue(Severity::Error, Some(src), Some(&id), Some("id"), format!("duplicate {kind} id"));
+                self.issue(
+                    Severity::Error,
+                    Some(src),
+                    Some(&id),
+                    Some("id"),
+                    format!("duplicate {kind} id"),
+                );
                 continue;
             }
             self.origin.insert((kind, id), src);
@@ -215,7 +258,9 @@ fn locate(text: &str, entry: Option<&str>, field: Option<&str>) -> Option<usize>
     let start = match entry {
         Some(id) => {
             let needle = format!("\"{id}\"");
-            lines.iter().position(|l| l.contains("id:") && l.contains(&needle))?
+            lines
+                .iter()
+                .position(|l| l.contains("id:") && l.contains(&needle))?
         }
         None => 0,
     };
@@ -236,13 +281,21 @@ fn locate(text: &str, entry: Option<&str>, field: Option<&str>) -> Option<usize>
 fn is_valid_text_key(key: &str) -> bool {
     let mut chars = key.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_lowercase())
-        && key.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && key
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
         && !key.ends_with('-')
         && !key.contains("--")
 }
 
 pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<ContentError>> {
-    let mut ctx = Ctx { root, options, sources: Vec::new(), issues: Vec::new(), origin: BTreeMap::new() };
+    let mut ctx = Ctx {
+        root,
+        options,
+        sources: Vec::new(),
+        issues: Vec::new(),
+        origin: BTreeMap::new(),
+    };
 
     let goods = ctx.read_entries::<GoodsGroup>("content/goods");
     let goods = ctx.index("goods", goods, |g| g.id.clone());
@@ -267,7 +320,9 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
 
-    let (Some((time, time_src)), Some((citizens, cit_src)), Some((prices, price_src))) = (time, citizens, prices) else {
+    let (Some((time, time_src)), Some((citizens, cit_src)), Some((prices, price_src))) =
+        (time, citizens, prices)
+    else {
         return Err(ctx.issues);
     };
     let content = ContentSet {
@@ -280,18 +335,34 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         buildings,
         worldgen,
         setups,
-        balance: Balance { time, citizens, prices },
+        balance: Balance {
+            time,
+            citizens,
+            prices,
+        },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
 
-    let (errors, warnings): (Vec<_>, Vec<_>) = ctx.issues.into_iter().partition(|i| i.severity == Severity::Error);
-    if errors.is_empty() { Ok(Loaded { content, warnings }) } else { Err(errors) }
+    let (errors, warnings): (Vec<_>, Vec<_>) = ctx
+        .issues
+        .into_iter()
+        .partition(|i| i.severity == Severity::Error);
+    if errors.is_empty() {
+        Ok(Loaded { content, warnings })
+    } else {
+        Err(errors)
+    }
 }
 
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
-    let mut key = |ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, k: &str| {
+    let key = |ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, k: &str| {
         if !is_valid_text_key(k) {
-            ctx.entry_error(kind, id, field, format!("text key {k:?} must use a-z, 0-9 and - only"));
+            ctx.entry_error(
+                kind,
+                id,
+                field,
+                format!("text key {k:?} must use a-z, 0-9 and - only"),
+            );
         }
     };
 
@@ -300,7 +371,12 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         key(ctx, "goods", g.id.as_str(), "desc_key", &g.desc_key);
         for t in &g.typical_tiers {
             if !c.parcel_tiers.contains_key(t) {
-                ctx.entry_error("goods", g.id.as_str(), "typical_tiers", format!("unknown parcel tier {t}"));
+                ctx.entry_error(
+                    "goods",
+                    g.id.as_str(),
+                    "typical_tiers",
+                    format!("unknown parcel tier {t}"),
+                );
             }
         }
     }
@@ -308,9 +384,20 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     let mut orders = BTreeSet::new();
     for t in c.parcel_tiers.values() {
         key(ctx, "parcel_tier", t.id.as_str(), "name_key", &t.name_key);
-        key(ctx, "parcel_tier", t.id.as_str(), "example_key", &t.example_key);
+        key(
+            ctx,
+            "parcel_tier",
+            t.id.as_str(),
+            "example_key",
+            &t.example_key,
+        );
         if t.max_weight_g == 0 {
-            ctx.entry_error("parcel_tier", t.id.as_str(), "max_weight_g", "must be greater than 0");
+            ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "max_weight_g",
+                "must be greater than 0",
+            );
         }
         if !orders.insert(t.order) {
             ctx.entry_error("parcel_tier", t.id.as_str(), "order", "order is used twice");
@@ -321,7 +408,12 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         key(ctx, "add_on", a.id.as_str(), "name_key", &a.name_key);
         key(ctx, "add_on", a.id.as_str(), "desc_key", &a.desc_key);
         if a.applies_to.is_empty() {
-            ctx.entry_error("add_on", a.id.as_str(), "applies_to", "must name at least one shipment kind");
+            ctx.entry_error(
+                "add_on",
+                a.id.as_str(),
+                "applies_to",
+                "must name at least one shipment kind",
+            );
         }
     }
 
@@ -336,20 +428,35 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         let id = v.id.as_str();
         key(ctx, "vehicle", id, "name_key", &v.name_key);
         if !c.manufacturers.contains_key(&v.manufacturer) {
-            ctx.entry_error("vehicle", id, "manufacturer", format!("unknown manufacturer {}", v.manufacturer));
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "manufacturer",
+                format!("unknown manufacturer {}", v.manufacturer),
+            );
         }
         if v.price_cents <= 0 {
             ctx.entry_error("vehicle", id, "price_cents", "must be greater than 0");
         }
         if v.maintenance_cents_per_day < 0 {
-            ctx.entry_error("vehicle", id, "maintenance_cents_per_day", "must not be negative");
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "maintenance_cents_per_day",
+                "must not be negative",
+            );
         }
         if v.speed_kmh == 0 {
             ctx.entry_error("vehicle", id, "speed_kmh", "must be greater than 0");
         }
         let g = v.interior_grid;
         if g.w == 0 || g.h == 0 || g.levels == 0 || g.cell_mm == 0 {
-            ctx.entry_error("vehicle", id, "interior_grid", "all sizes must be greater than 0");
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "interior_grid",
+                "all sizes must be greater than 0",
+            );
         }
         check_asset(ctx, "vehicle", id, &v.model);
     }
@@ -358,10 +465,20 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         let id = b.id.as_str();
         key(ctx, "building", id, "name_key", &b.name_key);
         if b.kind == BuildingKind::Home && b.residents == 0 {
-            ctx.entry_error("building", id, "residents", "a home needs at least 1 resident");
+            ctx.entry_error(
+                "building",
+                id,
+                "residents",
+                "a home needs at least 1 resident",
+            );
         }
         if matches!(b.kind, BuildingKind::Workplace | BuildingKind::Shop) && b.jobs == 0 {
-            ctx.entry_error("building", id, "jobs", "a workplace or shop needs at least 1 job");
+            ctx.entry_error(
+                "building",
+                id,
+                "jobs",
+                "a workplace or shop needs at least 1 job",
+            );
         }
         if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 {
             ctx.entry_error("building", id, "footprint_m", "must be greater than 0");
@@ -375,13 +492,28 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             ctx.entry_error("worldgen", id, "syllables", "needs at least 4 syllables");
         }
         if w.name_syllables_min == 0 || w.name_syllables_min > w.name_syllables_max {
-            ctx.entry_error("worldgen", id, "name_syllables_min", "must be at least 1 and not above name_syllables_max");
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "name_syllables_min",
+                "must be at least 1 and not above name_syllables_max",
+            );
         }
         if w.plot_spacing_m == 0 || w.city_spacing_m == 0 {
-            ctx.entry_error("worldgen", id, "plot_spacing_m", "spacings must be greater than 0");
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "plot_spacing_m",
+                "spacings must be greater than 0",
+            );
         }
         if w.citizens_per_shop == 0 {
-            ctx.entry_error("worldgen", id, "citizens_per_shop", "must be greater than 0");
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "citizens_per_shop",
+                "must be greater than 0",
+            );
         }
         for (field, list, kind) in [
             ("homes", &w.homes, BuildingKind::Home),
@@ -393,14 +525,27 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             }
             for (bt, weight) in list {
                 match c.buildings.get(bt) {
-                    None => ctx.entry_error("worldgen", id, field, format!("unknown building type {bt}")),
-                    Some(b) if b.kind != kind => {
-                        ctx.entry_error("worldgen", id, field, format!("building type {bt} is a {:?}, not a {kind:?}", b.kind))
-                    }
+                    None => ctx.entry_error(
+                        "worldgen",
+                        id,
+                        field,
+                        format!("unknown building type {bt}"),
+                    ),
+                    Some(b) if b.kind != kind => ctx.entry_error(
+                        "worldgen",
+                        id,
+                        field,
+                        format!("building type {bt} is a {:?}, not a {kind:?}", b.kind),
+                    ),
                     _ => {}
                 }
                 if *weight == 0 {
-                    ctx.entry_error("worldgen", id, field, format!("weight of {bt} must be greater than 0"));
+                    ctx.entry_error(
+                        "worldgen",
+                        id,
+                        field,
+                        format!("weight of {bt} must be greater than 0"),
+                    );
                 }
             }
         }
@@ -410,7 +555,12 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         let id = s.id.as_str();
         key(ctx, "setup", id, "name_key", &s.name_key);
         if !c.worldgen.contains_key(&s.worldgen) {
-            ctx.entry_error("setup", id, "worldgen", format!("unknown worldgen {}", s.worldgen));
+            ctx.entry_error(
+                "setup",
+                id,
+                "worldgen",
+                format!("unknown worldgen {}", s.worldgen),
+            );
         }
         if s.cities == 0 {
             ctx.entry_error("setup", id, "cities", "must be at least 1");
@@ -428,7 +578,12 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
 
 fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, model: &str) {
     if !is_valid_content_id(model) {
-        ctx.entry_error(kind, id, "model", format!("asset id {model:?} must use a-z, 0-9 and _ only"));
+        ctx.entry_error(
+            kind,
+            id,
+            "model",
+            format!("asset id {model:?} must use a-z, 0-9 and _ only"),
+        );
         return;
     }
     let path = ctx.root.join("assets/models").join(format!("{model}.glb"));
@@ -443,21 +598,38 @@ fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, model: &str) {
 }
 
 fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price_src]: [usize; 3]) {
-    let mut err = |ctx: &mut Ctx<'_>, src: usize, field: &str, msg: String| {
+    let err = |ctx: &mut Ctx<'_>, src: usize, field: &str, msg: String| {
         ctx.issue(Severity::Error, Some(src), None, Some(field), msg);
     };
     let t = &c.balance.time;
     if t.seconds_per_tick == 0 || 86_400 % t.seconds_per_tick != 0 {
-        err(ctx, time_src, "seconds_per_tick", "must divide 86400 (one day) without remainder".into());
+        err(
+            ctx,
+            time_src,
+            "seconds_per_tick",
+            "must divide 86400 (one day) without remainder".into(),
+        );
     }
     if t.days_per_week == 0 {
         err(ctx, time_src, "days_per_week", "must be at least 1".into());
     }
     if t.workdays.iter().any(|d| *d >= t.days_per_week) {
-        err(ctx, time_src, "workdays", "every workday must be below days_per_week".into());
+        err(
+            ctx,
+            time_src,
+            "workdays",
+            "every workday must be below days_per_week".into(),
+        );
     }
-    if t.speeds_ticks_per_second.len() != 3 || t.speeds_ticks_per_second.windows(2).any(|w| w[0] >= w[1]) {
-        err(ctx, time_src, "speeds_ticks_per_second", "needs exactly 3 rising values".into());
+    if t.speeds_ticks_per_second.len() != 3
+        || t.speeds_ticks_per_second.windows(2).any(|w| w[0] >= w[1])
+    {
+        err(
+            ctx,
+            time_src,
+            "speeds_ticks_per_second",
+            "needs exactly 3 rising values".into(),
+        );
     }
     if t.day_start_hour >= 24 {
         err(ctx, time_src, "day_start_hour", "must be below 24".into());
@@ -465,49 +637,106 @@ fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price
 
     let b = &c.balance.citizens;
     if b.class_share_permille.iter().sum::<u32>() != 1000 {
-        err(ctx, cit_src, "class_share_permille", "shares must add up to 1000".into());
+        err(
+            ctx,
+            cit_src,
+            "class_share_permille",
+            "shares must add up to 1000".into(),
+        );
     }
     for (field, v) in [
         ("employed_permille", b.employed_permille),
-        ("shopping_permille", *b.shopping_permille.iter().max().unwrap_or(&0)),
+        (
+            "shopping_permille",
+            *b.shopping_permille.iter().max().unwrap_or(&0),
+        ),
     ] {
         if v > 1000 {
             err(ctx, cit_src, field, "must not exceed 1000".into());
         }
     }
     if b.travel_mode.iter().any(|m| *m > 2) {
-        err(ctx, cit_src, "travel_mode", "use 0 (walk), 1 (bus) or 2 (car)".into());
+        err(
+            ctx,
+            cit_src,
+            "travel_mode",
+            "use 0 (walk), 1 (bus) or 2 (car)".into(),
+        );
     }
     if b.walk_speed_kmh == 0 || b.bus_speed_kmh == 0 || b.car_speed_kmh == 0 {
-        err(ctx, cit_src, "walk_speed_kmh", "speeds must be greater than 0".into());
+        err(
+            ctx,
+            cit_src,
+            "walk_speed_kmh",
+            "speeds must be greater than 0".into(),
+        );
     }
     if b.work_start_earliest_minute + b.work_start_spread_minutes + b.shift_minutes >= 24 * 60 {
-        err(ctx, cit_src, "shift_minutes", "work must end before midnight".into());
+        err(
+            ctx,
+            cit_src,
+            "shift_minutes",
+            "work must end before midnight".into(),
+        );
     }
     if b.errand_earliest_minute + b.errand_spread_minutes >= 24 * 60 {
-        err(ctx, cit_src, "errand_spread_minutes", "errands must start before midnight".into());
+        err(
+            ctx,
+            cit_src,
+            "errand_spread_minutes",
+            "errands must start before midnight".into(),
+        );
     }
     if b.start_wealth_cents.iter().any(|w| *w < 0) {
-        err(ctx, cit_src, "start_wealth_cents", "must not be negative".into());
+        err(
+            ctx,
+            cit_src,
+            "start_wealth_cents",
+            "must not be negative".into(),
+        );
     }
 
     let p = &c.balance.prices;
     if !c.price_tiers.contains_key(&p.default_tier) {
-        err(ctx, price_src, "default_tier", format!("unknown price tier {}", p.default_tier));
+        err(
+            ctx,
+            price_src,
+            "default_tier",
+            format!("unknown price tier {}", p.default_tier),
+        );
     }
     for tier in c.price_tiers.keys() {
         if !p.tier_factor_permille.iter().any(|(t, _)| t == tier) {
-            err(ctx, price_src, "tier_factor_permille", format!("price tier {tier} has no factor"));
+            err(
+                ctx,
+                price_src,
+                "tier_factor_permille",
+                format!("price tier {tier} has no factor"),
+            );
         }
     }
     for tier in c.parcel_tiers.keys() {
         if !p.base_price_cents.iter().any(|(t, v)| t == tier && *v > 0) {
-            err(ctx, price_src, "base_price_cents", format!("parcel tier {tier} has no positive base price"));
+            err(
+                ctx,
+                price_src,
+                "base_price_cents",
+                format!("parcel tier {tier} has no positive base price"),
+            );
         }
     }
     for addon in c.add_ons.keys() {
-        if !p.addon_surcharge_cents.iter().any(|(a, v)| a == addon && *v >= 0) {
-            err(ctx, price_src, "addon_surcharge_cents", format!("add-on {addon} has no surcharge"));
+        if !p
+            .addon_surcharge_cents
+            .iter()
+            .any(|(a, v)| a == addon && *v >= 0)
+        {
+            err(
+                ctx,
+                price_src,
+                "addon_surcharge_cents",
+                format!("add-on {addon} has no surcharge"),
+            );
         }
     }
 }

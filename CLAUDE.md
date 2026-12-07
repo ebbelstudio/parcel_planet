@@ -45,3 +45,30 @@ Regel von Keith: Tests werden vom ersten Tag an auf Geschwindigkeit optimiert.
 ## Fertig heißt
 
 Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohne Fehler, neue Entscheidungen im Design-Dokument eingetragen.
+
+## Orientierung im Code
+
+| Ort | Inhalt |
+| --- | --- |
+| `crates/protocol/` | IDs, Kommandos, Events mit Ursache, Ablehnungen, Replays; Katalog in `docs/katalog.md` |
+| `crates/sim/` | deterministische Simulation (Tick, Zufall, Einwohner, Selbstprüfungen); Lasttest `pp-loadtest` |
+| `crates/server/` | `Session`: Kommando-Reihenfolge, Replay-Aufzeichnung, `replay_run`, Spielstände |
+| `crates/content/` | Laden und Prüfen von `content/` und `balance/`; Programm `content-check` |
+| `crates/l10n/` | Fluent-Texte aus `locales/`, Zahlen- und Geldformate, Schlüsselprüfung, Pseudo-Sprache `qps` |
+| `crates/guards/` | Wächter-Tests für die Regeln dieser Datei |
+| `crates/telemetry/` | JSON-Logs, Ringpuffer, Fehlercode-Katalog `crates/telemetry/error-codes.ron`, Absturzberichte |
+| `crates/control/` | JSON-RPC 2.0: Router, stdio- und Port-Transport, Event-Abos, Client |
+| `crates/headless/` | `pp-headless`: Spiel ohne Fenster mit allen Spielmethoden |
+| `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
+| `docs/berichte/` | Messberichte, z. B. Lasttest |
+
+Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.
+
+Prüfen: `cargo test --workspace` (schnell), `cargo clippy --workspace --all-targets`, `cargo run -p content --bin content-check`, Lasttest `cargo run --release -p sim --bin pp-loadtest`.
+
+| Arbeit an | Skill |
+| --- | --- |
+| Abschlussmeldung einer Aufgabe | `fertigmeldung` |
+| Simulation, Kommandos, Events, Selbstprüfungen | `simulation` |
+| Datendateien, Balancing-Werte, Sprachdateien | `content-daten` |
+| Spiel ohne Fenster bedienen, Logs, Fehlercodes, Abstürze, Replays | `testschnittstelle` |

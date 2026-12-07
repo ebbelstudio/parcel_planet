@@ -44,7 +44,11 @@ impl CheckReport {
 /// `known_prefixes` are key prefixes owned by systems that this check cannot
 /// see yet (for example `ui-` for the UI kit); keys with these prefixes are
 /// never reported as unused.
-pub fn check_locales(dir: &Path, required: &BTreeSet<String>, known_prefixes: &[&str]) -> CheckReport {
+pub fn check_locales(
+    dir: &Path,
+    required: &BTreeSet<String>,
+    known_prefixes: &[&str],
+) -> CheckReport {
     let mut report = CheckReport::default();
     let mut keys: BTreeMap<&str, BTreeMap<String, PathBuf>> = BTreeMap::new();
     for lang in LANGUAGES {
@@ -144,9 +148,26 @@ mod tests {
         let required: BTreeSet<String> = ["a-one".to_string(), "a-three".to_string()].into();
         let report = check_locales(&dir, &required, &[]);
         assert!(!report.is_ok());
-        assert!(report.errors.iter().any(|i| i.kind == IssueKind::MissingInLanguage && i.key == "a-two" && i.lang == "en"));
-        assert!(report.errors.iter().any(|i| i.kind == IssueKind::MissingRequired && i.key == "a-three"));
-        assert!(report.warnings.iter().any(|i| i.kind == IssueKind::Unused && i.key == "a-two"));
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|i| i.kind == IssueKind::MissingInLanguage
+                    && i.key == "a-two"
+                    && i.lang == "en")
+        );
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|i| i.kind == IssueKind::MissingRequired && i.key == "a-three")
+        );
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|i| i.kind == IssueKind::Unused && i.key == "a-two")
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

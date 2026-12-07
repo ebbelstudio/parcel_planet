@@ -29,7 +29,10 @@ pub enum Command {
     VehicleBuy { model: VehicleModelId },
     /// Choose one of the fixed price tiers for a service.
     #[serde(rename = "price.set_tier")]
-    PriceSetTier { service: ServiceRef, tier: PriceTierId },
+    PriceSetTier {
+        service: ServiceRef,
+        tier: PriceTierId,
+    },
 }
 
 impl Command {
@@ -84,7 +87,9 @@ mod tests {
 
     #[test]
     fn command_json_shape() {
-        let cmd = Command::VehicleBuy { model: VehicleModelId::new("postvan_a").unwrap() };
+        let cmd = Command::VehicleBuy {
+            model: VehicleModelId::new("postvan_a").unwrap(),
+        };
         let json = serde_json::to_string(&cmd).unwrap();
         assert_eq!(json, r#"{"vehicle.buy":{"model":"postvan_a"}}"#);
         let back: Command = serde_json::from_str(&json).unwrap();

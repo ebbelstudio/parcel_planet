@@ -1,0 +1,344 @@
+//! Simulation tests on a small world (setup `small_test`, 300 citizens).
+
+use content::ContentSet;
+use protocol::*;
+use serde_json::json;
+use sim::{Game, QueryError};
+use std::sync::{Arc, OnceLock};
+
+fn content() -> Arc<ContentSet> {
+    static CONTENT: OnceLock<Arc<ContentSet>> = OnceLock::new();
+    CONTENT
+        .get_or_init(|| {
+            Arc::new(
+                ContentSet::load_repo_default()
+                    .expect("valid content")
+                    .content,
+            )
+        })
+        .clone()
+}
+
+fn settings(seed: u64) -> GameSettings {
+    GameSettings::new(seed, SetupId::new("small_test").unwrap())
+}
+
+fn new_game(seed: u64) -> Game {
+    Game::new(settings(seed), content()).expect("game starts").0
+}
+
+fn run(game: &mut Game, ticks: u64) -> Vec<EventEnvelope> {
+    (0..ticks).flat_map(|_| game.step()).collect()
+}
+
+fn day(game: &Game) -> u64 {
+    game.clock().ticks_per_day
+}
+
+fn cmd(game: &Game, seq: u64, firm: u32, command: Command) -> CommandEnvelope {
+    CommandEnvelope {
+        version: COMMAND_VERSION,
+        tick: game.tick(),
+        firm: FirmId(firm),
+        seq,
+        command,
+    }
+}
+
+fn buy(game: &Game, seq: u64) -> CommandEnvelope {
+    cmd(
+        game,
+        seq,
+        0,
+        Command::VehicleBuy {
+            model: VehicleModelId::new("postvan_a").unwrap(),
+        },
+    )
+}
+
+fn cash(game: &Game, firm: u32) -> i64 {
+    game.query("firm.finances", &json!({"firm": firm})).unwrap()["cash_cents"]
+        .as_i64()
+        .unwrap()
+}
+
+#[test]
+fn same_seed_same_world_different_seed_different_world() {
+    let mut a = new_game(7);
+    let mut b = new_game(7);
+    let mut c = new_game(8);
+    assert_eq!(a.checksum(), b.checksum());
+    assert_ne!(a.checksum(), c.checksum());
+    let ticks = day(&a);
+    run(&mut a, ticks);
+    run(&mut b, ticks);
+    run(&mut c, ticks);
+    assert_eq!(a.checksum(), b.checksum());
+    assert_ne!(a.checksum(), c.checksum());
+}
+
+/// Fixed reference: the same seed, data and commands must give this checksum
+/// on every operating system (spec: replay identical on two systems).
+#[test]
+fn golden_checksum() {
+    let mut g = new_game(20261207);
+    let env = buy(&g, 0);
+    assert!(g.apply(&env).is_accepted());
+    let ticks = day(&g) + 123;
+    run(&mut g, ticks);
+    assert_eq!(format!("{:016x}", g.checksum()), GOLDEN);
+}
+/// Covers simulation code and the data in content/ and balance/: a change to
+/// either changes the value. Update it on purpose, never to make a red test green
+/// without knowing why.
+const GOLDEN: &str = "30dc3a2201cd7668";
+
+#[test]
+fn citizens_follow_their_daily_plan() {
+    let mut g = new_game(3);
+    let citizen = (0..300u32)
+        .find(|&c| g.query("citizen.get", &json!({"citizen": c})).unwrap()["work"].is_u64())
+        .expect("someone has a job");
+    g.watch_citizens([CitizenId(citizen)]);
+    let ticks = day(&g);
+    let events = run(&mut g, ticks);
+    let mine: Vec<&Event> = events
+        .iter()
+        .map(|e| &e.event)
+        .filter(|e| matches!(e, Event::CitizenDeparted { citizen: c, .. } | Event::CitizenArrived { citizen: c, .. } if c.0 == citizen))
+        .collect();
+    // Day 0 is a workday: home -> work -> (shop ->) home.
+    assert!(mine.len() >= 4, "{mine:?}");
+    let mut pending: Option<(BuildingId, Tick)> = None;
+    for (e, env) in mine.iter().zip(
+        events
+            .iter()
+            .filter(|env| mine.iter().any(|m| std::ptr::eq(*m, &env.event))),
+    ) {
+        match e {
+            Event::CitizenDeparted { to, arrival, .. } => pending = Some((*to, *arrival)),
+            Event::CitizenArrived { at, .. } => {
+                let (to, arrival) = pending.take().expect("arrival follows a departure");
+                assert_eq!(*at, to);
+                assert_eq!(env.tick, arrival);
+            }
+            _ => unreachable!(),
+        }
+    }
+    assert!(matches!(
+        mine.first(),
+        Some(Event::CitizenDeparted {
+            purpose: CitizenActivity::Work,
+            ..
+        })
+    ));
+    assert!(matches!(
+        mine.last(),
+        Some(Event::CitizenArrived {
+            purpose: CitizenActivity::Home,
+            ..
+        })
+    ));
+    let city = g.query("city.overview", &json!({"city": 0})).unwrap();
+    assert!(
+        city["trips_today"]["walk"].as_u64().unwrap() > 0
+            || city["trips_yesterday"]["walk"].as_u64().unwrap() > 0
+    );
+}
+
+#[test]
+fn unwatched_citizens_emit_no_events() {
+    let mut g = new_game(3);
+    let ticks = day(&g);
+    let events = run(&mut g, ticks);
+    assert!(events.iter().all(|e| !matches!(
+        e.event,
+        Event::CitizenDeparted { .. } | Event::CitizenArrived { .. }
+    )));
+}
+
+#[test]
+fn buying_vehicles_moves_money_and_rejects_when_broke() {
+    let mut g = new_game(1);
+    let start = cash(&g, 0);
+    let price = content().vehicles[&VehicleModelId::new("postvan_a").unwrap()].price_cents;
+    let mut bought = 0;
+    for seq in 0..10 {
+        let env = buy(&g, seq);
+        match g.apply(&env) {
+            CommandOutcome::Accepted { events } => {
+                bought += 1;
+                assert!(events.iter().all(|e| e.cause
+                    == Cause::Command {
+                        firm: FirmId(0),
+                        seq
+                    }));
+                assert!(
+                    events
+                        .iter()
+                        .any(|e| matches!(e.event, Event::VehiclePurchased { .. }))
+                );
+            }
+            CommandOutcome::Rejected { reject } => {
+                assert_eq!(reject.code, RejectCode::VehicleBuyInsufficientFunds);
+                assert_eq!(reject.message_key, "reject-vehicle-buy-insufficient-funds");
+                let before = g.checksum();
+                // A rejection changes nothing.
+                let again = buy(&g, 99);
+                assert!(!g.apply(&again).is_accepted());
+                assert_eq!(before, g.checksum());
+                break;
+            }
+        }
+    }
+    assert_eq!(bought as i64, start / price);
+    assert_eq!(cash(&g, 0), start - bought as i64 * price);
+    let vehicles = g.query("firm.vehicles", &json!({"firm": 0})).unwrap();
+    assert_eq!(vehicles["vehicles"].as_array().unwrap().len(), bought);
+    assert!(g.check_invariants().is_empty());
+}
+
+#[test]
+fn daily_maintenance_is_charged_and_money_is_conserved() {
+    let mut g = new_game(2);
+    let env = buy(&g, 0);
+    assert!(g.apply(&env).is_accepted());
+    let after_buy = cash(&g, 0);
+    let ticks = day(&g) * 3;
+    let events = run(&mut g, ticks);
+    let maintenance =
+        content().vehicles[&VehicleModelId::new("postvan_a").unwrap()].maintenance_cents_per_day;
+    assert_eq!(cash(&g, 0), after_buy - 3 * maintenance);
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| matches!(e.event, Event::DayStarted { .. }))
+            .count(),
+        3
+    );
+    let supply = g.query("money.supply", &json!({})).unwrap();
+    assert_eq!(supply["balance_cents"], 0);
+    assert!(
+        g.check_invariants().is_empty(),
+        "{:?}",
+        g.check_invariants()
+    );
+}
+
+#[test]
+fn price_tiers_and_bad_commands() {
+    let mut g = new_game(4);
+    let set = |tier: &str| Command::PriceSetTier {
+        service: ServiceRef::Parcel(ParcelTierId::new("xs").unwrap()),
+        tier: PriceTierId::new(tier).unwrap(),
+    };
+    let env = cmd(&g, 0, 0, set("cheap"));
+    assert!(g.apply(&env).is_accepted());
+    let prices = g.query("firm.prices", &json!({"firm": 0})).unwrap();
+    assert!(
+        prices["prices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["service"]["parcel"] == "xs" && p["tier"] == "cheap")
+    );
+
+    let reject_code = |g: &mut Game, env: CommandEnvelope| match g.apply(&env) {
+        CommandOutcome::Rejected { reject } => reject.code,
+        other => panic!("expected rejection, got {other:?}"),
+    };
+    let env = cmd(&g, 1, 0, set("luxury"));
+    assert_eq!(
+        reject_code(&mut g, env),
+        RejectCode::PriceSetTierUnknownTier
+    );
+    let env = cmd(&g, 2, 5, set("cheap"));
+    assert_eq!(reject_code(&mut g, env), RejectCode::UnknownFirm);
+    let unknown_service = Command::PriceSetTier {
+        service: ServiceRef::AddOn(AddOnId::new("teleport").unwrap()),
+        tier: PriceTierId::new("cheap").unwrap(),
+    };
+    let env = cmd(&g, 3, 0, unknown_service);
+    assert_eq!(
+        reject_code(&mut g, env),
+        RejectCode::PriceSetTierUnknownService
+    );
+    let mut old = cmd(&g, 4, 0, set("cheap"));
+    old.version = 0;
+    assert_eq!(reject_code(&mut g, old), RejectCode::UnsupportedVersion);
+    let unknown_model = cmd(
+        &g,
+        5,
+        0,
+        Command::VehicleBuy {
+            model: VehicleModelId::new("hovercraft").unwrap(),
+        },
+    );
+    assert_eq!(
+        reject_code(&mut g, unknown_model),
+        RejectCode::VehicleBuyUnknownModel
+    );
+}
+
+#[test]
+fn save_and_load_continue_identically() {
+    let mut a = new_game(5);
+    let ticks = day(&a) / 3;
+    run(&mut a, ticks);
+    let save = a.save();
+    let mut b = Game::load(&save, content()).expect("loads");
+    assert_eq!(a.checksum(), b.checksum());
+    let ticks = day(&a);
+    run(&mut a, ticks);
+    run(&mut b, ticks);
+    assert_eq!(a.checksum(), b.checksum());
+    assert!(b.check_invariants().is_empty());
+}
+
+#[test]
+fn queries_respect_visibility_and_report_errors() {
+    let mut s = settings(6);
+    s.firms = 2;
+    let (g, events) = Game::new(s, content()).unwrap();
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| matches!(e.event, Event::FirmFounded { .. }))
+            .count(),
+        2
+    );
+    assert!(
+        g.query("firm.finances", &json!({"firm": 1, "viewer": 1}))
+            .is_ok()
+    );
+    assert_eq!(
+        g.query("firm.finances", &json!({"firm": 1, "viewer": 0})),
+        Err(QueryError::NotVisible(0))
+    );
+    assert!(matches!(
+        g.query("firm.finances", &json!({"firm": 9})),
+        Err(QueryError::NotFound { .. })
+    ));
+    // Vehicles and prices are public: a foreign viewer may see them.
+    for q in ["firm.vehicles", "firm.prices"] {
+        assert!(g.query(q, &json!({"firm": 0, "viewer": 1})).is_ok(), "{q}");
+    }
+    // A viewer firm that does not exist is rejected on every query.
+    for q in ["firm.finances", "firm.vehicles", "firm.prices", "world.summary"] {
+        assert_eq!(
+            g.query(q, &json!({"firm": 0, "viewer": 7})),
+            Err(QueryError::NotFound { kind: "firm", id: 7 }),
+            "{q}"
+        );
+    }
+    assert!(matches!(
+        g.query("nope", &json!({})),
+        Err(QueryError::Unknown(_))
+    ));
+    // Every catalogued query answers.
+    for q in protocol::catalog::QUERIES {
+        let args: serde_json::Value = serde_json::from_str(q.example_args).unwrap();
+        g.query(&format!("query.{}", q.name), &args)
+            .unwrap_or_else(|e| panic!("{}: {e}", q.name));
+    }
+}
