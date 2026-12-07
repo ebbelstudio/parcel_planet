@@ -34,10 +34,13 @@ pub const EXPANSION_RING_DM: i32 = 2_500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ground {
-    Soil,
-    Sand,
-    Rock,
-    Wetland,
+    /// Dry land: streets and plots.
+    Dry,
+    /// Bank, beach or flood plain: streets yes, plots no.
+    Shore,
+    /// River bed: bridges only.
+    River,
+    /// Sea or lake: closed.
     Water,
 }
 
@@ -101,8 +104,9 @@ pub enum RoadClass {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Gateway {
     pub at: ChartPos,
-    /// Direction the road leaves in, index into the 256-step angle table.
-    pub heading: u8,
+    /// Direction the road leaves in: compass degrees, 0 = north (+y),
+    /// clockwise, so 90 = east (+x).
+    pub heading_deg: u16,
     pub class: RoadClass,
     /// Index of the city the road leads to.
     pub to_city: u16,
@@ -122,8 +126,9 @@ pub struct Climate {
     pub temp_10: i16,
     /// Rain of the year in millimetres.
     pub rain_mm: u16,
-    /// Direction the main wind blows from, index into the angle table.
-    pub wind_from: u8,
+    /// Direction the main wind blows from: compass degrees, 0 = north (+y),
+    /// clockwise.
+    pub wind_from_deg: u16,
 }
 
 /// Everything a city generator gets from the world.
@@ -138,7 +143,9 @@ pub struct CitySite {
     /// Chart origin on the globe and the direction of north on the chart
     /// (always +y; kept so the client can place the chart on the sphere).
     pub anchor: GlobePos,
-    /// The chart is valid up to this distance from the anchor.
+    /// The chart is valid up to this distance from the anchor. It covers
+    /// the largest build radius the city may try (one and a half times that
+    /// radius plus 100 m), so a retry with a larger radius needs no new site.
     pub chart_radius_dm: i32,
     /// The city builds inside this distance at first; it grows outwards in
     /// rings of `EXPANSION_RING_DM`.
