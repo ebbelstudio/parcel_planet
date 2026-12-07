@@ -17,6 +17,7 @@ pub mod blocks;
 pub mod camera;
 pub mod cover;
 pub mod frame;
+pub mod minimap;
 pub mod models;
 pub mod roads;
 pub mod sea;
@@ -155,8 +156,20 @@ impl Plugin for WorldPlugin {
             })
             .init_resource::<SimEvents>()
             .init_resource::<agents::Travellers>()
-            .add_systems(Startup, (setup_world, crate::new_game::spawn_world_hud))
-            .add_systems(Update, (request_restart, restart_world.run_if(resource_exists::<PendingRestart>)).chain())
+            .add_systems(Startup, (setup_world, crate::new_game::spawn_world_hud, minimap::spawn))
+            .add_systems(
+                Update,
+                (
+                    request_restart,
+                    restart_world.run_if(resource_exists::<PendingRestart>),
+                    minimap::rebuild.run_if(resource_added::<GameLink>),
+                )
+                    .chain(),
+            )
+            .add_systems(
+                Update,
+                (minimap::input, minimap::commands, minimap::place_camera).chain().before(camera::control),
+            )
             .add_systems(
                 Update,
                 (
@@ -173,7 +186,7 @@ impl Plugin for WorldPlugin {
                 (
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
-                    camera::control,
+                    camera::control.run_if(minimap::pointer_free),
                     (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
@@ -194,35 +207,60 @@ struct WorldSetup {
 #[derive(Resource, Clone)]
 struct StartedWith(WorldSetup);
 
-/// A new game was asked for (new-game dialog); built next in this frame.
+/// What the view rebuilds next frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Restart {
+    /// A new game with this seed (new-game dialog), at its home city.
+    NewGame(u64),
+    /// Another city of the running game (minimap): the game goes on.
+    City(u64),
+}
+
 #[derive(Resource)]
-struct PendingRestart(u64);
+pub struct PendingRestart(pub Restart);
 
 fn request_restart(mut requests: MessageReader<crate::new_game::NewGameRequest>, mut commands: Commands) {
     if let Some(r) = requests.read().last() {
-        commands.insert_resource(PendingRestart(r.seed));
+        commands.insert_resource(PendingRestart(Restart::NewGame(r.seed)));
     }
 }
 
-/// New game with another seed: removes the world view (everything in the
-/// scene that is not UI or a window) and builds it again from the new game.
+/// Entities of the client that live across rebuilds of the world view
+/// (the minimap camera).
+#[derive(Component)]
+pub struct KeepOnRestart;
+
+/// Removes the world view (everything in the scene that is not UI, a window
+/// or kept) and builds it again: from a new game, or for another city of
+/// the running one.
 fn restart_world(world: &mut World) {
-    let Some(PendingRestart(seed)) = world.remove_resource::<PendingRestart>() else {
+    let Some(PendingRestart(restart)) = world.remove_resource::<PendingRestart>() else {
         return;
     };
     let Some(StartedWith(mut setup)) = world.remove_resource::<StartedWith>() else {
         return;
     };
-    setup.options.seed = seed;
-    info!(system = "client", seed, "new game: rebuilding the world view");
+    let old = world.remove_resource::<GameLink>();
+    let running = match restart {
+        Restart::NewGame(seed) => {
+            setup.options.seed = seed;
+            setup.options.city = None;
+            info!(system = "client", seed, "new game: rebuilding the world view");
+            None
+        }
+        Restart::City(city) => {
+            setup.options.city = Some(city);
+            info!(system = "client", city, "other city: rebuilding the world view");
+            old.map(|l| (l.session, l.ticks_per_second))
+        }
+    };
     let roots: Vec<Entity> = world
-        .query_filtered::<Entity, (With<Transform>, Without<ChildOf>, Without<Node>, Without<Window>)>()
+        .query_filtered::<Entity, (With<Transform>, Without<ChildOf>, Without<Node>, Without<Window>, Without<KeepOnRestart>)>()
         .iter(world)
         .collect();
     for e in roots {
         world.entity_mut(e).despawn();
     }
-    world.remove_resource::<GameLink>();
     world.remove_resource::<CityView>();
     world.remove_resource::<HeightGrid>();
     world.remove_resource::<WorldFrame>();
@@ -232,17 +270,21 @@ fn restart_world(world: &mut World) {
     world.insert_resource(agents::Travellers::default());
     world.insert_resource(SimEvents::default());
     world.insert_resource(setup);
-    setup_world(world);
+    build_world(world, running);
 }
 
 fn setup_world(world: &mut World) {
+    build_world(world, None);
+}
+
+fn build_world(world: &mut World, running: Option<(Session, f32)>) {
     let started = std::time::Instant::now();
     let setup = world.remove_resource::<WorldSetup>().expect("inserted by plugin");
     world.insert_resource(StartedWith(setup.clone()));
     let style = world.resource::<WorldStyle>().clone();
     let palette = world.resource::<Palette>().clone();
     spawn_lights_and_camera(world, &style, &palette);
-    match start_game(&setup, &style) {
+    match start_game(&setup, &style, running) {
         Ok((link, city, frame, grid)) => {
             let mut link = link;
             let mut view = city;
@@ -447,10 +489,9 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
 }
 
 /// Creates the game, picks the city and loads its terrain.
-fn start_game(
-    setup: &WorldSetup,
-    style: &WorldStyle,
-) -> Result<(GameLink, CityView, WorldFrame, HeightGrid), String> {
+/// A new game for the view: content, settings from the options, the clock
+/// moved on to the view's start hour. Returns the session and its speed.
+fn new_session(setup: &WorldSetup, style: &WorldStyle) -> Result<(Session, f32), String> {
     let loaded = content::ContentSet::load(&setup.root, &content::LoadOptions::default())
         .map_err(|errs| format!("content: {} errors, first: {:?}", errs.len(), errs.first()))?;
     let content = Arc::new(loaded.content);
@@ -480,7 +521,19 @@ fn start_game(
     session.advance(style.start_hour * ticks_per_hour);
     // The view shows every trip of the shown city (spec: citizen events only for subscribers).
     session.game_options().watch_all_citizens(true);
+    Ok((session, ticks_per_second))
+}
 
+fn start_game(
+    setup: &WorldSetup,
+    style: &WorldStyle,
+    running: Option<(Session, f32)>,
+) -> Result<(GameLink, CityView, WorldFrame, HeightGrid), String> {
+    let o = &setup.options;
+    let (session, ticks_per_second) = match running {
+        Some(r) => r,
+        None => new_session(setup, style)?,
+    };
     let q = |name: &str, args: &Value| session.query(name, args).map_err(|e| e.to_string());
     let city = match o.city {
         Some(c) => c,

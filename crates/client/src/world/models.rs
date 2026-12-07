@@ -262,9 +262,8 @@ pub fn spawn_waiting(
         if !library.settled(&want.id) {
             continue;
         }
-        let mut e = commands.entity(entity);
-        e.insert(ModelSpawned);
         let Some(model) = library.get(&want.id) else {
+            commands.entity(entity).try_insert(ModelSpawned);
             continue;
         };
         let tinted = tint.map(|t| {
@@ -279,19 +278,30 @@ pub fn spawn_waiting(
                 })
                 .clone()
         });
-        e.with_children(|c| {
-            for part in &model.parts {
+        let parts: Vec<_> = model
+            .parts
+            .iter()
+            .map(|part| {
                 let material = match (tint, &tinted) {
                     (Some(t), Some(m)) if part.material_name.as_deref() == Some(t.material) => m.clone(),
                     _ => part.material.clone(),
                 };
-                let mut child = c.spawn((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform));
-                if part.node.starts_with("wheel_") {
-                    child.insert(Wheel {
-                        radius: wheel_radius(part),
-                    });
+                let wheel = part.node.starts_with("wheel_").then(|| Wheel { radius: wheel_radius(part) });
+                ((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform), wheel)
+            })
+            .collect();
+        // travellers may be despawned by commands of the same frame: then
+        // there is nothing to attach the parts to
+        commands.entity(entity).queue_silenced(move |mut e: EntityWorldMut| {
+            e.insert(ModelSpawned);
+            e.with_children(|c| {
+                for (bundle, wheel) in parts {
+                    let mut child = c.spawn(bundle);
+                    if let Some(w) = wheel {
+                        child.insert(w);
+                    }
                 }
-            }
+            });
         });
     }
 }

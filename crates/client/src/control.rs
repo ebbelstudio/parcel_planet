@@ -108,6 +108,8 @@ enum Job {
         /// World view: camera drawing into an image, spawned with the request so
         /// the image exists in the renderer once the frames have passed.
         photo: Option<(Entity, Handle<Image>)>,
+        /// An image some camera already draws into (the minimap globe).
+        image: Option<Handle<Image>>,
     },
 }
 
@@ -201,6 +203,39 @@ fn deferred_job(world: &mut World, method: &str, params: Value) -> Result<(u32, 
             if p.path.extension().and_then(|e| e.to_str()) != Some("png") {
                 return Err(RpcError::invalid_params("path must end with .png"));
             }
+            match p.target.as_deref() {
+                None | Some("view") => {}
+                Some("window") => {
+                    if screen_locked() {
+                        return Err(RpcError::game(
+                            "E-CLIENT-0007",
+                            "the screen is locked, the screenshot would be blank; unlock the Mac and try again",
+                        ));
+                    }
+                    let frames = p.settle_frames.unwrap_or(SCREENSHOT_SETTLE_FRAMES);
+                    return Ok((frames, Job::Screenshot { path: p.path, done: None, waited: 0, photo: None, image: None }));
+                }
+                Some("minimap") => {
+                    let image = world
+                        .get_resource::<crate::world::minimap::Minimap>()
+                        .map(|m| m.image.clone())
+                        .ok_or_else(|| RpcError::game("E-CLIENT-0003", "the minimap needs the world view"))?;
+                    let frames = p.settle_frames.unwrap_or(SCREENSHOT_SETTLE_FRAMES);
+                    return Ok((
+                        frames,
+                        Job::Screenshot {
+                            path: p.path,
+                            done: None,
+                            waited: 0,
+                            photo: None,
+                            image: Some(image),
+                        },
+                    ));
+                }
+                Some(other) => {
+                    return Err(RpcError::invalid_params(format!("unknown target {other}; known: view, window, minimap")));
+                }
+            }
             let photo = crate::world::photo_camera(world);
             // A hidden window is not presented (at least on macOS): the image would be blank.
             // The world view's photo camera does not need the window.
@@ -230,6 +265,7 @@ fn deferred_job(world: &mut World, method: &str, params: Value) -> Result<(u32, 
                     done: None,
                     waited: 0,
                     photo,
+                    image: None,
                 },
             ))
         }
@@ -287,8 +323,9 @@ fn advance_pending(world: &mut World, pending: &mut Vec<Pending>) {
                 done,
                 waited,
                 photo,
+                image,
             } => match done {
-                None => *done = Some(take_screenshot(world, path.clone(), photo.take())),
+                None => *done = Some(take_screenshot(world, path.clone(), photo.take(), image.take())),
                 Some(slot) => {
                     *waited += 1;
                     let result = slot.lock().unwrap_or_else(|p| p.into_inner()).take();
@@ -324,12 +361,14 @@ fn take_screenshot(
     world: &mut World,
     path: PathBuf,
     photo: Option<(Entity, Handle<Image>)>,
+    image: Option<Handle<Image>>,
 ) -> ScreenshotSlot {
     let slot: ScreenshotSlot = Arc::new(Mutex::new(None));
     let result_slot = Arc::clone(&slot);
-    let (request, photo) = match photo {
-        Some((camera, image)) => (Screenshot::image(image), Some(camera)),
-        None => (Screenshot::primary_window(), None),
+    let (request, photo) = match (photo, image) {
+        (Some((camera, image)), _) => (Screenshot::image(image), Some(camera)),
+        (None, Some(image)) => (Screenshot::image(image), None),
+        (None, None) => (Screenshot::primary_window(), None),
     };
     world
         .spawn(request)
@@ -378,6 +417,29 @@ struct ScreenshotParams {
     settle_frames: Option<u32>,
     #[serde(default)]
     hide_ui: bool,
+    /// `view` (default: the world view, or the window), `window` (the
+    /// window with the UI, needs an unlocked screen) or `minimap` (the globe
+    /// image of the minimap, without the panel around it).
+    #[serde(default)]
+    target: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MinimapRotateParams {
+    #[serde(default)]
+    yaw_deg: Option<f32>,
+    #[serde(default)]
+    pitch_deg: Option<f32>,
+    #[serde(default)]
+    distance: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MinimapClickParams {
+    u: f32,
+    v: f32,
 }
 
 #[derive(Deserialize)]
@@ -504,6 +566,30 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
                         format!("no world view or no traveller by {} on the way", p.mode),
                     )
                 })
+            },
+        )
+        .typed(
+            "minimap.state",
+            "Minimap: camera place, whether folded, the shown city, where the globe comes from, and every city with its place in the globe image (u, v from -0.5 to 0.5, v down) and whether it faces the camera.",
+            |world: &mut World, _: Empty| {
+                crate::world::minimap::state(world)
+                    .ok_or_else(|| RpcError::game("E-CLIENT-0003", "the minimap needs the world view"))
+            },
+        )
+        .typed(
+            "minimap.rotate",
+            "Turn the minimap globe: camera {yaw_deg?, pitch_deg?, distance?} around the planet (distance in globe radii). Answers the new state.",
+            |world: &mut World, p: MinimapRotateParams| {
+                crate::world::minimap::rotate(world, p.yaw_deg, p.pitch_deg, p.distance)
+                    .ok_or_else(|| RpcError::game("E-CLIENT-0003", "the minimap needs the world view"))
+            },
+        )
+        .typed(
+            "minimap.click",
+            "Click the minimap globe at {u, v} (image place as in minimap.state): near a city it opens that city in the view (the game goes on), elsewhere it turns the globe there.",
+            |world: &mut World, p: MinimapClickParams| {
+                crate::world::minimap::click(world, Vec2::new(p.u, p.v))
+                    .ok_or_else(|| RpcError::game("E-CLIENT-0003", "the minimap needs the world view"))
             },
         )
         .typed(
