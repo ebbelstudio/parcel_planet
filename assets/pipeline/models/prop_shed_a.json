@@ -1,0 +1,12 @@
+{
+  "id": "prop_shed_a",
+  "object": "small wooden garden shed with a pitched roof, one door and a small window",
+  "size_m": [
+    2.5,
+    null,
+    2.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 250,
+  "_doc": "Small detail props requested by the world thread (07.12.2026)."
+}

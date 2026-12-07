@@ -1,0 +1,12 @@
+{
+  "id": "prop_litter_bin_a",
+  "object": "public litter bin on a short post",
+  "size_m": [
+    null,
+    1.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 100,
+  "_doc": "Small detail props requested by the world thread (07.12.2026)."
+}

@@ -1,0 +1,18 @@
+{
+  "id": "prop_awning_a",
+  "object": "shop awning with a straight sloped canvas and a valance at the front, mounted on a thin frame",
+  "size_m": [
+    3.0,
+    null,
+    1.2
+  ],
+  "fit_axis": "box",
+  "target_polycount": 150,
+  "_doc": "Small detail props requested by the world thread (07.12.2026). The canvas is firm_primary so the game can paint awnings in several colours.",
+  "firm_colors": {
+    "firm_primary": "coral"
+  },
+  "required_materials": [
+    "firm_primary"
+  ]
+}
