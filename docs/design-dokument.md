@@ -225,6 +225,8 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 
 - Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen gebündelt in Containern per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell). Der Container ist dabei nur Behälter für Pakete und Briefe des Spielers.
 - Anfangs bucht der Spieler Platz bei öffentlichen Häfen und Flughäfen. Eigene Anlagen sind möglich, aber extrem teuer.
+- **Luftfracht und Drehkreuze (Keith, 07.12.2026):** Am Flughafen werden Pakete in Luftfrachtcontainer (ULD) geladen, die in den Frachtraum passen. Wie Seecontainer, Paletten und Rollbehälter sind ULDs nur ein Hilfsmittel, um Pakete gebündelt zu transportieren, kein Kundengut. Im ersten Fernverkehr dürfen Pakete auch lose oder in Rollbehältern geladen werden; ULDs kommen in einer späteren Ausbaustufe.
+- Später können Flughäfen als Drehkreuze arbeiten: Flüge aus vielen Städten landen dort, die Pakete werden umgeladen und fliegen gebündelt weiter. Ein Drehkreuz spart Direktflüge zwischen allen Städten, kostet aber Umschlagzeit und braucht genug Durchsatz am Umschlagplatz. Der Umschlag läuft über das Frachtterminal am Flughafen mit denselben Anlagen wie im Sortierzentrum.
 - **Schiffe tragen, was man sieht (Keith, 07.12.2026):** Schiffe sind stilisiert und deutlich kürzer als echte, die Container darauf behalten ihre echte Größe. Ein Schiff transportiert genau die sichtbare Menge: das Containerschiff 16 Container (2 lang, 4 breit, 2 hoch), der Feeder 8. Die Seefracht-Ökonomie und das Balancing rechnen mit diesen Kapazitäten, nicht mit realen Schiffsgrößen. Die Werte stehen in content/vehicles (`containers`); die Stadtansicht stellt genau diesen Block aufs Deck. Bis der Seeverkehr kommt, sind die Schiffe nicht kaufbar.
 
 ### Bahn
@@ -409,7 +411,7 @@ Gebaut wird in Abschnitten, die jeweils spielbar und über die Testschnittstelle
 5. **Region und Welt:** mehrere Städte, Staaten, Vertrauen, Zoll, Fernverkehr per LKW, Bahn, See und Luft, Schmuggel und Scanner.
 6. **Wettbewerb:** Preise, Markentreue, Werbung, Kredite, Pleite, Übernahmen.
 7. **Mehrspieler:** Server, bis 12 Spieler, Koop, Tempo-Abstimmung, Speichern, KI-Vertretung.
-8. **Spätes Spiel und Balancing:** eigene Straßen, Häfen und Flughäfen, Disponenten, lernende Balancing-KI.
+8. **Spätes Spiel und Balancing:** eigene Straßen, Häfen und Flughäfen, Flughäfen als Drehkreuze mit Luftfrachtcontainern (ULD), Disponenten, lernende Balancing-KI.
 
 Eigene Threads pro System: Simulation und Wirtschaft, Spieldesign und Balancing, Planet und Darstellung, Oberfläche, 3D-Modelle mit Meshy, Animation, Netzwerk und Server, KI-Gegner und Balancing-KI, Testschnittstelle, Ton.
 
