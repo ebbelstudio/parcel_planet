@@ -94,3 +94,5 @@ Neue Komponenten entstehen nur im Kit, mit Beispielseite in der Komponenten-Gale
 - **Ziffern fester Breite** über das OpenType-Merkmal `tnum` bei allen Beträgen, Zahlen und Uhrzeiten.
 - **Werte in Bedienelementen sind ganze Zahlen** (Schieber, Zahleneingabe, Auswahlindex, Fortschritt in Promille).
 - **Steuerung ohne Steuerport:** `pp-client` nimmt `--input`, `--ui-tree`, `--screenshot`, `--exit`. Der Steuerport der Testschnittstelle nutzt dieselben Bausteine.
+- **Seed im Neues-Spiel-Dialog (Keith, 07.12.):** Das Seed-Feld ist anfangs leer und zeigt „zufällig“; dann wählt der Client beim Start `GameSettings::random_seed()`. Der Würfel-Knopf trägt einen neuen Zufallsseed ins Feld ein. Ein eingetippter Seed (nur Ziffern, bis u64) baut genau diese Welt. Der Seed der laufenden Welt steht als reine Ziffernfolge ohne Tausenderpunkte in der Anzeige (`hud.world.seed`), damit er sich kopieren und wieder eintippen lässt; der Knopf daneben kopiert ihn in die Zwischenablage.
+- **Texteingabe auf Bevys `TextInput`** (Bevy 0.20) mit Zeichenfilter, Höchstlänge und eigenem Platzhalter. Die Zwischenablage braucht das Bevy-Feature `system_clipboard`.

@@ -1,0 +1,12 @@
+{
+  "id": "bld_crane_gantry_a",
+  "object": "rail gantry crane, two tall portal legs on rails bridged by a box girder, trolley with hoist hanging below, cabin on one leg",
+  "size_m": [
+    16,
+    null,
+    8
+  ],
+  "fit_axis": "within",
+  "target_polycount": 1200,
+  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
+}

@@ -61,3 +61,17 @@ ui-gallery-dialog-message = Alle Sendungen der Filiale gehen an das nächste Sor
 ui-gallery-toast-message = Postwagen 3 steht im Stau. Klicken zeigt ihn auf der Karte.
 ui-gallery-panel-title = Finanzen
 ui-gallery-panel-body = Panels lassen sich an der Kopfzeile verschieben.
+
+ui-gallery-world = Welt
+ui-newgame-open = Neue Welt …
+ui-newgame-title = Neue Welt erstellen
+ui-newgame-intro = Jede Welt entsteht aus einem Seed. Gleicher Seed, gleiche Welt.
+ui-newgame-seed = Seed
+ui-newgame-seed-random = zufällig
+ui-newgame-seed-roll = Neuen zufälligen Seed würfeln
+ui-newgame-seed-hint = Leer lassen für eine zufällige Welt oder einen Seed eingeben, um eine bestimmte Welt zu bauen.
+ui-newgame-seed-too-large = Dieser Seed ist zu groß. Erlaubt sind Zahlen bis 18446744073709551615.
+ui-newgame-start = Welt erstellen
+ui-world-seed = Seed
+ui-world-seed-none = noch keine Welt
+ui-world-seed-copy = Seed kopieren

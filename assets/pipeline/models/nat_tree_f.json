@@ -1,0 +1,16 @@
+{
+  "id": "nat_tree_f",
+  "object": "spruce tree, tall narrow faceted cone of dark green layers, short brown trunk",
+  "size_m": [
+    null,
+    10.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 400,
+  "biomes": [
+    "boreal",
+    "alpine"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references. Dark needles use the palette colour conifer (added 07.12.2026)."
+}

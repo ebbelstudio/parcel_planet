@@ -1,0 +1,18 @@
+{
+  "id": "bld_terminal_port_a",
+  "object": "harbour freight terminal hall, long low warehouse with wide roller doors along one side, small office block on one end, flat roof",
+  "size_m": [
+    16,
+    null,
+    16
+  ],
+  "fit_axis": "within",
+  "target_polycount": 1600,
+  "firm_colors": {
+    "firm_primary": "sky_blue"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
+}

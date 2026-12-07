@@ -1,0 +1,24 @@
+{
+  "id": "nat_rock_b",
+  "object": "medium boulder, chunky faceted grey rock with flat facets, one grey color",
+  "size_m": [
+    null,
+    1.5,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Meshy painted it in patchwork colours; remapped to greys.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "arid",
+    "alpine"
+  ],
+  "palette_remap": {
+    "coral": "rock",
+    "mustard": "concrete",
+    "mint": "rock",
+    "meadow": "rock"
+  }
+}

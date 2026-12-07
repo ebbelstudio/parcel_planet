@@ -16,6 +16,7 @@ Spec: `docs/specs/ui-designsystem.md`. Code: `crates/ui_kit/` (Kit), `crates/cli
 - Bedienelemente ändern keinen Spielzustand: sie tragen ein `Intent` (Spielkommando als JSON oder Client-Kommando wie `ui.open`); der Client schickt es weiter (`crates/client/src/intents.rs`). (Wächter: guards client_does_not_depend_on_sim)
 - Status nie nur über Farbe: `status_light` und `toast` zeigen immer Icon und Text. (nur Absprache)
 - Neue Komponenten nur im Kit (`crates/ui_kit/src/widgets/build.rs`) und immer mit Eintrag in der Galerie (`crates/client/src/gallery.rs`). (nur Absprache)
+- Texteingaben über `text_input` (`crates/ui_kit/src/widgets/input.rs`) auf Bevys `TextInput`: Zeichensatz und Höchstlänge im `InputSpec`; Text, der nicht passt, wird mit E-UI-0025 abgelehnt. Code setzt Text mit `UiSetText`, der UI-Baum zeigt den getippten Text statt des Platzhalters. (Test: input.rs spec_checks_chars_and_length; Durchlauf per `--input type`)
 - Bevy-Features nur im Workspace-`Cargo.toml` festlegen, nie je Crate: jede Abweichung baut Bevy ein weiteres Mal. (nur Absprache)
 
 ## Prüfen ohne Fenster-Bedienung
@@ -24,7 +25,10 @@ Spec: `docs/specs/ui-designsystem.md`. Code: `crates/ui_kit/` (Kit), `crates/cli
 cargo run -p client -- --lang qps --input '{"action":"click","id":"gallery.buttons.primary"}' --ui-tree /tmp/tree.json --screenshot /tmp/g.png --exit
 ```
 
+Screenshots nur mit sichtbarem Fenster: `--hidden` zusammen mit `--screenshot` lehnt der Client mit E-CLIENT-0006 ab, weil macOS ein verstecktes Fenster nicht zeichnet. (Test: `rejects_screenshot_of_hidden_window`)
+
 - `--input` nimmt ein `UiInput` als JSON (`click`, `hover`, `type`, `set_value`), mehrfach erlaubt.
+- Bei gesperrtem Bildschirm zeichnet macOS kein Fenster: Screenshots sind dann schwarz, UI-Baum und Eingaben funktionieren weiter.
 - `--ui-tree` schreibt den UI-Baum (ID, Komponente, Text-Schlüssel, Text, sichtbar, aktiv, Wert, Position, abgeschnitten).
 - Das Log nennt je Bedienung das Intent und am Ende mittlere und langsamste Bildzeit.
 - Für den Steuerport (`ui.tree`, `ui.click`, `screenshot`): `ui_kit::widgets::tree::ui_tree(world)`, `UiInputMsg` schreiben, `request_screenshot` in `crates/client/src/script.rs`.

@@ -23,7 +23,7 @@ export function readMeta(model) {
 
 export function writeMeta(model, { rotate_y_deg, scale }, check = null) {
   const path = metaPath(model);
-  const tasks = readTaskLog(model.id).steps;
+  const tasks = model.procedural ? [] : readTaskLog(model.id).steps; // built in code, no Meshy tasks
   const last = (stage) => tasks.filter((t) => t.stage === stage).at(-1);
   const used = ['concept', 'restyle', 'model'].map(last).filter(Boolean);
   const checkRon = check
@@ -39,9 +39,9 @@ export function writeMeta(model, { rotate_y_deg, scale }, check = null) {
 (
     id: ${str(model.id)},
     version: ${model.version ?? 1},
-    prompt: ${str(buildPrompt(model, loadStyle()))},
+    prompt: ${str(model.procedural ? model.object : buildPrompt(model, loadStyle()))},
     meshy_tasks: [${used.map((t) => `(stage: ${str(t.stage)}, task_id: ${str(t.task_id)}, credits: ${t.credits ?? 0})`).join(', ')}],
-    meshy_model: ${str(last('model')?.request?.ai_model ?? 'unknown')},
+    meshy_model: ${str(model.procedural ? 'procedural' : (last('model')?.request?.ai_model ?? 'unknown'))},
     created: ${str((last('model')?.at ?? new Date().toISOString()).slice(0, 10))},
     post: (rotate_y_deg: ${num(rotate_y_deg)}, scale: (${scale.map(num).join(', ')})),
     check: ${checkRon},

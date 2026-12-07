@@ -1,0 +1,15 @@
+{
+  "id": "nat_flowers_a",
+  "object": "small patch of wildflowers, round green leaf clumps with a few yellow and pink flowers on short stems, simple chunky shapes",
+  "size_m": [
+    1.0,
+    null,
+    1.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 250,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Second try was a dark broken blob.",
+  "biomes": [
+    "temperate"
+  ]
+}

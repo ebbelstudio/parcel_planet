@@ -1,0 +1,12 @@
+{
+  "id": "bld_tower_a",
+  "object": "airport control tower, slim concrete shaft with a wide glass cabin on top, small base building",
+  "size_m": [
+    8,
+    null,
+    8
+  ],
+  "fit_axis": "within",
+  "target_polycount": 1200,
+  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
+}

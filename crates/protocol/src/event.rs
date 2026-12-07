@@ -5,7 +5,8 @@
 
 use crate::command::ServiceRef;
 use crate::ids::{
-    BuildingId, CitizenId, CityId, FirmId, ManufacturerId, PriceTierId, VehicleId, VehicleModelId,
+    BuildingId, CitizenId, CityId, CountryId, FirmId, ManufacturerId, PriceTierId, VehicleId,
+    VehicleModelId,
 };
 use crate::units::{Cents, Tick};
 use serde::{Deserialize, Serialize};
@@ -107,6 +108,15 @@ pub enum Event {
     },
     #[serde(rename = "day.started")]
     DayStarted { day: u32, weekday: u8 },
+    /// Weather at a country's capital changed (wind force, direction it
+    /// comes from in degrees, precipitation 0 to 3).
+    #[serde(rename = "weather.changed")]
+    WeatherChanged {
+        country: CountryId,
+        wind_bft: u8,
+        wind_dir_deg: u16,
+        precipitation: u8,
+    },
     #[serde(rename = "firm.founded")]
     FirmFounded {
         firm: FirmId,
@@ -158,6 +168,7 @@ impl Event {
         match self {
             Event::GameStarted { .. } => "game.started",
             Event::DayStarted { .. } => "day.started",
+            Event::WeatherChanged { .. } => "weather.changed",
             Event::FirmFounded { .. } => "firm.founded",
             Event::MoneyTransferred { .. } => "money.transferred",
             Event::VehiclePurchased { .. } => "vehicle.purchased",

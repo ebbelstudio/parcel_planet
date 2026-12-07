@@ -43,8 +43,43 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "city.list",
-        description: "All cities with population.",
+        description: "All cities with country, population and position.",
         example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "country.list",
+        description: "Countries with biome, resources, favoured industry and cities.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "terrain.sample",
+        description: "Height (dm), ground kind and biome at a point (face, x and y in metres).",
+        example_args: r#"{"face": 0, "x": 120, "y": -40}"#,
+    },
+    QueryInfo {
+        name: "terrain.patch",
+        description: "Ground kinds as text rows (one letter per sample) and heights for a rectangle.",
+        example_args: r#"{"face": 0, "x": -200, "y": -200, "w": 400, "h": 400, "step": 20}"#,
+    },
+    QueryInfo {
+        name: "terrain.scatter",
+        description: "Scatter objects (model, position in dm, rotation) in a rectangle, without those on building plots.",
+        example_args: r#"{"face": 0, "x": -100, "y": -100, "w": 200, "h": 200}"#,
+    },
+    QueryInfo {
+        name: "terrain.rivers",
+        description: "Rivers as point lines with width, optionally of one city.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "weather.at",
+        description: "Weather now at a point: wind force in Beaufort, direction the wind comes from in degrees, precipitation 0 to 3.",
+        example_args: r#"{"face": 0, "x": 120, "y": -40}"#,
+    },
+    QueryInfo {
+        name: "weather.storms",
+        description: "Storm cells now active on a cube face: centre in metres, radius, heading and speed.",
+        example_args: r#"{"face": 0}"#,
     },
     QueryInfo {
         name: "city.overview",
@@ -97,6 +132,12 @@ pub fn event_examples() -> Vec<Event> {
             firms: 1,
         },
         Event::DayStarted { day: 1, weekday: 1 },
+        Event::WeatherChanged {
+            country: CountryId(0),
+            wind_bft: 4,
+            wind_dir_deg: 270,
+            precipitation: 1,
+        },
         Event::FirmFounded {
             firm: FirmId(0),
             home_city: CityId(0),
@@ -145,6 +186,7 @@ fn exhaustive(c: &Command, e: &Event) {
     match e {
         Event::GameStarted { .. }
         | Event::DayStarted { .. }
+        | Event::WeatherChanged { .. }
         | Event::FirmFounded { .. }
         | Event::MoneyTransferred { .. }
         | Event::VehiclePurchased { .. }

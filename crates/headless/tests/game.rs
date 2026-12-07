@@ -42,8 +42,14 @@ fn play_a_day_without_help() {
     let err = rpc_err(c.call("query.world.summary", Value::Null).unwrap_err());
     assert_eq!(err.error_code(), Some("E-HEADLESS-0002"));
 
+    // Without a seed the world is random, and the summary names the seed.
+    let random = c.call("game.new", json!({})).unwrap();
+    let seed = random["summary"]["seed"].as_u64().unwrap();
+    assert!((1..=protocol::replay::MAX_RANDOM_SEED).contains(&seed));
+
     let started = c.call("game.new", json!({"seed": 7})).unwrap();
     assert_eq!(started["summary"]["citizens"], 300);
+    assert_eq!(started["summary"]["seed"], 7);
     let sub = c
         .call(
             "events.subscribe",

@@ -9,5 +9,12 @@
   "fit_axis": "box",
   "target_polycount": 400,
   "_doc": "Garden and street greenery. Segment tiles along X, 2 m long. First try was a flat path strip; prompt narrowed. Second try came out as a cube.",
-  "max_axis_stretch": 1.5
+  "max_axis_stretch": 1.5,
+  "biomes": [
+    "temperate",
+    "boreal",
+    "arid",
+    "tropical",
+    "alpine"
+  ]
 }

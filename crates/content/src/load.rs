@@ -315,13 +315,28 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let worldgen = ctx.index("worldgen", worldgen, |w| w.id.clone());
     let setups = ctx.read_entries::<Setup>("content/setups");
     let setups = ctx.index("setup", setups, |s| s.id.clone());
+    let grounds = ctx.read_entries::<GroundType>("content/terrain");
+    let grounds = ctx.index("ground", grounds, |g| g.ground.as_str().to_string());
+    let grounds: BTreeMap<Ground, GroundType> =
+        grounds.into_values().map(|g| (g.ground, g)).collect();
+    let biomes = ctx.read_entries::<Biome>("content/biomes");
+    let biomes = ctx.index("biome", biomes, |b| b.id.clone());
+    let resources = ctx.read_entries::<Resource>("content/resources");
+    let resources = ctx.index("resource", resources, |r| r.id.clone());
+    let industries = ctx.read_entries::<Industry>("content/industries");
+    let industries = ctx.index("industry", industries, |i| i.id.clone());
 
     let time = ctx.read_single::<TimeBalance>("balance/time.ron");
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
+    let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
 
-    let (Some((time, time_src)), Some((citizens, cit_src)), Some((prices, price_src))) =
-        (time, citizens, prices)
+    let (
+        Some((time, time_src)),
+        Some((citizens, cit_src)),
+        Some((prices, price_src)),
+        Some((economy, _)),
+    ) = (time, citizens, prices, economy)
     else {
         return Err(ctx.issues);
     };
@@ -335,10 +350,15 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         buildings,
         worldgen,
         setups,
+        grounds,
+        biomes,
+        resources,
+        industries,
         balance: Balance {
             time,
             citizens,
             prices,
+            economy,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -689,6 +709,7 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         }
     }
 
+    validate_terrain(ctx, c);
     validate_balance(ctx, c, balance_src);
 }
 
@@ -719,6 +740,197 @@ fn check_asset(
         }
     }
     found
+}
+
+fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
+    for ground in Ground::ALL {
+        match c.grounds.get(&ground) {
+            None => ctx.issue(
+                Severity::Error,
+                None,
+                Some(ground.as_str()),
+                Some("ground"),
+                format!("content/terrain needs an entry for ground {ground:?}"),
+            ),
+            Some(g) => {
+                let id = ground.as_str();
+                let texture = ctx
+                    .root
+                    .join("assets/terrain")
+                    .join(format!("{}.png", g.texture));
+                if !is_valid_content_id(&g.texture) {
+                    ctx.entry_error(
+                        "ground",
+                        id,
+                        "texture",
+                        "texture name must use a-z, 0-9 and _ only",
+                    );
+                } else if !texture.exists() {
+                    let msg = format!("texture assets/terrain/{}.png is missing", g.texture);
+                    if ctx.options.strict_assets {
+                        ctx.entry_error("ground", id, "texture", msg);
+                    } else {
+                        ctx.entry_warning("ground", id, "texture", msg);
+                    }
+                }
+            }
+        }
+    }
+
+    for r in c.resources.values() {
+        check_asset(ctx, "resource", r.id.as_str(), "model", &r.model);
+    }
+
+    for i in c.industries.values() {
+        let id = i.id.as_str();
+        if i.inputs.is_empty() {
+            ctx.entry_error("industry", id, "inputs", "needs at least one resource");
+        }
+        for r in &i.inputs {
+            if !c.resources.contains_key(r) {
+                ctx.entry_error("industry", id, "inputs", format!("unknown resource {r}"));
+            }
+        }
+    }
+
+    for b in c.biomes.values() {
+        let id = b.id.as_str();
+        if b.snow_above_dm.is_some_and(|snow| snow <= b.rock_above_dm) {
+            ctx.entry_error("biome", id, "snow_above_dm", "must be above rock_above_dm");
+        }
+        if b.soil_permille > 1000 || b.bank_sand_permille > 1000 {
+            ctx.entry_error(
+                "biome",
+                id,
+                "soil_permille",
+                "shares are at most 1000 permille",
+            );
+        }
+        if b.rivers_per_city.0 > b.rivers_per_city.1 {
+            ctx.entry_error("biome", id, "rivers_per_city", "minimum is above maximum");
+        }
+        if b.wind_bft.0 > b.wind_bft.1 || b.wind_bft.1 > 12 {
+            ctx.entry_error(
+                "biome",
+                id,
+                "wind_bft",
+                "Beaufort range must rise and stay within 0 to 12",
+            );
+        }
+        if b.rain_permille > 1000 {
+            ctx.entry_error("biome", id, "rain_permille", "is at most 1000");
+        }
+        if b.resources.is_empty() {
+            ctx.entry_error("biome", id, "resources", "needs at least one resource");
+        }
+        for r in &b.resources {
+            if !c.resources.contains_key(r) {
+                ctx.entry_error("biome", id, "resources", format!("unknown resource {r}"));
+            }
+        }
+        // Every country gets a favoured industry that can work with its own
+        // resources, so a biome needs at least one such industry.
+        let workable = c
+            .industries
+            .values()
+            .any(|i| i.inputs.iter().all(|r| b.resources.contains(r)));
+        if !workable {
+            ctx.entry_error(
+                "biome",
+                id,
+                "resources",
+                "no industry can work with these resources alone",
+            );
+        }
+        let mut seen = BTreeSet::new();
+        for (ground, list) in &b.scatter {
+            if !seen.insert(*ground) {
+                ctx.entry_error(
+                    "biome",
+                    id,
+                    "scatter",
+                    format!("ground {ground:?} is listed twice"),
+                );
+            }
+            for sc in list {
+                if sc.per_hectare == 0 {
+                    ctx.entry_error(
+                        "biome",
+                        id,
+                        "scatter",
+                        format!("density of {} must be greater than 0", sc.model),
+                    );
+                }
+                check_asset(ctx, "biome", id, "scatter", &sc.model);
+            }
+        }
+    }
+
+    for w in c.worldgen.values() {
+        let id = w.id.as_str();
+        let t = &w.terrain;
+        if w.cities_per_country == 0 {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "cities_per_country",
+                "must be greater than 0",
+            );
+        }
+        if w.biomes.is_empty() {
+            ctx.entry_error("worldgen", id, "biomes", "needs at least one biome");
+        }
+        for (bt, weight) in &w.biomes {
+            if !c.biomes.contains_key(bt) {
+                ctx.entry_error("worldgen", id, "biomes", format!("unknown biome {bt}"));
+            }
+            if *weight == 0 {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "biomes",
+                    format!("weight of {bt} must be greater than 0"),
+                );
+            }
+        }
+        let cells = [
+            t.hill_cell_m,
+            t.bump_cell_m,
+            t.soil_cell_m,
+            t.river_segment_m,
+            t.scatter_cell_m,
+        ];
+        if cells.contains(&0) || t.river_width_m.0 == 0 || t.river_width_m.0 > t.river_width_m.1 {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "terrain",
+                "cell sizes and river widths must be greater than 0, minimum width not above maximum",
+            );
+        }
+        let wt = &w.weather;
+        let ranges = [wt.storm_radius_m, wt.storm_speed_kmh, wt.storm_hours];
+        if wt.region_cell_m == 0
+            || wt.change_minutes == 0
+            || wt.storm_bft > 12
+            || ranges.iter().any(|r| r.0 == 0 || r.0 > r.1)
+        {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "weather",
+                "sizes and ranges must be greater than 0 and rising, storm_bft at most 12",
+            );
+        }
+        if t.river_turn_permille > 1000 {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "terrain",
+                "river_turn_permille is at most 1000",
+            );
+        }
+    }
 }
 
 fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price_src]: [usize; 3]) {

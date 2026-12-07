@@ -6,6 +6,7 @@
 //   check     run the acceptance checks and print the report
 //   sheet     render the contact sheet
 //   decals    render assets/decals/src/*.svg to palette PNGs
+//   terrain   render tileable ground textures to assets/terrain/<type>.png
 import { listModelIds } from './config.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -61,12 +62,17 @@ switch (cmd) {
     for (const name of ids.length ? ids : listDecals()) console.log(await renderDecal(name));
     break;
   }
+  case 'terrain': {
+    const { loadTerrain, renderTerrain } = await import('./terrain.mjs');
+    for (const type of ids.length ? ids : Object.keys(loadTerrain().types)) console.log(await renderTerrain(type));
+    break;
+  }
   case 'sheet': {
     const { renderSheet } = await import('./sheet.mjs');
     console.log(await renderSheet(targets, flags.out));
     break;
   }
   default:
-    console.error('usage: pp-assets concept|model|process|check|decals|sheet [ids...] [--refs=a,b] [--rotate=deg]');
+    console.error('usage: pp-assets concept|model|process|check|decals|terrain|sheet [ids...] [--refs=a,b] [--rotate=deg]');
     process.exitCode = 2;
 }

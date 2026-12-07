@@ -1,0 +1,15 @@
+{
+  "id": "nat_tree_g",
+  "object": "acacia tree, flat wide umbrella crown in green, thin forked brown trunk",
+  "size_m": [
+    null,
+    6.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 450,
+  "biomes": [
+    "arid"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

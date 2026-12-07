@@ -1,0 +1,15 @@
+{
+  "id": "nat_rock_red_a",
+  "object": "red sandstone rock formation with flat top and layered sides",
+  "size_m": [
+    null,
+    3.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 400,
+  "biomes": [
+    "arid"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

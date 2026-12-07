@@ -33,6 +33,11 @@ numeric_id!(
     u32
 );
 numeric_id!(
+    /// A country (Staat) with its own state post, biome and resources.
+    CountryId,
+    u16
+);
+numeric_id!(
     /// A single citizen of the world.
     CitizenId,
     u32
@@ -147,6 +152,18 @@ content_id!(
 content_id!(
     /// A game setup preset from `content/setups/`.
     SetupId
+);
+content_id!(
+    /// A natural resource (wood, ore, ...) from `content/resources/`.
+    ResourceId
+);
+content_id!(
+    /// An industry that processes resources, from `content/industries/`.
+    IndustryId
+);
+content_id!(
+    /// A biome (temperate, arid, ...) from `content/biomes/`.
+    BiomeId
 );
 
 #[cfg(test)]

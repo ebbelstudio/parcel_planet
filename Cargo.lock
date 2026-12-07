@@ -2174,9 +2174,11 @@ name = "client"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "content",
  "control",
  "l10n",
  "memory-stats",
+ "protocol",
  "serde",
  "serde_json",
  "telemetry",

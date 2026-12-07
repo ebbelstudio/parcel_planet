@@ -14,12 +14,14 @@ Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, 
 
 ## Palette
 
-24 feste Farben. Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
+26 feste Farben (Salbeigrün und Tannengrün am 07.12.2026 von Keith ergänzt). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
 
 | Gruppe | Name | Hex | Verwendung |
 | --- | --- | --- | --- |
 | Natur | Wiese | #8DBF5A | Gras, Parks |
 | Natur | Laub dunkel | #5E9A47 | Bäume, Hecken |
+| Natur | Salbeigrün | #A3B58A | Blätter, Kakteen, ruhige Flächen |
+| Natur | Tannengrün | #3D6B4C | Nadelbäume, Schatten im Laub |
 | Natur | Sand | #E8CF94 | Strand, Wege |
 | Natur | Erde | #B98A5E | Äcker, Baustellen |
 | Natur | Fels | #9C8F86 | Berge, Steine |
@@ -102,6 +104,9 @@ Umsetzung (Stand 07.12.2026):
 - Aufkleber statt Text im Modell: Pakete haben die Andockpunkte `socket_label_top`, `socket_label_front` und `socket_label_right`. Das Spiel legt dort Aufkleber aus `assets/decals/` an (128 px, nur Palettenfarben, Quellen als SVG in `assets/decals/src/`, erzeugt mit `pp-assets decals`). Oben klebt immer der Versandschein `shipping_label`, vorn und rechts das Zeichen der Zusatzleistung: zerbrechlich `fragile` mit `this_side_up` (Pfeile „oben“), gekühlt `cooled`, Express `express`, Wert `value`. Das Kontaktblatt zeigt eine Reihe je Leistung. Welche Leistung welches Zeichen bekommt, legen die Spieldaten fest.
 - Farbkorrektur je Modell: Färbt Meshy wiederholt eine Fläche falsch (helle Wände als Schiefergrau), tauscht `palette_remap` in der Modellvorlage nach dem Einrasten eine ganze Palettenfarbe gegen eine andere.
 - Briefkästen: Jedes Wohnhaus hat den Andockpunkt `socket_mailbox` vorn rechts am Boden. Dort steht ein Hausbriefkasten (`prop_mailbox_a`, `prop_mailbox_b`), bei Wohnblöcken die Briefkastenanlage `prop_mailbox_bank_a`. Er nimmt nur Briefe an, nie Pakete (Keith, 07.12.2026). Öffentliche Einwurfbriefkästen `prop_postbox_a` bis `c` tragen die Firmenfarben der Firma, die sie leert.
+- Blumen aus Code (Keith, 07.12.2026): Blumen entstehen nicht in Meshy, sondern in `tools/asset-pipeline/src/procedural.mjs` aus wenigen Flächen. Eine Vorlage mit dem Feld `procedural` nennt Form (`tulip`, `daisy`, `spike`, `sun`), Anzahl, Höhen, Startwert und Farben, optional einen Behälter (`bed` Hochbeet, `pot` Blumentopf). Das Modell hat die Materialien `base` (Stiel, Blätter), `petal` (Blüte), `center` und bei Behältern `container` und `soil`. Das Spiel färbt `petal` je Exemplar mit einer Farbe aus `petal_colors` der Vorlage ein; die erste ist die Grundfarbe im Modell. Gleiche Vorlage ergibt dieselbe Datei. Modelle: `nat_flower_tulip_a`, `nat_flower_daisy_a`, `nat_flower_spike_a`, `nat_flower_sun_a`, `nat_flower_tropical_b`, `prop_flowerbed_a`, `prop_planter_a`.
+- Telefonzellen `prop_phonebooth_a` (klassisch) und `prop_phonebooth_c` (Wandtelefon an Säule) tragen `firm_primary`, damit eine Telefonfirma sie einfärben kann.
+- Frachtterminals (Keith, 07.12.2026): Ein gekauftes Terminal im Hafen, Bahnhof oder Flughafen ist eine Fläche mit 8-m-Plätzen. Kräne und Ausstattung sind einzelne Modelle, die der Spieler dort auf ganze Plätze setzt. Diese Modelle haben `fit_axis: "within"`: Sie werden gleichmäßig skaliert, passen in ihre Grundfläche und füllen sie auf mindestens einer Achse. Belegte Plätze: Abfertigungshallen `bld_terminal_port_a`, `bld_terminal_rail_a`, `bld_terminal_air_a` 2×2, Kai-Containerkran `bld_port_crane_a` 2×2 an Land (der Ausleger ragt übers Wasser, er steht deshalb immer an der Kaimauer), Bahn-Portalkran `bld_crane_gantry_a` 2×1, Hafen-Mobilkran `bld_crane_mobile_a` 1×1, Laderampe `prop_loading_ramp_a` und Palettenregal `prop_pallet_rack_a` je 1×1. Für eigene Häfen, Bahnhöfe und Flughäfen: Bahnhof `bld_station_a` 2×1, Bahnhofshalle `bld_station_b` 3×2, Tower `bld_tower_a` 1×1, Hangar `bld_hangar_a` 3×3. Prellbock, Signal, Windsack und Pistenlicht sind Zubehör für Gleise und Pisten und belegen keinen Platz. Bodenflächen (Ladeflächen, Kai, Gleise, Bahnsteige, Pisten, Rollwege, Vorfeld) entstehen per Code.
 - Ausnahmen je Modell stehen in der Vorlage und werden im `_doc` begründet: `max_axis_stretch`, `stack_cap_band`, `palette_remap`.
 - Partner-Shops: Läden und Kioske haben die Andockpunkte `socket_partner_1` und `socket_partner_2`. Dort hängt das Partnerschild `prop_partner_sign_a` des eingemieteten Paketdienstes in dessen Firmenfarben mit Logo als Aufkleber. Die Markise ist `firm_primary`, damit eine eigene Filiale die Firmenfarbe trägt.
 - Vielfalt: Jedes Gebäude bekommt Varianten (`_a`, `_b`, …), erzeugt in Serie nach der Freigabe der Stilanker.

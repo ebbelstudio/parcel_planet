@@ -1,0 +1,20 @@
+{
+  "id": "nat_cliff_a",
+  "object": "straight cliff wall segment, layered faceted grey rock, flat top, flat back",
+  "size_m": [
+    4.0,
+    3.0,
+    2.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 500,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Segment must be exactly 4 x 3 x 2 m to tile, so more stretch is allowed.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "arid",
+    "tropical",
+    "alpine"
+  ],
+  "max_axis_stretch": 1.7
+}

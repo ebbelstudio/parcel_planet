@@ -1,0 +1,15 @@
+{
+  "id": "nat_flowers_tropical_a",
+  "object": "tropical flower bush, green leaves with big coral and yellow blossoms",
+  "size_m": [
+    null,
+    1.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 350,
+  "biomes": [
+    "tropical"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

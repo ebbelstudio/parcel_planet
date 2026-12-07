@@ -1,0 +1,12 @@
+{
+  "id": "prop_loading_ramp_a",
+  "object": "loading ramp, raised concrete platform with a sloped ramp at one end and a steel edge, for trucks to back up to",
+  "size_m": [
+    4,
+    null,
+    8
+  ],
+  "fit_axis": "within",
+  "target_polycount": 300,
+  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
+}

@@ -1,0 +1,18 @@
+{
+  "id": "nat_rock_c",
+  "object": "large rock formation of three stacked faceted grey boulders, one grey color",
+  "size_m": [
+    null,
+    4.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 500,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "arid",
+    "alpine"
+  ]
+}

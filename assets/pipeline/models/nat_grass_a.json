@@ -1,0 +1,17 @@
+{
+  "id": "nat_grass_a",
+  "object": "small tuft of tall grass blades, all one leaf green color",
+  "size_m": [
+    null,
+    0.5,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 150,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "tropical"
+  ]
+}

@@ -32,6 +32,10 @@ pub struct ContentSet {
     pub buildings: BTreeMap<BuildingTypeId, Building>,
     pub worldgen: BTreeMap<String, WorldGen>,
     pub setups: BTreeMap<SetupId, Setup>,
+    pub grounds: BTreeMap<Ground, GroundType>,
+    pub biomes: BTreeMap<BiomeId, Biome>,
+    pub resources: BTreeMap<ResourceId, Resource>,
+    pub industries: BTreeMap<IndustryId, Industry>,
     pub balance: Balance,
 }
 
@@ -78,6 +82,10 @@ impl ContentSet {
         keys.extend(self.vehicles.values().map(|v| v.name_key.clone()));
         keys.extend(self.buildings.values().map(|b| b.name_key.clone()));
         keys.extend(self.setups.values().map(|s| s.name_key.clone()));
+        keys.extend(self.grounds.values().map(|g| g.name_key.clone()));
+        keys.extend(self.biomes.values().map(|b| b.name_key.clone()));
+        keys.extend(self.resources.values().map(|r| r.name_key.clone()));
+        keys.extend(self.industries.values().map(|i| i.name_key.clone()));
         keys
     }
 
@@ -92,7 +100,21 @@ impl ContentSet {
     }
 }
 
-/// Repository root, two levels above this crate.
+/// Data root of the game: the folder that holds `content/` and `balance/`.
+///
+/// Found at run time, not compiled in: all worktrees share one build
+/// folder, so a compiled-in path could point into another worktree.
+/// Order: `PP_ROOT`, then the current folder and its parents, then the
+/// source folder this crate was built from.
 pub fn repo_root() -> std::path::PathBuf {
+    if let Some(root) = std::env::var_os("PP_ROOT") {
+        return root.into();
+    }
+    let is_root = |p: &Path| p.join("content").is_dir() && p.join("balance").is_dir();
+    if let Ok(cwd) = std::env::current_dir()
+        && let Some(found) = cwd.ancestors().find(|p| is_root(p))
+    {
+        return found.to_path_buf();
+    }
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

@@ -2,7 +2,7 @@
 (
     id: "nat_tree_a",
     version: 1,
-    prompt: "round deciduous tree, chunky brown wood trunk, one blobby faceted crown in two shades of leaf green only, stylized nature element, faceted shapes, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
+    prompt: "round deciduous tree, chunky brown wood trunk, one blobby faceted crown in two shades of leaf green only, stylized nature element, faceted shapes, natural colors only: rock in plain grey, plants in leaf green, wood and bark in brown, no rainbow or patchwork colors, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
     meshy_tasks: [(stage: "concept", task_id: "01a2516a-df08-772d-bbd3-06380f0b9448", credits: 6), (stage: "model", task_id: "01a2516b-dc7f-73fe-997d-485a53d7e093", credits: 15)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",

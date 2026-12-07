@@ -1,0 +1,15 @@
+{
+  "id": "nat_shrub_dry_a",
+  "object": "dry desert shrub, sparse bare twigs with a few small olive leaves, sandy brown colors",
+  "size_m": [
+    null,
+    0.8,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "biomes": [
+    "arid"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

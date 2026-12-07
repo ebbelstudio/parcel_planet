@@ -1,0 +1,12 @@
+{
+  "id": "prop_runway_light_a",
+  "object": "small runway edge light on a short post",
+  "size_m": [
+    null,
+    0.4,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 100,
+  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
+}

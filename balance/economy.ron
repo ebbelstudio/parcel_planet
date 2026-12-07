@@ -1,0 +1,5 @@
+// Wirtschaft (Startwerte für das Balancing).
+EconomyBalance(
+    // Mehrleistung der bevorzugten Industrie eines Staates in Promille.
+    favoured_industry_bonus_permille: 250,
+)

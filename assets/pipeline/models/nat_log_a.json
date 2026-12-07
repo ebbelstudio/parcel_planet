@@ -1,0 +1,21 @@
+{
+  "id": "nat_log_a",
+  "object": "fallen tree log lying on the ground, bark on the side, rings at the ends",
+  "size_m": [
+    2.5,
+    null,
+    null
+  ],
+  "fit_axis": "x",
+  "target_polycount": 200,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Dark bark snapped to asphalt and slate.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "tropical"
+  ],
+  "palette_remap": {
+    "asphalt": "wood",
+    "roof_slate": "soil"
+  }
+}

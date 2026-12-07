@@ -1,0 +1,147 @@
+{
+  "_doc": "Tileable ground textures, palette colours only. layers: noise value (0..1) at or above 'from' picks the colour; later layers win. cells = noise grid cells across the tile (must divide size). Water is a flat animated surface in the engine; this texture is its base pattern. Water depth (water_shallow to water_deep) is a shader tint by depth, not part of the texture.",
+  "size": 128,
+  "seed": 7,
+  "types": {
+    "grass": {
+      "cells": [
+        8,
+        32
+      ],
+      "weights": [
+        0.7,
+        0.3
+      ],
+      "layers": [
+        {
+          "from": 0,
+          "color": "meadow"
+        },
+        {
+          "from": 0.62,
+          "color": "foliage_dark"
+        },
+        {
+          "from": 0.9,
+          "color": "mint"
+        }
+      ]
+    },
+    "soil": {
+      "cells": [
+        8,
+        32
+      ],
+      "weights": [
+        0.6,
+        0.4
+      ],
+      "layers": [
+        {
+          "from": 0,
+          "color": "soil"
+        },
+        {
+          "from": 0.66,
+          "color": "wood"
+        },
+        {
+          "from": 0.88,
+          "color": "sand"
+        }
+      ]
+    },
+    "sand": {
+      "cells": [
+        8,
+        64
+      ],
+      "weights": [
+        0.6,
+        0.4
+      ],
+      "layers": [
+        {
+          "from": 0,
+          "color": "sand"
+        },
+        {
+          "from": 0.7,
+          "color": "plaster_peach"
+        },
+        {
+          "from": 0.93,
+          "color": "light"
+        }
+      ]
+    },
+    "rock": {
+      "cells": [
+        4,
+        16
+      ],
+      "weights": [
+        0.7,
+        0.3
+      ],
+      "layers": [
+        {
+          "from": 0,
+          "color": "rock"
+        },
+        {
+          "from": 0.58,
+          "color": "concrete"
+        },
+        {
+          "from": 0.85,
+          "color": "metal"
+        }
+      ]
+    },
+    "water": {
+      "cells": [
+        8,
+        32
+      ],
+      "weights": [
+        0.5,
+        0.5
+      ],
+      "layers": [
+        {
+          "from": 0,
+          "color": "water_shallow"
+        },
+        {
+          "from": 0.74,
+          "color": "glass"
+        }
+      ]
+    },
+    "snow": {
+      "cells": [
+        8,
+        32
+      ],
+      "weights": [
+        0.7,
+        0.3
+      ],
+      "layers": [
+        {
+          "from": 0,
+          "color": "snow"
+        },
+        {
+          "from": 0.64,
+          "color": "light"
+        },
+        {
+          "from": 0.9,
+          "color": "glass"
+        }
+      ]
+    }
+  }
+}

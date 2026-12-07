@@ -1,0 +1,19 @@
+{
+  "id": "nat_quarry_a",
+  "object": "stone quarry, stepped terraces cut into grey rock, a few cut stone blocks",
+  "size_m": [
+    12.0,
+    null,
+    12.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 550,
+  "resource": "stone",
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026).",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "alpine",
+    "arid"
+  ]
+}

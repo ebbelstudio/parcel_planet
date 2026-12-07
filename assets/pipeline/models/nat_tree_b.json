@@ -1,0 +1,17 @@
+{
+  "id": "nat_tree_b",
+  "object": "pine tree, stacked faceted cone layers of dark green, short brown trunk",
+  "size_m": [
+    null,
+    8.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 400,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Dark needles use the palette colour conifer (added 07.12.2026).",
+  "biomes": [
+    "boreal",
+    "alpine",
+    "temperate"
+  ]
+}

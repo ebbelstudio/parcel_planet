@@ -1,0 +1,19 @@
+{
+  "id": "nat_rock_a",
+  "object": "small boulder, rounded faceted grey stone, one grey color",
+  "size_m": [
+    null,
+    0.6,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 200,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "arid",
+    "tropical",
+    "alpine"
+  ]
+}

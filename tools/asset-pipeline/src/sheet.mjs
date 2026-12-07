@@ -165,8 +165,14 @@ export async function renderSheet(ids, out) {
       composites.push({ input: await renderModel(glb, { yawDeg: 35 }), left: left + TILE, top: top + 34 });
       composites.push({ input: await renderModel(glb, { yawDeg: 215 }), left: left + 2 * TILE, top: top + 34 });
       if (model.firm_colors) composites.push({ input: await renderModel(glb, { yawDeg: 35, tint }), left: left + 3 * TILE, top: top + 34 });
+      // Procedural flowers have no concept: show the petal tinted with two more of its colours.
+      const petals = model.procedural?.petal_colors ?? [];
+      for (const [k, slot] of [[1, 0], [2, 3]]) {
+        if (petals[k]) composites.push({ input: await renderModel(glb, { yawDeg: 35, tint: { petal: demo(petals[k]) } }), left: left + slot * TILE, top: top + 34 });
+      }
     }
-    composites.push({ input: label(`${id}  (concept | front | back${model.firm_colors ? ' | firm colours demo' : ''})`, cell), left, top });
+    const views = model.procedural ? 'petal tint | front | back | petal tint' : `concept | front | back${model.firm_colors ? ' | firm colours demo' : ''}`;
+    composites.push({ input: label(`${id}  (${views})`, cell), left, top });
   }
   // Stacking test like DIN A sheets: one parcel next to two of the tier below, which fill
   // exactly the same box (positions are pivots, bottom centre).
