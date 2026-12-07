@@ -220,10 +220,17 @@ pub struct Site<'a> {
     pub population: u32,
     /// Side streets stay within this radius.
     pub radius_m: u32,
+    /// Houses stand wall to wall within this radius; 0 for none. It does
+    /// not grow with the town when a layout is tried again larger: the
+    /// core holds as many rows as the town has homes for.
+    pub core_radius_m: u32,
     /// Compass headings the first main roads take (neighbours, port).
     pub towards: &'a [i64],
     /// Landmark plots to lay out at the market square.
     pub landmarks: u8,
+    /// Frontage each detached building of the town asks for, so that the
+    /// plots suit the houses; empty: the widths of the plot style.
+    pub fronts_m: &'a [u32],
 }
 
 /// Rivers farther away than this never matter for a town.
@@ -237,11 +244,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         i64::from(site.centre_m.1) * 10,
     );
     let radius = i64::from(site.radius_m) * 10;
-    let centre_radius = if site.population >= p.centre.min_population {
-        radius * i64::from(p.centre.radius_permille) / 1000
-    } else {
-        0
-    };
+    let centre_radius = i64::from(site.core_radius_m) * 10;
     // Only rivers near the city: every terrain sample searches the nearest
     // river, and the rest of the face can never be the nearest one within
     // reach of a bank.
@@ -269,7 +272,8 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     let mut map = site::SiteMap::new(&near, p, site.face, m, half);
     let net = net::Net::new(&mut map, m, radius, centre_radius);
     let (lines, square) = net.build(rng, site);
-    let graph = graph::build(&lines, m, half, i64::from(p.junction_min_m) * 10);
+    let mut graph = graph::build(&lines, m, half, i64::from(p.junction_min_m) * 10);
+    graph.round_bends(i64::from(p.bend_tangent_m) * 10, i64::from(p.bend_step_deg));
     let faces = graph.faces();
 
     // Nodes and segments: junctions first, then the bends of each street.
@@ -391,6 +395,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             blocks: &blocks,
             first_seg: &first_seg,
             landmarks: site.landmarks,
+            fronts_m: site.fronts_m,
         },
         &mut map,
         rng,

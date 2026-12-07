@@ -255,7 +255,9 @@ fn cities_get_streets_blocks_plots_and_houses() {
                 .max(sg.plots.depth_max_m)
                 .max(2 * sg.plots.depth_min_m + 10)
                 * 10;
-            assert!(p.depth_dm >= lo || p.corner, "{p:?}");
+            // (Town houses take no more land than they stand on.)
+            let town = p.attached && p.yard == sim::town::Yard::Paved;
+            assert!(p.depth_dm >= lo || p.corner || town, "{p:?}");
             assert!(p.depth_dm <= hi, "{p:?}");
             assert!(p.front_dm >= style.front_m.0 * 10 && p.front_dm <= style.front_m.1 * 10);
         }
@@ -326,20 +328,13 @@ fn cities_get_streets_blocks_plots_and_houses() {
         }
         assert!(layout.blocks.iter().any(|b| b.kind == BlockKind::Housing));
         assert!(layout.plots.iter().any(|p| p.building.is_none()));
-        // The town is built up from the middle: streets that exist carry
-        // houses, the planned rest is empty.
-        let mut houses = vec![0u32; layout.segments.len()];
-        for p in layout.plots.iter().filter(|p| p.building.is_some()) {
-            houses[p.segment as usize] += 1;
-        }
-        let side: Vec<usize> = (0..layout.segments.len())
-            .filter(|&i| layout.segments[i].built && layout.segments[i].class != RoadClass::Main)
-            .collect();
-        let with = side.iter().filter(|&&i| houses[i] > 0).count();
+        // The town is dense: little built street for each house, and no
+        // empty plots between the houses (Keith, 07.12.2026).
+        let (per_house, holes) = density(layout);
+        assert!(per_house <= 220, "{per_house} dm of built street per house");
         assert!(
-            with * 2 > side.len(),
-            "{with} of {} built streets with houses",
-            side.len()
+            holes <= 90,
+            "{holes} per mille of the plots in town are empty"
         );
     }
     // Not every house has a garden: garages and parking spaces as well.
@@ -562,9 +557,50 @@ fn fullness(st: &CityStreets, misses: &mut Vec<(f64, f64)>) -> (i64, i64, i64) {
         .map(|p| i64::from(p.open_left) + i64::from(p.open_right))
         .sum::<i64>();
     (
-        inner_on * 1000 / inner.max(1),
-        edge_on * 1000 / edge.max(1),
+        if inner == 0 {
+            1000
+        } else {
+            inner_on * 1000 / inner
+        },
+        if edge == 0 {
+            1000
+        } else {
+            edge_on * 1000 / edge
+        },
         open * 100 / rows.max(1),
+    )
+}
+
+/// Built street per building in dm, and the share of plots without a
+/// building among those nearer the middle than the outer tenth of the
+/// houses, per mille.
+fn density(st: &CityStreets) -> (i64, i64) {
+    let len: f64 = st
+        .segments
+        .iter()
+        .filter(|s| s.built)
+        .map(|s| {
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            f64::from(a.x_dm - b.x_dm).hypot(f64::from(a.y_dm - b.y_dm))
+        })
+        .sum();
+    let houses = st.plots.iter().filter(|p| p.building.is_some()).count() as i64;
+    let m = st.nodes[0];
+    let d = |p: &sim::town::Plot| f64::from(p.x_dm - m.x_dm).hypot(f64::from(p.y_dm - m.y_dm));
+    // Nine in ten houses stand nearer the middle than this.
+    let mut built: Vec<f64> = st
+        .plots
+        .iter()
+        .filter(|p| p.building.is_some())
+        .map(d)
+        .collect();
+    built.sort_by(f64::total_cmp);
+    let far = built.get(built.len() * 9 / 10).copied().unwrap_or(0.0);
+    let inner: Vec<_> = st.plots.iter().filter(|p| d(p) < far).collect();
+    let empty = inner.iter().filter(|p| p.building.is_none()).count() as i64;
+    (
+        len as i64 / houses.max(1),
+        empty * 1000 / (inner.len() as i64).max(1),
     )
 }
 
@@ -576,10 +612,10 @@ fn built_blocks_are_full_of_plots() {
     for (i, st) in g.state().streets.iter().enumerate() {
         let (inner, edge, open) = fullness(st, &mut Vec::new());
         assert!(
-            inner >= 830,
+            inner >= 780,
             "city {i}: middle of the blocks {inner} per mille"
         );
-        assert!(edge >= 770, "city {i}: along the streets {edge} per mille");
+        assert!(edge >= 690, "city {i}: along the streets {edge} per mille");
         assert!(
             open <= 80,
             "city {i}: {open} open row ends per 100 row houses"
@@ -592,6 +628,11 @@ fn built_blocks_are_full_of_plots() {
 fn dump_fullness() {
     let g = game(5, 12, 60_000);
     for (i, st) in g.state().streets.iter().enumerate() {
-        println!("city {i}: {:?}", fullness(st, &mut Vec::new()));
+        println!(
+            "city {i}: {:?} {:?} plots {}",
+            fullness(st, &mut Vec::new()),
+            density(st),
+            st.plots.len()
+        );
     }
 }

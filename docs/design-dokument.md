@@ -57,6 +57,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
   - Der Stadtplan wird mit Generatorversion im Spielstand gespeichert und nicht bei jedem Laden neu berechnet. Ganzzahlen und fester Zufall wie bisher.
 - **Stadtgenerierung, Nacharbeit (Keith, 07.12.2026):** Umgesetzt in `crates/sim/src/town/`, der erste Generator ist ersetzt.
 - **Keine Leerstellen in Blöcken (Keith, 07.12.2026):** Ein natürliches Stadtbild hat keine herrenlosen Flächen in geschlossenen Blöcken. Grundstücke wachsen nach hinten bis zur Blockmitte, Reste an der Straße gehen an das Nachbargrundstück, Ecken im Kern bekommen Eckgrundstücke. Ein Test misst die Belegung der Blöcke.
+- **Dichte Städte, runde Straßen, Stadthäuser (Keith, 07.12.2026):** Straßen verlaufen in Bögen, die Fahrbahn bleibt in der Kurve gleich breit. Grundstücke sind so groß wie nötig, leere Grundstücke liegen nur am Stadtrand. Im Kern stehen auch Stadthäuser ohne Hof. Häuserzeilen entstehen per Code als durchgehende Fassaden, Meshy-Modelle bleiben für Besonderes.
   - Grundstücke und Häuser schmiegen sich an den Straßenverlauf. Ein Grundstück ist ein Viereck entlang der Straße (`outline`), seine Seiten stehen senkrecht zur Straße und fächern in Kurven auf, hinten endet es in der Blockmitte. Blöcke und Straßenzüge werden so natürlich gefüllt, nicht mit lauter Rechtecken.
   - Zu tiefe Blöcke bekommen eine weitere Straße oder Gasse durch ihre Mitte.
   - Es gibt dichte Stadtkerne, in denen Haus an Haus steht, auch in kleinen Orten ab 1200 Einwohnern.

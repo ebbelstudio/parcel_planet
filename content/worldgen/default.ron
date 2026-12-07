@@ -38,8 +38,11 @@ WorldGen(
         skeleton_cell_m: 32,
         step_m: 8,
         junction_min_m: 16,
+        // Knicke werden zu Bögen gerundet und in Stücken von höchstens so vielen Grad ausgegeben.
+        bend_tangent_m: 14,
+        bend_step_deg: 6,
         bridge_max_m: 80,
-        width_m: (6, 9, 14),
+        width_m: (5, 8, 12),
         slope_cost: 300,
         bridge_cost: 8,
         reuse_permille: 400,
@@ -59,16 +62,16 @@ WorldGen(
             market: (1500, 90),
             contour: (8, 900),
         ),
-        area_per_building_m2: 900,
-        reserve_permille: 1200,
-        grow_permille: 1250,
+        area_per_building_m2: 720,
+        reserve_permille: 1050,
+        grow_permille: 1120,
         max_attempts: 10,
         stage_m: 100,
         citizens_per_park: 6000,
         park_radius_m: (35, 80),
         centre: (
-            min_population: 1200,
-            radius_permille: 350,
+            min_population: 400,
+            radius_permille: 450,
             square_radius_m: 22,
             // Innenstadt: schmale Parzellen, Häuser Wand an Wand, kleiner Hinterhof.
             plots: (
@@ -79,11 +82,13 @@ WorldGen(
                 depth_min_m: 15,
                 depth_max_m: 27,
                 // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
-                reach_m: 45,
+                reach_m: 60,
                 front_m: (0, 0),
                 back_min_m: 3,
                 side_min_m: 0,
                 attached: true,
+                // Stadthäuser füllen ihr Grundstück ganz und haben keinen Hof.
+                townhouse_permille: 250,
                 pair_permille: 0,
                 // Hinter dem Haus: Garten, Garage, Stellplätze; der Rest ist ein gepflasterter Hof.
                 yard_permille: (300, 100, 250),
@@ -93,17 +98,17 @@ WorldGen(
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (
-            block_m: (90, 140),
-            widths_m: [14, 16, 18, 20, 24],
+            block_m: (70, 110),
+            widths_m: [10, 12, 12, 14, 16, 16, 18],
             corner_m: 0,
-            depth_m: 30,
+            depth_m: 24,
             depth_min_m: 20,
-            depth_max_m: 45,
+            depth_max_m: 30,
             // Gärten wachsen in das, was in der Blockmitte übrig bleibt.
-            reach_m: 80,
-            front_m: (3, 6),
-            back_min_m: 6,
-            side_min_m: 2,
+            reach_m: 40,
+            front_m: (2, 4),
+            back_min_m: 4,
+            side_min_m: 1,
             attached: false,
             pair_permille: 300,
             // Nicht jedes Haus hat einen Garten: manche haben eine Garage oder Stellplätze, wenige nur einen Hof.

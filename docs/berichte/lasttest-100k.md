@@ -10,7 +10,7 @@
 | Messgröße | Wert |
 | --- | --- |
 | Content laden und prüfen | 1.3 ms |
-| Welt erzeugen | 467 ms (Stadtgenerierung mit Blöcken und Nachwachsen der Grundstücke, 07.12.2026; erster Generator 266 ms) |
+| Welt erzeugen | 390 ms (Stadtgenerierung mit Blöcken, runden Straßen und dichten Grundstücken, 07.12.2026; erster Generator 266 ms) |
 | Tickdauer Mittel | 0.001 ms |
 | Tickdauer p50 / p99 | 0.000 / 0.016 ms |
 | Tickdauer max | 0.769 ms (Tag 2, 00:00) |

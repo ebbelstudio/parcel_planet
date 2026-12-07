@@ -666,6 +666,11 @@ pub fn generate(
         let need = planned.len() as u64 * u64::from(st.area_per_building_m2);
         let mut radius =
             ((need * 1000 / 3142).isqrt() * u64::from(st.reserve_permille) / 1000).max(100);
+        let core_radius = if pop >= st.centre.min_population {
+            radius * u64::from(st.centre.radius_permille) / 1000
+        } else {
+            0
+        };
         let first = buildings.len() as u32;
         let landmarks: Vec<u16> = if pop >= st.centre.min_population {
             wg.landmarks
@@ -676,6 +681,14 @@ pub fn generate(
         } else {
             Vec::new()
         };
+        // Plots as wide as the buildings that will stand on them.
+        let fronts: Vec<u32> = planned
+            .iter()
+            .map(|p| &content.buildings[type_ids[p.0 as usize]])
+            .filter(|b| b.form == BuildingForm::Detached)
+            // (Two metres more: sides that run askew take from the house.)
+            .map(|b| b.footprint_m.0.max(8) + 2 * st.plots.side_min_m + 2)
+            .collect();
         let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
@@ -685,8 +698,10 @@ pub fn generate(
                     centre_m: (center.x_m, center.y_m),
                     population: pop,
                     radius_m: radius as u32,
+                    core_radius_m: core_radius as u32,
                     towards: &towards,
                     landmarks: landmarks.len() as u8,
+                    fronts_m: &fronts,
                 };
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(

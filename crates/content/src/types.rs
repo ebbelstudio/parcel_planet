@@ -287,6 +287,10 @@ pub struct StreetGen {
     pub step_m: u32,
     /// Junctions closer than this merge into one.
     pub junction_min_m: u32,
+    /// Bends are rounded: the arc leaves the street at most this far
+    /// before the bend, in pieces that turn at most `bend_step_deg`.
+    pub bend_tangent_m: u32,
+    pub bend_step_deg: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.
@@ -393,6 +397,10 @@ pub struct PlotStyle {
     pub side_min_m: u32,
     /// Houses wall to wall.
     pub attached: bool,
+    /// Share of the houses in a row that fill their plot and have no
+    /// yard (town houses), per mille.
+    #[serde(default)]
+    pub townhouse_permille: u32,
     /// Share of semi-detached pairs among detached houses.
     pub pair_permille: u32,
     /// What lies behind and beside the house, per mille of the plots:
