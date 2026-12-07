@@ -54,6 +54,37 @@ WorldStyle(
     start_hour: 7,
     max_travellers: 4000,
 
+    // Sea and harbour (worldgen: sea level 0, port.list). The terrain grows to
+    // take in the city's port and this much around it; above max_terrain_cells
+    // the terrain step doubles. A flat sea plane lies under the whole view, a
+    // wave patch (procgen sea) off the port moves with the weather there.
+    sea: (
+        harbour_margin_m: 900,
+        max_terrain_cells: 200000,
+        color: "water_deep",
+        // 1.0 draws the sea opaque: plane and wave patch then look the same
+        // whatever lies under them.
+        alpha: 1.0,
+        plane_below_m: 0.3,
+        // Terrain cells deeper than this under the sea are not drawn.
+        deep_m: 12.0,
+        patch_m: 1200.0,
+        patch_cells: 120,
+        weather_every_s: 5.0,
+        quay_m: 240.0,
+        // Placeholder hulls until the ship models exist.
+        hull_color: "roof_slate",
+        bottom_color: "brick",
+        deck_color: "concrete",
+        house_color: "light",
+        window_color: "glass",
+        ships: [
+            (length_m: 220.0, beam_m: 32.0, draft_m: 12.0, out_m: 520.0, side_m: -180.0, turn_deg: 25.0),
+            (length_m: 140.0, beam_m: 22.0, draft_m: 8.0, out_m: 330.0, side_m: 220.0, turn_deg: -40.0),
+            (length_m: 90.0, beam_m: 16.0, draft_m: 6.0, out_m: 800.0, side_m: 60.0, turn_deg: 70.0),
+        ],
+    ),
+
     camera: (
         pitch_deg: 50.0,
         min_pitch_deg: 25.0,

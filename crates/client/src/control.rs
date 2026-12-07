@@ -43,13 +43,14 @@ const DEFERRED: [&str; 6] = [
     "frames.wait",
     "screenshot",
 ];
-/// Camera presets of the spec. `city_overview`, `street` and `city_low` work in the
+/// Camera presets of the spec. `city_overview`, `street`, `city_low` and `harbour` work in the
 /// world view, `ui_gallery` in the gallery; the rest come with their views.
-const CAMERA_PRESETS: [&str; 7] = [
+const CAMERA_PRESETS: [&str; 8] = [
     "globe",
     "city_overview",
     "street",
     "city_low",
+    "harbour",
     "sorting_center",
     "vehicle_interior",
     "ui_gallery",
@@ -398,6 +399,16 @@ struct FollowParams {
     mode: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SeaParams {
+    /// Wind force 0 to 12; null follows the game's weather again.
+    beaufort: Option<u8>,
+    /// Compass direction the wind comes from.
+    #[serde(default)]
+    from_deg: Option<u16>,
+}
+
 #[derive(Serialize)]
 struct ClientPerf {
     uptime_ms: u64,
@@ -473,6 +484,15 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
             "world.pause",
             "Stop or resume the game clock of the world view: {paused}.",
             |world: &mut World, p: PauseParams| Ok(crate::world::set_paused(world, p.paused)),
+        )
+        .typed(
+            "world.sea",
+            "Set the view's sea state (wind force 0 to 12, direction it comes from); beaufort null follows the game's weather again. The game's weather is not changed: {beaufort, from_deg?}.",
+            |world: &mut World, p: SeaParams| {
+                crate::world::sea::force(world, p.beaufort, p.from_deg).ok_or_else(|| {
+                    RpcError::game("E-CLIENT-0003", "world.sea needs the world view")
+                })
+            },
         )
         .typed(
             "world.follow",

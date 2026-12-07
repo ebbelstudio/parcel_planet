@@ -165,10 +165,24 @@ impl HeightGrid {
 
 /// Mesh of the terrain cells `i0..i1`, `j0..j1`: flat-shaded triangles with
 /// per-vertex ground weights (colour = grass, soil, sand, rock; uv_b = snow, water).
-pub fn terrain_mesh(grid: &HeightGrid, frame: &WorldFrame, i0: usize, j0: usize, i1: usize, j1: usize) -> Mesh {
+///
+/// Cells whose corners all lie deeper than `hidden_below` (sea floor under
+/// the opaque deep water) are left out.
+pub fn terrain_mesh(
+    grid: &HeightGrid,
+    frame: &WorldFrame,
+    (i0, j0, i1, j1): (usize, usize, usize, usize),
+    hidden_below: f32,
+) -> Mesh {
     let mut b = MeshBuilder::default();
     for j in j0..j1 {
         for i in i0..i1 {
+            if [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)]
+                .iter()
+                .all(|&(a, c)| grid.h(a, c) < hidden_below)
+            {
+                continue;
+            }
             let corner = |di: usize, dj: usize| {
                 let (ci, cj) = (i + di, j + dj);
                 let p = frame.grid_point(grid, ci, cj, grid.h(ci, cj));
@@ -195,7 +209,9 @@ pub fn water_mesh(
     for j in j0..j1 {
         for i in i0..i1 {
             let corners = [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)];
-            if !corners.iter().any(|&(a, c)| grid.ground_at(a, c) == WATER) {
+            // Rivers only: water at or below sea level is the sea (`world::sea`).
+            let river = |&(a, c): &(usize, usize)| grid.ground_at(a, c) == WATER && grid.h(a, c) > 0.0;
+            if !corners.iter().any(river) {
                 continue;
             }
             let corner = |k: usize| {
@@ -348,7 +364,7 @@ mod tests {
     fn terrain_mesh_faces_up_and_carries_weights() {
         let g = grid();
         let frame = WorldFrame { face: 0, cx: 4, cy: 4 };
-        let mesh = terrain_mesh(&g, &frame, 0, 0, 2, 2);
+        let mesh = terrain_mesh(&g, &frame, (0, 0, 2, 2), f32::MIN);
         assert_eq!(mesh.count_vertices(), 2 * 2 * 2 * 3);
         let normals = mesh.attribute(Mesh::ATTRIBUTE_NORMAL).unwrap().as_float3().unwrap();
         assert!(normals.iter().all(|n| n[1] > 0.0));

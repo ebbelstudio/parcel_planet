@@ -346,7 +346,10 @@
         "sea.min_period": 2.0,
         "sea.direction_spread": 0.5,
         "sea.steepness": 0.7,
-        "sea.foam_level": 0.55,
+        // foam on faces above this share of the highest crest (storm); crests
+        // from 0.6 of it. City view 07.12.2026: at 0.55 the long storm swell of
+        // a 1.2 km patch turned into wide white bands that read as sandbanks.
+        "sea.foam_level": 0.7,
         // hull response: heave/pitch T = f sqrt(draft); roll T = f B / sqrt(GM),
         // GM = fraction x beam; damping ratios; static heel per Bft^2 per beam metre
         "sea.heave_period_factor": 2.6,

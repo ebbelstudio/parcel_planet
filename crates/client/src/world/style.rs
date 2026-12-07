@@ -40,7 +40,43 @@ pub struct WorldStyle {
     pub bus_color: String,
     pub start_hour: u64,
     pub max_travellers: usize,
+    pub sea: SeaStyle,
     pub camera: CameraStyle,
+}
+
+/// Sea, harbour and ships at anchor (`world::sea`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeaStyle {
+    pub harbour_margin_m: i64,
+    pub max_terrain_cells: usize,
+    pub color: String,
+    pub alpha: f32,
+    pub plane_below_m: f32,
+    pub deep_m: f32,
+    pub patch_m: f32,
+    pub patch_cells: usize,
+    pub weather_every_s: f32,
+    pub quay_m: f32,
+    pub hull_color: String,
+    pub bottom_color: String,
+    pub deck_color: String,
+    pub house_color: String,
+    pub window_color: String,
+    pub ships: Vec<ShipStyle>,
+}
+
+/// One ship at anchor: hull size and place off the port (metres seaward,
+/// metres to the right seen from land, bow turned from the seaward direction).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShipStyle {
+    pub length_m: f32,
+    pub beam_m: f32,
+    pub draft_m: f32,
+    pub out_m: f32,
+    pub side_m: f32,
+    pub turn_deg: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -126,6 +162,12 @@ mod tests {
             &style.clear_color,
             &style.fog_color,
             &style.bus_color,
+            &style.sea.color,
+            &style.sea.hull_color,
+            &style.sea.bottom_color,
+            &style.sea.deck_color,
+            &style.sea.house_color,
+            &style.sea.window_color,
         ];
         used.extend(style.car_colors.iter());
         for c in used {

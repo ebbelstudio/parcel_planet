@@ -18,6 +18,7 @@ pub mod cover;
 pub mod frame;
 pub mod models;
 pub mod roads;
+pub mod sea;
 pub mod streets;
 pub mod style;
 pub mod terrain;
@@ -101,6 +102,10 @@ pub struct CityView {
     pub chunk_queue: Vec<(usize, usize)>,
     pub chunks_built: usize,
     pub chunks_total: usize,
+    /// The city's port, when it has one.
+    pub harbour: Option<sea::Harbour>,
+    /// The procgen kit (street, cover, sea and ship generators).
+    pub kit: procgen::Kit,
     pub scatter_items: usize,
     pub setup_ms: f64,
 }
@@ -159,6 +164,7 @@ impl Plugin for WorldPlugin {
                     models::finish_loading,
                     models::spawn_waiting,
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
+                    (sea::follow_weather, sea::animate).chain().run_if(resource_exists::<sea::Sea>),
                 ),
             );
     }
@@ -191,15 +197,29 @@ fn setup_world(world: &mut World) {
                 setup_ms = view.setup_ms,
                 "world view ready"
             );
+            let area = grid_area(&grid, frame);
+            let (kit, harbour, seed) = (view.kit.clone(), view.harbour, setup.options.seed);
             world.insert_resource(link);
             world.insert_resource(view);
             world.insert_resource(frame);
             world.insert_resource(grid);
+            sea::spawn(world, kit, seed, harbour, area);
         }
         Err(err) => {
             error!(system = "client", code = "E-CLIENT-0013", error = %err, "world view could not start the game");
         }
     }
+}
+
+/// Scene x, z corners (min, max) of the loaded terrain.
+fn grid_area(grid: &HeightGrid, frame: WorldFrame) -> (Vec2, Vec2) {
+    let a = frame.to_scene(grid.x0 as f64, grid.y0 as f64, 0.0);
+    let b = frame.to_scene(
+        (grid.x0 + grid.cells_x() as i64 * grid.step) as f64,
+        (grid.y0 + grid.cells_y() as i64 * grid.step) as f64,
+        0.0,
+    );
+    (Vec2::new(a.x.min(b.x), a.z.min(b.z)), Vec2::new(a.x.max(b.x), a.z.max(b.z)))
 }
 
 /// Camera with the look of the world view: perspective, ambient occlusion,
@@ -415,21 +435,43 @@ fn start_game(
         reach = reach.max((x - cx).abs()).max((y - cy).abs());
     }
 
-    // Terrain square around the city, whole chunks, at most view_max_m.
-    let chunk_m = style.terrain_step_m * style.chunk_cells as i64;
-    let half = ((reach + style.view_margin_m) / chunk_m + 1) * chunk_m;
+    // Terrain square around the city, whole chunks, at most view_max_m; grown
+    // to take in the city's port and the roadstead off it.
+    let harbour = q("port.list", &json!({}))
+        .ok()
+        .and_then(|ports| sea::Harbour::of_city(&ports, city, face));
+    let half = ((reach + style.view_margin_m) / spacing + 1) * spacing;
     let half = half.min(style.view_max_m / 2);
-    let cells = (2 * half / style.terrain_step_m) as usize;
+    let (mut x0, mut y0, mut x1, mut y1) = (cx - half, cy - half, cx + half, cy + half);
+    if let Some(h) = harbour {
+        let m = style.sea.harbour_margin_m as f64;
+        let out = f64::from(style.sea.patch_m);
+        for (px, py) in [h.shore, h.offshore(out, 0.0)] {
+            x0 = x0.min((px - m) as i64);
+            y0 = y0.min((py - m) as i64);
+            x1 = x1.max((px + m) as i64);
+            y1 = y1.max((py + m) as i64);
+        }
+    }
+    // Coarser samples for a large area, at most twice the base step.
+    let mut step = style.terrain_step_m;
+    while step < 2 * style.terrain_step_m
+        && ((x1 - x0) / step) as usize * ((y1 - y0) / step) as usize > style.sea.max_terrain_cells
+    {
+        step *= 2;
+    }
+    // Whole chunks, the city centre on a sample.
+    let chunk_m = step * style.chunk_cells as i64;
+    let snap_down = |v: i64, c: i64| c - ((c - v) + chunk_m - 1).div_euclid(chunk_m) * chunk_m;
+    let (x0, y0) = (snap_down(x0, cx), snap_down(y0, cy));
+    let chunks_x = ((x1 - x0) + chunk_m - 1) / chunk_m;
+    let chunks_y = ((y1 - y0) + chunk_m - 1) / chunk_m;
+    let (cells_x, cells_y) = (
+        chunks_x as usize * style.chunk_cells,
+        chunks_y as usize * style.chunk_cells,
+    );
     let mut query = |name: &str, args: &Value| session.query(name, args).map_err(|e| e.to_string());
-    let grid = HeightGrid::load(
-        &mut query,
-        face,
-        cx - half,
-        cy - half,
-        cells,
-        cells,
-        style.terrain_step_m,
-    )?;
+    let grid = HeightGrid::load(&mut query, face, x0, y0, cells_x, cells_y, step)?;
     let kit = procgen::Kit::load(&setup.root).map_err(|e| format!("procgen kit: {e}"))?;
     let class = streets::class_of(&style.road_class)
         .ok_or_else(|| format!("unknown road class {}", style.road_class))?;
@@ -437,13 +479,16 @@ fn start_game(
     let half_width = (class.total_width(&kit) / 2.0).ceil() as i64;
     let roads = RoadCells::build(&grid, &plots, half_width);
 
-    // Chunks nearest to the centre first.
-    let n = cells / style.chunk_cells;
+    // Chunks nearest to the city centre first (the queue pops from the end).
+    let (nx, ny) = (cells_x / style.chunk_cells, cells_y / style.chunk_cells);
     let mut chunk_queue: Vec<(usize, usize)> =
-        (0..n).flat_map(|j| (0..n).map(move |i| (i, j))).collect();
-    let mid = n as f32 / 2.0 - 0.5;
+        (0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).collect();
+    let centre = (
+        (cx - x0) as f32 / chunk_m as f32 - 0.5,
+        (cy - y0) as f32 / chunk_m as f32 - 0.5,
+    );
     chunk_queue.sort_by(|a, b| {
-        let d = |c: &(usize, usize)| (c.0 as f32 - mid).hypot(c.1 as f32 - mid);
+        let d = |c: &(usize, usize)| (c.0 as f32 - centre.0).hypot(c.1 as f32 - centre.1);
         d(b).total_cmp(&d(a))
     });
     let layout = streets::Layout {
@@ -486,6 +531,8 @@ fn start_game(
         buildings,
         extent_m: reach as f32,
         chunks_total: chunk_queue.len(),
+        harbour,
+        kit: kit.clone(),
         chunk_queue,
         chunks_built: 0,
         scatter_items: 0,
@@ -549,15 +596,19 @@ fn populate(
     let mut scatter = models::StaticInstances::default();
     let flowers = std::mem::take(&mut view.flowers);
     scatter.tinted.insert(cover::flower_model().to_owned(), flowers);
-    let side = grid.cells_x() as i64 * grid.step;
-    let tile = 2000.min(side);
+    // Only within the scatter radius of the centre: nothing is shown further out.
+    let reach = style.scatter_radius_m.ceil() as i64;
+    let (ax0, ay0) = (grid.x0.max(frame.cx - reach), grid.y0.max(frame.cy - reach));
+    let ax1 = (grid.x0 + grid.cells_x() as i64 * grid.step).min(frame.cx + reach);
+    let ay1 = (grid.y0 + grid.cells_y() as i64 * grid.step).min(frame.cy + reach);
+    let tile = 2000;
     let mut items = 0usize;
-    let mut y0 = grid.y0;
-    while y0 < grid.y0 + side {
-        let mut x0 = grid.x0;
-        while x0 < grid.x0 + side {
-            let w = tile.min(grid.x0 + side - x0);
-            let h = tile.min(grid.y0 + side - y0);
+    let mut y0 = ay0;
+    while y0 < ay1 {
+        let mut x0 = ax0;
+        while x0 < ax1 {
+            let w = tile.min(ax1 - x0);
+            let h = tile.min(ay1 - y0);
             let r = link.query(
                 "terrain.scatter",
                 &json!({"face": frame.face, "x": x0, "y": y0, "w": w, "h": h}),
@@ -629,7 +680,7 @@ fn build_chunks(
             return;
         };
         let rect = (ci * n, cj * n, (ci + 1) * n, (cj + 1) * n);
-        let ground = terrain::terrain_mesh(&grid, &frame, rect.0, rect.1, rect.2, rect.3);
+        let ground = terrain::terrain_mesh(&grid, &frame, rect, -style.sea.deep_m);
         let mut chunk = commands.spawn((
             Mesh3d(meshes.add(ground)),
             MeshMaterial3d(materials.terrain.clone()),
@@ -709,8 +760,14 @@ pub fn stats(world: &mut World) -> Value {
     let perf = link.session.perf_stats();
     let time = link.query("world.summary", &json!({})).unwrap_or_default();
     let entities = world.entities().count_spawned();
+    let ships = world.query::<&sea::Ship>().iter(world).count();
+    let sea_json = world.get_resource::<sea::Sea>().map(|s| sea::stats(s, ships));
+    let grid = world.resource::<HeightGrid>();
+    let terrain = json!({"step_m": grid.step, "cells_x": grid.cells_x(), "cells_y": grid.cells_y()});
     json!({
         "active": true,
+        "sea": sea_json,
+        "terrain": terrain,
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},

@@ -25,7 +25,7 @@ pub struct CityCamera {
 
 /// Named camera positions of the test interface (`camera.set`).
 #[cfg(test)]
-pub const PRESETS: [&str; 3] = ["city_overview", "street", "city_low"];
+pub const PRESETS: [&str; 4] = ["city_overview", "street", "city_low", "harbour"];
 
 impl CityCamera {
     pub fn start(style: &WorldStyle) -> Self {
@@ -61,6 +61,19 @@ impl CityCamera {
             },
             _ => return None,
         })
+    }
+
+    /// Looking out over the roadstead from the land behind the port.
+    pub fn harbour(h: &super::sea::Harbour, frame: WorldFrame) -> Self {
+        let (x, y) = h.offshore(420.0, 0.0);
+        let p = frame.to_scene(x, y, 0.0);
+        let (dx, dy) = h.seaward();
+        Self {
+            focus: Vec2::new(p.x, p.z),
+            yaw_deg: (-dx as f32).atan2(dy as f32).to_degrees(),
+            pitch_deg: 22.0,
+            distance_m: 520.0,
+        }
     }
 
     pub fn transform(&self, ground: f32) -> Transform {
@@ -254,8 +267,13 @@ pub fn keep_following(
 /// world view or the preset is not a city preset.
 pub fn set_preset(world: &mut World, name: &str) -> Option<Value> {
     let style = world.get_resource::<WorldStyle>()?.clone();
-    let extent = world.get_resource::<super::CityView>()?.extent_m;
-    let preset = CityCamera::preset(name, &style, extent)?;
+    let view = world.get_resource::<super::CityView>()?;
+    let preset = if name == "harbour" {
+        let frame = *world.get_resource::<WorldFrame>()?;
+        CityCamera::harbour(&view.harbour?, frame)
+    } else {
+        CityCamera::preset(name, &style, view.extent_m)?
+    };
     let mut q = world.query::<&mut CityCamera>();
     let mut cam = q.single_mut(world).ok()?;
     *cam = preset;
@@ -276,9 +294,16 @@ mod tests {
         assert!(t.translation.y > focus.y);
         let forward = t.forward();
         assert!((forward.dot((focus - t.translation).normalize()) - 1.0).abs() < 1e-4);
-        for name in PRESETS {
+        for name in PRESETS.iter().filter(|n| **n != "harbour") {
             assert!(CityCamera::preset(name, &style, 800.0).is_some(), "{name}");
         }
+        // The harbour preset looks seaward from the land behind the port.
+        let h = crate::world::sea::Harbour { port: 0, shore: (0.0, -1000.0), sea_dir_deg: 180.0 };
+        let frame = WorldFrame { face: 0, cx: 0, cy: 0 };
+        let cam = CityCamera::harbour(&h, frame);
+        let t = cam.transform(0.0);
+        // sea to the south (scene +Z): the camera stands north of the focus
+        assert!(t.translation.z < cam.focus.y, "{t:?}");
         assert!(CityCamera::preset("globe", &style, 800.0).is_none());
     }
 }

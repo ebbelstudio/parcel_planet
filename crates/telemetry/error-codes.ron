@@ -82,6 +82,12 @@
         details: "Während die Weltansicht die Zeit vorrückt, hat eine Invariante der Simulation angeschlagen. Mit invariants.check und einem Replay in pp-headless nachstellen.",
     ),
     (
+        code: "E-CLIENT-0016",
+        system: "client",
+        summary: "Wetter am Hafen für den Seegang nicht abfragbar.",
+        details: "Die Weltansicht fragt weather.at am Hafen der Stadt ab, um die Wellen zu zeichnen. Die Abfrage ist fehlgeschlagen; die Wellen bleiben, wie sie waren. Fehlermeldung im Log ansehen und weather.at in pp-headless an derselben Stelle aufrufen.",
+    ),
+    (
         code: "E-CRASH-0001",
         system: "crash",
         summary: "Panic: das Programm ist abgestürzt.",
