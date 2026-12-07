@@ -79,9 +79,59 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
     pts = pts.map((tri) => tri.map((p) => rotateY(p, 90)));
     box = bbox(pts.flat());
   }
+  // Box fit with both footprint axes given: take the quarter turn that needs less squeezing.
+  if (model.fit_axis === 'box' && tx && tz && !Number.isFinite(rotateOverride) && model.rotate_y_deg === undefined) {
+    const stretch = (sc) => Math.max(...sc) / Math.min(...sc);
+    const turned = [box.size[2], box.size[1], box.size[0]];
+    if (stretch(fitScale(turned, model.size_m, 'box')) < stretch(fitScale(box.size, model.size_m, 'box')) - 1e-9) {
+      rot += 90;
+      pts = pts.map((tri) => tri.map((p) => rotateY(p, 90)));
+      box = bbox(pts.flat());
+    }
+  }
   const s = fitScale(box.size, model.size_m, model.fit_axis);
   pts = pts.map((tri) => tri.map((p) => [(p[0] - box.center[0]) * s[0], (p[1] - box.min[1]) * s[1], (p[2] - box.center[2]) * s[2]]));
   box = bbox(pts.flat());
+
+  // Stackable items get exactly flat caps: vertices close to the top or bottom are pressed
+  // onto it, so rounded Meshy edges do not leave gaps or bumps in a stack.
+  if (model.stackable) {
+    const band = style.post.stack_cap_band * box.size[1];
+    const ny = (tri) => {
+      const [a, b, c] = tri;
+      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+      return n[1] / (Math.hypot(...n) || 1);
+    };
+    // UV centroids of the faces that already looked up or down before flattening
+    const caps = pts
+      .map((tri, i) => ({ i, ny: ny(tri), cx: (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz: (tri[0][2] + tri[1][2] + tri[2][2]) / 3 }))
+      .filter((c) => Math.abs(c.ny) > 0.9 && tris[c.i].uv);
+    const wasCap = new Set(caps.map((c) => c.i));
+    pts.forEach((tri, i) => {
+      for (const p of tri) {
+        if (p[1] > box.max[1] - band) p[1] = box.max[1];
+        else if (p[1] < box.min[1] + band) p[1] = box.min[1];
+      }
+      // A former bevel triangle now lies in the cap; give it one flat colour (its UV centroid)
+      // instead of a stretched band of the side texture.
+      const inCap = tri.every((p) => p[1] === box.max[1]) || tri.every((p) => p[1] === box.min[1]);
+      if (inCap && tris[i].uv && !wasCap.has(i)) {
+        // take the colour of the nearest face that was already part of the cap
+        const up = tri[0][1] === box.max[1];
+        const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
+        let best = null, bd = Infinity;
+        for (const c of caps) {
+          if ((c.ny > 0) !== up) continue;
+          const d = (c.cx - cx) ** 2 + (c.cz - cz) ** 2;
+          if (d < bd) (bd = d), (best = c);
+        }
+        const src = tris[best ? best.i : i].uv;
+        const uv = [0, 1].map((k) => (src[0][k] + src[1][k] + src[2][k]) / 3);
+        tris[i].uv = [uv, uv.slice(), uv.slice()];
+      }
+    });
+  }
 
   // --- texture: resize to 512 px and snap to palette ---------------------------
   const srcMat = tris.find((t) => textures.get(t.material))?.material;

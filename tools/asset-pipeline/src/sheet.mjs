@@ -4,20 +4,34 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { RAW_DIR, SHEETS_DIR, loadModel } from './config.mjs';
-import { bbox, collectTriangles, faceColor, io, trisPoints } from './mesh.mjs';
+import { bbox, collectTriangles, faceColor, io, sampleTexture } from './mesh.mjs';
 import { Palette, hexToRgb } from './palette.mjs';
 import { outputPath } from './process.mjs';
 
 const TILE = 360;
 const SS = 2; // supersampling
 
-/** Renders a glb to an RGB buffer of TILE x TILE. yawDeg 0 looks at the front (+Z) face. */
-export async function renderModel(path, { yawDeg = 35, pitchDeg = 35 } = {}) {
+/** Renders a glb to a TILE x TILE png. yawDeg 0 looks at the front (+Z) face. */
+export async function renderModel(path, view = {}) {
+  const { tris, textures } = await collectTriangles(await io().read(path));
+  return renderTris(tris, textures, view);
+}
+
+/** Several glbs placed at offsets [x,y,z] in one scene (used for the stacking test). */
+export async function renderScene(items, view = {}) {
+  const tris = [], textures = new Map();
+  for (const { path, at } of items) {
+    const r = await collectTriangles(await io().read(path));
+    r.textures.forEach((v, k) => textures.set(k, v));
+    for (const t of r.tris) tris.push({ ...t, p: t.p.map((p) => [p[0] + at[0], p[1] + at[1], p[2] + at[2]]) });
+  }
+  return renderTris(tris, textures, view);
+}
+
+async function renderTris(tris, textures, { yawDeg = 35, pitchDeg = 35, tint = null } = {}) {
   const palette = Palette.load();
   const bg = hexToRgb(palette.colors[palette.byId.get('light')].hex);
   const shadowCol = hexToRgb(palette.colors[palette.byId.get('shadow')].hex);
-  const doc = await io().read(path);
-  const { tris, textures } = await collectTriangles(doc);
   const W = TILE * SS;
   const yaw = (yawDeg * Math.PI) / 180, pitch = (pitchDeg * Math.PI) / 180;
   // camera basis: looking from direction d towards the origin
@@ -45,7 +59,10 @@ export async function renderModel(path, { yawDeg = 35, pitchDeg = 35 } = {}) {
     ];
     const len = Math.hypot(...n) || 1;
     const light = 0.55 + 0.45 * Math.max(0, dot(n, sun) / len);
-    const base = faceColor(t, textures);
+    // Textured faces are sampled per pixel (as the engine does); others use one colour.
+    const tex = tint?.[t.material?.getName()] ? null : textures.get(t.material);
+    const base = tint?.[t.material?.getName()] ?? faceColor(t, textures);
+    const shade = (c) => c.map((v, k) => Math.round(shadowCol[k] + (v - shadowCol[k]) * light));
     // shade towards the warm shadow colour instead of black
     const col = base.map((v, k) => Math.round(shadowCol[k] + (v - shadowCol[k]) * light));
     const minX = Math.max(0, Math.floor(Math.min(s[0][0], s[1][0], s[2][0])));
@@ -65,7 +82,11 @@ export async function renderModel(path, { yawDeg = 35, pitchDeg = 35 } = {}) {
         const i = y * W + x;
         if (z <= zbuf[i]) continue;
         zbuf[i] = z;
-        img.set(col, i * 3);
+        if (tex && t.uv) {
+          const u = w0 * t.uv[0][0] + w1 * t.uv[1][0] + w2 * t.uv[2][0];
+          const v = w0 * t.uv[0][1] + w1 * t.uv[1][1] + w2 * t.uv[2][1];
+          img.set(shade(sampleTexture(tex, u, v)), i * 3);
+        } else img.set(col, i * 3);
       }
     }
   });
@@ -79,7 +100,10 @@ const label = (text, width) =>
 export async function renderSheet(ids, out) {
   const palette = Palette.load();
   const bg = palette.colors[palette.byId.get('light')].hex;
-  const cell = TILE * 3, rowH = TILE + 34;
+  const cell = TILE * 4, rowH = TILE + 34;
+  // Demo firm colours (sky blue / mustard) show which faces a parcel service would recolour.
+  const demo = (id) => hexToRgb(palette.colors[palette.byId.get(id)].hex);
+  const tint = { firm_primary: demo('sky_blue'), firm_secondary: demo('mustard') };
   const cols = 2;
   const rows = Math.ceil(ids.length / cols);
   const composites = [];
@@ -92,11 +116,31 @@ export async function renderSheet(ids, out) {
     if (existsSync(glb)) {
       composites.push({ input: await renderModel(glb, { yawDeg: 35 }), left: left + TILE, top: top + 34 });
       composites.push({ input: await renderModel(glb, { yawDeg: 215 }), left: left + 2 * TILE, top: top + 34 });
+      if (model.firm_colors) composites.push({ input: await renderModel(glb, { yawDeg: 35, tint }), left: left + 3 * TILE, top: top + 34 });
     }
-    composites.push({ input: label(`${id}  (concept | front | back)`, cell), left, top });
+    composites.push({ input: label(`${id}  (concept | front | back${model.firm_colors ? ' | firm colours demo' : ''})`, cell), left, top });
+  }
+  // Stacking test: all parcel tiers stacked on the 0.5 m grid (positions are pivots, bottom centre).
+  const stackPlan = {
+    prop_parcel_xl_a: [0, 0, 0],
+    prop_parcel_m_a: [-0.25, 0.25, -0.5],
+    prop_parcel_s_a: [0.25, 0.25, -0.625],
+    prop_parcel_xs_a: [-0.375, 0.625, -0.625],
+    prop_parcel_l_a: [0.25, 0.25, 0.5],
+  };
+  const stack = Object.entries(stackPlan)
+    .map(([id, at]) => ({ path: outputPath(loadModel(id)), at }))
+    .filter((s) => existsSync(s.path));
+  let extraRows = 0;
+  if (stack.length > 1) {
+    const top = rows * rowH;
+    composites.push({ input: label('stacking test: XL, L, M, S, XS on the 0.5 m grid', cell), left: 0, top });
+    composites.push({ input: await renderScene(stack, { yawDeg: 35 }), left: 0, top: top + 34 });
+    composites.push({ input: await renderScene(stack, { yawDeg: 215 }), left: TILE, top: top + 34 });
+    extraRows = 1;
   }
   mkdirSync(SHEETS_DIR, { recursive: true });
   const file = out ?? join(SHEETS_DIR, `sheet_${new Date().toISOString().slice(0, 10)}.png`);
-  await sharp({ create: { width: cols * cell + 24, height: rows * rowH, channels: 3, background: bg } }).composite(composites).png().toFile(file);
+  await sharp({ create: { width: cols * cell + 24, height: (rows + extraRows) * rowH, channels: 3, background: bg } }).composite(composites).png().toFile(file);
   return file;
 }

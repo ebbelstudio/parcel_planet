@@ -35,7 +35,14 @@ export function loadModel(id) {
   if (!existsSync(p)) throw new Error(`unknown model '${id}' (no ${p})`);
   const model = readJson(p);
   if (model.id !== id) throw new Error(`${p}: id '${model.id}' does not match file name`);
-  return { ...model, category: loadCategory(id.split('_')[0]) };
+  // A model may add sockets and required materials to those of its category (e.g. shops).
+  const cat = loadCategory(id.split('_')[0]);
+  const category = {
+    ...cat,
+    sockets: { ...cat.sockets, ...model.sockets },
+    required_materials: [...new Set([...cat.required_materials, ...(model.required_materials ?? [])])],
+  };
+  return { ...model, category };
 }
 
 /** Full prompt = object part + category suffix + fixed style part. */

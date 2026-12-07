@@ -33,17 +33,31 @@ export async function checkModel(id, { writeMeta = true } = {}) {
 
   // size within tolerance of target on every given axis
   const b = bbox(trisPoints(tris));
-  const tol = style.post.size_tolerance;
+  const tol = model.stackable ? style.post.stack_size_tolerance : style.post.size_tolerance;
   model.size_m.forEach((t, k) => {
     if (t && Math.abs(b.size[k] - t) / t > tol) fail(`size ${'xyz'[k]} ${b.size[k].toFixed(2)} m not within ${tol * 100}% of ${t} m`);
   });
+
+  // stackable: flat top and bottom must cover most of the footprint
+  if (model.stackable) {
+    const footprint = b.size[0] * b.size[2];
+    const capArea = (y) => tris.reduce((a, t) => {
+      if (!t.p.every((p) => Math.abs(p[1] - y) < 1e-4)) return a;
+      const [p0, p1, p2] = t.p;
+      return a + Math.abs((p1[0] - p0[0]) * (p2[2] - p0[2]) - (p2[0] - p0[0]) * (p1[2] - p0[2])) / 2;
+    }, 0);
+    for (const [name, y] of [['top', b.max[1]], ['bottom', b.min[1]]]) {
+      const share = capArea(y) / footprint;
+      if (share < style.post.stack_min_cap_share) fail(`flat ${name} covers only ${(share * 100).toFixed(0)}% of the footprint`);
+    }
+  }
 
   // non-uniform squeeze stays moderate, otherwise the model loses its shape
   const scaleMatch = existsSync(metaPath(model)) && readFileSync(metaPath(model), 'utf8').match(/scale: \(([^)]*)\)/);
   if (scaleMatch) {
     const sc = scaleMatch[1].split(',').map(Number);
     const stretch = Math.max(...sc) / Math.min(...sc);
-    const limit = model.max_axis_stretch ?? style.post.max_axis_stretch;
+    const limit = model.max_axis_stretch ?? (model.stackable ? style.post.stack_max_axis_stretch : style.post.max_axis_stretch);
     if (stretch > limit) fail(`axis stretch ${stretch.toFixed(2)} above ${limit}`);
   }
 

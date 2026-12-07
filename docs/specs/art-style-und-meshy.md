@@ -98,6 +98,9 @@ Umsetzung (Stand 07.12.2026):
 - Meshy liefert blassere Farben als das Konzeptbild. Vor der Palettenzuordnung wird die Sättigung deshalb um `chroma_boost` angehoben.
 - Rohdaten von Meshy (Konzeptbild, Roh-glb, Task-Protokoll) liegen lokal unter `assets/raw/` und nicht im Repo.
 - Meshy-Kennzeichnungen in den Dateien bleiben erhalten (Nutzungsbedingungen vom 04.12.2026).
+- Stapelbare Modelle (`"stackable": true`, alle Pakete) haben exakt flache Ober- und Unterseiten und genaue Maße auf einem 0,125-m-Raster, damit sie das 0,5-m-Innenraster füllen. Paketstufen: XS 0,25 × 0,125 × 0,25 m, S 0,5 × 0,25 × 0,25 m, M 0,5 × 0,375 × 0,5 m, L 0,5 × 1,0 × 0,5 m, XL 1,0 × 0,25 × 1,5 m (Breite × Höhe × Tiefe). Das Kontaktblatt zeigt einen Stapeltest.
+- Partner-Shops: Läden und Kioske haben die Andockpunkte `socket_partner_1` und `socket_partner_2`. Dort hängt das Partnerschild `prop_partner_sign_a` des eingemieteten Paketdienstes in dessen Firmenfarben mit Logo als Aufkleber. Die Markise ist `firm_primary`, damit eine eigene Filiale die Firmenfarbe trägt.
+- Vielfalt: Jedes Gebäude bekommt Varianten (`_a`, `_b`, …), erzeugt in Serie nach der Freigabe der Stilanker.
 
 ## Prompt-Vorlage
 
@@ -134,4 +137,4 @@ Ein Modell wird nur übernommen, wenn alle Punkte erfüllt sind:
 - Pflicht-Knoten und Pflicht-Materialien der Kategorie vorhanden.
 - Name, Ablage und Metadatei korrekt.
 
-Die Pipeline rendert jedes Modell aus der Standardkamera neben die Stilanker auf ein Kontaktblatt. Die ersten 8 Modelle sind die **Stilanker** (Postwagen, Wohnhaus, Laden, Einwohnerin, Einwohner, Paket, Förderband-Kachel, Baum). Keith gibt sie frei. Danach gibt der Asset-Thread neue Modelle selbst frei, solange sie die Prüfung bestehen, und legt Keith pro Woche ein Kontaktblatt vor.
+Die Pipeline rendert jedes Modell aus der Standardkamera neben die Stilanker auf ein Kontaktblatt. Die ersten 8 Modelle sind die **Stilanker** (Postwagen, Wohnhaus, Laden, Einwohnerin, Einwohner, Paket M, Förderband-Kachel, Baum). Keith gibt sie frei. Danach gibt der Asset-Thread neue Modelle selbst frei, solange sie die Prüfung bestehen, und legt Keith pro Woche ein Kontaktblatt vor.

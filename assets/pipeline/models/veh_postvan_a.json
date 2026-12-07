@@ -1,6 +1,6 @@
 {
   "id": "veh_postvan_a",
-  "object": "small boxy delivery van, high roof, sliding side door, short hood",
+  "object": "panel delivery van of a parcel courier, tall boxy windowless cargo body, windows only in the driver cab, large sliding door on the cargo side, two rear swing doors, short sloped hood, no roof rack, body painted in one main color with a contrasting lower band",
   "size_m": [
     1.9,
     2.2,
@@ -10,6 +10,7 @@
   "target_polycount": 1600,
   "firm_colors": {
     "firm_primary": "plaster_cream",
-    "firm_secondary": "plaster_peach"
-  }
+    "firm_secondary": "rock"
+  },
+  "version": 2
 }

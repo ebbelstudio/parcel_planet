@@ -1,0 +1,13 @@
+{
+  "id": "prop_parcel_l_a",
+  "object": "tall thin box for a computer screen, pale cream cardboard, recessed hand-holes near the top edge, mint foam corner protectors flush with the box, crisp box shape with perfectly flat top and flat bottom so it stacks, nothing sticking out above or below",
+  "size_m": [
+    0.5,
+    1.0,
+    0.5
+  ],
+  "fit_axis": "box",
+  "stackable": true,
+  "target_polycount": 300,
+  "_doc": "Parcel tier sizes on a 0.125 m grid so they tile the 0.5 m vehicle interior grid and stack (docs/design-dokument.md, Paketstufen). Meshy made the L box with a square footprint, so the target follows it (0.5 x 1.0 x 0.5)."
+}
