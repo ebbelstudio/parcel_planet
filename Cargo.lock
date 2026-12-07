@@ -3583,6 +3583,7 @@ dependencies = [
  "fluent-syntax",
  "icu_decimal",
  "icu_locale_core",
+ "icu_provider",
  "thiserror 2.0.21",
  "tracing",
  "unic-langid",
@@ -5697,7 +5698,6 @@ name = "ui_kit"
 version = "0.1.0"
 dependencies = [
  "bevy",
- "icu_provider",
  "l10n",
  "ron",
  "serde",

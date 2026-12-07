@@ -315,3 +315,13 @@ mod tests {
         assert_eq!(l.format_game_time(3, 0, 7, 5), "Montag, Tag 3, 07:05");
     }
 }
+
+#[cfg(test)]
+mod send_sync {
+    /// The UI shares one Localizer between threads (Bevy resources).
+    #[test]
+    fn localizer_is_send_and_sync() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<super::Localizer>();
+    }
+}

@@ -545,6 +545,15 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 {
             ctx.entry_error("building", id, "footprint_m", "must be greater than 0");
         }
+        match (b.kind, b.wealth) {
+            (BuildingKind::Home, None) => {
+                ctx.entry_error("building", id, "wealth", "a home needs a wealth level")
+            }
+            (kind, Some(_)) if kind != BuildingKind::Home => {
+                ctx.entry_error("building", id, "wealth", "only homes have a wealth level")
+            }
+            _ => {}
+        }
         if b.models.is_empty() {
             ctx.entry_error("building", id, "models", "needs at least one model");
         }
@@ -590,6 +599,24 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "citizens_per_shop",
                 "must be greater than 0",
             );
+        }
+        // Citizens live in homes of their own wealth level, so every level
+        // with a share needs at least one home type.
+        let shares = c.balance.citizens.class_share_permille;
+        for wealth in Wealth::ALL {
+            let has_home = w.homes.iter().any(|(bt, _)| {
+                c.buildings
+                    .get(bt)
+                    .is_some_and(|b| b.wealth == Some(wealth))
+            });
+            if shares[wealth.index()] > 0 && !has_home {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "homes",
+                    format!("needs a home for wealth level {wealth:?}"),
+                );
+            }
         }
         for (field, list, kind) in [
             ("homes", &w.homes, BuildingKind::Home),

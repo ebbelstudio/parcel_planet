@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "49ea20e00f69ddb1";
+const GOLDEN: &str = "cedd6d4882f5f22e";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -348,5 +348,32 @@ fn queries_respect_visibility_and_report_errors() {
         let args: serde_json::Value = serde_json::from_str(q.example_args).unwrap();
         g.query(&format!("query.{}", q.name), &args)
             .unwrap_or_else(|e| panic!("{}: {e}", q.name));
+    }
+}
+
+#[test]
+fn citizens_live_in_homes_of_their_wealth_level() {
+    let c = content();
+    let (g, _) = Game::new(settings(4), c.clone()).unwrap();
+    let st = g.state();
+    let types: Vec<&content::Building> = c.buildings.values().collect();
+    let mut per_class = [0u64; 3];
+    for i in 0..st.citizens.len() {
+        let home = &st.buildings[st.citizens.home[i] as usize];
+        let wealth = types[home.type_index as usize]
+            .wealth
+            .expect("home has wealth");
+        assert_eq!(wealth.index(), st.citizens.class[i] as usize, "citizen {i}");
+        per_class[wealth.index()] += 1;
+    }
+    // Shares follow balance/citizens.ron (rounding rest goes to the poor).
+    let shares = c.balance.citizens.class_share_permille;
+    let n = st.citizens.len() as u64;
+    for k in 1..3 {
+        let expected = n * u64::from(shares[k]) / 1000;
+        assert!(
+            per_class[k].abs_diff(expected) <= st.cities.len() as u64,
+            "{per_class:?}"
+        );
     }
 }
