@@ -1,8 +1,12 @@
 {
   "prefix": "nat",
-  "suffix": "stylized nature element, faceted shapes",
-  "triangles": [100, 600],
+  "suffix": "stylized nature element, faceted shapes, natural colors only: rock in plain grey, plants in leaf green, wood and bark in brown, no rainbow or patchwork colors",
+  "triangles": [
+    100,
+    600
+  ],
   "required_nodes": [],
   "required_materials": [],
-  "sockets": {}
+  "sockets": {},
+  "_doc": "Nature ignores the multi-colour part of the style palette; without this suffix Meshy painted rocks and logs as colourful patchwork (07.12.2026)."
 }

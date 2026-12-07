@@ -1,0 +1,15 @@
+{
+  "id": "nat_cactus_a",
+  "object": "tall column cactus with two raised arms, one cactus green color",
+  "size_m": [
+    null,
+    3.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 250,
+  "biomes": [
+    "arid"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

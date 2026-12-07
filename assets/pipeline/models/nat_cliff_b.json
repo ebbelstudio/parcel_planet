@@ -1,0 +1,19 @@
+{
+  "id": "nat_cliff_b",
+  "object": "outer corner cliff segment, layered faceted grey rock, flat top",
+  "size_m": [
+    4.0,
+    3.0,
+    4.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 550,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "arid",
+    "tropical",
+    "alpine"
+  ]
+}

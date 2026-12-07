@@ -1,0 +1,16 @@
+{
+  "id": "nat_fern_a",
+  "object": "fern plant, a fan of long green fronds on the ground, one leaf green color",
+  "size_m": [
+    null,
+    0.7,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "biomes": [
+    "boreal",
+    "tropical"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

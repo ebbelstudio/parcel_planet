@@ -1,0 +1,15 @@
+{
+  "id": "nat_tree_i",
+  "object": "snow covered fir tree, faceted dark green cone layers with white snow on top of each layer",
+  "size_m": [
+    null,
+    9.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 450,
+  "biomes": [
+    "alpine"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

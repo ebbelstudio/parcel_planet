@@ -1,0 +1,19 @@
+{
+  "id": "nat_stones_a",
+  "object": "small cluster of five river pebbles lying flat on the ground, grey and sand colors",
+  "size_m": [
+    1.2,
+    null,
+    1.2
+  ],
+  "fit_axis": "box",
+  "target_polycount": 200,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "arid",
+    "tropical",
+    "alpine"
+  ]
+}

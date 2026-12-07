@@ -1,0 +1,16 @@
+{
+  "id": "nat_rock_moss_a",
+  "object": "medium faceted grey boulder with green moss on top",
+  "size_m": [
+    null,
+    1.4,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "biomes": [
+    "boreal",
+    "temperate"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "nat_plant_banana_a",
+  "object": "banana plant, several very large green leaves on a short trunk",
+  "size_m": [
+    null,
+    2.5,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 350,
+  "biomes": [
+    "tropical"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

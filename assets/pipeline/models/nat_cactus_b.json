@@ -1,0 +1,15 @@
+{
+  "id": "nat_cactus_b",
+  "object": "prickly pear cactus, cluster of flat oval green pads",
+  "size_m": [
+    null,
+    1.2,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "biomes": [
+    "arid"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

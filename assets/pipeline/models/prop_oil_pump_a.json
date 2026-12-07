@@ -1,0 +1,13 @@
+{
+  "id": "prop_oil_pump_a",
+  "object": "oil pump jack, nodding horse head beam on an A-frame, small motor box, on a concrete base",
+  "size_m": [
+    null,
+    4.5,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 400,
+  "resource": "oil",
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026)."
+}

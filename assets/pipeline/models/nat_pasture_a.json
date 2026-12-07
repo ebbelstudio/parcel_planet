@@ -1,0 +1,18 @@
+{
+  "id": "nat_pasture_a",
+  "object": "square patch of green pasture with a low wooden fence on two sides and a water trough, flat ground tile",
+  "size_m": [
+    10.0,
+    null,
+    10.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 450,
+  "resource": "milk",
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026).",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "alpine"
+  ]
+}
