@@ -72,7 +72,7 @@ fn angle_between(a: Vec2, b: Vec2) -> f32 {
 }
 
 /// Adds a triangle facing up whatever the winding.
-fn up_tri(m: &mut procgen::Mesh, a: V3, b: V3, c: V3, color: u8) {
+pub fn up_tri(m: &mut procgen::Mesh, a: V3, b: V3, c: V3, color: u8) {
     let cross_y = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
     if cross_y >= 0.0 {
         m.tri(a, b, c, color);
