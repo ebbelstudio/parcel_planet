@@ -1,0 +1,242 @@
+//! Types of content entries and balance files.
+//!
+//! Field names carry their unit (`_cents`, `_kmh`, `_g`, `_m`, `_mm`,
+//! `_minutes`, `_permille`). No floating point numbers: everything is an
+//! integer so all platforms compute the same.
+
+use protocol::ids::*;
+use serde::{Deserialize, Serialize};
+
+/// Goods group (design: Warengruppen).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GoodsGroup {
+    pub id: GoodsGroupId,
+    pub name_key: String,
+    pub desc_key: String,
+    #[serde(default)]
+    pub fragile: bool,
+    #[serde(default)]
+    pub chilled: bool,
+    /// Valuable shipments need secured areas and insurance.
+    #[serde(default)]
+    pub valuable: bool,
+    /// Often bound to a deadline (documents, food).
+    #[serde(default)]
+    pub deadline_bound: bool,
+    /// Typical parcel tiers of this group.
+    pub typical_tiers: Vec<ParcelTierId>,
+}
+
+/// Letter size or parcel tier XS..XL.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParcelTier {
+    pub id: ParcelTierId,
+    pub name_key: String,
+    pub example_key: String,
+    pub kind: ShipmentKind,
+    pub max_weight_g: u32,
+    /// Sort order from smallest to largest.
+    pub order: u8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ShipmentKind {
+    Letter,
+    Parcel,
+}
+
+/// Add-on service (Zusatzleistung).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddOn {
+    pub id: AddOnId,
+    pub name_key: String,
+    pub desc_key: String,
+    pub applies_to: Vec<ShipmentKind>,
+}
+
+/// Price tier a firm can choose per service.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PriceTier {
+    pub id: PriceTierId,
+    pub name_key: String,
+    pub order: u8,
+}
+
+/// Vehicle manufacturer in the world.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manufacturer {
+    pub id: ManufacturerId,
+    pub name_key: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum VehicleClass {
+    Van,
+    Transporter,
+    Truck,
+    Wagon,
+    Ship,
+    Plane,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fuel {
+    Diesel { l_per_100km: u32 },
+    Electric { kwh_per_100km: u32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InteriorGrid {
+    pub w: u16,
+    pub h: u16,
+    pub levels: u8,
+    /// Edge length of one grid cell in millimetres (spec draft had 0.5 m).
+    pub cell_mm: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Availability {
+    /// World wealth level from which the model is offered.
+    pub min_world_wealth: u32,
+}
+
+/// Vehicle model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Vehicle {
+    pub id: VehicleModelId,
+    pub name_key: String,
+    pub manufacturer: ManufacturerId,
+    /// Asset id of the 3D model (`assets/models/<model>.glb`).
+    pub model: String,
+    pub class: VehicleClass,
+    pub interior_grid: InteriorGrid,
+    pub speed_kmh: u32,
+    pub fuel: Fuel,
+    pub price_cents: i64,
+    pub maintenance_cents_per_day: i64,
+    pub available: Availability,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum BuildingKind {
+    Home,
+    Workplace,
+    Shop,
+    Authority,
+    PickupPoint,
+}
+
+/// Building type.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Building {
+    pub id: BuildingTypeId,
+    pub name_key: String,
+    pub kind: BuildingKind,
+    pub residents: u32,
+    pub jobs: u32,
+    pub footprint_m: (u32, u32),
+    pub model: String,
+}
+
+/// Parameters of world and city generation.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorldGen {
+    pub id: String,
+    /// Language-neutral syllables for generated names of cities and firms.
+    pub syllables: Vec<String>,
+    pub name_syllables_min: u8,
+    pub name_syllables_max: u8,
+    /// Distance between neighbouring building plots in a city.
+    pub plot_spacing_m: u32,
+    /// Distance between city centres on a cube face.
+    pub city_spacing_m: u32,
+    /// Building types with relative weights per kind. Homes are placed until
+    /// every citizen has a flat, workplaces until every job seeker has a job.
+    pub homes: Vec<(BuildingTypeId, u32)>,
+    pub workplaces: Vec<(BuildingTypeId, u32)>,
+    pub shops: Vec<(BuildingTypeId, u32)>,
+    /// One shop per this many citizens.
+    pub citizens_per_shop: u32,
+}
+
+/// Game start preset. Settings are data, not special code.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Setup {
+    pub id: SetupId,
+    pub name_key: String,
+    pub worldgen: String,
+    pub cities: u16,
+    pub citizens: u32,
+    pub start_capital_cents: i64,
+    pub world_wealth: u32,
+}
+
+/// `balance/time.ron`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TimeBalance {
+    /// Game seconds per simulation tick.
+    pub seconds_per_tick: u32,
+    pub days_per_week: u8,
+    /// Weekdays 0..days_per_week that are working days.
+    pub workdays: Vec<u8>,
+    /// Ticks per real second for the three game speeds.
+    pub speeds_ticks_per_second: Vec<u32>,
+    /// Hour at which a new day starts (day.started event, daily costs).
+    pub day_start_hour: u8,
+}
+
+/// Per social class values. Index 0 = poor, 1 = middle, 2 = wealthy.
+pub type PerClass<T> = [T; 3];
+
+/// `balance/citizens.ron`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CitizenBalance {
+    pub class_share_permille: PerClass<u32>,
+    pub start_wealth_cents: PerClass<i64>,
+    /// Share of citizens with a job (others: children, retired, unemployed).
+    pub employed_permille: u32,
+    pub work_start_earliest_minute: u32,
+    pub work_start_spread_minutes: u32,
+    pub shift_minutes: u32,
+    pub shopping_permille: PerClass<u32>,
+    pub shopping_stay_minutes: u32,
+    /// Minute of day at which citizens without work go shopping (plus spread).
+    pub errand_earliest_minute: u32,
+    pub errand_spread_minutes: u32,
+    /// 0 = walk, 1 = bus, 2 = car.
+    pub travel_mode: PerClass<u8>,
+    pub walk_speed_kmh: u32,
+    pub bus_speed_kmh: u32,
+    pub car_speed_kmh: u32,
+}
+
+/// `balance/prices.ron`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PriceBalance {
+    pub default_tier: PriceTierId,
+    pub tier_factor_permille: Vec<(PriceTierId, u32)>,
+    pub base_price_cents: Vec<(ParcelTierId, i64)>,
+    pub addon_surcharge_cents: Vec<(AddOnId, i64)>,
+}
+
+/// All balance files.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Balance {
+    pub time: TimeBalance,
+    pub citizens: CitizenBalance,
+    pub prices: PriceBalance,
+}

@@ -1,0 +1,214 @@
+//! Catalog of all commands, events and queries with example JSON.
+//!
+//! `docs/katalog.md` is generated from this module by the test
+//! `catalog_file_is_current` (run with `UPDATE_CATALOG=1` to rewrite it).
+
+use crate::command::{Command, ServiceRef};
+use crate::event::{Account, CitizenActivity, Event, MoneyReason, TravelMode};
+use crate::ids::*;
+use crate::reject::RejectCode;
+use crate::units::{Cents, Tick};
+
+/// A query known to the simulation.
+pub struct QueryInfo {
+    /// Name without the `query.` prefix used by the test interface.
+    pub name: &'static str,
+    pub description: &'static str,
+    pub example_args: &'static str,
+}
+
+/// All queries. Every query takes an optional `viewer` firm: with a viewer the
+/// result only contains what that firm may see; without one (tests, replays,
+/// tools) everything is visible.
+pub const QUERIES: &[QueryInfo] = &[
+    QueryInfo {
+        name: "world.summary",
+        description: "Tick, game time, number of cities, citizens and firms.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "firm.finances",
+        description: "Cash and running costs of a firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "firm.vehicles",
+        description: "Vehicles owned by a firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "firm.prices",
+        description: "Chosen price tier per service of a firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "city.list",
+        description: "All cities with population.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "city.overview",
+        description: "Population, jobs, buildings and trips of one city.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "citizen.get",
+        description: "One citizen: home, workplace, class, wealth, location and next planned event.",
+        example_args: r#"{"citizen": 0}"#,
+    },
+    QueryInfo {
+        name: "money.supply",
+        description: "Money created so far and its distribution over account kinds.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "perf.counts",
+        description: "Object counts and estimated simulation memory.",
+        example_args: r#"{}"#,
+    },
+];
+
+/// One example of every command.
+pub fn command_examples() -> Vec<(Command, &'static str)> {
+    vec![
+        (
+            Command::VehicleBuy { model: VehicleModelId("postvan_a".into()) },
+            "Buy a new vehicle from its manufacturer. Price comes from the content data.",
+        ),
+        (
+            Command::PriceSetTier {
+                service: ServiceRef::Parcel(ParcelTierId("xs".into())),
+                tier: PriceTierId("cheap".into()),
+            },
+            "Choose a fixed price tier for a parcel tier or an add-on service.",
+        ),
+    ]
+}
+
+/// One example of every event.
+pub fn event_examples() -> Vec<Event> {
+    vec![
+        Event::GameStarted { seed: 1, cities: 3, citizens: 600, firms: 1 },
+        Event::DayStarted { day: 1, weekday: 1 },
+        Event::FirmFounded { firm: FirmId(0), home_city: CityId(0), name: "Torvalo".into() },
+        Event::MoneyTransferred {
+            from: Account::Firm(FirmId(0)),
+            to: Account::Manufacturer(ManufacturerId("karlsen_motors".into())),
+            amount: Cents(1_800_000),
+            reason: MoneyReason::VehiclePurchase,
+        },
+        Event::VehiclePurchased {
+            firm: FirmId(0),
+            vehicle: VehicleId(0),
+            model: VehicleModelId("postvan_a".into()),
+            price: Cents(1_800_000),
+        },
+        Event::PriceTierChanged {
+            firm: FirmId(0),
+            service: ServiceRef::AddOn(AddOnId("express".into())),
+            tier: PriceTierId("expensive".into()),
+        },
+        Event::CitizenDeparted {
+            citizen: CitizenId(5),
+            from: BuildingId(10),
+            to: BuildingId(42),
+            purpose: CitizenActivity::Work,
+            mode: TravelMode::Walk,
+            arrival: Tick(800),
+        },
+        Event::CitizenArrived { citizen: CitizenId(5), at: BuildingId(42), purpose: CitizenActivity::Work },
+    ]
+}
+
+/// Compile-time reminder: adding a command or event variant breaks these
+/// matches until the examples above are extended.
+#[allow(dead_code)]
+fn exhaustive(c: &Command, e: &Event) {
+    match c {
+        Command::VehicleBuy { .. } | Command::PriceSetTier { .. } => {}
+    }
+    match e {
+        Event::GameStarted { .. }
+        | Event::DayStarted { .. }
+        | Event::FirmFounded { .. }
+        | Event::MoneyTransferred { .. }
+        | Event::VehiclePurchased { .. }
+        | Event::PriceTierChanged { .. }
+        | Event::CitizenDeparted { .. }
+        | Event::CitizenArrived { .. } => {}
+    }
+}
+
+/// Render the catalog as Markdown.
+pub fn render_markdown() -> String {
+    let mut out = String::new();
+    out.push_str("# Katalog: Kommandos, Events, Abfragen\n\n");
+    out.push_str("Automatisch erzeugt aus `crates/protocol/src/catalog.rs`. Nicht von Hand bearbeiten,\n");
+    out.push_str("sondern `UPDATE_CATALOG=1 cargo test -p protocol catalog` ausführen.\n\n");
+    out.push_str("## Kommandos\n\n");
+    out.push_str("Gesendet als `CommandEnvelope` mit `version`, `tick`, `firm`, `seq` und `command`.\n\n");
+    for (cmd, desc) in command_examples() {
+        out.push_str(&format!("### `{}`\n\n{}\n\n```json\n{}\n```\n\n", cmd.name(), desc, json(&cmd)));
+    }
+    out.push_str("## Ablehnungen\n\n| Code | Text-Schlüssel |\n| --- | --- |\n");
+    for code in RejectCode::ALL {
+        out.push_str(&format!("| `{}` | `{}` |\n", code.code(), code.message_key()));
+    }
+    out.push_str("\n## Events\n\n");
+    out.push_str("Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.\n\n");
+    for ev in event_examples() {
+        out.push_str(&format!("### `{}`\n\n```json\n{}\n```\n\n", ev.name(), json(&ev)));
+    }
+    out.push_str("## Abfragen\n\nAufruf über die Testschnittstelle als `query.<name>`; optional `viewer` (Firma).\n\n");
+    for q in QUERIES {
+        out.push_str(&format!("### `query.{}`\n\n{}\n\n```json\n{}\n```\n\n", q.name, q.description, q.example_args));
+    }
+    out
+}
+
+fn json<T: serde::Serialize>(v: &T) -> String {
+    serde_json::to_string_pretty(v).expect("examples serialize")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+    use std::path::PathBuf;
+
+    #[test]
+    fn names_are_unique_and_roundtrip() {
+        let mut names = BTreeSet::new();
+        for (cmd, _) in command_examples() {
+            assert!(names.insert(cmd.name()), "duplicate command {}", cmd.name());
+            let back: Command = serde_json::from_str(&json(&cmd)).unwrap();
+            assert_eq!(back, cmd);
+        }
+        for ev in event_examples() {
+            assert!(names.insert(ev.name()), "duplicate event {}", ev.name());
+            let back: Event = serde_json::from_str(&json(&ev)).unwrap();
+            assert_eq!(back, ev);
+            let bin = crate::to_binary(&ev).unwrap();
+            assert_eq!(crate::from_binary::<Event>(&bin).unwrap(), ev);
+        }
+        for q in QUERIES {
+            assert!(names.insert(q.name), "duplicate query {}", q.name);
+            serde_json::from_str::<serde_json::Value>(q.example_args).unwrap();
+        }
+    }
+
+    #[test]
+    fn catalog_file_is_current() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/katalog.md");
+        let fresh = render_markdown();
+        if std::env::var_os("UPDATE_CATALOG").is_some() {
+            std::fs::write(&path, &fresh).unwrap();
+            return;
+        }
+        let stored = std::fs::read_to_string(&path).unwrap_or_default();
+        assert!(
+            stored == fresh,
+            "docs/katalog.md is outdated: run `UPDATE_CATALOG=1 cargo test -p protocol catalog`"
+        );
+    }
+}

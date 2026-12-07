@@ -1,0 +1,7 @@
+// Startpreise je Paketstufe und Zuschläge, Faktoren der Preisstufen in Promille.
+PriceBalance(
+    default_tier: "normal",
+    tier_factor_permille: [("cheap", 800), ("normal", 1000), ("expensive", 1300)],
+    base_price_cents: [("letter", 90), ("xs", 450), ("s", 590), ("m", 790), ("l", 1190), ("xl", 1690)],
+    addon_surcharge_cents: [("express", 900), ("fragile", 300), ("chilled", 700), ("valuable", 1200)],
+)

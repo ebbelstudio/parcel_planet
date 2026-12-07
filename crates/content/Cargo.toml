@@ -1,5 +1,6 @@
 [package]
 name = "content"
+description = "Content data of Parcel Planet: RON files in content/ and balance/, loading and validation."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,4 +9,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[[bin]]
+name = "content-check"
+path = "src/bin/content_check.rs"
+
 [dependencies]
+protocol.workspace = true
+l10n.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ron.workspace = true
+postcard.workspace = true
+thiserror.workspace = true

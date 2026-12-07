@@ -1,0 +1,9 @@
+// Zeit. Ein Spieltag dauert bei Normaltempo rund 12 Minuten:
+// 86400 s / 10 s pro Tick = 8640 Ticks; 8640 / 12 Ticks pro Sekunde = 720 s.
+TimeBalance(
+    seconds_per_tick: 10,
+    days_per_week: 7,
+    workdays: [0, 1, 2, 3, 4],
+    speeds_ticks_per_second: [12, 24, 36],
+    day_start_hour: 0,
+)
