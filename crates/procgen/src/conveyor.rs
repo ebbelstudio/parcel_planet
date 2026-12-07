@@ -5,8 +5,8 @@
 //!
 //! The look follows the Meshy tile `conv_belt_straight_a`: mustard frame,
 //! dark belt, coral end rollers, mint guard rails, sage braces, wooden feet.
-//! Single devices (scanner gate, manual-check desk, control cabinet, roll
-//! cage, dock door) come from Meshy.
+//! Scanner gate, manual-check desk and dock door come from Meshy; the
+//! control cabinet and the roll cage are built here as well.
 //!
 //! Conventions: flow runs along +Z, pivot is the bottom centre of the
 //! footprint, `y = 0` is the hall floor and level `n` has its belt top at
@@ -575,4 +575,62 @@ pub fn cleat(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     m.cuboid([-w, 0.0, -c], [w, 0.006, c], kit.color("conv.cleat"), false);
     m
+}
+
+/// Control cabinet with emergency stop, front +Z, on one cell.
+pub fn cabinet(kit: &Kit) -> Part {
+    let (w, h, dp) = (kit.num("conv.cabinet_width") / 2.0, kit.num("conv.cabinet_height"), kit.num("conv.cabinet_depth") / 2.0);
+    let bevel = kit.num("bevel.wall");
+    let mut m = Mesh::new();
+    m.bevel_box([-w - 0.03, 0.0, -dp - 0.03], [w + 0.03, 0.1, dp + 0.03], bevel, kit.color("conv.stripe"), false);
+    m.bevel_box([-w, 0.1, -dp], [w, h, dp], bevel, kit.color("conv.cabinet"), false);
+    let front = dp + 0.015;
+    m.cuboid([-w + 0.06, 0.18, dp - 0.01], [w - 0.06, h - 0.08, front], kit.color("conv.cabinet_door"), true);
+    m.cuboid([-0.14, h - 0.42, front], [0.14, h - 0.2, front + 0.01], kit.color("conv.screen"), true);
+    for i in 0..4 {
+        let x = -0.12 + 0.08 * i as f32;
+        m.cylinder([x, h - 0.55, front], 0.025, 0.025, 0.02, 6, kit.color("conv.control"), true);
+    }
+    // emergency stop: coral mushroom on a mustard collar, facing +Z
+    let stop = [0.0, h - 0.8, front];
+    m.cuboid([-0.08, stop[1] - 0.08, front], [0.08, stop[1] + 0.08, front + 0.02], kit.color("conv.control"), true);
+    m.bevel_box([-0.05, stop[1] - 0.05, front + 0.02], [0.05, stop[1] + 0.05, front + 0.07], 0.015, kit.color("conv.stop"), true);
+    m.socket("socket_stop", add(stop, [0.0, 0.0, 0.07]), [0.0, 0.0, 1.0]);
+    Part { mesh: m, moving: Vec::new(), runs: Vec::new(), cells: [1, 1] }
+}
+
+/// Roll cage (wire trolley) that collects parcels at the end of a chute:
+/// open front (+Z) with one bar, wire mesh on the other three sides.
+pub fn roll_cage(kit: &Kit) -> Part {
+    let (w, dp, h) = (kit.num("conv.cage_width") / 2.0, kit.num("conv.cage_depth") / 2.0, kit.num("conv.cage_height"));
+    let (across, up) = (kit.num("conv.cage_bars_across") as usize, kit.num("conv.cage_bars_up") as usize);
+    let (frame, wire) = (kit.color("conv.cage_frame"), kit.color("conv.cage_mesh"));
+    let base = 0.16;
+    let mut m = Mesh::new();
+    for (x, z) in [(-w, -dp), (w, -dp), (-w, dp), (w, dp)] {
+        let c = [x * 0.8, 0.0, z * 0.8];
+        m.cylinder(c, 0.05, 0.05, 0.08, 6, kit.color("conv.caster"), true);
+        m.beam([x, base, z], [x, h, z], 0.035, frame);
+    }
+    m.bevel_box([-w, 0.08, -dp], [w, base, dp], 0.02, kit.color("conv.cage_base"), true);
+    for y in [h, base + 0.02] {
+        m.beam([-w, y, -dp], [w, y, -dp], 0.03, frame);
+        m.beam([-w, y, -dp], [-w, y, dp], 0.03, frame);
+        m.beam([w, y, -dp], [w, y, dp], 0.03, frame);
+    }
+    m.beam([-w, h * 0.6, dp], [w, h * 0.6, dp], 0.035, kit.color("conv.cage_base"));
+    // wire mesh: back (z = -dp) and both sides
+    let sides: [(V3, V3); 3] = [([-w, 0.0, -dp], [w, 0.0, -dp]), ([-w, 0.0, -dp], [-w, 0.0, dp]), ([w, 0.0, -dp], [w, 0.0, dp])];
+    for (a, b) in sides {
+        for i in 1..=across {
+            let p = lerp(a, b, i as f32 / (across + 1) as f32);
+            m.beam([p[0], base, p[2]], [p[0], h, p[2]], 0.015, wire);
+        }
+        for j in 1..=up {
+            let y = base + (h - base) * j as f32 / (up + 1) as f32;
+            m.beam([a[0], y, a[2]], [b[0], y, b[2]], 0.015, wire);
+        }
+    }
+    m.socket("socket_load", [0.0, base, 0.0], UP);
+    Part { mesh: m, moving: Vec::new(), runs: Vec::new(), cells: [1, 1] }
 }

@@ -485,6 +485,8 @@ fn conveyor_parts() -> Vec<(&'static str, conveyor::Part)> {
         ("telescope", conveyor::telescope(k)),
         ("walkway", conveyor::walkway(k, 4, 1)),
         ("stairs", conveyor::stairs(k, 1)),
+        ("cabinet", conveyor::cabinet(k)),
+        ("roll_cage", conveyor::roll_cage(k)),
     ]
 }
 

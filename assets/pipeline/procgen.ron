@@ -152,6 +152,14 @@
         "conv.toe": "mustard",
         "conv.handrail": "mustard",
         "conv.tread": "roof_slate",
+        "conv.cabinet": "plaster_cream",
+        "conv.cabinet_door": "sage",
+        "conv.screen": "glass",
+        "conv.stop": "coral",
+        "conv.cage_frame": "plaster_cream",
+        "conv.cage_mesh": "mint",
+        "conv.cage_base": "mustard",
+        "conv.caster": "asphalt",
     },
     color_sets: {
         "cover.flower_colors": ["coral", "mustard", "sky_blue", "light", "plaster_peach", "mint"],
@@ -543,6 +551,16 @@
         "conv.post_spacing": 1.0,
         "conv.step_rise": 0.25,
         "conv.step_tread": 0.28,
+        // control cabinet and roll cage (procedural instead of Meshy: the Meshy
+        // tries came out hollow at the back and with smeared wire mesh)
+        "conv.cabinet_width": 0.6,
+        "conv.cabinet_height": 1.5,
+        "conv.cabinet_depth": 0.4,
+        "conv.cage_width": 0.72,
+        "conv.cage_depth": 0.8,
+        "conv.cage_height": 1.5,
+        "conv.cage_bars_across": 4.0,
+        "conv.cage_bars_up": 5.0,
     },
     // one decay step darker; colours without an entry keep their value
     darker: {

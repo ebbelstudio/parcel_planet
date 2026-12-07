@@ -165,6 +165,8 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_conv_walkway_l1".into(), &|| conveyor::walkway(kit, 4, 1).assembled());
     add("pg_conv_stairs_l1".into(), &|| conveyor::stairs(kit, 1).assembled());
     add("pg_conv_cleat".into(), &|| conveyor::cleat(kit));
+    add("pg_conv_cabinet".into(), &|| conveyor::cabinet(kit).assembled());
+    add("pg_conv_roll_cage".into(), &|| conveyor::roll_cage(kit).assembled());
     add("pg_conv_scene".into(), &|| {
         // dock -> belt -> diverter -> slope -> high belt with chutes, walkway and stairs
         use std::f32::consts::{FRAC_PI_2, PI};
