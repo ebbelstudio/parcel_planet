@@ -66,6 +66,8 @@ WorldStyle(
     // (lane, street, main, avenue). Lift keeps the surface clear of the terrain.
     road_class: "street",
     road_lift_m: 0.08,
+    curb_radius_m: 5.0,
+    bend_radius_m: 14.0,
 
     // Paint of the vehicle models (material firm_primary): cars pick one per citizen,
     // buses use the operator colour (one operator until the game has bus companies).

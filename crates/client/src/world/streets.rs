@@ -1,11 +1,15 @@
 //! Street surfaces from the procedural street kit (`procgen::roads`) along
-//! the city's street network (`roads::StreetNet`): a straight piece on every
-//! segment, narrowed to the width the game gives the street class, trimmed
-//! where it meets others, and a junction plate at every node where streets
-//! meet at any angle (asphalt fan, sidewalk wedges between the arms). Stop
-//! lines mark where side streets meet a junction, lamps line the bigger
-//! streets. Pieces are draped over the terrain and merged into one mesh per
-//! terrain chunk, drawn with vertex colours and one shared material.
+//! the city's street network (`roads::StreetNet`). Segments that run through
+//! plain bends (a node with two arms of the same street) are joined into one
+//! chain and drawn as one band with mitred corners, so carriageway, markings
+//! and sidewalks keep their width round every bend; sharp bends get an arc.
+//! The bands are narrowed to the width the game gives the street class and
+//! stop where they meet a junction. A junction plate covers every node where
+//! streets meet at any angle: asphalt between the arms with curb corners
+//! rounded to `curb_radius`, sidewalk between neighbouring arms. Stop lines
+//! mark where side streets meet a junction, lamps line the bigger streets.
+//! Pieces are draped over the terrain and merged into one mesh per terrain
+//! chunk, drawn with vertex colours and one shared material.
 
 use super::frame::WorldFrame;
 use super::roads::StreetNet;
@@ -26,6 +30,10 @@ pub struct Layout {
     pub chunk_cells: usize,
     /// Height above the terrain, metres.
     pub lift: f32,
+    /// Curb radius at junction corners, metres.
+    pub curb_radius: f32,
+    /// Centre-line radius for sharp bends inside a street, metres.
+    pub bend_radius: f32,
 }
 
 /// Street class from its key (`lane`, `street`, `main`, `avenue`).
@@ -47,10 +55,10 @@ fn squeeze(kit: &Kit, class: RoadClass, width: f64) -> f32 {
     (width as f32 / class.total_width(kit)).clamp(0.3, 1.5)
 }
 
-/// How far the straight pieces stay back from a node so that neighbouring
-/// arms do not overlap: the larger half width over tan(angle / 2) for every
-/// pair of neighbouring arms.
-fn trim(arms: &[Arm]) -> f32 {
+/// How far the street bands stay back from a node so that neighbouring arms
+/// do not overlap and the rounded curb corners fit: per pair of neighbouring
+/// arms the larger of the house-line corner and the far end of the curb arc.
+fn trim(arms: &[Arm], curb_radius: f32) -> f32 {
     if arms.len() < 2 {
         return 0.0;
     }
@@ -61,9 +69,58 @@ fn trim(arms: &[Arm]) -> f32 {
         if angle < std::f32::consts::PI - 1e-3 {
             t = t.max(a.half_width.max(b.half_width) / (angle / 2.0).tan().max(0.05));
         }
+        if let Some(c) = Corner::of(a, b, curb_radius) {
+            t = t.max(c.reach_a).max(c.reach_b);
+        }
     }
     let widest = arms.iter().map(|a| a.half_width).fold(0.0, f32::max);
     t.min(3.0 * widest)
+}
+
+fn left(d: Vec2) -> Vec2 {
+    Vec2::new(-d.y, d.x)
+}
+
+/// The rounded curb corner between arm `a` and the next arm `b` (counter-
+/// clockwise): the carriageway edges facing each other meet in a sharp
+/// corner, which an arc of the curb radius replaces. None where the arms
+/// open wider than a straight line (no corner to round).
+struct Corner {
+    /// Arc points from the edge of `a` to the edge of `b`.
+    arc: Vec<Vec2>,
+    /// Distance from the node along each arm where the arc ends.
+    reach_a: f32,
+    reach_b: f32,
+}
+
+impl Corner {
+    fn of(a: Arm, b: Arm, radius: f32) -> Option<Corner> {
+        let angle = angle_between(a.dir, b.dir);
+        if angle >= std::f32::consts::PI - 0.05 || radius <= 0.0 {
+            return None;
+        }
+        let (na, nb) = (left(a.dir), -left(b.dir));
+        // edge of a: na·hra + a·s, edge of b: nb·hrb + b·u; they meet where
+        // a·s − b·u = nb·hrb − na·hra
+        let rhs = nb * b.half_road - na * a.half_road;
+        let det = -a.dir.perp_dot(b.dir);
+        if det.abs() < 1e-4 {
+            return None;
+        }
+        let s = rhs.perp_dot(-b.dir) / det;
+        let u = a.dir.perp_dot(rhs) / det;
+        let tan = (angle / 2.0).tan();
+        // a sharp fork gets a smaller radius rather than a very long plate
+        let r = radius.min(2.0 * a.half_width.max(b.half_width) * tan);
+        let d = r / tan;
+        let ta = na * a.half_road + a.dir * (s + d);
+        let centre = ta + na * r;
+        let (v0, v1) = (ta - centre, nb * b.half_road + b.dir * (u + d) - centre);
+        let sweep = v0.angle_to(v1);
+        let steps = (sweep.abs() / 10f32.to_radians()).ceil().max(1.0) as usize;
+        let arc = (0..=steps).map(|k| centre + Vec2::from_angle(sweep * k as f32 / steps as f32).rotate(v0)).collect();
+        Some(Corner { arc, reach_a: s + d, reach_b: u + d })
+    }
 }
 
 /// Counter-clockwise angle (scene x towards z) from `a` to `b`, 0..2π.
@@ -82,30 +139,48 @@ pub fn up_tri(m: &mut procgen::Mesh, a: V3, b: V3, c: V3, color: u8) {
 }
 
 /// Junction plate at the origin: asphalt between the carriageway ends of all
-/// arms, sidewalk wedges between neighbouring arms. Arms sorted by angle.
-fn junction_plate(kit: &Kit, arms: &[Arm], t: f32) -> procgen::Mesh {
+/// arms with rounded curb corners, sidewalk between neighbouring arms up to
+/// where their house lines meet. Arms sorted by angle.
+fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> procgen::Mesh {
     let mut m = procgen::Mesh::new();
     let road_y = kit.num("road.surface_height");
     let walk_y = kit.num("road.curb_height");
     let (asphalt, walk) = (kit.color("road.asphalt"), kit.color("road.sidewalk"));
-    let at = |p: Vec2, y: f32| -> V3 { [p.x, y, p.y] };
-    let left = |d: Vec2| Vec2::new(-d.y, d.x);
-    let o = [0.0, road_y, 0.0];
+    let pt = |p: Vec2| [p.x, p.y];
+    let mut road: Vec<[f32; 2]> = Vec::new();
     for i in 0..arms.len() {
         let (a, b) = (arms[i], arms[(i + 1) % arms.len()]);
         let (ca, cb) = (a.dir * t, b.dir * t);
-        // the side of arm a facing arm b, and the side of b facing a
         let (na, nb) = (left(a.dir), -left(b.dir));
         let (ra, rb) = (ca + na * a.half_road, cb + nb * b.half_road);
         let (wa, wb) = (ca + na * a.half_width, cb + nb * b.half_width);
-        up_tri(&mut m, o, at(ca - na * a.half_road, road_y), at(ra, road_y), asphalt);
-        up_tri(&mut m, o, at(ra, road_y), at(rb, road_y), asphalt);
-        if arms.len() > 1 {
-            up_tri(&mut m, at(ra, walk_y), at(wa, walk_y), at(wb, walk_y), walk);
-            up_tri(&mut m, at(ra, walk_y), at(wb, walk_y), at(rb, walk_y), walk);
+        road.push(pt(ca - na * a.half_road));
+        road.push(pt(ra));
+        if arms.len() < 2 {
+            continue;
         }
+        let corner = Corner::of(a, b, curb_radius);
+        // where the house lines meet (a straight line when the arms open wide)
+        let house = (angle_between(a.dir, b.dir) < std::f32::consts::PI - 0.05).then(|| meet(wa, a.dir, wb, b.dir)).flatten();
+        let mut walk_poly = vec![pt(ra), pt(wa)];
+        walk_poly.extend(house.map(pt));
+        walk_poly.push(pt(wb));
+        walk_poly.push(pt(rb));
+        if let Some(c) = &corner {
+            road.extend(c.arc.iter().copied().map(pt));
+            walk_poly.extend(c.arc.iter().rev().copied().map(pt));
+        }
+        super::poly::fill(&mut m, &walk_poly, walk_y, walk);
     }
+    super::poly::fill(&mut m, &road, road_y, asphalt);
     m
+}
+
+/// Where the line through `p` along `d` meets the line through `q` along
+/// `e` (None when they are about parallel).
+fn meet(p: Vec2, d: Vec2, q: Vec2, e: Vec2) -> Option<Vec2> {
+    let den = d.perp_dot(e);
+    (den.abs() > 1e-4).then(|| p + d * ((q - p).perp_dot(e) / den))
 }
 
 /// Street meshes per terrain chunk.
@@ -116,12 +191,12 @@ pub fn build(
     grid: &HeightGrid,
     frame: &WorldFrame,
 ) -> HashMap<(usize, usize), Mesh> {
-    let Layout { seed, chunk_cells, lift } = *layout;
+    let Layout { seed, chunk_cells, lift, curb_radius, bend_radius } = *layout;
     let scene = |n: usize| {
         let p = frame.to_scene(net.nodes[n].0, net.nodes[n].1, 0.0);
         Vec2::new(p.x, p.z)
     };
-    // Arms and trim of every node.
+    // Arms of every node.
     let mut arms: Vec<Vec<(usize, Arm)>> = vec![Vec::new(); net.nodes.len()];
     for (si, s) in net.segments.iter().enumerate() {
         let k = squeeze(kit, s.class, s.width);
@@ -134,9 +209,17 @@ pub fn build(
     for a in &mut arms {
         a.sort_by(|x, y| x.1.dir.y.atan2(x.1.dir.x).total_cmp(&y.1.dir.y.atan2(y.1.dir.x)));
     }
+    // A node with two arms of the same street is a bend inside a chain, no
+    // junction.
+    let same = |x: usize, y: usize| {
+        let (p, q) = (&net.segments[x], &net.segments[y]);
+        p.class == q.class && (p.width - q.width).abs() < 0.05
+    };
+    let bend: Vec<bool> = arms.iter().map(|a| a.len() == 2 && same(a[0].0, a[1].0)).collect();
     let trims: Vec<f32> = arms
         .iter()
-        .map(|a| trim(&a.iter().map(|x| x.1).collect::<Vec<_>>()))
+        .enumerate()
+        .map(|(n, a)| if bend[n] { 0.0 } else { trim(&a.iter().map(|x| x.1).collect::<Vec<_>>(), curb_radius) })
         .collect();
 
     let mut chunks: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
@@ -150,47 +233,50 @@ pub fn build(
         }
     };
     let marking_y = kit.num("road.surface_height") + kit.num("road.paint_lift");
-    for (si, s) in net.segments.iter().enumerate() {
-        let (pa, pb) = (scene(s.a), scene(s.b));
-        let len = pa.distance(pb);
-        if len < 0.1 {
+    for chain in chains(net, &arms, &bend) {
+        let s = &net.segments[chain.segments[0]];
+        let line: Vec<[f32; 2]> = chain.nodes.iter().map(|&n| scene(n).to_array()).collect();
+        let total = super::poly::length(&line);
+        if total < 0.1 {
             continue;
         }
-        let d = (pb - pa) / len;
-        let (mut ta, mut tb) = (trims[s.a], trims[s.b]);
-        if ta + tb > len - 0.5 {
-            let f = (len - 0.5).max(0.0) / (ta + tb);
+        let (mut ta, mut tb) = (trims[chain.nodes[0]], trims[*chain.nodes.last().unwrap()]);
+        if ta + tb > total - 0.5 {
+            let f = (total - 0.5).max(0.0) / (ta + tb);
             ta *= f;
             tb *= f;
         }
-        let piece_len = len - ta - tb;
-        let centre = pa + d * (ta + piece_len / 2.0);
-        let yaw = d.x.atan2(d.y);
+        let pts = super::poly::fillet(&super::poly::cut(&line, ta, tb), bend_radius, 10.0, 6.0);
+        if pts.len() < 2 {
+            continue;
+        }
+        let centre = Vec2::from(pts[pts.len() / 2]);
         let k = squeeze(kit, s.class, s.width);
-        let mesh = procgen::roads::straight(kit, seed, s.class, RoadState::Finished, piece_len, si as u64);
-        put(centre, &mesh, Place::at([centre.x, 0.0, centre.y]).yaw(yaw).scaled([k, 1.0, 1.0]));
+        let key = chain.segments[0] as u64;
+        let mesh = procgen::roads::along(kit, seed, s.class, RoadState::Finished, &pts, k, key);
+        put(centre, &mesh, Place::default());
         // lamps on one side of streets, on both sides of main roads
-        if s.class != RoadClass::Lane && piece_len > 6.0 {
-            let (a, b) = (pa + d * (ta + 2.0), pb - d * (tb + 2.0));
+        let lit = super::poly::cut(&pts, 2.0, 2.0);
+        if s.class != RoadClass::Lane && super::poly::length(&lit) > 2.0 {
             let offset = s.width as f32 / 2.0 - 0.6;
-            let mut sides = vec![[[a.x, a.y], [b.x, b.y]]];
+            let mut sides = vec![lit.clone()];
             if s.class != RoadClass::Street {
-                sides.push([[b.x, b.y], [a.x, a.y]]);
+                sides.push(lit.iter().rev().copied().collect());
             }
-            for (n, pts) in sides.iter().enumerate() {
-                let lamps = procgen::linear::lamps_along(kit, seed, pts, offset, (si * 2 + n) as u64);
+            for (n, side) in sides.iter().enumerate() {
+                let lamps = procgen::linear::lamps_along(kit, seed, side, offset, key * 2 + n as u64);
                 put(centre, &lamps, Place::default());
             }
         }
     }
     for (node, list) in arms.iter().enumerate() {
-        if list.len() < 2 {
+        if list.len() < 2 || bend[node] {
             continue;
         }
         let c = scene(node);
         let a: Vec<Arm> = list.iter().map(|x| x.1).collect();
         let t = trims[node];
-        put(c, &junction_plate(kit, &a, t), Place::at([c.x, 0.0, c.y]));
+        put(c, &junction_plate(kit, &a, t, curb_radius), Place::at([c.x, 0.0, c.y]));
         // stop lines where smaller streets meet a junction of three or more
         let biggest = a.iter().map(|x| x.half_width).fold(0.0, f32::max);
         if a.len() >= 3 {
@@ -217,6 +303,55 @@ pub fn build(
         .collect()
 }
 
+/// Segments joined through bends, with the nodes they pass in order.
+struct Chain {
+    segments: Vec<usize>,
+    nodes: Vec<usize>,
+}
+
+/// Splits the network into chains: each runs from a junction or dead end
+/// through bend nodes to the next junction or dead end (a closed ring of
+/// bends starts anywhere). Every segment lies in exactly one chain.
+fn chains(net: &StreetNet, arms: &[Vec<(usize, Arm)>], bend: &[bool]) -> Vec<Chain> {
+    let mut used = vec![false; net.segments.len()];
+    let mut out = Vec::new();
+    let other = |si: usize, n: usize| {
+        let s = &net.segments[si];
+        if s.a == n { s.b } else { s.a }
+    };
+    // walks on from `node` arriving over `seg` while the node is a bend
+    let walk = |mut node: usize, mut seg: usize, used: &mut [bool], segs: &mut Vec<usize>, nodes: &mut Vec<usize>| {
+        while bend[node] {
+            let next = arms[node].iter().map(|x| x.0).find(|&x| x != seg).unwrap_or(seg);
+            if used[next] {
+                break;
+            }
+            used[next] = true;
+            node = other(next, node);
+            seg = next;
+            segs.push(seg);
+            nodes.push(node);
+        }
+    };
+    for si in 0..net.segments.len() {
+        if used[si] {
+            continue;
+        }
+        used[si] = true;
+        let s = &net.segments[si];
+        let (mut fwd_s, mut fwd_n) = (vec![si], vec![s.a, s.b]);
+        walk(s.b, si, &mut used, &mut fwd_s, &mut fwd_n);
+        let (mut back_s, mut back_n) = (Vec::new(), Vec::new());
+        walk(s.a, si, &mut used, &mut back_s, &mut back_n);
+        back_s.reverse();
+        back_n.reverse();
+        back_s.extend(fwd_s);
+        back_n.extend(fwd_n);
+        out.push(Chain { segments: back_s, nodes: back_n });
+    }
+    out
+}
+
 /// Engine mesh with vertex colours (see the `procgen` crate docs).
 pub fn to_bevy(mesh: &procgen::Mesh, kit: &Kit) -> Mesh {
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
@@ -236,19 +371,58 @@ mod tests {
 
     #[test]
     fn straight_through_needs_no_trim_and_crossings_trim_by_half_width() {
-        assert!(trim(&[arm(0.0, 5.0), arm(180.0, 5.0)]) < 1e-3);
-        let t = trim(&[arm(0.0, 5.0), arm(90.0, 4.0), arm(180.0, 5.0), arm(270.0, 4.0)]);
-        assert!((t - 5.0).abs() < 1e-3);
+        assert!(trim(&[arm(0.0, 5.0), arm(180.0, 5.0)], 5.0) < 1e-3);
+        let cross = [arm(0.0, 5.0), arm(90.0, 4.0), arm(180.0, 5.0), arm(270.0, 4.0)];
+        assert!((trim(&cross, 0.0) - 5.0).abs() < 1e-3);
+        // a curb radius of 5 m: the edges meet 2 m and 2.5 m out, the arc
+        // ends 5 m further along each
+        assert!((trim(&cross, 5.0) - 7.5).abs() < 1e-3);
         // a sharp fork needs more room, but never more than three half widths
-        let t = trim(&[arm(0.0, 5.0), arm(20.0, 5.0), arm(180.0, 5.0)]);
+        let t = trim(&[arm(0.0, 5.0), arm(20.0, 5.0), arm(180.0, 5.0)], 5.0);
         assert!(t > 5.0 && t <= 15.0 + 1e-3);
+    }
+
+    #[test]
+    fn curb_corners_are_arcs_from_edge_to_edge() {
+        let c = Corner::of(arm(0.0, 5.0), arm(90.0, 4.0), 5.0).unwrap();
+        let (first, last) = (c.arc[0], *c.arc.last().unwrap());
+        assert!(first.distance(Vec2::new(7.0, 2.5)) < 1e-3, "{first}");
+        assert!(last.distance(Vec2::new(2.0, 7.5)) < 1e-3, "{last}");
+        assert!(c.arc.iter().all(|p| (p.distance(Vec2::new(7.0, 7.5)) - 5.0).abs() < 1e-3));
+        assert!(Corner::of(arm(0.0, 5.0), arm(180.0, 5.0), 5.0).is_none());
     }
 
     #[test]
     fn junction_plates_face_up() {
         let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
-        let m = junction_plate(&kit, &[arm(0.0, 5.0), arm(100.0, 4.0), arm(230.0, 6.0)], 6.0);
-        assert!(!m.is_empty());
-        assert!(m.normals.iter().all(|n| n[1] > 0.99));
+        for r in [0.0, 5.0] {
+            let arms = [arm(0.0, 5.0), arm(100.0, 4.0), arm(230.0, 6.0)];
+            let m = junction_plate(&kit, &arms, trim(&arms, r), r);
+            assert!(!m.is_empty());
+            assert!(m.normals.iter().all(|n| n[1] > 0.99));
+        }
+    }
+
+    #[test]
+    fn bends_join_segments_into_chains_and_junctions_split_them() {
+        use super::super::roads::Segment;
+        let seg = |a, b, class| Segment { a, b, class, width: 9.0, bridge: false };
+        // 0-1-2-3 bends into a junction at 3, which also has 3-4 and a lane 3-5;
+        // 5-6 changes class at 5
+        let nodes = vec![(0.0, 0.0), (10.0, 0.0), (20.0, 5.0), (30.0, 5.0), (40.0, 5.0), (30.0, 15.0), (30.0, 25.0)];
+        let (st, ln) = (RoadClass::Street, RoadClass::Lane);
+        let net = StreetNet::new(nodes, vec![seg(1, 2, st), seg(0, 1, st), seg(2, 3, st), seg(3, 4, st), seg(3, 5, ln), seg(5, 6, st)]);
+        let mut arms: Vec<Vec<(usize, Arm)>> = vec![Vec::new(); net.nodes.len()];
+        for (si, s) in net.segments.iter().enumerate() {
+            arms[s.a].push((si, arm(0.0, 4.5)));
+            arms[s.b].push((si, arm(180.0, 4.5)));
+        }
+        let bend: Vec<bool> = arms
+            .iter()
+            .map(|a| a.len() == 2 && net.segments[a[0].0].class == net.segments[a[1].0].class)
+            .collect();
+        let mut got: Vec<Vec<usize>> = chains(&net, &arms, &bend).into_iter().map(|c| c.nodes).collect();
+        got.sort();
+        assert_eq!(got, vec![vec![0, 1, 2, 3], vec![3, 4], vec![3, 5], vec![5, 6]]);
     }
 }

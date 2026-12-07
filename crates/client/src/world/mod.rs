@@ -622,6 +622,8 @@ fn start_game(
         seed: o.seed,
         chunk_cells: style.chunk_cells,
         lift: style.road_lift_m,
+        curb_radius: style.curb_radius_m,
+        bend_radius: style.bend_radius_m,
     };
     let streets = streets::build(&kit, &layout, &net, &grid, &frame);
     let cover_started = std::time::Instant::now();

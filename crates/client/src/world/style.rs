@@ -38,6 +38,10 @@ pub struct WorldStyle {
     pub water_flow_m_per_s: f32,
     pub road_class: String,
     pub road_lift_m: f32,
+    /// Curb radius at street corners, metres.
+    pub curb_radius_m: f32,
+    /// Centre-line radius that rounds a sharp bend between two street pieces.
+    pub bend_radius_m: f32,
     pub car_colors: Vec<String>,
     pub bus_color: String,
     pub start_hour: u64,
