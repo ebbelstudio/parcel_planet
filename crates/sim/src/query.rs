@@ -391,6 +391,8 @@ impl Game {
             "hour": t.hour,
             "minute": t.minute,
             "ticks_per_day": self.rules.clock.ticks_per_day,
+            "days_per_week": self.rules.clock.days_per_week,
+            "speeds_ticks_per_second": self.content.balance.time.speeds_ticks_per_second,
             "seed": self.state.settings.seed,
             "content_checksum": format!("{:016x}", self.state.content_checksum),
             "cities": self.state.cities.len(),
@@ -512,12 +514,20 @@ impl Game {
         };
         let all = self.ranking();
         let own = viewer.and_then(|v| all.iter().position(|(f, _, _)| *f == v));
+        let own_entry = own.map(|i| {
+            let mut e = entry(i + 1, &all[i]);
+            // Score of the place above: the HUD shows the way there.
+            e["score_above"] = i
+                .checked_sub(1)
+                .map_or(Value::Null, |a| json!(all[a].1.total));
+            e
+        });
         Ok(json!({
             "day": self.rules.clock.day(self.state.tick),
             "window_days": self.content.balance.ranking.window_days,
             "firms": all.len(),
             "top": all.iter().take(top).enumerate().map(|(i, e)| entry(i + 1, e)).collect::<Vec<_>>(),
-            "own": own.map(|i| entry(i + 1, &all[i])),
+            "own": own_entry,
         }))
     }
 

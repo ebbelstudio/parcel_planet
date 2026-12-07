@@ -369,4 +369,10 @@
         summary: "HUD kann den Spielstand nicht lesen.",
         details: "Eine der Abfragen firm.balance_sheet, firm.ranking oder world.summary ist fehlgeschlagen. Kontostand und Rangliste zeigen den letzten Stand. Fehlertext im Log und die Abfrage mit pp-cli prüfen.",
     ),
+    (
+        code: "E-UI-0042",
+        system: "ui",
+        summary: "Unbekannte Spielgeschwindigkeit.",
+        details: "Ein Tempo-Knopf verlangt eine Stufe, die balance/time.ron (speeds_ticks_per_second) nicht kennt. Das Tempo bleibt unverändert.",
+    ),
 ]

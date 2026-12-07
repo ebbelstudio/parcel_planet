@@ -60,9 +60,11 @@ Neue Komponenten entstehen nur im Kit, mit Beispielseite in der Komponenten-Gale
 
 ## Bildschirmaufbau
 
-- **Oben:** Firma, Kontostand, Datum und Uhrzeit, Tempo mit Abstimmung, Meldungszähler. Der Kontostand ist ein Knopf (`hud.top.balance`) und öffnet die Bilanz (`hud.balance_sheet.panel`).
-- **Rechts oben:** Rangliste (`hud.ranking.card`): Plätze 1 bis 3 (`hud.ranking.place_1` bis `place_3`) und der eigene Platz (`hud.ranking.own`), wenn er nicht darunter ist; die eigene Zeile ist fett, ein Punkt in der Firmenfarbe steht vor jedem Namen.
-- **Links:** Werkzeugleiste (Bauen, Routen, Personal, Finanzen, Verträge, Karten-Einfärbungen).
+- **HUD-Stil (Keith, 07.12.):** kräftige Platten mit schräg angeschnittenen Enden statt schwebender Karten: dunkle Platten (`text_primary`) für Namen und Überschriften, helle (`surface_base`) für Inhalt, die Akzentplatte (`accent_secondary`) für die Uhr. Runde Abzeichen und runde Symbolknöpfe mit großen Phosphor-Symbolen. Maße in den Tokens unter `hud` (Plattenhöhe, Abzeichen, Knopf, Schräge in Grad, Breite der Zeitleiste); Bausteine im Kit: `hud_plate`, `hud_slant`, `hud_badge`, `hud_button`, `hud_text`, Beispiele in der Galerie (`gallery.hud.*`).
+- **Links oben:** Firmenblock. Rundes Abzeichen in der Firmenfarbe, darüber der Firmenname (`hud.company.name`) auf dunkler Platte, darunter auf heller Platte der Platz in der Rangliste (`hud.company.place`) mit Balken bis zum nächsten Platz (`hud.company.place_progress`) und der Kontostand. Der Kontostand ist ein Knopf (`hud.company.balance`) und öffnet die Bilanz (`hud.balance_sheet.panel`), die direkt unter dem Block erscheint.
+- **Rechts oben:** Rangliste (`hud.ranking.card`): Plätze 1 bis 3 (`hud.ranking.place_1` bis `place_3`) und der eigene Platz (`hud.ranking.own`) mit Abstand zum Platz davor (`hud.ranking.gap`), wenn er nicht darunter ist; die eigene Zeile ist fett, ein Punkt in der Firmenfarbe steht vor jedem Namen. Später kommt hier das kontextabhängige Info-Panel dazu.
+- **Links unten:** Uhr auf der Akzentplatte: Uhrzeit groß (`hud.clock.time`), Wochentag und Spieltag (`hud.clock.day`), Tempo-Knöpfe Pause und drei Stufen (`hud.clock.pause`, `hud.clock.speed_1` bis `speed_3`); das laufende Tempo ist der hervorgehobene Knopf.
+- **Unten Mitte:** Menüleiste mit runden Symbolknöpfen (`hud.menu.*`: Bauen, Routen, Personal, Finanzen, Verträge, Karten-Einfärbungen, Welt); noch nicht gebaute Bereiche sind gesperrt und sagen das im Tooltip. Darunter die Wochen-Zeitleiste (`hud.timeline.track`) mit Tagespunkten, Wochentagen und einem Lieferwagen, der durch die Woche fährt.
 - **Rechts:** Inspektor für das ausgewählte Objekt.
 - **Unten:** kontextabhängige Leiste, etwa Bauteile im Raster-Editor oder die Stoppliste im Routenplaner.
 - **Mitte:** frei für die Welt. Panels überdecken höchstens 40 Prozent der Fläche.

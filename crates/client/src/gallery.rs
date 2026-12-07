@@ -7,9 +7,9 @@ use bevy::ui::InteractionDisabled;
 use serde_json::json;
 use ui_kit::model::{Intent, RangeModel};
 use ui_kit::text::{Label, TextArg, TextRef};
-use ui_kit::tokens::Space;
+use ui_kit::tokens::{ColorToken, FontSize, FontWeight, Space};
 use ui_kit::widgets::build::*;
-use ui_kit::widgets::{ButtonVariant as V, Status, Styled, Theme};
+use ui_kit::widgets::{ButtonVariant as V, HudTone, SlantSide, Status, Styled, Theme};
 use ui_kit::{t, ui_id};
 
 pub struct GalleryPlugin;
@@ -205,6 +205,36 @@ fn spawn_gallery(
             for (i, k) in keys.iter().enumerate() {
                 s.spawn(tab_page(&tabs_id, i, i == 0)).with_child(text(t(&format!("ui-gallery-tab-{k}-body"))));
             }
+        });
+
+        // HUD plates: three tones with slanted ends, badge and round buttons.
+        p.spawn(section()).with_children(|s| {
+            s.spawn(heading(t("ui-gallery-hud")));
+            s.spawn(row()).with_children(|r| {
+                r.spawn(hud_badge("package", ColorToken::AccentPrimary));
+                for (tone, key) in [
+                    (HudTone::Dark, "ui-gallery-hud-dark"),
+                    (HudTone::Light, "ui-gallery-hud-light"),
+                    (HudTone::Accent, "ui-gallery-hud-accent"),
+                ] {
+                    r.spawn(hud_plate(tone)).with_children(|plate| {
+                        plate.spawn(hud_slant(tone, SlantSide::Left));
+                        plate.spawn(hud_text(None, tone, t(key), FontSize::M, FontWeight::Bold));
+                        plate.spawn(hud_slant(tone, SlantSide::Right));
+                    });
+                }
+            });
+            s.spawn(row()).with_children(|r| {
+                r.spawn(hud_button(ui_id("gallery.hud.pause"), "pause", t("ui-hud-speed-pause"), Intent::Local));
+                r.spawn((
+                    hud_button(ui_id("gallery.hud.play"), "play", t("ui-hud-speed-1"), Intent::Local),
+                    bevy::ui::Checked,
+                ));
+                r.spawn((
+                    hud_button(ui_id("gallery.hud.disabled"), "hammer", t("ui-hud-menu-build"), Intent::Local),
+                    InteractionDisabled,
+                ));
+            });
         });
 
         // Overlays.

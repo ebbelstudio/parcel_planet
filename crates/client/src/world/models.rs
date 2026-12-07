@@ -262,9 +262,10 @@ pub fn spawn_waiting(
         if !library.settled(&want.id) {
             continue;
         }
-        let mut e = commands.entity(entity);
-        e.insert(ModelSpawned);
         let Some(model) = library.get(&want.id) else {
+            commands.entity(entity).queue_silenced(|mut e: EntityWorldMut| {
+                e.insert(ModelSpawned);
+            });
             continue;
         };
         let tinted = tint.map(|t| {
@@ -279,19 +280,31 @@ pub fn spawn_waiting(
                 })
                 .clone()
         });
-        e.with_children(|c| {
-            for part in &model.parts {
+        let parts: Vec<_> = model
+            .parts
+            .iter()
+            .map(|part| {
                 let material = match (tint, &tinted) {
                     (Some(t), Some(m)) if part.material_name.as_deref() == Some(t.material) => m.clone(),
                     _ => part.material.clone(),
                 };
-                let mut child = c.spawn((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform));
-                if part.node.starts_with("wheel_") {
-                    child.insert(Wheel {
-                        radius: wheel_radius(part),
-                    });
+                let wheel = part.node.starts_with("wheel_").then(|| Wheel {
+                    radius: wheel_radius(part),
+                });
+                ((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform), wheel)
+            })
+            .collect();
+        // The entity may be despawned later in this frame (e.g. a vehicle sold at
+        // top speed); then there is nothing to dress and no error to raise.
+        commands.entity(entity).queue_silenced(move |mut e: EntityWorldMut| {
+            e.insert(ModelSpawned).with_children(|c| {
+                for (bundle, wheel) in parts {
+                    let mut child = c.spawn(bundle);
+                    if let Some(w) = wheel {
+                        child.insert(w);
+                    }
                 }
-            }
+            });
         });
     }
 }

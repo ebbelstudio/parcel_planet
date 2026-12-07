@@ -101,9 +101,13 @@ pub fn spawn_seed_badge(parent: &mut ChildSpawnerCommands) {
 
 /// Small panel of the world view: seed of the running world and a button
 /// that opens the new-game dialog.
-pub fn spawn_world_hud(mut commands: Commands) {
+/// Hidden at start; the globe button of the HUD menu opens it.
+pub fn spawn_world_hud(mut commands: Commands, theme: Res<ui_kit::widgets::Theme>) {
+    let tk = &theme.tokens;
+    let left = f32::from(tk.space(ui_kit::tokens::Space::S3));
+    let top = left * 2.0 + f32::from(tk.hud.badge);
     commands
-        .spawn(panel(ui_id(HUD_PANEL), t("ui-world-hud"), PanelAnchor::TopLeft { left: 12.0, top: 12.0 }))
+        .spawn(panel(ui_id(HUD_PANEL), t("ui-world-hud"), PanelAnchor::TopLeft { left, top }))
         .with_children(|p| {
             p.spawn(panel_body()).with_children(|b| {
                 spawn_seed_badge(b);
@@ -114,7 +118,9 @@ pub fn spawn_world_hud(mut commands: Commands) {
                     client("newgame.open"),
                 ));
             });
-        });
+        })
+        .entry::<Node>()
+        .and_modify(|mut n| n.display = Display::None);
 }
 
 fn spawn_dialog(mut commands: Commands) {

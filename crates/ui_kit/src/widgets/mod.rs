@@ -21,7 +21,7 @@ use bevy::prelude::*;
 use std::path::PathBuf;
 
 pub use input::{CharSet, InputSpec, UiSetText, UiTextValue, text_input};
-pub use style::{ButtonVariant, Status, Styled};
+pub use style::{ButtonVariant, HudTone, SlantSide, Status, Styled};
 pub use theme::{L10n, Theme, UiSettings};
 
 /// Identity of a kit element: its fixed id and component kind.
