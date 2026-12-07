@@ -1,0 +1,21 @@
+[package]
+name = "telemetry"
+description = "Structured JSON logs, in-memory log ring, error registry, error code catalog and crash reports."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ron = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting", "macros"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "registry"] }
+
+[dev-dependencies]
+tempfile = "3"
