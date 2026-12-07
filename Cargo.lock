@@ -2229,6 +2229,7 @@ dependencies = [
  "l10n",
  "memory-stats",
  "protocol",
+ "ron",
  "serde",
  "serde_json",
  "server",

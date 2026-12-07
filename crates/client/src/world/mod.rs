@@ -1,0 +1,677 @@
+//! 3D world view: one city of a locally running game, drawn from the
+//! simulation's queries and events.
+//!
+//! - Terrain from `terrain.patch`, ground textures blended by a shader, rivers
+//!   as an animated water surface (`terrain`).
+//! - Buildings from `city.buildings` with their model variant
+//!   (`content/buildings`: variant = building id modulo number of models).
+//! - Streets along the plot grid (`roads`), scatter objects from `terrain.scatter`.
+//! - Travelling citizens from `citizen.departed` / `citizen.arrived` (`agents`).
+//! - Oblique camera with pan, zoom, turn (`camera`), warm sun, cool sky light,
+//!   soft shadows, ambient occlusion and distance fog (`world-style.ron`).
+//!
+//! The view never changes the game state: it advances time and reads.
+
+pub mod agents;
+pub mod camera;
+pub mod frame;
+pub mod models;
+pub mod roads;
+pub mod style;
+pub mod terrain;
+
+use bevy::asset::embedded_asset;
+use bevy::light::CascadeShadowConfigBuilder;
+use bevy::math::Affine2;
+use bevy::pbr::{DistanceFog, FogFalloff, MaterialPlugin, ScreenSpaceAmbientOcclusion};
+use bevy::platform::collections::HashMap;
+use bevy::prelude::*;
+use frame::WorldFrame;
+use models::{ModelLibrary, WantsModel};
+use protocol::{EventEnvelope, GameSettings, SetupId};
+use roads::{PlotGrid, RoadCells};
+use serde_json::{Value, json};
+use server::{Session, SessionConfig};
+use std::path::PathBuf;
+use std::sync::Arc;
+use style::{Palette, WorldStyle};
+use terrain::{HeightGrid, TerrainExtension, TerrainMaterial};
+
+#[derive(Clone, Debug)]
+pub struct WorldOptions {
+    pub setup: String,
+    pub seed: u64,
+    /// City to show; default: the home city of the first firm.
+    pub city: Option<u64>,
+}
+
+pub struct WorldPlugin {
+    pub root: PathBuf,
+    pub options: WorldOptions,
+}
+
+/// The running game and the view's clock.
+#[derive(Resource)]
+pub struct GameLink {
+    pub session: Session,
+    pub ticks_per_second: f32,
+    /// Fraction of the next tick already passed, for smooth movement.
+    pub fraction: f32,
+    pub paused: bool,
+    pub city: u64,
+}
+
+impl GameLink {
+    pub fn query(&self, name: &str, args: &Value) -> Result<Value, String> {
+        self.session.query(name, args).map_err(|e| e.to_string())
+    }
+
+    /// Current time in ticks, with the fraction of the running tick.
+    pub fn now(&self) -> f64 {
+        self.session.tick().0 as f64 + f64::from(self.fraction)
+    }
+}
+
+/// Events of the ticks run this frame.
+#[derive(Resource, Default)]
+pub struct SimEvents(pub Vec<EventEnvelope>);
+
+/// What the view knows about the shown city.
+#[derive(Resource)]
+pub struct CityView {
+    pub name: String,
+    pub plots: PlotGrid,
+    pub roads: RoadCells,
+    /// Building id -> face position (metres).
+    pub buildings: HashMap<u64, (i64, i64)>,
+    /// Half the side of the square that holds all buildings, metres.
+    pub extent_m: f32,
+    pub chunk_queue: Vec<(usize, usize)>,
+    pub chunks_built: usize,
+    pub chunks_total: usize,
+    pub scatter_items: usize,
+    pub setup_ms: f64,
+}
+
+/// Shared materials of the terrain chunks.
+#[derive(Resource)]
+struct WorldMaterials {
+    terrain: Handle<TerrainMaterial>,
+    water: Handle<StandardMaterial>,
+    road: Handle<StandardMaterial>,
+}
+
+impl Plugin for WorldPlugin {
+    fn build(&self, app: &mut App) {
+        embedded_asset!(app, "terrain.wesl");
+        let style = match WorldStyle::builtin() {
+            Ok(s) => s,
+            Err(err) => {
+                error!(system = "client", code = "E-CLIENT-0013", error = %err, "world view disabled");
+                return;
+            }
+        };
+        let palette = Palette::load(&self.root).unwrap_or_else(|err| {
+            error!(system = "client", code = "E-CLIENT-0013", error = %err, "palette missing");
+            Palette::default()
+        });
+        app.add_plugins(MaterialPlugin::<TerrainMaterial>::default())
+            .insert_resource(style)
+            .insert_resource(palette)
+            .insert_resource(ModelLibrary::new(&self.root))
+            .insert_resource(WorldSetup {
+                root: self.root.clone(),
+                options: self.options.clone(),
+            })
+            .init_resource::<SimEvents>()
+            .init_resource::<agents::Travellers>()
+            .add_systems(Startup, setup_world)
+            .add_systems(
+                Update,
+                (
+                    advance_sim,
+                    agents::handle_events,
+                    agents::move_travellers,
+                    agents::drop_stale,
+                )
+                    .chain()
+                    .run_if(resource_exists::<GameLink>),
+            )
+            .add_systems(
+                Update,
+                (
+                    build_chunks.run_if(resource_exists::<CityView>),
+                    flow_water.run_if(resource_exists::<WorldMaterials>),
+                    camera::control,
+                    camera::place,
+                    models::finish_loading,
+                    models::spawn_waiting,
+                    models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
+                ),
+            );
+    }
+}
+
+#[derive(Resource)]
+struct WorldSetup {
+    root: PathBuf,
+    options: WorldOptions,
+}
+
+fn setup_world(world: &mut World) {
+    let started = std::time::Instant::now();
+    let setup = world.remove_resource::<WorldSetup>().expect("inserted by plugin");
+    let style = world.resource::<WorldStyle>().clone();
+    let palette = world.resource::<Palette>().clone();
+    spawn_lights_and_camera(world, &style, &palette);
+    match start_game(&setup, &style) {
+        Ok((link, city, frame, grid)) => {
+            let mut link = link;
+            let mut view = city;
+            view.scatter_items = populate(world, &mut link, &view, frame, &grid);
+            view.setup_ms = started.elapsed().as_secs_f64() * 1000.0;
+            info!(
+                system = "client",
+                city = %view.name,
+                buildings = view.buildings.len(),
+                scatter = view.scatter_items,
+                chunks = view.chunks_total,
+                setup_ms = view.setup_ms,
+                "world view ready"
+            );
+            world.insert_resource(link);
+            world.insert_resource(view);
+            world.insert_resource(frame);
+            world.insert_resource(grid);
+        }
+        Err(err) => {
+            error!(system = "client", code = "E-CLIENT-0013", error = %err, "world view could not start the game");
+        }
+    }
+}
+
+/// Camera with the look of the world view: perspective, ambient occlusion,
+/// edge smoothing and distance fog.
+fn lens(
+    style: &WorldStyle,
+    palette: &Palette,
+) -> (
+    Camera3d,
+    Projection,
+    Msaa,
+    ScreenSpaceAmbientOcclusion,
+    bevy::anti_alias::smaa::Smaa,
+    DistanceFog,
+) {
+    (
+        Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: style.camera.fov_deg.to_radians(),
+            near: 0.5,
+            far: style.fog_end_m * 1.5,
+            ..default()
+        }),
+        Msaa::Off,
+        ScreenSpaceAmbientOcclusion::default(),
+        bevy::anti_alias::smaa::Smaa::default(),
+        DistanceFog {
+            color: palette.get(&style.fog_color),
+            falloff: FogFalloff::Linear {
+                start: style.fog_start_m,
+                end: style.fog_end_m,
+            },
+            ..default()
+        },
+    )
+}
+
+/// A second camera at the place of the city camera that draws into an
+/// image of the window's size, for screenshots. macOS stops drawing into a
+/// window while the screen is locked or the window is hidden; an image
+/// target is drawn regardless. The caller despawns the camera after use.
+pub fn photo_camera(world: &mut World) -> Option<(Entity, Handle<Image>)> {
+    use bevy::camera::RenderTarget;
+    use bevy::render::render_resource::{TextureFormat, TextureUsages};
+    use bevy::window::PrimaryWindow;
+    let style = world.get_resource::<WorldStyle>()?.clone();
+    let palette = world.get_resource::<Palette>()?.clone();
+    let mut cams = world.query_filtered::<Entity, With<camera::CityCamera>>();
+    let parent = cams.single(world).ok()?;
+    let mut windows = world.query_filtered::<&Window, With<PrimaryWindow>>();
+    let size = windows.single(world).ok()?.physical_size();
+    let mut image = Image::new_target_texture(
+        size.x.max(1),
+        size.y.max(1),
+        TextureFormat::Rgba8UnormSrgb,
+        None,
+    );
+    image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
+    let handle = world.resource_mut::<Assets<Image>>().add(image);
+    let photo = world
+        .spawn((
+            lens(&style, &palette),
+            Camera {
+                order: 1,
+                ..default()
+            },
+            RenderTarget::from(handle.clone()),
+            Transform::IDENTITY,
+            ChildOf(parent),
+        ))
+        .id();
+    Some((photo, handle))
+}
+
+fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Palette) {
+    let sun = Quat::from_euler(
+        EulerRot::YXZ,
+        style.sun_azimuth_deg.to_radians(),
+        -style.sun_elevation_deg.to_radians(),
+        0.0,
+    );
+    world.spawn((
+        DirectionalLight {
+            color: palette.get(&style.sun_color),
+            illuminance: style.sun_illuminance,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_rotation(sun),
+        CascadeShadowConfigBuilder {
+            num_cascades: 4,
+            first_cascade_far_bound: 40.0,
+            maximum_distance: style.shadow_distance_m,
+            ..default()
+        }
+        .build(),
+    ));
+    world.insert_resource(GlobalAmbientLight {
+        color: palette.get(&style.sky_color),
+        brightness: style.ambient_brightness,
+        affects_lightmapped_meshes: true,
+    });
+    world.insert_resource(ClearColor(palette.get(&style.clear_color)));
+    let cam = camera::CityCamera::start(style);
+    let transform = cam.transform(0.0);
+    world.spawn((lens(style, palette), transform, cam));
+
+    let assets = world.resource::<AssetServer>().clone();
+    let tex = |g: &str| terrain::load_tiling(&assets, format!("terrain/{g}.png"));
+    let terrain = TerrainMaterial {
+        base: StandardMaterial {
+            perceptual_roughness: 0.95,
+            ..default()
+        },
+        extension: TerrainExtension {
+            params: Vec4::new(style.terrain_tile_m, 0.0, 0.0, 0.0),
+            grass: tex("grass"),
+            soil: tex("soil"),
+            sand: tex("sand"),
+            rock: tex("rock"),
+            snow: tex("snow"),
+            water: tex("water"),
+        },
+    };
+    let terrain = world.resource_mut::<Assets<TerrainMaterial>>().add(terrain);
+    let water_tex = tex("water");
+    let mut mats = world.resource_mut::<Assets<StandardMaterial>>();
+    let water = mats.add(StandardMaterial {
+        base_color: Color::WHITE.with_alpha(style.water_alpha),
+        base_color_texture: Some(water_tex),
+        alpha_mode: AlphaMode::Blend,
+        perceptual_roughness: 0.25,
+        reflectance: 0.4,
+        uv_transform: Affine2::from_scale(Vec2::splat(1.0 / style.terrain_tile_m)),
+        ..default()
+    });
+    let road = mats.add(StandardMaterial {
+        base_color: palette.get(&style.road_color),
+        perceptual_roughness: 0.9,
+        ..default()
+    });
+    world.insert_resource(WorldMaterials {
+        terrain,
+        water,
+        road,
+    });
+    let kit = world.resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
+        let mut mats = world.resource_mut::<Assets<StandardMaterial>>();
+        agents::VehicleKit::new(style, palette, &mut meshes, &mut mats)
+    });
+    world.insert_resource(kit);
+}
+
+/// Creates the game, picks the city and loads its terrain.
+fn start_game(
+    setup: &WorldSetup,
+    style: &WorldStyle,
+) -> Result<(GameLink, CityView, WorldFrame, HeightGrid), String> {
+    let loaded = content::ContentSet::load(&setup.root, &content::LoadOptions::default())
+        .map_err(|errs| format!("content: {} errors, first: {:?}", errs.len(), errs.first()))?;
+    let content = Arc::new(loaded.content);
+    let o = &setup.options;
+    let settings = GameSettings {
+        seed: o.seed,
+        setup: SetupId::new(o.setup.clone()).map_err(|e| format!("setup: {e:?}"))?,
+        citizens: None,
+        cities: None,
+        firms: 1,
+    };
+    let worldgen = content
+        .setups
+        .get(&settings.setup)
+        .and_then(|s| content.worldgen.get(&s.worldgen))
+        .ok_or_else(|| format!("unknown setup {}", o.setup))?;
+    let spacing = i64::from(worldgen.plot_spacing_m);
+    let ticks_per_second = content
+        .balance
+        .time
+        .speeds_ticks_per_second
+        .first()
+        .copied()
+        .unwrap_or(12) as f32;
+    let ticks_per_hour = 3600 / u64::from(content.balance.time.seconds_per_tick.max(1));
+    let (mut session, _) = Session::new(settings, content, SessionConfig::default())
+        .map_err(|e| format!("session: {e}"))?;
+    session.advance(style.start_hour * ticks_per_hour);
+    // The view shows every trip of the shown city (spec: citizen events only for subscribers).
+    session.game_options().watch_all_citizens(true);
+
+    let q = |name: &str, args: &Value| session.query(name, args).map_err(|e| e.to_string());
+    let city = match o.city {
+        Some(c) => c,
+        None => q("firm.finances", &json!({"firm": 0}))?["home_city"]
+            .as_u64()
+            .unwrap_or(0),
+    };
+    let cities = q("city.list", &json!({}))?;
+    let info = cities["cities"]
+        .as_array()
+        .and_then(|l| l.iter().find(|c| c["city"].as_u64() == Some(city)))
+        .ok_or_else(|| format!("no city {city}"))?
+        .clone();
+    let face = info["face"].as_u64().unwrap_or(0) as u8;
+    let (cx, cy) = (
+        info["x"].as_i64().unwrap_or(0),
+        info["y"].as_i64().unwrap_or(0),
+    );
+    let frame = WorldFrame { face, cx, cy };
+
+    let list = q("city.buildings", &json!({"city": city}))?;
+    let mut plots = PlotGrid::new(spacing, cx, cy);
+    let mut buildings = HashMap::default();
+    let mut reach = spacing;
+    for b in list["buildings"].as_array().into_iter().flatten() {
+        let (x, y) = (b["x"].as_i64().unwrap_or(0), b["y"].as_i64().unwrap_or(0));
+        plots.add_building(x, y);
+        buildings.insert(b["building"].as_u64().unwrap_or(0), (x, y));
+        reach = reach.max((x - cx).abs()).max((y - cy).abs());
+    }
+
+    // Terrain square around the city, whole chunks, at most view_max_m.
+    let chunk_m = style.terrain_step_m * style.chunk_cells as i64;
+    let half = ((reach + style.view_margin_m) / chunk_m + 1) * chunk_m;
+    let half = half.min(style.view_max_m / 2);
+    let cells = (2 * half / style.terrain_step_m) as usize;
+    let mut query = |name: &str, args: &Value| session.query(name, args).map_err(|e| e.to_string());
+    let grid = HeightGrid::load(
+        &mut query,
+        face,
+        cx - half,
+        cy - half,
+        cells,
+        cells,
+        style.terrain_step_m,
+    )?;
+    let roads = RoadCells::build(&grid, &plots, style.road_half_width_m);
+
+    // Chunks nearest to the centre first.
+    let n = cells / style.chunk_cells;
+    let mut chunk_queue: Vec<(usize, usize)> =
+        (0..n).flat_map(|j| (0..n).map(move |i| (i, j))).collect();
+    let mid = n as f32 / 2.0 - 0.5;
+    chunk_queue.sort_by(|a, b| {
+        let d = |c: &(usize, usize)| (c.0 as f32 - mid).hypot(c.1 as f32 - mid);
+        d(b).total_cmp(&d(a))
+    });
+    let view = CityView {
+        name: info["name"].as_str().unwrap_or_default().to_owned(),
+        plots,
+        roads,
+        buildings,
+        extent_m: reach as f32,
+        chunks_total: chunk_queue.len(),
+        chunk_queue,
+        chunks_built: 0,
+        scatter_items: 0,
+        setup_ms: 0.0,
+    };
+    let link = GameLink {
+        session,
+        ticks_per_second,
+        fraction: 0.0,
+        paused: false,
+        city,
+    };
+    Ok((link, view, frame, grid))
+}
+
+/// Buildings and scatter objects as model instances. Returns the number of
+/// scatter objects.
+fn populate(
+    world: &mut World,
+    link: &mut GameLink,
+    view: &CityView,
+    frame: WorldFrame,
+    grid: &HeightGrid,
+) -> usize {
+    let content = link.session.game().content().clone();
+    let list = link
+        .query("city.buildings", &json!({"city": link.city}))
+        .unwrap_or_default();
+    let mut spawned = 0usize;
+    for b in list["buildings"].as_array().into_iter().flatten() {
+        let id = b["building"].as_u64().unwrap_or(0);
+        let Some(ty) = b["type"]
+            .as_str()
+            .and_then(|t| protocol::BuildingTypeId::new(t).ok())
+            .and_then(|t| content.buildings.get(&t))
+        else {
+            continue;
+        };
+        if ty.models.is_empty() {
+            continue;
+        }
+        let model = &ty.models[id as usize % ty.models.len()];
+        let (x, y) = (b["x"].as_f64().unwrap_or(0.0), b["y"].as_f64().unwrap_or(0.0));
+        let (fw, fd) = (f64::from(ty.footprint_m.0), f64::from(ty.footprint_m.1));
+        let h = grid.min_height(x, y, fw / 2.0, fd / 2.0);
+        // Front towards one of the four streets around the plot, fixed per building.
+        let (dx, dy) = [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)][id as usize % 4];
+        world.spawn((
+            Transform::from_translation(frame.to_scene(x, y, h))
+                .with_rotation(WorldFrame::facing(dx, dy)),
+            Visibility::default(),
+            WantsModel { id: model.to_string() },
+            Name::new(format!("building {id}")),
+        ));
+        spawned += 1;
+    }
+    debug!(buildings = spawned, "buildings placed");
+
+    // Scatter objects of the whole area, in squares the query allows.
+    let style = world.resource::<WorldStyle>().clone();
+    let mut scatter = models::StaticInstances::default();
+    let side = grid.cells_x() as i64 * grid.step;
+    let tile = 2000.min(side);
+    let mut items = 0usize;
+    let mut y0 = grid.y0;
+    while y0 < grid.y0 + side {
+        let mut x0 = grid.x0;
+        while x0 < grid.x0 + side {
+            let w = tile.min(grid.x0 + side - x0);
+            let h = tile.min(grid.y0 + side - y0);
+            let r = link.query(
+                "terrain.scatter",
+                &json!({"face": frame.face, "x": x0, "y": y0, "w": w, "h": h}),
+            );
+            match r {
+                Ok(v) => {
+                    for it in v["items"].as_array().into_iter().flatten() {
+                        let x = it["x_dm"].as_f64().unwrap_or(0.0) / 10.0;
+                        let y = it["y_dm"].as_f64().unwrap_or(0.0) / 10.0;
+                        if view.roads.contains_point(grid, x, y) || grid.is_water(x, y) {
+                            continue;
+                        }
+                        let model = it["model"].as_str().unwrap_or_default();
+                        let r = ((x - frame.cx as f64).hypot(y - frame.cy as f64)) as f32;
+                        let small = style.scatter_small.iter().any(|p| model.starts_with(p.as_str()));
+                        if r > style.scatter_radius_m || (small && r > style.scatter_small_radius_m) {
+                            continue;
+                        }
+                        let rot = (it["rot_deg"].as_f64().unwrap_or(0.0) as f32).to_radians();
+                        scatter.by_model.entry(model.to_owned()).or_default().push(
+                            Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y)))
+                                .with_rotation(Quat::from_rotation_y(rot)),
+                        );
+                        items += 1;
+                    }
+                }
+                Err(err) => warn!(system = "client", code = "E-CLIENT-0014", error = %err, "scatter query failed"),
+            }
+            x0 += tile;
+        }
+        y0 += tile;
+    }
+    world.insert_resource(scatter);
+    items
+}
+
+/// Runs the game at normal speed and collects the events of this frame.
+fn advance_sim(time: Res<Time>, mut link: ResMut<GameLink>, mut events: ResMut<SimEvents>) {
+    events.0.clear();
+    if link.paused {
+        return;
+    }
+    let total = link.fraction + time.delta_secs() * link.ticks_per_second;
+    // Never more than two seconds of game at once (window dragged, debugger).
+    let ticks = (total.floor() as u64).min(link.ticks_per_second as u64 * 2);
+    link.fraction = total.fract();
+    if ticks > 0 {
+        let advance = link.session.advance(ticks);
+        for v in &advance.violations {
+            error!(system = "client", code = "E-CLIENT-0015", violation = ?v, "self-check failed while viewing");
+        }
+        events.0 = advance.events;
+    }
+}
+
+/// Builds a few terrain chunks per frame, nearest to the centre first.
+fn build_chunks(
+    mut commands: Commands,
+    mut view: ResMut<CityView>,
+    grid: Res<HeightGrid>,
+    frame: Res<WorldFrame>,
+    style: Res<WorldStyle>,
+    materials: Res<WorldMaterials>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let n = style.chunk_cells;
+    for _ in 0..style.chunks_per_frame {
+        let Some((ci, cj)) = view.chunk_queue.pop() else {
+            return;
+        };
+        let rect = (ci * n, cj * n, (ci + 1) * n, (cj + 1) * n);
+        let ground = terrain::terrain_mesh(&grid, &frame, rect.0, rect.1, rect.2, rect.3);
+        let mut chunk = commands.spawn((
+            Mesh3d(meshes.add(ground)),
+            MeshMaterial3d(materials.terrain.clone()),
+            Transform::IDENTITY,
+            Name::new(format!("terrain {ci},{cj}")),
+        ));
+        if let Some(road) = terrain::road_mesh(&grid, &frame, &view.roads, style.road_lift_m, rect) {
+            chunk.with_child((
+                Mesh3d(meshes.add(road)),
+                MeshMaterial3d(materials.road.clone()),
+            ));
+        }
+        if let Some(water) = terrain::water_mesh(&grid, &frame, style.water_fill_m, rect) {
+            chunk.with_child((
+                Mesh3d(meshes.add(water)),
+                MeshMaterial3d(materials.water.clone()),
+                bevy::light::NotShadowCaster,
+            ));
+        }
+        view.chunks_built += 1;
+    }
+}
+
+/// Lets the river texture drift.
+fn flow_water(
+    time: Res<Time>,
+    style: Res<WorldStyle>,
+    materials: Res<WorldMaterials>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+) {
+    if let Some(mut m) = mats.get_mut(&materials.water) {
+        let t = time.elapsed_secs() * style.water_flow_m_per_s / style.terrain_tile_m;
+        m.uv_transform = Affine2::from_scale_angle_translation(
+            Vec2::splat(1.0 / style.terrain_tile_m),
+            0.0,
+            Vec2::new(t, t * 0.35),
+        );
+    }
+}
+
+/// State of the world view for the test interface (`world.stats`).
+pub fn stats(world: &mut World) -> Value {
+    let Some(view) = world.get_resource::<CityView>() else {
+        return json!({"active": false});
+    };
+    let chunks_pending = view.chunk_queue.len();
+    let view_json = json!({
+        "city": view.name,
+        "buildings": view.buildings.len(),
+        "scatter_items": view.scatter_items,
+        "chunks_built": view.chunks_built,
+        "chunks_total": view.chunks_total,
+        "setup_ms": view.setup_ms,
+        "extent_m": view.extent_m,
+    });
+    let lib = world.resource::<ModelLibrary>();
+    let (models_ready, models_loading) = (lib.ready(), lib.loading());
+    let waiting = world
+        .query_filtered::<(), (With<WantsModel>, Without<models::ModelSpawned>)>()
+        .iter(world)
+        .count()
+        + world
+            .get_resource::<models::StaticInstances>()
+            .map_or(0, |s| s.by_model.values().map(Vec::len).sum());
+    let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
+    let tr = world.resource::<agents::Travellers>();
+    let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
+    let link = world.resource::<GameLink>();
+    let perf = link.session.perf_stats();
+    let time = link.query("world.summary", &json!({})).unwrap_or_default();
+    let entities = world.entities().count_spawned();
+    json!({
+        "active": true,
+        "view": view_json,
+        "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
+        "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
+        "sim": {"tick": perf.tick, "mean_tick_ms": perf.mean_tick_ms, "max_tick_ms": perf.max_tick_ms, "day": time["day"], "hour": time["hour"], "minute": time["minute"]},
+        "entities": entities,
+        "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,
+    })
+}
+
+/// Pause or resume the game clock of the view (client command `world.pause`).
+pub fn set_paused(world: &mut World, paused: bool) -> Value {
+    match world.get_resource_mut::<GameLink>() {
+        Some(mut link) => {
+            link.paused = paused;
+            json!({"paused": paused})
+        }
+        None => json!({"active": false}),
+    }
+}

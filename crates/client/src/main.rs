@@ -3,13 +3,15 @@
 //! Dev options: `--lang de|en|qps`, `--scale 1.25`, `--input <json>` (a `UiInput`, may
 //! repeat), `--ui-tree <file>`, `--screenshot <file>`, `--exit`, `--hidden`,
 //! `--control-port <port>` (JSON-RPC test interface on 127.0.0.1, see `control.rs`),
-//! `--logs-dir`, `--crashes-dir`.
+//! `--logs-dir`, `--crashes-dir`, `--view world|gallery` (default world: 3D city of a
+//! local game, see `world/`), `--setup <id>`, `--seed <n>`, `--city <id>`.
 
 mod args;
 mod control;
 mod gallery;
 mod intents;
 mod script;
+mod world;
 
 use bevy::log::{BoxedLayer, LogPlugin};
 use bevy::prelude::*;
@@ -76,14 +78,25 @@ fn main() -> AppExit {
             dev_mode: true,
         },
     })
-    .add_plugins((
-        intents::IntentsPlugin,
-        gallery::GalleryPlugin,
-        script::ScriptPlugin::new(&args),
-    ))
-    .add_systems(Startup, |mut commands: Commands| {
-        commands.spawn(Camera2d);
-    });
+    .add_plugins((intents::IntentsPlugin, script::ScriptPlugin::new(&args)));
+    match args.view {
+        args::View::Gallery => {
+            app.add_plugins(gallery::GalleryPlugin)
+                .add_systems(Startup, |mut commands: Commands| {
+                    commands.spawn(Camera2d);
+                });
+        }
+        args::View::World => {
+            app.add_plugins(world::WorldPlugin {
+                root: root.clone(),
+                options: world::WorldOptions {
+                    setup: args.setup.clone(),
+                    seed: args.seed,
+                    city: args.city,
+                },
+            });
+        }
+    }
     if let Some(port) = args.control_port {
         app.add_plugins(control::ControlPlugin {
             port,

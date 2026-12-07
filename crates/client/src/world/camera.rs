@@ -1,0 +1,225 @@
+//! Oblique city camera: looks down at a focus point on the ground, can pan,
+//! zoom and turn. Mouse: left drag pans, right drag turns and tilts, wheel
+//! zooms. Keys: WASD or arrows pan, Q/E turn, R/F tilt.
+
+use super::frame::WorldFrame;
+use super::style::WorldStyle;
+use super::terrain::HeightGrid;
+use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseScrollUnit};
+use bevy::prelude::*;
+use serde_json::{Value, json};
+
+#[derive(Component, Clone, Debug, PartialEq)]
+pub struct CityCamera {
+    /// Point on the ground the camera looks at, scene x and z.
+    pub focus: Vec2,
+    pub yaw_deg: f32,
+    pub pitch_deg: f32,
+    pub distance_m: f32,
+}
+
+/// Named camera positions of the test interface (`camera.set`).
+#[cfg(test)]
+pub const PRESETS: [&str; 3] = ["city_overview", "street", "city_low"];
+
+impl CityCamera {
+    pub fn start(style: &WorldStyle) -> Self {
+        Self {
+            focus: Vec2::ZERO,
+            yaw_deg: 30.0,
+            pitch_deg: style.camera.pitch_deg,
+            distance_m: style.camera.start_distance_m,
+        }
+    }
+
+    pub fn preset(name: &str, style: &WorldStyle, city_extent_m: f32) -> Option<Self> {
+        let c = &style.camera;
+        Some(match name {
+            "city_overview" => Self {
+                focus: Vec2::ZERO,
+                yaw_deg: 30.0,
+                pitch_deg: 55.0,
+                distance_m: (city_extent_m * 1.6).clamp(c.min_distance_m, c.max_distance_m),
+            },
+            "city_low" => Self {
+                focus: Vec2::ZERO,
+                yaw_deg: 30.0,
+                pitch_deg: c.pitch_deg,
+                distance_m: c.start_distance_m,
+            },
+            "street" => Self {
+                // On the street east of the central plot.
+                focus: Vec2::new(20.0, -10.0),
+                yaw_deg: 20.0,
+                pitch_deg: 32.0,
+                distance_m: 70.0,
+            },
+            _ => return None,
+        })
+    }
+
+    pub fn transform(&self, ground: f32) -> Transform {
+        let target = Vec3::new(self.focus.x, ground, self.focus.y);
+        let rot = Quat::from_euler(
+            EulerRot::YXZ,
+            self.yaw_deg.to_radians(),
+            -self.pitch_deg.to_radians(),
+            0.0,
+        );
+        let eye = target + rot * Vec3::new(0.0, 0.0, self.distance_m);
+        Transform::from_translation(eye).looking_at(target, Vec3::Y)
+    }
+
+    pub fn to_json(&self) -> Value {
+        json!({
+            "focus_x": self.focus.x,
+            "focus_z": self.focus.y,
+            "yaw_deg": self.yaw_deg,
+            "pitch_deg": self.pitch_deg,
+            "distance_m": self.distance_m,
+        })
+    }
+}
+
+/// Mouse and keyboard control.
+pub fn control(
+    time: Res<Time>,
+    keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    motion: Res<AccumulatedMouseMotion>,
+    scroll: Res<AccumulatedMouseScroll>,
+    style: Res<WorldStyle>,
+    mut cams: Query<&mut CityCamera>,
+) {
+    let Ok(mut cam) = cams.single_mut() else {
+        return;
+    };
+    let c = &style.camera;
+    let dt = time.delta_secs();
+    let mut next = cam.clone();
+
+    // Pan speed grows with distance, so it feels the same at every zoom.
+    let pan = c.pan_speed * next.distance_m;
+    let mut dir = Vec2::ZERO;
+    for (key, d) in [
+        (KeyCode::KeyW, Vec2::new(0.0, -1.0)),
+        (KeyCode::ArrowUp, Vec2::new(0.0, -1.0)),
+        (KeyCode::KeyS, Vec2::new(0.0, 1.0)),
+        (KeyCode::ArrowDown, Vec2::new(0.0, 1.0)),
+        (KeyCode::KeyA, Vec2::new(-1.0, 0.0)),
+        (KeyCode::ArrowLeft, Vec2::new(-1.0, 0.0)),
+        (KeyCode::KeyD, Vec2::new(1.0, 0.0)),
+        (KeyCode::ArrowRight, Vec2::new(1.0, 0.0)),
+    ] {
+        if keys.pressed(key) {
+            dir += d;
+        }
+    }
+    let yaw = next.yaw_deg.to_radians();
+    let rotate = |v: Vec2| Vec2::new(v.x * yaw.cos() + v.y * yaw.sin(), -v.x * yaw.sin() + v.y * yaw.cos());
+    next.focus += rotate(dir.normalize_or_zero()) * pan * dt;
+    if buttons.pressed(MouseButton::Left) && motion.delta != Vec2::ZERO {
+        // Drag the ground: about one screen height per camera distance.
+        next.focus -= rotate(motion.delta) * next.distance_m * 0.0015;
+    }
+
+    let turn = c.rotate_speed_deg * dt;
+    if keys.pressed(KeyCode::KeyQ) {
+        next.yaw_deg += turn;
+    }
+    if keys.pressed(KeyCode::KeyE) {
+        next.yaw_deg -= turn;
+    }
+    if keys.pressed(KeyCode::KeyR) {
+        next.pitch_deg += turn * 0.5;
+    }
+    if keys.pressed(KeyCode::KeyF) {
+        next.pitch_deg -= turn * 0.5;
+    }
+    if buttons.pressed(MouseButton::Right) {
+        next.yaw_deg -= motion.delta.x * 0.25;
+        next.pitch_deg += motion.delta.y * 0.15;
+    }
+
+    let lines = match scroll.unit {
+        MouseScrollUnit::Line => scroll.delta.y,
+        MouseScrollUnit::Pixel => scroll.delta.y / 40.0,
+    };
+    if lines != 0.0 {
+        next.distance_m /= c.zoom_factor.powf(lines);
+    }
+    for (key, sign) in [(KeyCode::Equal, 1.0), (KeyCode::Minus, -1.0)] {
+        if keys.pressed(key) {
+            next.distance_m /= c.zoom_factor.powf(sign * dt * 6.0);
+        }
+    }
+
+    next.pitch_deg = next.pitch_deg.clamp(c.min_pitch_deg, c.max_pitch_deg);
+    next.distance_m = next.distance_m.clamp(c.min_distance_m, c.max_distance_m);
+    if next != *cam {
+        *cam = next;
+    }
+}
+
+/// Keeps the focus inside the loaded terrain and places the camera.
+pub fn place(
+    grid: Option<Res<HeightGrid>>,
+    frame: Option<Res<WorldFrame>>,
+    mut cams: Query<(&mut CityCamera, &mut Transform), Changed<CityCamera>>,
+) {
+    let (Some(grid), Some(frame)) = (grid, frame) else {
+        return;
+    };
+    for (mut cam, mut transform) in &mut cams {
+        let half_x = (grid.cells_x() as i64 * grid.step) as f32 / 2.0;
+        let half_y = (grid.cells_y() as i64 * grid.step) as f32 / 2.0;
+        let (gx, gy) = frame.to_face(Vec3::new(cam.focus.x, 0.0, cam.focus.y));
+        let centre = (
+            grid.x0 as f64 + f64::from(half_x),
+            grid.y0 as f64 + f64::from(half_y),
+        );
+        let clamped = (
+            gx.clamp(centre.0 - f64::from(half_x), centre.0 + f64::from(half_x)),
+            gy.clamp(centre.1 - f64::from(half_y), centre.1 + f64::from(half_y)),
+        );
+        if clamped != (gx, gy) {
+            let p = frame.to_scene(clamped.0, clamped.1, 0.0);
+            cam.bypass_change_detection().focus = Vec2::new(p.x, p.z);
+        }
+        let (fx, fy) = frame.to_face(Vec3::new(cam.focus.x, 0.0, cam.focus.y));
+        *transform = cam.transform(grid.height_at(fx, fy).max(0.0));
+    }
+}
+
+/// Moves the camera to a preset (test interface). `None` when there is no
+/// world view or the preset is not a city preset.
+pub fn set_preset(world: &mut World, name: &str) -> Option<Value> {
+    let style = world.get_resource::<WorldStyle>()?.clone();
+    let extent = world.get_resource::<super::CityView>()?.extent_m;
+    let preset = CityCamera::preset(name, &style, extent)?;
+    let mut q = world.query::<&mut CityCamera>();
+    let mut cam = q.single_mut(world).ok()?;
+    *cam = preset;
+    Some(cam.to_json())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn camera_looks_down_at_the_focus() {
+        let style = WorldStyle::builtin().unwrap();
+        let cam = CityCamera::start(&style);
+        let t = cam.transform(5.0);
+        let focus = Vec3::new(cam.focus.x, 5.0, cam.focus.y);
+        assert!((t.translation.distance(focus) - cam.distance_m).abs() < 0.01);
+        assert!(t.translation.y > focus.y);
+        let forward = t.forward();
+        assert!((forward.dot((focus - t.translation).normalize()) - 1.0).abs() < 1e-4);
+        for name in PRESETS {
+            assert!(CityCamera::preset(name, &style, 800.0).is_some(), "{name}");
+        }
+        assert!(CityCamera::preset("globe", &style, 800.0).is_none());
+    }
+}

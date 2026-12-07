@@ -7,7 +7,7 @@ WorldStyle(
     sun_elevation_deg: 40.0,
     sun_azimuth_deg: 220.0,
     sky_color: "sky_blue",
-    ambient_brightness: 900.0,
+    ambient_brightness: 400.0,
     shadow_distance_m: 900.0,
     clear_color: "glass",
     fog_color: "glass",
@@ -22,6 +22,11 @@ WorldStyle(
     view_margin_m: 480,
     view_max_m: 3072,
     chunks_per_frame: 12,
+    // Scatter objects (terrain.scatter): only near the city; small ground cover
+    // (model id prefixes below) only close to the centre, where it can be seen.
+    scatter_radius_m: 900.0,
+    scatter_small: ["nat_grass", "nat_flowers", "nat_fern", "nat_mushroom", "nat_stones"],
+    scatter_small_radius_m: 350.0,
 
     // Water surface: height above the river bed, flow speed of the texture.
     water_fill_m: 2.0,
@@ -41,8 +46,8 @@ WorldStyle(
     window_color: "glass",
     tyre_color: "asphalt",
 
-    // Simulation pace of the view: ticks (10 s game time) per real second.
-    ticks_per_second: 3.0,
+    // The view runs the game at normal speed (balance/time.ron) and starts at this hour,
+    // so that the first picture shows people on their way to work.
     start_hour: 7,
     max_travellers: 4000,
 

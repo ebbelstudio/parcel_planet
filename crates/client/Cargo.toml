@@ -20,7 +20,6 @@ telemetry = { path = "../telemetry" }
 ui_kit = { workspace = true, features = ["bevy"] }
 l10n.workspace = true
 server.workspace = true
-content.workspace = true
 protocol.workspace = true
 serde.workspace = true
 ron.workspace = true

@@ -72,5 +72,7 @@ Zusätzlich zur eigenen Schnittstelle kann im Entwicklermodus das Bevy Remote Pr
 - Zusätzliche Methoden: `program.info`, `program.shutdown`, `log.stats`, `errors.explain`, `events.unsubscribe`, `game.replay`, `rpc.methods`, im Entwicklermodus `debug.crash` und `debug.log`.
 - `pp-cli script` führt viele Aufrufe in einer Partie aus, eine Zeile je Aufruf.
 - Der Client `pp-client` öffnet mit `--control-port` denselben Steuerport. `ui.click`, `ui.hover`, `ui.type`, `ui.set_value`, `frames.wait` und `screenshot` antworten erst nach einigen Bildern, wenn die Wirkung eingetreten bzw. die Datei geschrieben ist. Deshalb gehen sie nur als einzelne Anfrage, nicht im Stapel.
-- Screenshots brauchen ein sichtbares Fenster. macOS zeichnet ein mit `--hidden` verstecktes Fenster nicht, das Bild wäre leer. `screenshot` lehnt dann mit `E-CLIENT-0006` ab. `ui.tree` und Eingaben funktionieren auch versteckt.
-- `camera.set` kennt vorerst nur `ui_gallery`, solange es keine Spielwelt gibt.
+- Screenshots der Galerie brauchen ein sichtbares Fenster. macOS zeichnet ein mit `--hidden` verstecktes Fenster nicht, das Bild wäre leer. `screenshot` lehnt dann mit `E-CLIENT-0006` ab. `ui.tree` und Eingaben funktionieren auch versteckt.
+- Die 3D-Weltansicht (`pp-client --view world`, Standard) fotografiert über eine zweite Kamera, die in ein Bild zeichnet. Das klappt auch bei gesperrtem Bildschirm oder verstecktem Fenster, zeigt aber keine Oberfläche.
+- `camera.set` kennt `ui_gallery` in der Galerie und `city_overview`, `street` und `city_low` in der Weltansicht. `globe`, `sorting_center` und `vehicle_interior` kommen mit ihren Ansichten.
+- Nur im Client: `world.stats` meldet Zustand und Last der Weltansicht (Gebäude, Streuobjekte, Geländestücke, Modelle, Reisende je Verkehrsmittel, Spielzeit, Tickdauer, Entitäten, `ready`), `world.pause {paused}` hält die Spielzeit der Ansicht an.
