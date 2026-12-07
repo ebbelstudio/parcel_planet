@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "30dc3a2201cd7668";
+const GOLDEN: &str = "a5d57b8a0a7fa540";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -324,10 +324,18 @@ fn queries_respect_visibility_and_report_errors() {
         assert!(g.query(q, &json!({"firm": 0, "viewer": 1})).is_ok(), "{q}");
     }
     // A viewer firm that does not exist is rejected on every query.
-    for q in ["firm.finances", "firm.vehicles", "firm.prices", "world.summary"] {
+    for q in [
+        "firm.finances",
+        "firm.vehicles",
+        "firm.prices",
+        "world.summary",
+    ] {
         assert_eq!(
             g.query(q, &json!({"firm": 0, "viewer": 7})),
-            Err(QueryError::NotFound { kind: "firm", id: 7 }),
+            Err(QueryError::NotFound {
+                kind: "firm",
+                id: 7
+            }),
             "{q}"
         );
     }

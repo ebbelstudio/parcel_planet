@@ -63,3 +63,4 @@ Vehicle(
 - Das Spiel startet nur mit fehlerfreien Daten. `content-check` meldet absichtlich kaputte Testdateien korrekt.
 - Ein neuer Fahrzeugtyp lässt sich ohne Code-Änderung hinzufügen und erscheint im Kaufmenü.
 - Alle Werte aus dem Design-Dokument (Paketstufen, Zusatzleistungen, Warengruppen) liegen als Daten vor.
+- Paketmaße (`size_mm`, B × H × T in mm) folgen dem DIN-A-Prinzip: zwei Pakete einer Stufe ergeben die nächste, jede Kante teilt das Rasterfeld jedes Fahrzeugs, Briefe sind flach (T = 0). `content-check` lehnt Abweichungen ab (Test: `syntax_error_and_range_errors_are_reported`).

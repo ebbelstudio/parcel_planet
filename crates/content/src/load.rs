@@ -402,6 +402,68 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if !orders.insert(t.order) {
             ctx.entry_error("parcel_tier", t.id.as_str(), "order", "order is used twice");
         }
+        let size = t.size_mm;
+        let flat_ok = size.w > 0 && size.h > 0 && size.d == 0;
+        let solid_ok = size.dims().iter().all(|&d| d > 0);
+        match t.kind {
+            ShipmentKind::Letter if !flat_ok => ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "size_mm",
+                "a letter is flat: w and h greater than 0, d = 0",
+            ),
+            ShipmentKind::Parcel if !solid_ok => ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "size_mm",
+                "all sizes must be greater than 0",
+            ),
+            _ => {}
+        }
+    }
+
+    // Parcels stack without gaps: every edge divides each vehicle's grid
+    // cell, and two parcels of one tier make the next (A-series rule).
+    let mut parcels: Vec<&ParcelTier> = c
+        .parcel_tiers
+        .values()
+        .filter(|t| t.kind == ShipmentKind::Parcel)
+        .collect();
+    parcels.sort_by_key(|t| t.order);
+    for t in &parcels {
+        for v in c.vehicles.values() {
+            let cell = v.interior_grid.cell_mm;
+            if cell > 0
+                && t.size_mm
+                    .dims()
+                    .iter()
+                    .any(|&d| d > cell || d == 0 || cell % d != 0)
+            {
+                ctx.entry_error(
+                    "parcel_tier",
+                    t.id.as_str(),
+                    "size_mm",
+                    format!(
+                        "every edge must divide the {cell} mm grid cell of vehicle {}",
+                        v.id.as_str()
+                    ),
+                );
+            }
+        }
+    }
+    for pair in parcels.windows(2) {
+        let (small, big) = (pair[0], pair[1]);
+        if small.size_mm.volume_mm3() * 2 != big.size_mm.volume_mm3() {
+            ctx.entry_error(
+                "parcel_tier",
+                big.id.as_str(),
+                "size_mm",
+                format!(
+                    "must hold exactly two parcels of tier {} (A-series rule)",
+                    small.id.as_str()
+                ),
+            );
+        }
     }
 
     for a in c.add_ons.values() {

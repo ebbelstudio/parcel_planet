@@ -93,7 +93,15 @@ fn syntax_error_and_range_errors_are_reported() {
     let path = root.join("content/parcels/tiers/tiers.ron");
     let text = std::fs::read_to_string(&path)
         .unwrap()
-        .replace("max_weight_g: 3000", "max_weight_g: 0");
+        .replace("max_weight_g: 3000", "max_weight_g: 0")
+        .replace(
+            "size_mm: (w: 500, h: 250, d: 500)",
+            "size_mm: (w: 500, h: 300, d: 500)",
+        )
+        .replace(
+            "size_mm: (w: 250, h: 125, d: 0)",
+            "size_mm: (w: 250, h: 125, d: 5)",
+        );
     std::fs::write(&path, text).unwrap();
     let errors = errors_for(&root);
     assert!(
@@ -107,6 +115,17 @@ fn syntax_error_and_range_errors_are_reported() {
             .iter()
             .any(|e| e.entry.as_deref() == Some("s") && e.field.as_deref() == Some("max_weight_g"))
     );
+    // Parcel sizes: a thick letter, an edge off the grid, a broken A-series step.
+    let size_errors = |id: &str| {
+        errors
+            .iter()
+            .filter(|e| e.entry.as_deref() == Some(id) && e.field.as_deref() == Some("size_mm"))
+            .count()
+    };
+    assert_eq!(size_errors("letter"), 1, "{errors:?}");
+    assert!(size_errors("l") >= 2, "{errors:?}"); // off grid and not 2 × m
+    assert_eq!(size_errors("xl"), 1, "{errors:?}"); // not 2 × l
+    assert_eq!(size_errors("m"), 0, "{errors:?}");
     std::fs::remove_dir_all(root).unwrap();
 }
 
