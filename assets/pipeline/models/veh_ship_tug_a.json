@@ -17,5 +17,6 @@
     "firm_primary": "coral",
     "firm_secondary": "rock"
   },
-  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it."
+  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it. First try inherited 'visible separate wheels' from the vehicle suffix and stood on wheels; ships now have their own suffix.",
+  "suffix": "ship floating on its waterline, flat bottom at the waterline, no wheels, no water, no base"
 }
