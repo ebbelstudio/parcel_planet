@@ -2,7 +2,7 @@
 //! id, component, text key, shown text, visibility, state and position.
 
 use super::theme::{L10n, UiSettings};
-use super::{UiElement, UiText, UiValue};
+use super::{UiElement, UiText, UiTextValue, UiValue};
 use crate::model::{ComponentKind, Rect, UiNode, UiTree};
 use bevy::ecs::system::SystemState;
 use bevy::prelude::*;
@@ -22,6 +22,7 @@ type NodeQuery<'w, 's> = Query<
         Has<InteractionDisabled>,
         Option<&'static UiValue>,
         Has<Checked>,
+        Option<&'static UiTextValue>,
     ),
 >;
 
@@ -61,7 +62,9 @@ pub fn ui_tree(world: &mut World) -> UiTree {
         .unwrap_or_default();
 
     let mut out = Vec::new();
-    for (entity, element, computed, transform, visibility, disabled, value, checked) in &nodes {
+    for (entity, element, computed, transform, visibility, disabled, value, checked, typed) in
+        &nodes
+    {
         let k = computed.inverse_scale_factor;
         let size = computed.size * k;
         let center = transform.translation * k;
@@ -72,7 +75,11 @@ pub fn ui_tree(world: &mut World) -> UiTree {
             h: size.y,
         };
         let visible = visibility.is_none_or(|v| v.get()) && size.x > 0.0 && size.y > 0.0;
-        let (text_key, text, clipped) = first_text(entity, &texts, &children);
+        // A text input reports what is typed, not its placeholder.
+        let (text_key, text, clipped) = match typed {
+            Some(t) => (None, Some(t.0.clone()), false),
+            None => first_text(entity, &texts, &children),
+        };
         out.push(UiNode {
             id: element.id.clone(),
             component: element.kind,

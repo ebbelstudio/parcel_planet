@@ -23,6 +23,8 @@ const srgbToLinear = (c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1
  * Per-axis scale factors. "x"/"y"/"z": uniform, that axis matches the target.
  * "box": every given axis matches its target; axes without a target take the geometric
  * mean of the others, so a chunky Meshy model is squeezed onto its grid footprint.
+ * "within": uniform; the model fits inside the given sizes and fills at least one of them
+ * (terminal equipment on 8 m slots, Keith 07.12.2026).
  */
 export function fitScale(size, target, fitAxis) {
   if (fitAxis === 'box') {
@@ -30,6 +32,13 @@ export function fitScale(size, target, fitAxis) {
     if (!given.length) throw new Error('fit_axis box needs at least one target size');
     const mean = Math.exp(given.reduce((a, k) => a + Math.log(target[k] / size[k]), 0) / given.length);
     return [0, 1, 2].map((k) => (target[k] ? target[k] / size[k] : mean));
+  }
+  if (fitAxis === 'within') {
+    // uniform scale so the model fits inside its grid footprint and touches it on one axis
+    const given = [0, 1, 2].filter((k) => target[k]);
+    if (!given.length) throw new Error('fit_axis within needs at least one target size');
+    const s = Math.min(...given.map((k) => target[k] / size[k]));
+    return [s, s, s];
   }
   const k = AXES[fitAxis];
   if (k === undefined || !target[k]) throw new Error(`bad fit_axis '${fitAxis}'`);

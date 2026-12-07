@@ -201,10 +201,10 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 ### Frachtterminals (Keith, 07.12.2026)
 
 - In öffentlichen Häfen, Flughäfen und Bahnhöfen kann der Spieler ein Frachtterminal kaufen. Dort werden ausschließlich seine eigenen Sendungen umgeschlagen.
-- Jedes Terminal hat eine feste Zahl von Plätzen. Der Spieler besetzt sie mit Ausrüstung wie Ladekränen, Ladeflächen oder Förderbändern; die Ausrüstung bestimmt den Durchsatz des Terminals.
+- Ein gekauftes Terminal ist eine Fläche an der Anlage (Keith, 07.12.2026). Auf ihr platziert der Spieler Ausrüstung wie Ladekräne, Ladeflächen und Förderbänder selbst auf einem Raster von 8 × 8 m je Platz, im selben Raster-Editor wie Sortierzentren und Fahrzeuge. Die Fläche hat eine feste Größe in Plätzen; die gesetzte Ausrüstung bestimmt den Durchsatz des Terminals. Gleise, Kaimauer und Landebahnen gehören zur Anlage selbst.
 - Ohne eigenes Terminal läuft der Umschlag über die öffentliche Abfertigung der Anlage. Sie wird mit allen anderen Firmen geteilt, ist langsamer und hat Wartezeiten, wenn viele Firmen gleichzeitig umschlagen.
-- Wer einen eigenen Hafen, Flughafen oder Bahnhof baut, braucht dort kein gekauftes Terminal: Die ganze Anlage gehört ihm, mit eigenen Plätzen für Ausrüstung.
-- Datenmodell (vorgesehen, gebaut mit dem Fernverkehr): Verkehrsanlage (Art: Hafen, Flughafen, Bahnhof; Besitz: öffentlich oder Firma) mit öffentlicher Abfertigung und Terminal-Stellplätzen; Terminal (Firma, Anlage, Plätze); Platz (Ausrüstungstyp aus `content/`, Durchsatz je Stunde). Kauf und Ausrüstung laufen über Kommandos.
+- Wer einen eigenen Hafen, Flughafen oder Bahnhof baut, braucht dort kein gekauftes Terminal: Die ganze Anlage gehört ihm, und er belegt ihr Raster frei mit Ausrüstung.
+- Datenmodell (vorgesehen, gebaut mit dem Fernverkehr): Verkehrsanlage (Art: Hafen, Flughafen, Bahnhof; Besitz: öffentlich oder Firma) mit öffentlicher Abfertigung und Terminal-Stellplätzen; Terminal (Firma, Anlage, Fläche in Plätzen zu 8 × 8 m); gesetzte Ausrüstung (Typ aus `content/` mit Größe in Plätzen und Durchsatz je Stunde, Position und Drehung auf dem Raster). Kauf und Ausrüstung laufen über Kommandos.
 
 ## Unternehmen
 
@@ -373,7 +373,7 @@ Die Arbeitsaufträge für die Bau-Threads stehen in [Parcel Planet: Specs und Fr
 - **UI-Designsystem:** eigenes UI-Kit auf Bevy UI mit Design-Tokens, festen IDs für jedes Bedienelement und Komponenten-Galerie.
 - **Kommandos und Events:** einziger Weg in die Simulation, Grundlage für Netzwerk, KI, Replays und Tests.
 - **Content-Daten:** Fahrzeuge, Waren, Gebäude, Bauteile und alle Balancing-Werte als RON-Dateien.
-- **Raster-Editor:** ein Editor für Sortierzentren, Filialen, Fahrzeug-Innenräume und Waggons.
+- **Raster-Editor:** ein Editor für Sortierzentren, Filialen, Fahrzeug-Innenräume, Waggons und Frachtterminals.
 - **Testschnittstelle und Logs:** JSON-RPC für das Programm ohne Fenster und den Client, Screenshots, Fehlercodes, Absturzberichte.
 - **Lokalisierung:** Fluent, ICU4X-Formate, Glossar, Pseudo-Sprache für Layout-Tests.
 - **Animation und Audio-Stil:** beides nur über Events ausgelöst, passend zur warmen Optik.

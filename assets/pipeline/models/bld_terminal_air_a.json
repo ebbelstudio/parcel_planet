@@ -6,7 +6,7 @@
     null,
     16
   ],
-  "fit_axis": "box",
+  "fit_axis": "within",
   "target_polycount": 1600,
   "firm_colors": {
     "firm_primary": "sky_blue"
@@ -14,5 +14,5 @@
   "required_materials": [
     "firm_primary"
   ],
-  "_doc": "Keith 07.12.2026: freight terminals in ports, stations and airports, and own ports, stations and airports. Footprint in whole 8 m slots so parts fit the terminal slots."
+  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
 }

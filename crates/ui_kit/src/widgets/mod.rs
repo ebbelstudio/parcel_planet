@@ -8,6 +8,7 @@
 
 pub mod behavior;
 pub mod build;
+pub mod input;
 pub mod style;
 pub mod theme;
 pub mod tree;
@@ -19,6 +20,7 @@ use crate::tokens::{ColorToken, FontSize, FontWeight, Tokens};
 use bevy::prelude::*;
 use std::path::PathBuf;
 
+pub use input::{CharSet, InputSpec, UiSetText, UiTextValue, text_input};
 pub use style::{ButtonVariant, Status, Styled};
 pub use theme::{L10n, Theme, UiSettings};
 
@@ -162,5 +164,6 @@ impl Plugin for UiKitPlugin {
             .add_message::<UiInputMsg>()
             .add_message::<UiActivatedMsg>();
         behavior::register(app);
+        input::register(app);
     }
 }

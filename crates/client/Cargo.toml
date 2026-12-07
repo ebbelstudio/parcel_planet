@@ -14,6 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 content.workspace = true
+protocol.workspace = true
 control = { path = "../control" }
 memory-stats.workspace = true
 telemetry = { path = "../telemetry" }

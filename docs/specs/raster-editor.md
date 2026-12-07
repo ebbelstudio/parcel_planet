@@ -1,6 +1,6 @@
 # Raster-Editor
 
-Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster baut: Sortierzentren, Fahrzeug-Innenräume, Waggons, Filialen und die Räume für Arbeitsbedingungen. Bedienung, Regeln und Vorlagen sind überall gleich. Die Logik liegt als Crate `grid` engine-unabhängig neben `sim`, die Darstellung im Client. Zuständig: Thread "Sortierzentren und Förderbänder", der Fahrzeug-Thread nutzt ihn.
+Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster baut: Sortierzentren, Fahrzeug-Innenräume, Waggons, Filialen, Frachtterminals und die Räume für Arbeitsbedingungen. Bedienung, Regeln und Vorlagen sind überall gleich. Die Logik liegt als Crate `grid` engine-unabhängig neben `sim`, die Darstellung im Client. Zuständig: Thread "Sortierzentren und Förderbänder", der Fahrzeug-Thread nutzt ihn.
 
 ## Einsatzorte
 
@@ -10,6 +10,7 @@ Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster ba
 | Filiale, Abholpunkt | 1 m | 1 | Schalter, Regale, Packstation-Fächer |
 | Fahrzeug-Innenraum | 0,5 m | 1 bis 2 | Regale, Paletten, Kühlfächer, gesicherte Fächer |
 | Waggon | 0,5 m | 1 bis 2 | zusätzlich Sortierplätze für Bahnpost |
+| Frachtterminal (Hafen, Bahnhof, Flughafen) | 8 m | 1 | Ladekräne, Ladeflächen, Förderbänder; feste Fläche je gekauftem Terminal, bei eigener Anlage die ganze Anlage |
 
 ## Bauteile
 

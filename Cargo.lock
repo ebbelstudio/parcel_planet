@@ -2178,6 +2178,7 @@ dependencies = [
  "control",
  "l10n",
  "memory-stats",
+ "protocol",
  "serde",
  "serde_json",
  "telemetry",
