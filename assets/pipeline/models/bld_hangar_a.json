@@ -1,0 +1,12 @@
+{
+  "id": "bld_hangar_a",
+  "object": "aircraft hangar with a large arched roof and a huge sliding front door",
+  "size_m": [
+    24,
+    null,
+    24
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1200,
+  "_doc": "Keith 07.12.2026: freight terminals in ports, stations and airports, and own ports, stations and airports. Footprint in whole 8 m slots so parts fit the terminal slots."
+}

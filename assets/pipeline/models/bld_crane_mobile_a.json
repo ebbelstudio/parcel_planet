@@ -1,0 +1,12 @@
+{
+  "id": "bld_crane_mobile_a",
+  "object": "harbour mobile crane on a square base with outriggers, slewing cabin and long lattice boom raised at an angle, chunky",
+  "size_m": [
+    8,
+    null,
+    8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1200,
+  "_doc": "Keith 07.12.2026: freight terminals in ports, stations and airports, and own ports, stations and airports. Footprint in whole 8 m slots so parts fit the terminal slots."
+}

@@ -1,0 +1,12 @@
+{
+  "id": "bld_station_b",
+  "object": "modern railway station hall, glass front, curved metal roof, wide entrance",
+  "size_m": [
+    24,
+    null,
+    16
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "_doc": "Keith 07.12.2026: freight terminals in ports, stations and airports, and own ports, stations and airports. Footprint in whole 8 m slots so parts fit the terminal slots."
+}

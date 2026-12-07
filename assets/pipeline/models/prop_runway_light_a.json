@@ -1,0 +1,12 @@
+{
+  "id": "prop_runway_light_a",
+  "object": "small runway edge light on a short post",
+  "size_m": [
+    null,
+    0.4,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 80,
+  "_doc": "Keith 07.12.2026: freight terminals in ports, stations and airports, and own ports, stations and airports. Footprint in whole 8 m slots so parts fit the terminal slots."
+}
