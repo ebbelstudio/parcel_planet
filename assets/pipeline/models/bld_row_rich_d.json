@@ -1,6 +1,6 @@
 {
   "id": "bld_row_rich_d",
-  "object": "four-storey ornate town house with stucco decoration, pastel facade, eaves facing the street, small roof details: chimneys, a skylight and a satellite dish, flower boxes under some windows",
+  "object": "four-storey elegant southern European town house in peach plaster with white stucco window frames, contrasting shutters and small wrought iron balconies, small roof details: chimneys, a skylight and a satellite dish, flower boxes under some windows",
   "suffix": "single house out of a European terraced row, both side walls flat and blank with no windows, roof ends flush with the side walls with no overhang at the sides, nothing sticking out sideways, front facade with windows and door",
   "size_m": [
     10,
@@ -18,5 +18,5 @@
       0.5
     ]
   },
-  "_doc": "Keith 07.12.2026: European towns, houses built wall to wall. Fixed frontage width, 12 m deep; side walls must be flat (check 'terraced')."
+  "_doc": "Keith 07.12.2026: European towns, houses built wall to wall. Fixed frontage width, 12 m deep; side walls must be flat (check 'terraced'). Mediterranean variant with coloured plaster and shutters (inspiration Keith 07.12.2026)."
 }
