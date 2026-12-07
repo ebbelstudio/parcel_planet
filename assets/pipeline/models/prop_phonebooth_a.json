@@ -1,0 +1,18 @@
+{
+  "id": "prop_phonebooth_a",
+  "object": "classic phone booth, tall box with small square window panes on all sides and a slightly domed roof, one solid color, plain without writing",
+  "size_m": [
+    null,
+    2.5,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "firm_colors": {
+    "firm_primary": "coral"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "_doc": "Keith 07.12.2026: phone booths and flowers. Main body is firm_primary so a telecom company can tint it."
+}

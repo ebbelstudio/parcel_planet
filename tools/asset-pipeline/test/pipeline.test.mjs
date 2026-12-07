@@ -140,3 +140,27 @@ test('every nature model names known biomes', () => {
     for (const b of m.biomes) assert.ok(known.has(b), `${id}: unknown biome ${b}`);
   }
 });
+
+test('procedural flowers: palette colours, tintable petal material, deterministic build', async () => {
+  const { buildProcedural } = await import('../src/procedural.mjs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { readFileSync } = await import('node:fs');
+  const palette = Palette.load();
+  const ids = listModelIds().filter((id) => loadModel(id).procedural);
+  assert.ok(ids.length >= 4, 'procedural flower models exist');
+  for (const id of ids) {
+    const g = loadModel(id).procedural;
+    const c = g.container ?? {};
+    for (const col of [g.stem_color, g.center_color, ...g.petal_colors, c.color, c.soil].filter(Boolean))
+      assert.ok(palette.byId.has(col), `${id}: ${col} is not a palette colour`);
+    assert.ok(g.petal_colors.length >= 2, `${id}: petal needs several colours to tint`);
+  }
+  // same template, same seed -> byte-identical model
+  const model = loadModel(ids[0]);
+  const a = join(tmpdir(), 'pp_proc_a.glb'), b = join(tmpdir(), 'pp_proc_b.glb');
+  const tri = await buildProcedural(model, a);
+  await buildProcedural(model, b);
+  assert.ok(readFileSync(a).equals(readFileSync(b)), 'procedural build is deterministic');
+  assert.ok(tri.triangles > 0);
+});

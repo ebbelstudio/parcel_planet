@@ -62,6 +62,14 @@ export function findWheels(components, box) {
 export async function processModel(id, { rotateY: rotateOverride } = {}) {
   const style = loadStyle();
   const model = loadModel(id);
+  // Procedural models (flowers) are built in code, not from a Meshy raw model.
+  if (model.procedural) {
+    const { buildProcedural } = await import('./procedural.mjs');
+    const out = outputPath(model);
+    await buildProcedural(model, out);
+    writeMeta(model, { rotate_y_deg: 0, scale: [1, 1, 1] });
+    return out;
+  }
   const palette = Palette.load();
   const rawPath = join(RAW_DIR, id, 'meshy.glb');
   if (!existsSync(rawPath)) throw new Error(`${id}: no raw model at ${rawPath}`);

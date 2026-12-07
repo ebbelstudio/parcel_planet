@@ -1,0 +1,32 @@
+{
+  "id": "nat_flower_sun_a",
+  "object": "group of sunflowers, built in code",
+  "size_m": [
+    null,
+    null,
+    null
+  ],
+  "target_polycount": 250,
+  "biomes": [
+    "temperate",
+    "arid"
+  ],
+  "procedural": {
+    "shape": "sun",
+    "count": 5,
+    "seed": 3,
+    "height": [
+      0.9,
+      1.3
+    ],
+    "stem_color": "foliage_dark",
+    "center_color": "wood",
+    "petal_colors": [
+      "mustard",
+      "coral",
+      "plaster_peach"
+    ],
+    "spread": 0.4
+  },
+  "_doc": "Keith 07.12.2026: flowers by code in different colours. The game tints material petal with one of petal_colors per instance."
+}

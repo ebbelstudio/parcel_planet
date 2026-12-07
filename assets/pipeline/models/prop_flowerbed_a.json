@@ -1,0 +1,37 @@
+{
+  "id": "prop_flowerbed_a",
+  "object": "raised wooden flower bed with flowers, built in code",
+  "size_m": [
+    2.0,
+    null,
+    1.0
+  ],
+  "target_polycount": 350,
+  "procedural": {
+    "shape": "tulip",
+    "count": 12,
+    "seed": 17,
+    "height": [
+      0.14,
+      0.2
+    ],
+    "stem_color": "foliage_dark",
+    "center_color": "mustard",
+    "petal_colors": [
+      "coral",
+      "mustard",
+      "plaster_peach",
+      "brick",
+      "light"
+    ],
+    "container": {
+      "kind": "bed",
+      "height": 0.4,
+      "wall": 0.08,
+      "color": "wood",
+      "soil": "soil"
+    },
+    "flower_scale": 1.8
+  },
+  "_doc": "Keith 07.12.2026: flowers by code. The Meshy version had shredded flowers; box and flowers are now generated, petal is tinted per instance."
+}
