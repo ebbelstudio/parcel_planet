@@ -319,6 +319,18 @@ fn queries_respect_visibility_and_report_errors() {
         g.query("firm.finances", &json!({"firm": 9})),
         Err(QueryError::NotFound { .. })
     ));
+    // Vehicles and prices are public: a foreign viewer may see them.
+    for q in ["firm.vehicles", "firm.prices"] {
+        assert!(g.query(q, &json!({"firm": 0, "viewer": 1})).is_ok(), "{q}");
+    }
+    // A viewer firm that does not exist is rejected on every query.
+    for q in ["firm.finances", "firm.vehicles", "firm.prices", "world.summary"] {
+        assert_eq!(
+            g.query(q, &json!({"firm": 0, "viewer": 7})),
+            Err(QueryError::NotFound { kind: "firm", id: 7 }),
+            "{q}"
+        );
+    }
     assert!(matches!(
         g.query("nope", &json!({})),
         Err(QueryError::Unknown(_))

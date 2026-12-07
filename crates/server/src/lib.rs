@@ -32,7 +32,10 @@ pub struct SessionConfig {
 impl Default for SessionConfig {
     fn default() -> Self {
         Self {
-            checkpoint_every: 360,
+            // Every 6 game hours. A checksum over the full state costs about
+            // 2.6 ms at 100,000 citizens (docs/berichte/lasttest-100k.md), so
+            // hourly checkpoints made fast-forward 6x slower than the simulation.
+            checkpoint_every: 2160,
             invariants_every: 0,
         }
     }

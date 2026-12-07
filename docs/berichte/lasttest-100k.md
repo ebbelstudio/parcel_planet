@@ -9,23 +9,23 @@
 
 | Messgröße | Wert |
 | --- | --- |
-| Content laden und prüfen | 3.7 ms |
-| Welt erzeugen | 8.9 ms |
+| Content laden und prüfen | 1.3 ms |
+| Welt erzeugen | 5.2 ms |
 | Tickdauer Mittel | 0.001 ms |
 | Tickdauer p50 / p99 | 0.000 / 0.016 ms |
-| Tickdauer max | 0.721 ms (Tag 3, 00:00) |
+| Tickdauer max | 0.769 ms (Tag 2, 00:00) |
 | Budget je Tick bei schnellstem Tempo (36 Ticks/s) | 27.8 ms |
 | Anteil p99 am Budget | 0.06 % |
-| Ticks pro Sekunde (reine Simulation) | 834665 |
+| Ticks pro Sekunde (reine Simulation) | 918538 |
 | Einwohner-Ereignisse gesamt | 1009022 (3.4 je Einwohner und Tag) |
-| Einwohner-Ereignisse pro Sekunde | 32492105 |
+| Einwohner-Ereignisse pro Sekunde | 35757147 |
 | Speicher Simulation (Schätzung) | 7.6 MB (79 Byte je Einwohner) |
-| Prozess-Speicher vor / nach Welt / Spitze | 1.5 / 7.7 / 10.9 MB |
-| Prüfsumme über Gesamtzustand | 2.82 ms (7c4b57fe99fcba28) |
-| Spielstand speichern / laden | 2.54 / 2.99 ms, 1.9 MB |
-| Selbstprüfungen | 0.51 ms, 0 Verstöße |
+| Prozess-Speicher vor / nach Welt / Spitze | 1.4 / 7.7 / 10.9 MB |
+| Prüfsumme über Gesamtzustand (Mittel aus 20) | 2.90 ms (7c4b57fe99fcba28) |
+| Spielstand speichern / laden | 2.56 / 3.29 ms, 1.9 MB |
+| Selbstprüfungen | 0.52 ms, 0 Verstöße |
 | Geladener Stand gleich Original | ja |
-| Nach weiterem Tag gleich (geladen vs. original) | ja (28 ms für 2 Spiele) |
+| Nach weiterem Tag gleich (geladen vs. original) | ja (29 ms für 2 Spiele) |
 
 ## Einordnung (07.12.2026, MacBook mit Apple Silicon, Release-Build)
 
@@ -38,8 +38,13 @@
 - **Spitzen** entstehen dort, wo viele Einwohner im selben Tick handeln: am Tagesbeginn (Tagesplanung der
   Einwohner ohne Termin) und zum Arbeitsbeginn. Bei Bedarf lässt sich die Tagesplanung über die erste
   Stunde verteilen.
-- **Prüfsumme über den Gesamtzustand** kostet bei 100.000 Einwohnern rund 3 bis 4 ms. Die Sitzung legt sie
-  deshalb nicht jeden Tick an, sondern alle 360 Ticks (eine Spielstunde, Entwicklermodus alle 60 Ticks).
+- **Prüfsumme über den Gesamtzustand** kostet bei 100.000 Einwohnern rund 2,6 ms (Mittel aus 20 Läufen).
+  Fast alles davon ist das Kodieren der Einwohner-Spalten mit postcard (2,2 ms), das Hashen selbst nur
+  0,06 ms. Ein Versuch, die Bytes ohne Zwischenpuffer in den Hasher zu streamen, war mit 4,4 ms langsamer
+  und wurde verworfen. Die Sitzung legt deshalb alle 2160 Ticks (6 Spielstunden) eine Prüfsumme an, im
+  Entwicklermodus alle 60 Ticks. Stündlich (vorher) kostete das im Schnelldurchlauf rund 62 ms je Spieltag
+  bei 10 ms reiner Simulation; jetzt rund 10 ms. Nächster Hebel, falls nötig: die Einwohner-Spalten mit
+  fester Breite direkt hashen statt über postcard.
 - **Ereignisse:** 3,4 Einwohner-Ereignisse je Einwohner und Tag (Arbeitsweg hin und zurück, Einkauf,
   Tagesplanung).
 

@@ -101,9 +101,15 @@ fn main() {
     peak_rss = peak_rss.max(rss_bytes());
     let handled = game.handled_citizen_events() - handled_before;
 
-    let t = Instant::now();
+    // Session checkpoints hash the full state regularly, so take the mean of
+    // several runs instead of a single noisy one.
+    const CHECKSUM_RUNS: u32 = 20;
     let checksum = game.checksum();
-    let checksum_time = t.elapsed();
+    let t = Instant::now();
+    for _ in 0..CHECKSUM_RUNS {
+        std::hint::black_box(game.checksum());
+    }
+    let checksum_time = t.elapsed() / CHECKSUM_RUNS;
 
     let t = Instant::now();
     let save = game.save();
@@ -239,7 +245,7 @@ fn main() {
     );
     let _ = writeln!(
         r,
-        "| Prüfsumme über Gesamtzustand | {:.2} ms ({checksum:016x}) |",
+        "| Prüfsumme über Gesamtzustand (Mittel aus {CHECKSUM_RUNS}) | {:.2} ms ({checksum:016x}) |",
         ms(checksum_time)
     );
     let _ = writeln!(

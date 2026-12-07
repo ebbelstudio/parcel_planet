@@ -34,6 +34,9 @@ Reine Darstellungsaktionen ändern keinen Spielzustand und laufen deshalb nicht 
 - Zustand wird über benannte Abfragen gelesen: `query.firm.finances`, `query.parcel.get`, `query.city.overview`, `query.household.orders`, `query.bottlenecks`.
 - Abfragen liefern Sichten mit fester Struktur als JSON, nicht die internen Daten.
 - Sichtbarkeit: Eine Firma bekommt nur, was sie sehen darf. Dieselbe Regel nutzt später das Netzwerk.
+  Stand 07.12.2026: Finanzen sind privat (fremder `viewer` wird mit E-QUERY-0003 abgelehnt). Fahrzeuge und
+  Preise sind öffentlich, weil jede Firma sie in der Welt sieht (Transporter auf der Straße, Preisaushang).
+  Ein `viewer`, den es nicht gibt, wird bei jeder Abfrage abgelehnt (Test: `queries_respect_visibility_and_report_errors`).
 
 ## Replays und Speicherstände
 

@@ -28,25 +28,11 @@ fn arg_u64(args: &Value, name: &str) -> Result<u64, QueryError> {
         })
 }
 
-fn viewer(args: &Value) -> Result<Option<FirmId>, QueryError> {
-    match args.get("viewer") {
-        None | Some(Value::Null) => Ok(None),
-        Some(v) => {
-            v.as_u64()
-                .map(|v| Some(FirmId(v as u32)))
-                .ok_or_else(|| QueryError::InvalidArgument {
-                    name: "viewer".into(),
-                    message: "expected a firm id".into(),
-                })
-        }
-    }
-}
-
 impl Game {
     /// Run a named query (`firm.finances` or `query.firm.finances`).
     pub fn query(&self, name: &str, args: &Value) -> Result<Value, QueryError> {
         let name = name.strip_prefix("query.").unwrap_or(name);
-        let viewer = viewer(args)?;
+        let viewer = self.viewer(args)?;
         match name {
             "world.summary" => Ok(self.q_world_summary()),
             "firm.finances" => {
@@ -101,8 +87,28 @@ impl Game {
     }
 
     fn firm_arg(&self, args: &Value) -> Result<FirmId, QueryError> {
-        let id = arg_u64(args, "firm")?;
-        if id as usize >= self.state.firms.len() {
+        self.existing_firm(arg_u64(args, "firm")?)
+    }
+
+    /// Optional `viewer`: the firm asking. Visibility rule: finances are
+    /// private to their firm; vehicles and prices are public because every
+    /// firm can see them in the world (vans on the road, price boards).
+    /// A viewer that does not exist is rejected, never treated as "nobody".
+    fn viewer(&self, args: &Value) -> Result<Option<FirmId>, QueryError> {
+        match args.get("viewer") {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => {
+                let id = v.as_u64().ok_or_else(|| QueryError::InvalidArgument {
+                    name: "viewer".into(),
+                    message: "expected a firm id".into(),
+                })?;
+                self.existing_firm(id).map(Some)
+            }
+        }
+    }
+
+    fn existing_firm(&self, id: u64) -> Result<FirmId, QueryError> {
+        if id >= self.state.firms.len() as u64 {
             return Err(QueryError::NotFound { kind: "firm", id });
         }
         Ok(FirmId(id as u32))
