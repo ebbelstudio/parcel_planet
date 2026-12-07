@@ -38,6 +38,10 @@ pub struct WorldStyle {
     pub water_flow_m_per_s: f32,
     pub road_class: String,
     pub road_lift_m: f32,
+    /// Curb radius at street corners, metres.
+    pub curb_radius_m: f32,
+    /// Centre-line radius that rounds a sharp bend between two street pieces.
+    pub bend_radius_m: f32,
     pub car_colors: Vec<String>,
     pub bus_color: String,
     pub start_hour: u64,
@@ -46,6 +50,54 @@ pub struct WorldStyle {
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
     pub minimap: MinimapStyle,
+    pub daylight: DaylightStyle,
+    pub furniture: FurnitureStyle,
+}
+
+/// Street furniture (`world::furniture`): distances in metres.
+#[derive(Clone, Debug, Deserialize)]
+pub struct FurnitureStyle {
+    pub spacing_m: f32,
+    /// Share of the places that get a piece.
+    pub fill_percent: u8,
+    /// Pieces by weight: a model id, `bike_rack` or `ad_column`.
+    pub pieces: Vec<(String, u32)>,
+    /// From the carriageway edge to the middle of a piece.
+    pub curb_clear_m: f32,
+    pub min_sidewalk_m: f32,
+    pub lamp_clear_m: f32,
+    pub end_clear_m: f32,
+    pub billboard_spacing_m: f32,
+    pub billboard_sidewalk_m: f32,
+    pub billboard_back_m: f32,
+    pub billboard_clear_m: f32,
+}
+
+/// Day and night (`world::daylight`): hours of the game clock, angles in
+/// degrees, light in lux, colours as palette ids.
+#[derive(Clone, Debug, Deserialize)]
+pub struct DaylightStyle {
+    pub sunrise_hour: f32,
+    pub sunset_hour: f32,
+    pub max_elevation_deg: f32,
+    /// Lowest sun drawn by day, so that shadows stay readable.
+    pub min_elevation_deg: f32,
+    pub noon_azimuth_deg: f32,
+    /// Dusk runs from this elevation above to as far below the horizon.
+    pub twilight_deg: f32,
+    pub moon_elevation_deg: f32,
+    pub moon_illuminance: f32,
+    pub moon_color: String,
+    pub night_ambient_brightness: f32,
+    pub night_sky_color: String,
+    pub night_clear_color: String,
+    pub night_fog_color: String,
+    pub lamp_color: String,
+    /// Emissive strength of the lamp heads at night.
+    pub lamp_glow: f32,
+    pub pool_radius_m: f32,
+    /// Share of the lamp colour the pool of light adds at its centre.
+    pub pool_strength: f32,
 }
 
 /// Minimap with the planet globe (`world::minimap`). Distances in globe
@@ -193,6 +245,12 @@ pub struct PlotStyle {
     pub cars: Vec<String>,
     /// Chance per bay or driveway that a car stands there, per mille.
     pub car_permille: u32,
+    /// Models that furnish green yards; `front_prop` (an index) goes into
+    /// deep front gardens.
+    pub garden_props: Vec<String>,
+    pub garden_props_max: usize,
+    pub garden_prop_margin_m: f32,
+    pub front_prop: usize,
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,
     pub market_inset_m: f32,
@@ -294,7 +352,22 @@ mod tests {
             &style.sea.storm_color,
             &style.sea.horizon_color,
             &style.sea.scatter_color,
+            &style.daylight.moon_color,
+            &style.daylight.night_sky_color,
+            &style.daylight.night_clear_color,
+            &style.daylight.night_fog_color,
+            &style.daylight.lamp_color,
         ];
+        // every furniture and garden model exists
+        let exists = |id: &str| {
+            ["prop", "nat"].iter().any(|dir| {
+                root.join("assets/models").join(dir).read_dir().unwrap().any(|f| f.unwrap().file_name().to_string_lossy().starts_with(&format!("{id}_v")))
+            })
+        };
+        for id in style.furniture.pieces.iter().map(|p| &p.0).chain(&style.plots.garden_props) {
+            assert!(id == "bike_rack" || id == "ad_column" || exists(id), "{id}");
+        }
+        assert!(style.plots.front_prop < style.plots.garden_props.len());
         used.extend(style.car_colors.iter());
         used.extend(style.plots.end_wall_colors.iter());
         let m = &style.minimap;

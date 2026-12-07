@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 6;
+pub const SAVE_FORMAT_VERSION: u16 = 7;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -96,6 +96,8 @@ pub struct State {
     pub content_checksum: u64,
     /// Fingerprint of the planet the seed gave when the game began.
     pub planet_checksum: u64,
+    /// Attempt of the world generator that gave this planet.
+    pub planet_attempt: u32,
     pub settings: GameSettings,
     pub world_wealth: u32,
     pub tick: Tick,
@@ -237,6 +239,7 @@ impl Game {
         let mut state = State {
             content_checksum,
             planet_checksum: land.world.checksum(),
+            planet_attempt: land.world.attempt,
             settings: settings.clone(),
             world_wealth: setup.world_wealth,
             tick: Tick::ZERO,
@@ -372,6 +375,7 @@ impl Game {
             &setup.worldgen,
             &setup.planet,
             save.state.cities.len() as u16,
+            Some(save.state.planet_attempt),
         )?);
         let found = land.world.checksum();
         if save.state.planet_checksum != found {

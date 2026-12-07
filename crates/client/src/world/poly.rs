@@ -156,6 +156,88 @@ pub fn outside_rect(a: [f32; 2], b: [f32; 2], min: [f32; 2], max: [f32; 2]) -> V
     out
 }
 
+fn dist(a: [f32; 2], b: [f32; 2]) -> f32 {
+    (b[0] - a[0]).hypot(b[1] - a[1])
+}
+
+/// Length of a polyline.
+pub fn length(pts: &[[f32; 2]]) -> f32 {
+    pts.windows(2).map(|w| dist(w[0], w[1])).sum()
+}
+
+/// The polyline without its first `from_start` and last `from_end` metres
+/// (arc length). Empty when nothing is left.
+pub fn cut(pts: &[[f32; 2]], from_start: f32, from_end: f32) -> Vec<[f32; 2]> {
+    let total = length(pts);
+    let (a, b) = (from_start.max(0.0), total - from_end.max(0.0));
+    if b - a < 1e-4 {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut d = 0.0;
+    for w in pts.windows(2) {
+        let l = dist(w[0], w[1]);
+        let at = |x: f32| {
+            let t = if l > 1e-9 { ((x - d) / l).clamp(0.0, 1.0) } else { 0.0 };
+            [w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]
+        };
+        if d + l > a && d < b {
+            if out.is_empty() {
+                out.push(at(a));
+            }
+            if d + l < b {
+                out.push(w[1]);
+            } else {
+                out.push(at(b));
+            }
+        }
+        d += l;
+    }
+    out
+}
+
+/// The polyline with every corner that turns more than `min_deg` rounded by
+/// an arc of `radius` (smaller where the neighbouring pieces are short),
+/// sampled at most `step_deg` apart.
+pub fn fillet(pts: &[[f32; 2]], radius: f32, min_deg: f32, step_deg: f32) -> Vec<[f32; 2]> {
+    let n = pts.len();
+    if n < 3 {
+        return pts.to_vec();
+    }
+    let unit = |a: [f32; 2], b: [f32; 2]| {
+        let l = dist(a, b).max(1e-9);
+        [(b[0] - a[0]) / l, (b[1] - a[1]) / l]
+    };
+    let mut out = vec![pts[0]];
+    for i in 1..n - 1 {
+        let (p, a, b) = (pts[i - 1], pts[i], pts[i + 1]);
+        let (la, lb) = (dist(p, a), dist(a, b));
+        let (din, dout) = (unit(p, a), unit(a, b));
+        let turn = (din[0] * dout[1] - din[1] * dout[0]).atan2(din[0] * dout[0] + din[1] * dout[1]);
+        if turn.abs() < min_deg.to_radians() || la < 1e-3 || lb < 1e-3 {
+            out.push(a);
+            continue;
+        }
+        let tan = (turn.abs() / 2.0).tan();
+        // a corner may use half of a shared piece, nearly all of an end piece
+        let room = |l: f32, end: bool| if end { l * 0.9 } else { l * 0.5 };
+        let t = (radius * tan).min(room(la, i == 1)).min(room(lb, i == n - 2));
+        let r = t / tan;
+        let start = [a[0] - din[0] * t, a[1] - din[1] * t];
+        let s = turn.signum();
+        let centre = [start[0] - din[1] * r * s, start[1] + din[0] * r * s];
+        let v = [start[0] - centre[0], start[1] - centre[1]];
+        let steps = (turn.abs() / step_deg.to_radians()).ceil().max(1.0) as usize;
+        for k in 0..=steps {
+            let phi = turn * k as f32 / steps as f32;
+            let (sn, cs) = phi.sin_cos();
+            out.push([centre[0] + v[0] * cs - v[1] * sn, centre[1] + v[0] * sn + v[1] * cs]);
+        }
+    }
+    out.push(pts[n - 1]);
+    out
+}
+
 /// Flat polygon at height `y`, facing up.
 pub fn fill(m: &mut procgen::Mesh, pts: &[[f32; 2]], y: f32, color: u8) {
     for [a, b, c] in triangulate(pts) {
@@ -191,6 +273,32 @@ mod tests {
             assert!(i.iter().all(|p| (p[0] - 2.0).abs() < 1e-4 || (p[0] - 8.0).abs() < 1e-4));
             assert!((area2(&i).abs() - 72.0).abs() < 1e-3);
         }
+    }
+
+    #[test]
+    fn fillets_keep_the_ends_and_round_sharp_corners() {
+        let l = [[0.0, 0.0], [20.0, 0.0], [20.0, 20.0]];
+        let f = fillet(&l, 5.0, 10.0, 6.0);
+        assert_eq!((f[0], *f.last().unwrap()), (l[0], l[2]));
+        // the arc starts 5 m before the corner and ends 5 m after it
+        assert!(f.contains(&[15.0, 0.0]));
+        assert!(f.iter().any(|p| (p[0] - 20.0).abs() < 1e-3 && (p[1] - 5.0).abs() < 1e-3));
+        // every point of the arc lies 5 m from its centre (15, 5)
+        let arc: Vec<_> = f[1..f.len() - 1].to_vec();
+        assert!(arc.len() >= 16 && arc.iter().all(|p| ((p[0] - 15.0).hypot(p[1] - 5.0) - 5.0).abs() < 1e-3));
+        // the turn is spread over steps of at most 6 degrees
+        assert!(arc.windows(2).all(|w| dist(w[0], w[1]) < 5.0 * 6.1f32.to_radians()));
+        // gentle corners stay as they are
+        assert_eq!(fillet(&[[0.0, 0.0], [10.0, 0.0], [20.0, 0.5]], 5.0, 10.0, 6.0).len(), 3);
+    }
+
+    #[test]
+    fn cuts_follow_the_arc_length() {
+        let l = [[0.0, 0.0], [2.0, 0.0], [2.0, 2.0], [2.0, 10.0]];
+        assert!((length(&l) - 12.0).abs() < 1e-5);
+        let c = cut(&l, 3.0, 1.0);
+        assert_eq!(c, vec![[2.0, 1.0], [2.0, 2.0], [2.0, 9.0]]);
+        assert!(cut(&l, 7.0, 6.0).is_empty());
     }
 
     #[test]

@@ -246,6 +246,8 @@ pub fn end_wall(kit: &Kit, wall: EndWall) -> procgen::Mesh {
 pub struct YardParts {
     pub mesh: procgen::Mesh,
     pub cars: Vec<([f32; 2], f32)>,
+    /// Garden props: index into `garden_props`, place and turn in the plot frame.
+    pub props: Vec<(usize, [f32; 2], f32)>,
 }
 
 /// The yard of a plot in the plot frame, from the outline and the house:
@@ -273,6 +275,7 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
             if plot.yard == Yard::Garage {
                 garage(kit, plot, style, (h0, h1), &mut out, &mut rng);
             }
+            garden_props(plot, style, (h0, h1), &mut out, &mut rng);
         }
         Yard::Parking => {
             let y = kit.num("road.surface_height");
@@ -317,6 +320,39 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
         }
     }
     out
+}
+
+/// Furniture of a green yard so that no lawn stays empty: behind the house
+/// up to `garden_props_max` pieces (seating, a flower bed, a shed, ...), in
+/// a deep front garden a bed or a bush beside the path.
+fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out: &mut YardParts, rng: &mut SmallRng) {
+    let n = style.garden_props.len();
+    if n == 0 {
+        return;
+    }
+    let (h0, h1) = house;
+    let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
+    let back = h0[1] + hd;
+    let m = style.garden_prop_margin_m;
+    if back >= 2.0 * m + 1.0 && hw > m {
+        let count = 1 + rng.permille() as usize % style.garden_props_max.max(1);
+        for k in 0..count {
+            // spread across the width, at a random depth behind the house
+            let slot = (k as f32 + 0.5) / count as f32;
+            let x = -hw + m + (2.0 * (hw - m)) * slot;
+            let z = -hd + m + (back - 2.0 * m) * (rng.permille() as f32 / 1000.0);
+            let turn = std::f32::consts::FRAC_PI_2 * (rng.permille() % 4) as f32;
+            out.props.push((rng.permille() as usize % n, [x, z], turn));
+        }
+    }
+    let front = hd - h1[1];
+    if front >= 2.0 * m + 1.0 {
+        let door = (h0[0] + h1[0]) / 2.0;
+        let x = if rng.permille().is_multiple_of(2) { door + 1.6 } else { door - 1.6 };
+        if x.abs() < hw - m {
+            out.props.push((style.front_prop % n, [x, h1[1] + front / 2.0], 0.0));
+        }
+    }
 }
 
 /// Garage beside the house where the plot leaves room (driveway to the
