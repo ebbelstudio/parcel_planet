@@ -20,6 +20,8 @@
             (Rock, [Scatter(model: "nat_rock_a", per_hectare: 20), Scatter(model: "nat_rock_b", per_hectare: 10), Scatter(model: "nat_rock_c", per_hectare: 3), Scatter(model: "nat_rock_moss_a", per_hectare: 5), Scatter(model: "nat_stones_a", per_hectare: 20)]),
         ],
         resources: ["wood", "grain", "milk", "clay"],
+        wind_bft: (1, 5),
+        rain_permille: 300,
     ),
     // Nördlich: Nadelwald, felsige Hügel, kühle Flüsse.
     Biome(
@@ -40,6 +42,8 @@
             (Snow, [Scatter(model: "nat_tree_i", per_hectare: 15), Scatter(model: "nat_rock_snow_a", per_hectare: 8)]),
         ],
         resources: ["wood", "ore", "stone"],
+        wind_bft: (2, 6),
+        rain_permille: 350,
     ),
     // Trocken: Sand und Erde, wenig Flüsse, kaum Bäume.
     Biome(
@@ -58,6 +62,8 @@
             (Rock, [Scatter(model: "nat_rock_red_a", per_hectare: 4), Scatter(model: "nat_rock_b", per_hectare: 8), Scatter(model: "nat_stones_a", per_hectare: 20)]),
         ],
         resources: ["oil", "sand", "ore"],
+        wind_bft: (1, 5),
+        rain_permille: 40,
     ),
     // Tropisch: dichte Vegetation, breite Flüsse.
     Biome(
@@ -77,6 +83,8 @@
             (Rock, [Scatter(model: "nat_rock_moss_a", per_hectare: 10), Scatter(model: "nat_rock_b", per_hectare: 8), Scatter(model: "nat_fern_a", per_hectare: 15)]),
         ],
         resources: ["fruit", "wood", "oil"],
+        wind_bft: (1, 4),
+        rain_permille: 450,
     ),
     // Gebirge: hohe Berge, Fels und Schnee, Almwiesen.
     Biome(
@@ -97,5 +105,7 @@
             (Snow, [Scatter(model: "nat_rock_snow_a", per_hectare: 10), Scatter(model: "nat_tree_i", per_hectare: 5)]),
         ],
         resources: ["stone", "ore", "milk"],
+        wind_bft: (2, 7),
+        rain_permille: 300,
     ),
 ]

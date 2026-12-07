@@ -106,6 +106,20 @@ impl Game {
                         .collect::<Vec<_>>()
                 }))
             }
+            "weather.at" => {
+                let (face, x, y) = self.point_args(args)?;
+                Ok(json!(self.terrain().weather_at(
+                    face,
+                    x,
+                    y,
+                    self.game_second()
+                )))
+            }
+            "weather.storms" => {
+                let (face, _, _) =
+                    self.point_args(&json!({"face": args.get("face"), "x": 0, "y": 0}))?;
+                Ok(json!({ "storms": self.terrain().storms_at(face, self.game_second()) }))
+            }
             "city.overview" => self.q_city_overview(arg_u64(args, "city")?),
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
             "money.supply" => Ok(self.q_money_supply()),

@@ -31,6 +31,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
 - **Heimatgebiet:** Jeder Spieler startet in einer eigenen Stadt, in der die Einwohner ihm gegenüber eine Start-Markentreue haben.
 - **Zeit:** Ein Spieltag dauert rund 12 Minuten bei Normaltempo. Ein Simulationstick entspricht 10 Sekunden Spielzeit, also 8.640 Ticks pro Spieltag; die drei Tempi laufen mit 12, 24 und 36 Ticks pro Sekunde (Wert in balance/time.ron). Es gibt drei Geschwindigkeiten, Tag und Nacht, Wochentage und Saisonspitzen wie Weihnachten.
 - **Ereignisse:** Wetter beeinflusst Verkehr, See- und Luftfracht. Streiks entstehen aus schlechten Arbeitsbedingungen und nie zufällig.
+- **Wetter (07.12.2026):** Das Wetter gehört zur Simulation, weil es Spielwirkung hat. Es wird wie das Gelände aus Startwert, Ort und Spielzeit berechnet und nicht gespeichert: Wind in Beaufort (0 bis 12), Windrichtung in Grad und Niederschlag in vier Stufen (trocken, leicht, mäßig, stark), je Wetterregion von 20 km und mit stündlichem Wechsel, fließend dazwischen. Das Biom legt den üblichen Windbereich und die Regenneigung fest. Dazu ziehen Sturmzellen als Kreise geradlinig über die Würfelseiten (zwei je Seite und Tag, 3 bis 9 km Radius, 20 bis 60 km/h, 6 bis 18 Stunden); im Zentrum herrscht Windstärke 10, zum Rand drei Stufen weniger, und es regnet stark. Ändert sich das Wetter in der Hauptstadt eines Staates spürbar (Windstärke, Niederschlag oder Windrichtung um eine von acht Himmelsrichtungen), meldet die Simulation das. Alle Werte stehen in content/worldgen und content/biomes. Die Wirkung auf Verkehr, Schiffe und Flugzeuge folgt mit diesen Systemen.
 
 ## Wirtschaftssimulation
 
@@ -196,6 +197,14 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 - **Bahnpost:** In Sortierwaggons sortiert Personal die Post während der Fahrt vor. Die Sendungen kommen nach Zustellbezirken geordnet an und sparen Zeit im Sortierzentrum am Ziel.
 - Am Bahnhof braucht der Spieler eine Ladezone oder ein Sortierzentrum mit Gleisanschluss.
 - Eigene Strecken und Bahnhöfe sind möglich, aber wie Häfen und Flughäfen extrem teuer.
+
+### Frachtterminals (Keith, 07.12.2026)
+
+- In öffentlichen Häfen, Flughäfen und Bahnhöfen kann der Spieler ein Frachtterminal kaufen. Dort werden ausschließlich seine eigenen Sendungen umgeschlagen.
+- Jedes Terminal hat eine feste Zahl von Plätzen. Der Spieler besetzt sie mit Ausrüstung wie Ladekränen, Ladeflächen oder Förderbändern; die Ausrüstung bestimmt den Durchsatz des Terminals.
+- Ohne eigenes Terminal läuft der Umschlag über die öffentliche Abfertigung der Anlage. Sie wird mit allen anderen Firmen geteilt, ist langsamer und hat Wartezeiten, wenn viele Firmen gleichzeitig umschlagen.
+- Wer einen eigenen Hafen, Flughafen oder Bahnhof baut, braucht dort kein gekauftes Terminal: Die ganze Anlage gehört ihm, mit eigenen Plätzen für Ausrüstung.
+- Datenmodell (vorgesehen, gebaut mit dem Fernverkehr): Verkehrsanlage (Art: Hafen, Flughafen, Bahnhof; Besitz: öffentlich oder Firma) mit öffentlicher Abfertigung und Terminal-Stellplätzen; Terminal (Firma, Anlage, Plätze); Platz (Ausrüstungstyp aus `content/`, Durchsatz je Stunde). Kauf und Ausrüstung laufen über Kommandos.
 
 ## Unternehmen
 

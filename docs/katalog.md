@@ -74,6 +74,19 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 }
 ```
 
+### `weather.changed`
+
+```json
+{
+  "weather.changed": {
+    "country": 0,
+    "wind_bft": 4,
+    "wind_dir_deg": 270,
+    "precipitation": 1
+  }
+}
+```
+
 ### `firm.founded`
 
 ```json
@@ -239,6 +252,22 @@ Rivers as point lines with width, optionally of one city.
 
 ```json
 {"city": 0}
+```
+
+### `query.weather.at`
+
+Weather now at a point: wind force in Beaufort, direction the wind comes from in degrees, precipitation 0 to 3.
+
+```json
+{"face": 0, "x": 120, "y": -40}
+```
+
+### `query.weather.storms`
+
+Storm cells now active on a cube face: centre in metres, radius, heading and speed.
+
+```json
+{"face": 0}
 ```
 
 ### `query.city.overview`

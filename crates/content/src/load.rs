@@ -809,6 +809,17 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
         if b.rivers_per_city.0 > b.rivers_per_city.1 {
             ctx.entry_error("biome", id, "rivers_per_city", "minimum is above maximum");
         }
+        if b.wind_bft.0 > b.wind_bft.1 || b.wind_bft.1 > 12 {
+            ctx.entry_error(
+                "biome",
+                id,
+                "wind_bft",
+                "Beaufort range must rise and stay within 0 to 12",
+            );
+        }
+        if b.rain_permille > 1000 {
+            ctx.entry_error("biome", id, "rain_permille", "is at most 1000");
+        }
         if b.resources.is_empty() {
             ctx.entry_error("biome", id, "resources", "needs at least one resource");
         }
@@ -895,6 +906,20 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 id,
                 "terrain",
                 "cell sizes and river widths must be greater than 0, minimum width not above maximum",
+            );
+        }
+        let wt = &w.weather;
+        let ranges = [wt.storm_radius_m, wt.storm_speed_kmh, wt.storm_hours];
+        if wt.region_cell_m == 0
+            || wt.change_minutes == 0
+            || wt.storm_bft > 12
+            || ranges.iter().any(|r| r.0 == 0 || r.0 > r.1)
+        {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "weather",
+                "sizes and ranges must be greater than 0 and rising, storm_bft at most 12",
             );
         }
         if t.river_turn_permille > 1000 {
