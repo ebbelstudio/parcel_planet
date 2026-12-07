@@ -59,6 +59,37 @@ fn mb(b: u64) -> f64 {
     b as f64 / (1024.0 * 1024.0)
 }
 
+/// Seeds for the planet timing: 1 is the default of the load test, 19 and 23
+/// needed the most attempts among the seeds 1 to 30 (2026-12-07).
+const PLANET_SEEDS: [u64; 4] = [1, 7, 19, 23];
+
+/// Time to find the planet of a seed and to rebuild it as a save game does.
+fn planet_rows(content: &ContentSet) -> String {
+    let wg = &content.worldgen["default"].planets["standard"];
+    let params = sim::land::planet_params(wg);
+    let mut out = String::from(
+        "\n| Startwert | Versuch | Planet suchen (neues Spiel) | Planet bauen (Laden) |\n| --- | --- | --- | --- |\n",
+    );
+    for seed in PLANET_SEEDS {
+        let t = Instant::now();
+        let world = planet::generate(seed, &params, wg.attempts);
+        let search = t.elapsed();
+        let attempt = world.attempt;
+        drop(world);
+        let t = Instant::now();
+        let again = planet::generate::attempt_world(seed, attempt, &params);
+        let rebuild = t.elapsed();
+        let _ = writeln!(
+            out,
+            "| {seed} | {} | {:.0} ms | {:.0} ms |",
+            again.attempt + 1,
+            ms(search),
+            ms(rebuild)
+        );
+    }
+    out
+}
+
 fn main() {
     let args = parse_args();
     let rss_start = rss_bytes();
@@ -272,6 +303,7 @@ fn main() {
         if continue_ok { "ja" } else { "NEIN" },
         ms(continue_time)
     );
+    r += &planet_rows(&content);
     for v in &violations {
         let _ = writeln!(r, "\nVerstoß {}: {}", v.code, v.message);
     }

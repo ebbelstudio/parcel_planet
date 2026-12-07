@@ -466,6 +466,7 @@ pub fn generate(
         &setup.worldgen,
         &setup.planet,
         cities,
+        None,
     )?);
     let planet = &land.world;
 
