@@ -44,6 +44,16 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
     - Innenstadtblöcke sind 70 bis 100 m lang, damit lange Häuserzeilen entstehen.
   - Die Stadt wächst in Ringen von 100 m von innen nach außen. Gebaut sind die Hauptstraßen und alles bis zum äußersten bewohnten Ring, der Rest ist geplant und kommt mit dem Wachstum.
   - Alle Werte stehen in content/worldgen. Die Abfragen heißen `city.streets` und `city.plots`.
+- **Stadtgenerierung, Zielkonzept (07.12.2026, Konzept, Freigabe durch Keith offen):** Ausführlich mit Pseudocode, Quellen und offenen Fragen in `docs/konzepte/stadtgenerierung.md` (Quelle: https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9). Bis zur Freigabe gilt der Stand unter „Stadtbild“ weiter. Vorgesehen ist:
+  - Der Block ist die Grundeinheit. Erst entsteht ein Netz, das brauchbare Blöcke ergibt, dann umschließen Häuserzeilen jeden Block lückenlos. Parzellen werden nicht mehr einzeln an Straßen gestempelt.
+  - Hauptstraßen entstehen als billigste Wege über das Gelände zu den Ortseingängen (Steigung, Kurven, Brücken als Kosten). Nebenstraßen folgen einem Richtungsfeld aus Hauptstraße, Ufer, Höhenlinien, Platz und Ring. Straßen bestehen aus Geraden und Bögen mit Mindestradien.
+  - Stadttypen sind Größenklasse (Dorf, Kleinstadt, Stadt) plus Lagemerkmale (Hafen, Hang, Fluss), keine getrennten Generatoren.
+  - Zonen ergeben sich aus dem Lagewert (Weg zum Markt, Hauptstraßen und Ufer zählen kürzer) statt aus Kreisringen: Kern mit Reihen- und Eckhäusern, Rand mit Zeilen und kleinen Gärten, Vorstadt mit freistehenden Häusern und Garten.
+  - Markt, Plätzchen, Parks und Sonderbauten sind eigene Blöcke mit eigenem Umriss, keine Kreise.
+  - Wachstum läuft je Parzelle und Straße über Zustände (geplant, Baustelle, gebaut, Verfall) in der Reihenfolge des Wachstumsrangs. Ist der Plan zu 85 % bebaut, kommt ein Erweiterungsring dazu.
+  - Geplante, noch unbebaute Blöcke erscheinen als Felder mit Feldwegen und bilden so den Übergang ins Umland.
+  - Fassadenfamilien Klinker, Putz und Mediterran werden je Klimazone und Viertel gewählt. Dafür bekommen die Modelle ein Feld `facade` in den Metadaten.
+  - Der Stadtplan wird mit Generatorversion im Spielstand gespeichert und nicht bei jedem Laden neu berechnet. Ganzzahlen und fester Zufall wie bisher.
 - **Stadtbild, Recherche und Vorbilder (07.12.2026):**
   - Straßenwachstum mit lokalen Regeln (Kreuzung teilen, an nahe Knoten anschließen, Einmündung): Parish und Müller, „Procedural Modeling of Cities“, SIGGRAPH 2001.
   - Straßen mit Kostenfunktion aus Steigung und Kurven: Galin u. a., „Authoring Hierarchical Road Networks“, 2011. Straßen als Felder von Hauptrichtungen: Chen u. a., „Interactive Procedural Street Modeling“, 2008.
