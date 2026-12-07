@@ -32,6 +32,10 @@ pub struct ContentSet {
     pub buildings: BTreeMap<BuildingTypeId, Building>,
     pub worldgen: BTreeMap<String, WorldGen>,
     pub setups: BTreeMap<SetupId, Setup>,
+    pub grounds: BTreeMap<Ground, GroundType>,
+    pub biomes: BTreeMap<BiomeId, Biome>,
+    pub resources: BTreeMap<ResourceId, Resource>,
+    pub industries: BTreeMap<IndustryId, Industry>,
     pub balance: Balance,
 }
 
@@ -78,6 +82,10 @@ impl ContentSet {
         keys.extend(self.vehicles.values().map(|v| v.name_key.clone()));
         keys.extend(self.buildings.values().map(|b| b.name_key.clone()));
         keys.extend(self.setups.values().map(|s| s.name_key.clone()));
+        keys.extend(self.grounds.values().map(|g| g.name_key.clone()));
+        keys.extend(self.biomes.values().map(|b| b.name_key.clone()));
+        keys.extend(self.resources.values().map(|r| r.name_key.clone()));
+        keys.extend(self.industries.values().map(|i| i.name_key.clone()));
         keys
     }
 

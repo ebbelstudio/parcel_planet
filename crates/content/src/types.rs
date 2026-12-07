@@ -212,6 +212,144 @@ pub struct WorldGen {
     pub shops: Vec<(BuildingTypeId, u32)>,
     /// One shop per this many citizens.
     pub citizens_per_shop: u32,
+    /// Cities are grouped into countries of about this many cities.
+    pub cities_per_country: u16,
+    /// Biomes countries are drawn from, with weights.
+    pub biomes: Vec<(BiomeId, u32)>,
+    pub terrain: TerrainGen,
+}
+
+/// Terrain: a height field with ground types, plus rivers per city.
+/// The ground is computed from the seed on demand, never stored; only the
+/// rivers are part of the game state. Values that differ between climates
+/// live in the biome (`content/biomes/`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainGen {
+    /// Lattice spacing of the large hills and of the small bumps.
+    pub hill_cell_m: u32,
+    pub bump_cell_m: u32,
+    pub bump_amplitude_dm: u32,
+    /// Lattice spacing of bare soil patches in grassland.
+    pub soil_cell_m: u32,
+    pub river_width_m: (u32, u32),
+    pub river_length_m: u32,
+    pub river_segment_m: u32,
+    /// Chance per segment that the river turns by one of 16 directions.
+    pub river_turn_permille: u32,
+    pub river_depth_dm: u32,
+    /// Bank of sand or soil beside the water.
+    pub bank_width_m: u32,
+    /// No building plot closer than this to the water's edge.
+    pub plot_clearance_m: u32,
+    /// Grid for scatter objects (grass tufts, rocks, trees).
+    pub scatter_cell_m: u32,
+    /// Largest area one terrain query may cover, in square metres.
+    pub max_query_area_m2: u64,
+}
+
+/// Climate of a country: shapes the land, the vegetation and the resources.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Biome {
+    pub id: BiomeId,
+    pub name_key: String,
+    pub hill_amplitude_dm: u32,
+    /// Ground above this height is rock, above the second one snow.
+    pub rock_above_dm: i32,
+    pub snow_above_dm: Option<i32>,
+    /// Share of bare soil in grassland; ground that would be grass is sand
+    /// instead where `grass_is_sand` (deserts).
+    pub soil_permille: u32,
+    pub grass_is_sand: bool,
+    pub rivers_per_city: (u32, u32),
+    /// Share of river bank that is sand (rest soil).
+    pub bank_sand_permille: u32,
+    /// Scatter objects per ground kind, with density per hectare.
+    pub scatter: Vec<(Ground, Vec<Scatter>)>,
+    /// Resources found in countries of this biome.
+    pub resources: Vec<ResourceId>,
+}
+
+/// A natural resource.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Resource {
+    pub id: ResourceId,
+    pub name_key: String,
+}
+
+/// An industry that turns resources into goods. Every country has one
+/// industry that works there with a bonus (`balance/economy.ron`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Industry {
+    pub id: IndustryId,
+    pub name_key: String,
+    pub inputs: Vec<ResourceId>,
+}
+
+/// The five ground kinds the terrain generator knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum Ground {
+    Grass,
+    Soil,
+    Sand,
+    Rock,
+    Snow,
+    Water,
+}
+
+impl Ground {
+    pub const ALL: [Ground; 6] = [
+        Ground::Grass,
+        Ground::Soil,
+        Ground::Sand,
+        Ground::Rock,
+        Ground::Snow,
+        Ground::Water,
+    ];
+
+    /// One distinct letter for text maps (`terrain.patch`).
+    pub fn letter(self) -> char {
+        match self {
+            Ground::Grass => 'g',
+            Ground::Soil => 'd',
+            Ground::Sand => 's',
+            Ground::Rock => 'r',
+            Ground::Snow => 'n',
+            Ground::Water => 'w',
+        }
+    }
+
+    /// Stable lower-case name used in queries and file names.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Ground::Grass => "grass",
+            Ground::Soil => "soil",
+            Ground::Sand => "sand",
+            Ground::Rock => "rock",
+            Ground::Snow => "snow",
+            Ground::Water => "water",
+        }
+    }
+}
+
+/// Look and decoration of one ground kind (`content/terrain/`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroundType {
+    pub ground: Ground,
+    pub name_key: String,
+    /// Texture `assets/terrain/<texture>.png`.
+    pub texture: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scatter {
+    pub model: String,
+    pub per_hectare: u32,
 }
 
 /// Game start preset. Settings are data, not special code.
@@ -284,4 +422,13 @@ pub struct Balance {
     pub time: TimeBalance,
     pub citizens: CitizenBalance,
     pub prices: PriceBalance,
+    pub economy: EconomyBalance,
+}
+
+/// `balance/economy.ron`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EconomyBalance {
+    /// Extra output of a country's favoured industry, in permille.
+    pub favoured_industry_bonus_permille: u32,
 }

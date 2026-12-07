@@ -1,0 +1,75 @@
+// Biome bestimmen Landschaft, Vegetation und Ressourcen eines Staates.
+// Höhen in Dezimetern. scatter: Streuobjekte je Bodentyp mit Dichte je Hektar
+// (weitere Modelle folgen, sobald der 3D-Thread sie liefert).
+[
+    // Gemäßigt: Wiesen, Laubwald, viele Flüsse.
+    Biome(
+        id: "temperate",
+        name_key: "biome-temperate-name",
+        hill_amplitude_dm: 400,
+        rock_above_dm: 450,
+        snow_above_dm: None,
+        soil_permille: 250,
+        grass_is_sand: false,
+        rivers_per_city: (1, 2),
+        bank_sand_permille: 400,
+        scatter: [(Grass, [Scatter(model: "nat_tree_a", per_hectare: 30), Scatter(model: "nat_bush_a", per_hectare: 20), Scatter(model: "nat_bush_b", per_hectare: 20), Scatter(model: "nat_bush_c", per_hectare: 20)])],
+        resources: ["wood", "grain", "milk", "clay"],
+    ),
+    // Nördlich: Nadelwald, felsige Hügel, kühle Flüsse.
+    Biome(
+        id: "boreal",
+        name_key: "biome-boreal-name",
+        hill_amplitude_dm: 700,
+        rock_above_dm: 550,
+        snow_above_dm: Some(900),
+        soil_permille: 200,
+        grass_is_sand: false,
+        rivers_per_city: (1, 2),
+        bank_sand_permille: 200,
+        scatter: [(Grass, [Scatter(model: "nat_tree_a", per_hectare: 60), Scatter(model: "nat_bush_a", per_hectare: 10), Scatter(model: "nat_bush_b", per_hectare: 10), Scatter(model: "nat_bush_c", per_hectare: 10)])],
+        resources: ["wood", "ore", "stone"],
+    ),
+    // Trocken: Sand und Erde, wenig Flüsse, kaum Bäume.
+    Biome(
+        id: "arid",
+        name_key: "biome-arid-name",
+        hill_amplitude_dm: 300,
+        rock_above_dm: 350,
+        snow_above_dm: None,
+        soil_permille: 400,
+        grass_is_sand: true,
+        rivers_per_city: (0, 1),
+        bank_sand_permille: 900,
+        scatter: [(Soil, [Scatter(model: "nat_bush_c", per_hectare: 6)])],
+        resources: ["oil", "sand", "ore"],
+    ),
+    // Tropisch: dichte Vegetation, breite Flüsse.
+    Biome(
+        id: "tropical",
+        name_key: "biome-tropical-name",
+        hill_amplitude_dm: 350,
+        rock_above_dm: 450,
+        snow_above_dm: None,
+        soil_permille: 150,
+        grass_is_sand: false,
+        rivers_per_city: (1, 3),
+        bank_sand_permille: 600,
+        scatter: [(Grass, [Scatter(model: "nat_tree_a", per_hectare: 80), Scatter(model: "nat_bush_a", per_hectare: 40), Scatter(model: "nat_bush_b", per_hectare: 40), Scatter(model: "nat_bush_c", per_hectare: 40)])],
+        resources: ["fruit", "wood", "oil"],
+    ),
+    // Gebirge: hohe Berge, Fels und Schnee, Almwiesen.
+    Biome(
+        id: "alpine",
+        name_key: "biome-alpine-name",
+        hill_amplitude_dm: 1600,
+        rock_above_dm: 500,
+        snow_above_dm: Some(1100),
+        soil_permille: 200,
+        grass_is_sand: false,
+        rivers_per_city: (1, 2),
+        bank_sand_permille: 100,
+        scatter: [(Grass, [Scatter(model: "nat_tree_a", per_hectare: 15), Scatter(model: "nat_bush_a", per_hectare: 10), Scatter(model: "nat_bush_b", per_hectare: 10), Scatter(model: "nat_bush_c", per_hectare: 10)])],
+        resources: ["stone", "ore", "milk"],
+    ),
+]

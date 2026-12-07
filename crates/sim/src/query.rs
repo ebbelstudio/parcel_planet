@@ -19,6 +19,15 @@ pub enum QueryError {
     NotFound { kind: &'static str, id: u64 },
 }
 
+fn arg_i64(args: &Value, name: &str) -> Result<i64, QueryError> {
+    args.get(name)
+        .and_then(Value::as_i64)
+        .ok_or_else(|| QueryError::InvalidArgument {
+            name: name.into(),
+            message: "expected an integer".into(),
+        })
+}
+
 fn arg_u64(args: &Value, name: &str) -> Result<u64, QueryError> {
     args.get(name)
         .and_then(Value::as_u64)
@@ -65,9 +74,38 @@ impl Game {
             }
             "city.list" => Ok(json!({
                 "cities": self.state.cities.iter().map(|c| json!({
-                    "city": c.id, "name": c.name, "population": c.population, "face": c.center.face,
+                    "city": c.id, "country": c.country, "name": c.name,
+                    "population": c.population, "face": c.center.face,
+                    "x": c.center.x_m, "y": c.center.y_m,
                 })).collect::<Vec<_>>()
             })),
+            "country.list" => Ok(self.q_countries()),
+            "terrain.sample" => {
+                let (face, x, y) = self.point_args(args)?;
+                let terrain = self.terrain();
+                let s = terrain.sample(face, x, y);
+                Ok(json!({
+                    "height_dm": s.height_dm,
+                    "ground": s.ground.as_str(),
+                    "biome": terrain.biome_at(face, x, y).id,
+                }))
+            }
+            "terrain.patch" => self.q_terrain_patch(args),
+            "terrain.scatter" => self.q_terrain_scatter(args),
+            "terrain.rivers" => {
+                let city = match args.get("city") {
+                    None | Some(Value::Null) => None,
+                    Some(_) => Some(self.city_arg(args)?),
+                };
+                Ok(json!({
+                    "rivers": self.state.rivers.iter()
+                        .filter(|r| city.is_none_or(|c| r.city.0 == c))
+                        .map(|r| json!({
+                            "city": r.city, "face": r.face, "width_m": r.width_m, "points": r.points,
+                        }))
+                        .collect::<Vec<_>>()
+                }))
+            }
             "city.overview" => self.q_city_overview(arg_u64(args, "city")?),
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
             "money.supply" => Ok(self.q_money_supply()),
@@ -84,6 +122,134 @@ impl Game {
             })),
             other => Err(QueryError::Unknown(other.to_string())),
         }
+    }
+
+    fn city_arg(&self, args: &Value) -> Result<u16, QueryError> {
+        let id = arg_u64(args, "city")?;
+        if id >= self.state.cities.len() as u64 {
+            return Err(QueryError::NotFound { kind: "city", id });
+        }
+        Ok(id as u16)
+    }
+
+    fn point_args(&self, args: &Value) -> Result<(u8, i64, i64), QueryError> {
+        let face = arg_u64(args, "face")?;
+        if face > 5 {
+            return Err(QueryError::InvalidArgument {
+                name: "face".into(),
+                message: "cube faces are 0 to 5".into(),
+            });
+        }
+        Ok((face as u8, arg_i64(args, "x")?, arg_i64(args, "y")?))
+    }
+
+    /// Rectangle `x, y, w, h` in metres, limited by `max_query_area_m2`.
+    fn rect_args(&self, args: &Value) -> Result<(u8, i64, i64, i64, i64), QueryError> {
+        let (face, x, y) = self.point_args(args)?;
+        let (w, h) = (arg_u64(args, "w")?, arg_u64(args, "h")?);
+        let max = self.terrain().params.max_query_area_m2;
+        if w == 0 || h == 0 || w.saturating_mul(h) > max {
+            return Err(QueryError::InvalidArgument {
+                name: "w".into(),
+                message: format!("area must be between 1 and {max} square metres"),
+            });
+        }
+        Ok((face, x, y, w as i64, h as i64))
+    }
+
+    fn q_countries(&self) -> Value {
+        json!({
+            "countries": self.state.countries.iter().map(|c| {
+                let biome = &self.content.biomes[&c.biome];
+                json!({
+                    "country": c.id,
+                    "name": c.name,
+                    "biome": c.biome,
+                    "resources": biome.resources,
+                    "favoured_industry": c.favoured_industry,
+                    "cities": self.state.cities.iter().filter(|city| city.country == c.id)
+                        .map(|city| city.id).collect::<Vec<_>>(),
+                })
+            }).collect::<Vec<_>>()
+        })
+    }
+
+    /// Ground kinds as text rows, one letter per sample (`step` metres).
+    fn q_terrain_patch(&self, args: &Value) -> Result<Value, QueryError> {
+        let (face, x, y, w, h) = self.rect_args(args)?;
+        let step = args
+            .get("step")
+            .and_then(Value::as_u64)
+            .unwrap_or(10)
+            .max(1) as i64;
+        if (w / step) * (h / step) > 65_536 {
+            return Err(QueryError::InvalidArgument {
+                name: "step".into(),
+                message: "at most 65536 samples per patch".into(),
+            });
+        }
+        let terrain = self.terrain();
+        let mut rows = Vec::new();
+        let mut heights = Vec::new();
+        let mut yy = y;
+        while yy < y + h {
+            let mut row = String::new();
+            let mut hrow = Vec::new();
+            let mut xx = x;
+            while xx < x + w {
+                let s = terrain.sample(face, xx, yy);
+                row.push(s.ground.letter());
+                hrow.push(s.height_dm);
+                xx += step;
+            }
+            rows.push(row);
+            heights.push(hrow);
+            yy += step;
+        }
+        Ok(json!({
+            "step": step,
+            "legend": content::Ground::ALL.iter()
+                .map(|g| (g.letter().to_string(), g.as_str()))
+                .collect::<std::collections::BTreeMap<_, _>>(),
+            "rows": rows,
+            "height_dm": heights,
+        }))
+    }
+
+    /// Scatter objects in a rectangle, without those standing on buildings.
+    fn q_terrain_scatter(&self, args: &Value) -> Result<Value, QueryError> {
+        let (face, x, y, w, h) = self.rect_args(args)?;
+        let types: Vec<&content::Building> = self.content.buildings.values().collect();
+        // Building plots touching the rectangle, as (x0, y0, x1, y1) in dm.
+        let plots: Vec<(i64, i64, i64, i64)> = self
+            .state
+            .buildings
+            .iter()
+            .filter(|b| b.pos.face == face)
+            .map(|b| {
+                let (fw, fd) = types[b.type_index as usize].footprint_m;
+                let (cx, cy) = (i64::from(b.pos.x_m) * 10, i64::from(b.pos.y_m) * 10);
+                let (hw, hd) = (i64::from(fw) * 5 + 10, i64::from(fd) * 5 + 10);
+                (cx - hw, cy - hd, cx + hw, cy + hd)
+            })
+            .filter(|p| {
+                p.2 >= x * 10 && p.0 <= (x + w) * 10 && p.3 >= y * 10 && p.1 <= (y + h) * 10
+            })
+            .collect();
+        let items: Vec<Value> = self
+            .terrain()
+            .scatter(face, x, y, x + w, y + h)
+            .into_iter()
+            .filter(|i| {
+                !plots
+                    .iter()
+                    .any(|p| i.x_dm >= p.0 && i.x_dm <= p.2 && i.y_dm >= p.1 && i.y_dm <= p.3)
+            })
+            .map(
+                |i| json!({"model": i.model, "x_dm": i.x_dm, "y_dm": i.y_dm, "rot_deg": i.rot_deg}),
+            )
+            .collect();
+        Ok(json!({ "count": items.len(), "items": items }))
     }
 
     fn firm_arg(&self, args: &Value) -> Result<FirmId, QueryError> {

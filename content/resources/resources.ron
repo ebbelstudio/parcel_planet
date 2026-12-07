@@ -1,0 +1,12 @@
+// Natürliche Ressourcen. Welche ein Staat hat, legt sein Biom fest.
+[
+    Resource(id: "wood", name_key: "resource-wood-name"),
+    Resource(id: "ore", name_key: "resource-ore-name"),
+    Resource(id: "oil", name_key: "resource-oil-name"),
+    Resource(id: "grain", name_key: "resource-grain-name"),
+    Resource(id: "milk", name_key: "resource-milk-name"),
+    Resource(id: "sand", name_key: "resource-sand-name"),
+    Resource(id: "clay", name_key: "resource-clay-name"),
+    Resource(id: "stone", name_key: "resource-stone-name"),
+    Resource(id: "fruit", name_key: "resource-fruit-name"),
+]

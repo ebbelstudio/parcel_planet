@@ -195,10 +195,50 @@ Chosen price tier per service of a firm.
 
 ### `query.city.list`
 
-All cities with population.
+All cities with country, population and position.
 
 ```json
 {}
+```
+
+### `query.country.list`
+
+Countries with biome, resources, favoured industry and cities.
+
+```json
+{}
+```
+
+### `query.terrain.sample`
+
+Height (dm), ground kind and biome at a point (face, x and y in metres).
+
+```json
+{"face": 0, "x": 120, "y": -40}
+```
+
+### `query.terrain.patch`
+
+Ground kinds as text rows (one letter per sample) and heights for a rectangle.
+
+```json
+{"face": 0, "x": -200, "y": -200, "w": 400, "h": 400, "step": 20}
+```
+
+### `query.terrain.scatter`
+
+Scatter objects (model, position in dm, rotation) in a rectangle, without those on building plots.
+
+```json
+{"face": 0, "x": -100, "y": -100, "w": 200, "h": 200}
+```
+
+### `query.terrain.rivers`
+
+Rivers as point lines with width, optionally of one city.
+
+```json
+{"city": 0}
 ```
 
 ### `query.city.overview`
