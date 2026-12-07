@@ -1,0 +1,28 @@
+[package]
+name = "ui_kit"
+description = "UI kit of Parcel Planet: design tokens, components with fixed ids, UI tree for the test interface."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Bevy widgets and systems. Without it the crate is a pure model that tests and
+# tools can use without a window or GPU.
+bevy = ["dep:bevy"]
+
+[dependencies]
+l10n.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ron.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+bevy = { workspace = true, optional = true, features = ["ui_api", "bevy_ui_widgets", "picking"] }
+# Makes l10n::Localizer Send + Sync so it can be a Bevy resource. Belongs in
+# l10n itself; kept here until the foundation thread moves it.
+icu_provider = { version = "2", features = ["sync"] }

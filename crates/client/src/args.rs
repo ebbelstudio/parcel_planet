@@ -1,0 +1,90 @@
+//! Command line options of `pp-client`.
+
+use std::path::PathBuf;
+use ui_kit::UiInput;
+
+#[derive(Clone, Debug)]
+pub struct Args {
+    pub language: String,
+    pub scale: f32,
+    pub width: u32,
+    pub height: u32,
+    pub hidden: bool,
+    pub inputs: Vec<UiInput>,
+    pub ui_tree: Option<PathBuf>,
+    pub screenshot: Option<PathBuf>,
+    pub exit: bool,
+}
+
+impl Default for Args {
+    fn default() -> Self {
+        Self {
+            language: "de".into(),
+            scale: 1.0,
+            width: 1920,
+            height: 1080,
+            hidden: false,
+            inputs: Vec::new(),
+            ui_tree: None,
+            screenshot: None,
+            exit: false,
+        }
+    }
+}
+
+impl Args {
+    pub fn parse(mut it: impl Iterator<Item = String>) -> Result<Self, String> {
+        let mut a = Self::default();
+        while let Some(flag) = it.next() {
+            let mut value = || it.next().ok_or_else(|| format!("{flag} needs a value"));
+            match flag.as_str() {
+                "--lang" => a.language = value()?,
+                "--scale" => a.scale = value()?.parse().map_err(|e| format!("--scale: {e}"))?,
+                "--size" => {
+                    let v = value()?;
+                    let (w, h) = v.split_once('x').ok_or("--size WxH")?;
+                    a.width = w.parse().map_err(|e| format!("--size: {e}"))?;
+                    a.height = h.parse().map_err(|e| format!("--size: {e}"))?;
+                }
+                "--hidden" => a.hidden = true,
+                "--input" => a
+                    .inputs
+                    .push(serde_json::from_str(&value()?).map_err(|e| format!("--input: {e}"))?),
+                "--ui-tree" => a.ui_tree = Some(value()?.into()),
+                "--screenshot" => a.screenshot = Some(value()?.into()),
+                "--exit" => a.exit = true,
+                other => return Err(format!("unknown option {other}")),
+            }
+        }
+        Ok(a)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_script_options() {
+        let a = Args::parse(
+            [
+                "--lang",
+                "en",
+                "--input",
+                r#"{"action":"click","id":"gallery.buttons.primary"}"#,
+                "--size",
+                "1280x720",
+                "--exit",
+            ]
+            .into_iter()
+            .map(String::from),
+        )
+        .unwrap();
+        assert_eq!(a.language, "en");
+        assert_eq!(a.inputs.len(), 1);
+        assert_eq!((a.width, a.height), (1280, 720));
+        assert!(a.exit);
+        assert!(Args::parse(["--bogus".to_string()].into_iter()).is_err());
+        assert!(Args::parse(["--input".to_string(), "{}".to_string()].into_iter()).is_err());
+    }
+}
