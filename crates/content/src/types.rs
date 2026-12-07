@@ -277,6 +277,8 @@ pub struct Biome {
 pub struct Resource {
     pub id: ResourceId,
     pub name_key: String,
+    /// Landmark where the resource is won (field, pit, log pile).
+    pub model: String,
 }
 
 /// An industry that turns resources into goods. Every country has one
