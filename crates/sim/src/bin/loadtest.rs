@@ -1,0 +1,281 @@
+//! `pp-loadtest`: load test of the simulation with many single citizens.
+//!
+//! Measures world generation, tick duration (mean, p50, p99, max), events per
+//! second, memory, checksum, save and load. Prints a Markdown report and
+//! optionally writes it to a file.
+//!
+//! Usage: `pp-loadtest [--citizens N] [--cities N] [--days N] [--seed N] [--report FILE]`
+//! Build with `--release`; debug numbers are meaningless.
+
+use content::ContentSet;
+use protocol::{GameSettings, SetupId};
+use sim::Game;
+use std::fmt::Write as _;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+struct Args {
+    citizens: u32,
+    cities: Option<u16>,
+    days: u64,
+    seed: u64,
+    report: Option<String>,
+}
+
+fn parse_args() -> Args {
+    let mut a = Args {
+        citizens: 100_000,
+        cities: None,
+        days: 2,
+        seed: 1,
+        report: None,
+    };
+    let mut it = std::env::args().skip(1);
+    while let Some(arg) = it.next() {
+        let mut val = || it.next().unwrap_or_else(|| panic!("{arg} needs a value"));
+        match arg.as_str() {
+            "--citizens" => a.citizens = val().parse().expect("number"),
+            "--cities" => a.cities = Some(val().parse().expect("number")),
+            "--days" => a.days = val().parse().expect("number"),
+            "--seed" => a.seed = val().parse().expect("number"),
+            "--report" => a.report = Some(val()),
+            other => panic!("unknown argument {other}"),
+        }
+    }
+    a
+}
+
+fn rss_bytes() -> u64 {
+    memory_stats::memory_stats()
+        .map(|m| m.physical_mem as u64)
+        .unwrap_or(0)
+}
+
+fn ms(d: Duration) -> f64 {
+    d.as_secs_f64() * 1000.0
+}
+
+fn mb(b: u64) -> f64 {
+    b as f64 / (1024.0 * 1024.0)
+}
+
+fn main() {
+    let args = parse_args();
+    let rss_start = rss_bytes();
+
+    let t = Instant::now();
+    let loaded = ContentSet::load_repo_default().unwrap_or_else(|e| {
+        for err in e {
+            eprintln!("{err}");
+        }
+        std::process::exit(1)
+    });
+    let content = Arc::new(loaded.content);
+    let content_time = t.elapsed();
+
+    let mut settings = GameSettings::new(args.seed, SetupId::new("load_test").expect("valid id"));
+    settings.citizens = Some(args.citizens);
+    settings.cities = args.cities;
+
+    let t = Instant::now();
+    let (mut game, _) = Game::new(settings.clone(), content.clone()).expect("game starts");
+    let worldgen_time = t.elapsed();
+    let rss_after_gen = rss_bytes();
+
+    let tpd = game.clock().ticks_per_day;
+    let total_ticks = args.days * tpd;
+    let mut durations: Vec<u64> = Vec::with_capacity(total_ticks as usize);
+    let handled_before = game.handled_citizen_events();
+    let run_start = Instant::now();
+    let mut peak_rss = rss_after_gen;
+    for i in 0..total_ticks {
+        let t = Instant::now();
+        let events = game.step();
+        durations.push(t.elapsed().as_nanos() as u64);
+        drop(events);
+        if i % tpd == 0 {
+            peak_rss = peak_rss.max(rss_bytes());
+        }
+    }
+    let run_time = run_start.elapsed();
+    peak_rss = peak_rss.max(rss_bytes());
+    let handled = game.handled_citizen_events() - handled_before;
+
+    let t = Instant::now();
+    let checksum = game.checksum();
+    let checksum_time = t.elapsed();
+
+    let t = Instant::now();
+    let save = game.save();
+    let save_time = t.elapsed();
+
+    let t = Instant::now();
+    let mut loaded_game = Game::load(&save, content.clone()).expect("save loads");
+    let load_time = t.elapsed();
+    let load_ok = loaded_game.checksum() == checksum;
+
+    let t = Instant::now();
+    let violations = game.check_invariants();
+    let invariant_time = t.elapsed();
+
+    // Determinism: a second game with the same seed and the loaded game must
+    // match the first after one more day.
+    let t = Instant::now();
+    for _ in 0..tpd {
+        game.step();
+        loaded_game.step();
+    }
+    let continue_ok = game.checksum() == loaded_game.checksum();
+    let continue_time = t.elapsed();
+
+    let mut sorted = durations.clone();
+    sorted.sort_unstable();
+    let pct = |p: usize| sorted[(sorted.len() * p / 100).min(sorted.len() - 1)] as f64 / 1e6;
+    let mean = durations.iter().sum::<u64>() as f64 / durations.len() as f64 / 1e6;
+    let max = *sorted.last().unwrap_or(&0) as f64 / 1e6;
+    let max_tick = durations
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, d)| **d)
+        .map(|(i, _)| i as u64 + 1)
+        .unwrap_or(0);
+    let max_time = game.clock().time(protocol::Tick(max_tick));
+    let speeds = &content.balance.time.speeds_ticks_per_second;
+    let fastest = *speeds.last().unwrap_or(&36) as f64;
+    let budget_ms = 1000.0 / fastest;
+    let counts = game
+        .query("perf.counts", &serde_json::json!({}))
+        .unwrap_or_default();
+    let sim_mem = counts["sim_memory_bytes"].as_u64().unwrap_or(0);
+
+    let mut r = String::new();
+    let _ = writeln!(r, "# Lasttest Simulation\n");
+    let _ = writeln!(r, "- Datum: automatisch erzeugt von `pp-loadtest`");
+    let _ = writeln!(
+        r,
+        "- Build: {}",
+        if cfg!(debug_assertions) {
+            "debug (Zahlen nicht aussagekräftig)"
+        } else {
+            "release"
+        }
+    );
+    let _ = writeln!(
+        r,
+        "- Plattform: {} {}",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    );
+    let _ = writeln!(
+        r,
+        "- Einwohner: {}, Städte: {}, Gebäude: {}",
+        game.state().citizens.len(),
+        game.state().cities.len(),
+        game.state().buildings.len()
+    );
+    let _ = writeln!(
+        r,
+        "- Simulierte Spieltage: {} ({} Ticks à {} s Spielzeit)",
+        args.days,
+        total_ticks,
+        game.clock().seconds_per_tick
+    );
+    let _ = writeln!(r, "- Startwert: {}\n", args.seed);
+    let _ = writeln!(r, "| Messgröße | Wert |\n| --- | --- |");
+    let _ = writeln!(
+        r,
+        "| Content laden und prüfen | {:.1} ms |",
+        ms(content_time)
+    );
+    let _ = writeln!(r, "| Welt erzeugen | {:.1} ms |", ms(worldgen_time));
+    let _ = writeln!(r, "| Tickdauer Mittel | {mean:.3} ms |");
+    let _ = writeln!(
+        r,
+        "| Tickdauer p50 / p99 | {:.3} / {:.3} ms |",
+        pct(50),
+        pct(99)
+    );
+    let _ = writeln!(
+        r,
+        "| Tickdauer max | {max:.3} ms (Tag {}, {:02}:{:02}) |",
+        max_time.day, max_time.hour, max_time.minute
+    );
+    let _ = writeln!(
+        r,
+        "| Budget je Tick bei schnellstem Tempo ({fastest} Ticks/s) | {budget_ms:.1} ms |"
+    );
+    let _ = writeln!(
+        r,
+        "| Anteil p99 am Budget | {:.2} % |",
+        pct(99) / budget_ms * 100.0
+    );
+    let _ = writeln!(
+        r,
+        "| Ticks pro Sekunde (reine Simulation) | {:.0} |",
+        total_ticks as f64 / run_time.as_secs_f64()
+    );
+    let _ = writeln!(
+        r,
+        "| Einwohner-Ereignisse gesamt | {handled} ({:.1} je Einwohner und Tag) |",
+        handled as f64 / game.state().citizens.len() as f64 / args.days as f64
+    );
+    let _ = writeln!(
+        r,
+        "| Einwohner-Ereignisse pro Sekunde | {:.0} |",
+        handled as f64 / run_time.as_secs_f64()
+    );
+    let _ = writeln!(
+        r,
+        "| Speicher Simulation (Schätzung) | {:.1} MB ({:.0} Byte je Einwohner) |",
+        mb(sim_mem),
+        sim_mem as f64 / game.state().citizens.len() as f64
+    );
+    let _ = writeln!(
+        r,
+        "| Prozess-Speicher vor / nach Welt / Spitze | {:.1} / {:.1} / {:.1} MB |",
+        mb(rss_start),
+        mb(rss_after_gen),
+        mb(peak_rss)
+    );
+    let _ = writeln!(
+        r,
+        "| Prüfsumme über Gesamtzustand | {:.2} ms ({checksum:016x}) |",
+        ms(checksum_time)
+    );
+    let _ = writeln!(
+        r,
+        "| Spielstand speichern / laden | {:.2} / {:.2} ms, {:.1} MB |",
+        ms(save_time),
+        ms(load_time),
+        mb(save.len() as u64)
+    );
+    let _ = writeln!(
+        r,
+        "| Selbstprüfungen | {:.2} ms, {} Verstöße |",
+        ms(invariant_time),
+        violations.len()
+    );
+    let _ = writeln!(
+        r,
+        "| Geladener Stand gleich Original | {} |",
+        if load_ok { "ja" } else { "NEIN" }
+    );
+    let _ = writeln!(
+        r,
+        "| Nach weiterem Tag gleich (geladen vs. original) | {} ({:.0} ms für 2 Spiele) |",
+        if continue_ok { "ja" } else { "NEIN" },
+        ms(continue_time)
+    );
+    for v in &violations {
+        let _ = writeln!(r, "\nVerstoß {}: {}", v.code, v.message);
+    }
+
+    print!("{r}");
+    if let Some(path) = args.report {
+        std::fs::write(&path, &r).expect("report written");
+        eprintln!("report written to {path}");
+    }
+    if !violations.is_empty() || !load_ok || !continue_ok {
+        std::process::exit(1);
+    }
+}

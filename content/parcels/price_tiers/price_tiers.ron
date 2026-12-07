@@ -1,0 +1,6 @@
+// Feste Preisstufen, die ein Unternehmen je Leistung wählt.
+[
+    PriceTier(id: "cheap", name_key: "price-tier-cheap-name", order: 0),
+    PriceTier(id: "normal", name_key: "price-tier-normal-name", order: 1),
+    PriceTier(id: "expensive", name_key: "price-tier-expensive-name", order: 2),
+]

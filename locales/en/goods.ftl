@@ -1,0 +1,14 @@
+goods-documents-name = Documents and letters
+goods-documents-desc = Invoices, notices, contracts. Often bound to a deadline.
+goods-clothing-books-name = Clothing and books
+goods-clothing-books-desc = Robust goods from online retailers, with many returns.
+goods-electronics-name = Electronics
+goods-electronics-desc = Valuable shipments from retailers and importers.
+goods-fragile-name = Glass, ceramics, furniture
+goods-fragile-desc = Fragile: no fast conveyors and no high stacks.
+goods-food-medicine-name = Food and medicine
+goods-food-medicine-desc = Chilled and with a short deadline.
+goods-spare-parts-name = Spare parts
+goods-spare-parts-desc = Heavy, time-critical supplies for factories and workshops.
+goods-import-goods-name = Import goods
+goods-import-goods-desc = Large quantities from overseas, by container to wholesalers.

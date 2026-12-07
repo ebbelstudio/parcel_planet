@@ -1,0 +1,14 @@
+---
+name: content-daten
+description: Nutzen bei Arbeit an Datendateien in content/ oder balance/ oder an Sprachdateien in locales/ von Parcel Planet, z. B. neues Fahrzeug, Gebäude, Ware, Preis, Balancing-Wert oder Text. Trigger: Content, RON, Balancing, Datendatei, Fahrzeugtyp, Gebäudetyp, Sprachdatei, Fluent, ftl, Übersetzung, Text-Schlüssel.
+---
+
+# Content-Daten und Texte
+
+- Format RON, Ordner siehe `docs/specs/content-daten.md`. Eine Datei darf einen Eintrag oder eine Liste `[ ... ]` enthalten. (Wächter: `content-check`)
+- IDs: Kleinbuchstaben, Ziffern, Unterstrich; nie umbenennen. Text-Schlüssel: Kleinbuchstaben mit Bindestrich, beginnend mit dem Bereich. (Wächter: `content-check`)
+- Feldnamen tragen die Einheit (`_cents`, `_kmh`, `_g`, `_m`, `_mm`, `_minutes`, `_permille`). Keine Kommazahlen. (Wächter: Schema in `crates/content/src/types.rs`, unbekannte Felder sind Fehler)
+- Jeder Text-Schlüssel steht in `locales/de/` und `locales/en/`; deutsche Datei mit Kommentar zu Zusammenhang und Länge. (Wächter: `content-check`)
+- Fehlende 3D-Modelle sind Warnungen, mit `content-check --strict-assets` Fehler. (Wächter: `content-check`)
+- Neues Feld im Schema: Typ in `crates/content/src/types.rs`, Prüfung in `crates/content/src/load.rs`, Test in `crates/content/tests/load.rs`. (nur Absprache)
+- Datenänderungen ändern die Datenprüfsumme und damit die Referenz-Prüfsumme der Simulation (`GOLDEN` in `crates/sim/tests/game.rs`). (Test: `golden_checksum`)

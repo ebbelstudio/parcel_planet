@@ -1,5 +1,6 @@
 [package]
 name = "sim"
+description = "Deterministic simulation of Parcel Planet. No Bevy, no graphics, no network."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,4 +9,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[[bin]]
+name = "pp-loadtest"
+path = "src/bin/loadtest.rs"
+
 [dependencies]
+protocol.workspace = true
+content.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+postcard.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+memory-stats.workspace = true

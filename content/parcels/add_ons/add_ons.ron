@@ -1,0 +1,7 @@
+// Zusatzleistungen aus dem Design-Dokument.
+[
+    AddOn(id: "express", name_key: "addon-express-name", desc_key: "addon-express-desc", applies_to: [Letter, Parcel]),
+    AddOn(id: "fragile", name_key: "addon-fragile-name", desc_key: "addon-fragile-desc", applies_to: [Parcel]),
+    AddOn(id: "chilled", name_key: "addon-chilled-name", desc_key: "addon-chilled-desc", applies_to: [Parcel]),
+    AddOn(id: "valuable", name_key: "addon-valuable-name", desc_key: "addon-valuable-desc", applies_to: [Parcel]),
+]

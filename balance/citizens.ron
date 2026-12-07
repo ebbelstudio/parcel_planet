@@ -1,0 +1,17 @@
+// Einwohner. Index 0 = arm, 1 = mittel, 2 = wohlhabend. Die Welt startet arm.
+CitizenBalance(
+    class_share_permille: (700, 250, 50),
+    start_wealth_cents: (20_000, 150_000, 1_000_000),
+    employed_permille: 600,
+    work_start_earliest_minute: 360,
+    work_start_spread_minutes: 180,
+    shift_minutes: 480,
+    shopping_permille: (200, 300, 400),
+    shopping_stay_minutes: 25,
+    errand_earliest_minute: 540,
+    errand_spread_minutes: 480,
+    travel_mode: (0, 1, 2),
+    walk_speed_kmh: 5,
+    bus_speed_kmh: 20,
+    car_speed_kmh: 35,
+)

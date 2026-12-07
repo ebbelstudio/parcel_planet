@@ -1,5 +1,6 @@
 [package]
 name = "l10n"
+description = "Localization of Parcel Planet: Fluent texts, number and money formats, key checks."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,3 +10,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+fluent-bundle.workspace = true
+fluent-syntax.workspace = true
+unic-langid.workspace = true
+icu_decimal.workspace = true
+icu_locale_core.workspace = true
+thiserror.workspace = true
+tracing.workspace = true

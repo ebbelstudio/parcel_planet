@@ -1,0 +1,15 @@
+// Startfahrzeug. Neue Fahrzeugtypen brauchen nur eine neue Datei hier,
+// einen Text-Schlüssel in locales/ und ein Modell in assets/models/.
+Vehicle(
+    id: "postvan_a",
+    name_key: "vehicle-postvan-a-name",
+    manufacturer: "karlsen_motors",
+    model: "veh_postvan_a",
+    class: Van,
+    interior_grid: (w: 6, h: 3, levels: 1, cell_mm: 500),
+    speed_kmh: 70,
+    fuel: Diesel(l_per_100km: 9),
+    price_cents: 1_800_000,
+    maintenance_cents_per_day: 2_500,
+    available: (min_world_wealth: 0),
+)

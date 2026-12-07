@@ -1,1 +1,97 @@
-//! Crate `content`. See docs/specs/README.md for its role.
+//! Content data: everything that exists in the game is described in RON files
+//! under `content/` and all balance values under `balance/`.
+//!
+//! Loading checks every file against its schema, value ranges and references
+//! to other entries. The game only starts with error-free data. Every error
+//! names file, line, entry and field.
+//!
+//! Spec: `docs/specs/content-daten.md`.
+#![deny(clippy::float_arithmetic)]
+
+mod load;
+pub mod types;
+
+pub use load::{ContentError, LoadOptions, Severity};
+pub use types::*;
+
+use protocol::ids::*;
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// All content and balance data of one game.
+#[derive(Clone, Debug, Serialize)]
+pub struct ContentSet {
+    pub goods: BTreeMap<GoodsGroupId, GoodsGroup>,
+    pub parcel_tiers: BTreeMap<ParcelTierId, ParcelTier>,
+    pub add_ons: BTreeMap<AddOnId, AddOn>,
+    pub price_tiers: BTreeMap<PriceTierId, PriceTier>,
+    pub manufacturers: BTreeMap<ManufacturerId, Manufacturer>,
+    pub vehicles: BTreeMap<VehicleModelId, Vehicle>,
+    pub buildings: BTreeMap<BuildingTypeId, Building>,
+    pub worldgen: BTreeMap<String, WorldGen>,
+    pub setups: BTreeMap<SetupId, Setup>,
+    pub balance: Balance,
+}
+
+/// Result of loading: data plus warnings (errors abort loading).
+pub struct Loaded {
+    pub content: ContentSet,
+    pub warnings: Vec<ContentError>,
+}
+
+impl ContentSet {
+    /// Load and validate `content/` and `balance/` below `root`.
+    pub fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<ContentError>> {
+        load::load(root, options)
+    }
+
+    /// Load from the repository root of this checkout (tests and tools).
+    pub fn load_repo_default() -> Result<Loaded, Vec<ContentError>> {
+        Self::load(&repo_root(), &LoadOptions::default())
+    }
+
+    /// Stable checksum of all data. A game stores it so it is clear which
+    /// balance state a replay ran with.
+    pub fn checksum(&self) -> u64 {
+        protocol::hash::hash_value(self)
+    }
+
+    /// Every text key referenced by content data.
+    pub fn text_keys(&self) -> BTreeSet<String> {
+        let mut keys = BTreeSet::new();
+        for g in self.goods.values() {
+            keys.insert(g.name_key.clone());
+            keys.insert(g.desc_key.clone());
+        }
+        for t in self.parcel_tiers.values() {
+            keys.insert(t.name_key.clone());
+            keys.insert(t.example_key.clone());
+        }
+        for a in self.add_ons.values() {
+            keys.insert(a.name_key.clone());
+            keys.insert(a.desc_key.clone());
+        }
+        keys.extend(self.price_tiers.values().map(|t| t.name_key.clone()));
+        keys.extend(self.manufacturers.values().map(|m| m.name_key.clone()));
+        keys.extend(self.vehicles.values().map(|v| v.name_key.clone()));
+        keys.extend(self.buildings.values().map(|b| b.name_key.clone()));
+        keys.extend(self.setups.values().map(|s| s.name_key.clone()));
+        keys
+    }
+
+    /// Price of a service for a price tier, in cents.
+    pub fn base_price(&self, tier: &ParcelTierId) -> Option<i64> {
+        self.balance
+            .prices
+            .base_price_cents
+            .iter()
+            .find(|(t, _)| t == tier)
+            .map(|(_, p)| *p)
+    }
+}
+
+/// Repository root, two levels above this crate.
+pub fn repo_root() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}

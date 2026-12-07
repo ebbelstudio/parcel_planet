@@ -1,0 +1,51 @@
+// Warengruppen aus dem Design-Dokument (Abschnitt "Warengruppen").
+[
+    GoodsGroup(
+        id: "documents",
+        name_key: "goods-documents-name",
+        desc_key: "goods-documents-desc",
+        deadline_bound: true,
+        typical_tiers: ["letter", "xs"],
+    ),
+    GoodsGroup(
+        id: "clothing_books",
+        name_key: "goods-clothing-books-name",
+        desc_key: "goods-clothing-books-desc",
+        typical_tiers: ["xs", "s", "m"],
+    ),
+    GoodsGroup(
+        id: "electronics",
+        name_key: "goods-electronics-name",
+        desc_key: "goods-electronics-desc",
+        valuable: true,
+        typical_tiers: ["s", "m", "l"],
+    ),
+    GoodsGroup(
+        id: "fragile",
+        name_key: "goods-fragile-name",
+        desc_key: "goods-fragile-desc",
+        fragile: true,
+        typical_tiers: ["s", "m", "l", "xl"],
+    ),
+    GoodsGroup(
+        id: "food_medicine",
+        name_key: "goods-food-medicine-name",
+        desc_key: "goods-food-medicine-desc",
+        chilled: true,
+        deadline_bound: true,
+        typical_tiers: ["xs", "s", "m"],
+    ),
+    GoodsGroup(
+        id: "spare_parts",
+        name_key: "goods-spare-parts-name",
+        desc_key: "goods-spare-parts-desc",
+        deadline_bound: true,
+        typical_tiers: ["m", "l", "xl"],
+    ),
+    GoodsGroup(
+        id: "import_goods",
+        name_key: "goods-import-goods-name",
+        desc_key: "goods-import-goods-desc",
+        typical_tiers: ["l", "xl"],
+    ),
+]
