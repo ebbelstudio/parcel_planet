@@ -8,6 +8,7 @@ use procgen::nature::{scatter_cover, Ground};
 use procgen::roads::{straight, RoadClass, RoadState};
 use procgen::sea::{wind_vector, Hull, HullResponse, SeaState, ShipMotion};
 use procgen::site::{construction, Footprint, SiteStage};
+use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, turn_arrow, Arrow, Bays, Chimney};
 use procgen::water::BridgeKind;
 use procgen::Kit;
 use std::sync::OnceLock;
@@ -52,7 +53,8 @@ fn every_gallery_piece_is_valid_mesh_data() {
 fn small_pieces_stay_inside_the_prop_budget() {
     // art style: props 50 to 400 triangles; containers count as a large prop
     for p in gallery() {
-        let limit = if p.id.starts_with("pg_parcel") || p.id == "pg_lamp" || p.id.starts_with("pg_cover") || p.id == "pg_smoke_puff" {
+        let small = ["pg_lamp", "pg_smoke_puff", "pg_traffic_light", "pg_ac_unit", "pg_vent_box", "pg_vent_pipe"];
+        let limit = if p.id.starts_with("pg_parcel") || p.id.starts_with("pg_cover") || p.id.starts_with("pg_chimney") || small.contains(&p.id.as_str()) {
             400
         } else if p.id.starts_with("pg_container") || p.id.starts_with("pg_cloud") {
             1500
@@ -292,4 +294,69 @@ fn container_ships_visibly_rock_in_a_storm() {
     assert!(h > 3.0, "heave {h} m");
     assert!(p.to_degrees() > 2.0 && r.to_degrees() > 1.5, "pitch {} deg, roll {} deg", p.to_degrees(), r.to_degrees());
     assert!(r.to_degrees() < 20.0, "but it never capsizes: roll {} deg", r.to_degrees());
+}
+
+#[test]
+fn town_markings_lie_flat_and_face_up() {
+    let y = 0.036;
+    let mut pieces = vec![stop_line(kit(), 3.5, y), parking_bays(kit(), Bays::Parallel, 3, y), parking_bays(kit(), Bays::Perpendicular, 3, y), paving_joints(kit(), 4.0, 6.0, y)];
+    pieces.extend(Arrow::ALL.iter().map(|&a| turn_arrow(kit(), a, y)));
+    for (i, m) in pieces.iter().enumerate() {
+        assert!(!m.is_empty(), "piece {i} is empty");
+        assert!(m.normals.iter().all(|n| n[1] > 0.999), "piece {i} has a face not facing up");
+        assert!(m.positions.iter().all(|p| (p[1] - y).abs() < 1e-6), "piece {i} leaves its paint height");
+    }
+    // bays: as many as asked, each bay as long as the data says
+    let (_, along) = Bays::Parallel.size(kit());
+    let b = parking_bays(kit(), Bays::Parallel, 3, y).bounds().unwrap();
+    assert!((b.size()[2] - 3.0 * along).abs() < 0.2, "three parallel bays span {} m", b.size()[2]);
+}
+
+#[test]
+fn parking_lot_paint_stays_on_its_asphalt() {
+    for (w, d) in [(16.0, 16.0), (24.0, 32.0), (9.0, 40.0)] {
+        let m = parking_lot(kit(), 5, w, d, 0, 1);
+        let b = m.bounds().unwrap();
+        assert!((b.size()[0] - w).abs() < 1e-4 && (b.size()[2] - d).abs() < 1e-4, "{w}x{d}: lot is {:?}", b.size());
+        let lines = m.triangle_count() - 10;
+        assert!(lines > 0, "{w}x{d}: no bays");
+    }
+}
+
+#[test]
+fn traffic_light_has_three_lamp_sockets_facing_traffic() {
+    let m = traffic_light(kit());
+    for name in ["socket_light_red", "socket_light_amber", "socket_light_green"] {
+        let s = m.socket_named(name).unwrap_or_else(|| panic!("{name} missing"));
+        assert!(s.normal[2] > 0.99, "{name} must face +Z");
+    }
+    let y = |n: &str| m.socket_named(n).unwrap().pos[1];
+    assert!(y("socket_light_red") > y("socket_light_amber") && y("socket_light_amber") > y("socket_light_green"));
+}
+
+#[test]
+fn gap_filler_fills_exactly_its_outline_in_the_facade_colour() {
+    let outline = [[0.0, -5.0], [1.6, 5.0], [-0.4, 5.0]];
+    let facade = kit().color("road.sidewalk");
+    let m = gap_filler(kit(), &outline, 9.0, facade);
+    let b = m.bounds().unwrap();
+    assert!((b.min[0] + 0.4).abs() < 1e-5 && (b.max[0] - 1.6).abs() < 1e-5 && (b.max[1] - 9.0).abs() < 1e-5);
+    assert!(m.colors.contains(&facade));
+    // every face points away from the inside
+    let c = [0.4, 4.5, 1.7];
+    for (i, n) in m.normals.iter().enumerate().step_by(3) {
+        let p = m.positions[i];
+        assert!(dot(*n, sub(p, c)) > -1e-4, "face {i} points inwards");
+    }
+}
+
+#[test]
+fn chimney_cap_overhangs_the_stack() {
+    for kind in [Chimney::Brick, Chimney::Plaster] {
+        let m = chimney(kit(), 3, kind, 1.4, 1);
+        let top = m.socket_named("socket_smoke").expect("smoke socket");
+        assert!(top.pos[1] > 1.4);
+        let b = m.bounds().unwrap();
+        assert!(b.size()[0] > kit().num("roof.chimney_w") * 0.9 + 2.0 * kit().num("roof.chimney_overhang") - 1e-4);
+    }
 }

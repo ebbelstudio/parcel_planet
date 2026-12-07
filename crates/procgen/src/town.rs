@@ -1,0 +1,527 @@
+//! Town details: road markings beyond the lane lines, paving joints, traffic
+//! lights, gardens and parks, gap fillers for curved house rows and rooftop
+//! details (flat-roof units and parapets, chimneys for pitched roofs).
+//!
+//! Ground pieces lie at y = 0 (markings at the height the caller gives) with
+//! the front at +Z; a driver moving towards +Z has +X on the left and -X on
+//! the right (right-hand traffic). Sizes are data (`town.*`, `garden.*`,
+//! `roof.*`, `signal.*` in `procgen.ron`).
+
+use crate::kit::Kit;
+use crate::mesh::{add, path_length, point_at, rot_y, Mesh, Place, V3};
+use crate::rng::Rng;
+
+/// Flat rectangle facing up at height `y`.
+fn flat_rect(m: &mut Mesh, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, color: u8) {
+    let (x0, x1, z0, z1) = (x0.min(x1), x0.max(x1), z0.min(z1), z0.max(z1));
+    m.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], color);
+}
+
+/// Flat polygon (convex, any winding) facing up at height `y`.
+fn flat_poly(m: &mut Mesh, pts: &[[f32; 2]], y: f32, color: u8) {
+    let below = [pts[0][0], y - 1.0, pts[0][1]];
+    for i in 1..pts.len().saturating_sub(1) {
+        let p = |k: usize| [pts[k][0], y, pts[k][1]];
+        m.convex_tri(p(0), p(i), p(i + 1), below, color);
+    }
+}
+
+// ---------------------------------------------------------------- markings
+
+/// Stop line across a lane `width` wide, centred on the origin, the line's
+/// front edge on z = 0 (traffic comes from -Z).
+pub fn stop_line(kit: &Kit, width: f32, y: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let d = kit.num("town.stop_line_depth");
+    flat_rect(&mut m, -width / 2.0, -d, width / 2.0, 0.0, y, kit.color("road.marking"));
+    m
+}
+
+/// Direction arrows painted on a lane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Arrow {
+    Straight,
+    Left,
+    Right,
+    StraightLeft,
+    StraightRight,
+}
+
+impl Arrow {
+    pub const ALL: [Arrow; 5] = [Arrow::Straight, Arrow::Left, Arrow::Right, Arrow::StraightLeft, Arrow::StraightRight];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Arrow::Straight => "straight",
+            Arrow::Left => "left",
+            Arrow::Right => "right",
+            Arrow::StraightLeft => "straight_left",
+            Arrow::StraightRight => "straight_right",
+        }
+    }
+}
+
+/// Lane arrow for traffic moving towards +Z, tail at z = 0, centred on x = 0.
+pub fn turn_arrow(kit: &Kit, arrow: Arrow, y: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let c = kit.color("road.marking");
+    let len = kit.num("town.arrow_length");
+    let s = kit.num("town.arrow_shaft") / 2.0;
+    let head = len * 0.3;
+    let hw = kit.num("town.arrow_head") / 2.0;
+    let below = [0.0, y - 1.0, 0.0];
+    let straight = matches!(arrow, Arrow::Straight | Arrow::StraightLeft | Arrow::StraightRight);
+    let turn = match arrow {
+        Arrow::Left | Arrow::StraightLeft => Some(1.0f32),
+        Arrow::Right | Arrow::StraightRight => Some(-1.0),
+        Arrow::Straight => None,
+    };
+    if straight {
+        flat_rect(&mut m, -s, 0.0, s, len - head, y, c);
+        m.convex_tri([-hw, y, len - head], [hw, y, len - head], [0.0, y, len], below, c);
+    } else {
+        flat_rect(&mut m, -s, 0.0, s, len * 0.55, y, c);
+    }
+    if let Some(side) = turn {
+        // shaft out of the stem towards the side, head pointing sideways
+        let z = len * 0.55 - s;
+        let reach = len * 0.22;
+        flat_rect(&mut m, 0.0, z - s, side * reach, z + s, y, c);
+        let tip = side * (reach + head * 0.8);
+        m.convex_tri([side * reach, y, z - hw], [side * reach, y, z + hw], [tip, y, z], below, c);
+    }
+    m
+}
+
+/// How parking bays sit next to the carriageway.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Bays {
+    /// Along the curb (cars parked parallel to the road).
+    Parallel,
+    /// At right angles to the curb.
+    Perpendicular,
+}
+
+impl Bays {
+    /// Bay size: (across the road, along the road).
+    pub fn size(self, kit: &Kit) -> (f32, f32) {
+        match self {
+            Bays::Parallel => (kit.num("town.bay_parallel_w"), kit.num("town.bay_parallel_l")),
+            Bays::Perpendicular => (kit.num("town.bay_w") * 2.0, kit.num("town.bay_w")),
+        }
+    }
+}
+
+/// `count` parking bays beside a curb: the curb runs along +Z on x = 0 from
+/// z = 0, the bays reach into +X (towards the road centre); the caller turns
+/// the piece for the other side. Cross lines separate the bays, a long line
+/// closes them towards the traffic.
+pub fn parking_bays(kit: &Kit, kind: Bays, count: usize, y: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let c = kit.color("road.marking");
+    let w = kit.num("road.marking_width");
+    let (across, along) = match kind {
+        Bays::Parallel => Bays::Parallel.size(kit),
+        Bays::Perpendicular => (kit.num("town.bay_depth"), kit.num("town.bay_w")),
+    };
+    let total = along * count as f32;
+    flat_rect(&mut m, across - w, 0.0, across, total, y, c);
+    for i in 0..=count {
+        let z = along * i as f32;
+        flat_rect(&mut m, 0.0, z - w / 2.0, across, z + w / 2.0, y, c);
+    }
+    m
+}
+
+/// Parking lot `w` by `d` metres (bottom centre at the origin): asphalt
+/// pad with double rows of perpendicular bays along X, aisles between them,
+/// a lamp socket per row end. `decay` fades the paint.
+pub fn parking_lot(kit: &Kit, seed: u64, w: f32, d: f32, decay: u8, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "parking_lot", &[key]);
+    let h = kit.num("road.surface_height");
+    let y = h + kit.num("road.paint_lift");
+    m.cuboid([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, h, d / 2.0], kit.color("road.asphalt"), false);
+    let c = kit.color("road.marking");
+    let lw = kit.num("road.marking_width");
+    let (bw, bd, aisle) = (kit.num("town.bay_w"), kit.num("town.bay_depth"), kit.num("town.lot_aisle"));
+    let fade = kit.num("road.wear_fade") * f32::from(decay.min(2));
+    let margin = kit.num("town.lot_margin");
+    let cols = ((w - 2.0 * margin) / bw).floor().max(0.0) as usize;
+    let x0 = -(cols as f32) * bw / 2.0;
+    // rows from the back: bays, aisle, bays (back to back), aisle, ...
+    let mut z = -d / 2.0 + margin;
+    let mut facing_up = true;
+    while z + bd <= d / 2.0 - margin + 1e-3 {
+        for i in 0..=cols {
+            if rng.chance(fade) {
+                continue;
+            }
+            let x = x0 + bw * i as f32;
+            flat_rect(&mut m, x - lw / 2.0, z, x + lw / 2.0, z + bd, y, c);
+        }
+        // closing line on the aisle side
+        let edge = if facing_up { z + bd - lw } else { z };
+        flat_rect(&mut m, x0, edge, -x0, edge + lw, y, c);
+        z += bd + if facing_up { aisle } else { 0.0 };
+        facing_up = !facing_up;
+    }
+    m.socket("socket_entry", [0.0, h, d / 2.0], [0.0, 0.0, 1.0]);
+    m
+}
+
+/// Joint lines on a paved area `w` by `d` (centred on the origin) at height
+/// `y`: slabs of `town.slab` metres, joints darker than the paving.
+pub fn paving_joints(kit: &Kit, w: f32, d: f32, y: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let slab = kit.num("town.slab");
+    let j = kit.num("town.joint") / 2.0;
+    let c = kit.color("town.joint");
+    let nx = (w / slab).round().max(1.0) as usize;
+    let nz = (d / slab).round().max(1.0) as usize;
+    for i in 1..nx {
+        let x = -w / 2.0 + w * i as f32 / nx as f32;
+        flat_rect(&mut m, x - j, -d / 2.0, x + j, d / 2.0, y, c);
+    }
+    for i in 1..nz {
+        let z = -d / 2.0 + d * i as f32 / nz as f32;
+        flat_rect(&mut m, -w / 2.0, z - j, w / 2.0, z + j, y, c);
+    }
+    m
+}
+
+// ---------------------------------------------------------------- signals
+
+/// Traffic light on a post, signal head facing +Z (towards the traffic it
+/// controls), sockets `socket_light_red`, `_amber`, `_green` for the lit lamp.
+pub fn traffic_light(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let post = kit.color("signal.post");
+    let h = kit.num("signal.height");
+    let r = kit.num("signal.post_radius");
+    m.cylinder([0.0; 3], r * 1.8, r * 1.5, 0.25, 6, post, true);
+    m.cylinder([0.0, 0.25, 0.0], r, r, h - 0.25, 6, post, true);
+    let (hw, hh, hd) = (0.18, 0.75, 0.16);
+    let top = h + 0.1;
+    m.bevel_box([-hw, top - hh, -hd], [hw, top, hd], 0.03, kit.color("signal.head"), true);
+    let lamp_r = 0.1;
+    for (i, (role, name)) in [("signal.red", "socket_light_red"), ("signal.amber", "socket_light_amber"), ("signal.green", "socket_light_green")].iter().enumerate() {
+        let y = top - hh / 6.0 - hh / 3.0 * i as f32;
+        // hexagonal lens on the front face
+        let z = hd + 0.01;
+        let ring: Vec<V3> = (0..6).map(|k| {
+            let a = std::f32::consts::TAU * k as f32 / 6.0;
+            [lamp_r * a.cos(), y + lamp_r * a.sin(), z]
+        }).collect();
+        for k in 1..5 {
+            m.convex_tri(ring[0], ring[k], ring[k + 1], [0.0, y, z - 1.0], kit.color(role));
+        }
+        m.socket(name, [0.0, y, hd + 0.02], [0.0, 0.0, 1.0]);
+    }
+    m
+}
+
+/// Traffic lights for a junction piece of `half` width and carriageway half
+/// width `cw` (as `roads::junction` builds it): one per arm on the right-hand
+/// corner, facing the traffic that comes in on that arm. Arms as in roads:
+/// +Z, -X, -Z, +X.
+pub fn junction_lights(kit: &Kit, cw: f32, arms: [bool; 4]) -> Mesh {
+    let mut m = Mesh::new();
+    let light = traffic_light(kit);
+    let off = cw + kit.num("signal.setback");
+    for (i, yaw) in [0.0f32, -std::f32::consts::FRAC_PI_2, std::f32::consts::PI, std::f32::consts::FRAC_PI_2].iter().enumerate() {
+        if !arms[i] {
+            continue;
+        }
+        // traffic on the +Z arm drives towards -Z; its right is +X
+        let at = rot_y([off, kit.num("road.curb_height"), off], *yaw);
+        m.extend_placed(&light, &Place::at(at).yaw(*yaw));
+    }
+    m
+}
+
+// ---------------------------------------------------------------- gardens
+
+/// Lawn `w` by `d` with mowing stripes and an edging strip around it.
+pub fn lawn(kit: &Kit, w: f32, d: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let h = kit.num("garden.lawn_height");
+    let e = kit.num("garden.edge_width");
+    let stripe = kit.num("garden.stripe");
+    let colors = [kit.color("garden.lawn"), kit.color("garden.lawn_stripe")];
+    let n = ((d - 2.0 * e) / stripe).round().max(1.0) as usize;
+    for i in 0..n {
+        let z0 = -d / 2.0 + e + (d - 2.0 * e) * i as f32 / n as f32;
+        let z1 = -d / 2.0 + e + (d - 2.0 * e) * (i + 1) as f32 / n as f32;
+        flat_rect(&mut m, -w / 2.0 + e, z0, w / 2.0 - e, z1, h, colors[i % 2]);
+    }
+    let edge = kit.color("garden.edge");
+    let eh = h + kit.num("garden.edge_rise");
+    m.bevel_box([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, eh, -d / 2.0 + e], 0.015, edge, false);
+    m.bevel_box([-w / 2.0, 0.0, d / 2.0 - e], [w / 2.0, eh, d / 2.0], 0.015, edge, false);
+    m.bevel_box([-w / 2.0, 0.0, -d / 2.0 + e], [-w / 2.0 + e, eh, d / 2.0 - e], 0.015, edge, false);
+    m.bevel_box([w / 2.0 - e, 0.0, -d / 2.0 + e], [w / 2.0, eh, d / 2.0 - e], 0.015, edge, false);
+    m
+}
+
+/// Garden path of stepping slabs along `points` (x, z).
+pub fn garden_path(kit: &Kit, seed: u64, points: &[[f32; 2]], key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "garden_path", &[key]);
+    let total = path_length(points);
+    let step = kit.num("garden.step");
+    let w = kit.num("garden.path_width");
+    let slab = kit.color("garden.slab");
+    let n = (total / step).floor().max(1.0) as usize;
+    for i in 0..n {
+        let (p, dir) = point_at(points, (i as f32 + 0.5) * step);
+        let yaw = dir[0].atan2(dir[2]) + rng.range(-0.12, 0.12);
+        let sw = w * rng.range(0.85, 1.0);
+        let sl = step * rng.range(0.6, 0.75);
+        let mut s = Mesh::new();
+        s.bevel_box([-sw / 2.0, 0.0, -sl / 2.0], [sw / 2.0, 0.05, sl / 2.0], 0.015, slab, false);
+        m.extend_placed(&s, &Place::at(p).yaw(yaw));
+    }
+    m
+}
+
+/// Wooden terrace `w` by `d` on a low frame, boards along X.
+pub fn terrace(kit: &Kit, w: f32, d: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let h = kit.num("garden.terrace_height");
+    let board = kit.num("garden.board");
+    let gap = 0.012;
+    let wood = kit.color("garden.deck");
+    let frame = kit.darker(wood, 1);
+    m.cuboid([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, h - 0.03, d / 2.0], frame, false);
+    let n = (d / board).floor().max(1.0) as usize;
+    let pitch = d / n as f32;
+    for i in 0..n {
+        let z0 = -d / 2.0 + pitch * i as f32;
+        m.cuboid([-w / 2.0, h - 0.03, z0], [w / 2.0, h, z0 + pitch - gap], wood, false);
+    }
+    m.socket("socket_furniture", [0.0, h, 0.0], [0.0, 1.0, 0.0]);
+    m
+}
+
+/// Irregular pond of mean radius `r`: water a little below the lawn, a ring
+/// of rim stones and a few reed tufts.
+pub fn pond(kit: &Kit, seed: u64, r: f32, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "pond", &[key]);
+    let n = 12;
+    let outline: Vec<[f32; 2]> = (0..n)
+        .map(|i| {
+            let a = std::f32::consts::TAU * i as f32 / n as f32;
+            let rr = r * rng.range(0.8, 1.1);
+            [rr * a.cos(), rr * 0.8 * a.sin()]
+        })
+        .collect();
+    let water = kit.color("garden.pond");
+    let y = kit.num("garden.water_level");
+    // fan from the centre keeps every triangle facing up even for a
+    // slightly concave outline
+    for i in 0..n {
+        let (a, b) = (outline[i], outline[(i + 1) % n]);
+        m.convex_tri([0.0, y, 0.0], [a[0], y, a[1]], [b[0], y, b[1]], [0.0, y - 1.0, 0.0], water);
+    }
+    let stones = kit.colors("garden.rim_stones");
+    for i in 0..n * 2 {
+        let t = i as f32 / 2.0;
+        let (a, b) = (outline[t.floor() as usize % n], outline[(t.floor() as usize + 1) % n]);
+        let f = t.fract();
+        let p = [a[0] + (b[0] - a[0]) * f, 0.0, a[1] + (b[1] - a[1]) * f];
+        let s = r * rng.range(0.1, 0.16);
+        let color = *rng.pick(stones);
+        m.blob(add(p, [0.0, s * 0.35, 0.0]), [s, s * 0.6, s * 0.9], &mut rng, 0.15, color);
+    }
+    let reed = kit.color("garden.reed");
+    for _ in 0..3 {
+        let p = outline[rng.below(n)];
+        crate::nature::tuft(&mut m, [p[0] * 0.9, y, p[1] * 0.9], kit.num("garden.reed_height"), &mut rng, reed);
+    }
+    m
+}
+
+/// Pool `w` by `d` (inner water area), raised: a rim with coping around the
+/// water, a tiled band above the water line and a ladder.
+pub fn pool(kit: &Kit, w: f32, d: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let c = kit.num("garden.coping");
+    // a raised pool: the rim stands on the ground, the water below its top
+    let ch = kit.num("garden.pool_rim");
+    let coping = kit.color("garden.coping");
+    let (hw, hd) = (w / 2.0, d / 2.0);
+    for (a, b) in [
+        ([-hw - c, 0.0, -hd - c], [hw + c, ch, -hd]),
+        ([-hw - c, 0.0, hd], [hw + c, ch, hd + c]),
+        ([-hw - c, 0.0, -hd], [-hw, ch, hd]),
+        ([hw, 0.0, -hd], [hw + c, ch, hd]),
+    ] {
+        m.bevel_box(a, b, 0.02, coping, false);
+    }
+    let y = ch - kit.num("garden.pool_freeboard");
+    // tiled inner wall band just below the coping, water inside
+    flat_rect(&mut m, -hw, -hd, hw, hd, y, kit.color("garden.pool"));
+    // tiled band of the inner wall above the water, facing into the pool
+    let tile = kit.color("garden.pool_edge");
+    for (a, b) in [([-hw, hd], [hw, hd]), ([hw, -hd], [-hw, -hd]), ([hw, hd], [hw, -hd]), ([-hw, -hd], [-hw, hd])] {
+        let mid = [(a[0] + b[0]) / 2.0, 0.0, (a[1] + b[1]) / 2.0];
+        let outside = [mid[0] * 2.0, (y + ch) / 2.0, mid[2] * 2.0];
+        m.convex_quad([[a[0], y, a[1]], [b[0], y, b[1]], [b[0], ch, b[1]], [a[0], ch, a[1]]], outside, tile);
+    }
+    let metal = kit.color("garden.ladder");
+    for x in [hw * 0.5 - 0.25, hw * 0.5 + 0.25] {
+        m.beam([x, y - 0.3, hd - 0.15], [x, ch + 0.5, hd - 0.15], 0.04, metal);
+        m.beam([x, ch + 0.5, hd - 0.15], [x, ch + 0.5, hd + 0.25], 0.04, metal);
+    }
+    m
+}
+
+// ---------------------------------------------------------------- house rows
+
+/// Wall that fills the wedge gap between two houses of a curved row:
+/// `outline` is the gap's floor plan (3 or 4 points, convex), `h` its height,
+/// `facade` the palette colour of the neighbour's facade. A cap in the
+/// darker shade closes the top.
+pub fn gap_filler(kit: &Kit, outline: &[[f32; 2]], h: f32, facade: u8) -> Mesh {
+    let mut m = Mesh::new();
+    if outline.len() < 3 {
+        return m;
+    }
+    let n = outline.len();
+    let cx = outline.iter().map(|p| p[0]).sum::<f32>() / n as f32;
+    let cz = outline.iter().map(|p| p[1]).sum::<f32>() / n as f32;
+    let cap_h = kit.num("roof.gap_cap");
+    let center = [cx, h / 2.0, cz];
+    for i in 0..n {
+        let (a, b) = (outline[i], outline[(i + 1) % n]);
+        m.convex_quad([[a[0], 0.0, a[1]], [b[0], 0.0, b[1]], [b[0], h - cap_h, b[1]], [a[0], h - cap_h, a[1]]], center, facade);
+        let cap = kit.darker(facade, 1);
+        m.convex_quad([[a[0], h - cap_h, a[1]], [b[0], h - cap_h, b[1]], [b[0], h, b[1]], [a[0], h, a[1]]], center, cap);
+    }
+    flat_poly(&mut m, outline, h, kit.darker(facade, 1));
+    m
+}
+
+// ---------------------------------------------------------------- roofs
+
+/// Air-conditioning unit for a flat roof: bevelled box, fan on top.
+pub fn ac_unit(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let [w, h, d] = [kit.num("roof.ac_w"), kit.num("roof.ac_h"), kit.num("roof.ac_d")];
+    let body = kit.color("roof.unit");
+    m.bevel_box([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, h, d / 2.0], 0.03, body, false);
+    m.cylinder([0.0, h, 0.0], d * 0.38, d * 0.38, 0.02, 8, kit.color("roof.fan"), true);
+    m.cylinder([0.0, h + 0.02, 0.0], d * 0.08, d * 0.08, 0.02, 6, body, true);
+    // feet
+    for x in [-w / 2.0 + 0.08, w / 2.0 - 0.18] {
+        m.cuboid([x, -0.06, -d / 2.0], [x + 0.1, 0.0, d / 2.0], kit.color("roof.fan"), false);
+    }
+    m
+}
+
+/// Ventilation box with a sloped hood, or a vent pipe with a cap (`pipe`).
+pub fn vent(kit: &Kit, pipe: bool) -> Mesh {
+    let mut m = Mesh::new();
+    let c = kit.color("roof.unit");
+    if pipe {
+        let r = kit.num("roof.pipe_r");
+        m.cylinder([0.0; 3], r, r, 0.7, 6, c, false);
+        m.cylinder([0.0, 0.75, 0.0], r * 2.0, r * 0.5, 0.12, 6, c, true);
+        m.cylinder([0.0, 0.7, 0.0], r * 0.6, r * 0.6, 0.05, 6, kit.color("roof.fan"), false);
+    } else {
+        let s = kit.num("roof.vent_size");
+        m.bevel_box([-s / 2.0, 0.0, -s / 2.0], [s / 2.0, s * 0.8, s / 2.0], 0.025, c, false);
+        m.bevel_box([-s * 0.6, s * 0.8, -s * 0.6], [s * 0.6, s * 0.9, s * 0.6], 0.02, kit.darker(c, 1), true);
+        m.cuboid([-s * 0.35, s * 0.25, s / 2.0], [s * 0.35, s * 0.6, s / 2.0 + 0.01], kit.color("roof.fan"), false);
+    }
+    m
+}
+
+/// Parapet around a flat roof `w` by `d` (outer size, centred, base at
+/// y = 0 on the roof slab) in the facade colour, with a coping on top.
+pub fn parapet(kit: &Kit, w: f32, d: f32, facade: u8) -> Mesh {
+    let mut m = Mesh::new();
+    let t = kit.num("roof.parapet_thickness");
+    let h = kit.num("roof.parapet_height");
+    let cap = kit.color("roof.coping");
+    let (hw, hd) = (w / 2.0, d / 2.0);
+    for (a, b) in [
+        ([-hw, 0.0, -hd], [hw, h, -hd + t]),
+        ([-hw, 0.0, hd - t], [hw, h, hd]),
+        ([-hw, 0.0, -hd + t], [-hw + t, h, hd - t]),
+        ([hw - t, 0.0, -hd + t], [hw, h, hd - t]),
+    ] {
+        m.cuboid(a, b, facade, false);
+        m.bevel_box([a[0] - 0.03, h, a[2] - 0.03], [b[0] + 0.03, h + 0.06, b[2] + 0.03], 0.015, cap, true);
+    }
+    m
+}
+
+/// Flat roof details for a roof `w` by `d`: parapet plus a few AC units and
+/// vents on free spots, deterministic per building.
+pub fn flat_roof(kit: &Kit, seed: u64, w: f32, d: f32, facade: u8, key: u64) -> Mesh {
+    let mut m = parapet(kit, w, d, facade);
+    let mut rng = Rng::for_object(seed, "flat_roof", &[key]);
+    let inner = (w - 2.0, d - 2.0);
+    if inner.0 <= 0.5 || inner.1 <= 0.5 {
+        return m;
+    }
+    let n = ((w * d) / kit.num("roof.area_per_unit")).ceil().clamp(1.0, 8.0) as usize;
+    let mut taken: Vec<[f32; 2]> = Vec::new();
+    let (ac, pipe, boxv) = (ac_unit(kit), vent(kit, true), vent(kit, false));
+    for _ in 0..n * 3 {
+        if taken.len() >= n {
+            break;
+        }
+        let p = [rng.range(-inner.0 / 2.0, inner.0 / 2.0), rng.range(-inner.1 / 2.0, inner.1 / 2.0)];
+        if taken.iter().any(|q| (q[0] - p[0]).hypot(q[1] - p[1]) < 1.6) {
+            continue;
+        }
+        taken.push(p);
+        let piece = match rng.below(3) {
+            0 => &ac,
+            1 => &pipe,
+            _ => &boxv,
+        };
+        let yaw = rng.below(4) as f32 * std::f32::consts::FRAC_PI_2;
+        let lift = if std::ptr::eq(piece, &ac) { 0.06 } else { 0.0 };
+        m.extend_placed(piece, &Place::at([p[0], lift, p[1]]).yaw(yaw));
+    }
+    m
+}
+
+/// Chimney material.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Chimney {
+    Brick,
+    Plaster,
+}
+
+/// Chimney for a pitched roof: a stack `h` metres tall above its base (the
+/// caller sinks the base into the roof), a cap plate and one or two pots.
+pub fn chimney(kit: &Kit, seed: u64, kind: Chimney, h: f32, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "chimney", &[kind as u64, key]);
+    let (w, d) = (kit.num("roof.chimney_w") * rng.range(0.9, 1.2), kit.num("roof.chimney_d"));
+    let body = match kind {
+        Chimney::Brick => kit.color("roof.chimney_brick"),
+        Chimney::Plaster => *rng.pick(kit.colors("roof.chimney_plaster")),
+    };
+    m.bevel_box([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, h, d / 2.0], 0.02, body, false);
+    if kind == Chimney::Brick {
+        // a darker band below the cap, like a corbelled course
+        m.cuboid([-w / 2.0 - 0.03, h - 0.22, -d / 2.0 - 0.03], [w / 2.0 + 0.03, h - 0.14, d / 2.0 + 0.03], kit.darker(body, 1), true);
+    }
+    let o = kit.num("roof.chimney_overhang");
+    m.bevel_box([-w / 2.0 - o, h, -d / 2.0 - o], [w / 2.0 + o, h + 0.07, d / 2.0 + o], 0.02, kit.color("roof.coping"), true);
+    let pots = if w > 0.6 { 2 } else { 1 };
+    let pot = kit.color("roof.chimney_pot");
+    for i in 0..pots {
+        let x = if pots == 1 { 0.0 } else { (i as f32 - 0.5) * w * 0.5 };
+        m.cylinder([x, h + 0.07, 0.0], 0.09, 0.07, 0.25, 6, pot, false);
+    }
+    m.socket("socket_smoke", [0.0, h + 0.35, 0.0], [0.0, 1.0, 0.0]);
+    m
+}

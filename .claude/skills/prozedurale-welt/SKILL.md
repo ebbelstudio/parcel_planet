@@ -1,6 +1,6 @@
 ---
 name: prozedurale-welt
-description: Nutzen bei Arbeit an crates/procgen oder assets/pipeline/procgen.ron, also an Straßen, Zäunen, Hecken, Mauern, Masten, Laternen, Gleisen, Weichen, Feldern, Bodendecke, Flüssen, Brücken, Baustellen, Gerüsten, Verfall, Paketen, Containern, Ladeflächen, Kaimauern, Bahnsteigen, Start- und Landebahnen, Wolken, Rauch, Regen, Seegang oder Schiffsbewegung. Trigger: prozedural, procgen, per Code erzeugt, Straßenbaukasten, Verfall, Baustelle, Seegang, Wellen, Schiff schaukelt, Kontaktblatt procgen.
+description: Nutzen bei Arbeit an crates/procgen oder assets/pipeline/procgen.ron, also an Straßen, Zäunen, Hecken, Mauern, Masten, Laternen, Gleisen, Weichen, Feldern, Bodendecke, Flüssen, Brücken, Baustellen, Gerüsten, Verfall, Paketen, Containern, Ladeflächen, Kaimauern, Bahnsteigen, Start- und Landebahnen, Wolken, Rauch, Regen, Seegang oder Schiffsbewegung, Fahrbahnmarkierungen, Parkplätzen, Gehwegfugen, Ampeln, Gärten, Teichen, Pools, Keilspalten in Häuserzeilen, Dachaufbauten oder Schornsteinen. Trigger: prozedural, procgen, per Code erzeugt, Straßenbaukasten, Verfall, Baustelle, Seegang, Wellen, Schiff schaukelt, Kontaktblatt procgen, Ampel, Parkbucht, Schornstein, Klimagerät.
 ---
 
 # Prozedurale Welt-Elemente
@@ -27,4 +27,6 @@ cargo run --release -p procgen --bin pp-procgen -- ships     # Heben, Stampfen, 
 - Gebäude kommen von Meshy nur im Zustand „fertig“. Baustelle, Gerüst und Verfall liefert `site` als Überlagerung aus der Bounding Box. Dazu kommt die Farbabdunkelung `Kit::darker`, die keine Farbe heller machen darf. (Test: decay_darkens_and_never_brightens)
 - Pakete haben genaue DIN-A-Stufen auf dem 0,125-m-Raster, Container ISO-Maße. Terminal-, Bahn- und Flughafenflächen liegen auf dem 8-m-Raster (`infra.cell`). (Test: parcels_have_exact_din_sizes_and_label_sockets, containers_have_iso_sizes)
 - Blumen baut der 3D-Thread (`nat_flower_*`). Hier gibt es nur ihre Platzierung in der Bodendecke. (nur Absprache)
-- Kleine Teile wie Pakete, Laternen, Bodendecke und Rauch bleiben im Budget für Requisiten (höchstens 400 Dreiecke). (Test: small_pieces_stay_inside_the_prop_budget)
+- Kleine Teile wie Pakete, Laternen, Ampeln, Dachgeräte, Schornsteine, Bodendecke und Rauch bleiben im Budget für Requisiten (höchstens 400 Dreiecke). (Test: small_pieces_stay_inside_the_prop_budget)
+- Stil wie die Meshy-Modelle: Freistehende Kästen baut man mit `Mesh::bevel_box` und Fase `bevel.wall`. Kacheln, die an Nachbarteile stoßen, bekommen keine Fase. Pakete haben je Stufe ein zusätzliches Detail: XS Streifen, S Etikett, M Klebekreuz mit Grifflöchern, L Eckschutz, XL Gurte. (Test: parcels_have_exact_din_sizes_and_label_sockets; sonst nur Absprache)
+- Stadtbild-Teile liegen in `town`. Markierungen sind flach und zeigen nach oben, in der Höhe, die der Aufrufer angibt. Ampeln stehen an der rechten Ecke jedes Arms und blicken zum ankommenden Verkehr, ein Fahrer Richtung +Z hat +X links. Füllwände nehmen die Palettenfarbe der Nachbarfassade. (Test: town_markings_lie_flat_and_face_up, traffic_light_has_three_lamp_sockets_facing_traffic, gap_filler_fills_exactly_its_outline_in_the_facade_colour)

@@ -301,6 +301,25 @@ pub fn barrier(kit: &Kit, mesh: &mut Mesh, p: V3, right: V3, w: f32) {
     }
 }
 
+/// Joint grid of the sidewalk slabs (`town.slab`) on both sidewalks.
+fn sidewalk_joints(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass) {
+    let cw = class.carriageway(kit) / 2.0;
+    let (x0, x1) = (cw + kit.num("road.curb_width"), cw + class.sidewalk(kit));
+    let y = kit.num("road.curb_height") + kit.num("road.paint_lift");
+    let slab = kit.num("town.slab");
+    let j = kit.num("town.joint");
+    let c = kit.color("town.joint");
+    let n = ((x1 - x0) / slab).round().max(1.0) as usize;
+    let mut always = || true;
+    for side in [-1.0f32, 1.0] {
+        paint(mesh, path, side * (x0 + x1) / 2.0, x1 - x0, y, c, Some((j, slab - j)), &mut always);
+        for i in 1..n {
+            let x = x0 + (x1 - x0) * i as f32 / n as f32;
+            paint(mesh, path, side * x, j, y, c, None, &mut always);
+        }
+    }
+}
+
 fn build_along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, path: &[PathPoint], width_at: &dyn Fn(f32) -> f32, keys: &[u64]) -> Mesh {
     let mut mesh = Mesh::new();
     let mut rng = Rng::for_object(seed, "road", keys);
@@ -309,6 +328,9 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, path: &
         RoadState::Construction => construction_props(kit, &mut mesh, path, class, &mut rng),
         _ => {
             markings(kit, &mut mesh, path, class, &mut rng, state.wear());
+            if (width_at(0.0) - width_at(1.0)).abs() < 1e-4 {
+                sidewalk_joints(kit, &mut mesh, path, class);
+            }
             wear_details(kit, &mut mesh, path, class, &mut rng, state.wear());
         }
     }
