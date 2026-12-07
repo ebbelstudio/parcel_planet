@@ -29,6 +29,8 @@ pub struct WorldStyle {
     pub scatter_radius_m: f32,
     pub scatter_small: Vec<String>,
     pub scatter_small_radius_m: f32,
+    pub cover_radius_m: f64,
+    pub flower_radius_m: f64,
     pub water_fill_m: f32,
     pub water_alpha: f32,
     pub water_flow_m_per_s: f32,

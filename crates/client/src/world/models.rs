@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 pub struct Part {
     pub mesh: Handle<Mesh>,
     pub material: Handle<StandardMaterial>,
+    /// Material name in the glTF file (e.g. `petal` for tintable flowers).
+    pub material_name: Option<String>,
     pub transform: Transform,
 }
 
@@ -136,9 +138,21 @@ pub fn finish_loading(
             .filter_map(|n| nodes.get(n))
             .flat_map(|n| n.children.iter().map(Handle::id))
             .collect();
+        let names: HashMap<_, String> = gltf
+            .named_materials
+            .iter()
+            .map(|(name, h)| (h.id(), name.to_string()))
+            .collect();
+        let ctx = Ctx {
+            nodes: &nodes,
+            meshes: &meshes,
+            assets: &assets,
+            path: &path,
+            names: &names,
+        };
         let mut complete = true;
         for root in gltf.nodes.iter().filter(|n| !children.contains(&n.id())) {
-            complete &= collect(root, Transform::IDENTITY, &nodes, &meshes, &assets, &path, &mut model);
+            complete &= collect(root, Transform::IDENTITY, &ctx, &mut model);
         }
         if complete {
             *slot = Slot::Ready(model);
@@ -146,15 +160,23 @@ pub fn finish_loading(
     }
 }
 
-fn collect(
-    node: &Handle<GltfNode>,
-    parent: Transform,
-    nodes: &Assets<GltfNode>,
-    meshes: &Assets<GltfMesh>,
-    assets: &AssetServer,
-    path: &bevy::asset::AssetPath<'static>,
-    out: &mut ModelParts,
-) -> bool {
+/// What `collect` needs from the loaded glTF file.
+struct Ctx<'a> {
+    nodes: &'a Assets<GltfNode>,
+    meshes: &'a Assets<GltfMesh>,
+    assets: &'a AssetServer,
+    path: &'a bevy::asset::AssetPath<'static>,
+    names: &'a HashMap<AssetId<bevy::gltf::GltfMaterial>, String>,
+}
+
+fn collect(node: &Handle<GltfNode>, parent: Transform, ctx: &Ctx, out: &mut ModelParts) -> bool {
+    let Ctx {
+        nodes,
+        meshes,
+        assets,
+        path,
+        names,
+    } = *ctx;
     let Some(n) = nodes.get(node) else {
         return false;
     };
@@ -177,13 +199,14 @@ fn collect(
             out.parts.push(Part {
                 mesh: p.mesh.clone(),
                 material,
+                material_name: p.material.as_ref().and_then(|h| names.get(&h.id()).cloned()),
                 transform: world,
             });
         }
     }
     let mut ok = true;
     for child in &n.children {
-        ok &= collect(child, world, nodes, meshes, assets, path, out);
+        ok &= collect(child, world, ctx, out);
     }
     ok
 }
@@ -222,17 +245,76 @@ pub fn spawn_waiting(
 #[derive(Resource, Default)]
 pub struct StaticInstances {
     pub by_model: HashMap<String, Vec<Transform>>,
+    /// Instances whose `petal` material takes a colour of their own (flowers).
+    pub tinted: HashMap<String, Vec<(Transform, Color)>>,
     pub spawned: usize,
 }
+
+impl StaticInstances {
+    pub fn waiting(&self) -> usize {
+        self.by_model.values().map(Vec::len).sum::<usize>()
+            + self.tinted.values().map(Vec::len).sum::<usize>()
+    }
+}
+
+/// Material name of the tintable part of flower models (asset pipeline).
+pub const PETAL: &str = "petal";
 
 pub fn spawn_static(
     mut commands: Commands,
     mut library: ResMut<ModelLibrary>,
     assets: Res<AssetServer>,
     mut pending: ResMut<StaticInstances>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut petals: Local<HashMap<[u8; 4], Handle<StandardMaterial>>>,
 ) {
-    if pending.by_model.is_empty() {
+    if pending.by_model.is_empty() && pending.tinted.is_empty() {
         return;
+    }
+    let mut done_tinted = Vec::new();
+    for (id, list) in pending.tinted.iter() {
+        library.request(id, &assets);
+        if !library.settled(id) {
+            continue;
+        }
+        done_tinted.push(id.clone());
+        let Some(model) = library.get(id) else {
+            continue;
+        };
+        let mut batch = Vec::with_capacity(list.len() * model.parts.len());
+        for (t, color) in list {
+            let petal = petals
+                .entry(color.to_srgba().to_u8_array())
+                .or_insert_with(|| {
+                    materials.add(StandardMaterial {
+                        base_color: *color,
+                        perceptual_roughness: 0.8,
+                        double_sided: true,
+                        cull_mode: None,
+                        ..default()
+                    })
+                })
+                .clone();
+            for p in &model.parts {
+                let material = if p.material_name.as_deref() == Some(PETAL) {
+                    petal.clone()
+                } else {
+                    p.material.clone()
+                };
+                batch.push((
+                    Mesh3d(p.mesh.clone()),
+                    MeshMaterial3d(material),
+                    t.mul_transform(p.transform),
+                    bevy::light::NotShadowCaster,
+                ));
+            }
+        }
+        commands.spawn_batch(batch);
+    }
+    for id in done_tinted {
+        if let Some(list) = pending.tinted.remove(&id) {
+            pending.spawned += list.len();
+        }
     }
     let mut done = Vec::new();
     for (id, transforms) in pending.by_model.iter() {

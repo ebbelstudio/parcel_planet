@@ -27,6 +27,11 @@ WorldStyle(
     scatter_radius_m: 900.0,
     scatter_small: ["nat_grass", "nat_flowers", "nat_fern", "nat_mushroom", "nat_stones"],
     scatter_small_radius_m: 350.0,
+    // Ground cover from procgen (grass tufts, clover, pebbles, flowers): about two
+    // pieces per square metre, so only around the centre where the camera comes close.
+    cover_radius_m: 160.0,
+    // Flowers are models of their own (three parts each): a smaller circle.
+    flower_radius_m: 90.0,
 
     // Water surface: height above the river bed, flow speed of the texture.
     water_fill_m: 2.0,

@@ -14,6 +14,7 @@
 
 pub mod agents;
 pub mod camera;
+pub mod cover;
 pub mod frame;
 pub mod models;
 pub mod roads;
@@ -85,6 +86,10 @@ pub struct CityView {
     pub roads: RoadCells,
     /// Street meshes per terrain chunk, handed to the chunk when it is built.
     pub streets: HashMap<(usize, usize), Mesh>,
+    /// Ground cover meshes per terrain chunk, flowers until they are spawned.
+    pub cover: HashMap<(usize, usize), Mesh>,
+    pub flowers: Vec<(Transform, Color)>,
+    pub cover_pieces: usize,
     /// Sideways offset from the street centre line: walkers on the sidewalk,
     /// vehicles in their lane (from the street class).
     pub walk_offset_m: f32,
@@ -175,7 +180,7 @@ fn setup_world(world: &mut World) {
         Ok((link, city, frame, grid)) => {
             let mut link = link;
             let mut view = city;
-            view.scatter_items = populate(world, &mut link, &view, frame, &grid);
+            view.scatter_items = populate(world, &mut link, &mut view, frame, &grid);
             view.setup_ms = started.elapsed().as_secs_f64() * 1000.0;
             info!(
                 system = "client",
@@ -454,11 +459,31 @@ fn start_game(
         lift: style.road_lift_m,
     };
     let streets = streets::build(&kit, &layout, &plots.pieces(), &grid, &frame);
+    let cover_started = std::time::Instant::now();
+    let cover = cover::build(
+        &kit,
+        o.seed,
+        &grid,
+        &frame,
+        &roads,
+        style.cover_radius_m,
+        style.flower_radius_m,
+        style.chunk_cells,
+    );
+    debug!(
+        system = "client",
+        pieces = cover.pieces,
+        ms = cover_started.elapsed().as_secs_f64() * 1000.0,
+        "ground cover built"
+    );
     let view = CityView {
         name: info["name"].as_str().unwrap_or_default().to_owned(),
         plots,
         roads,
         streets,
+        cover: cover.chunks,
+        flowers: cover.flowers,
+        cover_pieces: cover.pieces,
         walk_offset_m: (carriageway + sidewalk) / 2.0,
         drive_offset_m: carriageway / 4.0,
         buildings,
@@ -484,7 +509,7 @@ fn start_game(
 fn populate(
     world: &mut World,
     link: &mut GameLink,
-    view: &CityView,
+    view: &mut CityView,
     frame: WorldFrame,
     grid: &HeightGrid,
 ) -> usize {
@@ -525,6 +550,8 @@ fn populate(
     // Scatter objects of the whole area, in squares the query allows.
     let style = world.resource::<WorldStyle>().clone();
     let mut scatter = models::StaticInstances::default();
+    let flowers = std::mem::take(&mut view.flowers);
+    scatter.tinted.insert(cover::flower_model().to_owned(), flowers);
     let side = grid.cells_x() as i64 * grid.step;
     let tile = 2000.min(side);
     let mut items = 0usize;
@@ -618,6 +645,13 @@ fn build_chunks(
                 MeshMaterial3d(materials.road.clone()),
             ));
         }
+        if let Some(cover) = view.cover.remove(&(ci, cj)) {
+            chunk.with_child((
+                Mesh3d(meshes.add(cover)),
+                MeshMaterial3d(materials.road.clone()),
+                bevy::light::NotShadowCaster,
+            ));
+        }
         if let Some(water) = terrain::water_mesh(&grid, &frame, style.water_fill_m, rect) {
             chunk.with_child((
                 Mesh3d(meshes.add(water)),
@@ -656,6 +690,7 @@ pub fn stats(world: &mut World) -> Value {
         "city": view.name,
         "buildings": view.buildings.len(),
         "scatter_items": view.scatter_items,
+        "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,
         "setup_ms": view.setup_ms,
@@ -669,7 +704,7 @@ pub fn stats(world: &mut World) -> Value {
         .count()
         + world
             .get_resource::<models::StaticInstances>()
-            .map_or(0, |s| s.by_model.values().map(Vec::len).sum());
+            .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
