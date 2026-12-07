@@ -74,3 +74,4 @@ Prüfen: `cargo test --workspace` (schnell), `cargo clippy --workspace --all-tar
 | Simulation, Kommandos, Events, Selbstprüfungen | `simulation` |
 | Datendateien, Balancing-Werte, Sprachdateien | `content-daten` |
 | Spiel ohne Fenster bedienen, Logs, Fehlercodes, Abstürze, Replays | `testschnittstelle` |
+| 3D-Modelle, Meshy, Asset-Pipeline, Aufkleber | `3d-assets` |

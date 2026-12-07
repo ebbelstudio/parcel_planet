@@ -28,4 +28,4 @@ Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
 - Der Meshy-Schlüssel steht nur im macOS-Schlüsselbund (`meshy-api-key`), nie in Dateien, Logs oder Nachrichten. (nur Absprache)
 - Meshy-Kennzeichnungen in Dateien nicht entfernen (Nutzungsbedingungen). Die Nachbearbeitung übernimmt `asset` und `extras`. (nur Absprache)
 - Rohdaten in `assets/raw/` sind die einzige Kopie, Meshy löscht nach 3 Tagen. Nicht löschen. (nur Absprache)
-- Freigabe steht in `approval` der `.meta.ron`. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)
+- Freigabe steht im Feld `approval` der meta.ron-Datei neben dem Modell. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)
