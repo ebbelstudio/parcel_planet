@@ -13,7 +13,7 @@ use super::geom::{
 };
 use super::graph::{Face, Graph};
 use super::site::{DRY, SiteMap};
-use super::{Block, BlockKind, CityStreets, Plot, RoadClass, Yard};
+use super::{Access, Block, BlockKind, CityStreets, Plot, RoadClass, Yard};
 use crate::rng::Rng;
 use crate::trig::{angle_of, dir};
 use content::{PlotStyle, StreetGen};
@@ -334,6 +334,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         self.plots.push(Plot {
             outline: quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16)),
             yard,
+            access: Access::None,
             x_dm: c.0 as i32,
             y_dm: c.1 as i32,
             front_deg: (back_deg + 180).rem_euclid(360) as u16,
@@ -971,10 +972,17 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         .collect();
     order.sort();
     let mut landmarks_left = inp.landmarks;
-    for (_, fi) in order {
+    // The sides of the market come first, so that houses face the square
+    // and not the streets that lead away from it.
+    for (market_round, &(_, fi)) in [true, false]
+        .into_iter()
+        .flat_map(|round| order.iter().map(move |o| (round, o)))
+    {
         let f = &inp.faces[fi];
         let block = inp.block_of_face[fi];
-        if block.is_some_and(|b| inp.blocks[b as usize].kind != BlockKind::Housing) {
+        if block.is_some_and(|b| inp.blocks[b as usize].kind != BlockKind::Housing)
+            || (market_round && !f.edges.iter().any(|h| g.edges[h.0 as usize].market))
+        {
             continue;
         }
         let n = f.edges.len();
@@ -1049,6 +1057,31 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
                 ch,
             });
         }
+        if market_round {
+            // A town hall or church in the middle of a side of the market,
+            // rows on both sides of it.
+            let lw = i64::from(inp.p.centre.landmark_plot_m.0) * 10;
+            for st in &stretches {
+                let Some((ma, mb)) = st.ch.market else {
+                    continue;
+                };
+                let (ch, a, b) = (&st.ch, ma.max(st.a), mb.min(st.b));
+                let s = (a + b - lw) / 2;
+                if landmarks_left > 0
+                    && b - a >= lw
+                    && pl
+                        .place(rng, ch, block, s, lw, b, Kind::Landmark, None)
+                        .is_some()
+                {
+                    landmarks_left -= 1;
+                    pl.fill(rng, ch, block, a, s, None, None);
+                    pl.fill(rng, ch, block, s + lw, b, None, None);
+                } else if b > a {
+                    pl.fill(rng, ch, block, a, b, None, None);
+                }
+            }
+            continue;
+        }
         // Corner plots first: each takes the end of the frontage before
         // the corner and the start of the one after it.
         let m = stretches.len();
@@ -1085,25 +1118,6 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
                 continue;
             }
             let (start, end) = (start.map(|(id, _)| id), end.map(|(id, _)| id));
-            // A town hall or church in the middle of a side of the market.
-            let lw = i64::from(inp.p.centre.landmark_plot_m.0) * 10;
-            if let Some((ma, mb)) = ch.market
-                && landmarks_left > 0
-            {
-                let (ma, mb) = (ma.max(a), mb.min(b));
-                if mb - ma >= lw {
-                    let s = (ma + mb - lw) / 2;
-                    if pl
-                        .place(rng, ch, block, s, lw, b, Kind::Landmark, None)
-                        .is_some()
-                    {
-                        landmarks_left -= 1;
-                        pl.fill(rng, ch, block, a, s, start, None);
-                        pl.fill(rng, ch, block, s + lw, b, None, end);
-                        continue;
-                    }
-                }
-            }
             pl.fill(rng, ch, block, a, b, start, end);
         }
     }

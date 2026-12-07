@@ -1313,6 +1313,9 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
         st.area_per_building_m2,
         st.citizens_per_park,
         st.max_attempts,
+        st.drive_m,
+        st.passage_house_m,
+        st.centre.exit_m,
         st.centre.landmark_plot_m.0,
         st.centre.landmark_plot_m.1,
     ];

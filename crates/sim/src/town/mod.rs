@@ -88,6 +88,8 @@ pub struct Plot {
     pub outline: [(i16, i16); 4],
     /// What lies around the house: not every house has a garden.
     pub yard: Yard,
+    /// How cars reach a garage or parking spaces in the yard.
+    pub access: Access,
     /// Rectangle on the front edge that lies inside the outline: its
     /// centre, the compass direction the front faces (towards the road),
     /// its width along the road and its depth. Houses are placed in it.
@@ -166,6 +168,17 @@ pub enum Yard {
     Parking,
     /// Paved yard.
     Paved,
+}
+
+/// How a car gets from the street to the yard of a plot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    None,
+    /// A drive beside the house.
+    Drive,
+    /// A gateway through the house, as rows have them.
+    Passage,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -477,6 +490,39 @@ pub fn place_house(plot: &mut Plot, size_dm: (u32, u32)) -> House {
     house
 }
 
+/// A garage or parking spaces behind a house need a way in from the
+/// street (Keith, 07.12.2026): a drive beside a detached house, a gateway
+/// through a house in a row. Where neither fits, the yard is a garden or
+/// a paved court instead. Call once the house stands.
+pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
+    let Some(house) = plot.house else {
+        return;
+    };
+    if !matches!(plot.yard, Yard::Garage | Yard::Parking) {
+        return;
+    }
+    let free = plot.width_dm.saturating_sub(house.width_dm);
+    let beside = if plot.house_side == 0 { free / 2 } else { free };
+    plot.access = if plot.attached {
+        if house.width_dm >= p.passage_house_m * 10 && house.depth_dm < plot.depth_dm {
+            Access::Passage
+        } else {
+            Access::None
+        }
+    } else if beside >= p.drive_m * 10 {
+        Access::Drive
+    } else {
+        Access::None
+    };
+    if plot.access == Access::None {
+        plot.yard = if plot.attached {
+            Yard::Paved
+        } else {
+            Yard::Garden
+        };
+    }
+}
+
 /// Streets that exist today: main roads, every stretch with a house on it and the
 /// shortest way from there to the middle of the town. The rest of the net
 /// is planned and appears as the town grows.
@@ -556,6 +602,22 @@ pub fn mark_built(layout: &mut CityStreets) {
             }
             let t = layout.segments[i];
             k = if t.a == k { t.b } else { t.a };
+        }
+    }
+    // A street is built from one junction to the next: no stub ends in
+    // front of the last house.
+    let mut todo: Vec<u32> = (0..layout.segments.len() as u32)
+        .filter(|&i| reached[i as usize])
+        .collect();
+    while let Some(i) = todo.pop() {
+        let s = layout.segments[i as usize];
+        for k in [s.a, s.b] {
+            if let [(_, one), (_, two)] = next[k as usize][..] {
+                let other = if one == i { two } else { one };
+                if !std::mem::replace(&mut reached[other as usize], true) {
+                    todo.push(other);
+                }
+            }
         }
     }
     for (s, r) in layout.segments.iter_mut().zip(reached) {

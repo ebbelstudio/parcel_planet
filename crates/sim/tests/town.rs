@@ -205,6 +205,22 @@ fn cities_get_streets_blocks_plots_and_houses() {
         assert_eq!(plot.building, Some(b_index as u32));
         let house = plot.house.expect("a building has a house");
         assert!(house.width_dm <= plot.house_max_dm.0 && house.depth_dm <= plot.house_max_dm.1);
+        // A garage or parking behind the house has a way in from the
+        // street (Keith, 07.12.2026).
+        use sim::town::{Access, Yard};
+        let cars = matches!(plot.yard, Yard::Garage | Yard::Parking);
+        assert_eq!(cars, plot.access != Access::None, "{plot:?}");
+        match plot.access {
+            Access::Drive => {
+                let free = plot.width_dm - house.width_dm;
+                let beside = if plot.house_side == 0 { free / 2 } else { free };
+                assert!(!plot.attached && beside >= sg.drive_m * 10, "{plot:?}");
+            }
+            Access::Passage => {
+                assert!(plot.attached && house.width_dm >= sg.passage_house_m * 10);
+            }
+            Access::None => {}
+        }
         // The house stands on its plot, which follows the street.
         for c in house_corners(plot) {
             assert!(within(&plot.corners(), c, 12.0), "{plot:?} {c:?}");
