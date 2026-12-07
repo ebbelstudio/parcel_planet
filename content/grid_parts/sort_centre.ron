@@ -1,9 +1,10 @@
 // Anlagen im Paketzentrum (Keith, 07.12.2026, nach Bildern aus großen Paketzentren).
 // Raster des Sortierzentrums: 1 m je Zelle. Durchsatz in Paketen je Stunde bei vollem Personal,
-// Fehlerquoten der Scanner in Promille. Startwerte für das Balancing.
+// Fehlerquoten der Scanner in Promille. Startwerte für das Balancing. Größen passen zu den
+// Code-Modellen in crates/procgen/src/conveyor.rs (Teleskopband 4 Zellen Sockel, Wendel 3 × 3).
 [
     GridPart(id: "telescopic_unloader", name_key: "grid-telescopic-unloader-name", desc_key: "grid-telescopic-unloader-desc",
-        role: Unload, sites: [SortCentre, FreightTerminal], size_cells: (2, 12), levels: 1,
+        role: Unload, sites: [SortCentre, FreightTerminal], size_cells: (1, 4), levels: 1,
         throughput_per_hour: 1200, staff: 2, price_cents: 4_000_000, upkeep_cents_per_day: 8_000),
     GridPart(id: "belt_straight", name_key: "grid-belt-straight-name", desc_key: "grid-belt-straight-desc",
         role: Belt, sites: [SortCentre, FreightTerminal], size_cells: (1, 1), levels: 1,
@@ -23,9 +24,9 @@
         throughput_per_hour: 3000, staff: 0, price_cents: 800_000, upkeep_cents_per_day: 1_000),
     GridPart(id: "chute_sorter", name_key: "grid-chute-sorter-name", desc_key: "grid-chute-sorter-desc",
         role: ChuteSorter, sites: [SortCentre], size_cells: (4, 16), levels: 2,
-        throughput_per_hour: 6000, staff: 0, chutes: 8, price_cents: 20_000_000, upkeep_cents_per_day: 20_000),
+        throughput_per_hour: 6000, staff: 0, chutes: 16, price_cents: 20_000_000, upkeep_cents_per_day: 20_000),
     GridPart(id: "spiral_conveyor", name_key: "grid-spiral-conveyor-name", desc_key: "grid-spiral-conveyor-desc",
-        role: Spiral, sites: [SortCentre], size_cells: (4, 4), levels: 2,
+        role: Spiral, sites: [SortCentre], size_cells: (3, 3), levels: 2,
         throughput_per_hour: 2500, staff: 0, price_cents: 2_500_000, upkeep_cents_per_day: 3_000),
     GridPart(id: "manual_check", name_key: "grid-manual-check-name", desc_key: "grid-manual-check-desc",
         role: ManualCheck, sites: [SortCentre], size_cells: (3, 2), levels: 1,

@@ -6,7 +6,7 @@ Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster ba
 
 | Einsatz | Zelle | Ebenen | Besonderheit |
 | --- | --- | --- | --- |
-| Sortierzentrum | 1 m | bis 4 | Förderbänder, Ladezonen, Straßenelemente, Gleisanschluss |
+| Sortierzentrum | 1 m | bis 4, je 2,5 m hoch | Förderbänder, Ladezonen, Straßenelemente, Gleisanschluss |
 | Filiale, Abholpunkt | 1 m | 1 | Schalter, Regale, Packstation-Fächer |
 | Fahrzeug-Innenraum | 0,5 m | 1 bis 2 | Regale, Paletten, Kühlfächer, gesicherte Fächer |
 | Waggon | 0,5 m | 1 bis 2 | zusätzlich Sortierplätze für Bahnpost |
@@ -38,6 +38,7 @@ Grundausstattung in `content/grid_parts/sort_centre.ron`. Jedes Bauteil hat eine
 - Ob ein Scanner ein Paket erkennt, folgt aus der Fehlerquote zur Etikettart des Pakets und einem deterministischen Wurf über die Paketnummer. Gedruckte Etiketten kommen von Firmen, handschriftliche von Haushalten, beschädigte aus grober Behandlung.
 - Nicht erkannte Pakete ohne erreichbare Nachkontrolle sind ein Prüfungsfehler im Editor („Abweisband ohne Ziel“).
 - Fehlt Personal, sinkt der Durchsatz anteilig.
+- Maße im Sortierzentrum (07.12.2026, wie `crates/procgen/src/conveyor.rs` und `assets/pipeline/procgen.ron`): Zelle 1 m, Ebene 2,5 m, Bandoberkante auf Ebene n bei n × 2,5 m + 0,55 m. Das Hochband hat eine Rutsche je Zelle Länge, der Wendelförderer belegt 3 × 3 Zellen, das Teleskopband einen Sockel von 4 Zellen.
 
 ## Bedienung
 
