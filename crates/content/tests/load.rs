@@ -336,3 +336,34 @@ fn strict_assets_turns_missing_models_into_errors() {
     );
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn grid_parts_need_consistent_roles_and_scanner_values() {
+    let root = scratch("grid");
+    let path = root.join("content/grid_parts/sort_centre.ron");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        // A scanner that reads handwriting better than print.
+        .replace(
+            "fail_printed_permille: 30, fail_handwritten_permille: 250",
+            "fail_printed_permille: 300, fail_handwritten_permille: 250",
+        )
+        // A manual check without staff, a chute sorter without chutes.
+        .replace(
+            "throughput_per_hour: 180, staff: 1",
+            "throughput_per_hour: 180, staff: 0",
+        )
+        .replace("chutes: 8, ", "");
+    std::fs::write(&path, text).unwrap();
+    let errors = errors_for(&root);
+    let err = |entry: &str, field: &str| {
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some(entry) && e.field.as_deref() == Some(field))
+    };
+    assert!(err("scanner_basic", "scanner"), "{errors:?}");
+    assert!(err("manual_check", "staff"), "{errors:?}");
+    assert!(err("chute_sorter", "chutes"), "{errors:?}");
+    assert!(!err("scanner_tunnel", "scanner"), "{errors:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}

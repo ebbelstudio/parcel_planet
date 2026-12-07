@@ -495,6 +495,76 @@ pub struct Industry {
     pub ships: Vec<GoodsGroupId>,
 }
 
+/// Where a grid part can be built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum GridSite {
+    SortCentre,
+    Branch,
+    VehicleInterior,
+    Wagon,
+    FreightTerminal,
+}
+
+/// What a grid part does with the parcels that reach it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum GridRole {
+    /// Takes parcels from a docked truck, swap body or container; staff
+    /// put them on the belt.
+    Unload,
+    /// Carries parcels along.
+    Belt,
+    /// Reads the destination from the label; may fail (`ScannerSpec`).
+    Scanner,
+    /// A fork: sends each parcel left or right by its scan result.
+    Diverter,
+    /// Raised belt that drops each parcel into the chute of its destination.
+    ChuteSorter,
+    /// Spiral conveyor between levels.
+    Spiral,
+    /// Staff read rejected parcels by hand and put them back on the belt.
+    ManualCheck,
+}
+
+/// How well a scanner reads labels. Failure is never without cause: it
+/// depends on the scanner and on the label of the parcel.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScannerSpec {
+    /// Unread parcels with a clean printed label, in permille.
+    pub fail_printed_permille: u32,
+    /// Unread parcels with a handwritten label, in permille.
+    pub fail_handwritten_permille: u32,
+    /// Unread parcels with a damaged or covered label, in permille.
+    pub fail_damaged_permille: u32,
+}
+
+/// A part for the grid editors (`content/grid_parts/`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GridPart {
+    pub id: GridPartId,
+    pub name_key: String,
+    pub desc_key: String,
+    pub role: GridRole,
+    pub sites: Vec<GridSite>,
+    /// Footprint in cells of the site (width, depth).
+    pub size_cells: (u32, u32),
+    /// Height in levels.
+    pub levels: u32,
+    /// Parcels per hour at full staff.
+    pub throughput_per_hour: u32,
+    /// Workers needed at full throughput; fewer workers, less throughput.
+    pub staff: u32,
+    /// Chutes of a chute sorter, one destination each.
+    #[serde(default)]
+    pub chutes: u32,
+    /// Scanners only.
+    #[serde(default)]
+    pub scanner: Option<ScannerSpec>,
+    pub price_cents: i64,
+    pub upkeep_cents_per_day: i64,
+}
+
 /// The five ground kinds the terrain generator knows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Ground {

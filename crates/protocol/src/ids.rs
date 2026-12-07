@@ -170,6 +170,11 @@ content_id!(
     /// A biome (temperate, arid, ...) from `content/biomes/`.
     BiomeId
 );
+content_id!(
+    /// A part for the grid editors (conveyor, scanner, chute sorter, ...) from
+    /// `content/grid_parts/`.
+    GridPartId
+);
 
 #[cfg(test)]
 mod tests {
