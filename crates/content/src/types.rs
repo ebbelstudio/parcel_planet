@@ -174,6 +174,20 @@ impl Wealth {
     }
 }
 
+/// How a building stands on its plot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum BuildingForm {
+    /// Free-standing, with space around it.
+    #[default]
+    Detached,
+    /// Terraced house: flat blank side walls, stands wall to wall in a row.
+    Row,
+    /// Corner house of a row: closes a row end or a junction.
+    Corner,
+    /// Town hall, church: on a large plot facing the market square.
+    Landmark,
+}
+
 /// Building type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -190,6 +204,8 @@ pub struct Building {
     pub wealth: Option<Wealth>,
     /// Model variants (asset ids); rendering picks `building id % len`.
     pub models: Vec<String>,
+    #[serde(default)]
+    pub form: BuildingForm,
 }
 
 /// Parameters of world and city generation.
@@ -213,6 +229,10 @@ pub struct WorldGen {
     pub shops: Vec<(BuildingTypeId, u32)>,
     /// One shop per this many citizens.
     pub citizens_per_shop: u32,
+    /// Landmarks on the market square with the population a city needs
+    /// for each; only cities with a square get them.
+    #[serde(default)]
+    pub landmarks: Vec<(BuildingTypeId, u32)>,
     /// Cities are grouped into countries of about this many cities.
     pub cities_per_country: u16,
     /// Biomes countries are drawn from, with weights.
@@ -288,6 +308,8 @@ pub struct CentreGen {
     pub radius_permille: u32,
     pub square_radius_m: u32,
     pub plots: PlotStyle,
+    /// Plot of a landmark facing the square (width, depth).
+    pub landmark_plot_m: (u32, u32),
 }
 
 /// How frontage is cut into plots.

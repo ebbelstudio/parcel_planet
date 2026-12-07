@@ -89,8 +89,17 @@ pub struct Plot {
     pub house_side: i8,
     /// Houses stand wall to wall with the neighbours.
     pub attached: bool,
-    /// Corner plot at a junction.
+    /// Corner plot: at a junction or at the open end of a row.
     pub corner: bool,
+    /// Large plot facing the market square, for a town hall or church.
+    pub landmark: bool,
+    /// Attached neighbours in the same row, seen from the road.
+    pub left: Option<u32>,
+    pub right: Option<u32>,
+    /// A side wall of the house is exposed: no house stands on that side
+    /// in the row. Set once buildings are placed (`mark_row_ends`).
+    pub open_left: bool,
+    pub open_right: bool,
     /// In the dense centre.
     pub central: bool,
     /// Road segment the front lies on.
@@ -550,6 +559,12 @@ impl<'t, 'a> Builder<'t, 'a> {
     }
 }
 
+/// Front corners of row neighbours closer than this (1.5 m) meet.
+const ROW_JOIN_DM: i64 = 15;
+
+/// How far a landmark plot may step back from the square per try (4 m).
+const LANDMARK_STEP_BACK_DM: i64 = 40;
+
 /// Rivers whose bounding box lies farther than this from the city are left
 /// out of its terrain view; far wider than any river with its banks.
 const NEAR_RIVER_MARGIN_M: i64 = 2000;
@@ -597,6 +612,8 @@ pub struct Site<'a> {
     pub radius_m: u32,
     /// Compass headings the first main roads take (neighbours, port).
     pub towards: &'a [i64],
+    /// Landmark plots to lay out around the square.
+    pub landmarks: u8,
 }
 
 /// Generate streets, parks and plots for one city. Plots carry no
@@ -609,6 +626,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         population,
         radius_m,
         towards,
+        landmarks,
     } = *site;
     let (cx, cy) = (i64::from(centre_m.0) * 10, i64::from(centre_m.1) * 10);
     let radius = i64::from(radius_m) * 10;
@@ -817,7 +835,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         let mid = ((pa.0 + pb.0) / 2, (pa.1 + pb.1) / 2);
         b.segs[i].stage = (b.dist_to_centre(mid) / band).min(i64::from(u16::MAX)) as u16;
     }
-    let mut plots = cut_plots(&mut b, rng);
+    let mut plots = cut_plots(&mut b, rng, landmarks);
     for plot in &mut plots {
         let c = (i64::from(plot.x_dm), i64::from(plot.y_dm));
         plot.stage = (b.dist_to_centre(c) / band).min(i64::from(u16::MAX)) as u16;
@@ -970,9 +988,8 @@ impl DryCache {
 }
 
 /// Cut the frontage of every road into plots.
-fn cut_plots(b: &mut Builder<'_, '_>, rng: &mut Rng) -> Vec<Plot> {
+fn cut_plots(b: &mut Builder<'_, '_>, rng: &mut Rng, landmarks: u8) -> Vec<Plot> {
     let p = b.p;
-    let tol = 3;
     // Chains: runs of segments of one class through nodes with two roads.
     let mut degree = vec![0u32; b.nodes.len()];
     let mut adj: Vec<Vec<u32>> = vec![Vec::new(); b.nodes.len()];
@@ -1025,12 +1042,82 @@ fn cut_plots(b: &mut Builder<'_, '_>, rng: &mut Rng) -> Vec<Plot> {
     }
 
     let mut plots: Vec<Plot> = Vec::new();
-    let mut rects: Vec<Rect> = Vec::new();
+
     let half = b.radius * 3 / 2 + 1000;
-    let mut grid = Grid::new(b.cx, b.cy, half, 300);
-    let mut dry = DryCache::new(b.cx, b.cy, half);
-    let mut near: Vec<u32> = Vec::new();
-    let mut near_segs: Vec<u32> = Vec::new();
+    let mut pl = Placer {
+        grid: Grid::new(b.cx, b.cy, half, 300),
+        rects: Vec::new(),
+        near: Vec::new(),
+        near_segs: Vec::new(),
+        dry: DryCache::new(b.cx, b.cy, half),
+        tol: 3,
+    };
+
+    // Landmarks first: large plots around the square, facing it.
+    if let Some(sq) = b.square {
+        let street = i64::from(CityStreets::width_dm(p, RoadClass::Street));
+        let (w, d) = p.centre.landmark_plot_m;
+        let (w, d) = (i64::from(w) * 10, i64::from(d) * 10);
+        let ring = i64::from(sq.radius_dm) + street / 2;
+        let dist = ring + street / 2 + d / 2;
+        let c0 = (i64::from(sq.x_dm), i64::from(sq.y_dm));
+        let mut placed = 0;
+        // Facing the square, stepping back a little where the main roads
+        // leave no room right at the ring.
+        for k in 0..96 {
+            if placed >= landmarks {
+                break;
+            }
+            let (a, back) = (k % 24 * 15, k / 24 * LANDMARK_STEP_BACK_DM);
+            let out = dir(a);
+            let dist = dist + back;
+            let rect = Rect {
+                c: (c0.0 + out.0 * dist / 1024, c0.1 + out.1 * dist / 1024),
+                u: dir(a + 90),
+                v: out,
+                hw: w / 2,
+                hd: d / 2,
+            };
+            if !pl.fits(b, &rect, None) {
+                continue;
+            }
+            let front = (c0.0 + out.0 * ring / 1024, c0.1 + out.1 * ring / 1024);
+            let segment = (0..b.segs.len())
+                .min_by_key(|&i| {
+                    let s = b.segs[i];
+                    let (pa, pb) = (b.nodes[s.a as usize], b.nodes[s.b as usize]);
+                    (dist2(project(pa, pb, front), front), i)
+                })
+                .unwrap_or(0) as u32;
+            // The yard behind a house of the centre is the margin all round.
+            let margin = i64::from(p.centre.plots.back_min_m) * 10;
+            let id = plots.len() as u32;
+            pl.add(id, rect);
+            plots.push(Plot {
+                x_dm: rect.c.0 as i32,
+                y_dm: rect.c.1 as i32,
+                front_deg: ((a + 180) % 360) as u16,
+                width_dm: w as u32,
+                depth_dm: d as u32,
+                front_dm: margin as u32,
+                house_max_dm: ((w - 2 * margin) as u32, (d - 2 * margin) as u32),
+                house_side: 0,
+                attached: false,
+                corner: false,
+                landmark: true,
+                left: None,
+                right: None,
+                open_left: false,
+                open_right: false,
+                central: true,
+                segment,
+                stage: 0,
+                building: None,
+                house: None,
+            });
+            placed += 1;
+        }
+    }
     for (nodes, segs) in &chains {
         let class = b.segs[segs[0] as usize].class;
         let road_half = i64::from(CityStreets::width_dm(p, class)) / 2;
@@ -1044,64 +1131,94 @@ fn cut_plots(b: &mut Builder<'_, '_>, rng: &mut Rng) -> Vec<Plot> {
             .windows(2)
             .map(|w| angle_of(w[1].0 - w[0].0, w[1].1 - w[0].1))
             .collect();
-        let junction_start = degree[nodes[0] as usize] >= 3;
-        let junction_end = degree[*nodes.last().unwrap() as usize] >= 3;
+        let chain = Chain {
+            points: &points,
+            lens: &lens,
+            headings: &headings,
+        };
+        let (first, last) = (nodes[0], *nodes.last().expect("chains have nodes"));
+        let n = points.len();
+        let start_dir = (points[1].0 - points[0].0, points[1].1 - points[0].1);
+        let end_dir = (
+            points[n - 1].0 - points[n - 2].0,
+            points[n - 1].1 - points[n - 2].1,
+        );
         for side in [-1i64, 1] {
+            // A row stops at a road that joins on its own side, and at a
+            // dead end; a road joining across the street lets it run on.
+            let closes = |node: u32, d: (i64, i64), own: u32| {
+                degree[node as usize] == 1
+                    || adj[node as usize].iter().any(|&si| {
+                        if si == own {
+                            return false;
+                        }
+                        let sg = b.segs[si as usize];
+                        let other = if sg.a == node { sg.b } else { sg.a };
+                        let (o, c) = (b.nodes[other as usize], b.nodes[node as usize]);
+                        let r = (o.0 - c.0, o.1 - c.1);
+                        let cr = d.0 * r.1 - d.1 * r.0;
+                        // Right of travel is a negative cross product.
+                        let on_side = if side == 1 { cr < 0 } else { cr > 0 };
+                        let (dd, rr) = (d.0 * d.0 + d.1 * d.1, r.0 * r.0 + r.1 * r.1);
+                        on_side && 4 * cr * cr > dd * rr
+                    })
+            };
+            let start_closed = closes(first, start_dir, segs[0]);
+            let end_closed = closes(last, end_dir, *segs.last().expect("chains have segments"));
             let mut cur = Cursor { i: 0, acc: 0 };
             let mut s = 0;
             let mut pair_next = false;
             let mut miss = 0;
+            // Plot placed just before in this row; None after a gap.
+            let mut run_prev: Option<u32> = None;
+            let mut run_start = 0;
+            let mut corner_failed = false;
             while s < total {
                 let (at, _, _) = cur.at(&points, &lens, s);
                 let central = b.dist_to_centre(at) < b.centre_radius;
                 let style: &PlotStyle = if central { &p.centre.plots } else { &p.plots };
-                let near_start = junction_start && s < 200;
                 let left = total - s;
+                // Rows open and close with a corner house where a road
+                // joins on their side; rows cut short elsewhere get one
+                // when they end (below).
                 let corner = style.attached
                     && style.corner_m > 0
-                    && (near_start || (junction_end && left < i64::from(style.corner_m) * 10 + 60));
+                    && !corner_failed
+                    && ((s == 0 && start_closed)
+                        || (end_closed && left < i64::from(style.corner_m) * 10 + 60));
                 let width = if corner {
                     i64::from(style.corner_m) * 10
                 } else {
                     i64::from(style.widths_m[rng.below(style.widths_m.len() as u64) as usize]) * 10
                 };
-                if width > left {
-                    // Fill the rest with the narrowest plot if it fits.
-                    let narrow = i64::from(*style.widths_m.iter().min().unwrap_or(&0)) * 10;
-                    if narrow == 0 || narrow > left || corner {
-                        break;
-                    }
+                if width > left && corner {
+                    // No room for a corner house: try a plain one.
+                    corner_failed = true;
+                    continue;
                 }
-                let width = width.min(left);
-                let depth = i64::from(style.depth_m) * 10;
-                let (mid, _, seg_i) = cur.at(&points, &lens, s + width / 2);
-                let along_deg = headings[seg_i];
-                // Away from the road: right of travel for side 1, left for -1.
-                let back_deg = along_deg + side * 90;
-                let v = dir(back_deg);
-                let u = if side == 1 {
-                    dir(along_deg)
+                // Near the end, the widest plot that still fits: plot widths
+                // stay those of the style, so row houses fill them exactly.
+                let width = if width > left {
+                    match style
+                        .widths_m
+                        .iter()
+                        .map(|&w| i64::from(w) * 10)
+                        .filter(|&w| w <= left)
+                        .max()
+                    {
+                        Some(w) => w,
+                        None => break,
+                    }
                 } else {
-                    dir(along_deg + 180)
+                    width
                 };
-                let off = road_half + depth / 2;
-                let rect = Rect {
-                    c: (mid.0 + v.0 * off / 1024, mid.1 + v.1 * off / 1024),
-                    u,
-                    v,
-                    hw: width / 2,
-                    hd: depth / 2,
-                };
-                if plot_fits(
-                    b,
-                    &rect,
-                    &grid,
-                    &rects,
-                    &mut near,
-                    &mut near_segs,
-                    &mut dry,
-                    tol,
-                ) {
+                let depth = i64::from(style.depth_m) * 10;
+                let (rect, back_deg, seg_i) =
+                    frontage(&chain, &mut cur, side, road_half, s, width, depth);
+                // On a bend the yards of row neighbours meet at an angle;
+                // their back corners may overlap.
+                let skip = run_prev.filter(|_| style.attached);
+                if pl.fits(b, &rect, skip) {
                     let (front_lo, front_hi) = style.front_m;
                     let front = (i64::from(front_lo)
                         + rng.below(u64::from(front_hi - front_lo) + 1) as i64)
@@ -1130,14 +1247,7 @@ fn cut_plots(b: &mut Builder<'_, '_>, rng: &mut Rng) -> Vec<Plot> {
                     let max_d = depth - front - i64::from(style.back_min_m) * 10;
                     let id = plots.len() as u32;
                     let c = rect.c;
-                    grid.insert(
-                        id,
-                        c.0 - rect.hw - rect.hd,
-                        c.1 - rect.hw - rect.hd,
-                        c.0 + rect.hw + rect.hd,
-                        c.1 + rect.hw + rect.hd,
-                    );
-                    rects.push(rect);
+                    pl.add(id, rect);
                     plots.push(Plot {
                         x_dm: c.0 as i32,
                         y_dm: c.1 as i32,
@@ -1149,93 +1259,273 @@ fn cut_plots(b: &mut Builder<'_, '_>, rng: &mut Rng) -> Vec<Plot> {
                         house_side,
                         attached: style.attached,
                         corner,
+                        landmark: false,
+                        left: None,
+                        right: None,
+                        open_left: false,
+                        open_right: false,
                         central,
                         segment: segs[seg_i.min(segs.len() - 1)],
                         stage: 0,
                         building: None,
                         house: None,
                     });
+                    run_prev = Some(id);
+                    run_start = s;
+                    corner_failed = false;
                     s += width;
                     miss = 0;
+                } else if corner && !corner_failed {
+                    // A corner house does not fit here: try a plain one.
+                    corner_failed = true;
                 } else {
+                    // The row ends here: close it with a corner house where
+                    // the last plot can grow to one.
+                    if let Some(last) = run_prev.filter(|&i| {
+                        let p = &plots[i as usize];
+                        p.attached && !p.corner && style.corner_m > 0
+                    }) {
+                        let cw = i64::from(style.corner_m) * 10;
+                        if run_start + cw <= total {
+                            let (rect, _, seg_i) =
+                                frontage(&chain, &mut cur, side, road_half, run_start, cw, depth);
+                            if pl.fits(b, &rect, Some(last)) {
+                                pl.replace(last, rect);
+                                let p = &mut plots[last as usize];
+                                p.x_dm = rect.c.0 as i32;
+                                p.y_dm = rect.c.1 as i32;
+                                p.width_dm = cw as u32;
+                                p.house_max_dm.0 = cw as u32;
+                                p.corner = true;
+                                p.segment = segs[seg_i.min(segs.len() - 1)];
+                                s = run_start + cw;
+                            }
+                        }
+                    }
                     // Behind a junction or a bend the next fit is usually
                     // a few metres on: search finely first, then coarser.
                     pair_next = false;
+                    run_prev = None;
+                    corner_failed = false;
                     s += 20 << miss.min(2);
                     miss += 1;
                 }
             }
         }
     }
+    link_rows(&mut plots, &pl);
     plots
 }
 
-#[allow(clippy::too_many_arguments)]
-fn plot_fits(
-    b: &Builder<'_, '_>,
-    rect: &Rect,
-    grid: &Grid,
-    rects: &[Rect],
-    near: &mut Vec<u32>,
-    near_segs: &mut Vec<u32>,
-    dry: &mut DryCache,
-    tol: i64,
-) -> bool {
-    let ext = rect.hw + rect.hd;
-    let (x0, y0, x1, y1) = (
-        rect.c.0 - ext,
-        rect.c.1 - ext,
-        rect.c.0 + ext,
-        rect.c.1 + ext,
-    );
-    let reach = b.radius * 3 / 2;
-    if dist2(rect.c, (b.cx, b.cy)) > reach * reach {
-        return false;
+/// Link attached plots that stand wall to wall, also across junctions where
+/// a road joins on the other side: a plot's front left corner meets the
+/// front right corner of its left neighbour.
+fn link_rows(plots: &mut [Plot], pl: &Placer) {
+    // Front corners seen from the road: left and right.
+    let fronts: Vec<((i64, i64), (i64, i64))> = pl
+        .rects
+        .iter()
+        .map(|r| {
+            // Facing the plot from the road, its right is clockwise from
+            // the back direction: v rotated by +90° compass.
+            let right = (r.v.1, -r.v.0);
+            let f = |su: i64| {
+                (
+                    r.c.0 + (su * r.hw * right.0 - r.hd * r.v.0) / 1024,
+                    r.c.1 + (su * r.hw * right.1 - r.hd * r.v.1) / 1024,
+                )
+            };
+            (f(-1), f(1))
+        })
+        .collect();
+    let mut grid = Grid::new(0, 0, 0, 1);
+    if let (Some(x0), Some(x1), Some(y0), Some(y1)) = (
+        fronts.iter().map(|f| f.0.0).min(),
+        fronts.iter().map(|f| f.0.0).max(),
+        fronts.iter().map(|f| f.0.1).min(),
+        fronts.iter().map(|f| f.0.1).max(),
+    ) {
+        let half = (x1 - x0).max(y1 - y0) / 2 + 100;
+        grid = Grid::new((x0 + x1) / 2, (y0 + y1) / 2, half, 200);
     }
-    if let Some(sq) = b.square {
-        let c = (i64::from(sq.x_dm), i64::from(sq.y_dm));
-        if rect.dist(c) < i64::from(sq.radius_dm) {
-            return false;
+    for (i, f) in fronts.iter().enumerate() {
+        if plots[i].attached {
+            grid.insert(i as u32, f.0.0, f.0.1, f.0.0, f.0.1);
         }
     }
-    if b.parks
-        .iter()
-        .any(|k| rect.dist((i64::from(k.x_dm), i64::from(k.y_dm))) < i64::from(k.radius_dm))
-    {
-        return false;
-    }
-    grid.query(x0, y0, x1, y1, near);
-    if near.iter().any(|&i| rects[i as usize].overlaps(rect, tol)) {
-        return false;
-    }
-    // Roads: keep half their width clear of the plot.
-    let widest = i64::from(CityStreets::width_dm(b.p, RoadClass::Main)) / 2;
-    b.grid.query(
-        x0 - widest,
-        y0 - widest,
-        x1 + widest,
-        y1 + widest,
-        near_segs,
-    );
-    for &s in near_segs.iter() {
-        let seg = b.segs[s as usize];
-        let half = i64::from(CityStreets::width_dm(b.p, seg.class)) / 2 - tol;
-        let (pa, pb) = (b.nodes[seg.a as usize], b.nodes[seg.b as usize]);
-        // Cheap box test first: most segments of the cells are far away.
-        if pa.0.max(pb.0) + half < x0
-            || pa.0.min(pb.0) - half > x1
-            || pa.1.max(pb.1) + half < y0
-            || pa.1.min(pb.1) - half > y1
-        {
+    let mut near = Vec::new();
+    for i in 0..plots.len() {
+        if !plots[i].attached {
             continue;
         }
-        if half > 0 && rect.dist2_segment(pa, pb) < half * half {
-            return false;
+        let r = fronts[i].1;
+        grid.query(
+            r.0 - ROW_JOIN_DM,
+            r.1 - ROW_JOIN_DM,
+            r.0 + ROW_JOIN_DM,
+            r.1 + ROW_JOIN_DM,
+            &mut near,
+        );
+        // Nearest front-left corner of another plot that meets this
+        // front-right corner: that plot is the right neighbour.
+        if let Some(&j) = near
+            .iter()
+            .filter(|&&j| j as usize != i && plots[j as usize].left.is_none())
+            .filter(|&&j| dist2(fronts[j as usize].0, r) <= ROW_JOIN_DM * ROW_JOIN_DM)
+            .min_by_key(|&&j| (dist2(fronts[j as usize].0, r), j))
+        {
+            plots[i].right = Some(j);
+            plots[j as usize].left = Some(i as u32);
         }
     }
-    let mut pts = rect.corners().to_vec();
-    pts.push(rect.c);
-    pts.iter().all(|&q| dry.dry(b, q))
+}
+
+/// Plots laid out so far, with the lookups that test a new one.
+struct Placer {
+    grid: Grid,
+    rects: Vec<Rect>,
+    near: Vec<u32>,
+    near_segs: Vec<u32>,
+    dry: DryCache,
+    /// Overlap tolerance, decimetres.
+    tol: i64,
+}
+
+impl Placer {
+    fn add(&mut self, id: u32, rect: Rect) {
+        self.index(id, &rect);
+        self.rects.push(rect);
+    }
+
+    fn replace(&mut self, id: u32, rect: Rect) {
+        self.index(id, &rect);
+        self.rects[id as usize] = rect;
+    }
+
+    fn index(&mut self, id: u32, rect: &Rect) {
+        let ext = rect.hw + rect.hd;
+        let c = rect.c;
+        self.grid
+            .insert(id, c.0 - ext, c.1 - ext, c.0 + ext, c.1 + ext);
+    }
+
+    /// The plot is within reach, clear of the square, parks, other plots
+    /// (except `skip`), roads and water.
+    fn fits(&mut self, b: &Builder<'_, '_>, rect: &Rect, skip: Option<u32>) -> bool {
+        let tol = self.tol;
+        let ext = rect.hw + rect.hd;
+        let (x0, y0, x1, y1) = (
+            rect.c.0 - ext,
+            rect.c.1 - ext,
+            rect.c.0 + ext,
+            rect.c.1 + ext,
+        );
+        let reach = b.radius * 3 / 2;
+        if dist2(rect.c, (b.cx, b.cy)) > reach * reach {
+            return false;
+        }
+        if let Some(sq) = b.square {
+            let c = (i64::from(sq.x_dm), i64::from(sq.y_dm));
+            if rect.dist(c) < i64::from(sq.radius_dm) {
+                return false;
+            }
+        }
+        if b.parks
+            .iter()
+            .any(|k| rect.dist((i64::from(k.x_dm), i64::from(k.y_dm))) < i64::from(k.radius_dm))
+        {
+            return false;
+        }
+        self.grid.query(x0, y0, x1, y1, &mut self.near);
+        if self
+            .near
+            .iter()
+            .any(|&i| Some(i) != skip && self.rects[i as usize].overlaps(rect, tol))
+        {
+            return false;
+        }
+        // Roads: keep half their width clear of the plot.
+        let widest = i64::from(CityStreets::width_dm(b.p, RoadClass::Main)) / 2;
+        b.grid.query(
+            x0 - widest,
+            y0 - widest,
+            x1 + widest,
+            y1 + widest,
+            &mut self.near_segs,
+        );
+        for &s in self.near_segs.iter() {
+            let seg = b.segs[s as usize];
+            let half = i64::from(CityStreets::width_dm(b.p, seg.class)) / 2 - tol;
+            let (pa, pb) = (b.nodes[seg.a as usize], b.nodes[seg.b as usize]);
+            // Cheap box test first: most segments of the cells are far away.
+            if pa.0.max(pb.0) + half < x0
+                || pa.0.min(pb.0) - half > x1
+                || pa.1.max(pb.1) + half < y0
+                || pa.1.min(pb.1) - half > y1
+            {
+                continue;
+            }
+            if half > 0 && rect.dist2_segment(pa, pb) < half * half {
+                return false;
+            }
+        }
+        let mut pts = rect.corners().to_vec();
+        pts.push(rect.c);
+        pts.iter().all(|&q| self.dry.dry(b, q))
+    }
+}
+
+/// A chain of road segments for cutting plots along it.
+struct Chain<'c> {
+    points: &'c [(i64, i64)],
+    lens: &'c [i64],
+    /// Compass heading of each segment.
+    headings: &'c [i64],
+}
+
+/// Plot rectangle of `width` from arc length `s0` on one side of a chain,
+/// with the heading away from the road and the segment it fronts.
+fn frontage(
+    ch: &Chain<'_>,
+    cur: &mut Cursor,
+    side: i64,
+    road_half: i64,
+    s0: i64,
+    width: i64,
+    depth: i64,
+) -> (Rect, i64, usize) {
+    let (mid, _, seg_i) = cur.at(ch.points, ch.lens, s0 + width / 2);
+    let along_deg = ch.headings[seg_i];
+    // Away from the road: right of travel for side 1, left for -1.
+    let back_deg = along_deg + side * 90;
+    let v = dir(back_deg);
+    let u = if side == 1 {
+        dir(along_deg)
+    } else {
+        dir(along_deg + 180)
+    };
+    let off = road_half + depth / 2;
+    let rect = Rect {
+        c: (mid.0 + v.0 * off / 1024, mid.1 + v.1 * off / 1024),
+        u,
+        v,
+        hw: width / 2,
+        hd: depth / 2,
+    };
+    (rect, back_deg, seg_i)
+}
+
+/// Mark the exposed side walls of attached houses: where the neighbouring
+/// plot of the row is missing or still empty. The renderer closes them.
+pub fn mark_row_ends(streets: &mut CityStreets) {
+    let built: Vec<bool> = streets.plots.iter().map(|p| p.building.is_some()).collect();
+    let open = |n: Option<u32>| n.is_none_or(|i| !built[i as usize]);
+    for i in 0..streets.plots.len() {
+        let p = streets.plots[i];
+        let attached = p.attached && built[i];
+        streets.plots[i].open_left = attached && open(p.left);
+        streets.plots[i].open_right = attached && open(p.right);
+    }
 }
 
 /// Put a house of `size_dm` (width, depth) on a free plot.

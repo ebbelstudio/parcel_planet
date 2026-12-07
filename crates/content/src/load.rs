@@ -577,6 +577,15 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if b.models.is_empty() {
             ctx.entry_error("building", id, "models", "needs at least one model");
         }
+        match b.form {
+            BuildingForm::Row | BuildingForm::Corner if b.kind != BuildingKind::Home => {
+                ctx.entry_error("building", id, "form", "row and corner houses are homes")
+            }
+            BuildingForm::Landmark if b.kind == BuildingKind::Home => {
+                ctx.entry_error("building", id, "form", "a landmark is not a home")
+            }
+            _ => {}
+        }
         let mut seen = BTreeSet::new();
         for m in &b.models {
             if !seen.insert(m) {
@@ -644,6 +653,31 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                     id,
                     "homes",
                     format!("needs a home for wealth level {wealth:?}"),
+                );
+            }
+        }
+        for (bt, _) in &w.landmarks {
+            if c.buildings.get(bt).map(|b| b.form) != Some(BuildingForm::Landmark) {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "landmarks",
+                    format!("{bt} is not a building type of form Landmark"),
+                );
+            }
+        }
+        for (bt, _) in w.homes.iter().chain(&w.workplaces).chain(&w.shops) {
+            if c.buildings
+                .get(bt)
+                .is_some_and(|b| b.form != BuildingForm::Detached)
+            {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "homes",
+                    format!(
+                        "{bt} is not detached: row, corner and landmark types are placed by plot"
+                    ),
                 );
             }
         }
@@ -970,6 +1004,8 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
         st.citizens_per_park,
         st.max_attempts,
         st.max_segments,
+        st.centre.landmark_plot_m.0,
+        st.centre.landmark_plot_m.1,
     ];
     if sizes.contains(&0) {
         bad.push("steps, sizes and limits must be greater than 0");
