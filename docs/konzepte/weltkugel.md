@@ -143,6 +143,17 @@ Flüsse sind damit Teil der Welt und nicht mehr Teil der Stadt. Im feinen Gelän
 
 **Feines Gelände.** Die Höhe an einem Punkt ist die geglättete Grobhöhe plus Detailrauschen, dessen Stärke vom Biom und von der Hangneigung abhängt, minus Flussbett. Küste, Strand und Schelf folgen aus der Höhe relativ zum Meeresspiegel und nicht mehr aus dem Abstand zur Städtelinie.
 
+### Flüsse und Ufer als Form im Gelände
+
+Vorgabe von Keith (07.12.2026): Flüsse und Uferbereiche sollen auf der Karte physisch sichtbar sein und nicht nur ein bisschen Textur.
+
+- **Flussbett:** Jeder Fluss ist ein Linienzug mit Breite, Tiefe und Wasserspiegel je Stützpunkt. Das feine Gelände zieht entlang des Linienzugs ein Trapezprofil ab: Sohle, zwei Böschungen, Uferkante. Die Wasserfläche ist ein eigenes Band unter der Uferkante. Breite und Tiefe wachsen mit der Wurzel der Wassermenge, vom Bach (4 m breit, 0,5 m tief) bis zum Strom (120 m breit, 5 m tief).
+- **Aue:** Neben dem Bett liegt ein flacher Streifen in der zwei- bis vierfachen Flussbreite, im Gebirge schmal, in der Ebene breit. Er ist feucht, trägt Auwald oder Wiese und gilt für Städte nur eingeschränkt als bebaubar.
+- **Mäander:** In flachem Gelände schwingt der Linienzug seitlich aus, im Gebirge bleibt er gestreckt. Die Schwingung kommt aus Rauschen entlang der Lauflänge und ist damit deterministisch.
+- **Ufer von Meer und Seen:** Die Uferzone wird nach Neigung geformt. Flach: Strand mit sanftem Übergang unter Wasser. Mittel: Flachufer mit Schilfgürtel. Steil: Kliff mit Felsfuß. Unter Wasser fällt der Grund als Schelf weiter ab, damit Häfen Tiefe haben.
+- **Eine Quelle für alle:** Die Höhenabfrage der Welt enthält Bett und Ufer bereits. Straßen, Brücken, Stadtgenerator und Darstellung fragen dieselbe Funktion, deshalb passt eine Brücke immer zur Uferkante. Die fertigen Flussbänder und Brücken aus `crates/procgen` zeichnen das Wasser und die Bauwerke.
+- **Prüfung:** Der Wasserspiegel liegt überall unter beiden Uferkanten und steigt flussabwärts nie an.
+
 ## Klima und Biome
 
 Das Klima wird je Grobzelle aus Breitengrad, Höhe und Meeresnähe berechnet. Das Biom folgt aus Temperatur und Regen.

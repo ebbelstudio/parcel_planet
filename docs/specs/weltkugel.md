@@ -18,6 +18,7 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 | Feines Gelände | Reine Funktion aus Grobraster, Rauschen, Flussbetten und Einebnungen der Städte. |
 | Gelände | Platten mit eigener Drehung, Hebung an den Plattenrändern, Meeresspiegel nach Landanteil, acht Durchläufe Flusserosion. Höchste Berge 2.500 m. |
 | Flüsse und Seen | Flüsse folgen dem Gefälle bis ins Meer oder in einen See und gehören zur Welt. Linienzüge mit Breite je Stützpunkt. |
+| Flüsse und Ufer als Form | Flüsse, Seen und Küsten sind im Gelände ausgeformt und nicht nur Textur (Keith, 07.12.2026). Jeder Fluss hat ein eingeschnittenes Bett mit Sohle, Böschungen und eigener Wasserfläche unter der Uferkante. Breite und Tiefe folgen der Wassermenge: Bach 4 m breit und 0,5 m tief, großer Strom bis 120 m breit und 5 m tief. Daneben liegt eine Aue als flacher Streifen. Küsten und Seeufer haben je nach Neigung Strand, Flachufer mit Schilf oder Steilufer mit Kliff. Die Höhenabfrage der Welt enthält Bett und Ufer bereits, damit Straßen, Brücken und Städte daran anschließen. Die Maße stehen in content/worldgen. |
 | Klima | Temperatur aus Breitengrad, Höhe und Meeresnähe. Regen aus drei Windgürteln je Halbkugel mit Regenschatten. |
 | Biome | Gemäßigt, nordisch, trocken, tropisch, Gebirge aus Temperatur, Regen und Höhe. Dazu Eis als unbewohnte Fläche. |
 | Staaten | Sechs Staaten mit je vier Städten auf zwei oder drei Kontinenten. Jeder Staat hat ein Leitbiom und darf Zonen anderer Biome enthalten. Leitbiom ist das Biom, in dem die Hauptstadt steht und das ihr Umland prägt (mindestens ein Viertel der bebaubaren Fläche im Umkreis von 25 km, mindestens 150 km²). Ein Staat wächst zuerst in sein Leitbiom und umfasst höchstens 8.000 km² bebaubare Fläche, weil die Klimagürtel auf dem kleinen Planeten nur rund 65 km breit sind. Grenzen an Kämmen, großen Flüssen und Küsten. Land ohne Staat ist Wildnis. |
@@ -70,7 +71,7 @@ Zusagen der Stadt:
 - Gleicher Startwert, gleicher Generatorstand und gleiche Inhalte ergeben auf macOS, Linux und Windows dieselbe Prüfsumme, nachgewiesen für zehn Startwerte.
 - Die Nachbarschaft ist für alle Randzellen symmetrisch. Der Höhenunterschied zwischen Nachbarzellen ist über Kanten hinweg nicht größer als im Inneren der Seiten.
 - Jede angenommene Welt erfüllt die Gültigkeitsbedingungen. Die Abfrage der Weltübersicht zeigt Radius, Landanteil, Staaten und das Ergebnis jeder Bedingung.
-- Selbstprüfungen: Jeder Fluss endet im Meer oder in einem See. Jede Stadt liegt auf Land mit zulässiger Neigung. Jeder Staat hat einen Hafen. Alle Städte eines Kontinents sind über Straßen verbunden.
+- Selbstprüfungen: Jeder Fluss endet im Meer oder in einem See. Die Wasserfläche eines Flusses liegt überall unter beiden Uferkanten und fällt flussabwärts nie an. Jede Stadt liegt auf Land mit zulässiger Neigung. Jeder Staat hat einen Hafen. Alle Städte eines Kontinents sind über Straßen verbunden.
 - Leistung: Grobraster des Standardplaneten unter 2 s auf einem Kern, Testplanet unter 50 ms, Grobraster unter 8 MB, Geländeabfrage unter 200 ns. Die Tickdauer der Simulation ändert sich nicht.
 - Darstellung: Screenshots der fünf Zoomstufen, keine sichtbare Naht an Würfelkanten, 60 Bilder pro Sekunde mit einer Stadt im Lasttest.
 
