@@ -41,7 +41,8 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - Messung: Welterzeugung 100.000 Einwohner, 20 Städte: 493 ms (erster Generator 266 ms), Spielstand 3,0 MB (vorher 1,9 MB). Einzelheiten in `docs/berichte/lasttest-100k.md`.
 - Das Straßennetz jeder Stadt ist ein Stück, das gebaute Netz ebenfalls. Ortsteile ohne Verbindung zur Mitte entfallen. (Test: `cities_get_streets_blocks_plots_and_houses`)
 - Offene Entscheidung: Das Konzept speichert den Stadtplan im Spielstand (Frage 9 der Freigabe), das Weltkugel-Konzept speichert nur Startwert, Generatorstand und Prüfsumme und erzeugt neu. Bis Keith entscheidet, bleibt der Plan im Spielstand.
-- Offen aus dieser Stufe: Läden und Arbeitsstätten in den Zeilen des Kerns, Innenhöfe großer Kernblöcke, Ring nur wo das Gelände ihn trägt.
+- Läden und Werkstätten stehen mit in den Zeilen des Kerns: an Hauptstraßen und rund um den Markt zuerst, sonst dort, wo kein Wohnhaus mehr passt. Eckgrundstücke sind Rechtecke an der Front und tragen Eckhäuser. (Test: derselbe)
+- Offen aus dieser Stufe: Innenhöfe großer Kernblöcke, Ring nur wo das Gelände ihn trägt.
 
 ## Schnittstellen
 

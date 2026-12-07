@@ -346,6 +346,8 @@ fn cities_get_streets_blocks_plots_and_houses() {
     let types: Vec<&content::Building> = g.content().buildings.values().collect();
     let mut rows = 0;
     let mut landmarks = 0;
+    let mut trades = 0;
+    let mut corners = 0;
     for b in &st.buildings {
         let layout = &st.streets[b.city.index()];
         let plot = &layout.plots[b.plot as usize];
@@ -356,17 +358,22 @@ fn cities_get_streets_blocks_plots_and_houses() {
             (false, true, false) => BuildingForm::Row,
             (false, false, _) => BuildingForm::Detached,
         };
-        assert_eq!(t.form, want, "{} on {plot:?}", t.id);
+        // Shops and workshops stand in rows too; homes there are row
+        // and corner houses.
+        let trade = plot.attached && !plot.corner && t.kind != content::BuildingKind::Home;
+        trades += usize::from(trade);
+        assert!(t.form == want || trade, "{} on {plot:?}", t.id);
         if plot.attached {
             assert_eq!(plot.house.unwrap().width_dm, plot.house_max_dm.0);
             assert!(t.footprint_m.0 * 10 <= plot.width_dm + 10);
         }
+        corners += usize::from(t.form == BuildingForm::Corner);
         rows += usize::from(t.form == BuildingForm::Row);
         landmarks += usize::from(t.form == BuildingForm::Landmark);
     }
     assert!(
-        rows > 0 && landmarks > 0,
-        "rows {rows} landmarks {landmarks}"
+        rows > 0 && landmarks > 0 && trades > 0 && corners > 0,
+        "rows {rows} landmarks {landmarks} shops in rows {trades} corner houses {corners}"
     );
     // Haus an Haus: most row houses have a neighbour on both sides.
     let inner = st
