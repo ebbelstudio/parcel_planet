@@ -152,7 +152,8 @@ impl Plugin for WorldPlugin {
             })
             .init_resource::<SimEvents>()
             .init_resource::<agents::Travellers>()
-            .add_systems(Startup, setup_world)
+            .add_systems(Startup, (setup_world, crate::new_game::spawn_world_hud))
+            .add_systems(Update, (request_restart, restart_world.run_if(resource_exists::<PendingRestart>)).chain())
             .add_systems(
                 Update,
                 (
@@ -180,15 +181,60 @@ impl Plugin for WorldPlugin {
     }
 }
 
-#[derive(Resource)]
+#[derive(Resource, Clone)]
 struct WorldSetup {
     root: PathBuf,
     options: WorldOptions,
 }
 
+/// The setup the running world was built from, kept for a new game.
+#[derive(Resource, Clone)]
+struct StartedWith(WorldSetup);
+
+/// A new game was asked for (new-game dialog); built next in this frame.
+#[derive(Resource)]
+struct PendingRestart(u64);
+
+fn request_restart(mut requests: MessageReader<crate::new_game::NewGameRequest>, mut commands: Commands) {
+    if let Some(r) = requests.read().last() {
+        commands.insert_resource(PendingRestart(r.seed));
+    }
+}
+
+/// New game with another seed: removes the world view (everything in the
+/// scene that is not UI or a window) and builds it again from the new game.
+fn restart_world(world: &mut World) {
+    let Some(PendingRestart(seed)) = world.remove_resource::<PendingRestart>() else {
+        return;
+    };
+    let Some(StartedWith(mut setup)) = world.remove_resource::<StartedWith>() else {
+        return;
+    };
+    setup.options.seed = seed;
+    info!(system = "client", seed, "new game: rebuilding the world view");
+    let roots: Vec<Entity> = world
+        .query_filtered::<Entity, (With<Transform>, Without<ChildOf>, Without<Node>, Without<Window>)>()
+        .iter(world)
+        .collect();
+    for e in roots {
+        world.entity_mut(e).despawn();
+    }
+    world.remove_resource::<GameLink>();
+    world.remove_resource::<CityView>();
+    world.remove_resource::<HeightGrid>();
+    world.remove_resource::<WorldFrame>();
+    world.remove_resource::<sea::Sea>();
+    world.remove_resource::<models::StaticInstances>();
+    world.insert_resource(agents::Travellers::default());
+    world.insert_resource(SimEvents::default());
+    world.insert_resource(setup);
+    setup_world(world);
+}
+
 fn setup_world(world: &mut World) {
     let started = std::time::Instant::now();
     let setup = world.remove_resource::<WorldSetup>().expect("inserted by plugin");
+    world.insert_resource(StartedWith(setup.clone()));
     let style = world.resource::<WorldStyle>().clone();
     let palette = world.resource::<Palette>().clone();
     spawn_lights_and_camera(world, &style, &palette);
@@ -209,6 +255,11 @@ fn setup_world(world: &mut World) {
             );
             let area = grid_area(&grid, frame);
             let (kit, harbour, seed) = (view.kit.clone(), view.harbour, setup.options.seed);
+            // seed badge: the seed the game reports
+            let game_seed = link.query("world.summary", &json!({})).ok().and_then(|s| s["seed"].as_u64());
+            if let Some(mut badge) = world.get_resource_mut::<crate::new_game::WorldSeed>() {
+                badge.0 = game_seed.or(Some(seed));
+            }
             world.insert_resource(link);
             world.insert_resource(view);
             world.insert_resource(frame);
