@@ -203,8 +203,11 @@ pub struct WorldGen {
     pub name_syllables_max: u8,
     /// Distance between neighbouring building plots in a city.
     pub plot_spacing_m: u32,
-    /// Distance between city centres on a cube face.
+    /// Distance between neighbouring city centres of one country.
     pub city_spacing_m: u32,
+    /// Distance between the rows of cities of neighbouring countries on a
+    /// face; the sea runs between them.
+    pub country_spacing_m: u32,
     /// Building types with relative weights per kind. Homes are placed until
     /// every citizen has a flat, workplaces until every job seeker has a job.
     pub homes: Vec<(BuildingTypeId, u32)>,
@@ -217,7 +220,34 @@ pub struct WorldGen {
     /// Biomes countries are drawn from, with weights.
     pub biomes: Vec<(BiomeId, u32)>,
     pub terrain: TerrainGen,
+    pub ocean: OceanGen,
     pub weather: WeatherGen,
+}
+
+/// Sea and coasts: every country is a land strip along the line through its
+/// cities; everything farther away is sea. Computed, never stored; only the
+/// ports are part of the game state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OceanGen {
+    /// Mean distance from a country's city line to its coast.
+    pub coast_m: u32,
+    /// The coast swings this far in and out (noise amplitude).
+    pub coast_noise_m: u32,
+    /// Lattice spacing of the coast noise: bays and headlands.
+    pub coast_cell_m: u32,
+    /// Land within this distance of the shore is beach.
+    pub beach_m: u32,
+    /// Land rises from the shore to its full height over this distance.
+    pub shore_ramp_m: u32,
+    /// The sea floor falls to `depth_dm` over this distance from the shore.
+    pub shelf_m: u32,
+    pub depth_dm: u32,
+    /// A city gets a port if the sea is at most this far from its centre;
+    /// a country without such a city gets one at its city nearest the sea.
+    pub port_max_coast_m: u32,
+    /// Step of the search for the coast from a city centre.
+    pub port_step_m: u32,
 }
 
 /// Weather: computed from seed, place and game time, never stored.
@@ -235,8 +265,11 @@ pub struct WeatherGen {
     pub storm_hours: (u32, u32),
     /// Wind in the storm centre (Beaufort); falls off towards the edge.
     pub storm_bft: u8,
-    /// Area storms start in, around the face origin (half width in metres).
+    /// Storms start over the sea within this distance around the countries
+    /// of their face.
     pub storm_area_m: u32,
+    /// Extra wind over the open sea (Beaufort).
+    pub sea_wind_bonus_bft: u8,
 }
 
 /// Terrain: a height field with ground types, plus rivers per city.

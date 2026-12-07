@@ -16,7 +16,9 @@ pub fn mix(mut z: u64) -> u64 {
 
 /// Stable 64-bit key of a text (FNV-1a), for kind names like "fence".
 pub fn key(text: &str) -> u64 {
-    text.bytes().fold(0xCBF2_9CE4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3))
+    text.bytes().fold(0xCBF2_9CE4_8422_2325, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3)
+    })
 }
 
 impl Rng {
@@ -65,7 +67,8 @@ pub fn noise2(seed: u64, x: f32, z: f32, cell: f32) -> f32 {
     let (ix, iz) = (fx.floor(), fz.floor());
     let (tx, tz) = (fx - ix, fz - iz);
     let corner = |dx: f32, dz: f32| {
-        let h = mix(seed ^ mix((ix + dx) as i64 as u64 ^ ((iz + dz) as i64 as u64).rotate_left(32)));
+        let h =
+            mix(seed ^ mix((ix + dx) as i64 as u64 ^ ((iz + dz) as i64 as u64).rotate_left(32)));
         (h >> 40) as f32 / (1u64 << 24) as f32
     };
     let s = |t: f32| t * t * (3.0 - 2.0 * t);

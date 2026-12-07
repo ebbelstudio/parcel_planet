@@ -34,7 +34,11 @@ pub fn len(a: V3) -> f32 {
 }
 pub fn norm(a: V3) -> V3 {
     let l = len(a);
-    if l > 1e-12 { scale(a, 1.0 / l) } else { [0.0, 1.0, 0.0] }
+    if l > 1e-12 {
+        scale(a, 1.0 / l)
+    } else {
+        [0.0, 1.0, 0.0]
+    }
 }
 pub fn lerp(a: V3, b: V3, t: f32) -> V3 {
     add(a, scale(sub(b, a), t))
@@ -64,13 +68,20 @@ pub struct Place {
 
 impl Default for Place {
     fn default() -> Self {
-        Self { at: [0.0; 3], yaw: 0.0, scale: [1.0; 3] }
+        Self {
+            at: [0.0; 3],
+            yaw: 0.0,
+            scale: [1.0; 3],
+        }
     }
 }
 
 impl Place {
     pub fn at(at: V3) -> Self {
-        Self { at, ..Self::default() }
+        Self {
+            at,
+            ..Self::default()
+        }
     }
     pub fn yaw(mut self, yaw: f32) -> Self {
         self.yaw = yaw;
@@ -81,7 +92,11 @@ impl Place {
         self
     }
     pub fn apply(&self, p: V3) -> V3 {
-        let s = [p[0] * self.scale[0], p[1] * self.scale[1], p[2] * self.scale[2]];
+        let s = [
+            p[0] * self.scale[0],
+            p[1] * self.scale[1],
+            p[2] * self.scale[2],
+        ];
         add(rot_y(s, self.yaw), self.at)
     }
 }
@@ -173,7 +188,11 @@ impl Mesh {
     /// Beam with width `w` (sideways) and height `h` (up) from `a` to `b`.
     pub fn beam_wh(&mut self, a: V3, b: V3, w: f32, h: f32, color: u8) {
         let d = norm(sub(b, a));
-        let up_hint = if d[1].abs() > 0.95 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+        let up_hint = if d[1].abs() > 0.95 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
         let side = norm(cross(d, up_hint));
         let up = norm(cross(side, d));
         let (sw, sh) = (scale(side, w / 2.0), scale(up, h / 2.0));
@@ -185,14 +204,41 @@ impl Mesh {
         };
         for i in 0..4 {
             let j = (i + 1) % 4;
-            self.quad(corner(a, i), corner(b, i), corner(b, j), corner(a, j), color);
+            self.quad(
+                corner(a, i),
+                corner(b, i),
+                corner(b, j),
+                corner(a, j),
+                color,
+            );
         }
-        self.quad(corner(b, 3), corner(b, 2), corner(b, 1), corner(b, 0), color);
-        self.quad(corner(a, 0), corner(a, 1), corner(a, 2), corner(a, 3), color);
+        self.quad(
+            corner(b, 3),
+            corner(b, 2),
+            corner(b, 1),
+            corner(b, 0),
+            color,
+        );
+        self.quad(
+            corner(a, 0),
+            corner(a, 1),
+            corner(a, 2),
+            corner(a, 3),
+            color,
+        );
     }
 
     /// Upright prism with `sides` faces (low-poly cylinder or cone frustum).
-    pub fn cylinder(&mut self, base: V3, r0: f32, r1: f32, h: f32, sides: usize, color: u8, cap: bool) {
+    pub fn cylinder(
+        &mut self,
+        base: V3,
+        r0: f32,
+        r1: f32,
+        h: f32,
+        sides: usize,
+        color: u8,
+        cap: bool,
+    ) {
         let sides = sides.max(3);
         let ring = |r: f32, y: f32, i: usize| {
             let a = std::f32::consts::TAU * i as f32 / sides as f32;
@@ -201,7 +247,12 @@ impl Mesh {
         let top = [base[0], base[1] + h, base[2]];
         for i in 0..sides {
             let j = (i + 1) % sides;
-            let (a, b, c, d) = (ring(r0, 0.0, i), ring(r0, 0.0, j), ring(r1, h, j), ring(r1, h, i));
+            let (a, b, c, d) = (
+                ring(r0, 0.0, i),
+                ring(r0, 0.0, j),
+                ring(r1, h, j),
+                ring(r1, h, i),
+            );
             if r1 > 1e-5 {
                 self.quad(a, d, c, b, color);
                 if cap {
@@ -215,7 +266,14 @@ impl Mesh {
 
     /// Low-poly blob: an octahedron-based sphere with one subdivision, its
     /// vertices pushed by `jitter` (0..1) for a faceted, hand-made look.
-    pub fn blob(&mut self, center: V3, radii: V3, jitter: &mut crate::rng::Rng, amount: f32, color: u8) {
+    pub fn blob(
+        &mut self,
+        center: V3,
+        radii: V3,
+        jitter: &mut crate::rng::Rng,
+        amount: f32,
+        color: u8,
+    ) {
         let base: [V3; 6] = [
             [1.0, 0.0, 0.0],
             [-1.0, 0.0, 0.0],
@@ -255,7 +313,14 @@ impl Mesh {
             .iter()
             .map(|v| {
                 let k = 1.0 + amount * jitter.range(-1.0, 1.0);
-                add(center, [v[0] * radii[0] * k, v[1] * radii[1] * k, v[2] * radii[2] * k])
+                add(
+                    center,
+                    [
+                        v[0] * radii[0] * k,
+                        v[1] * radii[1] * k,
+                        v[2] * radii[2] * k,
+                    ],
+                )
             })
             .collect();
         for (a, b, c) in tris {
@@ -264,7 +329,11 @@ impl Mesh {
     }
 
     pub fn socket(&mut self, name: &str, pos: V3, normal: V3) {
-        self.sockets.push(Socket { name: name.to_string(), pos, normal });
+        self.sockets.push(Socket {
+            name: name.to_string(),
+            pos,
+            normal,
+        });
     }
 
     pub fn extend(&mut self, other: &Mesh) {
@@ -276,7 +345,10 @@ impl Mesh {
 
     /// Appends `other` moved by `at`.
     pub fn extend_placed(&mut self, other: &Mesh, at: &Place) {
-        let no_scale = Place { at: [0.0; 3], ..*at };
+        let no_scale = Place {
+            at: [0.0; 3],
+            ..*at
+        };
         for (p, n) in other.positions.iter().zip(&other.normals) {
             self.positions.push(at.apply(*p));
             // non-uniform scale: recompute normal from the transformed face below
@@ -288,13 +360,21 @@ impl Mesh {
             self.refresh_normals_from(start);
         }
         for s in &other.sockets {
-            self.sockets.push(Socket { name: s.name.clone(), pos: at.apply(s.pos), normal: norm(rot_y(s.normal, at.yaw)) });
+            self.sockets.push(Socket {
+                name: s.name.clone(),
+                pos: at.apply(s.pos),
+                normal: norm(rot_y(s.normal, at.yaw)),
+            });
         }
     }
 
     fn refresh_normals_from(&mut self, start: usize) {
         for i in (start..self.positions.len()).step_by(3) {
-            let (a, b, c) = (self.positions[i], self.positions[i + 1], self.positions[i + 2]);
+            let (a, b, c) = (
+                self.positions[i],
+                self.positions[i + 1],
+                self.positions[i + 2],
+            );
             let n = norm(cross(sub(b, a), sub(c, a)));
             self.normals[i..i + 3].fill(n);
         }
@@ -320,7 +400,10 @@ impl Mesh {
 
     pub fn bounds(&self) -> Option<Bounds> {
         let first = *self.positions.first()?;
-        let mut b = Bounds { min: first, max: first };
+        let mut b = Bounds {
+            min: first,
+            max: first,
+        };
         for p in &self.positions {
             for k in 0..3 {
                 b.min[k] = b.min[k].min(p[k]);
@@ -359,21 +442,36 @@ pub fn sample_path(points: &[[f32; 2]]) -> Vec<PathPoint> {
         if i > 0 {
             dist += len(sub(p3[i], p3[i - 1]));
         }
-        let dir_in = if i > 0 { norm(sub(p3[i], p3[i - 1])) } else { norm(sub(p3[1.min(p3.len() - 1)], p3[0])) };
-        let dir_out = if i + 1 < p3.len() { norm(sub(p3[i + 1], p3[i])) } else { dir_in };
+        let dir_in = if i > 0 {
+            norm(sub(p3[i], p3[i - 1]))
+        } else {
+            norm(sub(p3[1.min(p3.len() - 1)], p3[0]))
+        };
+        let dir_out = if i + 1 < p3.len() {
+            norm(sub(p3[i + 1], p3[i]))
+        } else {
+            dir_in
+        };
         let r_in = norm(cross(dir_in, [0.0, 1.0, 0.0]));
         let r_out = norm(cross(dir_out, [0.0, 1.0, 0.0]));
         let mid = norm(add(r_in, r_out));
         // mitre: stretch so the band keeps its width at the corner (capped)
         let k = (1.0 / dot(mid, r_in).max(0.5)).min(2.0);
-        out.push(PathPoint { pos: p3[i], right: scale(mid, k), dist });
+        out.push(PathPoint {
+            pos: p3[i],
+            right: scale(mid, k),
+            dist,
+        });
     }
     out
 }
 
 /// Total length of a ground polyline.
 pub fn path_length(points: &[[f32; 2]]) -> f32 {
-    points.windows(2).map(|w| ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2)).sqrt()).sum()
+    points
+        .windows(2)
+        .map(|w| ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2)).sqrt())
+        .sum()
 }
 
 /// Point and unit direction at arc length `d` along a ground polyline.
@@ -384,7 +482,10 @@ pub fn point_at(points: &[[f32; 2]], d: f32) -> (V3, V3) {
         let b = [w[1][0], 0.0, w[1][1]];
         let l = len(sub(b, a));
         if left <= l || l < 1e-6 {
-            return (lerp(a, b, if l > 1e-6 { left / l } else { 0.0 }), norm(sub(b, a)));
+            return (
+                lerp(a, b, if l > 1e-6 { left / l } else { 0.0 }),
+                norm(sub(b, a)),
+            );
         }
         left -= l;
     }
@@ -411,7 +512,9 @@ pub fn extrude(mesh: &mut Mesh, path: &[PathPoint], bands: &[Band], width_at: &d
     for w in path.windows(2) {
         let (a, b) = (w[0], w[1]);
         let (ka, kb) = (width_at(a.dist), width_at(b.dist));
-        let at = |p: &PathPoint, k: f32, x: f32, y: f32| add(add(p.pos, scale(p.right, x * k)), [0.0, y, 0.0]);
+        let at = |p: &PathPoint, k: f32, x: f32, y: f32| {
+            add(add(p.pos, scale(p.right, x * k)), [0.0, y, 0.0])
+        };
         for band in bands {
             // top face, wound so it faces up
             mesh.quad(
@@ -429,8 +532,17 @@ pub fn extrude(mesh: &mut Mesh, path: &[PathPoint], bands: &[Band], width_at: &d
                 continue;
             }
             let x = r.x0;
-            let (lo, hi, color) = if l.y > r.y { (r.y, l.y, l.color) } else { (l.y, r.y, r.color) };
-            let (p0, p1, p2, p3) = (at(&a, ka, x, lo), at(&b, kb, x, lo), at(&b, kb, x, hi), at(&a, ka, x, hi));
+            let (lo, hi, color) = if l.y > r.y {
+                (r.y, l.y, l.color)
+            } else {
+                (l.y, r.y, r.color)
+            };
+            let (p0, p1, p2, p3) = (
+                at(&a, ka, x, lo),
+                at(&b, kb, x, lo),
+                at(&b, kb, x, hi),
+                at(&a, ka, x, hi),
+            );
             if l.y > r.y {
                 mesh.quad(p0, p1, p2, p3, color); // faces right
             } else {
@@ -440,9 +552,21 @@ pub fn extrude(mesh: &mut Mesh, path: &[PathPoint], bands: &[Band], width_at: &d
         // outer edges down to the ground
         if let (Some(first), Some(last)) = (bands.first(), bands.last()) {
             let (x, y) = (first.x0, first.y);
-            mesh.quad(at(&b, kb, x, 0.0), at(&a, ka, x, 0.0), at(&a, ka, x, y), at(&b, kb, x, y), first.color);
+            mesh.quad(
+                at(&b, kb, x, 0.0),
+                at(&a, ka, x, 0.0),
+                at(&a, ka, x, y),
+                at(&b, kb, x, y),
+                first.color,
+            );
             let (x, y) = (last.x1, last.y);
-            mesh.quad(at(&a, ka, x, 0.0), at(&b, kb, x, 0.0), at(&b, kb, x, y), at(&a, ka, x, y), last.color);
+            mesh.quad(
+                at(&a, ka, x, 0.0),
+                at(&b, kb, x, 0.0),
+                at(&b, kb, x, y),
+                at(&a, ka, x, y),
+                last.color,
+            );
         }
     }
 }

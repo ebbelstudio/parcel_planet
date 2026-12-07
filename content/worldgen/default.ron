@@ -6,6 +6,7 @@ WorldGen(
     name_syllables_max: 3,
     plot_spacing_m: 40,
     city_spacing_m: 25000,
+    country_spacing_m: 60000,
     // Gewichte gelten innerhalb derselben Wohlstandsstufe.
     homes: [("home_house_poor", 3), ("home_apartment", 2), ("home_house_mid", 3), ("home_apartment_mid", 1), ("home_house_rich", 3), ("home_apartment_rich", 1)],
     workplaces: [("work_office", 1), ("work_workshop", 2)],
@@ -29,6 +30,18 @@ WorldGen(
         scatter_cell_m: 10,
         max_query_area_m2: 16000000,
     ),
+    // Meer und Küsten: jeder Staat ist ein Landstreifen entlang seiner Städte, dazwischen liegt Meer.
+    ocean: (
+        coast_m: 7000,
+        coast_noise_m: 4000,
+        coast_cell_m: 6000,
+        beach_m: 40,
+        shore_ramp_m: 600,
+        shelf_m: 3000,
+        depth_dm: 500,
+        port_max_coast_m: 5000,
+        port_step_m: 50,
+    ),
     // Wetter: aus Startwert, Ort und Spielzeit berechnet, nicht gespeichert.
     weather: (
         region_cell_m: 20000,
@@ -39,5 +52,6 @@ WorldGen(
         storm_hours: (6, 18),
         storm_bft: 10,
         storm_area_m: 60000,
+        sea_wind_bonus_bft: 1,
     ),
 )

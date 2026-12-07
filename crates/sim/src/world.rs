@@ -2,9 +2,9 @@
 
 use crate::citizens::Citizens;
 use crate::rng::Rng;
-use crate::terrain::{DIRS, nearest_river};
+use crate::terrain::{Coast, DIRS, nearest_river};
 use content::{BuildingKind, ContentSet, Setup, Wealth, WorldGen};
-use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId};
+use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
 use serde::{Deserialize, Serialize};
 
 /// Position on the planet: one of the six cube faces plus metres on that face.
@@ -73,10 +73,25 @@ pub struct River {
     pub bbox: (i32, i32, i32, i32),
 }
 
+/// A sea port: a place on the shore of a coastal city where ships load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Port {
+    pub id: PortId,
+    pub city: CityId,
+    pub country: CountryId,
+    /// Last land point before the sea.
+    pub pos: WorldPos,
+    /// Compass direction from the port out to sea, degrees clockwise from north.
+    pub sea_dir_deg: u16,
+    /// Distance from the city centre to the shore.
+    pub coast_m: u32,
+}
+
 /// Generated world before simulation starts.
 pub struct GeneratedWorld {
     pub countries: Vec<Country>,
     pub rivers: Vec<River>,
+    pub ports: Vec<Port>,
     pub cities: Vec<City>,
     pub buildings: Vec<Building>,
     pub citizens: Citizens,
@@ -139,6 +154,78 @@ fn generate_river(rng: &mut Rng, wg: &WorldGen, city: CityId, center: WorldPos) 
         points,
         bbox,
     }
+}
+
+/// Ports: every city with the sea within `port_max_coast_m` of its centre
+/// gets one on the nearest shore; a country without such a city gets one at
+/// its city nearest the sea.
+fn place_ports(coast: &Coast<'_>, city_country: &[CountryId], centres: &[WorldPos]) -> Vec<Port> {
+    let o = coast.params;
+    let step = i64::from(o.port_step_m);
+    // The shore is never farther from a city than the widest coast.
+    let limit = i64::from(o.coast_m + o.coast_noise_m) + step;
+    let shores: Vec<Option<(i64, usize, WorldPos)>> = centres
+        .iter()
+        .map(|c| {
+            let (cx, cy) = (i64::from(c.x_m), i64::from(c.y_m));
+            (0..DIRS.len())
+                .filter_map(|d| {
+                    let (dx, dy) = DIRS[d];
+                    let at = |k: i64| (cx + dx * k * step / 1000, cy + dy * k * step / 1000);
+                    (1..=limit / step)
+                        .find(|&k| {
+                            let (x, y) = at(k);
+                            coast.is_sea(c.face, x, y)
+                        })
+                        .map(|k| {
+                            let (x, y) = at(k - 1);
+                            let pos = WorldPos {
+                                face: c.face,
+                                x_m: x as i32,
+                                y_m: y as i32,
+                            };
+                            ((k - 1) * step, d, pos)
+                        })
+                })
+                .min_by_key(|&(dist, d, _)| (dist, d))
+        })
+        .collect();
+    let mut ports: Vec<Port> = Vec::new();
+    let mut push = |ci: usize, (dist, d, pos): (i64, usize, WorldPos)| {
+        ports.push(Port {
+            id: PortId(ports.len() as u16),
+            city: CityId(ci as u16),
+            country: city_country[ci],
+            pos,
+            // DIRS start east and turn counter-clockwise.
+            sea_dir_deg: ((90 + 360 - d * 45 / 2) % 360) as u16,
+            coast_m: dist as u32,
+        });
+    };
+    let mut served: Vec<CountryId> = Vec::new();
+    for (ci, shore) in shores.iter().enumerate() {
+        if let Some(s) = shore.filter(|s| s.0 <= i64::from(o.port_max_coast_m)) {
+            push(ci, s);
+            served.push(city_country[ci]);
+        }
+    }
+    let mut countries: Vec<CountryId> = city_country.to_vec();
+    countries.sort();
+    countries.dedup();
+    for country in countries.into_iter().filter(|c| !served.contains(c)) {
+        let best = (0..centres.len())
+            .filter(|&ci| city_country[ci] == country)
+            .filter_map(|ci| shores[ci].map(|s| (s.0, ci, s)))
+            .min_by_key(|&(dist, ci, _)| (dist, ci));
+        if let Some((_, ci, s)) = best {
+            push(ci, s);
+        }
+    }
+    ports.sort_by_key(|p| (p.city, p.pos.x_m, p.pos.y_m));
+    for (i, p) in ports.iter_mut().enumerate() {
+        p.id = PortId(i as u16);
+    }
+    ports
 }
 
 /// Spiral grid coordinates: 0 -> (0,0), then rings around the centre.
@@ -229,6 +316,24 @@ pub fn generate(
             }
         })
         .collect();
+    // City centres: a country's cities in a row, countries in rows apart.
+    let centres: Vec<WorldPos> = (0..cities as usize)
+        .map(|ci| {
+            let slot = (ci / 6) as i32;
+            let cpc = cpc as i32;
+            WorldPos {
+                face: (ci % 6) as u8,
+                x_m: (slot % cpc) * wg.city_spacing_m as i32,
+                y_m: (slot / cpc) * wg.country_spacing_m as i32,
+            }
+        })
+        .collect();
+    let coast = Coast::new(
+        seed,
+        &wg.ocean,
+        city_country.iter().copied().zip(centres.iter().copied()),
+    );
+    let ports = place_ports(&coast, &city_country, &centres);
     let mut rivers: Vec<River> = Vec::new();
 
     let mut out_cities = Vec::with_capacity(cities as usize);
@@ -237,13 +342,7 @@ pub fn generate(
 
     for (ci, &pop) in pops.iter().enumerate() {
         let id = CityId(ci as u16);
-        let slot = (ci / 6) as i32;
-        let spacing = wg.city_spacing_m as i32;
-        let center = WorldPos {
-            face: (ci % 6) as u8,
-            x_m: (slot % 4) * spacing,
-            y_m: (slot / 4) * spacing,
-        };
+        let center = centres[ci];
         let name = generate_name(&mut rng, wg);
         let country = city_country[ci];
         let biome = &content.biomes[&countries[country.index()].biome];
@@ -254,16 +353,18 @@ pub fn generate(
         }
         let city_rivers = &rivers[first_river..];
         let t = &wg.terrain;
+        let clearance = i64::from(t.plot_clearance_m);
         let near_water = |pos: WorldPos| {
-            nearest_river(
-                city_rivers,
-                pos.face,
-                i64::from(pos.x_m),
-                i64::from(pos.y_m),
-            )
-            .is_some_and(|(d, r)| {
-                d <= u64::from(r.width_m / 2 + t.bank_width_m + t.plot_clearance_m)
-            })
+            coast.inland_m(pos.face, i64::from(pos.x_m), i64::from(pos.y_m)) <= clearance
+                || nearest_river(
+                    city_rivers,
+                    pos.face,
+                    i64::from(pos.x_m),
+                    i64::from(pos.y_m),
+                )
+                .is_some_and(|(d, r)| {
+                    d <= u64::from(r.width_m / 2 + t.bank_width_m + t.plot_clearance_m)
+                })
         };
 
         // Decide the buildings of this city.
@@ -397,6 +498,7 @@ pub fn generate(
     GeneratedWorld {
         countries,
         rivers,
+        ports,
         cities: out_cities,
         buildings,
         citizens,

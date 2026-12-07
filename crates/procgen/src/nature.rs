@@ -9,14 +9,16 @@
 //!   with furrows only.
 
 use crate::kit::Kit;
-use crate::mesh::{add, Mesh, V3};
-use crate::rng::{noise2, Rng};
-
+use crate::mesh::{Mesh, V3, add};
+use crate::rng::{Rng, noise2};
 
 /// A double-sided flat leaf or petal from `base` to `tip`, `w` wide at the middle.
 fn leaf(mesh: &mut Mesh, base: V3, tip: V3, side: V3, w: f32, color: u8) {
     let mid = crate::mesh::lerp(base, tip, 0.45);
-    let (l, r) = (add(mid, crate::mesh::scale(side, -w / 2.0)), add(mid, crate::mesh::scale(side, w / 2.0)));
+    let (l, r) = (
+        add(mid, crate::mesh::scale(side, -w / 2.0)),
+        add(mid, crate::mesh::scale(side, w / 2.0)),
+    );
     mesh.tri(base, r, tip, color);
     mesh.tri(base, tip, l, color);
     mesh.tri(base, tip, r, color);
@@ -31,7 +33,14 @@ pub fn tuft(mesh: &mut Mesh, at: V3, h: f32, rng: &mut Rng, color: u8) {
         let (s, c) = a.sin_cos();
         let lean = h * rng.range(0.2, 0.45);
         let tip = add(at, [c * lean, h * rng.range(0.75, 1.0), s * lean]);
-        leaf(mesh, add(at, [c * 0.03, 0.0, s * 0.03]), tip, [-s, 0.0, c], h * 0.22, color);
+        leaf(
+            mesh,
+            add(at, [c * 0.03, 0.0, s * 0.03]),
+            tip,
+            [-s, 0.0, c],
+            h * 0.22,
+            color,
+        );
     }
 }
 
@@ -46,7 +55,13 @@ pub enum CoverPiece {
 }
 
 impl CoverPiece {
-    pub const ALL: [CoverPiece; 5] = [CoverPiece::Grass, CoverPiece::DryGrass, CoverPiece::Clover, CoverPiece::Pebble, CoverPiece::Flower];
+    pub const ALL: [CoverPiece; 5] = [
+        CoverPiece::Grass,
+        CoverPiece::DryGrass,
+        CoverPiece::Clover,
+        CoverPiece::Pebble,
+        CoverPiece::Flower,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -70,7 +85,13 @@ pub enum Ground {
 }
 
 impl Ground {
-    pub const ALL: [Ground; 5] = [Ground::Meadow, Ground::Dry, Ground::Forest, Ground::Beach, Ground::Rock];
+    pub const ALL: [Ground; 5] = [
+        Ground::Meadow,
+        Ground::Dry,
+        Ground::Forest,
+        Ground::Beach,
+        Ground::Rock,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -102,7 +123,13 @@ pub fn cover_mesh(kit: &Kit, seed: u64, piece: CoverPiece, v: u64) -> Option<Mes
     let mut rng = Rng::for_object(seed, "cover", &[piece as u64, v]);
     match piece {
         CoverPiece::Grass => tuft(&mut m, [0.0; 3], 0.3, &mut rng, kit.color("cover.grass")),
-        CoverPiece::DryGrass => tuft(&mut m, [0.0; 3], 0.25, &mut rng, kit.color("cover.dry_grass")),
+        CoverPiece::DryGrass => tuft(
+            &mut m,
+            [0.0; 3],
+            0.25,
+            &mut rng,
+            kit.color("cover.dry_grass"),
+        ),
         CoverPiece::Clover => {
             for i in 0..3 {
                 let a = std::f32::consts::TAU * i as f32 / 3.0;
@@ -110,7 +137,13 @@ pub fn cover_mesh(kit: &Kit, seed: u64, piece: CoverPiece, v: u64) -> Option<Mes
                 m.cylinder(c, 0.06, 0.05, 0.02, 5, kit.color("cover.clover"), true);
             }
         }
-        CoverPiece::Pebble => m.blob([0.0, 0.02, 0.0], [0.08, 0.05, 0.06], &mut rng, 0.25, kit.color("cover.pebble")),
+        CoverPiece::Pebble => m.blob(
+            [0.0, 0.02, 0.0],
+            [0.08, 0.05, 0.06],
+            &mut rng,
+            0.25,
+            kit.color("cover.pebble"),
+        ),
         CoverPiece::Flower => return None,
     }
     Some(m)
@@ -122,7 +155,15 @@ pub const FLOWER_ASSET: &str = "nat_flower_daisy_a";
 /// Cover for the rectangle (x0, z0)-(x1, z1) of ground type `ground`.
 /// Jittered grid, so neighbouring rectangles join without gaps or seams; the
 /// same rectangle always gets the same cover.
-pub fn scatter_cover(kit: &Kit, seed: u64, ground: Ground, x0: f32, z0: f32, x1: f32, z1: f32) -> Vec<CoverInstance> {
+pub fn scatter_cover(
+    kit: &Kit,
+    seed: u64,
+    ground: Ground,
+    x0: f32,
+    z0: f32,
+    x1: f32,
+    z1: f32,
+) -> Vec<CoverInstance> {
     let cell = kit.num("cover.cell");
     let flowers = kit.colors("cover.flower_colors");
     let mut out = Vec::new();
@@ -137,7 +178,8 @@ pub fn scatter_cover(kit: &Kit, seed: u64, ground: Ground, x0: f32, z0: f32, x1:
     for ix in ix0..ix1 {
         for iz in iz0..iz1 {
             // one stream per cell: independent of the asked rectangle
-            let mut rng = Rng::for_object(seed, "cover_cell", &[ground as u64, ix as u64, iz as u64]);
+            let mut rng =
+                Rng::for_object(seed, "cover_cell", &[ground as u64, ix as u64, iz as u64]);
             for &(piece, density) in &densities {
                 // density per square metre; clumps follow a noise field
                 let expect = density * cell * cell;
@@ -147,7 +189,11 @@ pub fn scatter_cover(kit: &Kit, seed: u64, ground: Ground, x0: f32, z0: f32, x1:
                 // draw every value before deciding, so the stream never
                 // depends on the asked rectangle (no seams between tiles)
                 let keep = rng.chance(expect * clump);
-                let color = if piece == CoverPiece::Flower { *rng.pick(flowers) } else { kit.color(&format!("cover.{}", piece.key())) };
+                let color = if piece == CoverPiece::Flower {
+                    *rng.pick(flowers)
+                } else {
+                    kit.color(&format!("cover.{}", piece.key()))
+                };
                 let (yaw, scale) = (rng.range(0.0, std::f32::consts::TAU), rng.range(0.7, 1.3));
                 if !keep || x < x0 || x >= x1 || z < z0 || z >= z1 {
                     continue;
@@ -193,7 +239,12 @@ pub fn field(kit: &Kit, seed: u64, crop: Crop, w: f32, d: f32, growth: u8, key: 
     let mut rng = Rng::for_object(seed, "field", &[crop as u64, key]);
     let growth = growth.min(3);
     let base_h = kit.num("field.soil_height");
-    m.cuboid([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, base_h, d / 2.0], kit.color("field.soil"), false);
+    m.cuboid(
+        [-w / 2.0, 0.0, -d / 2.0],
+        [w / 2.0, base_h, d / 2.0],
+        kit.color("field.soil"),
+        false,
+    );
     let row = kit.num(&format!("field.{}.row_spacing", crop.key()));
     let rows = (w / row).floor().max(1.0) as usize;
     let x_start = -(rows as f32 - 1.0) * row / 2.0;
@@ -209,8 +260,20 @@ pub fn field(kit: &Kit, seed: u64, crop: Crop, w: f32, d: f32, growth: u8, key: 
         let fw = row * 0.35;
         let fh = kit.num("field.furrow_height");
         let (y0, y1) = (base_h, base_h + fh);
-        m.quad([x - fw, y0, z1], [x, y1, z1], [x, y1, z0], [x - fw, y0, z0], furrow_c);
-        m.quad([x + fw, y0, z0], [x, y1, z0], [x, y1, z1], [x + fw, y0, z1], furrow_c);
+        m.quad(
+            [x - fw, y0, z1],
+            [x, y1, z1],
+            [x, y1, z0],
+            [x - fw, y0, z0],
+            furrow_c,
+        );
+        m.quad(
+            [x + fw, y0, z0],
+            [x, y1, z0],
+            [x, y1, z1],
+            [x + fw, y0, z1],
+            furrow_c,
+        );
         let top = y1;
         match crop {
             Crop::Fallow => {}
@@ -220,15 +283,31 @@ pub fn field(kit: &Kit, seed: u64, crop: Crop, w: f32, d: f32, growth: u8, key: 
                 let half_w = row * if crop == Crop::Wheat { 0.42 } else { 0.3 };
                 let n = ((z1 - z0) / seg).ceil().max(1.0) as usize;
                 for i in 0..n {
-                    let (za, zb) = (z0 + (z1 - z0) * i as f32 / n as f32, z0 + (z1 - z0) * (i + 1) as f32 / n as f32);
+                    let (za, zb) = (
+                        z0 + (z1 - z0) * i as f32 / n as f32,
+                        z0 + (z1 - z0) * (i + 1) as f32 / n as f32,
+                    );
                     let hh = h * rng.range(0.85, 1.1);
                     let mut part = Mesh::new();
-                    part.cuboid([x - half_w, top, za], [x + half_w, top + hh, zb], crop_c, false);
+                    part.cuboid(
+                        [x - half_w, top, za],
+                        [x + half_w, top + hh, zb],
+                        crop_c,
+                        false,
+                    );
                     m.extend(&part);
                     if crop == Crop::Corn && growth == 3 && rng.chance(0.5) {
                         // tassels on ripe corn
                         let zc = (za + zb) / 2.0;
-                        m.cylinder([x, top + hh, zc], 0.12, 0.0, 0.35, 4, kit.color("field.corn.tassel"), false);
+                        m.cylinder(
+                            [x, top + hh, zc],
+                            0.12,
+                            0.0,
+                            0.35,
+                            4,
+                            kit.color("field.corn.tassel"),
+                            false,
+                        );
                     }
                 }
             }
@@ -238,7 +317,15 @@ pub fn field(kit: &Kit, seed: u64, crop: Crop, w: f32, d: f32, growth: u8, key: 
                 let size = kit.num("field.vegetables.size") * (0.3 + 0.7 * stage);
                 for i in 0..n {
                     let z = z0 + spacing * (i as f32 + 0.5) + rng.range(-0.1, 0.1);
-                    m.cylinder([x, top - 0.02, z], size * 0.3, size, size * 0.8, 5, crop_c, true);
+                    m.cylinder(
+                        [x, top - 0.02, z],
+                        size * 0.3,
+                        size,
+                        size * 0.8,
+                        5,
+                        crop_c,
+                        true,
+                    );
                 }
             }
         }

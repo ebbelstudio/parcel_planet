@@ -14,7 +14,10 @@ use std::path::Path;
 #[derive(Debug, thiserror::Error)]
 pub enum KitError {
     #[error("cannot read {path}: {source}")]
-    Read { path: String, source: std::io::Error },
+    Read {
+        path: String,
+        source: std::io::Error,
+    },
     #[error("{path}: {message}")]
     Parse { path: String, message: String },
     #[error("procgen.ron names palette colour '{0}', which palette.json does not have")]
@@ -53,7 +56,11 @@ impl Palette {
         let [r, g, b] = self.srgb[usize::from(index)];
         let lin = |c: u8| {
             let c = f32::from(c) / 255.0;
-            if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
         };
         [lin(r), lin(g), lin(b), 1.0]
     }
@@ -85,7 +92,10 @@ pub struct Kit {
 }
 
 fn read(path: &Path) -> Result<String, KitError> {
-    std::fs::read_to_string(path).map_err(|source| KitError::Read { path: path.display().to_string(), source })
+    std::fs::read_to_string(path).map_err(|source| KitError::Read {
+        path: path.display().to_string(),
+        source,
+    })
 }
 
 impl Kit {
@@ -93,19 +103,37 @@ impl Kit {
     pub fn load(root: &Path) -> Result<Self, KitError> {
         let ppath = root.join("assets/pipeline/palette.json");
         let kpath = root.join("assets/pipeline/procgen.ron");
-        let pfile: PaletteFile = serde_json::from_str(&read(&ppath)?)
-            .map_err(|e| KitError::Parse { path: ppath.display().to_string(), message: e.to_string() })?;
-        let mut palette = Palette { ids: Vec::new(), srgb: Vec::new() };
+        let pfile: PaletteFile =
+            serde_json::from_str(&read(&ppath)?).map_err(|e| KitError::Parse {
+                path: ppath.display().to_string(),
+                message: e.to_string(),
+            })?;
+        let mut palette = Palette {
+            ids: Vec::new(),
+            srgb: Vec::new(),
+        };
         for e in pfile.colors {
-            let rgb = Palette::parse_hex(&e.hex)
-                .ok_or_else(|| KitError::Parse { path: ppath.display().to_string(), message: format!("bad hex {}", e.hex) })?;
+            let rgb = Palette::parse_hex(&e.hex).ok_or_else(|| KitError::Parse {
+                path: ppath.display().to_string(),
+                message: format!("bad hex {}", e.hex),
+            })?;
             palette.ids.push(e.id);
             palette.srgb.push(rgb);
         }
-        let kfile: KitFile = ron::from_str(&read(&kpath)?)
-            .map_err(|e| KitError::Parse { path: kpath.display().to_string(), message: e.to_string() })?;
-        let idx = |id: &String| palette.index(id).ok_or_else(|| KitError::UnknownColor(id.clone()));
-        let colors = kfile.colors.iter().map(|(k, v)| Ok((k.clone(), idx(v)?))).collect::<Result<_, KitError>>()?;
+        let kfile: KitFile = ron::from_str(&read(&kpath)?).map_err(|e| KitError::Parse {
+            path: kpath.display().to_string(),
+            message: e.to_string(),
+        })?;
+        let idx = |id: &String| {
+            palette
+                .index(id)
+                .ok_or_else(|| KitError::UnknownColor(id.clone()))
+        };
+        let colors = kfile
+            .colors
+            .iter()
+            .map(|(k, v)| Ok((k.clone(), idx(v)?)))
+            .collect::<Result<_, KitError>>()?;
         let color_sets = kfile
             .color_sets
             .iter()
@@ -115,7 +143,13 @@ impl Kit {
         for (from, to) in &kfile.darker {
             darker[usize::from(idx(from)?)] = idx(to)?;
         }
-        Ok(Self { palette, colors, color_sets, numbers: kfile.numbers, darker })
+        Ok(Self {
+            palette,
+            colors,
+            color_sets,
+            numbers: kfile.numbers,
+            darker,
+        })
     }
 
     /// Loads from the repository root found at run time (`content::repo_root`).
@@ -125,17 +159,25 @@ impl Kit {
 
     /// Palette index of a colour role.
     pub fn color(&self, role: &str) -> u8 {
-        *self.colors.get(role).unwrap_or_else(|| panic!("procgen.ron: colour role '{role}' missing"))
+        *self
+            .colors
+            .get(role)
+            .unwrap_or_else(|| panic!("procgen.ron: colour role '{role}' missing"))
     }
 
     /// Palette indices of a colour set (flower petals, container paint, ...).
     pub fn colors(&self, set: &str) -> &[u8] {
-        self.color_sets.get(set).unwrap_or_else(|| panic!("procgen.ron: colour set '{set}' missing"))
+        self.color_sets
+            .get(set)
+            .unwrap_or_else(|| panic!("procgen.ron: colour set '{set}' missing"))
     }
 
     /// A shape value (metres, counts, factors).
     pub fn num(&self, name: &str) -> f32 {
-        *self.numbers.get(name).unwrap_or_else(|| panic!("procgen.ron: number '{name}' missing"))
+        *self
+            .numbers
+            .get(name)
+            .unwrap_or_else(|| panic!("procgen.ron: number '{name}' missing"))
     }
 
     /// The palette colour `steps` decay steps darker (stays put at the end of a chain).
@@ -147,7 +189,12 @@ impl Kit {
     pub fn darker_table(&self) -> Vec<(String, String)> {
         (0..self.darker.len())
             .filter(|&i| self.darker[i] as usize != i)
-            .map(|i| (self.palette.ids[i].clone(), self.palette.ids[usize::from(self.darker[i])].clone()))
+            .map(|i| {
+                (
+                    self.palette.ids[i].clone(),
+                    self.palette.ids[usize::from(self.darker[i])].clone(),
+                )
+            })
             .collect()
     }
 

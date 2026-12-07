@@ -11,7 +11,9 @@
 //! world view (and later the simulation's road network) places the pieces.
 
 use crate::kit::Kit;
-use crate::mesh::{add, extrude, lerp, norm, sample_path, scale, sub, Band, Mesh, PathPoint, Place, V3};
+use crate::mesh::{
+    Band, Mesh, PathPoint, Place, V3, add, extrude, lerp, norm, sample_path, scale, sub,
+};
 use crate::rng::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -23,7 +25,12 @@ pub enum RoadClass {
 }
 
 impl RoadClass {
-    pub const ALL: [RoadClass; 4] = [RoadClass::Lane, RoadClass::Street, RoadClass::Main, RoadClass::Avenue];
+    pub const ALL: [RoadClass; 4] = [
+        RoadClass::Lane,
+        RoadClass::Street,
+        RoadClass::Main,
+        RoadClass::Avenue,
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -43,7 +50,11 @@ impl RoadClass {
     }
 
     fn median(self, kit: &Kit) -> f32 {
-        if self == RoadClass::Avenue { kit.num("road.avenue.median") } else { 0.0 }
+        if self == RoadClass::Avenue {
+            kit.num("road.avenue.median")
+        } else {
+            0.0
+        }
     }
 
     /// Full width from house line to house line.
@@ -80,7 +91,11 @@ fn profile(kit: &Kit, class: RoadClass, state: RoadState) -> Vec<Band> {
     let (surface, curb_h) = (kit.num("road.surface_height"), kit.num("road.curb_height"));
     let construction = state == RoadState::Construction;
     let (road_c, walk_c, curb_c) = if construction {
-        (kit.color("road.gravel"), kit.color("road.subgrade"), kit.color("road.subgrade"))
+        (
+            kit.color("road.gravel"),
+            kit.color("road.subgrade"),
+            kit.color("road.subgrade"),
+        )
     } else {
         let wear = state.wear();
         (
@@ -92,28 +107,91 @@ fn profile(kit: &Kit, class: RoadClass, state: RoadState) -> Vec<Band> {
     };
     let walk_h = if construction { surface } else { curb_h };
     let mut bands = vec![
-        Band { x0: -cw - sw, x1: -cw - curb_w, y: walk_h, color: walk_c },
-        Band { x0: -cw - curb_w, x1: -cw, y: walk_h, color: curb_c },
+        Band {
+            x0: -cw - sw,
+            x1: -cw - curb_w,
+            y: walk_h,
+            color: walk_c,
+        },
+        Band {
+            x0: -cw - curb_w,
+            x1: -cw,
+            y: walk_h,
+            color: curb_c,
+        },
     ];
     let m = class.median(kit) / 2.0;
     if m > 0.0 {
-        bands.push(Band { x0: -cw, x1: -m, y: surface, color: road_c });
-        bands.push(Band { x0: -m, x1: -m + curb_w, y: walk_h, color: curb_c });
-        let green = if construction { kit.color("road.subgrade") } else { kit.color("road.median") };
-        bands.push(Band { x0: -m + curb_w, x1: m - curb_w, y: walk_h, color: green });
-        bands.push(Band { x0: m - curb_w, x1: m, y: walk_h, color: curb_c });
-        bands.push(Band { x0: m, x1: cw, y: surface, color: road_c });
+        bands.push(Band {
+            x0: -cw,
+            x1: -m,
+            y: surface,
+            color: road_c,
+        });
+        bands.push(Band {
+            x0: -m,
+            x1: -m + curb_w,
+            y: walk_h,
+            color: curb_c,
+        });
+        let green = if construction {
+            kit.color("road.subgrade")
+        } else {
+            kit.color("road.median")
+        };
+        bands.push(Band {
+            x0: -m + curb_w,
+            x1: m - curb_w,
+            y: walk_h,
+            color: green,
+        });
+        bands.push(Band {
+            x0: m - curb_w,
+            x1: m,
+            y: walk_h,
+            color: curb_c,
+        });
+        bands.push(Band {
+            x0: m,
+            x1: cw,
+            y: surface,
+            color: road_c,
+        });
     } else {
-        bands.push(Band { x0: -cw, x1: cw, y: surface, color: road_c });
+        bands.push(Band {
+            x0: -cw,
+            x1: cw,
+            y: surface,
+            color: road_c,
+        });
     }
-    bands.push(Band { x0: cw, x1: cw + curb_w, y: walk_h, color: curb_c });
-    bands.push(Band { x0: cw + curb_w, x1: cw + sw, y: walk_h, color: walk_c });
+    bands.push(Band {
+        x0: cw,
+        x1: cw + curb_w,
+        y: walk_h,
+        color: curb_c,
+    });
+    bands.push(Band {
+        x0: cw + curb_w,
+        x1: cw + sw,
+        y: walk_h,
+        color: walk_c,
+    });
     bands
 }
 
 /// A thin strip on the road surface along the path, at offset `x`, dashed by
 /// arc length when `dash` is given. `keep` decides per dash (faded paint).
-fn paint(mesh: &mut Mesh, path: &[PathPoint], x: f32, w: f32, y: f32, color: u8, dash: Option<(f32, f32)>, keep: &mut dyn FnMut() -> bool) {
+fn paint(
+    mesh: &mut Mesh,
+    path: &[PathPoint],
+    x: f32,
+    w: f32,
+    y: f32,
+    color: u8,
+    dash: Option<(f32, f32)>,
+    keep: &mut dyn FnMut() -> bool,
+) {
     let at = |p: &PathPoint, t: f32, nx: PathPoint, off: f32| {
         let pos = lerp(p.pos, nx.pos, t);
         let right = norm(lerp(p.right, nx.right, t));
@@ -144,12 +222,25 @@ fn paint(mesh: &mut Mesh, path: &[PathPoint], x: f32, w: f32, y: f32, color: u8,
             if !keep() {
                 continue;
             }
-            mesh.quad(at(&a, t0, b, -w / 2.0), at(&a, t0, b, w / 2.0), at(&a, t1, b, w / 2.0), at(&a, t1, b, -w / 2.0), color);
+            mesh.quad(
+                at(&a, t0, b, -w / 2.0),
+                at(&a, t0, b, w / 2.0),
+                at(&a, t1, b, w / 2.0),
+                at(&a, t1, b, -w / 2.0),
+                color,
+            );
         }
     }
 }
 
-fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, rng: &mut Rng, wear: u8) {
+fn markings(
+    kit: &Kit,
+    mesh: &mut Mesh,
+    path: &[PathPoint],
+    class: RoadClass,
+    rng: &mut Rng,
+    wear: u8,
+) {
     let y = kit.num("road.surface_height") + kit.num("road.paint_lift");
     let w = kit.num("road.marking_width");
     let dash = Some((kit.num("road.dash_length"), kit.num("road.dash_gap")));
@@ -192,7 +283,14 @@ fn blotch(mesh: &mut Mesh, c: V3, r: f32, rng: &mut Rng, color: u8) {
 }
 
 /// Patches, potholes, cracks and weeds for a worn road.
-fn wear_details(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, rng: &mut Rng, wear: u8) {
+fn wear_details(
+    kit: &Kit,
+    mesh: &mut Mesh,
+    path: &[PathPoint],
+    class: RoadClass,
+    rng: &mut Rng,
+    wear: u8,
+) {
     if wear == 0 {
         return;
     }
@@ -205,10 +303,20 @@ fn wear_details(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass
     // keep defects a few metres inside the piece, so cracks never leave it
     let sample = |rng: &mut Rng| {
         let d = rng.range(len.min(1.0), (len - 3.0).max(len.min(1.0)));
-        let i = path.partition_point(|p| p.dist <= d).clamp(1, path.len() - 1);
+        let i = path
+            .partition_point(|p| p.dist <= d)
+            .clamp(1, path.len() - 1);
         let (a, b) = (path[i - 1], path[i]);
-        let t = if b.dist > a.dist { (d - a.dist) / (b.dist - a.dist) } else { 0.0 };
-        (lerp(a.pos, b.pos, t), norm(lerp(a.right, b.right, t)), norm(sub(b.pos, a.pos)))
+        let t = if b.dist > a.dist {
+            (d - a.dist) / (b.dist - a.dist)
+        } else {
+            0.0
+        };
+        (
+            lerp(a.pos, b.pos, t),
+            norm(lerp(a.right, b.right, t)),
+            norm(sub(b.pos, a.pos)),
+        )
     };
     for _ in 0..count {
         let (p, right, fwd) = sample(rng);
@@ -218,15 +326,30 @@ fn wear_details(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass
         if kind < 0.4 {
             blotch(mesh, c, rng.range(0.6, 1.4), rng, kit.color("road.patch"));
         } else if kind < 0.4 + 0.3 * f32::from(wear - 1) + 0.15 {
-            blotch(mesh, c, rng.range(0.25, 0.6), rng, kit.color("road.pothole"));
+            blotch(
+                mesh,
+                c,
+                rng.range(0.25, 0.6),
+                rng,
+                kit.color("road.pothole"),
+            );
         } else {
             // crack: a short zig-zag of thin dark strips
             let mut q = c;
             for _ in 0..3 {
-                let step = add(scale(fwd, rng.range(0.4, 0.9)), scale(right, rng.range(-0.4, 0.4)));
+                let step = add(
+                    scale(fwd, rng.range(0.4, 0.9)),
+                    scale(right, rng.range(-0.4, 0.4)),
+                );
                 let next = add(q, step);
                 let side = scale(norm(crate::mesh::cross([0.0, 1.0, 0.0], step)), 0.03);
-                mesh.quad(sub(q, side), add(q, side), add(next, side), sub(next, side), kit.color("road.pothole"));
+                mesh.quad(
+                    sub(q, side),
+                    add(q, side),
+                    add(next, side),
+                    sub(next, side),
+                    kit.color("road.pothole"),
+                );
                 q = next;
             }
         }
@@ -245,7 +368,13 @@ fn wear_details(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass
     }
 }
 
-fn construction_props(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, rng: &mut Rng) {
+fn construction_props(
+    kit: &Kit,
+    mesh: &mut Mesh,
+    path: &[PathPoint],
+    class: RoadClass,
+    rng: &mut Rng,
+) {
     let cw = class.carriageway(kit) / 2.0;
     let y = kit.num("road.surface_height");
     let spacing = kit.num("road.cone_spacing");
@@ -253,35 +382,79 @@ fn construction_props(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: Roa
     // cones along both edges of the carriageway
     let mut d = spacing / 2.0;
     while d < len {
-        let i = path.partition_point(|p| p.dist <= d).clamp(1, path.len() - 1);
+        let i = path
+            .partition_point(|p| p.dist <= d)
+            .clamp(1, path.len() - 1);
         let (a, b) = (path[i - 1], path[i]);
-        let t = if b.dist > a.dist { (d - a.dist) / (b.dist - a.dist) } else { 0.0 };
+        let t = if b.dist > a.dist {
+            (d - a.dist) / (b.dist - a.dist)
+        } else {
+            0.0
+        };
         let p = lerp(a.pos, b.pos, t);
         let right = norm(lerp(a.right, b.right, t));
         for side in [-1.0, 1.0] {
-            cone(kit, mesh, add(add(p, scale(right, side * (cw - 0.4))), [0.0, y, 0.0]));
+            cone(
+                kit,
+                mesh,
+                add(add(p, scale(right, side * (cw - 0.4))), [0.0, y, 0.0]),
+            );
         }
         d += spacing;
     }
     // a barrier across each end
     for (p, inward) in [(path[0], 1.0), (path[path.len() - 1], -1.0)] {
-        let fwd = if inward > 0.0 { norm(sub(path[1].pos, path[0].pos)) } else { norm(sub(path[path.len() - 2].pos, p.pos)) };
+        let fwd = if inward > 0.0 {
+            norm(sub(path[1].pos, path[0].pos))
+        } else {
+            norm(sub(path[path.len() - 2].pos, p.pos))
+        };
         let base = add(add(p.pos, scale(fwd, 0.6)), [0.0, y, 0.0]);
         barrier(kit, mesh, base, p.right, cw * 1.2);
     }
     // a heap of gravel on a random spot
     let p = path[rng.below(path.len())];
-    let c = add(add(p.pos, scale(p.right, rng.range(-cw * 0.5, cw * 0.5))), [0.0, y, 0.0]);
+    let c = add(
+        add(p.pos, scale(p.right, rng.range(-cw * 0.5, cw * 0.5))),
+        [0.0, y, 0.0],
+    );
     let r = kit.num("road.heap_radius");
-    mesh.blob(add(c, [0.0, 0.0, 0.0]), [r, r * 0.5, r], rng, 0.2, kit.color("road.gravel"));
+    mesh.blob(
+        add(c, [0.0, 0.0, 0.0]),
+        [r, r * 0.5, r],
+        rng,
+        0.2,
+        kit.color("road.gravel"),
+    );
 }
 
 /// Traffic cone standing at `p`.
 pub fn cone(kit: &Kit, mesh: &mut Mesh, p: V3) {
     let h = kit.num("road.cone_height");
-    mesh.cuboid(add(p, [-0.18, 0.0, -0.18]), add(p, [0.18, 0.04, 0.18]), kit.color("site.cone"), false);
-    mesh.cylinder(add(p, [0.0, 0.04, 0.0]), 0.14, 0.0, h, 6, kit.color("site.cone"), false);
-    mesh.cylinder(add(p, [0.0, 0.04 + h * 0.45, 0.0]), 0.088, 0.072, h * 0.15, 6, kit.color("site.stripe"), false);
+    mesh.cuboid(
+        add(p, [-0.18, 0.0, -0.18]),
+        add(p, [0.18, 0.04, 0.18]),
+        kit.color("site.cone"),
+        false,
+    );
+    mesh.cylinder(
+        add(p, [0.0, 0.04, 0.0]),
+        0.14,
+        0.0,
+        h,
+        6,
+        kit.color("site.cone"),
+        false,
+    );
+    mesh.cylinder(
+        add(p, [0.0, 0.04 + h * 0.45, 0.0]),
+        0.088,
+        0.072,
+        h * 0.15,
+        6,
+        kit.color("site.stripe"),
+        false,
+    );
 }
 
 /// Striped barrier of width `w` centred at `p`, its board along `right`.
@@ -290,18 +463,41 @@ pub fn barrier(kit: &Kit, mesh: &mut Mesh, p: V3, right: V3, w: f32) {
     let right = norm(right);
     for s in [-0.5, 0.5] {
         let foot = add(p, scale(right, s * w * 0.9));
-        mesh.beam(foot, add(foot, [0.0, h, 0.0]), 0.08, kit.color("site.frame"));
+        mesh.beam(
+            foot,
+            add(foot, [0.0, h, 0.0]),
+            0.08,
+            kit.color("site.frame"),
+        );
     }
     let n = 6;
     for i in 0..n {
-        let a = add(add(p, scale(right, w * (i as f32 / n as f32 - 0.5))), [0.0, h * 0.8, 0.0]);
-        let b = add(add(p, scale(right, w * ((i + 1) as f32 / n as f32 - 0.5))), [0.0, h * 0.8, 0.0]);
-        let color = if i % 2 == 0 { kit.color("site.cone") } else { kit.color("site.stripe") };
+        let a = add(
+            add(p, scale(right, w * (i as f32 / n as f32 - 0.5))),
+            [0.0, h * 0.8, 0.0],
+        );
+        let b = add(
+            add(p, scale(right, w * ((i + 1) as f32 / n as f32 - 0.5))),
+            [0.0, h * 0.8, 0.0],
+        );
+        let color = if i % 2 == 0 {
+            kit.color("site.cone")
+        } else {
+            kit.color("site.stripe")
+        };
         mesh.beam_wh(a, b, 0.05, 0.22, color);
     }
 }
 
-fn build_along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, path: &[PathPoint], width_at: &dyn Fn(f32) -> f32, keys: &[u64]) -> Mesh {
+fn build_along(
+    kit: &Kit,
+    seed: u64,
+    class: RoadClass,
+    state: RoadState,
+    path: &[PathPoint],
+    width_at: &dyn Fn(f32) -> f32,
+    keys: &[u64],
+) -> Mesh {
     let mut mesh = Mesh::new();
     let mut rng = Rng::for_object(seed, "road", keys);
     extrude(&mut mesh, path, &profile(kit, class, state), width_at);
@@ -317,15 +513,39 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, path: &
 
 /// Straight piece of length `len`, centred on the origin, along +Z.
 /// `key` makes worn details differ between pieces (e.g. a cell hash).
-pub fn straight(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, len: f32, key: u64) -> Mesh {
+pub fn straight(
+    kit: &Kit,
+    seed: u64,
+    class: RoadClass,
+    state: RoadState,
+    len: f32,
+    key: u64,
+) -> Mesh {
     let steps = (len / kit.num("road.segment_length")).ceil().max(1.0) as usize;
-    let pts: Vec<[f32; 2]> = (0..=steps).map(|i| [0.0, -len / 2.0 + len * i as f32 / steps as f32]).collect();
-    build_along(kit, seed, class, state, &sample_path(&pts), &|_| 1.0, &[0, key])
+    let pts: Vec<[f32; 2]> = (0..=steps)
+        .map(|i| [0.0, -len / 2.0 + len * i as f32 / steps as f32])
+        .collect();
+    build_along(
+        kit,
+        seed,
+        class,
+        state,
+        &sample_path(&pts),
+        &|_| 1.0,
+        &[0, key],
+    )
 }
 
 /// Quarter curve turning towards +X with centre-line radius `radius`. Starts
 /// at the origin heading +Z, ends at (radius, 0, radius) heading +X.
-pub fn curve(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, radius: f32, key: u64) -> Mesh {
+pub fn curve(
+    kit: &Kit,
+    seed: u64,
+    class: RoadClass,
+    state: RoadState,
+    radius: f32,
+    key: u64,
+) -> Mesh {
     let n = kit.num("road.curve_segments") as usize;
     let pts: Vec<[f32; 2]> = (0..=n)
         .map(|i| {
@@ -333,37 +553,78 @@ pub fn curve(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, radius: f
             [radius - radius * a.cos(), radius * a.sin()]
         })
         .collect();
-    build_along(kit, seed, class, state, &sample_path(&pts), &|_| 1.0, &[1, key])
+    build_along(
+        kit,
+        seed,
+        class,
+        state,
+        &sample_path(&pts),
+        &|_| 1.0,
+        &[1, key],
+    )
 }
 
 /// Width transition from `from` (at -len/2) to the wider or narrower `to`
 /// (at +len/2), drawn with the profile of the wider class.
-pub fn transition(kit: &Kit, seed: u64, from: RoadClass, to: RoadClass, state: RoadState, len: f32, key: u64) -> Mesh {
+pub fn transition(
+    kit: &Kit,
+    seed: u64,
+    from: RoadClass,
+    to: RoadClass,
+    state: RoadState,
+    len: f32,
+    key: u64,
+) -> Mesh {
     let (wf, wt) = (from.total_width(kit), to.total_width(kit));
     let wide = if wt >= wf { to } else { from };
     let wmax = wf.max(wt);
     let steps = (len / kit.num("road.segment_length")).ceil().max(2.0) as usize;
-    let pts: Vec<[f32; 2]> = (0..=steps).map(|i| [0.0, -len / 2.0 + len * i as f32 / steps as f32]).collect();
+    let pts: Vec<[f32; 2]> = (0..=steps)
+        .map(|i| [0.0, -len / 2.0 + len * i as f32 / steps as f32])
+        .collect();
     let smooth = move |d: f32| {
         let t = (d / len).clamp(0.0, 1.0);
         let s = t * t * (3.0 - 2.0 * t);
         (wf + (wt - wf) * s) / wmax
     };
-    build_along(kit, seed, wide, state, &sample_path(&pts), &smooth, &[2, key])
+    build_along(
+        kit,
+        seed,
+        wide,
+        state,
+        &sample_path(&pts),
+        &smooth,
+        &[2, key],
+    )
 }
 
 /// Square junction piece of side `total_width`, centred on the origin. One
 /// arm is a dead end, two opposite arms a straight, two adjacent a corner,
 /// three a T and four a crossing.
-pub fn junction(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, arms: Arms, key: u64) -> Mesh {
+pub fn junction(
+    kit: &Kit,
+    seed: u64,
+    class: RoadClass,
+    state: RoadState,
+    arms: Arms,
+    key: u64,
+) -> Mesh {
     let mut mesh = Mesh::new();
     let mut rng = Rng::for_object(seed, "road", &[3, key]);
     let half = class.total_width(kit) / 2.0;
     let cw = class.carriageway(kit) / 2.0;
     let bands = profile(kit, class, state);
     let walk = bands[0];
-    let road = bands.iter().find(|b| b.y < walk.y || state == RoadState::Construction).copied().unwrap_or(walk);
-    let road_c = if state == RoadState::Construction { kit.color("road.gravel") } else { kit.color("road.asphalt") };
+    let road = bands
+        .iter()
+        .find(|b| b.y < walk.y || state == RoadState::Construction)
+        .copied()
+        .unwrap_or(walk);
+    let road_c = if state == RoadState::Construction {
+        kit.color("road.gravel")
+    } else {
+        kit.color("road.asphalt")
+    };
     let edges = [-half, -cw, cw, half];
     // cells: (ix, iz) in 0..3; arms +Z -> (1,2), -X -> (0,1), -Z -> (1,0), +X -> (2,1)
     for ix in 0..3 {
@@ -376,8 +637,17 @@ pub fn junction(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, arms: 
                 (2, 1) => arms[3],
                 _ => false,
             };
-            let (y, c) = if is_road { (road.y, road_c) } else { (walk.y, walk.color) };
-            mesh.cuboid([edges[ix], 0.0, edges[iz]], [edges[ix + 1], y, edges[iz + 1]], c, false);
+            let (y, c) = if is_road {
+                (road.y, road_c)
+            } else {
+                (walk.y, walk.color)
+            };
+            mesh.cuboid(
+                [edges[ix], 0.0, edges[iz]],
+                [edges[ix + 1], y, edges[iz + 1]],
+                c,
+                false,
+            );
         }
     }
     if state != RoadState::Construction {
@@ -390,7 +660,12 @@ pub fn junction(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, arms: 
         let depth = (half - cw - 0.6).max(1.0);
         let wear = state.wear();
         let fade = kit.num("road.wear_fade") * f32::from(wear);
-        for (arm, yaw) in [(0, 0.0f32), (1, -std::f32::consts::FRAC_PI_2), (2, std::f32::consts::PI), (3, std::f32::consts::FRAC_PI_2)] {
+        for (arm, yaw) in [
+            (0, 0.0f32),
+            (1, -std::f32::consts::FRAC_PI_2),
+            (2, std::f32::consts::PI),
+            (3, std::f32::consts::FRAC_PI_2),
+        ] {
             if !arms[arm] {
                 continue;
             }
@@ -401,11 +676,22 @@ pub fn junction(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, arms: 
                 }
                 let x0 = -cw + stripe * 0.5 + 2.0 * stripe * i as f32;
                 let (a, b) = ([x0, y, inner], [x0 + stripe, y, inner + depth]);
-                mesh.quad(at.apply([a[0], y, a[2]]), at.apply([a[0], y, b[2]]), at.apply([b[0], y, b[2]]), at.apply([b[0], y, a[2]]), color);
+                mesh.quad(
+                    at.apply([a[0], y, a[2]]),
+                    at.apply([a[0], y, b[2]]),
+                    at.apply([b[0], y, b[2]]),
+                    at.apply([b[0], y, a[2]]),
+                    color,
+                );
             }
         }
     } else {
-        for (arm, p) in [(0usize, [0.0, 0.0, cw]), (1, [-cw, 0.0, 0.0]), (2, [0.0, 0.0, -cw]), (3, [cw, 0.0, 0.0])] {
+        for (arm, p) in [
+            (0usize, [0.0, 0.0, cw]),
+            (1, [-cw, 0.0, 0.0]),
+            (2, [0.0, 0.0, -cw]),
+            (3, [cw, 0.0, 0.0]),
+        ] {
             if arms[arm] {
                 cone(kit, &mut mesh, add(p, [0.0, road.y, 0.0]));
             }
