@@ -37,6 +37,21 @@ pub fn stop_line(kit: &Kit, width: f32, y: f32) -> Mesh {
     m
 }
 
+/// Zebra crossing over a carriageway `width` wide, centred on the origin:
+/// stripes along Z (the walking direction is X), `town.crosswalk_depth` deep.
+pub fn crosswalk(kit: &Kit, width: f32, y: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let d = kit.num("town.crosswalk_depth") / 2.0;
+    let (stripe, gap) = (kit.num("town.crosswalk_stripe"), kit.num("town.crosswalk_gap"));
+    let n = ((width + gap) / (stripe + gap)).floor().max(1.0) as usize;
+    let used = n as f32 * stripe + (n - 1) as f32 * gap;
+    for i in 0..n {
+        let x0 = -used / 2.0 + i as f32 * (stripe + gap);
+        flat_rect(&mut m, x0, -d, x0 + stripe, d, y, kit.color("road.marking"));
+    }
+    m
+}
+
 /// Direction arrows painted on a lane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Arrow {
@@ -236,6 +251,56 @@ pub fn junction_lights(kit: &Kit, cw: f32, arms: [bool; 4]) -> Mesh {
         // traffic on the +Z arm drives towards -Z; its right is +X
         let at = rot_y([off, kit.num("road.curb_height"), off], *yaw);
         m.extend_placed(&light, &Place::at(at).yaw(*yaw));
+    }
+    m
+}
+
+// ---------------------------------------------------------------- street furniture
+
+/// Advertising column (round poster pillar) standing on the origin. The
+/// poster band takes `poster` (a palette colour); socket `socket_poster`
+/// marks the band for a firm's advert later.
+pub fn ad_column(kit: &Kit, poster: u8) -> Mesh {
+    let mut m = Mesh::new();
+    let r = kit.num("street.column_radius");
+    let h = kit.num("street.column_height");
+    let frame = kit.color("street.frame");
+    m.cylinder([0.0; 3], r * 1.08, r * 1.08, 0.3, 12, frame, true);
+    m.cylinder([0.0, 0.3, 0.0], r, r, h - 0.7, 12, poster, false);
+    // cornice and the small dome on top
+    m.cylinder([0.0, h - 0.4, 0.0], r * 1.12, r * 1.12, 0.15, 12, frame, true);
+    m.cylinder([0.0, h - 0.25, 0.0], r * 0.95, r * 0.2, 0.35, 12, kit.color("street.dome"), true);
+    m.socket("socket_poster", [0.0, 0.3 + (h - 0.7) / 2.0, r], [0.0, 0.0, 1.0]);
+    m
+}
+
+/// Poster board on two legs, the poster facing +Z, centred on x = 0.
+pub fn billboard(kit: &Kit, poster: u8) -> Mesh {
+    let mut m = Mesh::new();
+    let (w, h, lift) = (kit.num("street.billboard_w"), kit.num("street.billboard_h"), kit.num("street.billboard_lift"));
+    let frame = kit.color("street.frame");
+    for x in [-w * 0.3, w * 0.3] {
+        m.cuboid([x - 0.06, 0.0, -0.1], [x + 0.06, lift + 0.1, 0.02], frame, false);
+    }
+    m.bevel_box([-w / 2.0 - 0.08, lift, -0.12], [w / 2.0 + 0.08, lift + h + 0.16, 0.0], 0.02, frame, true);
+    m.quad([-w / 2.0, lift + 0.08, 0.01], [w / 2.0, lift + 0.08, 0.01], [w / 2.0, lift + h + 0.08, 0.01], [-w / 2.0, lift + h + 0.08, 0.01], poster);
+    m.socket("socket_poster", [0.0, lift + 0.08 + h / 2.0, 0.02], [0.0, 0.0, 1.0]);
+    m
+}
+
+/// Bike rack: a row of `slots` bent steel hoops along X, centred.
+pub fn bike_rack(kit: &Kit, slots: usize) -> Mesh {
+    let mut m = Mesh::new();
+    let steel = kit.color("street.steel");
+    let (gap, h, t) = (kit.num("street.rack_gap"), kit.num("street.rack_height"), 0.05);
+    let n = slots.max(1);
+    for i in 0..n {
+        let x = (i as f32 - (n - 1) as f32 / 2.0) * gap;
+        let (a, b) = ([x, 0.0, -0.35], [x, 0.0, 0.35]);
+        let (ta, tb) = ([x, h, -0.35], [x, h, 0.35]);
+        m.beam(a, ta, t, steel);
+        m.beam(ta, tb, t, steel);
+        m.beam(tb, b, t, steel);
     }
     m
 }

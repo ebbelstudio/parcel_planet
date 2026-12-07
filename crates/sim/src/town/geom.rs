@@ -95,6 +95,11 @@ impl Grid {
         }
     }
 
+    /// Whether two boxes touch the same cells.
+    pub fn same_cells(&self, a: (P, P), b: (P, P)) -> bool {
+        self.range(a.0.0, a.0.1, a.1.0, a.1.1) == self.range(b.0.0, b.0.1, b.1.0, b.1.1)
+    }
+
     /// Ids in the cells touching a box, sorted, each once.
     pub fn query(&self, a: P, b: P, out: &mut Vec<u32>) {
         out.clear();

@@ -288,7 +288,7 @@ Postal licences of a firm per country: home or bought, fee due day, unpaid fees,
 
 ### `query.city.list`
 
-All cities with country, population and position.
+All cities with country, population and position: face is the chart of the city (its own index), x and y metres east and north of its anchor.
 
 ```json
 {}
@@ -302,9 +302,17 @@ Countries with biome, resources, favoured industry and cities.
 {}
 ```
 
+### `query.world.globe`
+
+The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.
+
+```json
+{"n": 32}
+```
+
 ### `query.terrain.sample`
 
-Height (dm), ground kind and biome at a point (face, x and y in metres), whether it is sea and how far inland (negative: out at sea).
+Height (dm), ground kind and biome at a point (face is the chart of a city, x and y in metres east and north of its anchor), the water level over river beds, lake floors and the sea floor (water_dm, else null), whether it is sea or lake and how far from their shore (inland_m, negative on the water, capped at about 500).
 
 ```json
 {"face": 0, "x": 120, "y": -40}
@@ -312,7 +320,7 @@ Height (dm), ground kind and biome at a point (face, x and y in metres), whether
 
 ### `query.terrain.patch`
 
-Ground kinds as text rows (one letter per sample) and heights for a rectangle; sea level is sea_level_dm, land lies above it, the sea floor below.
+Ground kinds as text rows (one letter per sample) and heights for a rectangle; sea level is sea_level_dm, land lies above it, the sea floor below. water_dm gives the water surface per sample (null on dry ground): rivers and lakes have their own level.
 
 ```json
 {"face": 0, "x": -200, "y": -200, "w": 400, "h": 400, "step": 20}
@@ -328,7 +336,7 @@ Scatter objects (model, position in dm, rotation) in a rectangle, without those 
 
 ### `query.terrain.rivers`
 
-Rivers as point lines with width, optionally of one city.
+River pieces as point lines (metres on the chart of their city) with width, optionally of one city. Beds and banks are part of the terrain.
 
 ```json
 {"city": 0}
@@ -376,7 +384,7 @@ Weather now at a point: wind force in Beaufort, direction the wind comes from in
 
 ### `query.weather.storms`
 
-Storm cells now active on a cube face: centre in metres, radius, heading and speed.
+Storm cells now active on the chart of a city (face): centre in metres, radius, heading and speed.
 
 ```json
 {"face": 0}

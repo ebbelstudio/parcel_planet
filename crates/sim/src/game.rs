@@ -2,6 +2,7 @@
 
 use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
 use crate::clock::Clock;
+use crate::land::Land;
 use crate::license::{self, LicenseChange, Licensing};
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
@@ -21,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 6;
+pub const SAVE_FORMAT_VERSION: u16 = 8;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -41,6 +42,10 @@ pub enum GameError {
         "save game was made with content checksum {expected:016x}, loaded content has {found:016x}"
     )]
     ContentMismatch { expected: u64, found: u64 },
+    #[error(
+        "save game was made on planet {expected:016x}, the world generator now builds {found:016x}"
+    )]
+    PlanetMismatch { expected: u64, found: u64 },
     #[error("save game format {0} is not supported")]
     UnsupportedFormat(u16),
     #[error("cannot decode save game: {0}")]
@@ -92,6 +97,10 @@ impl Ledger {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub content_checksum: u64,
+    /// Fingerprint of the planet the seed gave when the game began.
+    pub planet_checksum: u64,
+    /// Attempt of the world generator that gave this planet.
+    pub planet_attempt: u32,
     pub settings: GameSettings,
     pub world_wealth: u32,
     pub tick: Tick,
@@ -172,6 +181,8 @@ pub struct Game {
     pub(crate) content: Arc<ContentSet>,
     pub(crate) rules: Rules,
     pub(crate) state: State,
+    /// The planet and the ground of the cities: computed, never saved.
+    pub(crate) land: Arc<Land>,
     queue: Queue,
     watch: Watch,
     due: Vec<u32>,
@@ -227,8 +238,11 @@ impl Game {
         let generated = world::generate(settings.seed, &content, &setup, cities, population)?;
         let content_checksum = content.checksum();
 
+        let land = generated.land;
         let mut state = State {
             content_checksum,
+            planet_checksum: land.world.checksum(),
+            planet_attempt: land.world.attempt,
             settings: settings.clone(),
             world_wealth: setup.world_wealth,
             tick: Tick::ZERO,
@@ -317,20 +331,21 @@ impl Game {
             );
         }
 
-        let mut game = Game::assemble(content, rules, state);
+        let mut game = Game::assemble(content, rules, state, land);
         for c in 0..game.state.citizens.len() as u32 {
             game.schedule_day(c, 0, Tick::ZERO);
         }
         Ok((game, events))
     }
 
-    fn assemble(content: Arc<ContentSet>, rules: Rules, state: State) -> Game {
+    fn assemble(content: Arc<ContentSet>, rules: Rules, state: State, land: Arc<Land>) -> Game {
         // Horizon of two days: every citizen event lies within that.
         let queue = Queue::new(rules.clock.ticks_per_day * 2);
         Game {
             content,
             rules,
             state,
+            land,
             queue,
             watch: Watch::default(),
             due: Vec::new(),
@@ -353,7 +368,27 @@ impl Game {
             });
         }
         let rules = Rules::new(&content);
-        let mut game = Game::assemble(content, rules, save.state);
+        // The planet is not in the save game: build it again from the seed.
+        let setup = content
+            .setups
+            .get(&save.state.settings.setup)
+            .ok_or_else(|| GameError::UnknownSetup(save.state.settings.setup.to_string()))?;
+        let land = Arc::new(Land::build(
+            save.state.settings.seed,
+            &content,
+            &setup.worldgen,
+            &setup.planet,
+            save.state.cities.len() as u16,
+            Some(save.state.planet_attempt),
+        )?);
+        let found = land.world.checksum();
+        if save.state.planet_checksum != found {
+            return Err(GameError::PlanetMismatch {
+                expected: save.state.planet_checksum,
+                found,
+            });
+        }
+        let mut game = Game::assemble(content, rules, save.state, land);
         let now = game.state.tick.0;
         for c in 0..game.state.citizens.len() {
             let at = game.state.citizens.next_tick[c];
@@ -398,14 +433,11 @@ impl Game {
             content: &self.content,
             params: &wg.terrain,
             weather: &wg.weather,
-            coast: Coast::new(
-                seed,
-                &wg.ocean,
-                self.state.cities.iter().map(|c| (c.country, c.center)),
-            ),
+            coast: Coast::new(&self.land, &wg.ocean),
             cities: &self.state.cities,
             countries: &self.state.countries,
             rivers: &self.state.rivers,
+            land: &self.land,
         }
     }
 
@@ -428,6 +460,11 @@ impl Game {
 
     pub fn clock(&self) -> &Clock {
         &self.rules.clock
+    }
+
+    /// The planet and the fine ground of the cities.
+    pub fn land(&self) -> &Land {
+        &self.land
     }
 
     pub fn state(&self) -> &State {

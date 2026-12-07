@@ -42,7 +42,21 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - Das Straßennetz jeder Stadt ist ein Stück, das gebaute Netz ebenfalls. Ortsteile ohne Verbindung zur Mitte entfallen. (Test: `cities_get_streets_blocks_plots_and_houses`)
 - Offene Entscheidung: Das Konzept speichert den Stadtplan im Spielstand (Frage 9 der Freigabe), das Weltkugel-Konzept speichert nur Startwert, Generatorstand und Prüfsumme und erzeugt neu. Bis Keith entscheidet, bleibt der Plan im Spielstand.
 - Läden und Werkstätten stehen mit in den Zeilen des Kerns: an Hauptstraßen und rund um den Markt zuerst, sonst dort, wo kein Wohnhaus mehr passt. Eckgrundstücke sind Rechtecke an der Front und tragen Eckhäuser. (Test: derselbe)
-- Offen aus dieser Stufe: Innenhöfe großer Kernblöcke, Ring nur wo das Gelände ihn trägt.
+- Keine Leerstellen in Blöcken (Keith, 07.12.2026: „es gibt noch viele Leerstellen in den Städten, vor allem in geschlossenen Blöcken“). Das Land eines bebauten Blocks gehört seinen Grundstücken:
+  - Nach dem Schneiden wachsen die Grundstücke reihum in Schritten von 3 m nach hinten, bis sie an Nachbarn, eine Straße oder Wasser stoßen, höchstens bis `reach_m` (Kern 45 m, außen 80 m). Rücken an Rücken treffen sie sich in der Blockmitte. Das Haus bleibt, wo es steht, der Garten oder Hof wird größer.
+  - Passt an der Straße kein Grundstück mit voller Tiefe, wird eines mit Mindesttiefe versucht. Passt auch das nicht, bekommt das Grundstück davor oder dahinter den Streifen.
+  - Ecken zwischen 50 und 130 Grad bekommen im Kern ein Eckgrundstück mit zwei Fronten, die Zeilen beider Straßen schließen daran an.
+  - Messung über zwölf Städte: Blockmitte zu 85 bis 92 Prozent von Grundstücken belegt (vorher rund 70), Streifen an der Straße zu 79 bis 86 Prozent (vorher rund 66). Der Rest sind kleine Keile an schiefen Ecken, sie bleiben Grund des Blocks. (Test: `built_blocks_are_full_of_plots`)
+  - Welterzeugung 100.000 Einwohner: 467 ms.
+- Dichte und runde Straßen (Keith, 07.12.2026: „die Straßen sind noch ziemlich eckig und die Städte sind immer noch nicht dicht bebaut, außerdem kann in einer Innenstadt auch mal ein Stadthaus mit ganz wenig oder keinem Grundstück stehen“):
+  - Knicke der Straßen werden zu Bögen gerundet (`bend_tangent_m`, `bend_step_deg`): zwischen zwei Segmenten einer Straße liegen höchstens etwa 6 Grad, harte Winkel gibt es nur noch an Kreuzungen. Grundstücke und Häuser folgen dem Bogen. Die Fahrbahn zeichnet der Client als gleichmäßig versetzte Linie, damit sie in der Kurve gleich breit bleibt. (Test: `bends_become_arcs_that_turn_gently_and_keep_their_ends`)
+  - Grundstücke außen sind so breit wie die Gebäude, die die Stadt braucht (`Site.fronts_m`: Hausbreite plus Seitenabstand plus 2 m), 24 m tief statt 30, Vorgarten 2 bis 4 m. Fläche je Gebäude 720 statt 900 m², Reserve 5 statt 20 Prozent.
+  - Der Kern wächst nicht mit, wenn eine Stadt größer neu ausgelegt wird (`Site.core_radius_m`), sonst hätte er mehr Reihenplätze als die Stadt Wohnhäuser hat. Einen Kern gibt es ab 400 Einwohnern, er reicht bis 45 Prozent des Radius.
+  - Stadthäuser: Ein Viertel der Reihengrundstücke im Kern ist nur so tief wie das Haus (`townhouse_permille`), ohne Hof. Das Land dahinter nehmen die Nachbarn von der anderen Straße.
+  - Messung über zwölf Städte: 12 bis 17 m gebaute Straße je Gebäude, 2 bis 7 Prozent leere Grundstücke unter den inneren neun Zehnteln der Stadt (vorher bis 37 Prozent). (Test: `cities_get_streets_blocks_plots_and_houses`, Hilfsfunktion `density`)
+  - Welterzeugung 100.000 Einwohner: 390 ms, weil 19 von 20 Städten jetzt im ersten Anlauf passen.
+  - Geplant: Häuserzeilen per Code in `crates/procgen` (durchgehende Fassaden entlang der Straße), Meshy-Modelle nur noch für Besonderes.
+- Offen aus dieser Stufe: Ring nur wo das Gelände ihn trägt, weniger offene Zeilenenden im Kern (heute 35 bis 70 je 100 Reihenhäuser).
 
 ## Schnittstellen
 

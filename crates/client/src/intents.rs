@@ -111,6 +111,7 @@ fn route_intents(
                 ));
             }
             other if crate::new_game::COMMANDS.contains(&other) || crate::hud::COMMANDS.contains(&other) => {}
+            other if crate::world::minimap::COMMANDS.contains(&other) => {}
             other => warn!(
                 code = "E-UI-0030",
                 command = other,

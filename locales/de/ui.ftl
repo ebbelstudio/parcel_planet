@@ -124,3 +124,7 @@ ui-hud-menu-finance = Finanzen und Bilanz
 ui-hud-menu-contracts = Verträge (kommt bald)
 ui-hud-menu-overlays = Karten-Einfärbungen (kommt bald)
 ui-hud-menu-world = Welt und Seed
+ui-minimap-home = Zur gezeigten Stadt
+ui-minimap-zoom-in = Näher heran
+ui-minimap-zoom-out = Weiter weg
+ui-minimap-collapse = Karte ein- oder ausklappen

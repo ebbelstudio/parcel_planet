@@ -15,6 +15,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | Raster-Editor | ein Editor für Sortierzentren, Fahrzeuge, Waggons, Filialen, Frachtterminals | Sortierzentren, Fahrzeuge | Sortierzentren | `raster-editor.md` |
 | Testschnittstelle und Logs | Claude bedient und prüft alles, Fehler sind jederzeit lesbar | Claude, Tests, Bots | Testschnittstelle | `testschnittstelle-und-logs.md` |
 | Lokalisierung | alle Texte und Formate, Glossar | alle | Fundament | `lokalisierung.md` |
+| Weltkugel | Maße, Kugelaufteilung, Gelände, Klima, Staaten, Fernverkehr und die Schnittstelle zur Stadtgenerierung | Simulation, Darstellung, Stadtgenerierung | Weltkugel | `weltkugel.md` |
 | Stadtgenerierung | Stadtplan aus dem Startwert: Netz, Blöcke, Parzellen, Belegung, Wachstum; Abfragen `city.*` | Simulation, Darstellung, procgen | Stadtgenerierung | `stadtgenerierung.md` |
 | Animation und Audio-Stil | Bewegung und Klang passend zur Optik, beides nur über Events | Darstellung, Ton | Animation, Ton | `animation.md`, `audio-stil.md` |
 
@@ -33,7 +34,7 @@ Gebaut wird in drei Wellen. Die Kurz-Specs je Thread stehen in `system-specs.md`
 | 2 | Planet und Darstellung | Art-Style und Meshy, Animation, Testschnittstelle und Logs |
 | 2 | Simulation und Wirtschaft | Kommandos und Events, Content-Daten |
 | 2 | Sortierzentren und Förderbänder | Raster-Editor, Content-Daten, UI-Designsystem |
-| 2 | Fahrzeuge und Routen | Raster-Editor, Content-Daten, Animation |
+| 2 | Fahrzeuge und Routen | Raster-Editor, Content-Daten, Fuhrpark (`fuhrpark.md`), Animation |
 | 3 | Netzwerk und Server | Kommandos und Events, Testschnittstelle und Logs |
 | 3 | KI-Gegner und Balancing-KI | Kommandos und Events, Content-Daten, Testschnittstelle und Logs |
 | 3 | Animation, Ton | Animation, Audio-Stil |

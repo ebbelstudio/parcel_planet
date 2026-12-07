@@ -334,6 +334,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
     let licenses = ctx.read_single::<LicenseBalance>("balance/licenses.ron");
     let ranking = ctx.read_single::<RankingBalance>("balance/ranking.ron");
+    let fleet = ctx.read_single::<FleetBalance>("balance/fleet.ron");
 
     let (
         Some((time, time_src)),
@@ -342,7 +343,8 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         Some((economy, _)),
         Some((licenses, _)),
         Some((ranking, _)),
-    ) = (time, citizens, prices, economy, licenses, ranking)
+        Some((fleet, _)),
+    ) = (time, citizens, prices, economy, licenses, ranking, fleet)
     else {
         return Err(ctx.issues);
     };
@@ -368,6 +370,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             economy,
             licenses,
             ranking,
+            fleet,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -422,6 +425,7 @@ fn validate_ranking(ctx: &mut Ctx<'_>, c: &ContentSet) {
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
     validate_ranking(ctx, c);
+    validate_fleet(ctx, &c.balance.fleet);
     let l = &c.balance.licenses;
     if l.base_price_cents <= 0 || l.fee_cents < 0 {
         ctx.entry_error(
@@ -627,6 +631,22 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if v.speed_kmh == 0 {
             ctx.entry_error("vehicle", id, "speed_kmh", "must be greater than 0");
         }
+        if v.fuel.range_km() == 0 {
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "fuel",
+                "consumption and tank or battery must be greater than 0",
+            );
+        }
+        if v.service_interval_km == 0 || v.service_cents <= 0 {
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "service_interval_km",
+                "service interval and service costs must be greater than 0",
+            );
+        }
         let g = v.interior_grid;
         if g.w == 0 || g.h == 0 || g.levels == 0 || g.cell_mm == 0 {
             ctx.entry_error(
@@ -743,9 +763,6 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "must be at least 1 and not above name_syllables_max",
             );
         }
-        if w.city_spacing_m == 0 {
-            ctx.entry_error("worldgen", id, "city_spacing_m", "must be greater than 0");
-        }
         validate_streets(ctx, id, &w.streets);
         if w.citizens_per_shop == 0 {
             ctx.entry_error(
@@ -845,6 +862,33 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 format!("unknown worldgen {}", s.worldgen),
             );
         }
+        match c
+            .worldgen
+            .get(&s.worldgen)
+            .map(|w| w.planets.get(&s.planet))
+        {
+            Some(None) => {
+                ctx.entry_error(
+                    "setup",
+                    id,
+                    "planet",
+                    format!("unknown planet {}", s.planet),
+                );
+            }
+            Some(Some(pl)) if u32::from(s.cities) > pl.countries * pl.cities_per_country => {
+                ctx.entry_error(
+                    "setup",
+                    id,
+                    "cities",
+                    format!(
+                        "planet {} has only {} towns",
+                        s.planet,
+                        pl.countries * pl.cities_per_country
+                    ),
+                );
+            }
+            _ => {}
+        }
         if s.cities == 0 {
             ctx.entry_error("setup", id, "cities", "must be at least 1");
         }
@@ -885,19 +929,48 @@ fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "size and levels must be at least 1",
             );
         }
-        if p.throughput_per_hour == 0 {
-            ctx.entry_error("grid_part", id, "throughput_per_hour", "must be at least 1");
+        if p.role.serves_vehicles() {
+            if p.vehicles_per_day == 0 || p.throughput_per_hour != 0 {
+                ctx.entry_error(
+                    "grid_part",
+                    id,
+                    "vehicles_per_day",
+                    "parts for vehicles count vehicles per day, not parcels per hour",
+                );
+            }
+            if !p
+                .sites
+                .iter()
+                .all(|s| matches!(s, GridSite::SortCentre | GridSite::FleetYard))
+            {
+                ctx.entry_error(
+                    "grid_part",
+                    id,
+                    "sites",
+                    "parts for vehicles belong in sort centres and fleet yards",
+                );
+            }
+        } else if p.throughput_per_hour == 0 || p.vehicles_per_day != 0 {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "throughput_per_hour",
+                "parts for parcels count parcels per hour, at least 1",
+            );
         }
         if p.price_cents < 0 || p.upkeep_cents_per_day < 0 {
             ctx.entry_error("grid_part", id, "price_cents", "costs must not be negative");
         }
-        let needs_staff = matches!(p.role, GridRole::Unload | GridRole::ManualCheck);
+        let needs_staff = matches!(
+            p.role,
+            GridRole::Unload | GridRole::ManualCheck | GridRole::ServiceBay
+        );
         if needs_staff && p.staff == 0 {
             ctx.entry_error(
                 "grid_part",
                 id,
                 "staff",
-                "unloading and manual checks need staff",
+                "unloading, manual checks and service bays need staff",
             );
         }
         if (p.role == GridRole::ChuteSorter) != (p.chutes > 0) {
@@ -945,6 +1018,49 @@ fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
             }
             (None, false) => {}
         }
+    }
+}
+
+fn validate_fleet(ctx: &mut Ctx<'_>, f: &FleetBalance) {
+    let mut err = |field: &str, msg: &str| ctx.entry_error("balance", "fleet", field, msg);
+    if f.diesel_cents_per_l <= 0 || f.power_cents_per_kwh <= 0 {
+        err("diesel_cents_per_l", "fuel prices must be positive");
+    }
+    if f.own_fuel_discount_permille >= 1000 {
+        err("own_fuel_discount_permille", "must be below 1000");
+    }
+    if f.own_service_minutes >= f.public_service_minutes {
+        err(
+            "own_service_minutes",
+            "an own service bay must be faster than a public workshop",
+        );
+    }
+    if f.range_reserve_permille >= f.default_refuel_below_permille
+        || f.default_refuel_below_permille >= 1000
+    {
+        err(
+            "default_refuel_below_permille",
+            "must lie between the range reserve and a full tank",
+        );
+    }
+    let (lo, hi) = (
+        f.service_interval_min_permille,
+        f.service_interval_max_permille,
+    );
+    if lo == 0 || lo > 1000 || hi < 1000 {
+        err(
+            "service_interval_min_permille",
+            "the manufacturer's interval (1000) must lie within min and max",
+        );
+    }
+    if f.tow_base_cents < 0 || f.tow_cents_per_km < 0 {
+        err("tow_base_cents", "costs must not be negative");
+    }
+    if f.repair_permille_of_service < 1000 {
+        err(
+            "repair_permille_of_service",
+            "a repair after a breakdown costs at least a service",
+        );
     }
 }
 
@@ -1049,9 +1165,6 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "shares are at most 1000 permille",
             );
         }
-        if b.rivers_per_city.0 > b.rivers_per_city.1 {
-            ctx.entry_error("biome", id, "rivers_per_city", "minimum is above maximum");
-        }
         if b.wind_bft.0 > b.wind_bft.1 || b.wind_bft.1 > 12 {
             ctx.entry_error(
                 "biome",
@@ -1112,43 +1225,82 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
     for w in c.worldgen.values() {
         let id = w.id.as_str();
         let t = &w.terrain;
-        if w.cities_per_country == 0 {
-            ctx.entry_error(
-                "worldgen",
-                id,
-                "cities_per_country",
-                "must be greater than 0",
-            );
+        if w.planets.is_empty() {
+            ctx.entry_error("worldgen", id, "planets", "needs at least one planet");
         }
-        if w.biomes.is_empty() {
-            ctx.entry_error("worldgen", id, "biomes", "needs at least one biome");
-        }
-        for (bt, weight) in &w.biomes {
-            if !c.biomes.contains_key(bt) {
-                ctx.entry_error("worldgen", id, "biomes", format!("unknown biome {bt}"));
-            }
-            if *weight == 0 {
+        for (name, pl) in &w.planets {
+            let towns = u64::from(pl.countries) * u64::from(pl.cities_per_country);
+            if pl.radius_m < 1000
+                || pl.cells < 4
+                || pl.cells % 2 != 0
+                || pl.land_permille == 0
+                || pl.land_permille >= 1000
+                || pl.plates < 2
+                || pl.plates > 250
+                || pl.countries == 0
+                || pl.countries > 250
+                || pl.cities_per_country == 0
+                || towns > 255
+                || pl.city_spacing_m.0 == 0
+                || pl.city_spacing_m.0 > pl.city_spacing_m.1
+                || pl.peak_dm == 0
+                || pl.attempts == 0
+            {
                 ctx.entry_error(
                     "worldgen",
                     id,
-                    "biomes",
-                    format!("weight of {bt} must be greater than 0"),
+                    "planets",
+                    format!(
+                        "planet {name}: radius at least 1000 m, cells even and at least 4, land share below 1000, 2 to 250 plates, 1 to 250 countries, at most 255 towns, town spacing rising, peak and attempts greater than 0"
+                    ),
                 );
             }
+        }
+        for b in ["temperate", "boreal", "arid", "tropical", "alpine"] {
+            if !c.biomes.keys().any(|k| k.as_str() == b) {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "planets",
+                    format!("the planet needs the biome {b} in content/biomes"),
+                );
+            }
+        }
+        let f = &t.fine;
+        if f.node_m == 0
+            || f.half_m < 4 * f.node_m
+            || f.coast_cell_m < 2
+            || f.shore_band_permille == 0
+            || f.coast_swing_permille + f.shore_band_permille > 850
+            || f.beach_below_dm >= f.cliff_above_dm
+            || f.river_width_dm.0 == 0
+            || f.river_width_dm.0 > f.river_width_dm.1
+            || f.river_width_dm.1 > 60_000
+            || f.river_depth_dm.0 > f.river_depth_dm.1
+            || f.valley_m == 0
+            || f.bank_slope_m == 0
+            || f.centre_pad_m == 0
+            || f.river_jitter_permille > 450
+        {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "terrain",
+                "fine: sizes greater than 0, half_m at least four nodes, coast swing plus shore band at most 850 permille (the town centre stays dry), beach below cliff, river limits rising, jitter at most 450",
+            );
         }
         let cells = [
             t.hill_cell_m,
             t.bump_cell_m,
             t.soil_cell_m,
-            t.river_segment_m,
             t.scatter_cell_m,
         ];
-        if cells.contains(&0) || t.river_width_m.0 == 0 || t.river_width_m.0 > t.river_width_m.1 {
+        if cells.contains(&0) {
             ctx.entry_error(
                 "worldgen",
                 id,
                 "terrain",
-                "cell sizes and river widths must be greater than 0, minimum width not above maximum",
+                "cell sizes must be greater than 0",
             );
         }
         let wt = &w.weather;
@@ -1166,34 +1318,16 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
             );
         }
         let o = &w.ocean;
-        if o.coast_noise_m >= o.coast_m
-            || [o.coast_cell_m, o.shore_ramp_m, o.shelf_m, o.port_step_m].contains(&0)
-        {
+        if o.port_step_m == 0 {
             ctx.entry_error(
                 "worldgen",
                 id,
                 "ocean",
-                "coast_noise_m must stay below coast_m, cells, ramps and steps must be greater than 0",
-            );
-        }
-        if u64::from(w.country_spacing_m) <= 2 * u64::from(o.coast_m + o.coast_noise_m) {
-            ctx.entry_error(
-                "worldgen",
-                id,
-                "country_spacing_m",
-                "must exceed twice the widest coast (coast_m + coast_noise_m) so that sea lies between countries",
+                "port_step_m must be greater than 0",
             );
         }
         if wt.storm_bft.saturating_add(wt.sea_wind_bonus_bft) > 12 || wt.sea_wind_bonus_bft > 3 {
             ctx.entry_error("worldgen", id, "weather", "sea_wind_bonus_bft is at most 3");
-        }
-        if t.river_turn_permille > 1000 {
-            ctx.entry_error(
-                "worldgen",
-                id,
-                "terrain",
-                "river_turn_permille is at most 1000",
-            );
         }
     }
 }
@@ -1214,6 +1348,7 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
         st.skeleton_cell_m,
         st.step_m,
         st.junction_min_m,
+        st.bend_step_deg,
         st.stage_m,
         st.area_per_building_m2,
         st.citizens_per_park,
@@ -1252,8 +1387,10 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
             || style.front_m.1 + style.back_min_m >= style.depth_min_m
             || style.depth_min_m > style.depth_m
             || style.depth_m > style.depth_max_m
+            || style.depth_max_m > style.reach_m
             || 2 * style.side_min_m >= narrowest
             || style.pair_permille > 1000
+            || style.townhouse_permille > 1000
             || style.yard_permille.0 + style.yard_permille.1 + style.yard_permille.2 > 1000
         {
             bad.push("plot styles need widths above twice the side garden, gardens shallower than the plot and rising ranges");

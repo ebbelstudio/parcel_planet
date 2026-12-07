@@ -16,6 +16,7 @@ path = "src/bin/loadtest.rs"
 [dependencies]
 protocol.workspace = true
 content.workspace = true
+planet.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true

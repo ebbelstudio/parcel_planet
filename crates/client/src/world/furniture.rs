@@ -1,0 +1,161 @@
+//! Street furniture along the sidewalks: benches, bins, post boxes, planters,
+//! bike racks and advertising columns in a loose rhythm, poster boards on
+//! the main roads. Which piece stands where follows from a hash of the
+//! street and the place, so a city always looks the same. Advertising
+//! columns and poster boards are kept apart (`Advert`): their posters are
+//! advertising space that firms can take over later.
+//!
+//! Places are in the scene plane (x, z); a piece faces the carriageway with
+//! its +Z side.
+
+use super::style::FurnitureStyle;
+use bevy::prelude::*;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Piece {
+    /// A Meshy prop by model id.
+    Model(String),
+    Rack,
+    Column,
+    Billboard,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Item {
+    pub piece: Piece,
+    pub at: Vec2,
+    pub yaw: f32,
+    /// Poster colour pick (index into the kit's `street.posters`).
+    pub pick: u64,
+}
+
+/// Advertising space in the city view: a column or poster board whose
+/// poster a firm may rent later (design: advertising as a mechanic).
+#[derive(Component, Clone, Debug)]
+pub struct Advert {
+    pub id: u32,
+    pub board: bool,
+}
+
+/// A street's sidewalk as the furniture sees it.
+pub struct Side<'a> {
+    /// Centre line of the drawn street, scene plane.
+    pub line: &'a [[f32; 2]],
+    pub half_road: f32,
+    pub half_width: f32,
+    pub main: bool,
+    /// Distances along the line where lamps stand (kept free).
+    pub lamps: &'a [f32],
+    pub key: u64,
+}
+
+fn hash(seed: u64, key: u64, i: u64) -> u64 {
+    let mut h = seed ^ key.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ i.wrapping_mul(0xc2b2_ae3d_27d4_eb4f);
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xff51_afd7_ed55_8ccd);
+    h ^ (h >> 29)
+}
+
+/// Point, unit direction and right-hand side (x, z) at arc length `d`.
+fn frame_at(line: &[[f32; 2]], d: f32) -> (Vec2, Vec2, Vec2) {
+    let (p, dir) = procgen::mesh::point_at(line, d);
+    let dir = Vec2::new(dir[0], dir[2]);
+    (Vec2::new(p[0], p[2]), dir, Vec2::new(-dir.y, dir.x))
+}
+
+/// The pieces along one street.
+pub fn along(style: &FurnitureStyle, seed: u64, side: &Side) -> Vec<Item> {
+    let mut out = Vec::new();
+    let walk = side.half_width - side.half_road;
+    if walk < style.min_sidewalk_m || side.line.len() < 2 {
+        return out;
+    }
+    let total = procgen::mesh::path_length(side.line);
+    let clear = |d: f32, gap: f32| side.lamps.iter().all(|l| (l - d).abs() > gap);
+    let weights: u64 = style.pieces.iter().map(|p| u64::from(p.1)).sum();
+    let mut boards = Vec::new();
+    if side.main && walk >= style.billboard_sidewalk_m {
+        let mut d = style.billboard_spacing_m / 2.0;
+        let mut i = 0;
+        while d < total - style.end_clear_m {
+            if d > style.end_clear_m && clear(d, style.billboard_clear_m) {
+                let s = if hash(seed, side.key, 1000 + i).is_multiple_of(2) { 1.0 } else { -1.0 };
+                let (p, _, right) = frame_at(side.line, d);
+                let facing = -right * s;
+                let at = p + right * s * (side.half_width - style.billboard_back_m);
+                out.push(Item { piece: Piece::Billboard, at, yaw: facing.x.atan2(facing.y), pick: hash(seed, side.key, 2000 + i) });
+                boards.push(d);
+            }
+            d += style.billboard_spacing_m;
+            i += 1;
+        }
+    }
+    if weights == 0 {
+        return out;
+    }
+    let mut d = style.spacing_m / 2.0;
+    let mut i = 0u64;
+    while d < total - style.end_clear_m {
+        let h = hash(seed, side.key, i);
+        let free = clear(d, style.lamp_clear_m) && boards.iter().all(|b| (b - d).abs() > style.billboard_clear_m);
+        if d > style.end_clear_m && free && (h >> 40) % 100 < u64::from(style.fill_percent) {
+            let mut pick = h % weights;
+            let name = style
+                .pieces
+                .iter()
+                .find(|p| {
+                    let w = u64::from(p.1);
+                    if pick < w {
+                        true
+                    } else {
+                        pick -= w;
+                        false
+                    }
+                })
+                .map(|p| p.0.as_str())
+                .unwrap_or_default();
+            let piece = match name {
+                "bike_rack" => Piece::Rack,
+                "ad_column" => Piece::Column,
+                "" => Piece::Rack,
+                m => Piece::Model(m.to_owned()),
+            };
+            let s = if (h >> 20).is_multiple_of(2) { 1.0 } else { -1.0 };
+            let (p, dir, right) = frame_at(side.line, d);
+            let facing = -right * s;
+            let at = p + right * s * (side.half_road + style.curb_clear_m);
+            // racks stand along the curb, the rest faces the street
+            let yaw = if piece == Piece::Rack { dir.x.atan2(dir.y) } else { facing.x.atan2(facing.y) };
+            out.push(Item { piece, at, yaw, pick: h >> 8 });
+        }
+        d += style.spacing_m;
+        i += 1;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends() {
+        let style = crate::world::style::WorldStyle::builtin().unwrap().furniture;
+        let line = [[0.0, 0.0], [0.0, 200.0]];
+        let lamps: Vec<f32> = (0..9).map(|k| 2.0 + 25.0 * k as f32).collect();
+        let side = Side { line: &line, half_road: 2.6, half_width: 4.5, main: true, lamps: &lamps, key: 3 };
+        let items = along(&style, 7, &side);
+        assert!(items.len() > 5, "{}", items.len());
+        assert!(items.iter().any(|i| i.piece == Piece::Billboard));
+        for i in &items {
+            // beside the carriageway, inside the house line
+            assert!(i.at.x.abs() > 2.6 && i.at.x.abs() < 4.5, "{i:?}");
+            assert!(i.at.y > style.end_clear_m && i.at.y < 200.0 - style.end_clear_m);
+            assert!(lamps.iter().all(|l| (l - i.at.y).abs() > style.lamp_clear_m.min(style.billboard_clear_m) - 1e-3));
+        }
+        // the same street gives the same pieces; a lane's narrow walk none
+        assert_eq!(items, along(&style, 7, &side));
+        let lane = Side { half_road: 1.5, half_width: 3.0, ..side };
+        assert!(along(&style, 7, &lane).is_empty());
+    }
+}

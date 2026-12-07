@@ -122,6 +122,11 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             widths[s.class.index()]
         );
     }
+    let mut misses = Vec::new();
+    fullness(st, &mut misses);
+    for (x, y) in misses {
+        out += &format!("<circle cx='{x:.0}' cy='{y:.0}' r='9' fill='#e0206a'/>\n");
+    }
     out += "</g></svg>\n";
     out
 }
@@ -130,7 +135,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
 #[ignore = "writes SVG plans of cities to PP_SVG_DIR for a look by eye"]
 fn dump_city_plans() {
     let dir = std::env::var("PP_SVG_DIR").expect("set PP_SVG_DIR");
-    let g = game(5, 12, 60_000);
+    let g = game(5, 4, 60_000);
     let sg = &g.worldgen().streets;
     let widths =
         [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|c| CityStreets::width_dm(sg, c));
@@ -190,7 +195,7 @@ fn house_corners(p: &sim::town::Plot) -> Vec<(f64, f64)> {
 
 #[test]
 fn cities_get_streets_blocks_plots_and_houses() {
-    let g = game(7, 6, 30_000);
+    let g = game(7, 4, 30_000);
     let st = g.state();
     let sg = &g.worldgen().streets;
     assert_eq!(st.streets.len(), st.cities.len());
@@ -242,8 +247,17 @@ fn cities_get_streets_blocks_plots_and_houses() {
             // Depths between the shallowest and the deepest style: plots
             // on the edge of the centre take the room of either.
             let lo = sg.centre.plots.depth_min_m.min(sg.plots.depth_min_m) * 10;
-            let hi = sg.centre.plots.depth_max_m.max(sg.plots.depth_max_m) * 10;
-            assert!(p.depth_dm >= lo || p.corner, "{p:?}");
+            // (Plots reach the middle of blocks up to two shallow plots and a lane deep.)
+            let hi = sg
+                .centre
+                .plots
+                .depth_max_m
+                .max(sg.plots.depth_max_m)
+                .max(2 * sg.plots.depth_min_m + 10)
+                * 10;
+            // (Town houses take no more land than they stand on.)
+            let town = p.attached && p.yard == sim::town::Yard::Paved;
+            assert!(p.depth_dm >= lo || p.corner || town, "{p:?}");
             assert!(p.depth_dm <= hi, "{p:?}");
             assert!(p.front_dm >= style.front_m.0 * 10 && p.front_dm <= style.front_m.1 * 10);
         }
@@ -314,20 +328,13 @@ fn cities_get_streets_blocks_plots_and_houses() {
         }
         assert!(layout.blocks.iter().any(|b| b.kind == BlockKind::Housing));
         assert!(layout.plots.iter().any(|p| p.building.is_none()));
-        // The town is built up from the middle: streets that exist carry
-        // houses, the planned rest is empty.
-        let mut houses = vec![0u32; layout.segments.len()];
-        for p in layout.plots.iter().filter(|p| p.building.is_some()) {
-            houses[p.segment as usize] += 1;
-        }
-        let side: Vec<usize> = (0..layout.segments.len())
-            .filter(|&i| layout.segments[i].built && layout.segments[i].class != RoadClass::Main)
-            .collect();
-        let with = side.iter().filter(|&&i| houses[i] > 0).count();
+        // The town is dense: little built street for each house, and no
+        // empty plots between the houses (Keith, 07.12.2026).
+        let (per_house, holes) = density(layout);
+        assert!(per_house <= 220, "{per_house} dm of built street per house");
         assert!(
-            with * 2 > side.len(),
-            "{with} of {} built streets with houses",
-            side.len()
+            holes <= 90,
+            "{holes} per mille of the plots in town are empty"
         );
     }
     // Not every house has a garden: garages and parking spaces as well.
@@ -362,7 +369,9 @@ fn cities_get_streets_blocks_plots_and_houses() {
         // and corner houses.
         let trade = plot.attached && !plot.corner && t.kind != content::BuildingKind::Home;
         trades += usize::from(trade);
-        assert!(t.form == want || trade, "{} on {plot:?}", t.id);
+        // (A corner too skewed for a corner house holds a row house.)
+        let stand_in = plot.attached && plot.corner && t.form == BuildingForm::Row;
+        assert!(t.form == want || trade || stand_in, "{} on {plot:?}", t.id);
         if plot.attached {
             assert_eq!(plot.house.unwrap().width_dm, plot.house_max_dm.0);
             assert!(t.footprint_m.0 * 10 <= plot.width_dm + 10);
@@ -407,9 +416,9 @@ fn cities_get_streets_blocks_plots_and_houses() {
 
 #[test]
 fn street_layouts_are_deterministic_and_queryable() {
-    let (a, b) = (game(3, 6, 12_000), game(3, 6, 12_000));
+    let (a, b) = (game(3, 4, 12_000), game(3, 4, 12_000));
     assert_eq!(a.state().streets, b.state().streets);
-    let c = game(4, 6, 12_000);
+    let c = game(4, 4, 12_000);
     assert_ne!(a.state().streets[0].segments, c.state().streets[0].segments);
     let streets = a
         .query("city.streets", &serde_json::json!({"city": 0}))
@@ -436,4 +445,267 @@ fn street_layouts_are_deterministic_and_queryable() {
         a.query("city.plots", &serde_json::json!({"city": 99}))
             .is_err()
     );
+}
+
+/// How full the built blocks of a city are, per mille: (points inside
+/// the blocks that lie on a plot, points just behind the street edge all
+/// round the blocks that lie on a plot), and open row ends per 100 row
+/// houses.
+fn fullness(st: &CityStreets, misses: &mut Vec<(f64, f64)>) -> (i64, i64, i64) {
+    let mut cells: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    for (i, p) in st.plots.iter().enumerate() {
+        let c = p.corners();
+        let (x0, x1) = (
+            c.iter().map(|q| q.0).min().unwrap(),
+            c.iter().map(|q| q.0).max().unwrap(),
+        );
+        let (y0, y1) = (
+            c.iter().map(|q| q.1).min().unwrap(),
+            c.iter().map(|q| q.1).max().unwrap(),
+        );
+        for cx in x0.div_euclid(400)..=x1.div_euclid(400) {
+            for cy in y0.div_euclid(400)..=y1.div_euclid(400) {
+                cells.entry((cx, cy)).or_default().push(i);
+            }
+        }
+    }
+    let on_plot = |x: f64, y: f64| {
+        cells
+            .get(&((x as i32).div_euclid(400), (y as i32).div_euclid(400)))
+            .is_some_and(|l| {
+                l.iter()
+                    .any(|&i| within(&st.plots[i].corners(), (x, y), 3.0))
+            })
+    };
+    let mut built = vec![false; st.blocks.len()];
+    for p in st.plots.iter().filter(|p| p.building.is_some()) {
+        if let Some(b) = p.block {
+            built[b as usize] = true;
+        }
+    }
+    let (mut inner, mut inner_on, mut edge, mut edge_on) = (0i64, 0i64, 0i64, 0i64);
+    for (b, _) in st.blocks.iter().zip(&built).filter(|(_, built)| **built) {
+        let o: Vec<(f64, f64)> = b
+            .outline
+            .iter()
+            .map(|q| (f64::from(q.0), f64::from(q.1)))
+            .collect();
+        let k = o.len();
+        let dist_edge = |x: f64, y: f64| {
+            (0..k)
+                .map(|j| {
+                    let (a, c) = (o[j], o[(j + 1) % k]);
+                    let (dx, dy) = (c.0 - a.0, c.1 - a.1);
+                    let t = (((x - a.0) * dx + (y - a.1) * dy) / (dx * dx + dy * dy).max(1.0))
+                        .clamp(0.0, 1.0);
+                    (x - a.0 - t * dx).hypot(y - a.1 - t * dy)
+                })
+                .fold(f64::MAX, f64::min)
+        };
+        let inside = |x: f64, y: f64| {
+            let mut odd = false;
+            for j in 0..k {
+                let (a, c) = (o[j], o[(j + 1) % k]);
+                if (a.1 > y) != (c.1 > y) && x < a.0 + (y - a.1) / (c.1 - a.1) * (c.0 - a.0) {
+                    odd = !odd;
+                }
+            }
+            odd
+        };
+        let (x0, x1) = (
+            o.iter().map(|q| q.0).fold(f64::MAX, f64::min),
+            o.iter().map(|q| q.0).fold(f64::MIN, f64::max),
+        );
+        let (y0, y1) = (
+            o.iter().map(|q| q.1).fold(f64::MAX, f64::min),
+            o.iter().map(|q| q.1).fold(f64::MIN, f64::max),
+        );
+        // A point every 4 m; the outline runs in the middle of the
+        // streets, so the first 8 m belong to the street.
+        let mut y = y0;
+        while y < y1 {
+            let mut x = x0;
+            while x < x1 {
+                if inside(x, y) {
+                    let d = dist_edge(x, y);
+                    if d >= 80.0 {
+                        let on = i64::from(on_plot(x, y));
+                        if on == 0 {
+                            misses.push((x, y));
+                        }
+                        inner += 1;
+                        inner_on += on;
+                        if d < 120.0 {
+                            edge += 1;
+                            edge_on += on;
+                        }
+                    }
+                }
+                x += 40.0;
+            }
+            y += 40.0;
+        }
+    }
+    let rows = st
+        .plots
+        .iter()
+        .filter(|p| p.attached && p.building.is_some())
+        .count() as i64;
+    let open = st
+        .plots
+        .iter()
+        .map(|p| i64::from(p.open_left) + i64::from(p.open_right))
+        .sum::<i64>();
+    (
+        if inner == 0 {
+            1000
+        } else {
+            inner_on * 1000 / inner
+        },
+        if edge == 0 {
+            1000
+        } else {
+            edge_on * 1000 / edge
+        },
+        open * 100 / rows.max(1),
+    )
+}
+
+/// Built street per building in dm, and the share of plots without a
+/// building among those nearer the middle than the outer tenth of the
+/// houses, per mille.
+fn density(st: &CityStreets) -> (i64, i64) {
+    let len: f64 = st
+        .segments
+        .iter()
+        .filter(|s| s.built)
+        .map(|s| {
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            f64::from(a.x_dm - b.x_dm).hypot(f64::from(a.y_dm - b.y_dm))
+        })
+        .sum();
+    let houses = st.plots.iter().filter(|p| p.building.is_some()).count() as i64;
+    let m = st.nodes[0];
+    let d = |p: &sim::town::Plot| f64::from(p.x_dm - m.x_dm).hypot(f64::from(p.y_dm - m.y_dm));
+    // Nine in ten houses stand nearer the middle than this.
+    let mut built: Vec<f64> = st
+        .plots
+        .iter()
+        .filter(|p| p.building.is_some())
+        .map(d)
+        .collect();
+    built.sort_by(f64::total_cmp);
+    let far = built.get(built.len() * 9 / 10).copied().unwrap_or(0.0);
+    let inner: Vec<_> = st.plots.iter().filter(|p| d(p) < far).collect();
+    let empty = inner.iter().filter(|p| p.building.is_none()).count() as i64;
+    (
+        len as i64 / houses.max(1),
+        empty * 1000 / (inner.len() as i64).max(1),
+    )
+}
+
+/// Keith, 07.12.2026: no empty land in closed blocks, no gaps along the
+/// streets. The land of a built block belongs to its plots.
+#[test]
+fn built_blocks_are_full_of_plots() {
+    let g = game(5, 4, 60_000);
+    for (i, st) in g.state().streets.iter().enumerate() {
+        let (inner, edge, open) = fullness(st, &mut Vec::new());
+        assert!(
+            inner >= 780,
+            "city {i}: middle of the blocks {inner} per mille"
+        );
+        assert!(edge >= 690, "city {i}: along the streets {edge} per mille");
+        assert!(
+            open <= 80,
+            "city {i}: {open} open row ends per 100 row houses"
+        );
+    }
+}
+
+#[test]
+#[ignore = "prints how full the blocks of some cities are"]
+fn dump_fullness() {
+    let g = game(5, 4, 60_000);
+    for (i, st) in g.state().streets.iter().enumerate() {
+        println!(
+            "city {i}: {:?} {:?} plots {}",
+            fullness(st, &mut Vec::new()),
+            density(st),
+            st.plots.len()
+        );
+    }
+}
+
+#[test]
+#[ignore = "prints figures about the street net of some cities"]
+fn dump_net() {
+    let g = game(5, 4, 60_000);
+    for (i, st) in g.state().streets.iter().enumerate() {
+        let n = st.nodes.len();
+        let mut out: Vec<Vec<f64>> = vec![Vec::new(); n];
+        for s in st.segments.iter().filter(|s| s.built) {
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            let ang = f64::from(b.y_dm - a.y_dm)
+                .atan2(f64::from(b.x_dm - a.x_dm))
+                .to_degrees();
+            out[s.a as usize].push(ang);
+            out[s.b as usize].push(ang + 180.0);
+        }
+        let (mut dead, mut junctions, mut acute, mut four) = (0, 0, 0, 0);
+        for o in &mut out {
+            match o.len() {
+                0 | 2 => continue,
+                1 => {
+                    dead += 1;
+                    continue;
+                }
+                _ => {}
+            }
+            junctions += 1;
+            four += usize::from(o.len() >= 4);
+            for a in o.iter_mut() {
+                *a = a.rem_euclid(360.0);
+            }
+            o.sort_by(f64::total_cmp);
+            let k = o.len();
+            let least = (0..k)
+                .map(|j| (o[(j + 1) % k] - o[j]).rem_euclid(360.0))
+                .fold(f64::MAX, f64::min);
+            acute += usize::from(least < 50.0);
+        }
+        let mut depths: Vec<(i64, bool)> = st
+            .blocks
+            .iter()
+            .filter(|b| b.kind == BlockKind::Housing)
+            .map(|b| {
+                let k = b.outline.len();
+                let (mut a2, mut per) = (0f64, 0f64);
+                for j in 0..k {
+                    let (p, q) = (b.outline[j], b.outline[(j + 1) % k]);
+                    a2 += f64::from(p.0) * f64::from(q.1) - f64::from(q.0) * f64::from(p.1);
+                    per += f64::from(q.0 - p.0).hypot(f64::from(q.1 - p.1));
+                }
+                ((a2.abs() / per) as i64 / 10, b.central)
+            })
+            .collect();
+        depths.sort();
+        let pick = |c: bool, q: usize| {
+            let v: Vec<i64> = depths.iter().filter(|d| d.1 == c).map(|d| d.0).collect();
+            if v.is_empty() {
+                0
+            } else {
+                v[(v.len() - 1) * q / 100]
+            }
+        };
+        println!(
+            "city {i}: junctions {junctions} (four-way {four}, acute {acute}), dead ends {dead}, block depth m core {}/{}/{} outside {}/{}/{}",
+            pick(true, 10),
+            pick(true, 50),
+            pick(true, 90),
+            pick(false, 10),
+            pick(false, 50),
+            pick(false, 90),
+        );
+    }
 }

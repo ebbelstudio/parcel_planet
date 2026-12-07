@@ -116,7 +116,8 @@ fn profile(kit: &Kit, class: RoadClass, state: RoadState) -> Vec<Band> {
 fn paint(mesh: &mut Mesh, path: &[PathPoint], x: f32, w: f32, y: f32, color: u8, dash: Option<(f32, f32)>, keep: &mut dyn FnMut() -> bool) {
     let at = |p: &PathPoint, t: f32, nx: PathPoint, off: f32| {
         let pos = lerp(p.pos, nx.pos, t);
-        let right = norm(lerp(p.right, nx.right, t));
+        // not normalised: the mitre stretch (and a sideways squeeze) apply to paint too
+        let right = lerp(p.right, nx.right, t);
         add(add(pos, scale(right, x + off)), [0.0, y, 0.0])
     };
     for seg in path.windows(2) {
@@ -343,6 +344,20 @@ pub fn straight(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, len: f
     let steps = (len / kit.num("road.segment_length")).ceil().max(1.0) as usize;
     let pts: Vec<[f32; 2]> = (0..=steps).map(|i| [0.0, -len / 2.0 + len * i as f32 / steps as f32]).collect();
     build_along(kit, seed, class, state, &sample_path(&pts), &|_| 1.0, &[0, key])
+}
+
+/// Road along a ground polyline, corners mitred so that every band keeps its
+/// width through bends, the cross-section scaled sideways by `squeeze` (a
+/// street narrower or wider than the kit's class).
+pub fn along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, points: &[[f32; 2]], squeeze: f32, key: u64) -> Mesh {
+    if points.len() < 2 {
+        return Mesh::new();
+    }
+    let mut path = sample_path(points);
+    for p in &mut path {
+        p.right = scale(p.right, squeeze);
+    }
+    build_along(kit, seed, class, state, &path, &|_| 1.0, &[3, key])
 }
 
 /// Quarter curve turning towards +X with centre-line radius `radius`. Starts

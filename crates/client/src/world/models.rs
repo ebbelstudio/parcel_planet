@@ -263,9 +263,7 @@ pub fn spawn_waiting(
             continue;
         }
         let Some(model) = library.get(&want.id) else {
-            commands.entity(entity).queue_silenced(|mut e: EntityWorldMut| {
-                e.insert(ModelSpawned);
-            });
+            commands.entity(entity).try_insert(ModelSpawned);
             continue;
         };
         let tinted = tint.map(|t| {
@@ -288,16 +286,15 @@ pub fn spawn_waiting(
                     (Some(t), Some(m)) if part.material_name.as_deref() == Some(t.material) => m.clone(),
                     _ => part.material.clone(),
                 };
-                let wheel = part.node.starts_with("wheel_").then(|| Wheel {
-                    radius: wheel_radius(part),
-                });
+                let wheel = part.node.starts_with("wheel_").then(|| Wheel { radius: wheel_radius(part) });
                 ((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform), wheel)
             })
             .collect();
-        // The entity may be despawned later in this frame (e.g. a vehicle sold at
-        // top speed); then there is nothing to dress and no error to raise.
+        // travellers may be despawned by commands of the same frame: then
+        // there is nothing to attach the parts to
         commands.entity(entity).queue_silenced(move |mut e: EntityWorldMut| {
-            e.insert(ModelSpawned).with_children(|c| {
+            e.insert(ModelSpawned);
+            e.with_children(|c| {
                 for (bundle, wheel) in parts {
                     let mut child = c.spawn(bundle);
                     if let Some(w) = wheel {

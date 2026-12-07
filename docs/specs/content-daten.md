@@ -11,9 +11,9 @@ Format ist RON (Rusts eigenes, gut lesbares Datenformat). Jede Datei beschreibt 
 | `content/goods/` | Warengruppen mit Eigenschaften (zerbrechlich, gekühlt, Wert) |
 | `content/parcels/` | Briefgröße, Paketstufen XS bis XL, Zusatzleistungen |
 | `content/terrain/`, `content/biomes/`, `content/resources/`, `content/industries/` | Bodentypen mit Textur, Biome (Gelände, Streuobjekte, Ressourcen), Ressourcen, Industrien |
-| `content/vehicles/` | Fahrzeugmodelle: Hersteller, Kapazität, Innenraster, Kosten, Verbrauch, Erscheinen |
+| `content/vehicles/` | Fahrzeugmodelle: Hersteller, Kapazität, Innenraster, Kosten, Verbrauch mit Tank oder Akku, Wartungsintervall und Wartungskosten, Erscheinen |
 | `content/buildings/` | Wohnhäuser, Läden, Firmen, Behörden, Abholpunkte |
-| `content/grid_parts/` | Bauteile für Raster-Editoren mit Aufgabe, Größe, Durchsatz, Personal und Kosten: Teleskopband, Förderband, Scanner mit Fehlerquote je Etikettart, Weiche, Nachkontrolle, Hochband mit Rutschen, Wendelförderer; später Regale, Kühlfächer, Pausenräume |
+| `content/grid_parts/` | Bauteile für Raster-Editoren mit Aufgabe, Größe, Durchsatz, Personal und Kosten: Teleskopband, Förderband, Scanner mit Fehlerquote je Etikettart, Weiche, Nachkontrolle, Hochband mit Rutschen, Wendelförderer; Zapfsäule, Ladepunkte und Werkstattplatz (`fleet.ron`, Durchsatz in Fahrzeugen je Tag); später Regale, Kühlfächer, Pausenräume |
 | `content/industries/` | Branchen mit Standortfaktoren (Ressourcen) und den Warengruppen, die sie als Pakete verschicken; Arbeitsplätze folgen mit der Wirtschaft. Rohstoffe werden nie transportiert, Sendungen sind nur Briefe und Pakete |
 | `content/manufacturers/` | Hersteller in der Welt und ihre Produktlinien |
 | `content/worldgen/` | Parameter der Planeten- und Stadterzeugung |
@@ -42,9 +42,11 @@ Vehicle(
     class: Van,
     interior_grid: (w: 6, h: 3, levels: 1, cell_mm: 500),
     speed_kmh: 70,
-    fuel: Diesel(l_per_100km: 9),
+    fuel: Diesel(l_per_100km: 9, tank_l: 60),
     price_cents: 1_800_000,
     maintenance_cents_per_day: 2_500,
+    service_interval_km: 15_000,
+    service_cents: 40_000,
     available: (min_world_wealth: 0),
 )
 ```
@@ -58,7 +60,7 @@ Vehicle(
 
 ## Balancing-Werte
 
-- Alle Stellschrauben stehen in `balance/`, je System eine Datei: Wirtschaft, Löhne, Preise, Vertrauen, Treue, Verkehr, Verlust, Kredite.
+- Alle Stellschrauben stehen in `balance/`, je System eine Datei: Wirtschaft, Löhne, Preise, Vertrauen, Treue, Verkehr, Verlust, Kredite, Fuhrpark (`balance/fleet.ron`: Kraftstoff, Wartung, Pannen, siehe `fuhrpark.md`).
 - Die Balancing-KI startet Partien mit abgewandelten Werten und vergleicht Ergebnisse. Jede Abwandlung wird als eigene Datei mit Bezug auf den Ausgangsstand gespeichert.
 - Spielstart-Einstellungen (Startkapital, Wohlstand, KI-Stärke, Planetengröße) sind ebenfalls Datensätze, keine Sonderlogik.
 
