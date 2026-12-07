@@ -40,16 +40,7 @@ pub struct CloudInstance {
 /// Clouds over a square of side `area` around `center` at time `t` (seconds)
 /// for `coverage` 0..1 and wind (metres per second, x and z). Clouds drift
 /// with the wind and wrap around the square, so the sky never runs empty.
-pub fn cloud_field(
-    kit: &Kit,
-    seed: u64,
-    center: [f32; 2],
-    area: f32,
-    coverage: f32,
-    storm: bool,
-    wind: [f32; 2],
-    t: f32,
-) -> Vec<CloudInstance> {
+pub fn cloud_field(kit: &Kit, seed: u64, center: [f32; 2], area: f32, coverage: f32, storm: bool, wind: [f32; 2], t: f32) -> Vec<CloudInstance> {
     let max = kit.num("cloud.max_per_km2") * (area / 1000.0).powi(2);
     let n = (max * coverage.clamp(0.0, 1.0)).round() as usize;
     let variants = kit.num("cloud.variants") as u64;
@@ -75,13 +66,7 @@ pub fn cloud_field(
 pub fn puff(kit: &Kit, seed: u64, dark: bool) -> Mesh {
     let mut m = Mesh::new();
     let mut rng = Rng::for_object(seed, "puff", &[u64::from(dark)]);
-    m.blob(
-        [0.0; 3],
-        [0.5, 0.45, 0.5],
-        &mut rng,
-        0.15,
-        kit.color(if dark { "smoke.dark" } else { "smoke.light" }),
-    );
+    m.blob([0.0; 3], [0.5, 0.45, 0.5], &mut rng, 0.15, kit.color(if dark { "smoke.dark" } else { "smoke.light" }));
     m
 }
 
@@ -97,14 +82,7 @@ pub struct Particle {
 
 /// Smoke puffs of one chimney at time `t`. `strength` 0..1 scales the rate
 /// (a factory at half output smokes half as much). Wind in m/s (x, z).
-pub fn smoke(
-    kit: &Kit,
-    seed: u64,
-    emitter: u64,
-    strength: f32,
-    wind: [f32; 2],
-    t: f32,
-) -> Vec<Particle> {
+pub fn smoke(kit: &Kit, seed: u64, emitter: u64, strength: f32, wind: [f32; 2], t: f32) -> Vec<Particle> {
     let rate = kit.num("smoke.rate") * strength.clamp(0.0, 1.0);
     if rate <= 0.0 {
         return Vec::new();
@@ -125,16 +103,9 @@ pub fn smoke(
             let k = age / life;
             // rises fast at first, then slows; drifts with the wind
             let y = rise * life * (1.0 - (1.0 - k) * (1.0 - k)) * 0.5;
-            let jitter = [
-                rng.range(-1.0, 1.0) * spread * k,
-                rng.range(-1.0, 1.0) * spread * k,
-            ];
+            let jitter = [rng.range(-1.0, 1.0) * spread * k, rng.range(-1.0, 1.0) * spread * k];
             Some(Particle {
-                pos: [
-                    wind[0] * age * 0.6 + jitter[0],
-                    y,
-                    wind[1] * age * 0.6 + jitter[1],
-                ],
+                pos: [wind[0] * age * 0.6 + jitter[0], y, wind[1] * age * 0.6 + jitter[1]],
                 size: s0 + (s1 - s0) * k,
                 alpha: 1.0 - k * k,
             })
@@ -146,12 +117,7 @@ pub fn smoke(
 pub fn raindrop(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let l = kit.num("rain.streak_length");
-    m.beam(
-        [0.0, 0.0, 0.0],
-        [0.0, l, 0.0],
-        kit.num("rain.streak_width"),
-        kit.color("rain"),
-    );
+    m.beam([0.0, 0.0, 0.0], [0.0, l, 0.0], kit.num("rain.streak_width"), kit.color("rain"));
     m
 }
 
@@ -159,15 +125,7 @@ pub fn raindrop(kit: &Kit) -> Mesh {
 /// the camera) at time `t`. `intensity` 0 (dry) to 3 (downpour); the wind
 /// tilts and carries the drops. Returns positions (bottom of each streak)
 /// and the tilt as a direction to point the streaks along.
-pub fn rain(
-    kit: &Kit,
-    seed: u64,
-    center: V3,
-    radius: f32,
-    intensity: u8,
-    wind: [f32; 2],
-    t: f32,
-) -> (Vec<V3>, V3) {
+pub fn rain(kit: &Kit, seed: u64, center: V3, radius: f32, intensity: u8, wind: [f32; 2], t: f32) -> (Vec<V3>, V3) {
     let speed = kit.num("rain.fall_speed");
     let tilt = crate::mesh::norm([wind[0], -speed, wind[1]]);
     if intensity == 0 {
@@ -186,11 +144,7 @@ pub fn rain(
             let fall = ((t + phase) * speed).rem_euclid(height);
             let y = height - fall;
             let drift = [-tilt[0] / tilt[1] * y, -tilt[2] / tilt[1] * y];
-            [
-                center[0] + r * a.cos() + drift[0],
-                center[1] + y,
-                center[2] + r * a.sin() + drift[1],
-            ]
+            [center[0] + r * a.cos() + drift[0], center[1] + y, center[2] + r * a.sin() + drift[1]]
         })
         .collect();
     (drops, tilt)

@@ -7,10 +7,7 @@
 //! drawn whole.
 
 use crate::kit::Kit;
-use crate::mesh::{
-    Band, Mesh, V3, add, cross, extrude, len, lerp, norm, path_length, point_at, sample_path,
-    scale, sub,
-};
+use crate::mesh::{add, cross, extrude, len, lerp, norm, path_length, point_at, sample_path, scale, sub, Band, Mesh, V3};
 use crate::rng::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -28,13 +25,7 @@ pub enum Boundary {
 }
 
 impl Boundary {
-    pub const ALL: [Boundary; 5] = [
-        Boundary::Picket,
-        Boundary::Rail,
-        Boundary::Hedge,
-        Boundary::BrickWall,
-        Boundary::StoneWall,
-    ];
+    pub const ALL: [Boundary; 5] = [Boundary::Picket, Boundary::Rail, Boundary::Hedge, Boundary::BrickWall, Boundary::StoneWall];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -51,9 +42,7 @@ impl Boundary {
 fn stations(points: &[[f32; 2]], spacing: f32) -> Vec<(V3, V3)> {
     let total = path_length(points);
     let n = (total / spacing).round().max(1.0) as usize;
-    (0..=n)
-        .map(|i| point_at(points, total * i as f32 / n as f32))
-        .collect()
+    (0..=n).map(|i| point_at(points, total * i as f32 / n as f32)).collect()
 }
 
 fn right_of(dir: V3) -> V3 {
@@ -62,14 +51,7 @@ fn right_of(dir: V3) -> V3 {
 
 /// A boundary along `points`. `decay` 0..2 tilts posts, drops pickets and
 /// lets hedges grow ragged.
-pub fn boundary(
-    kit: &Kit,
-    seed: u64,
-    kind: Boundary,
-    points: &[[f32; 2]],
-    decay: u8,
-    key: u64,
-) -> Mesh {
+pub fn boundary(kit: &Kit, seed: u64, kind: Boundary, points: &[[f32; 2]], decay: u8, key: u64) -> Mesh {
     let mut m = Mesh::new();
     if points.len() < 2 {
         return m;
@@ -87,19 +69,12 @@ pub fn boundary(
             let st = stations(points, post);
             let mut tops = Vec::new();
             for &(p, dir) in &st {
-                let lean = add(
-                    scale(right_of(dir), rng.range(-tilt, tilt)),
-                    scale(dir, rng.range(-tilt, tilt)),
-                );
+                let lean = add(scale(right_of(dir), rng.range(-tilt, tilt)), scale(dir, rng.range(-tilt, tilt)));
                 let top = add(add(p, [0.0, h * 1.05, 0.0]), scale(lean, h));
                 m.beam(p, top, 0.1, wood);
                 tops.push((p, top));
             }
-            let rails: &[f32] = if kind == Boundary::Rail {
-                &[0.45, 0.85]
-            } else {
-                &[0.3, 0.75]
-            };
+            let rails: &[f32] = if kind == Boundary::Rail { &[0.45, 0.85] } else { &[0.3, 0.75] };
             for w in tops.windows(2) {
                 let ((pa, ta), (pb, tb)) = (w[0], w[1]);
                 for &r in rails {
@@ -128,8 +103,7 @@ pub fn boundary(
                         let (c, d) = (add(b, [0.0, ph, 0.0]), add(a, [0.0, ph, 0.0]));
                         let tip = add(foot, [0.0, ph + 0.08, 0.0]);
                         for (o, flip) in [(s, true), (scale(s, -1.0), false)] {
-                            let (a, b, c, d, tip) =
-                                (add(a, o), add(b, o), add(c, o), add(d, o), add(tip, o));
+                            let (a, b, c, d, tip) = (add(a, o), add(b, o), add(c, o), add(d, o), add(tip, o));
                             if flip {
                                 m.quad(a, b, c, d, wood);
                                 m.tri(d, c, tip, wood);
@@ -159,51 +133,14 @@ pub fn boundary(
                 // body with a bevelled top edge: two sides, two bevels, top
                 let lo = |p: V3, s: f32| add(p, scale(r, s));
                 let up = |p: V3, s: f32, y: f32| add(add(p, scale(r, s)), [0.0, y, 0.0]);
-                m.quad(
-                    lo(a2, 1.0),
-                    lo(b2, 1.0),
-                    up(b2, 1.0, hh - bevel),
-                    up(a2, 1.0, hh - bevel),
-                    leaf_c,
-                );
-                m.quad(
-                    lo(b2, -1.0),
-                    lo(a2, -1.0),
-                    up(a2, -1.0, hh - bevel),
-                    up(b2, -1.0, hh - bevel),
-                    leaf_c,
-                );
-                m.quad(
-                    up(a2, 1.0, hh - bevel),
-                    up(b2, 1.0, hh - bevel),
-                    up(b2, 0.6, hh),
-                    up(a2, 0.6, hh),
-                    top_c,
-                );
-                m.quad(
-                    up(b2, -1.0, hh - bevel),
-                    up(a2, -1.0, hh - bevel),
-                    up(a2, -0.6, hh),
-                    up(b2, -0.6, hh),
-                    top_c,
-                );
-                m.quad(
-                    up(a2, 0.6, hh),
-                    up(b2, 0.6, hh),
-                    up(b2, -0.6, hh),
-                    up(a2, -0.6, hh),
-                    top_c,
-                );
+                m.quad(lo(a2, 1.0), lo(b2, 1.0), up(b2, 1.0, hh - bevel), up(a2, 1.0, hh - bevel), leaf_c);
+                m.quad(lo(b2, -1.0), lo(a2, -1.0), up(a2, -1.0, hh - bevel), up(b2, -1.0, hh - bevel), leaf_c);
+                m.quad(up(a2, 1.0, hh - bevel), up(b2, 1.0, hh - bevel), up(b2, 0.6, hh), up(a2, 0.6, hh), top_c);
+                m.quad(up(b2, -1.0, hh - bevel), up(a2, -1.0, hh - bevel), up(a2, -0.6, hh), up(b2, -0.6, hh), top_c);
+                m.quad(up(a2, 0.6, hh), up(b2, 0.6, hh), up(b2, -0.6, hh), up(a2, -0.6, hh), top_c);
                 // close both ends: neighbouring segments differ in width and height
                 for (p, s) in [(a2, -1.0f32), (b2, 1.0)] {
-                    let ring = [
-                        lo(p, 1.0),
-                        up(p, 1.0, hh - bevel),
-                        up(p, 0.6, hh),
-                        up(p, -0.6, hh),
-                        up(p, -1.0, hh - bevel),
-                        lo(p, -1.0),
-                    ];
+                    let ring = [lo(p, 1.0), up(p, 1.0, hh - bevel), up(p, 0.6, hh), up(p, -0.6, hh), up(p, -1.0, hh - bevel), lo(p, -1.0)];
                     for i in 1..ring.len() - 1 {
                         if s > 0.0 {
                             m.tri(ring[0], ring[i + 1], ring[i], leaf_c);
@@ -223,13 +160,7 @@ pub fn boundary(
                 let dir = scale(st[if d < 0.0 { 0 } else { st.len() - 1 }].1, d);
                 let r = scale(right_of(dir), w / 2.0);
                 let p = add(p, scale(dir, 0.02));
-                m.quad(
-                    add(p, r),
-                    sub(p, r),
-                    add(sub(p, r), [0.0, h, 0.0]),
-                    add(add(p, r), [0.0, h, 0.0]),
-                    leaf_c,
-                );
+                m.quad(add(p, r), sub(p, r), add(sub(p, r), [0.0, h, 0.0]), add(add(p, r), [0.0, h, 0.0]), leaf_c);
             }
         }
         Boundary::BrickWall => {
@@ -238,17 +169,7 @@ pub fn boundary(
             let cap_c = kit.darker(kit.color("boundary.wall_cap"), decay.min(1));
             let path = sample_path(points);
             let cap = 0.08;
-            extrude(
-                &mut m,
-                &path,
-                &[Band {
-                    x0: -w / 2.0,
-                    x1: w / 2.0,
-                    y: h - cap,
-                    color: wall_c,
-                }],
-                &|_| 1.0,
-            );
+            extrude(&mut m, &path, &[Band { x0: -w / 2.0, x1: w / 2.0, y: h - cap, color: wall_c }], &|_| 1.0);
             for seg in path.windows(2) {
                 let y = [0.0, h - cap / 2.0, 0.0];
                 m.beam_wh(add(seg[0].pos, y), add(seg[1].pos, y), w + 0.08, cap, cap_c);
@@ -262,12 +183,7 @@ pub fn boundary(
                 let min = [lo[0].min(hi[0]), 0.0, lo[2].min(hi[2])];
                 let max = [lo[0].max(hi[0]), h + 0.15, lo[2].max(hi[2])];
                 m.cuboid(min, max, wall_c, false);
-                m.cuboid(
-                    [min[0] - 0.04, max[1], min[2] - 0.04],
-                    [max[0] + 0.04, max[1] + 0.06, max[2] + 0.04],
-                    cap_c,
-                    false,
-                );
+                m.cuboid([min[0] - 0.04, max[1], min[2] - 0.04], [max[0] + 0.04, max[1] + 0.06, max[2] + 0.04], cap_c, false);
             }
             if decay >= 1 {
                 rubble(kit, &mut m, points, &mut rng, f32::from(decay), wall_c);
@@ -285,25 +201,15 @@ pub fn boundary(
                     if c == courses - 1 && rng.chance(loss) {
                         continue;
                     }
-                    let (p, dir) =
-                        point_at(points, d + l / 2.0 + if c % 2 == 1 { l * 0.4 } else { 0.0 });
+                    let (p, dir) = point_at(points, d + l / 2.0 + if c % 2 == 1 { l * 0.4 } else { 0.0 });
                     let y0 = h * c as f32 / courses as f32;
                     let ww = w * (1.0 - 0.15 * c as f32);
                     let hh = h / courses as f32 * rng.range(0.95, 1.2);
                     let mut block = Mesh::new();
                     let color = *rng.pick(stone);
-                    block.blob(
-                        [0.0, hh / 2.0, 0.0],
-                        [l * 0.62, hh * 0.6, ww / 2.0],
-                        &mut rng,
-                        0.08,
-                        color,
-                    );
+                    block.blob([0.0, hh / 2.0, 0.0], [l * 0.62, hh * 0.6, ww / 2.0], &mut rng, 0.08, color);
                     let yaw = dir[0].atan2(dir[2]) - std::f32::consts::FRAC_PI_2;
-                    m.extend_placed(
-                        &block,
-                        &crate::mesh::Place::at(add(p, [0.0, y0, 0.0])).yaw(yaw),
-                    );
+                    m.extend_placed(&block, &crate::mesh::Place::at(add(p, [0.0, y0, 0.0])).yaw(yaw));
                 }
                 d += l;
             }
@@ -340,13 +246,7 @@ pub fn power_line(kit: &Kit, seed: u64, points: &[[f32; 2]], key: u64) -> Mesh {
         m.beam(p, top, kit.num("pole.thickness"), pole_c);
         let r = right_of(dir);
         let arm_y = add(top, [0.0, -0.4, 0.0]);
-        m.beam_wh(
-            add(arm_y, scale(r, -arm)),
-            add(arm_y, scale(r, arm)),
-            0.12,
-            0.12,
-            pole_c,
-        );
+        m.beam_wh(add(arm_y, scale(r, -arm)), add(arm_y, scale(r, arm)), 0.12, 0.12, pole_c);
         let mut t = [[0.0; 3]; 3];
         for (i, x) in [-arm * 0.85, 0.0, arm * 0.85].into_iter().enumerate() {
             let base = add(add(arm_y, scale(r, x)), [0.0, 0.06, 0.0]);
@@ -390,20 +290,8 @@ pub fn lamp(kit: &Kit, seed: u64, key: u64) -> Mesh {
     m.beam(top, bend, 0.07, post);
     m.beam(bend, head, 0.07, post);
     m.cylinder(add(head, [0.0, -0.22, 0.0]), 0.2, 0.08, 0.2, 6, post, true);
-    m.cylinder(
-        add(head, [0.0, -0.28, 0.0]),
-        0.12,
-        0.18,
-        0.06,
-        6,
-        kit.color("lamp.light"),
-        true,
-    );
-    m.socket(
-        "socket_light",
-        add(head, [0.0, -0.3, 0.0]),
-        [0.0, -1.0, 0.0],
-    );
+    m.cylinder(add(head, [0.0, -0.28, 0.0]), 0.12, 0.18, 0.06, 6, kit.color("lamp.light"), true);
+    m.socket("socket_light", add(head, [0.0, -0.3, 0.0]), [0.0, -1.0, 0.0]);
     m
 }
 
@@ -443,24 +331,9 @@ pub fn track(kit: &Kit, seed: u64, points: &[[f32; 2]], decay: u8, key: u64) -> 
         &mut m,
         &path,
         &[
-            Band {
-                x0: -bw,
-                x1: -bw * 0.7,
-                y: bh * 0.5,
-                color: ballast,
-            },
-            Band {
-                x0: -bw * 0.7,
-                x1: bw * 0.7,
-                y: bh,
-                color: ballast,
-            },
-            Band {
-                x0: bw * 0.7,
-                x1: bw,
-                y: bh * 0.5,
-                color: ballast,
-            },
+            Band { x0: -bw, x1: -bw * 0.7, y: bh * 0.5, color: ballast },
+            Band { x0: -bw * 0.7, x1: bw * 0.7, y: bh, color: ballast },
+            Band { x0: bw * 0.7, x1: bw, y: bh * 0.5, color: ballast },
         ],
         &|_| 1.0,
     );
@@ -474,24 +347,9 @@ pub fn track(kit: &Kit, seed: u64, points: &[[f32; 2]], decay: u8, key: u64) -> 
         let (p, dir) = point_at(points, d);
         let r = right_of(dir);
         let c = add(p, [0.0, bh, 0.0]);
-        m.beam_wh(
-            sub(c, scale(r, sleeper_l)),
-            add(c, scale(r, sleeper_l)),
-            0.24,
-            0.12,
-            sleeper_c,
-        );
+        m.beam_wh(sub(c, scale(r, sleeper_l)), add(c, scale(r, sleeper_l)), 0.24, 0.12, sleeper_c);
         if decay >= 1 && rng.chance(0.15 * f32::from(decay)) {
-            crate::nature::tuft(
-                &mut m,
-                add(
-                    add(c, scale(dir, spacing / 2.0)),
-                    scale(r, rng.range(-0.5, 0.5)),
-                ),
-                0.3,
-                &mut rng,
-                kit.color("nature.weed"),
-            );
+            crate::nature::tuft(&mut m, add(add(c, scale(dir, spacing / 2.0)), scale(r, rng.range(-0.5, 0.5))), 0.3, &mut rng, kit.color("nature.weed"));
         }
         d += spacing;
     }
@@ -500,13 +358,7 @@ pub fn track(kit: &Kit, seed: u64, points: &[[f32; 2]], decay: u8, key: u64) -> 
         for w in path.windows(2) {
             let (a, b) = (w[0], w[1]);
             let y = [0.0, bh + 0.12 + 0.07, 0.0];
-            m.beam_wh(
-                add(add(a.pos, scale(a.right, side)), y),
-                add(add(b.pos, scale(b.right, side)), y),
-                0.07,
-                0.14,
-                rail_c,
-            );
+            m.beam_wh(add(add(a.pos, scale(a.right, side)), y), add(add(b.pos, scale(b.right, side)), y), 0.07, 0.14, rail_c);
         }
     }
     m

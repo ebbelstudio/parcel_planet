@@ -6,15 +6,14 @@
 //! - `ships [--seed=N]` prints heave, pitch and roll ranges of three hulls in
 //!   calm, rough and storm seas (one simulated minute each).
 
-use procgen::Kit;
 use procgen::gallery::pieces;
 use procgen::sea::{Hull, HullResponse, SeaState, ShipMotion};
+use procgen::Kit;
 use serde_json::json;
 use std::time::Instant;
 
 fn arg(args: &[String], name: &str) -> Option<String> {
-    args.iter()
-        .find_map(|a| a.strip_prefix(&format!("--{name}=")).map(str::to_string))
+    args.iter().find_map(|a| a.strip_prefix(&format!("--{name}=")).map(str::to_string))
 }
 
 fn main() {
@@ -46,11 +45,7 @@ fn main() {
                 report.push(json!({"id": p.id, "triangles": p.mesh.triangle_count(), "size_m": b, "sockets": p.mesh.sockets.iter().map(|s| &s.name).collect::<Vec<_>>()}));
             }
             let out = json!({"seed": seed, "pieces": report, "generation_ms_total": gen_ms});
-            std::fs::write(
-                format!("{dir}/report.json"),
-                serde_json::to_string_pretty(&out).unwrap_or_default(),
-            )
-            .expect("write report");
+            std::fs::write(format!("{dir}/report.json"), serde_json::to_string_pretty(&out).unwrap_or_default()).expect("write report");
             println!("{} pieces in {dir} ({gen_ms:.1} ms)", list.len());
         }
         Some("bench") => {
@@ -61,10 +56,7 @@ fn main() {
                 let n = 20;
                 let mut tris = 0;
                 for _ in 0..n {
-                    tris = pieces(&kit, seed, &id)
-                        .iter()
-                        .find(|q| q.id == id)
-                        .map_or(0, |q| q.mesh.triangle_count());
+                    tris = pieces(&kit, seed, &id).iter().find(|q| q.id == id).map_or(0, |q| q.mesh.triangle_count());
                 }
                 times.push((id, t0.elapsed().as_secs_f64() * 1000.0 / f64::from(n), tris));
             }
@@ -78,35 +70,11 @@ fn main() {
         }
         Some("ships") => {
             let hulls = [
-                (
-                    "boat 12 m",
-                    Hull {
-                        length: 12.0,
-                        beam: 4.0,
-                        draft: 1.2,
-                    },
-                ),
-                (
-                    "feeder 140 m",
-                    Hull {
-                        length: 140.0,
-                        beam: 22.0,
-                        draft: 8.0,
-                    },
-                ),
-                (
-                    "container ship 300 m",
-                    Hull {
-                        length: 300.0,
-                        beam: 45.0,
-                        draft: 14.0,
-                    },
-                ),
+                ("boat 12 m", Hull { length: 12.0, beam: 4.0, draft: 1.2 }),
+                ("feeder 140 m", Hull { length: 140.0, beam: 22.0, draft: 8.0 }),
+                ("container ship 300 m", Hull { length: 300.0, beam: 45.0, draft: 14.0 }),
             ];
-            println!(
-                "{:<22} {:>4} {:>10} {:>10} {:>10}",
-                "hull", "bft", "heave m", "pitch deg", "roll deg"
-            );
+            println!("{:<22} {:>4} {:>10} {:>10} {:>10}", "hull", "bft", "heave m", "pitch deg", "roll deg");
             for bft in [2u8, 6, 10] {
                 let sea = SeaState::from_beaufort(&kit, seed, bft, 0.6, 1);
                 for (name, hull) in hulls {
@@ -123,18 +91,12 @@ fn main() {
                             r = r.max(m.roll.abs());
                         }
                     }
-                    println!(
-                        "{name:<22} {bft:>4} {h:>10.2} {:>10.2} {:>10.2}",
-                        p.to_degrees(),
-                        r.to_degrees()
-                    );
+                    println!("{name:<22} {bft:>4} {h:>10.2} {:>10.2} {:>10.2}", p.to_degrees(), r.to_degrees());
                 }
             }
         }
         _ => {
-            eprintln!(
-                "usage: pp-procgen gallery <dir> | bench | ships  [--seed=N] [--filter=text]"
-            );
+            eprintln!("usage: pp-procgen gallery <dir> | bench | ships  [--seed=N] [--filter=text]");
             std::process::exit(2);
         }
     }

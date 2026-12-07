@@ -7,7 +7,7 @@
 
 use crate::kit::Palette;
 use crate::mesh::Mesh;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 pub fn to_glb(mesh: &Mesh, palette: &Palette, name: &str) -> Vec<u8> {
     let mut colors: Vec<u8> = mesh.colors.iter().step_by(3).copied().collect();
@@ -19,9 +19,7 @@ pub fn to_glb(mesh: &Mesh, palette: &Palette, name: &str) -> Vec<u8> {
     let mut materials = Vec::new();
     let mut primitives = Vec::new();
     for (mi, &c) in colors.iter().enumerate() {
-        let idx: Vec<usize> = (0..mesh.positions.len())
-            .filter(|&i| mesh.colors[i] == c)
-            .collect();
+        let idx: Vec<usize> = (0..mesh.positions.len()).filter(|&i| mesh.colors[i] == c).collect();
         let mut min = [f32::MAX; 3];
         let mut max = [f32::MIN; 3];
         let pos_off = bin.len();
@@ -39,29 +37,20 @@ pub fn to_glb(mesh: &Mesh, palette: &Palette, name: &str) -> Vec<u8> {
             }
         }
         let bytes = idx.len() * 12;
-        views.push(
-            json!({"buffer": 0, "byteOffset": pos_off, "byteLength": bytes, "target": 34962}),
-        );
-        views.push(
-            json!({"buffer": 0, "byteOffset": nrm_off, "byteLength": bytes, "target": 34962}),
-        );
+        views.push(json!({"buffer": 0, "byteOffset": pos_off, "byteLength": bytes, "target": 34962}));
+        views.push(json!({"buffer": 0, "byteOffset": nrm_off, "byteLength": bytes, "target": 34962}));
         let v = views.len();
         accessors.push(json!({"bufferView": v - 2, "componentType": 5126, "count": idx.len(), "type": "VEC3", "min": min, "max": max}));
-        accessors.push(
-            json!({"bufferView": v - 1, "componentType": 5126, "count": idx.len(), "type": "VEC3"}),
-        );
+        accessors.push(json!({"bufferView": v - 1, "componentType": 5126, "count": idx.len(), "type": "VEC3"}));
         let a = accessors.len();
         let lin = palette.linear(c);
         materials.push(json!({
             "name": palette.id(c),
             "pbrMetallicRoughness": {"baseColorFactor": lin, "metallicFactor": 0.0, "roughnessFactor": 0.85}
         }));
-        primitives
-            .push(json!({"attributes": {"POSITION": a - 2, "NORMAL": a - 1}, "material": mi}));
+        primitives.push(json!({"attributes": {"POSITION": a - 2, "NORMAL": a - 1}, "material": mi}));
     }
-    let mut nodes: Vec<Value> = vec![
-        json!({"name": name, "mesh": 0, "children": (1..=mesh.sockets.len()).collect::<Vec<_>>()}),
-    ];
+    let mut nodes: Vec<Value> = vec![json!({"name": name, "mesh": 0, "children": (1..=mesh.sockets.len()).collect::<Vec<_>>()})];
     for s in &mesh.sockets {
         nodes.push(json!({"name": s.name, "translation": s.pos, "extras": {"normal": s.normal}}));
     }

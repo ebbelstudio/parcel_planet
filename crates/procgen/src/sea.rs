@@ -15,7 +15,7 @@
 //! shipping and come from the simulation; this module only draws them.
 
 use crate::kit::Kit;
-use crate::mesh::{Mesh, V3, cross, norm, sub};
+use crate::mesh::{cross, norm, sub, Mesh, V3};
 use crate::rng::Rng;
 
 const G: f32 = 9.81;
@@ -75,8 +75,7 @@ impl SeaState {
         let hs = kit.num(&format!("sea.hs.{bft}")) * kit.num("sea.height_scale");
         let mut rng = Rng::for_object(seed, "sea", &[area, u64::from(bft)]);
         let n = kit.num("sea.wave_count") as usize;
-        let period =
-            (kit.num("sea.period_factor") * hs.max(0.05).sqrt()).max(kit.num("sea.min_period"));
+        let period = (kit.num("sea.period_factor") * hs.max(0.05).sqrt()).max(kit.num("sea.min_period"));
         let spread = kit.num("sea.direction_spread");
         let steep = kit.num("sea.steepness") * (f32::from(bft) / 12.0).sqrt();
         let mut waves = Vec::with_capacity(n);
@@ -90,32 +89,16 @@ impl SeaState {
             let a = wind_dir + rng.range(-spread, spread) * if i == 0 { 0.3 } else { 1.0 };
             // amplitudes combine like random waves: Hs = 4 sigma = 2 sqrt(2) * rms amp
             let amp = hs / (2.0 * std::f32::consts::SQRT_2) * w / wsum;
-            waves.push(Wave {
-                dir: [a.sin(), a.cos()],
-                k,
-                omega,
-                amp,
-                q: 0.0,
-                phase: rng.range(0.0, std::f32::consts::TAU),
-            });
+            waves.push(Wave { dir: [a.sin(), a.cos()], k, omega, amp, q: 0.0, phase: rng.range(0.0, std::f32::consts::TAU) });
         }
         // Gerstner crests loop over when sum(q k a) > 1: scale q so the sum
         // reaches `steep` at most
         let total_ka: f32 = waves.iter().map(|w| w.k * w.amp).sum();
-        let q = if total_ka > 1e-6 {
-            (steep / total_ka).min(1.0)
-        } else {
-            0.0
-        };
+        let q = if total_ka > 1e-6 { (steep / total_ka).min(1.0) } else { 0.0 };
         for w in &mut waves {
             w.q = q;
         }
-        SeaState {
-            beaufort: bft,
-            waves,
-            hs,
-            wind_dir,
-        }
+        SeaState { beaufort: bft, waves, hs, wind_dir }
     }
 
     /// Waves from the simulation's weather (`weather.at`): wind force and
@@ -178,14 +161,7 @@ impl SeaSurface {
         let cells = cells.max(1);
         let step = size / cells as f32;
         let side = cells + 1;
-        let grid: Vec<[f32; 2]> = (0..side * side)
-            .map(|k| {
-                [
-                    -size / 2.0 + (k / side) as f32 * step,
-                    -size / 2.0 + (k % side) as f32 * step,
-                ]
-            })
-            .collect();
+        let grid: Vec<[f32; 2]> = (0..side * side).map(|k| [-size / 2.0 + (k / side) as f32 * step, -size / 2.0 + (k % side) as f32 * step]).collect();
         let id = |i: usize, j: usize| (i * side + j) as u32;
         let mut corner = Vec::with_capacity(cells * cells * 6);
         for i in 0..cells {
@@ -202,25 +178,13 @@ impl SeaSurface {
         let n = corner.len();
         let water = kit.color("sea.water");
         let mesh = Mesh {
-            positions: corner
-                .iter()
-                .map(|&k| [grid[k as usize][0], 0.0, grid[k as usize][1]])
-                .collect(),
+            positions: corner.iter().map(|&k| [grid[k as usize][0], 0.0, grid[k as usize][1]]).collect(),
             normals: vec![[0.0, 1.0, 0.0]; n],
             colors: vec![water; n],
             sockets: Vec::new(),
         };
         let moved = vec![[0.0; 3]; grid.len()];
-        SeaSurface {
-            grid,
-            corner,
-            moved,
-            mesh,
-            water,
-            crest: kit.color("sea.crest"),
-            foam: kit.color("sea.foam"),
-            foam_level: kit.num("sea.foam_level"),
-        }
+        SeaSurface { grid, corner, moved, mesh, water, crest: kit.color("sea.crest"), foam: kit.color("sea.foam"), foam_level: kit.num("sea.foam_level") }
     }
 
     /// Moves every vertex to its place at time `t` for a patch centred at
@@ -237,11 +201,7 @@ impl SeaSurface {
             *p = self.moved[k as usize];
         }
         for f in (0..self.corner.len()).step_by(3) {
-            let (a, b, c) = (
-                self.mesh.positions[f],
-                self.mesh.positions[f + 1],
-                self.mesh.positions[f + 2],
-            );
+            let (a, b, c) = (self.mesh.positions[f], self.mesh.positions[f + 1], self.mesh.positions[f + 2]);
             let n = norm(cross(sub(b, a), sub(c, a)));
             self.mesh.normals[f..f + 3].fill(n);
             let y = (a[1] + b[1] + c[1]) / 3.0 / top;
@@ -306,13 +266,7 @@ impl HullResponse {
 
 /// Water under the hull: mean height, slope along (bow up) and across
 /// (starboard down) from a grid of samples over the waterplane.
-pub fn hull_forcing(
-    sea: &SeaState,
-    hull: Hull,
-    pos: [f32; 2],
-    heading: f32,
-    t: f32,
-) -> (f32, f32, f32) {
+pub fn hull_forcing(sea: &SeaState, hull: Hull, pos: [f32; 2], heading: f32, t: f32) -> (f32, f32, f32) {
     let fwd = [heading.sin(), heading.cos()];
     let right = [-fwd[1], fwd[0]];
     let (nl, nb) = (5, 3);
@@ -342,28 +296,14 @@ pub fn hull_forcing(
 impl ShipMotion {
     /// Advances the motion by `dt` seconds at time `t` (the time after the
     /// step). Stable for any frame time: long steps are split.
-    pub fn step(
-        &mut self,
-        kit: &Kit,
-        sea: &SeaState,
-        hull: Hull,
-        resp: &HullResponse,
-        pos: [f32; 2],
-        heading: f32,
-        t: f32,
-        dt: f32,
-    ) {
-        let fastest = resp
-            .heave_period
-            .min(resp.pitch_period)
-            .min(resp.roll_period);
+    pub fn step(&mut self, kit: &Kit, sea: &SeaState, hull: Hull, resp: &HullResponse, pos: [f32; 2], heading: f32, t: f32, dt: f32) {
+        let fastest = resp.heave_period.min(resp.pitch_period).min(resp.roll_period);
         let max_sub = (fastest / 30.0).max(1e-3);
         let n = (dt / max_sub).ceil().clamp(1.0, 600.0) as usize;
         let h = dt / n as f32;
         // static heel from the wind on the side of the ship
         let rel = sea.wind_dir - heading;
-        let heel = kit.num("sea.wind_heel") * f32::from(sea.beaufort).powi(2) / hull.beam.max(1.0)
-            * rel.sin();
+        let heel = kit.num("sea.wind_heel") * f32::from(sea.beaufort).powi(2) / hull.beam.max(1.0) * rel.sin();
         for s in 0..n {
             let ts = t - dt + h * (s + 1) as f32;
             let (y, pitch, roll) = hull_forcing(sea, hull, pos, heading, ts);
@@ -373,27 +313,9 @@ impl ShipMotion {
                 *v += a * h;
                 *x += *v * h;
             };
-            spring(
-                &mut self.heave,
-                &mut self.heave_v,
-                y,
-                resp.heave_period,
-                resp.heave_damping,
-            );
-            spring(
-                &mut self.pitch,
-                &mut self.pitch_v,
-                pitch,
-                resp.pitch_period,
-                resp.pitch_damping,
-            );
-            spring(
-                &mut self.roll,
-                &mut self.roll_v,
-                roll + heel,
-                resp.roll_period,
-                resp.roll_damping,
-            );
+            spring(&mut self.heave, &mut self.heave_v, y, resp.heave_period, resp.heave_damping);
+            spring(&mut self.pitch, &mut self.pitch_v, pitch, resp.pitch_period, resp.pitch_damping);
+            spring(&mut self.roll, &mut self.roll_v, roll + heel, resp.roll_period, resp.roll_damping);
         }
     }
 }

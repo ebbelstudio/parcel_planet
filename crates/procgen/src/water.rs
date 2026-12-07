@@ -7,9 +7,9 @@
 //! for short spans, stone arch for middle spans, steel truss for long ones.
 
 use crate::kit::Kit;
-use crate::mesh::{Mesh, PathPoint, Place, V3, add, sample_path, scale};
+use crate::mesh::{add, sample_path, scale, Mesh, PathPoint, Place, V3};
+use crate::roads::{straight, RoadClass, RoadState};
 use crate::rng::Rng;
-use crate::roads::{RoadClass, RoadState, straight};
 
 /// Extrudes a sloped cross-section: `profile` is (offset right, height,
 /// colour of the face from this point to the next), left to right.
@@ -19,13 +19,7 @@ fn extrude_slopes(mesh: &mut Mesh, path: &[PathPoint], profile: &[(f32, f32, u8)
         let at = |p: &PathPoint, x: f32, y: f32| add(add(p.pos, scale(p.right, x)), [0.0, y, 0.0]);
         for pair in profile.windows(2) {
             let ((x0, y0, c), (x1, y1, _)) = (pair[0], pair[1]);
-            mesh.quad(
-                at(&a, x0, y0),
-                at(&a, x1, y1),
-                at(&b, x1, y1),
-                at(&b, x0, y0),
-                c,
-            );
+            mesh.quad(at(&a, x0, y0), at(&a, x1, y1), at(&b, x1, y1), at(&b, x0, y0), c);
         }
     }
 }
@@ -41,11 +35,7 @@ pub fn river(kit: &Kit, points: &[[f32; 2]], width: f32) -> Mesh {
     let bank = kit.num("river.bank_width");
     let drop = kit.num("river.water_drop");
     let edge = (half * kit.num("river.shallow_fraction")).min(half * 0.5);
-    let (bank_c, shallow, deep) = (
-        kit.color("river.bank"),
-        kit.color("river.shallow"),
-        kit.color("river.deep"),
-    );
+    let (bank_c, shallow, deep) = (kit.color("river.bank"), kit.color("river.shallow"), kit.color("river.deep"));
     let y = -drop;
     extrude_slopes(
         &mut m,
@@ -115,10 +105,7 @@ pub fn bridge(kit: &Kit, seed: u64, class: RoadClass, span: f32, key: u64) -> Me
     // deck slab under the road, following the ramps
     let steps = (total / kit.num("road.segment_length")).ceil() as usize;
     for i in 0..steps {
-        let (z0, z1) = (
-            -total / 2.0 + total * i as f32 / steps as f32,
-            -total / 2.0 + total * (i + 1) as f32 / steps as f32,
-        );
+        let (z0, z1) = (-total / 2.0 + total * i as f32 / steps as f32, -total / 2.0 + total * (i + 1) as f32 / steps as f32);
         let (y0, y1) = (deck_height(kit, span, z0), deck_height(kit, span, z1));
         if y0.max(y1) < deck_t {
             continue;
@@ -136,11 +123,7 @@ pub fn bridge(kit: &Kit, seed: u64, class: RoadClass, span: f32, key: u64) -> Me
         let mut prev: Option<V3> = None;
         for i in 0..=posts {
             let z = -rail_len / 2.0 + rail_len * i as f32 / posts as f32;
-            let base = [
-                x,
-                deck_height(kit, span, z) + kit.num("road.curb_height"),
-                z,
-            ];
+            let base = [x, deck_height(kit, span, z) + kit.num("road.curb_height"), z];
             let top = add(base, [0.0, rail_h, 0.0]);
             m.beam(base, top, 0.08, rail_c);
             if let Some(p) = prev {
@@ -156,20 +139,10 @@ pub fn bridge(kit: &Kit, seed: u64, class: RoadClass, span: f32, key: u64) -> Me
             let n = (span / kit.num("bridge.pier_spacing")).ceil() as usize;
             for i in 1..n {
                 let z = -span / 2.0 + span * i as f32 / n as f32;
-                m.cuboid(
-                    [-half_w * 0.7, -footing, z - 0.5],
-                    [half_w * 0.7, clear - deck_t, z + 0.5],
-                    deck_c,
-                    false,
-                );
+                m.cuboid([-half_w * 0.7, -footing, z - 0.5], [half_w * 0.7, clear - deck_t, z + 0.5], deck_c, false);
             }
             for z in [-span / 2.0, span / 2.0] {
-                m.cuboid(
-                    [-half_w - 0.2, -footing, z - 1.0],
-                    [half_w + 0.2, clear - deck_t, z + 1.0],
-                    deck_c,
-                    false,
-                );
+                m.cuboid([-half_w - 0.2, -footing, z - 1.0], [half_w + 0.2, clear - deck_t, z + 1.0], deck_c, false);
             }
         }
         BridgeKind::Arch => {
@@ -177,24 +150,14 @@ pub fn bridge(kit: &Kit, seed: u64, class: RoadClass, span: f32, key: u64) -> Me
             let rise = clear - deck_t - 0.3;
             let pt = |t: f32| {
                 let z = -span / 2.0 + span * t;
-                [
-                    0.0,
-                    -footing + (rise + footing) * (std::f32::consts::PI * t).sin(),
-                    z,
-                ]
+                [0.0, -footing + (rise + footing) * (std::f32::consts::PI * t).sin(), z]
             };
             let ring = kit.num("bridge.arch_ring");
             let stone = kit.colors("bridge.arch_stones");
             for i in 0..n {
                 let (a, b) = (pt(i as f32 / n as f32), pt((i + 1) as f32 / n as f32));
                 let c = stone[rng.below(stone.len())];
-                m.beam_wh(
-                    add(a, [0.0, ring / 2.0, 0.0]),
-                    add(b, [0.0, ring / 2.0, 0.0]),
-                    half_w * 2.0,
-                    ring,
-                    c,
-                );
+                m.beam_wh(add(a, [0.0, ring / 2.0, 0.0]), add(b, [0.0, ring / 2.0, 0.0]), half_w * 2.0, ring, c);
                 // spandrel wall between arch and deck on both faces
                 let ya = (clear - deck_t).max(a[1] + ring);
                 for side in [-1.0f32, 1.0] {
@@ -243,20 +206,10 @@ pub fn bridge(kit: &Kit, seed: u64, class: RoadClass, span: f32, key: u64) -> Me
             // portal bracing between the two trusses
             for i in 1..panels {
                 let z = -span / 2.0 + span * i as f32 / panels as f32;
-                m.beam(
-                    [-half_w - 0.15, clear + h, z],
-                    [half_w + 0.15, clear + h, z],
-                    0.18,
-                    steel,
-                );
+                m.beam([-half_w - 0.15, clear + h, z], [half_w + 0.15, clear + h, z], 0.18, steel);
             }
             for z in [-span / 2.0, span / 2.0] {
-                m.cuboid(
-                    [-half_w - 0.4, -footing, z - 1.2],
-                    [half_w + 0.4, clear - deck_t, z + 1.2],
-                    kit.color("bridge.concrete"),
-                    false,
-                );
+                m.cuboid([-half_w - 0.4, -footing, z - 1.2], [half_w + 0.4, clear - deck_t, z + 1.2], kit.color("bridge.concrete"), false);
             }
         }
     }
@@ -269,20 +222,8 @@ pub fn rail_bridge(kit: &Kit, seed: u64, span: f32, key: u64) -> Mesh {
     let total = span + 2.0 * ramp;
     let mut m = bridge(kit, seed, RoadClass::Lane, span, key);
     // drop the lane's surface details: keep structure, lay track on top
-    let mut track = crate::linear::track(
-        kit,
-        seed,
-        &[[0.0, -total / 2.0], [0.0, total / 2.0]],
-        0,
-        key,
-    );
-    track.deform(|p| {
-        [
-            p[0],
-            p[1] + deck_height(kit, span, p[2]) + kit.num("road.surface_height"),
-            p[2],
-        ]
-    });
+    let mut track = crate::linear::track(kit, seed, &[[0.0, -total / 2.0], [0.0, total / 2.0]], 0, key);
+    track.deform(|p| [p[0], p[1] + deck_height(kit, span, p[2]) + kit.num("road.surface_height"), p[2]]);
     m.extend_placed(&track, &Place::default());
     m
 }
