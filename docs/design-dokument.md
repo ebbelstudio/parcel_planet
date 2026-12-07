@@ -11,6 +11,7 @@ Diese Regeln gelten für jedes System:
 - **Keine zufälligen Sendungen.** Jede Sendung entsteht aus einem Kauf, einer Bestellung, einem Produktionsbedarf oder einem Behördenvorgang.
 - **Jeder Einwohner ist ein Einzelobjekt.** Er wohnt in einem konkreten Gebäude, arbeitet an einem konkreten Ort und bewegt sich wirklich durch die Welt.
 - **Logistik treibt die Wirtschaft.** Bessere Versorgung lässt Firmen mehr produzieren, mehr Leute einstellen und Wohlstand steigen. Die Welt startet arm.
+- **Nur Briefe und Pakete (Keith, 07.12.2026).** Das Spiel dreht sich um die Zustellung von Briefen und Paketen. Schüttgut, Flüssigkeiten wie Öl, Sand oder Erz, Sperrgut und Container als Sendung gibt es nicht. Container, Paletten und Rollbehälter sind nur Hilfsmittel, um Pakete gebündelt effizienter zu transportieren. Ressourcen bestimmen nur, wo welche Industrie sitzt.
 - **Harter Wettbewerb.** Effizienz erlaubt Preisunterbietung, Pleite ist möglich, eine Partie endet erst, wenn alle Konkurrenten aufgekauft oder liquidiert sind.
 - **Immer etwas zu optimieren.** Eine Partie dauert mehrere Stunden und hat keine zeitliche Grenze. Sie bleibt bis zum Ende fordernd und wird für den Führenden nie zum Selbstläufer.
 - **Vollständig durch Claude bedienbar und testbar.** Jede Aktion ist ohne Grafik auslösbar, Logs und Fehler sind jederzeit auslesbar.
@@ -24,7 +25,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
 
 - **Zoom:** Von weit oben sieht man den Globus mit Wolken, Flugzeugen und Schiffsrouten. Beim Heranzoomen flacht die Ansicht nahtlos ab bis zur schrägen Stadtansicht. Die Krümmung bleibt in der Fernsicht immer spürbar.
 - **Staaten:** Der Planet ist in mehrere Staaten geteilt, die nach Einwohnerzahl, Stadtgröße und Städtezahl ausgeglichen sind. Jeder Staat hat eine eigene Staatspost. Vertrauen wird pro Staat gesammelt. Sendungen über eine Grenze gehen durch den Zoll, der automatisch abgewickelt wird und Zeit und Gebühren kostet.
-- **Biome, Ressourcen und Industrie je Staat (Keith, 07.12.2026):** Jeder Staat hat ein Biom (gemäßigt, nordisch, trocken, tropisch, Gebirge). Das Biom prägt Gelände und Vegetation (Hügelhöhe, Fels und Schnee, Sand oder Gras, Flüsse, Streuobjekte) und legt fest, welche Ressourcen es dort gibt (Holz, Erz, Öl, Getreide, Milch, Sand, Ton, Stein, Obst). Jeder Staat hat außerdem eine Industrie, die dort besonders effizient arbeitet; sie verarbeitet Ressourcen, die der Staat selbst hat. Davon hängt ab, welche Erzeuger und Industrien dort entstehen und welche Warenströme zwischen Staaten laufen.
+- **Biome, Ressourcen und Industrie je Staat (Keith, 07.12.2026):** Jeder Staat hat ein Biom (gemäßigt, nordisch, trocken, tropisch, Gebirge). Das Biom prägt Gelände und Vegetation (Hügelhöhe, Fels und Schnee, Sand oder Gras, Flüsse, Streuobjekte) und legt fest, welche Ressourcen es dort gibt (Holz, Erz, Öl, Getreide, Milch, Sand, Ton, Stein, Obst). Jeder Staat hat außerdem eine Industrie, die dort besonders effizient arbeitet; sie setzt Ressourcen voraus, die der Staat selbst hat. Ressourcen sind nur Standortfaktoren: Sie bestimmen, welche Erzeuger und Industrien wo sitzen, und damit, welche Briefe und Pakete zwischen Staaten laufen. Rohstoffe selbst werden nie transportiert.
 - **Gelände:** Höhenraster mit den Bodentypen Gras, Erde, Sand, Fels, Schnee und Wasser, aus dem Startwert berechnet und nicht gespeichert. Flüsse sind Linienzüge mit Breite, senken das Gelände ab und haben Ufer aus Sand oder Erde. Gebäude halten Abstand zum Wasser. Straßen und Grundstücke legt die Simulation als eigenes Netz an (siehe Stadtbild).
 - **Meer, Küsten und Häfen (07.12.2026):** Jeder Staat ist ein Landstreifen entlang der Linie durch seine Städte, mit Buchten und Landzungen aus dem Startwert; dazwischen und rundherum liegt Meer. Die Staaten einer Würfelseite liegen 60 km auseinander, sodass zwischen ihnen immer See ist. Der Meeresspiegel liegt bei Höhe 0: Land liegt immer darüber und fällt zur Küste hin ab, mit Sandstrand am Ufer, der Meeresboden fällt über einen Schelf von 3 km auf 50 m Tiefe. Gebäude halten Abstand zur Küste. Hat eine Stadt das Meer höchstens 5 km von ihrer Mitte entfernt, bekommt sie einen Hafen am nächsten Ufer; jeder Staat hat mindestens einen Hafen, notfalls an seiner Stadt, die dem Meer am nächsten liegt. Häfen werden im Spielstand gespeichert, weil auf ihnen später Frachtterminals entstehen, Küste und Meer werden berechnet. Sturmzellen entstehen über dem Meer, und auf See weht der Wind eine Stufe stärker. Schiffsrouten folgen mit dem Fernverkehr. Alle Werte stehen in content/worldgen.
 - **Weltkugel (Keith, 07.12.2026):** Das vollständige Konzept mit Algorithmus und Quellen steht in docs/konzepte/weltkugel.md ([Online-Fassung](https://claude.ai/artifact/4SN971HM3DqbKGXdE4tVGo)). Die verbindliche Spec ist docs/specs/weltkugel.md. Die Weltkugel ersetzt mit ihrer Umsetzung die Landstreifen und das feste Städtegitter. Die Entscheidungen:
@@ -87,7 +88,7 @@ Die Wirtschaft ist ein geschlossener Kreislauf aus Einwohnern, Firmen, Händlern
 ### Firmen, Händler, Behörden
 
 - Firmen haben eine Branche, brauchen Vorprodukte, produzieren Waren und stellen Einwohner ein. Fehlen Vorprodukte, sinkt die Produktion und es wird entlassen.
-- Händler führen Lagerbestand und bestellen bei Großhandel und Herstellern nach. Importware kommt per Container über Hafen oder Flughafen.
+- Händler führen Lagerbestand und bestellen bei Großhandel und Herstellern nach. Importware kommt als Pakete über Hafen oder Flughafen, unterwegs gebündelt im Container.
 - Behörden, Banken und Firmen erzeugen Briefe aus Ereignissen: Rechnungen, Bescheide, Wahlunterlagen, Mahnungen.
 - Firmen vergeben Versandverträge mit Mengen, Laufzeitzielen und Vertragsstrafen. Behörden schreiben öffentlich aus.
 - Warenpreise sind vorerst fest. Mengen schwanken mit Nachfrage und Produktion.
@@ -96,13 +97,13 @@ Die Wirtschaft ist ein geschlossener Kreislauf aus Einwohnern, Firmen, Händlern
 
 Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die ein Paketdienst übernimmt:
 
-1. Rohstoffe und Importware gelangen per Container zu Herstellern und Großhändlern.
+1. Importware und Vorprodukte gelangen als Pakete zu Herstellern und Großhändlern. Rohstoffe selbst reisen nicht, sie bestimmen nur, wo die Hersteller sitzen.
 2. Zulieferer schicken Vorprodukte an Hersteller und Manufakturen.
 3. Hersteller und Manufakturen beliefern die Lager von Onlinehändlern und Läden.
 4. Händler verschicken an Haushalte und Firmen.
 5. Retouren laufen zurück zum Händler.
 
-- Lieferungen zwischen Firmen sind größere Mengen. Sie reisen als Palette oder Container, also als Bündel aus Paketen der fünf Stufen, und werden meist über Verträge vergeben.
+- Lieferungen zwischen Firmen sind größere Mengen. Sie bestehen immer aus Paketen der fünf Stufen, die der Paketdienst für den Transport auf Paletten, in Rollbehältern oder Containern bündelt, und werden meist über Verträge vergeben.
 - Ein Händler kann nur verkaufen, was im Lager liegt. Kommt der Nachschub zu spät, ist die Ware ausverkauft, Haushalte bestellen woanders oder gar nicht, und das Paketaufkommen sinkt.
 - Wer die Belieferung der Händler gut macht, erhöht damit die Zahl der Pakete, die er später an Haushalte zustellen kann.
 - Wo kein Unternehmen liefert, übernimmt die Staatspost langsam und teuer.
@@ -123,7 +124,7 @@ Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die e
 | Glas, Keramik, Möbelteile | Manufakturen, Händler | Haushalte | zerbrechlich |
 | Lebensmittel und Medikamente | Erzeuger, Apotheken, Labore | Haushalte, Praxen | gekühlt, kurze Frist |
 | Ersatzteile und Vorprodukte | Zulieferer | Fabriken, Werkstätten | schwer, zeitkritisch |
-| Importware | Übersee per Container | Großhandel | große Mengen |
+| Importware | Übersee | Großhandel | viele Pakete L und XL |
 
 ### Kreislauf
 
@@ -149,7 +150,7 @@ Es gibt eine Briefgröße und fünf Paketstufen, in denen Größe und Höchstgew
 
 Die Maße folgen dem Prinzip der DIN-A-Blätter (Entscheidung Keith, 07.12.2026): Zwei Pakete einer Stufe ergeben genau die nächste Stufe. Alle Maße liegen auf einem 0,125-m-Raster und füllen das 0,5-m-Innenraster der Fahrzeuge lückenlos. Alle Pakete sind stapelbar. Sie teilen sich Pappe und Klebeband, und jede größere Stufe bekommt ein Detail dazu: XS Klebestreifen, S Etikett, M Klebekreuz und Grifflöcher, L Eckschutz, XL Spanngurte.
 
-Sperrgut gibt es vorerst nicht.
+Es gibt keine weiteren Sendungsarten (Keith, 07.12.2026): kein Sperrgut, kein Schüttgut, keine Flüssigkeiten und keine Container als Sendung. Container, Paletten und Rollbehälter sind nur Hilfsmittel des Paketdienstes, um Pakete gebündelt effizienter zu transportieren. Kein Kunde verschickt oder empfängt einen Container.
 
 ### Zusatzleistungen
 
@@ -168,7 +169,7 @@ Standardsendungen ohne Express kosten bei Verspätung kein Geld, senken aber das
 - Zustellung an die Haustür. Ist der Empfänger nicht zu Hause, folgt ein zweiter Zustellversuch oder die Abholung in Shop oder Packstation.
 - Hausbriefkästen nehmen nur Briefe, nie Pakete (Keith, 07.12.2026). Briefe gehen ohne Anwesenheit des Empfängers in den Briefkasten; Pakete jeder Stufe gehen an die Tür oder an einen Abholpunkt.
 - Retouren vom Haushalt zurück zum Händler.
-- Fernverkehr: Sendungen werden gebündelt und per LKW, Seecontainer oder Flugzeug transportiert. Der Spieler entscheidet je Strecke und Dringlichkeit über das Verkehrsmittel.
+- Fernverkehr: Sendungen werden gebündelt (Rollbehälter, Paletten, Container) und per LKW, Bahn, Schiff oder Flugzeug transportiert. Der Spieler entscheidet je Strecke und Dringlichkeit über das Verkehrsmittel.
 - Der Ort jeder Sendung ist im Spiel immer sichtbar. Sendungsverfolgung ist keine eigene Leistung.
 
 - Sendungen an Orte, die der Spieler nicht selbst bedient, übergibt er über ein Abkommen an die dortige Staatspost oder ein anderes Unternehmen. Das Abkommen legt eine Gebühr pro Sendung fest. Abkommen mit der Staatspost sind teuer und langsam und lohnen sich kaum. Abkommen mit anderen Unternehmen sind deutlich günstiger, was früh im Spiel die Zusammenarbeit zwischen Spielern fördert. Für kleinere Unternehmen ist es wirtschaftlich sinnvoll, die letzte Meile an einen Konkurrenten auszulagern, bis das eigene Liefernetz groß genug ist. Abkommen lassen sich mit Frist kündigen. Liefert ein Partner schlecht, zahlt er Vertragsstrafe.
@@ -196,6 +197,17 @@ Die Kernkette ist Annahme, Abholung, Sortierung, Fernverkehr und Zustellung. Jed
 - Förderbänder funktionieren wie in Factorio und laufen über mehrere Ebenen, mit Weichen, Sortierern, Puffern und Aufzügen.
 - Zerbrechliches verträgt keine schnellen Bänder, Rutschen oder hohen Stapel. Gekühltes braucht Kühlzonen. Wertsendungen brauchen gesicherte Bereiche.
 - Betrieb erzeugt Lärm, der das Umfeld belastet.
+
+**Anlagen im Paketzentrum (Keith, 07.12.2026, nach Bildern aus großen Paketzentren):** Der Weg eines Pakets durch das Zentrum besteht aus wenigen, gut sichtbaren Anlagen, die der Spieler im Raster frei verbindet.
+
+- **Entladen:** LKW, Wechselbrücke oder Container docken an einem Tor an. Ein Teleskopband fährt in den Laderaum, und Personal legt die Pakete von Hand auf. Der Durchsatz hängt am Personal. Der Container ist dabei nur Behälter (siehe Grundsätze).
+- **Scanner:** Er liest das Ziel vom Etikett. Es gibt ihn in Güteklassen, vom einfachen Etikettenscanner bis zum Lesetunnel, der alle Seiten liest. Diese Lesescanner sind andere Geräte als die Durchleuchtungsscanner gegen Schmuggel.
+- **Fehlerquote mit Ursache:** Kein Scanner erkennt jedes Paket. Die Quote hängt vom Scanner und vom Etikett ab: Gedruckte Etiketten von Firmen liest er fast immer, handschriftliche von Haushalten deutlich seltener, beschädigte oder verdeckte am schlechtesten. Beschädigte Etiketten entstehen aus grober Behandlung im Zentrum oder unterwegs. Welches Paket scheitert, folgt deterministisch aus Paket und Quote.
+- **Weiche:** Eine Gabelung im Band schickt jedes Paket nach dem Scan in die richtige Richtung. Nicht erkannte Pakete leitet sie auf ein eigenes Band zur Nachkontrolle.
+- **Nachkontrolle:** An einem Arbeitsplatz liest Personal das Ziel von Hand und legt das Paket zurück aufs Band. Der Platz hat Personal, Durchsatz je Person und Kosten. Ist er zu klein oder fehlt er, stauen sich nicht erkannte Pakete, verpassen ihren Linien-LKW und kommen zu spät. Billige Scanner sparen also Geld bei der Anlage und kosten es beim Personal.
+- **Hochband mit Zielrutschen:** Ein erhöhtes Band wirft jedes Paket in die Rutsche seines Ziels, etwa eines Zustellbezirks oder eines Linien-LKW. Unten sammeln Rollbehälter oder Ladebänder die Pakete. Zerbrechliches gehört nicht auf Rutschen.
+- **Wendelförderer:** Er verbindet Ebenen auf wenig Fläche.
+- Werte und Kosten stehen je Anlage in `content/grid_parts/`.
 
 ### Schmuggelware
 
@@ -225,9 +237,9 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 
 ### Fernverkehr
 
-- Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen als Container per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell).
+- Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen gebündelt in Containern per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell). Der Container ist dabei nur Behälter für Pakete und Briefe des Spielers.
 - Anfangs bucht der Spieler Platz bei öffentlichen Häfen und Flughäfen. Eigene Anlagen sind möglich, aber extrem teuer.
-- **Schiffe tragen, was man sieht (Keith, 07.12.2026):** Schiffe sind stilisiert und deutlich kürzer als echte, die Container darauf behalten ihre echte Größe. Ein Schiff transportiert genau die sichtbare Menge: ein Containerschiff etwa 16 Container, ein Feeder etwa 6 bis 8. Die Seefracht-Ökonomie und das Balancing rechnen mit diesen Kapazitäten, nicht mit realen Schiffsgrößen. Die Werte stehen später in content/vehicles.
+- **Schiffe tragen, was man sieht (Keith, 07.12.2026):** Schiffe sind stilisiert und deutlich kürzer als echte, die Container darauf behalten ihre echte Größe. Ein Schiff transportiert genau die sichtbare Menge: das Containerschiff 16 Container (2 lang, 4 breit, 2 hoch), der Feeder 8. Die Seefracht-Ökonomie und das Balancing rechnen mit diesen Kapazitäten, nicht mit realen Schiffsgrößen. Die Werte stehen in content/vehicles (`containers`); die Stadtansicht stellt genau diesen Block aufs Deck. Bis der Seeverkehr kommt, sind die Schiffe nicht kaufbar.
 
 ### Bahn
 
@@ -293,7 +305,7 @@ Bis zu 12 Firmen treten gegeneinander an, gesteuert von Menschen oder KI. Dazu k
 - Ablauf: Jeder Verstoß bringt zuerst eine Verwarnung mit Frist. Drei Verwarnungen in 90 Spieltagen oder eine Gebühr, die zwei Fälligkeiten in Folge offen bleibt, führen zum Entzug. Verwarnungen verfallen nach 90 Spieltagen.
 - Folgen des Entzugs: Die Firma darf im Land keine neuen Sendungen mehr annehmen, laufende Sendungen werden noch zugestellt, und die Unternehmensteile im Land werden Konkurrenten zum Kauf angeboten. Ein Neukauf ist erst nach einer Sperrfrist möglich und kostet je früherem Entzug in diesem Land einen Aufschlag auf den Grundpreis.
 - Alle Werte (Gebühr, Fristen, Schwellen, Sperrfrist, Aufschlag) stehen in `balance/`.
-- Datenmodell (vorgesehen, gebaut mit dem Vertrauens- und Staatensystem): Zulassung (Firma, Staat, gekauft am, Gebühr, offene Fälligkeiten, Verwarnungen mit Tag und Grund, Zahl früherer Entzüge, gesperrt bis). Kommando `license.buy`; Events `license.bought`, `license.warned` und `license.revoked`, jeweils mit Ursache.
+- Datenmodell (gebaut 07.12.2026): Zulassung (Firma, Staat, aktiv, gekauft am, nächste Fälligkeit, offene Gebühren in Folge, Verwarnungen mit Tag und Grund, Zahl früherer Entzüge, gesperrt bis), dazu die Liste offener Märkte. Kommando `license.buy`; Events `license.bought`, `license.warned` und `license.revoked`, jeweils mit Ursache; Abfrage `firm.licenses`. Preis und Gebühr gehen an die Staatskasse (Konto `country`). Die Gebühr wird nur abgebucht, wenn die Firma sie bezahlen kann, sonst gibt es eine Verwarnung. Startwerte in `balance/licenses.ron`: Grundpreis 25.000 Coins, Aufschlag 50 % je Entzug, Gebühr 500 Coins alle 7 Tage, Sperrfrist 30 Tage. Offen sind Märkte erst nach der Liquidation der Staatspost; das Setup `markets_test` öffnet sie für Tests von Anfang an. Versorgung und Qualität lösen Verwarnungen aus, sobald Sendungen und Vertrauen gebaut sind.
 
 - **Sieg:** Die Partie läuft, bis alle konkurrierenden Unternehmen aufgekauft oder liquidiert und alle Staatsposten ruiniert sind. Im Einzelspiel kann danach endlos weitergespielt werden.
 - **Pleite in Stufen:** Kreditlinie, steigende Zinsen, Insolvenz. Danach folgt ein Kaufangebot der Konkurrenz oder die Liquidation mit Versteigerung von Fahrzeugen, Grundstücken und Standorten. Ein Aktienmarkt ist eine spätere Erweiterung.
@@ -319,7 +331,7 @@ Die Partie beginnt als Aufbauspiel in einem wachsenden Markt und endet als Verdr
 
 - **Dichte:** Mehr Sendungen pro Straße bedeuten mehr Stopps pro Tour und geringere Kosten pro Sendung.
 - **Große Anlagen:** Große Sortierzentren und teure Maschinen senken die Stückkosten, lohnen sich aber erst ab hohem Durchsatz.
-- **Auslastung:** Volle LKW, Container und Flugzeuge sind pro Sendung viel günstiger als halb leere.
+- **Auslastung:** Volle LKW, Container und Flugzeuge sind pro Sendung viel günstiger als halb leere. Ein Container lohnt sich erst, wenn genug Pakete für dieselbe Strecke zusammenkommen.
 - **Einkauf:** Mengenrabatte bei Fahrzeugen, Kraftstoff und Anlagen.
 
 ### Agilität als Gegengewicht
@@ -394,8 +406,11 @@ Der Stil ist Low-Poly mit warmen Farben, weichen Schatten und klaren Panels, eig
 - **Editoren:** Rasterbau für Sortierzentren mit Ebenenumschaltung, Raster-Editor für den Fahrzeug-Innenraum, Routenplaner mit Stoppliste auf der Karte.
 - **Auswertungen:** Finanzen, Laufzeiten, Schadensquote, Vertrauen je Staat, Vergleich mit der Konkurrenz.
 - **Einsicht:** Klick auf Haus, Firma oder Einwohner zeigt Bestellungen, Tagesplan und Gründe.
+- **Erste Stadtansicht (07.12.2026):** Die 3D-Weltansicht des Clients zeigt eine Stadt der laufenden Partie: Gelände mit sechs überblendeten Bodentexturen, Flüsse als bewegte Wasserfläche, Gebäude mit ihrer Modellvariante, Bäume und Steine als Instanzen, Einwohner zu Fuß sowie Autos und Busse auf ihren Wegen. Die Ansicht ändert nichts am Spielzustand, sie liest Abfragen und Events. Ihr Aussehen (Sonne, Himmelslicht, Nebel, Straßenbreite, Kamera) steht in `crates/client/world-style.ron`, Farben nur als Paletten-IDs.
+- **Stadtbild in der Stadtansicht (07.12.2026):** Die Ansicht zeichnet das Straßennetz der Simulation (`city.streets`): auf jedem Segment ein Straßenstück aus dem procgen-Baukasten, auf die Breite der Straßenklasse im Spiel verschmälert, an jedem Knoten eine Kreuzungsplatte für beliebige Winkel, Haltelinien an Einmündungen und Laternen an Straßen und Hauptstraßen. Häuser stehen auf ihren Grundstücken (`city.plots`) mit der Front zur Straße; Reihen- und Eckhäuser füllen die Grundstücksbreite. Offene Reihenenden ohne Eckhaus schließt eine glatte Brandwand mit Giebel (Putz oder Klinker), weil die Reihenhaus-Modelle dort zackig sind. Freistehende Häuser bekommen Rasen, einen Plattenweg zur Haustür, Hecke oder Lattenzaun an Seiten und Rückseite und einen niedrigen Zaun vorne. Der Marktplatz ist gepflastert mit Brunnen, Parks bekommen Rasen, Wege, Teich und einen Baumring. Auf Häusern, Platz und Parks stehen keine Streuobjekte. Einwohner gehen und fahren den kürzesten Weg durch das Straßennetz. Ein Zentrum mit Reihenhäusern gibt es erst ab 4000 Einwohnern; zum Ansehen startet der Client mit `--citizens`.
+- **Meer und Hafen in der Stadtansicht (07.12.2026):** Hat die Stadt einen Hafen (`port.list`), lädt die Ansicht das Gelände bis zur Reede davor mit (bei großer Fläche mit 8 statt 4 m Rasterweite). Das Wasser ist ein einziges feines Gitter, das der Kamera folgt (nah 1,5 m Maschen, nach außen gröber bis 7 km). Die Wellen sind eine physikalische Simulation nach Tessendorf (Keith, 07.12.2026: „richtige Wellen“): Aus einem JONSWAP-Spektrum, das Windstärke und Windrichtung am Hafen folgt (`weather.at`), rechnet `procgen::sea::Ocean` jedes Bild per FFT zwei Wellenfelder (1200 m und 140 m Kachel, je 128×128), deterministisch aus Startwert und Zeit. Sie gehen als Texturen mit Mip-Stufen an den Shader, der das Gitter damit verschiebt und aus ihren Neigungen die Normalen bildet; im flachen Wasser werden die Wellen kleiner. Schaumkronen entstehen, wo sich die Oberfläche zusammenschiebt (Jacobi-Determinante), dazu Farbe nach Wassertiefe, Licht durch dünne Kämme, eine graue Sturmtönung, Brandung an der Küste und eine Fresnel-Spiegelung des Himmels. Ändert sich der Wind, baut sich der neue Seegang über einige Sekunden auf. Echte Strömungssimulation gibt es nicht. An der Küste steht eine Kaimauer, auf der Reede ankern Containerschiff, Feeder, Schlepper und Fischkutter (Modelle der Asset-Pipeline). Jedes Schiff ist ein starrer Körper mit Masse und Trägheit, den der Auftrieb an zwölf Rumpfpunkten auf denselben Wellen hebt, stampfen und rollen lässt, gedämpft; das Wasser schneidet nie durch einen Rumpf. Die Stadtansicht hat warmes, tiefes Licht und eine leichte Tilt-Shift-Unschärfe, die mit dem Kameraabstand mitgeht.
 - **Prozedurale Welt (Keith, 07.12.2026):** Straßen in vier Größen, Zäune, Hecken, Mauern, Masten, Laternen, Gleise, Felder, Bodendecke, Flüsse und Brücken, Baustellen und Gerüste, Verfall als Überlagerung, Pakete nach DIN-A-Maß und Container entstehen per Code aus dem Welt-Startwert, in Palettenfarben und im Low-Poly-Stil. Dazu kommen die Bodenflächen von Terminals, Bahnhöfen und Flughäfen auf dem 8-m-Raster. Meshy liefert Gebäude nur im fertigen Zustand. Für das Stadtbild entstehen außerdem per Code: Haltelinien, Abbiegepfeile, Parkbuchten und Parkplätze, das Fugenraster der Gehwegplatten, Ampeln an Kreuzungen, Rasen mit Kante, Gartenwege, Terrassen, Teiche und Pools, Füllwände für Keilspalten in geschwungenen Häuserzeilen in der Fassadenfarbe des Nachbarhauses, Dachränder, Klimageräte und Lüfter für Flachdächer sowie Schornsteine aus Ziegel oder Putz für Satteldächer (07.12.2026). Code-Teile folgen dem Stil der Meshy-Modelle: Freistehende Kästen bekommen eine kleine Fase, Laternen haben kräftige Masten und einen warmen Kopf, Pakete tragen je Stufe die Details der Meshy-Pakete, und Container haben Trapez-Rippen und Türgriffe (Keith, 07.12.2026).
-- **Wetter sichtbar (Keith, 07.12.2026):** Wolken ziehen mit dem Wind, Rauch steigt aus Schloten, Regen fällt je nach Niederschlag. Auf hoher See richtet sich der Seegang nach der Windstärke, mit sichtbaren Wellen und Schaumkronen im Sturm. Schiffe heben, stampfen und rollen physikalisch plausibel mit den Wellen: Kleine Boote werden stark bewegt. Große Containerschiffe schaukeln im Sturm ebenfalls sichtbar: Bei Windstärke 10 heben sie sich um etwa 6 m und rollen um etwa 5°. Dafür ist der Seegang für die Optik überhöht, mit 1,6-facher Wellenhöhe und langer Dünung (Keith, 07.12.2026, Werte in `assets/pipeline/procgen.ron`). Wind, Niederschlag und Stürme kommen aus der Simulation, die Darstellung zeigt sie nur.
+- **Wetter sichtbar (Keith, 07.12.2026):** Wolken ziehen mit dem Wind, Rauch steigt aus Schloten, Regen fällt je nach Niederschlag. Auf hoher See richtet sich der Seegang nach der Windstärke, mit sichtbaren Wellen und Schaumkronen im Sturm. Schiffe heben, stampfen und rollen physikalisch plausibel mit den Wellen: Kleine Boote werden stark bewegt. Große Containerschiffe schaukeln im Sturm ebenfalls sichtbar: Bei Windstärke 10 heben sie sich auf offener See um etwa 6 m und stampfen und rollen um 8 bis 9°. Dafür ist der Seegang für die Optik überhöht, mit 1,6-facher Wellenhöhe und langer Dünung (Keith, 07.12.2026, Werte in `assets/pipeline/procgen.ron`). Wind, Niederschlag und Stürme kommen aus der Simulation, die Darstellung zeigt sie nur.
 
 ## Bauabschnitte und Threads
 
@@ -443,6 +458,8 @@ Diese Punkte sind Vorschläge von Claude und von Keith noch nicht ausdrücklich 
 - [ ] Die genaue Kurve, wie stark die Versorgungserwartung des Staates mit dem Marktanteil steigt (Balancing).
 - [ ] Ob der Name Parcel Planet frei ist (Markenrecht, Domains, andere Spiele).
 - [x] Erledigt: Das Konzept der Weltkugel hat Keith am 07.12.2026 freigegeben. Die neun Fragen hat er nicht einzeln beantwortet, deshalb gelten die Empfehlungen aus docs/konzepte/weltkugel.md.
+- [ ] Straßen der Stadtansicht: Bis die Simulation ein Straßennetz hat, leitet der Client die Straßen aus dem 40-m-Raster der Baugrundstücke ab (Straße an jeder Grundstückskante) und baut sie aus dem procgen-Straßenbaukasten (Klasse in `world-style.ron`, vorerst „street“, 12 m). Wege der Einwohner laufen über diese Straßen, zu Fuß auf dem Gehweg.
+- [x] Autos und Busse zeigen die Fahrzeugmodelle der Asset-Pipeline, Autos mit Lack je Einwohner, Busse in der Farbe des Betreibers.
 
 - Die Specs hat Keith am 07.12.2026 abgenommen: Figuren leicht überzeichnet, Palette mit 24 Farben, Stilanker gibt Keith frei, Meshy Ultra, Schrift Nunito und Phosphor-Icons, erste Welle startet. Ton- und Musikquellen werden Keith vor der Verwendung mit Lizenz gezeigt.
 

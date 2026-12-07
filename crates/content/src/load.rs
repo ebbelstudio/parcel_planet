@@ -325,18 +325,22 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let resources = ctx.index("resource", resources, |r| r.id.clone());
     let industries = ctx.read_entries::<Industry>("content/industries");
     let industries = ctx.index("industry", industries, |i| i.id.clone());
+    let grid_parts = ctx.read_entries::<GridPart>("content/grid_parts");
+    let grid_parts = ctx.index("grid_part", grid_parts, |p| p.id.clone());
 
     let time = ctx.read_single::<TimeBalance>("balance/time.ron");
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
     let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
+    let licenses = ctx.read_single::<LicenseBalance>("balance/licenses.ron");
 
     let (
         Some((time, time_src)),
         Some((citizens, cit_src)),
         Some((prices, price_src)),
         Some((economy, _)),
-    ) = (time, citizens, prices, economy)
+        Some((licenses, _)),
+    ) = (time, citizens, prices, economy, licenses)
     else {
         return Err(ctx.issues);
     };
@@ -354,11 +358,13 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         biomes,
         resources,
         industries,
+        grid_parts,
         balance: Balance {
             time,
             citizens,
             prices,
             economy,
+            licenses,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -375,6 +381,31 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
 }
 
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
+    validate_grid_parts(ctx, c);
+    let l = &c.balance.licenses;
+    if l.base_price_cents <= 0 || l.fee_cents < 0 {
+        ctx.entry_error(
+            "balance",
+            "licenses",
+            "base_price_cents",
+            "prices must be positive",
+        );
+    }
+    if [
+        l.fee_interval_days,
+        l.missed_fees_to_revoke,
+        l.warnings_to_revoke,
+        l.warning_days,
+    ]
+    .contains(&0)
+    {
+        ctx.entry_error(
+            "balance",
+            "licenses",
+            "fee_interval_days",
+            "intervals, limits and the warning period must be greater than 0",
+        );
+    }
     let key = |ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, k: &str| {
         if !is_valid_text_key(k) {
             ctx.entry_error(
@@ -541,6 +572,27 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             );
         }
         check_asset(ctx, "vehicle", id, "model", &v.model);
+        match (v.class, v.containers) {
+            (VehicleClass::Ship, None) => ctx.entry_error(
+                "vehicle",
+                id,
+                "containers",
+                "a ship needs its container load",
+            ),
+            (VehicleClass::Ship, Some(load)) if load.capacity() == 0 => ctx.entry_error(
+                "vehicle",
+                id,
+                "containers",
+                "bays, rows and tiers must be greater than 0",
+            ),
+            (class, Some(_)) if class != VehicleClass::Ship => ctx.entry_error(
+                "vehicle",
+                id,
+                "containers",
+                "only ships carry containers on deck",
+            ),
+            _ => {}
+        }
     }
 
     for b in c.buildings.values() {
@@ -743,6 +795,94 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_balance(ctx, c, balance_src);
 }
 
+/// Grid editor parts: roles, sizes, staff and scanner read values.
+fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
+    for p in c.grid_parts.values() {
+        let id = p.id.as_str();
+        for (field, k) in [("name_key", &p.name_key), ("desc_key", &p.desc_key)] {
+            if !is_valid_text_key(k) {
+                ctx.entry_error(
+                    "grid_part",
+                    id,
+                    field,
+                    format!("text key {k:?} must use a-z, 0-9 and - only"),
+                );
+            }
+        }
+        if p.sites.is_empty() {
+            ctx.entry_error("grid_part", id, "sites", "needs at least one site");
+        }
+        if p.size_cells.0 == 0 || p.size_cells.1 == 0 || p.levels == 0 {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "size_cells",
+                "size and levels must be at least 1",
+            );
+        }
+        if p.throughput_per_hour == 0 {
+            ctx.entry_error("grid_part", id, "throughput_per_hour", "must be at least 1");
+        }
+        if p.price_cents < 0 || p.upkeep_cents_per_day < 0 {
+            ctx.entry_error("grid_part", id, "price_cents", "costs must not be negative");
+        }
+        let needs_staff = matches!(p.role, GridRole::Unload | GridRole::ManualCheck);
+        if needs_staff && p.staff == 0 {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "staff",
+                "unloading and manual checks need staff",
+            );
+        }
+        if (p.role == GridRole::ChuteSorter) != (p.chutes > 0) {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "chutes",
+                "only chute sorters have chutes, and at least one",
+            );
+        }
+        match (&p.scanner, p.role == GridRole::Scanner) {
+            (None, true) => ctx.entry_error(
+                "grid_part",
+                id,
+                "scanner",
+                "a scanner needs its read values",
+            ),
+            (Some(_), false) => {
+                ctx.entry_error("grid_part", id, "scanner", "only scanners have read values")
+            }
+            (Some(s), true) => {
+                let all = [
+                    s.fail_printed_permille,
+                    s.fail_handwritten_permille,
+                    s.fail_damaged_permille,
+                ];
+                if all.iter().any(|&v| v > 1000) {
+                    ctx.entry_error(
+                        "grid_part",
+                        id,
+                        "scanner",
+                        "failure rates are permille, at most 1000",
+                    );
+                }
+                if s.fail_printed_permille > s.fail_handwritten_permille
+                    || s.fail_handwritten_permille > s.fail_damaged_permille
+                {
+                    ctx.entry_error(
+                        "grid_part",
+                        id,
+                        "scanner",
+                        "printed labels must read best, damaged labels worst",
+                    );
+                }
+            }
+            (None, false) => {}
+        }
+    }
+}
+
 fn check_asset(
     ctx: &mut Ctx<'_>,
     kind: &'static str,
@@ -819,6 +959,14 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
         for r in &i.inputs {
             if !c.resources.contains_key(r) {
                 ctx.entry_error("industry", id, "inputs", format!("unknown resource {r}"));
+            }
+        }
+        if i.ships.is_empty() {
+            ctx.entry_error("industry", id, "ships", "needs at least one goods group");
+        }
+        for g in &i.ships {
+            if !c.goods.contains_key(g) {
+                ctx.entry_error("industry", id, "ships", format!("unknown goods group {g}"));
             }
         }
     }

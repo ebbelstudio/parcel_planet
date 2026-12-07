@@ -3,6 +3,7 @@
 //! timing report of `pp-procgen bench`.
 
 use crate::cargo::{container, parcel, ContainerSize, ParcelTier};
+use crate::conveyor;
 use crate::infra::{apron, loading_area, platform, quay, runway, switch, taxiway, Yard};
 use crate::kit::Kit;
 use crate::linear::{boundary, lamp, power_line, track, Boundary};
@@ -151,15 +152,50 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_runway".into(), &|| runway(kit, seed, 60, 6, 1));
     add("pg_taxiway".into(), &|| taxiway(kit, &[[0.0, -40.0], [0.0, 0.0], [30.0, 30.0]]));
     add("pg_apron".into(), &|| apron(kit, seed, 8, 6, 1));
+    // sorting-centre conveyors (moving parts at rest; telescope half out)
+    add("pg_conv_straight_3".into(), &|| conveyor::straight(kit, 3, 0).assembled());
+    add("pg_conv_slope_up1".into(), &|| conveyor::slope(kit, conveyor::slope_min_cells(kit, 1), 0, 1).assembled());
+    add("pg_conv_curve_left".into(), &|| conveyor::curve(kit, 0, true).assembled());
+    add("pg_conv_curve_right".into(), &|| conveyor::curve(kit, 0, false).assembled());
+    add("pg_conv_diverter_left".into(), &|| conveyor::diverter(kit, 0, true).assembled());
+    add("pg_conv_sorter_l1".into(), &|| conveyor::sorter(kit, 6, 1, false).assembled());
+    add("pg_conv_spiral_down1".into(), &|| conveyor::spiral(kit, 1, 0).assembled());
+    add("pg_conv_telescope_in".into(), &|| conveyor::telescope(kit).assembled());
+    add("pg_conv_telescope_out".into(), &|| conveyor::telescope_at(kit, 0.6));
+    add("pg_conv_walkway_l1".into(), &|| conveyor::walkway(kit, 4, 1).assembled());
+    add("pg_conv_stairs_l1".into(), &|| conveyor::stairs(kit, 1).assembled());
+    add("pg_conv_cleat".into(), &|| conveyor::cleat(kit));
+    add("pg_conv_cabinet".into(), &|| conveyor::cabinet(kit).assembled());
+    add("pg_conv_roll_cage".into(), &|| conveyor::roll_cage(kit).assembled());
+    add("pg_conv_scene".into(), &|| {
+        // dock -> belt -> diverter -> slope -> high belt with chutes, walkway and stairs
+        use std::f32::consts::{FRAC_PI_2, PI};
+        let mut m = Mesh::new();
+        let put = |m: &mut Mesh, part: &Mesh, at: [f32; 3], yaw: f32| m.extend_placed(part, &Place::at(at).yaw(yaw));
+        put(&mut m, &conveyor::telescope_at(kit, 0.5), [0.0, 0.0, -2.0], PI);
+        put(&mut m, &conveyor::straight(kit, 3, 0).assembled(), [0.0, 0.0, 1.5], 0.0);
+        put(&mut m, &conveyor::diverter(kit, 0, true).assembled(), [0.0, 0.0, 3.5], 0.0);
+        put(&mut m, &conveyor::straight(kit, 2, 0).assembled(), [1.5, 0.0, 3.5], FRAC_PI_2);
+        put(&mut m, &conveyor::slope(kit, 7, 0, 1).assembled(), [0.0, 0.0, 7.5], 0.0);
+        put(&mut m, &conveyor::sorter(kit, 6, 1, false).assembled(), [0.0, 0.0, 14.0], 0.0);
+        put(&mut m, &conveyor::walkway(kit, 6, 1).assembled(), [1.5, 0.0, 14.0], 0.0);
+        let stairs = conveyor::stairs(kit, 1);
+        let run = stairs.mesh.sockets.iter().find(|s| s.name == "socket_top").map_or(0.0, |s| s.pos[2]);
+        put(&mut m, &stairs.assembled(), [1.5, 0.0, 11.0 - run], 0.0);
+        m
+    });
     add("pg_cloud".into(), &|| cloud(kit, seed, false, 1));
     add("pg_cloud_storm".into(), &|| cloud(kit, seed, true, 2));
     add("pg_smoke_puff".into(), &|| puff(kit, seed, false));
     add("pg_raindrop".into(), &|| raindrop(kit));
     for bft in [2u8, 6, 10] {
         add(format!("pg_sea_bft{bft}"), &|| {
-            let sea = crate::sea::SeaState::from_beaufort(kit, seed, bft, 0.4, 1);
+            let mut ocean = crate::sea::Ocean::with_size(kit, seed, 1, 64);
+            ocean.set_wind(bft, 0.4, 0.0);
+            ocean.finish_change();
+            ocean.update(3.0);
             let mut s = SeaSurface::new(kit, 120.0, 40);
-            s.update(&sea, [0.0, 0.0], 3.0);
+            s.update(&ocean, [0.0, 0.0]);
             s.mesh
         });
     }

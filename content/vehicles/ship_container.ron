@@ -1,0 +1,19 @@
+// Kleines Containerschiff der Reede: 16 Container (2 lang × 4 breit × 2 hoch).
+// Ein Schiff transportiert genau die sichtbare Menge (Keith, 07.12.2026):
+// containers ist zugleich die Deckbeladung im Bild und die ganze Kapazität.
+// Preise, Verbrauch und Wartung sind vorläufig, bis der Seeverkehr kommt;
+// bis dahin ist das Schiff nicht kaufbar (min_world_wealth).
+Vehicle(
+    id: "ship_container_a",
+    name_key: "vehicle-ship-container-a-name",
+    manufacturer: "haverkamp_yard",
+    model: "veh_ship_container_a",
+    class: Ship,
+    interior_grid: (w: 24, h: 60, levels: 1, cell_mm: 500),
+    speed_kmh: 30,
+    fuel: Diesel(l_per_100km: 1500),
+    price_cents: 240_000_000,
+    maintenance_cents_per_day: 120_000,
+    available: (min_world_wealth: 1_000_000),
+    containers: Some((size: Ft20, bays: 2, rows: 4, tiers: 2)),
+)

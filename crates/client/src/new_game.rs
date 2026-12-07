@@ -21,6 +21,8 @@ pub const DIALOG: &str = "newgame.dialog.main";
 pub const SEED_INPUT: &str = "newgame.dialog.seed";
 const SEED_ERROR: &str = "newgame.dialog.seed_error";
 pub const SEED_BADGE: &str = "hud.world.seed";
+const HUD_PANEL: &str = "hud.world.panel";
+const HUD_NEW_GAME: &str = "hud.world.new_game";
 /// A u64 has at most 20 digits; larger numbers are caught by parsing.
 const SEED_MAX_DIGITS: usize = 20;
 
@@ -95,6 +97,24 @@ pub fn spawn_seed_badge(parent: &mut ChildSpawnerCommands) {
             client("world.copy_seed"),
         ));
     });
+}
+
+/// Small panel of the world view: seed of the running world and a button
+/// that opens the new-game dialog.
+pub fn spawn_world_hud(mut commands: Commands) {
+    commands
+        .spawn(panel(ui_id(HUD_PANEL), t("ui-world-hud"), PanelAnchor::TopLeft { left: 12.0, top: 12.0 }))
+        .with_children(|p| {
+            p.spawn(panel_body()).with_children(|b| {
+                spawn_seed_badge(b);
+                b.spawn(button(
+                    ui_id(HUD_NEW_GAME),
+                    V::Secondary,
+                    t("ui-newgame-open"),
+                    client("newgame.open"),
+                ));
+            });
+        });
 }
 
 fn spawn_dialog(mut commands: Commands) {
@@ -276,6 +296,14 @@ mod tests {
             parse_seed("18446744073709551615"),
             SeedChoice::Fixed(u64::MAX)
         );
+    }
+
+    #[test]
+    fn hud_ids_are_valid() {
+        // ui_id panics at start on an invalid id (07.12.2026: "hud.world" had two parts)
+        for id in [HUD_PANEL, HUD_NEW_GAME, SEED_BADGE, DIALOG, SEED_INPUT, SEED_ERROR] {
+            assert!(UiId::new(id).is_ok(), "{id}");
+        }
     }
 
     #[test]

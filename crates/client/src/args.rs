@@ -18,6 +18,19 @@ pub struct Args {
     pub control_port: Option<u16>,
     pub logs_dir: PathBuf,
     pub crashes_dir: PathBuf,
+    /// `world` (3D city of a local game, default) or `gallery` (UI components).
+    pub view: View,
+    pub seed: u64,
+    pub setup: String,
+    pub city: Option<u64>,
+    /// Citizens of the new game instead of the setup's number (bigger cities get a centre).
+    pub citizens: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    World,
+    Gallery,
 }
 
 impl Default for Args {
@@ -35,6 +48,11 @@ impl Default for Args {
             control_port: None,
             logs_dir: "logs".into(),
             crashes_dir: "crashes".into(),
+            view: View::World,
+            seed: 1,
+            setup: "standard".into(),
+            city: None,
+            citizens: None,
         }
     }
 }
@@ -69,6 +87,21 @@ impl Args {
                 }
                 "--logs-dir" => a.logs_dir = value()?.into(),
                 "--crashes-dir" => a.crashes_dir = value()?.into(),
+                "--view" => {
+                    a.view = match value()?.as_str() {
+                        "world" => View::World,
+                        "gallery" => View::Gallery,
+                        other => return Err(format!("--view: world or gallery, not {other}")),
+                    }
+                }
+                "--seed" => a.seed = value()?.parse().map_err(|e| format!("--seed: {e}"))?,
+                "--setup" => a.setup = value()?,
+                "--city" => {
+                    a.city = Some(value()?.parse().map_err(|e| format!("--city: {e}"))?)
+                }
+                "--citizens" => {
+                    a.citizens = Some(value()?.parse().map_err(|e| format!("--citizens: {e}"))?)
+                }
                 other => return Err(format!("unknown option {other}")),
             }
         }
@@ -109,16 +142,29 @@ mod tests {
                 "--exit",
                 "--control-port",
                 "7878",
+                "--view",
+                "gallery",
+                "--seed",
+                "9",
+                "--city",
+                "2",
+                "--citizens",
+                "20000",
             ]
             .into_iter()
             .map(String::from),
         )
         .unwrap();
         assert_eq!(a.language, "en");
+        assert_eq!(a.citizens, Some(20000));
         assert_eq!(a.inputs.len(), 1);
         assert_eq!((a.width, a.height), (1280, 720));
         assert!(a.exit);
         assert_eq!(a.control_port, Some(7878));
+        assert_eq!(a.view, View::Gallery);
+        assert_eq!((a.seed, a.city), (9, Some(2)));
+        assert_eq!(Args::default().view, View::World);
+        assert!(Args::parse(["--view", "globe"].into_iter().map(String::from)).is_err());
         assert!(Args::parse(["--bogus".to_string()].into_iter()).is_err());
         assert!(Args::parse(["--input".to_string(), "{}".to_string()].into_iter()).is_err());
     }

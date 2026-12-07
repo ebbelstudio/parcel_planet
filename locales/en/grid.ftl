@@ -1,0 +1,16 @@
+grid-telescopic-unloader-name = Telescopic belt
+grid-telescopic-unloader-desc = Reaches into a truck or container; staff put the parcels on the belt.
+grid-belt-straight-name = Conveyor belt
+grid-belt-straight-desc = Carries parcels along.
+grid-scanner-basic-name = Label scanner
+grid-scanner-basic-desc = Reads the destination from the label. Often fails on handwriting and damaged labels.
+grid-scanner-tunnel-name = Scan tunnel
+grid-scanner-tunnel-desc = Reads labels from all sides, fast and rarely without a result.
+grid-diverter-name = Diverter
+grid-diverter-desc = Sends each parcel left or right by its scan.
+grid-chute-sorter-name = Chute sorter
+grid-chute-sorter-desc = Drops each parcel into the chute of its destination.
+grid-spiral-conveyor-name = Spiral conveyor
+grid-spiral-conveyor-desc = Moves parcels to another level in little space.
+grid-manual-check-name = Manual check
+grid-manual-check-desc = Staff read unrecognised parcels by hand and put them back on the belt.

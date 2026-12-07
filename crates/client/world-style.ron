@@ -1,0 +1,156 @@
+// Look of the 3D world view (pp-client). Colours are palette ids from
+// assets/pipeline/palette.json (art style spec); no colour values in code.
+WorldStyle(
+    // Warm late-afternoon sun with long shadows and warm fill light, as in
+    // Keith's reference pictures (07.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
+    sun_color: "plaster_cream",
+    sun_illuminance: 10000.0,
+    sun_elevation_deg: 32.0,
+    sun_azimuth_deg: 220.0,
+    sky_color: "plaster_cream",
+    // Colour of the sky the water reflects.
+    sky_reflection_color: "sky_blue",
+    ambient_brightness: 550.0,
+    shadow_distance_m: 900.0,
+    clear_color: "glass",
+    fog_color: "glass",
+    fog_start_m: 1400.0,
+    fog_end_m: 3200.0,
+
+    // Terrain: one texture tile covers this many metres; samples every step_m metres.
+    terrain_tile_m: 12.0,
+    terrain_step_m: 4,
+    chunk_cells: 32,
+    // Margin of terrain around the outermost building, and the largest area loaded.
+    view_margin_m: 480,
+    view_max_m: 3072,
+    chunks_per_frame: 12,
+    // Scatter objects (terrain.scatter): only near the city; small ground cover
+    // (model id prefixes below) only close to the centre, where it can be seen.
+    scatter_radius_m: 900.0,
+    // On plots (city.plots): firewalls close open row ends (Keith: rows of
+    // houses wall to wall; the row models are ragged where a neighbour would
+    // stand), parks get trees and a fountain.
+    plots: (
+        end_wall_m: 0.3,
+        end_wall_eave: 0.8,
+        end_wall_colors: ["plaster_cream", "brick", "plaster_peach"],
+        park_trees: ["nat_tree_a", "nat_tree_c", "nat_tree_e"],
+        park_props: ["prop_fountain_a", "prop_playground_a"],
+        garden_lift_m: 0.04,
+    ),
+    scatter_small: ["nat_grass", "nat_flowers", "nat_fern", "nat_mushroom", "nat_stones"],
+    scatter_small_radius_m: 350.0,
+    // Ground cover from procgen (grass tufts, clover, pebbles, flowers): about two
+    // pieces per square metre, so only around the centre where the camera comes close.
+    cover_radius_m: 160.0,
+    // Flowers are models of their own (three parts each): a smaller circle.
+    flower_radius_m: 90.0,
+
+    // Water surface: height above the river bed, flow speed of the texture.
+    water_fill_m: 2.0,
+    water_alpha: 0.82,
+    water_flow_m_per_s: 0.6,
+
+    // Streets on the 40 m plot grid until the simulation has a road network, built
+    // from the procgen street kit; class key of assets/pipeline/procgen.ron
+    // (lane, street, main, avenue). Lift keeps the surface clear of the terrain.
+    road_class: "street",
+    road_lift_m: 0.08,
+
+    // Paint of the vehicle models (material firm_primary): cars pick one per citizen,
+    // buses use the operator colour (one operator until the game has bus companies).
+    car_colors: ["coral", "sky_blue", "mustard", "mint", "plaster_cream"],
+    bus_color: "mustard",
+
+    // The view runs the game at normal speed (balance/time.ron) and starts at this hour,
+    // so that the first picture shows people on their way to work.
+    start_hour: 7,
+    max_travellers: 4000,
+
+    // Sea and harbour (worldgen: sea level 0, port.list). The terrain grows to
+    // take in the city's port and this much around it; above max_terrain_cells
+    // the terrain step doubles. A flat sea plane lies under the whole view, a
+    // wave patch (procgen sea) off the port moves with the weather there.
+    sea: (
+        harbour_margin_m: 900,
+        max_terrain_cells: 200000,
+        // Ships ride at anchor within this distance off the port.
+        roadstead_m: 1200.0,
+        // Sea grid around the camera focus: steps cells from the middle to each
+        // side, inner_step_m wide in the middle, the last line reach_m out.
+        grid_steps: 140,
+        inner_step_m: 1.5,
+        reach_m: 7000.0,
+        deep_color: "water_deep",
+        shallow_color: "water_shallow",
+        foam_color: "light",
+        // Full deep colour from this depth on; depth map unit; waves reach
+        // full height from this depth; width of the surf along the shore.
+        deep_color_depth_m: 14.0,
+        depth_scale_m: 40.0,
+        full_waves_depth_m: 6.0,
+        shore_foam_m: 1.4,
+        // Sky in the water at grazing angles (0 none, 1 full), its brightness.
+        sky_reflection: 0.6,
+        sky_brightness: 1.0,
+        // Storm sea: deep water greys towards storm_color (share at Bft 12);
+        // light through thin crests in scatter_color.
+        storm_color: "roof_slate",
+        // The water mirrors the horizon at grazing angles and the sky
+        // overhead elsewhere; the long swell lights up swell_light times
+        // stronger than it slopes, so it reads from the city camera.
+        horizon_color: "light",
+        swell_light: 3.0,
+        storm_tint: 0.75,
+        scatter_color: "mint",
+        scatter_strength: 0.35,
+        // Fine ripples near the camera (the small wave patch again, smaller).
+        detail_scale: 7.3,
+        detail_strength: 0.35,
+        foam_grain: 0.9,
+        // Water stays out of the hull outline; the bow narrows over this share
+        // of the length to this share of the beam (measured on the models).
+        bow_taper: 0.25,
+        bow_tip: 0.3,
+        // Terrain cells deeper than this under the sea are not drawn.
+        deep_m: 12.0,
+        weather_every_s: 5.0,
+        quay_m: 240.0,
+        // Ship models from the asset pipeline (main 7b8dad1). Stylised, not
+        // to scale (Keith 07.12.2026). How many real-size containers a ship
+        // carries is its load in content/vehicles (container ship 16, feeder
+        // 8); here only where they stand. Deck heights and cargo places
+        // measured on the models.
+        ships: [
+            (model: "veh_ship_container_a", length_m: 31.3, beam_m: 12.0, draft_m: 1.4,
+             cargo: Some((gap_m: 0.05, deck_y_m: 5.5, centre_z_m: -0.9)),
+             out_m: 230.0, side_m: -35.0, turn_deg: 25.0),
+            (model: "veh_ship_feeder_a", length_m: 19.4, beam_m: 7.5, draft_m: 1.0,
+             cargo: Some((gap_m: 0.1, deck_y_m: 4.5, centre_z_m: 2.4)),
+             out_m: 205.0, side_m: 30.0, turn_deg: -40.0),
+            (model: "veh_ship_tug_a", length_m: 11.8, beam_m: 6.0, draft_m: 0.8, cargo: None,
+             out_m: 180.0, side_m: -5.0, turn_deg: 70.0),
+            (model: "veh_ship_fishing_a", length_m: 12.0, beam_m: 4.6, draft_m: 0.7, cargo: None,
+             out_m: 270.0, side_m: 55.0, turn_deg: -100.0),
+        ],
+    ),
+
+    // Diorama look (tilt-shift) as in Keith's reference pictures: the focus
+    // follows the camera distance; the aperture is set for start_distance_m and
+    // closes when the camera comes nearer, so close-ups do not drown in blur.
+    depth_of_field: (aperture_f_stops: 0.004, max_blur_px: 24.0),
+
+    camera: (
+        pitch_deg: 50.0,
+        min_pitch_deg: 25.0,
+        max_pitch_deg: 75.0,
+        start_distance_m: 420.0,
+        min_distance_m: 25.0,
+        max_distance_m: 2600.0,
+        zoom_factor: 1.15,
+        pan_speed: 1.2,
+        rotate_speed_deg: 90.0,
+        fov_deg: 35.0,
+    ),
+)
