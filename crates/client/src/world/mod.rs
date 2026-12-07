@@ -466,9 +466,11 @@ fn start_game(
         &grid,
         &frame,
         &roads,
-        style.cover_radius_m,
-        style.flower_radius_m,
-        style.chunk_cells,
+        cover::Reach {
+            radius: style.cover_radius_m,
+            flower_radius: style.flower_radius_m,
+            chunk_cells: style.chunk_cells,
+        },
     );
     debug!(
         system = "client",

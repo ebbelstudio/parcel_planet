@@ -35,17 +35,29 @@ pub struct Cover {
     pub pieces: usize,
 }
 
-/// Cover inside `radius` metres of the city centre, outside streets and water.
+/// Where cover grows: circles around the city centre, metres.
+#[derive(Clone, Copy, Debug)]
+pub struct Reach {
+    pub radius: f64,
+    pub flower_radius: f64,
+    /// Terrain cells per chunk side.
+    pub chunk_cells: usize,
+}
+
+/// Cover inside the reach of the city centre, outside streets and water.
 pub fn build(
     kit: &Kit,
     seed: u64,
     grid: &HeightGrid,
     frame: &WorldFrame,
     roads: &RoadCells,
-    radius: f64,
-    flower_radius: f64,
-    chunk_cells: usize,
+    reach: Reach,
 ) -> Cover {
+    let Reach {
+        radius,
+        flower_radius,
+        chunk_cells,
+    } = reach;
     let shapes: HashMap<(CoverPiece, u64), procgen::Mesh> = CoverPiece::ALL
         .iter()
         .flat_map(|&p| (0..VARIANTS).map(move |v| (p, v)))
@@ -142,4 +154,25 @@ pub fn build(
 /// Model id of cover flowers.
 pub fn flower_model() -> &'static str {
     FLOWER_ASSET
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_ground_kind_but_snow_and_water_carries_cover() {
+        let kinds: Vec<_> = (0..GROUNDS.len() as u8).map(cover_ground).collect();
+        assert_eq!(
+            kinds,
+            [
+                Some(Ground::Meadow),
+                Some(Ground::Dry),
+                Some(Ground::Beach),
+                Some(Ground::Rock),
+                None,
+                None
+            ]
+        );
+    }
 }
