@@ -1,0 +1,12 @@
+{
+  "id": "bld_townhall_a",
+  "object": "small town hall, two storeys, clock tower on top, wide entrance steps, cream walls on every side, closed building with walls all around",
+  "size_m": [
+    14,
+    null,
+    12
+  ],
+  "fit_axis": "box",
+  "target_polycount": 2000,
+  "_doc": "City building style, three per type (Keith 07.12.2026)."
+}

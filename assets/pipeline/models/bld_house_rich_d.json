@@ -1,0 +1,13 @@
+{
+  "id": "bld_house_rich_d",
+  "object": "country manor house, two storeys with steep terracotta roof and dormers, wide front steps, trimmed round bushes beside the door",
+  "size_m": [
+    14,
+    null,
+    12
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1900,
+  "wealth": "rich",
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026)."
+}

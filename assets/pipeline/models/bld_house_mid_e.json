@@ -1,0 +1,16 @@
+{
+  "id": "bld_house_mid_e",
+  "object": "half-timbered two-storey house, wooden beams on cream walls, steep roof, flower box under the windows, front door with round top",
+  "size_m": [
+    8,
+    null,
+    8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1600,
+  "wealth": "mid",
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026). Meshy textured the walls between the beams slate grey.",
+  "palette_remap": {
+    "roof_slate": "plaster_cream"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "chr_mid_m_b",
+  "object": "teenage boy, cap on backwards with oversized head, head about one fifth of body height, tidy casual clothes, hoodie, shoes",
+  "size_m": [
+    null,
+    1.62,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "wealth": "mid",
+  "_doc": "Resident, eight per sex and wealth tier (Keith 07.12.2026)."
+}

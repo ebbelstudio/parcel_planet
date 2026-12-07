@@ -1,0 +1,13 @@
+{
+  "id": "bld_house_rich_c",
+  "object": "modern luxury villa, flat stacked cubes, large glass fronts, roof terrace, small turquoise pool in front, cream walls on every side",
+  "size_m": [
+    14,
+    null,
+    12
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1900,
+  "wealth": "rich",
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026)."
+}

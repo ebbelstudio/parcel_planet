@@ -1,0 +1,13 @@
+{
+  "id": "bld_house_poor_a",
+  "object": "small three-storey apartment block, flat roof with low parapet, stacked balconies on the front, central entrance door",
+  "size_m": [
+    12.0,
+    null,
+    12.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 2000,
+  "_doc": "House variant for city variety (series after style anchors). Renamed from bld_house_d when houses and residents were split by wealth tier.",
+  "wealth": "poor"
+}
