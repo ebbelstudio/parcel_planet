@@ -1,0 +1,12 @@
+{
+  "id": "nat_hedge_b",
+  "object": "straight hedge segment with rounded top, all leaves in one single leaf green color, no flowers in other colors, no pot",
+  "size_m": [
+    2.0,
+    1.0,
+    0.8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 400,
+  "_doc": "Garden and street greenery. Segment tiles along X, 2 m long. First try was multicolour patchwork; concept without references."
+}

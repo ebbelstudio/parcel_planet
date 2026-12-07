@@ -1,0 +1,12 @@
+{
+  "id": "bld_farm_b",
+  "object": "dairy farm, long cow barn with gable roof, round silo, milk tank by the door, peach walls on every side, closed building with walls all around",
+  "size_m": [
+    20,
+    null,
+    16
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "_doc": "Industry and port, Keith 07.12.2026."
+}

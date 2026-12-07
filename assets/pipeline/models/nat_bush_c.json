@@ -1,0 +1,12 @@
+{
+  "id": "nat_bush_c",
+  "object": "tall slim cone shaped shrub on the ground, all leaves in one single leaf green color, no flowers in other colors, no pot",
+  "size_m": [
+    null,
+    1.6,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 400,
+  "_doc": "Garden and street greenery. First try was multicolour patchwork in a pot; concept without references."
+}

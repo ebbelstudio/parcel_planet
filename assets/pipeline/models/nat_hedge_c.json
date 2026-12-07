@@ -1,0 +1,13 @@
+{
+  "id": "nat_hedge_c",
+  "object": "long low hedge segment, about three times as long as it is high, box shaped, all leaves in one single leaf green color, no planter",
+  "size_m": [
+    2.0,
+    0.6,
+    0.6
+  ],
+  "fit_axis": "box",
+  "target_polycount": 400,
+  "_doc": "Garden and street greenery. Segment tiles along X, 2 m long. First try was a flat path strip; prompt narrowed. Second try came out as a cube.",
+  "max_axis_stretch": 1.5
+}

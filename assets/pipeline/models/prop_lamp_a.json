@@ -1,0 +1,19 @@
+{
+  "id": "prop_lamp_a",
+  "object": "old town street lantern, black post with a four-sided glass lantern on top",
+  "size_m": [
+    null,
+    4.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 250,
+  "sockets": {
+    "socket_light": [
+      0,
+      0.95,
+      0
+    ]
+  },
+  "_doc": "Street prop; socket_light for the light source."
+}

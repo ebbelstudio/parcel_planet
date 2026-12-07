@@ -1,0 +1,12 @@
+{
+  "id": "nat_bush_b",
+  "object": "round bush with simple chunky leaf shapes all in one leaf green color, dotted with a few small pink flowers",
+  "size_m": [
+    null,
+    1.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 400,
+  "_doc": "Garden and street greenery. First try was multicolour patchwork; concept without references. Second try was still multicolour."
+}

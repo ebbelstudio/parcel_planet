@@ -42,7 +42,7 @@ export async function checkModel(id, { writeMeta = true } = {}) {
   // stack on their declared box size without visible gaps (no vertices are moved for this)
   if (model.stackable) {
     const footprint = b.size[0] * b.size[2];
-    const band = style.post.stack_cap_band * b.size[1];
+    const band = (model.stack_cap_band ?? style.post.stack_cap_band) * b.size[1];
     const capArea = (y) => tris.reduce((a, t) => {
       if (!t.p.every((p) => Math.abs(p[1] - y) <= band)) return a;
       const [p0, p1, p2] = t.p;

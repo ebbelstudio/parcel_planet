@@ -1,0 +1,12 @@
+{
+  "id": "bld_supplier_c",
+  "object": "modern supplier hall, curved metal roof, office box at the front corner, loading dock, empty sign board, peach walls on every side, closed building with walls all around",
+  "size_m": [
+    20.0,
+    null,
+    15.5
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1900,
+  "_doc": "Industry and port, Keith 07.12.2026."
+}

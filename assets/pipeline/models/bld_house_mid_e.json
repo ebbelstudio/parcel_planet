@@ -9,8 +9,15 @@
   "fit_axis": "box",
   "target_polycount": 1600,
   "wealth": "mid",
-  "_doc": "House variant, six per wealth tier (Keith 07.12.2026). Meshy textured the walls between the beams slate grey.",
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026). Meshy textured the walls between the beams slate grey. socket_mailbox: letterbox for letters only (Keith 07.12.2026).",
   "palette_remap": {
     "roof_slate": "plaster_cream"
+  },
+  "sockets": {
+    "socket_mailbox": [
+      0.4,
+      0.0,
+      0.5
+    ]
   }
 }

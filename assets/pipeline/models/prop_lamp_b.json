@@ -1,0 +1,19 @@
+{
+  "id": "prop_lamp_b",
+  "object": "modern street lamp, slim post bent over at the top with a flat lamp head",
+  "size_m": [
+    null,
+    6.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 200,
+  "sockets": {
+    "socket_light": [
+      0,
+      0.95,
+      0
+    ]
+  },
+  "_doc": "Street prop; socket_light for the light source."
+}

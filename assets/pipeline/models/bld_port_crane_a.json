@@ -1,0 +1,12 @@
+{
+  "id": "bld_port_crane_a",
+  "object": "harbour container crane on four legs, tall boom over the water side, small operator cabin, chunky and simple",
+  "size_m": [
+    16,
+    null,
+    20
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "_doc": "Industry and port, Keith 07.12.2026."
+}
