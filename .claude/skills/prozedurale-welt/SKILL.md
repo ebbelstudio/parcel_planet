@@ -1,0 +1,30 @@
+---
+name: prozedurale-welt
+description: Nutzen bei Arbeit an crates/procgen oder assets/pipeline/procgen.ron, also an Straßen, Zäunen, Hecken, Mauern, Masten, Laternen, Gleisen, Weichen, Feldern, Bodendecke, Flüssen, Brücken, Baustellen, Gerüsten, Verfall, Paketen, Containern, Ladeflächen, Kaimauern, Bahnsteigen, Start- und Landebahnen, Wolken, Rauch, Regen, Seegang oder Schiffsbewegung. Trigger: prozedural, procgen, per Code erzeugt, Straßenbaukasten, Verfall, Baustelle, Seegang, Wellen, Schiff schaukelt, Kontaktblatt procgen.
+---
+
+# Prozedurale Welt-Elemente
+
+Crate `crates/procgen`, ohne Engine und ohne Abhängigkeit von `sim`. Liefert Mesh-Daten (Positionen, flache Normalen, Palettenindex je Ecke, Andockpunkte). Die Welt-Darstellung im Client wandelt sie in Bevy-Meshes um.
+
+## Prüfen und Ansehen
+
+```bash
+cargo test -p procgen                                        # unter 1 Sekunde
+cargo run -p procgen --bin pp-procgen -- gallery <ordner>    # alle Teile als glb plus report.json
+node tools/procgen-sheet/sheet.mjs <ordner> <bild.png> [filter]   # Kontaktblatt (braucht npm ci in tools/asset-pipeline)
+cargo run --release -p procgen --bin pp-procgen -- bench     # Erzeugungszeit je Teil
+cargo run --release -p procgen --bin pp-procgen -- ships     # Heben, Stampfen, Rollen dreier Rümpfe bei Bft 2, 6, 10
+```
+
+## Regeln
+
+- Farben nur als Rolle aus `assets/pipeline/procgen.ron`, die auf eine Palettenfarbe aus `assets/pipeline/palette.json` zeigt. Maße und Mengen stehen dort ebenfalls, nicht im Code. (Test: every_gallery_piece_is_valid_mesh_data, Kit::load prüft jede Palettenfarbe)
+- Jeder Zufall kommt aus `Rng::for_object(welt_seed, art, schlüssel)`. Gleicher Seed ergibt dasselbe Bild. Ein Objekt darf die Zufallsfolge eines anderen nie verschieben. (Test: output_is_deterministic_per_seed, ground_cover_has_no_seams_between_tiles)
+- Jeder neue Generator kommt in `gallery::pieces`. Dann läuft er in allen Tests mit, und jede fehlende Datenrolle fällt sofort auf. (Test: every_gallery_piece_is_valid_mesh_data)
+- Nur Darstellung, kein Spielzustand. Wetter (Wind, Regen, Stürme) kommt aus der Sim über `weather.at` und `weather.storms`. Für den Seegang nimmt man `SeaState::from_weather`. In der Stadtansicht zeigt Norden nach -Z und Osten nach +X. (Test: weather_wind_from_north_blows_south)
+- Zeitabhängiges wie Rauch, Regen, Wolken und Wellen ist zustandslos, als Funktion von t. Einzige Ausnahme ist die Schiffsbewegung als gedämpfter Schwinger: Sie wird pro Bild mit `ShipMotion::step` fortgeschrieben. (Test: smoke_and_rain_are_stateless_and_follow_their_inputs, ships_ride_the_waves_big_ships_move_less)
+- Gebäude kommen von Meshy nur im Zustand „fertig“. Baustelle, Gerüst und Verfall liefert `site` als Überlagerung aus der Bounding Box. Dazu kommt die Farbabdunkelung `Kit::darker`, die keine Farbe heller machen darf. (Test: decay_darkens_and_never_brightens)
+- Pakete haben genaue DIN-A-Stufen auf dem 0,125-m-Raster, Container ISO-Maße. Terminal-, Bahn- und Flughafenflächen liegen auf dem 8-m-Raster (`infra.cell`). (Test: parcels_have_exact_din_sizes_and_label_sockets, containers_have_iso_sizes)
+- Blumen baut der 3D-Thread (`nat_flower_*`). Hier gibt es nur ihre Platzierung in der Bodendecke. (nur Absprache)
+- Kleine Teile wie Pakete, Laternen, Bodendecke und Rauch bleiben im Budget für Requisiten (höchstens 400 Dreiecke). (Test: small_pieces_stay_inside_the_prop_budget)

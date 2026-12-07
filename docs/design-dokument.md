@@ -347,6 +347,8 @@ Der Stil ist Low-Poly mit warmen Farben, weichen Schatten und klaren Panels, eig
 - **Editoren:** Rasterbau für Sortierzentren mit Ebenenumschaltung, Raster-Editor für den Fahrzeug-Innenraum, Routenplaner mit Stoppliste auf der Karte.
 - **Auswertungen:** Finanzen, Laufzeiten, Schadensquote, Vertrauen je Staat, Vergleich mit der Konkurrenz.
 - **Einsicht:** Klick auf Haus, Firma oder Einwohner zeigt Bestellungen, Tagesplan und Gründe.
+- **Prozedurale Welt (Keith, 07.12.2026):** Straßen in vier Größen, Zäune, Hecken, Mauern, Masten, Laternen, Gleise, Felder, Bodendecke, Flüsse und Brücken, Baustellen und Gerüste, Verfall als Überlagerung, Pakete nach DIN-A-Maß und Container entstehen per Code aus dem Welt-Startwert, in Palettenfarben und im Low-Poly-Stil. Dazu kommen die Bodenflächen von Terminals, Bahnhöfen und Flughäfen auf dem 8-m-Raster. Meshy liefert Gebäude nur im fertigen Zustand.
+- **Wetter sichtbar (Keith, 07.12.2026):** Wolken ziehen mit dem Wind, Rauch steigt aus Schloten, Regen fällt je nach Niederschlag. Auf hoher See richtet sich der Seegang nach der Windstärke, mit sichtbaren Wellen und Schaumkronen im Sturm. Schiffe heben, stampfen und rollen physikalisch plausibel mit den Wellen: Kleine Boote werden stark bewegt, große Containerschiffe kaum. Wind, Niederschlag und Stürme kommen aus der Simulation, die Darstellung zeigt sie nur.
 
 ## Bauabschnitte und Threads
 
