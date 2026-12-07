@@ -1,0 +1,384 @@
+# Parcel Planet: Design-Dokument
+
+2026-12-07 · @Keith Schuijlenburg
+
+## Vision und Leitplanken
+
+Parcel Planet ist ein Logistik-Tycoon für den Desktop, in dem der Spieler aus einem Subunternehmer der Staatspost einen weltweiten Paketdienst aufbaut. Die Spielwelt ist ein kleiner Planet mit einer vollständig simulierten Wirtschaft, in der jede Sendung eine nachvollziehbare Ursache hat.
+
+Diese Regeln gelten für jedes System:
+
+- **Keine zufälligen Sendungen.** Jede Sendung entsteht aus einem Kauf, einer Bestellung, einem Produktionsbedarf oder einem Behördenvorgang.
+- **Jeder Einwohner ist ein Einzelobjekt.** Er wohnt in einem konkreten Gebäude, arbeitet an einem konkreten Ort und bewegt sich wirklich durch die Welt.
+- **Logistik treibt die Wirtschaft.** Bessere Versorgung lässt Firmen mehr produzieren, mehr Leute einstellen und Wohlstand steigen. Die Welt startet arm.
+- **Harter Wettbewerb.** Effizienz erlaubt Preisunterbietung, Pleite ist möglich, eine Partie endet erst, wenn alle Konkurrenten aufgekauft oder liquidiert sind.
+- **Immer etwas zu optimieren.** Eine Partie dauert mehrere Stunden und hat keine zeitliche Grenze. Sie bleibt bis zum Ende fordernd und wird für den Führenden nie zum Selbstläufer.
+- **Vollständig durch Claude bedienbar und testbar.** Jede Aktion ist ohne Grafik auslösbar, Logs und Fehler sind jederzeit auslesbar.
+- **Alles übersetzbar.** Kein Text steht fest im Code. Deutsch und Englisch von Beginn an.
+- **Nur Desktop, nativ, plattformunabhängig.** Windows, macOS und Linux. Voraussichtlich Open Source mit Spenden.
+- **Manager-Perspektive.** Der Spieler plant, baut und entscheidet. Er fährt nicht selbst.
+
+## Spielwelt
+
+Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehreren Kontinenten, prozedural aus einem Startwert erzeugt.
+
+- **Zoom:** Von weit oben sieht man den Globus mit Wolken, Flugzeugen und Schiffsrouten. Beim Heranzoomen flacht die Ansicht nahtlos ab bis zur schrägen Stadtansicht. Die Krümmung bleibt in der Fernsicht immer spürbar.
+- **Staaten:** Der Planet ist in mehrere Staaten geteilt, die nach Einwohnerzahl, Stadtgröße und Städtezahl ausgeglichen sind. Jeder Staat hat eine eigene Staatspost. Vertrauen wird pro Staat gesammelt. Sendungen über eine Grenze gehen durch den Zoll, der automatisch abgewickelt wird und Zeit und Gebühren kostet.
+- **Städte:** Jede Stadt besteht aus Vierteln mit Wohnhäusern, Läden, Firmen, Behörden und Grundstücken. Städte wachsen bei guter Versorgung und schrumpfen bei schlechter Versorgung und Lärm (Depots, Nachtverkehr, Flughäfen). Wachstum ist sichtbar: Auf Baustellen entstehen Gebäude und Straßen Schritt für Schritt. Straßen gibt es in mehreren Größen, vom Wohnweg bis zur großen Hauptstraße. Werden in einem Gebiet zu wenige Pakete zugestellt oder finden die Einwohner dort keine Arbeit, verfallen Gebäude und Straßen sichtbar. Sobald das Gebiet wieder beliefert wird und die Einwohner Arbeit finden, werden sie instand gesetzt.
+- **Infrastruktur:** Straßen, Schienen, Bahnhöfe, Häfen und Flughäfen sind vorhanden und öffentlich. Spieler können eigene Straßen, Häfen und Flughäfen bauen. Das ist extrem teuer und ein Ziel für das späte Spiel. Eigene Straßen entlasten den Verkehr.
+- **Heimatgebiet:** Jeder Spieler startet in einer eigenen Stadt, in der die Einwohner ihm gegenüber eine Start-Markentreue haben.
+- **Zeit:** Ein Spieltag dauert rund 12 Minuten bei Normaltempo. Es gibt drei Geschwindigkeiten, Tag und Nacht, Wochentage und Saisonspitzen wie Weihnachten.
+- **Ereignisse:** Wetter beeinflusst Verkehr, See- und Luftfracht. Streiks entstehen aus schlechten Arbeitsbedingungen und nie zufällig.
+
+## Wirtschaftssimulation
+
+Die Wirtschaft ist ein geschlossener Kreislauf aus Einwohnern, Firmen, Händlern und Behörden, angelehnt an die Pops aus Victoria 3, aber mit einzeln simulierten Einwohnern.
+
+### Einwohner
+
+- Jeder Einwohner hat Wohnung, Arbeitsplatz, Beruf, Schicht (arm, mittel, wohlhabend), Vermögen und Bedürfnisse je nach Wohlstand. Arbeitslose, Kinder und Rentner wohnen ebenfalls konkret, haben aber keinen Arbeitsplatz.
+- Jeder Einwohner hat einen Tagesplan aus Ereignissen, zum Beispiel Arbeitsweg, Einkauf, Paket im Shop abgeben. Die Simulation springt von Ereignis zu Ereignis. Laufwege und Figuren werden nur für sichtbare Einwohner berechnet. Einwohner sind auf ihren Wegen in der Welt sichtbar: Arme gehen zu Fuß, mit steigendem Wohlstand fahren sie Bus und schließlich eigenes Auto. Autos und Busse belasten die Straßen und tragen zum Stau bei.
+- Einwohner ziehen zu, ziehen weg und wechseln den Job. Altern, Familien und Tod gibt es nicht.
+- Arme kaufen Grundbedarf im Laden. Mit steigendem Wohlstand bestellen sie mehr und andere Waren. Daraus entstehen Pakete und Retouren.
+- Jeder Einwohner hat einen Treuewert pro Paketdienst und wählt pro Sendung nach Preis, Ruf, Treue und Nähe des Abholpunkts zu seinen Wegen.
+- Haushalte und Firmen sind einzeln einsehbar: was bestellt wurde, bei wem und warum.
+
+### Firmen, Händler, Behörden
+
+- Firmen haben eine Branche, brauchen Vorprodukte, produzieren Waren und stellen Einwohner ein. Fehlen Vorprodukte, sinkt die Produktion und es wird entlassen.
+- Händler führen Lagerbestand und bestellen bei Großhandel und Herstellern nach. Importware kommt per Container über Hafen oder Flughafen.
+- Behörden, Banken und Firmen erzeugen Briefe aus Ereignissen: Rechnungen, Bescheide, Wahlunterlagen, Mahnungen.
+- Firmen vergeben Versandverträge mit Mengen, Laufzeitzielen und Vertragsstrafen. Behörden schreiben öffentlich aus.
+- Warenpreise sind vorerst fest. Mengen schwanken mit Nachfrage und Produktion.
+
+### Warenfluss bis zum Kunden
+
+Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die ein Paketdienst übernimmt:
+
+1. Rohstoffe und Importware gelangen per Container zu Herstellern und Großhändlern.
+2. Zulieferer schicken Vorprodukte an Hersteller und Manufakturen.
+3. Hersteller und Manufakturen beliefern die Lager von Onlinehändlern und Läden.
+4. Händler verschicken an Haushalte und Firmen.
+5. Retouren laufen zurück zum Händler.
+
+- Lieferungen zwischen Firmen sind größere Mengen. Sie reisen als Palette oder Container, also als Bündel aus Paketen der fünf Stufen, und werden meist über Verträge vergeben.
+- Ein Händler kann nur verkaufen, was im Lager liegt. Kommt der Nachschub zu spät, ist die Ware ausverkauft, Haushalte bestellen woanders oder gar nicht, und das Paketaufkommen sinkt.
+- Wer die Belieferung der Händler gut macht, erhöht damit die Zahl der Pakete, die er später an Haushalte zustellen kann.
+- Wo kein Unternehmen liefert, übernimmt die Staatspost langsam und teuer.
+
+### Exklusivverträge
+
+- Ein Paketdienst kann mit einem Unternehmen einen Exklusivvertrag schließen. Dann läuft dessen gesamter Versand und Empfang über ihn. Der Kunde verlangt dafür einen Rabatt: Der Paketdienst tauscht Marge gegen sichere Menge. Bei guter Auslastung bleibt der Vertrag trotzdem lohnend.
+- Beliefert er das Unternehmen nicht in der vereinbarten Zeit, sinken das Vertrauen des Staates und das Vertrauen dieses Kunden. Der Kunde arbeitet dann für lange Zeit nicht mehr mit diesem Paketdienst zusammen.
+- Solange der Vertragspartner nicht liefert, darf der Kunde wieder über andere Paketdienste verschicken und empfangen.
+
+### Warengruppen
+
+| Warengruppe | Versender | Empfänger | Besonderheit |
+| --- | --- | --- | --- |
+| Dokumente und Briefe | Behörden, Banken, Firmen | alle | oft fristgebunden |
+| Kleidung und Bücher | Onlinehändler | Haushalte | robust, viele Retouren |
+| Elektronik | Händler, Importeure | Haushalte, Firmen | Wertsendung |
+| Glas, Keramik, Möbelteile | Manufakturen, Händler | Haushalte | zerbrechlich |
+| Lebensmittel und Medikamente | Erzeuger, Apotheken, Labore | Haushalte, Praxen | gekühlt, kurze Frist |
+| Ersatzteile und Vorprodukte | Zulieferer | Fabriken, Werkstätten | schwer, zeitkritisch |
+| Importware | Übersee per Container | Großhandel | große Mengen |
+
+### Kreislauf
+
+1. Zuverlässige und günstige Logistik senkt Kosten und Wartezeiten für Firmen und Händler.
+2. Firmen produzieren und verkaufen mehr und stellen Einwohner ein.
+3. Löhne steigen, Einwohner steigen in höhere Schichten auf und bestellen mehr.
+4. Die Stadt wächst, neue Firmen siedeln sich an, das Sendungsaufkommen steigt.
+
+Der Kreislauf läuft auch rückwärts. Die langsame, teure Staatspost hält die Welt zu Beginn auf niedrigem Niveau am Laufen.
+
+## Sendungen und Leistungen
+
+Es gibt eine Briefgröße und fünf Paketstufen, in denen Größe und Höchstgewicht zusammengefasst sind. Die Werte sind Startwerte für das Balancing.
+
+| Stufe | Beispiel | Höchstgewicht |
+| --- | --- | --- |
+| Brief | Dokument | 0,5 kg |
+| XS | Buch | 1 kg |
+| S | Schuhkarton | 3 kg |
+| M | Kleidungspaket | 8 kg |
+| L | Monitor | 20 kg |
+| XL | Möbelteil | 31 kg |
+
+Sperrgut gibt es vorerst nicht.
+
+### Zusatzleistungen
+
+| Zusatzleistung | Gilt für | Wirkung | Bei Versagen |
+| --- | --- | --- | --- |
+| Express | Brief und Paket | Aufpreis, garantierte Laufzeit | Geldstrafe bei deutlicher Verspätung |
+| Zerbrechlich | Paket | Aufpreis, schonende Behandlung nötig | Erstattung und Rufverlust bei Schaden |
+| Gekühlt | Paket | Aufpreis, Kühlkette nötig | Erstattung und Rufverlust bei Verderb |
+| Wertsendung | Paket | Aufpreis, versichert, gesicherte Bereiche | Warenwert plus deutliche, nicht ruinöse Strafe bei Verlust |
+
+Standardsendungen ohne Express kosten bei Verspätung kein Geld, senken aber das Kundenvertrauen.
+
+### Leistungen des Spielers
+
+- Annahme in Filiale, Paketshop und Packstation sowie Abholung bei Firmen und Haushalten.
+- Zustellung an die Haustür. Ist der Empfänger nicht zu Hause, folgt ein zweiter Zustellversuch oder die Abholung in Shop oder Packstation.
+- Retouren vom Haushalt zurück zum Händler.
+- Fernverkehr: Sendungen werden gebündelt und per LKW, Seecontainer oder Flugzeug transportiert. Der Spieler entscheidet je Strecke und Dringlichkeit über das Verkehrsmittel.
+- Der Ort jeder Sendung ist im Spiel immer sichtbar. Sendungsverfolgung ist keine eigene Leistung.
+
+- Sendungen an Orte, die der Spieler nicht selbst bedient, übergibt er über ein Abkommen an die dortige Staatspost oder ein anderes Unternehmen. Das Abkommen legt eine Gebühr pro Sendung fest. Abkommen mit der Staatspost sind teuer und langsam und lohnen sich kaum. Abkommen mit anderen Unternehmen sind deutlich günstiger, was früh im Spiel die Zusammenarbeit zwischen Spielern fördert. Für kleinere Unternehmen ist es wirtschaftlich sinnvoll, die letzte Meile an einen Konkurrenten auszulagern, bis das eigene Liefernetz groß genug ist. Abkommen lassen sich mit Frist kündigen. Liefert ein Partner schlecht, zahlt er Vertragsstrafe.
+
+### Verlust und Schaden
+
+Sendungen gehen durch Fehlsortierung in schlecht gebauten Anlagen, Diebstahl durch unzufriedenes Personal und Einbrüche in ungesicherte Fahrzeuge oder Packstationen verloren.
+
+Später möglich: Lagerhaltung und Versand im Auftrag von Händlern. Nicht vorgesehen: Werbepost, Zeitungen, Wunschtag und Ablageort, Nachnahme, Postfach, Nachsendung, klimaneutraler Versand.
+
+## Betrieb
+
+Die Kernkette ist Annahme, Abholung, Sortierung, Fernverkehr und Zustellung. Jede Stufe hat einen eigenen Engpass, den der Spieler ausbaut.
+
+### Abholpunkte
+
+- **Partner-Shop:** Der Spieler mietet sich bei einem Kiosk oder Laden ein. Der Betreiber erhält Provision und gibt die Öffnungszeiten vor.
+- **Packstation:** Der Spieler pachtet eine kleine Fläche, etwa an einem Supermarkt, oder kauft Grund. Sie läuft rund um die Uhr und hat begrenzte Fächer.
+- **Eigene Filiale:** auf gekauftem Grundstück oder in gemieteter Ladenfläche, mit eigenem Personal.
+- Gute Standorte sind knapp und können von der Konkurrenz belegt werden.
+
+### Sortierzentren
+
+- Auf eigenen Grundstücken baut der Spieler frei im Raster: Straßenelemente, Gebäude, Ladezonen und Förderbänder.
+- Förderbänder funktionieren wie in Factorio und laufen über mehrere Ebenen, mit Weichen, Sortierern, Puffern und Aufzügen.
+- Zerbrechliches verträgt keine schnellen Bänder, Rutschen oder hohen Stapel. Gekühltes braucht Kühlzonen. Wertsendungen brauchen gesicherte Bereiche.
+- Betrieb erzeugt Lärm, der das Umfeld belastet.
+
+### Schmuggelware
+
+- Unter den Sendungen sind gelegentlich illegale Pakete mit Schmuggelware. Sie stammen von Schmugglern, die als Akteure in der Welt existieren, und entstehen nicht zufällig.
+- Scanner in den Sortierzentren decken sie auf. Es gibt sie in mehreren Güteklassen zu kaufen. Bessere Scanner finden mehr, kosten mehr und bremsen das Band weniger.
+- Ein entdecktes Paket wird den Behörden übergeben und bringt Vertrauen.
+- Wird ein Schmuggelpaket nicht rechtzeitig entdeckt und fällt erst beim Zoll oder im Zielstaat auf, sinkt das Vertrauen des Spielers in den anderen Staaten.
+- Der Spieler wägt ab: Jede Sendung zu scannen kostet Durchsatz, Stichproben sparen Zeit und bergen Risiko.
+
+Schmuggel spielt erst eine Rolle, sobald ein Unternehmen international tätig ist. Der Spieler kann Schmuggelware nicht absichtlich befördern, um daran zu verdienen. Unentdeckter Schmuggel wird immer bestraft.
+
+### Fahrzeuge
+
+- Start mit einem Postwagen, später Transporter, LKW, Kühlfahrzeuge, Züge mit Waggons, Schiffe und Flugzeuge.
+- Der Innenraum wird in einem Raster-Editor ausgebaut: Regale, Paletten, Sortierhilfen, Kühlfächer, gepolsterte und gesicherte Fächer.
+- Der Ausbau bestimmt Kapazität und Zugriffszeit pro Stopp. Ein gut sortierter Wagen schafft mehr Stopps pro Schicht.
+- Fahrzeuge brauchen Kraftstoff oder Strom und Wartung und können Pannen haben. Unfälle gibt es nicht.
+- Stark befahrene Straßen stauen sich.
+
+Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder gebraucht erworben, altern, wechseln über den Gebrauchtmarkt den Besitzer (auch aus Insolvenzen) und werden am Ende verschrottet. Kein Fahrzeug verschwindet einfach.
+
+### Routen
+
+- Der Spieler legt für jeden Wagen fest, welche Häuser und Abholpunkte er in welcher Reihenfolge anfährt.
+- Später stellt er Disponenten ein, die Zustellgebiete automatisch planen. Die Qualität hängt von deren Erfahrung ab.
+- Zustellzeiten zählen, weil Einwohner tagsüber bei der Arbeit sind.
+
+### Fernverkehr
+
+- Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen als Container per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell).
+- Anfangs bucht der Spieler Platz bei öffentlichen Häfen und Flughäfen. Eigene Anlagen sind möglich, aber extrem teuer.
+
+### Bahn
+
+- Städte auf demselben Kontinent sind durch ein Schienennetz mit Bahnhöfen verbunden. Züge liegen zwischen LKW und Schiff: große Mengen, mittlere Geschwindigkeit, niedrige Kosten pro Sendung, aber gebunden an Fahrplan und Bahnhof.
+- Der Spieler kauft Waggons und hängt sie zunächst an öffentliche Züge mit festem Fahrplan. Später kann er für viel Geld eigene Lokomotiven kaufen und Fahrpläne selbst festlegen. Jeder Waggon lässt sich im Raster-Editor einzeln ausbauen, wie ein Fahrzeug-Innenraum.
+- **Bahnpost:** In Sortierwaggons sortiert Personal die Post während der Fahrt vor. Die Sendungen kommen nach Zustellbezirken geordnet an und sparen Zeit im Sortierzentrum am Ziel.
+- Am Bahnhof braucht der Spieler eine Ladezone oder ein Sortierzentrum mit Gleisanschluss.
+- Eigene Strecken und Bahnhöfe sind möglich, aber wie Häfen und Flughäfen extrem teuer.
+
+## Unternehmen
+
+### Vertrauen der Staatspost
+
+- Zu Beginn darf der Spieler nur in seiner Heimatstadt arbeiten und fährt Aufträge der Staatspost, etwa Zubringerfahrten vom Hafen oder Flughafen in die Stadt.
+- Erfüllte Aufträge bringen Vertrauen, verpatzte kosten es.
+- Vertrauensstufen schalten nacheinander frei: eigene Kunden, Nachbarstädte, Fernverkehr im Staat, Auslandsgeschäft. In jedem weiteren Staat beginnt das Vertrauen neu.
+
+### Personal
+
+- Fahrer, Sortierer, Filialkräfte und Disponenten sind Einwohner der Welt und werden auf dem Arbeitsmarkt der Stadt angeworben.
+- Sie werden mit der Zeit besser.
+- Die Konkurrenz kann sie mit höheren Löhnen und besseren Arbeitsbedingungen abwerben. Schlechte Bedingungen führen zu Kündigungen und Streiks.
+
+**Schichten ohne Kleinarbeit:** Der Spieler legt pro Standort nur die Betriebszeiten fest (zum Beispiel 6 bis 22 Uhr) und wählt Lohnniveau und Arbeitsbedingungen. Das Spiel berechnet daraus den Personalbedarf, verteilt die Leute selbst auf Schichten und zeigt pro Standort eine Ampel für Unter- oder Überbesetzung. Auf Wunsch stellt es innerhalb eines Budgets automatisch ein. Einzelne Personen plant der Spieler nie. Nachtbetrieb kostet Zuschlag und erzeugt Lärm.
+
+**Arbeitsbedingungen zum Bauen:** Der Spieler verbessert die Bedingungen an einem Standort, indem er dort Pausenräume, Kantinen, Umkleiden und Verschönerungen wie Pflanzen, Blumen und gute Beleuchtung einbaut. Diese Dinge belegen Platz im Bauraster und kosten Geld. Sie heben die Zufriedenheit, senken Kündigungen, Diebstahl und Streikgefahr und machen Abwerbung schwerer.
+
+**Hand und Maschine:** Zu Beginn sortieren Arbeiter sichtbar an Handstationen. Gekaufte Maschinen ersetzen sie nach und nach. Entlassungen wirken auf die Wirtschaft der Stadt zurück.
+
+### Finanzen
+
+- Der ganze Planet nutzt eine fiktive Währung, Arbeitsname Coins. Einnahmen aus Porto, Zuschlägen und Verträgen. Ausgaben für Löhne, Fahrzeuge, Mieten, Pacht, Provisionen, Kraftstoff, Wartung, Strafen und Zinsen.
+- Banken geben Kredite. Mit steigender Verschuldung steigen die Zinsen.
+- Der Spieler wählt pro Staat für jede Paketstufe und jeden Zuschlag eine von mehreren festen Preisstufen (etwa günstig, normal, teuer) und kann so die Konkurrenz unterbieten, solange seine Kosten es tragen. Mit Firmen handelt er zusätzlich Verträge aus.
+
+### Markentreue und Werbung
+
+- Jeder Einwohner hat einen Treuewert pro Anbieter, der sich durch Erfahrung mit Zustellungen, Preise und Werbung verändert.
+- Werbung ist nur, was in der Welt sichtbar ist: Fahrzeuge mit Logo, Plakate, Billboards, Shops und Packstationen.
+- Sie wirkt nur auf Einwohner, die wirklich daran vorbeikommen. Der Standort zählt.
+
+### Neue Technik
+
+- Es gibt keinen Forschungsbaum.
+- Neue Fahrzeuge und Anlagen sind Produkte von Herstellern in der Spielwelt und werden mit Geld gekauft. Neu sind sie teuer und werden mit der Zeit günstiger.
+- Wann etwas erscheint, hängt vom Wohlstand der Welt ab. Einzelnes braucht eine staatliche Genehmigung, die Vertrauen voraussetzt, zum Beispiel Drohnen.
+
+## Wettbewerb und Mehrspieler
+
+Bis zu 12 Firmen treten gegeneinander an, gesteuert von Menschen oder KI. Dazu kommt je Staat die Staatspost. Sie kann nicht gekauft werden. Wer ihren Markt übernehmen will, muss sie in den Ruin treiben. Ist die Staatspost eines Landes liquidiert, ist der Markt dort offen: Jedes Unternehmen kann die Zulassung für dieses Land einfach beim Staat kaufen, ohne vorher Vertrauen zu sammeln oder ein Abkommen zu schließen. Der Staat erwartet weiterhin, dass die Bevölkerung versorgt bleibt. Die Erwartung wächst mit dem Marktanteil: Ein kleiner Nischenanbieter darf sich auf wenige Orte beschränken, der Marktführer muss fast alle Einwohner erreichen. Bedient ein Unternehmen gemessen an seinem Marktanteil zu wenige Einwohner, verliert es dort Vertrauen. Fällt das Vertrauen zu tief, darf es in diesem Land nicht mehr tätig sein, und seine dortigen Unternehmensteile werden einem Konkurrenten zum Kauf angeboten. Im Heimatland kann die Zulassung nicht entzogen werden.
+
+- **Sieg:** Die Partie läuft, bis alle konkurrierenden Unternehmen aufgekauft oder liquidiert und alle Staatsposten ruiniert sind. Im Einzelspiel kann danach endlos weitergespielt werden.
+- **Pleite in Stufen:** Kreditlinie, steigende Zinsen, Insolvenz. Danach folgt ein Kaufangebot der Konkurrenz oder die Liquidation mit Versteigerung von Fahrzeugen, Grundstücken und Standorten. Ein Aktienmarkt ist eine spätere Erweiterung.
+- **Game Over:** Wer pleite ist, kann der Firma eines anderen Spielers im Koop beitreten, wenn das bei Spielerstellung erlaubt wurde und der Spieler zustimmt. Sonst schaut er zu oder verlässt die Partie.
+- **Koop:** Mehrere Spieler können von Anfang an gemeinsam eine Firma führen.
+- **Tempo:** Ein Spieler schlägt eine Änderung vor, alle anderen erhalten eine Benachrichtigung. Schneller geht es nur einstimmig. Langsamer reicht eine einfache Mehrheit. Pause braucht alle Stimmen. Wer 30 Sekunden nicht reagiert, stimmt zu.
+- **Verbindungsabbruch:** Eine KI führt die Firma vorsichtig weiter, bis der Spieler zurück ist. Partien lassen sich speichern und mit denselben Spielern fortsetzen.
+- **KI-Konkurrenten:** Sie spielen nach denselben Regeln und über dieselben Kommandos wie Menschen, ohne Sondervorteile.
+
+Bei Spielstart einstellbar: Startkapital, Wohlstand der Welt, Zahl und Stärke der KI-Firmen, Planetengröße, Koop-Beitritt nach Pleite.
+
+## Spielverlauf und Endspiel
+
+Die Partie beginnt als Aufbauspiel in einem wachsenden Markt und endet als Verdrängungskampf in einem gesättigten Markt. Die Mechaniken dieses Abschnitts sind Vorschläge von Claude.
+
+### Natürliche Grenze des Wachstums
+
+- **Land ist endlich.** Der Planet ist klein. Jede Stadt hat durch Küste, Berge und Nachbarstädte eine feste Höchstfläche und damit eine Höchstzahl an Wohnungen.
+- **Wohlstand sättigt.** In der höchsten Schicht steigt die Zahl der Bestellungen pro Einwohner nicht weiter.
+- **Folge:** Das Sendungsaufkommen der Welt flacht ab. Ab dann wächst ein Unternehmen nur noch, indem es anderen Kunden abnimmt. Preise fallen, Margen schrumpfen, schwache Firmen gehen unter.
+
+### Skaleneffekte
+
+- **Dichte:** Mehr Sendungen pro Straße bedeuten mehr Stopps pro Tour und geringere Kosten pro Sendung.
+- **Große Anlagen:** Große Sortierzentren und teure Maschinen senken die Stückkosten, lohnen sich aber erst ab hohem Durchsatz.
+- **Auslastung:** Volle LKW, Container und Flugzeuge sind pro Sendung viel günstiger als halb leere.
+- **Einkauf:** Mengenrabatte bei Fahrzeugen, Kraftstoff und Anlagen.
+
+### Agilität als Gegengewicht
+
+- **Fixkosten:** Große Anlagen und Flotten kosten auch bei sinkender Menge weiter. Wer Kunden verliert, rutscht schnell ins Minus.
+- **Verwaltung:** Mit jedem Standort und jedem Staat steigen die Verwaltungskosten überproportional.
+- **Trägheit:** Preisänderungen großer Unternehmen wirken erst nach einer Ankündigungsfrist, die mit der Kundenzahl wächst. Kleine reagieren sofort.
+- **Versorgung****:** Wer in einem Land zu wenige Einwohner bedient, verliert Vertrauen beim Staat und am Ende die Zulassung. Große Anbieter müssen deshalb entscheiden, wie viele unrentable Orte sie mittragen. Kleine Firmen suchen sich die lohnenden Strecken und Nischen heraus, etwa Kühlware, Wertsendungen oder Express.
+- **Umbau:** Große Anlagen umzubauen dauert und kostet Durchsatz. Kleine Standorte sind schnell umgestellt.
+
+### Stellschrauben statt Kleinarbeit
+
+- **Regeln statt Einzelbefehle:** Der Spieler stellt pro Standort, Stadt oder Staat Vorgaben ein, etwa Preisstufe, Lohnniveau, Betriebszeiten, Scan-Anteil und Wartungsintervall.
+- **Delegieren:** Eingestellte Standortleiter und Disponenten führen Routen, Personal und Wartung nach diesen Vorgaben. Alles bleibt von Hand übersteuerbar.
+- **Vorlagen:** Sortierzentren, Fahrzeug-Innenausbauten und Routen lassen sich als Bauplan speichern und kopieren.
+- **Meldungen nach Ausnahme:** Eine Übersicht zeigt die größten Engpässe und Verlustbringer mit Ursache. Der Spieler greift dort ein, wo es brennt.
+- **Grundsatz:** Was der Spieler zum dritten Mal von Hand tut, muss sich delegieren oder als Vorlage speichern lassen.
+
+### Lange spannend bleiben
+
+Ein Vorsprung darf sich nicht von selbst vergrößern. Dafür sorgen neben Fixkosten, Verwaltungskosten und Versorgungserwartung diese Vorschläge:
+
+- **Jeder Staat ist ein Neuanfang.** Vertrauen, Markentreue und Standorte müssen in jedem Land neu erarbeitet werden. Geld allein kauft keinen Markt.
+- **Gegner schließen sich zusammen.** Wird ein Unternehmen übermächtig, schließen schwächere KI-Firmen Abkommen untereinander oder fusionieren, statt einzeln unterzugehen.
+- **Technik veraltet.** Hersteller bringen laufend bessere Fahrzeuge und Anlagen heraus. Wer früh groß gebaut hat, sitzt auf altem Bestand und muss neu investieren, während Nachzügler gleich das Neueste kaufen.
+- **Die Staatspost wehrt sich.** Je stärker sie unter Druck gerät, desto eher erhält sie Staatshilfen und senkt Preise, bevor sie fällt.
+- **Prüfung durch die Balancing-KI.** Sie misst in tausenden Partien, wie früh der spätere Sieger feststeht. Steht er zu früh fest, gilt das als Balancing-Fehler.
+
+## Technik und Architektur
+
+Das Spiel wird in Rust gebaut, mit einer gemeinsamen Simulations-Bibliothek für Client, Server und KI-Bots. Engine ist Bevy (Stand Dezember 2026: Version 0.20, noch vor 1.0) mit wgpu für Vulkan, Metal und DirectX.
+
+| Baustein | Aufgabe |
+| --- | --- |
+| `sim` | Gesamte Spiellogik und Wirtschaft. Deterministisch, ohne Abhängigkeit von Bevy, Grafik oder Netzwerk. |
+| `protocol` | Kommandos, Zustandsabfragen und Netzwerknachrichten als gemeinsame Datentypen. |
+| `server` | Autoritativer Server. Nimmt Kommandos an, rechnet `sim`, verteilt Zustand. Läuft auch lokal im Einzelspiel. |
+| `client` | Bevy-Anwendung: Darstellung, Kamera, Oberfläche, Ton. Schickt nur Kommandos. |
+| `headless` | Programm ohne Fenster für Tests, Claude und die Balancing-KI. |
+| `bots` | KI-Konkurrenten und lernende Balancing-Agenten. |
+
+- **Determinismus:** Gleicher Startwert und gleiche Kommandos ergeben denselben Verlauf. Feste Zeitschritte, keine Gleitkomma-Abhängigkeit von der Plattform in der Spiellogik, eigener Zufallsgenerator.
+- **Kommandos:** Jede Spieleraktion ist ein Kommando. Die Oberfläche hat keinen anderen Weg in die Simulation.
+- **Einwohner in großer Zahl:** Ereigniswarteschlange statt Berechnung pro Schritt, kompakte Datenhaltung, Ziel über 100.000 Einwohner. Ein Lasttest dazu gehört in den ersten Bauabschnitt.
+- **Planet:** Kugel aus sechs gewölbten Rasterflächen. Straßen, See- und Luftwege sind ein Netz auf der Kugel. Jedes Grundstück hat ein eigenes flaches Bauraster. Kugelkoordinaten gelten von Anfang an.
+- **Netzwerk:** Clients erhalten nur, was sie sehen und was ihre Firma betrifft. Speichern und Laden über Zustandsabbilder plus Kommandoverlauf.
+- **Übersetzung:** Alle Texte liegen in Sprachdateien (Fluent). Zahlen, Währung und Datum werden je Sprache formatiert.
+- **3D-Modelle:** Low-Poly-Modelle werden mit Meshy erzeugt und als glTF eingebunden.
+
+## Testschnittstelle, Logs und Balancing-KI
+
+Claude muss das Spiel vollständig spielen und prüfen können. Dieselbe Schnittstelle nutzen die KI-Bots.
+
+- **Betrieb ohne Fenster:** Partie mit Startwert anlegen, Kommandos senden, Zeit vorspulen, Zustand als JSON abfragen (Konto, Sendungen, Einwohner, Engpässe, Vertrauen).
+- **Steuerung des Clients:** Der laufende Client nimmt dieselben Kommandos über eine lokale Schnittstelle an. Bedienelemente haben feste Namen, sodass Klicks gezielt ausgelöst und geprüft werden können.
+- **Screenshots:** Auf Befehl speichert der Client ein Bild einer vorgegebenen Kameraposition, auch ohne sichtbares Fenster.
+- **Logs:** Client, Server und Simulation schreiben maschinenlesbare Einträge mit Zeit, Spieltick, Stufe und System in Dateien. Die letzten Einträge und Fehler sind zusätzlich im laufenden Spiel abfragbar.
+- **Absturzberichte:** Fehlermeldung, Aufrufkette, Startwert und Kommandoverlauf werden gespeichert, sodass jeder Absturz nachstellbar ist.
+- **Selbstprüfungen:** Regeln wie "Geld entsteht nicht aus dem Nichts", "jede Sendung hat Absender, Empfänger und Ort" und "jeder Einwohner hat eine Wohnung" werden laufend geprüft. Verstöße werden als Fehler geloggt.
+- **Aufgezeichnete Partien:** Startwert plus Kommandos dienen als automatische Tests.
+- **Balancing-KI:** Lernende Agenten spielen tausende Partien ohne Grafik und melden Strategien, die immer oder nie gewinnen, sowie Wirtschaftsverläufe, die kippen.
+
+Grenze: Regeln, Wirtschaft und Balancing sind so vollständig prüfbar. Bedienfluss und Spielspaß beurteilt weiterhin ein Mensch.
+
+## Optik und Oberfläche
+
+Der Stil ist Low-Poly mit warmen Farben, weichen Schatten und klaren Panels, eigenständig gestaltet.
+
+- **Kamera:** stufenloser Zoom vom Globus bis zur schrägen Stadtansicht, drehbar.
+- **Sichtbare Welt:** Einwohner auf ihren Wegen, Fahrzeuge mit Firmenlogo, Schiffe, Flugzeuge am Himmel, Plakate und Billboards.
+- **Karten-Einfärbungen:** Wohlstand, Versorgung, Lärm, Markentreue, Verkehr und Warenflüsse, damit die Wirtschaft verständlich bleibt.
+- **Editoren:** Rasterbau für Sortierzentren mit Ebenenumschaltung, Raster-Editor für den Fahrzeug-Innenraum, Routenplaner mit Stoppliste auf der Karte.
+- **Auswertungen:** Finanzen, Laufzeiten, Schadensquote, Vertrauen je Staat, Vergleich mit der Konkurrenz.
+- **Einsicht:** Klick auf Haus, Firma oder Einwohner zeigt Bestellungen, Tagesplan und Gründe.
+
+## Bauabschnitte und Threads
+
+Gebaut wird in Abschnitten, die jeweils spielbar und über die Testschnittstelle prüfbar sind.
+
+1. **Fundament:** Projektstruktur, `sim` mit festem Zeitschritt, Kommandos, Betrieb ohne Fenster, Logs, Selbstprüfungen, Lasttest mit 100.000 Einwohnern.
+2. **Erste spielbare Version:** Planet mit einer bespielbaren Heimatstadt, Einwohner mit Tagesplan und Bestellungen, ein Postwagen, Pakete und Briefe, Routenplanung, Aufträge der Staatspost, ein KI-Konkurrent.
+3. **Betrieb:** Abholpunkte, Sortierzentrum mit Förderbändern, Fahrzeug-Innenausbau, Personal, Zusatzleistungen.
+4. **Wirtschaft:** Firmen mit Lieferketten und Arbeitsplätzen, Händler mit Lager, Aufstieg zwischen Schichten, Stadtwachstum und Lärm.
+5. **Region und Welt:** mehrere Städte, Staaten, Vertrauen, Zoll, Fernverkehr per LKW, Bahn, See und Luft, Schmuggel und Scanner.
+6. **Wettbewerb:** Preise, Markentreue, Werbung, Kredite, Pleite, Übernahmen.
+7. **Mehrspieler:** Server, bis 12 Spieler, Koop, Tempo-Abstimmung, Speichern, KI-Vertretung.
+8. **Spätes Spiel und Balancing:** eigene Straßen, Häfen und Flughäfen, Disponenten, lernende Balancing-KI.
+
+Eigene Threads pro System: Simulation und Wirtschaft, Spieldesign und Balancing, Planet und Darstellung, Oberfläche, 3D-Modelle mit Meshy, Animation, Netzwerk und Server, KI-Gegner und Balancing-KI, Testschnittstelle, Ton.
+
+## Specs und Frameworks
+
+Die Arbeitsaufträge für die Bau-Threads stehen in [Parcel Planet: Specs und Frameworks](https://claude.ai/artifact/NxVzdGeqsVDApCaPMjJXWz). Acht gemeinsame Frameworks halten das Spiel einheitlich:
+
+- **Art-Style und Meshy-Pipeline:** feste Palette mit 24 Farben, 1 Einheit = 1 m, Pivot unten mittig, Polygonbudget je Kategorie, feste Prompt-Vorlage, automatische Prüfung jedes Modells. Die ersten 8 Modelle sind Stilanker.
+- **UI-Designsystem:** eigenes UI-Kit auf Bevy UI mit Design-Tokens, festen IDs für jedes Bedienelement und Komponenten-Galerie.
+- **Kommandos und Events:** einziger Weg in die Simulation, Grundlage für Netzwerk, KI, Replays und Tests.
+- **Content-Daten:** Fahrzeuge, Waren, Gebäude, Bauteile und alle Balancing-Werte als RON-Dateien.
+- **Raster-Editor:** ein Editor für Sortierzentren, Filialen, Fahrzeug-Innenräume und Waggons.
+- **Testschnittstelle und Logs:** JSON-RPC für das Programm ohne Fenster und den Client, Screenshots, Fehlercodes, Absturzberichte.
+- **Lokalisierung:** Fluent, ICU4X-Formate, Glossar, Pseudo-Sprache für Layout-Tests.
+- **Animation und Audio-Stil:** beides nur über Events ausgelöst, passend zur warmen Optik.
+
+Gebaut wird in drei Wellen. Erste Welle: Fundament, Testschnittstelle, 3D-Modelle mit Meshy, Oberfläche.
+
+## Annahmen und offene Punkte
+
+Diese Punkte sind Vorschläge von Claude und von Keith noch nicht ausdrücklich bestätigt.
+
+- [ ] Rust mit Bevy als Stack.
+- [ ] Neue Technik als kaufbare Produkte von Herstellern in der Welt, teils mit staatlicher Genehmigung.
+- [ ] Die Gewichtsgrenzen der fünf Paketstufen.
+- [ ] Bei Abwesenheit des Empfängers nur zweiter Versuch oder Abholung, keine Abgabe beim Nachbarn.
+- [ ] Lagerhaltung und Versand für Händler als spätere Erweiterung.
+- [ ] Schmuggler als eigene Akteure in der Welt, entdeckte Pakete bringen Vertrauen.
+- [ ] Die Zahl von über 100.000 einzeln simulierten Einwohnern ist eine Schätzung und wird im ersten Bauabschnitt gemessen.
+- [ ] Ob Staaten über Staatspost, Vertrauen und Zoll hinaus weitere Wirkungen haben, etwa Steuern oder Gesetze.
+
+- [ ] Die genaue Kurve, wie stark die Versorgungserwartung des Staates mit dem Marktanteil steigt (Balancing).
+- [ ] Ob der Name Parcel Planet frei ist (Markenrecht, Domains, andere Spiele).
+
+- Die Specs hat Keith am 07.12.2026 abgenommen: Figuren leicht überzeichnet, Palette mit 24 Farben, Stilanker gibt Keith frei, Meshy Ultra, Schrift Nunito und Phosphor-Icons, erste Welle startet. Ton- und Musikquellen werden Keith vor der Verwendung mit Lizenz gezeigt.
+

@@ -1,0 +1,47 @@
+# Parcel Planet – Arbeitsregeln für Agenten
+
+Parcel Planet ist ein nativer Desktop-Logistik-Tycoon (Rust + Bevy). Grundlage aller Arbeit:
+
+- Design: `docs/design-dokument.md` (Quelle: https://claude.ai/artifact/By6nQLWzDBJVhGqsFFfasJ)
+- Specs und Frameworks: `docs/specs/` (Quelle: https://claude.ai/artifact/NxVzdGeqsVDApCaPMjJXWz)
+
+Die Online-Dokumente sind führend. Neue Entscheidungen werden dort eingetragen und danach hier im Repo nachgezogen.
+
+## Feste Regeln
+
+- Jede Änderung am Spielzustand läuft über Kommandos (`docs/specs/kommandos-und-events.md`).
+- Keine festen Texte, Farben oder Spielwerte im Code: Texte in `locales/`, Farben und Abstände in UI-Tokens, Spielwerte in `content/` und `balance/`.
+- Das Spiel muss für Claude vollständig ohne Fenster bedienbar und prüfbar sein (`docs/specs/testschnittstelle-und-logs.md`).
+- Alles ist übersetzbar, Deutsch und Englisch von Anfang an.
+- Bezeichner, Kommentare und Commit-Nachrichten auf Englisch, Specs und Design auf Deutsch.
+- In `sim` keine Gleitkommazahlen in der Spiellogik, Geld in ganzen Hundertsteln der Planetenwährung Coins, deterministischer Zufall.
+
+## Pflicht-Prüfung bei jeder Implementierung
+
+Regel von Keith: Bei jedem Arbeitsschritt diese Punkte durchgehen und das Ergebnis in der Abschlussmeldung festhalten.
+
+- [ ] **Worktree:** Vor Beginn prüfen, ob die Arbeit einen eigenen Git-Worktree braucht. Immer dann, wenn parallel ein anderer Thread im selben Bereich arbeitet oder die Änderung länger als eine Sitzung dauert.
+- [ ] **Bestehender Code:** Berührten Code auf Vereinfachung, doppelte Logik und bessere Struktur prüfen und verbessern.
+- [ ] **Tests:** Veraltete oder doppelte Tests entfernen, fehlende Tests für die Änderung ergänzen.
+- [ ] **Performance und Speicher:** Tickdauer, Bildrate und Arbeitsspeicher vor und nach der Änderung über `perf.stats` und den Lasttest messen. Verschlechterungen begründen oder beheben, Verbesserungsmöglichkeiten umsetzen oder notieren.
+- [ ] **Spielmechanik:** Änderung über die Testschnittstelle durchspielen und gezielt nach Fehlern in der Mechanik suchen: unlogische Ergebnisse, Ausnutzbares, Geld oder Sendungen aus dem Nichts, Sackgassen. Funde mit Replay melden.
+
+## Schnelle Tests von Anfang an
+
+Regel von Keith: Tests werden vom ersten Tag an auf Geschwindigkeit optimiert.
+
+| Stufe | Läuft | Zeitbudget gesamt |
+| --- | --- | --- |
+| Schnell | bei jeder Änderung, nur betroffene Crates | unter 30 Sekunden |
+| Integration | vor jedem Merge | unter 5 Minuten |
+| Lang | nächtlich: Lasttest, Replays, Balancing-Läufe, Screenshot-Vergleich | unter 60 Minuten |
+
+- Tests laufen parallel (cargo-nextest) mit Build-Cache.
+- Kleine Testwelten statt voller Planet: wenige hundert Einwohner, fester Startwert.
+- Gespeicherte Zwischenstände statt langer Vorlaufzeit: Ein Test startet aus einem Spielstand, statt erst 30 Spieltage zu simulieren.
+- Jeder Test hat ein Zeitlimit. Ein Test, der sein Budget überschreitet, gilt als Fehler und wird beschleunigt oder in eine langsamere Stufe verschoben.
+- Der Testlauf meldet die 10 langsamsten Tests. Wer am Code arbeitet, schaut sie sich mit an.
+
+## Fertig heißt
+
+Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohne Fehler, neue Entscheidungen im Design-Dokument eingetragen.

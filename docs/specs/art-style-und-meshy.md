@@ -1,0 +1,128 @@
+# Art-Style und Meshy
+
+Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, ein automatischer Nachbearbeitungsschritt zwingt es auf Palette, Maßstab und Pivot, eine Prüfung entscheidet über die Aufnahme. Kein Modell kommt ohne diese Prüfung ins Spiel. Zuständig: Thread "3D-Modelle mit Meshy".
+
+## Stilregeln
+
+- **Low-Poly mit flachen Flächen.** Klare, kantige Grundformen, jede Fläche eine Farbe, keine Fototexturen, kein Rauschen, keine feinen Details.
+- **Leicht überzeichnet.** Gebäude und Fahrzeuge etwas gedrungen und rundlich, Figuren mit großem Kopf (Kopf zu Körper 1 zu 4,5). Eigene Formensprache, keine Nachbildung bestehender Spiele.
+- **Warme Farben aus der festen Palette.** Kein reines Schwarz und kein reines Weiß. Schattenfarbe ist ein warmes Violett-Braun.
+- **Kein Text und keine Logos auf Modellen.** Schilder, Beschriftungen und Firmenlogos kommen zur Laufzeit als Aufkleber auf Andockpunkte, damit sie übersetzbar und pro Firma färbbar bleiben.
+- **Lesbar aus der Schrägansicht.** Jedes Modell muss aus 35 Grad von oben und aus 150 m Kameraabstand an seiner Silhouette erkennbar sein.
+- **Licht macht die Stimmung, nicht die Textur.** Keine eingebackenen Schatten oder Glanzlichter. Die Engine liefert warmes Sonnenlicht, kühles Himmelslicht, weiche Schatten und leichte Umgebungsverdeckung.
+- **Zustände für Gebäude und Straßen.** Jedes Gebäude braucht fünf Zustände: Baustelle mit Fundament, Baustelle mit Rohbau und Gerüst, fertig, leicht verfallen (abgeblätterte Farbe, Bretter vor Fenstern), stark verfallen (Löcher im Dach, Unkraut). Verfall entsteht durch Austauschen von Teilen und Abdunkeln der Farben auf dunklere Palettenwerte, nicht durch neue Farben. Straßen sind ein Baukasten in mehreren Breiten (Wohnweg, Straße, Hauptstraße, große Hauptstraße) mit Kreuzungen, Kurven und Übergängen, jeweils als Baustelle, fertig und mit Schlaglöchern.
+
+## Palette
+
+24 feste Farben. Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
+
+| Gruppe | Name | Hex | Verwendung |
+| --- | --- | --- | --- |
+| Natur | Wiese | #8DBF5A | Gras, Parks |
+| Natur | Laub dunkel | #5E9A47 | Bäume, Hecken |
+| Natur | Sand | #E8CF94 | Strand, Wege |
+| Natur | Erde | #B98A5E | Äcker, Baustellen |
+| Natur | Fels | #9C8F86 | Berge, Steine |
+| Natur | Wasser flach | #5EC4C9 | Küste, Flüsse |
+| Natur | Wasser tief | #2F7FA6 | Ozean |
+| Natur | Schnee | #F4F1EA | Polkappen, Gipfel |
+| Bau | Putz Creme | #F3E6CF | Hauswände |
+| Bau | Putz Pfirsich | #F2B98B | Hauswände |
+| Bau | Ziegel | #C8664B | Wände, Schornsteine |
+| Bau | Dach Terrakotta | #B5523B | Dächer |
+| Bau | Dach Schiefer | #5D6A7A | Dächer, Industrie |
+| Bau | Holz | #A4704A | Türen, Paletten, Regale |
+| Bau | Beton | #C9C3B8 | Gehwege, Hallen |
+| Bau | Asphalt | #4A4A52 | Straßen, Reifen |
+| Bau | Glas | #9FD3E6 | Fenster |
+| Bau | Metall | #8C96A0 | Förderbänder, Container |
+| Akzent | Senfgelb | #F2B33D | Hervorhebung, Briefkästen |
+| Akzent | Koralle | #EE6C4D | Hervorhebung, Markisen |
+| Akzent | Mint | #7FD1AE | Hervorhebung, Läden |
+| Akzent | Himmelblau | #6BA8E0 | Hervorhebung, Behörden |
+| Grund | Schatten | #3B2F3A | dunkelste Farbe, Fugen |
+| Grund | Licht | #FFF8EC | hellste Farbe |
+
+Dazu kommen zwei Firmenfarben-Plätze `firm_primary` und `firm_secondary`. Sie werden zur Laufzeit mit der Farbe der jeweiligen Firma gefüllt. Fahrzeuge, Shops, Packstationen, Plakate und Arbeitskleidung müssen diese beiden Materialien enthalten. Die 12 Firmenfarben legt das UI-Designsystem fest.
+
+## Maßstab, Ausrichtung, Pivot
+
+- 1 Einheit = 1 Meter. Oben ist +Y. Die Vorderseite zeigt nach +Z (glTF-Standard). Die Engine rechnet beim Laden auf ihre Konvention um.
+- Reale Maße mit Überzeichnung: Figur 1,7 m, Postwagen 4,5 × 1,9 × 2,2 m, Standard-Container 6 × 2,4 × 2,6 m.
+- Pivot unten mittig auf dem Boden. Fahrzeuge: Mitte zwischen den Achsen auf Bodenhöhe. Gebäude: Mitte der Grundfläche.
+- Gebäude und Anlagen belegen ganze Rasterzellen: Bauraster 1 m, Stadtparzellen in Vielfachen von 4 m, Fahrzeug-Innenraster 0,5 m.
+
+## Polygonbudget
+
+Obergrenzen in Dreiecken für die höchste Detailstufe. Die Engine erzeugt zwei weitere Stufen mit etwa 50 und 15 Prozent; für die Globusansicht gibt es Platzhalter-Kästen oder Sprites.
+
+| Kategorie | Kürzel | Dreiecke | Beispiel |
+| --- | --- | --- | --- |
+| Figuren | chr | 800 bis 1.500 | Einwohner, Fahrer |
+| Kleine Fahrzeuge | veh | 800 bis 2.000 | Postwagen, Transporter, Privatautos |
+| Große Fahrzeuge | veh | 2.000 bis 4.000 | LKW, Waggon, Lok, Stadtbus |
+| Schiffe, Flugzeuge | veh | 3.000 bis 6.000 | Containerschiff, Frachtflugzeug |
+| Wohnhäuser | bld | 500 bis 2.000 | Reihenhaus, Wohnblock |
+| Firmen, Behörden | bld | 1.000 bis 4.000 | Fabrik, Rathaus, Hafenkran |
+| Anlagenteile | conv | 100 bis 800 | Förderband-Kachel, Weiche, Scanner |
+| Innenausbau | int | 50 bis 400 | Regal, Kühlfach, Pausenraum-Tisch |
+| Requisiten | prop | 50 bis 400 | Paket, Briefkasten, Laterne |
+| Natur | nat | 100 bis 600 | Baum, Fels |
+
+## Datei, Benennung, Aufbau
+
+- Format: glTF binär (`.glb`), eine Datei pro Modell, Textur eingebettet, höchstens 512 × 512 Pixel, nur Grundfarbe. Rauheit fest 0,85 und Metall 0, Ausnahmen über Materialnamen (`glass`, `metal`).
+- Dateiname: `<kürzel>_<objekt>_<variante>_v<nummer>.glb`, nur Kleinbuchstaben, Ziffern und Unterstrich, englische Objektnamen. Beispiel: `veh_postvan_a_v01.glb`. Der Dateiname ohne Versionsnummer ist die Asset-ID, auf die die Content-Daten verweisen.
+- Ablage: `assets/models/<kürzel>/`. Daneben liegt `<name>.meta.ron` mit Prompt, Meshy-Task-IDs, Modellversion, Datum, Prüfergebnis und Freigabe.
+- Bewegliche Teile sind eigene, benannte Knoten: `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, `door_rear`, `door_side`, `propeller`, `crane_arm`.
+- Andockpunkte sind leere Knoten mit Präfix `socket_`: `socket_logo_left`, `socket_logo_right`, `socket_sign`, `socket_driver`, `socket_cargo`, `socket_belt_in`, `socket_belt_out`.
+
+## Meshy-Pipeline
+
+Meshy ist als MCP-Server im Asset-Thread eingebunden. Stand der Meshy-API am 07.12.2026: Das alte Modell `lowpoly` ist seit 30.10.2026 abgeschaltet, `meshy-7` als Geometriemodell endet am 31.12.2026. Für Spielmodelle empfiehlt Meshy das Smart-Topology-Modell `meshy-t2.5` mit Ziel-Polygonzahl ([Text to 3D](https://docs.meshy.ai/api/text-to-3d), [API-Übersicht](https://docs.meshy.ai/api/v2/llms.txt)).
+
+1. **Konzeptbild:** Text to Image mit der festen Prompt-Vorlage unten.
+2. **Stil angleichen:** Image to Image mit dem Konzeptbild und bis zu vier freigegebenen Stilanker-Bildern als Referenz.
+3. **3D-Modell:** Image to 3D mit `ai_model: meshy-t2.5`, `target_polycount` aus dem Polygonbudget, Textur an. Figuren zusätzlich mit `pose_mode: a-pose`.
+4. **Nachbearbeitung (automatisch, Blender ohne Fenster):** auf Zielmaße skalieren, Pivot setzen, nach +Z ausrichten, Normalen flach, Texturfarben auf Palette setzen, Textur auf 512 Pixel, Knoten und Materialien umbenennen, Firmenfarben-Materialien zuweisen, glb exportieren.
+5. **Prüfung:** automatisch nach den Regeln unten, dann Vorschaubild auf das Kontaktblatt.
+6. **Figuren:** nach der Freigabe Rigging über Meshy; Animationen siehe `animation.md`.
+
+Alle Parameter stehen in einer Vorlagendatei je Kategorie im Repo, nicht im Kopf des Threads. Meshy löscht Tasks nach 3 Tagen, deshalb lädt die Pipeline Ergebnisse sofort herunter.
+
+## Prompt-Vorlage
+
+Der Prompt besteht aus dem Objektteil und einem festen Stilteil. Nur der Objektteil ändert sich. Der Stilteil wird nie umformuliert, Änderungen daran gehen über eine Entscheidung von Keith und gelten dann für alle Modelle.
+
+```
+OBJEKT: {objekt auf Englisch}, {2 bis 4 prägende Merkmale}, {Kategorie-Zusatz}
+
+STIL (fest): stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting
+```
+
+Kategorie-Zusätze:
+
+| Kürzel | Zusatz |
+| --- | --- |
+| chr | full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features |
+| veh | vehicle side panels plain and empty for a decal, visible separate wheels |
+| bld | small footprint building, flat walls with simple windows, clear roof shape, ground floor entrance |
+| conv | modular industrial machine part, square footprint, belt surface on top |
+| int | small interior furniture piece, boxy, fits on a 0.5 m grid |
+| prop | small single prop, very simple silhouette |
+| nat | stylized nature element, faceted shapes |
+
+Beispiel Postwagen: `small boxy delivery van, high roof, sliding side door, short hood, vehicle side panels plain and empty for a decal, visible separate wheels` plus Stilteil.
+
+## Prüfung und Freigabe
+
+Ein Modell wird nur übernommen, wenn alle Punkte erfüllt sind:
+
+- Dreiecke innerhalb des Budgets der Kategorie.
+- Außenmaße innerhalb von 15 Prozent der Zielmaße der Kategorie.
+- Pivot unten mittig, Vorderseite +Z.
+- Mindestens 95 Prozent der Texturpixel liegen nach der Nachbearbeitung genau auf Palettenfarben.
+- Pflicht-Knoten und Pflicht-Materialien der Kategorie vorhanden.
+- Name, Ablage und Metadatei korrekt.
+
+Die Pipeline rendert jedes Modell aus der Standardkamera neben die Stilanker auf ein Kontaktblatt. Die ersten 8 Modelle sind die **Stilanker** (Postwagen, Wohnhaus, Laden, Einwohnerin, Einwohner, Paket, Förderband-Kachel, Baum). Keith gibt sie frei. Danach gibt der Asset-Thread neue Modelle selbst frei, solange sie die Prüfung bestehen, und legt Keith pro Woche ein Kontaktblatt vor.

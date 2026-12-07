@@ -1,0 +1,87 @@
+# UI-Designsystem
+
+Die gesamte Oberfläche wird aus einem eigenen UI-Kit gebaut, der Crate `ui_kit`. Bildschirme setzen nur Komponenten aus diesem Kit zusammen und legen keine eigenen Farben, Abstände oder Schriften fest. Zuständig: Thread "Oberfläche".
+
+## Technische Basis
+
+- Grundlage ist Bevy UI mit den Verhaltens-Widgets ohne Optik aus `bevy_ui_widgets` (Bevy 0.20 vom 08.10.2026 bringt dort unter anderem Tabs, Listen, Dropdowns und Zahleneingaben, [Release-Notes](https://bevy.org/news/bevy-0-20/)). Das Kit legt darüber die eigene Optik.
+- Bevys Feathers-Widgets sind für Editor-Werkzeuge gedacht. Wir nutzen sie nur für interne Entwicklerwerkzeuge, nicht für die Spieloberfläche.
+- Die Oberfläche liest Zustand über Abfragen und schreibt ausschließlich über Kommandos (siehe `kommandos-und-events.md`). Kein Bildschirm verändert Spielzustand direkt.
+- Jede Komponente ist ohne Fenster prüfbar: Sie hat eine feste ID, einen Text-Schlüssel und meldet ihren Zustand an den UI-Baum der Testschnittstelle.
+
+## Design-Tokens
+
+Tokens sind benannte Werte in einer Datei `ui_kit/tokens.ron`. Komponenten verwenden nur Tokens, nie feste Werte.
+
+| Gruppe | Tokens | Werte |
+| --- | --- | --- |
+| Fläche | `surface.base`, `surface.raised`, `surface.sunken`, `surface.overlay` | #FFF8EC, #FFFFFF mit 6 % Wärme, #F3E6CF, Schatten 60 % |
+| Text | `text.primary`, `text.secondary`, `text.inverse` | #3B2F3A, #6E5F68, #FFF8EC |
+| Akzent | `accent.primary`, `accent.secondary` | Koralle #EE6C4D, Senfgelb #F2B33D |
+| Status | `status.ok`, `status.warn`, `status.error`, `status.info` | Mint, Senfgelb, Ziegel, Himmelblau aus der Art-Palette |
+| Firmen | `firm.1` bis `firm.12` | 12 gut unterscheidbare Firmenfarben, vom Asset-Thread mit dem UI-Thread festgelegt |
+| Abstand | `space.1` bis `space.8` | 4, 8, 12, 16, 24, 32, 48, 64 px |
+| Radius | `radius.s`, `radius.m`, `radius.l` | 6, 10, 16 px |
+| Schrift | `font.xs` bis `font.xxl` | 0,75 / 0,875 / 1 / 1,25 / 1,5 / 2 rem |
+| Schatten | `shadow.panel`, `shadow.popup` | weich, warm getönt, kein Schwarz |
+| Bewegung | `motion.fast`, `motion.normal` | 120 ms, 220 ms, sanftes Abbremsen |
+
+- **Schrift:** eine runde, gut lesbare Sans mit offener Lizenz und großem Zeichensatz (Vorschlag: Nunito, Latein und Kyrillisch). Zahlen immer mit fester Ziffernbreite.
+- **Icons:** ein einziges Icon-Set mit offener Lizenz (Vorschlag: Phosphor). Keine Icons aus anderen Quellen mischen.
+- **Skalierung:** UI-Größe einstellbar von 75 bis 200 Prozent. Kleinste Schrift bei 100 Prozent und 1080p: 14 px.
+- **Farbe allein reicht nie:** Status hat immer Icon und Text dazu, damit Farbenblinde alles lesen können.
+
+## Komponenten
+
+| Komponente | Zweck im Spiel |
+| --- | --- |
+| Button, IconButton | Primär, sekundär, dezent, gefährlich |
+| Toggle, Checkbox | Einstellungen, Filter |
+| SegmentedControl | Preisstufen günstig, normal, teuer; Ebenen im Raster-Editor |
+| Slider, NumberInput | Lohnniveau, Scan-Anteil, Budget |
+| Dropdown, TextInput | Auswahl, Namen für Vorlagen |
+| Tabs | Unterseiten in Panels |
+| Panel | verschiebbares, andockbares Fenster mit Kopfzeile |
+| Dialog | Bestätigungen, Tempo-Abstimmung |
+| Toast | Meldungen nach Ausnahme, mit Sprung zur Ursache |
+| Tooltip mit Erklärung | jede Zahl erklärt auf Wunsch, woraus sie entsteht |
+| DataTable | sortierbar, filterbar, nur sichtbare Zeilen werden gezeichnet |
+| Chart | Linie und Balken für Finanzen, Laufzeiten, Vertrauen |
+| KpiTile | Kennzahl mit Trend |
+| StatusLight | Ampel für Besetzung und Engpässe |
+| ProgressBar | Auslastung, Bauzeit |
+| ContextMenu | Rechtsklick auf Weltobjekte |
+| InspectorCard | Haus, Firma, Einwohner, Fahrzeug, Sendung |
+| BuildPalette | Bauteile für den Raster-Editor nach Kategorien |
+| MoneyLabel, DateTimeLabel | formatierte Beträge, Spielzeit |
+| OverlayLegend | Legende der Karten-Einfärbungen |
+
+Neue Komponenten entstehen nur im Kit, mit Beispielseite in der Komponenten-Galerie (eigener Bildschirm im Entwicklermodus, auch als Screenshot-Test).
+
+## Bildschirmaufbau
+
+- **Oben:** Firma, Kontostand, Datum und Uhrzeit, Tempo mit Abstimmung, Meldungszähler.
+- **Links:** Werkzeugleiste (Bauen, Routen, Personal, Finanzen, Verträge, Karten-Einfärbungen).
+- **Rechts:** Inspektor für das ausgewählte Objekt.
+- **Unten:** kontextabhängige Leiste, etwa Bauteile im Raster-Editor oder die Stoppliste im Routenplaner.
+- **Mitte:** frei für die Welt. Panels überdecken höchstens 40 Prozent der Fläche.
+
+## Feste IDs
+
+- Jedes bedienbare Element hat eine `UiId` aus Punkt-getrennten Teilen: `<bildschirm>.<bereich>.<element>`, bei Listen mit Schlüssel: `finance.prices.state_2.parcel_m.tier`.
+- IDs ändern sich nie, wenn sich Text, Sprache oder Layout ändern.
+- Im Entwicklermodus ist ein bedienbares Element ohne ID ein Fehler im Log.
+- Der UI-Baum ist jederzeit als JSON abrufbar: ID, Komponente, Text-Schlüssel, angezeigter Text, sichtbar, aktiv, Position.
+
+## Text und Übersetzung
+
+- Komponenten bekommen Text-Schlüssel und Argumente, nie fertige Texte.
+- Layouts vertragen 40 Prozent längere Texte ohne Abschneiden. Geprüft wird mit der Pseudo-Sprache aus `lokalisierung.md`.
+- Kein Text in Bildern oder Icons.
+- Zahlen, Geld und Datum laufen immer über die Formatierer des Lokalisierungs-Frameworks.
+
+## Abnahme
+
+- Komponenten-Galerie mit allen Komponenten in allen Zuständen, je ein Screenshot in Deutsch, Englisch und Pseudo-Sprache.
+- Jede Komponente per Testschnittstelle klickbar und auslesbar.
+- Keine fest codierte Farbe, Größe oder Zeichenkette außerhalb der Token- und Sprachdateien (automatische Prüfung im Build).

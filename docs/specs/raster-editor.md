@@ -1,0 +1,52 @@
+# Raster-Editor
+
+Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster baut: Sortierzentren, Fahrzeug-Innenräume, Waggons, Filialen und die Räume für Arbeitsbedingungen. Bedienung, Regeln und Vorlagen sind überall gleich. Die Logik liegt als Crate `grid` engine-unabhängig neben `sim`, die Darstellung im Client. Zuständig: Thread "Sortierzentren und Förderbänder", der Fahrzeug-Thread nutzt ihn.
+
+## Einsatzorte
+
+| Einsatz | Zelle | Ebenen | Besonderheit |
+| --- | --- | --- | --- |
+| Sortierzentrum | 1 m | bis 4 | Förderbänder, Ladezonen, Straßenelemente, Gleisanschluss |
+| Filiale, Abholpunkt | 1 m | 1 | Schalter, Regale, Packstation-Fächer |
+| Fahrzeug-Innenraum | 0,5 m | 1 bis 2 | Regale, Paletten, Kühlfächer, gesicherte Fächer |
+| Waggon | 0,5 m | 1 bis 2 | zusätzlich Sortierplätze für Bahnpost |
+
+## Bauteile
+
+Jedes Bauteil kommt aus `content/grid_parts/` und beschreibt:
+
+- Grundfläche in Zellen und Höhe in Ebenen, erlaubte Einsatzorte.
+- Anschlüsse mit Richtung und Art: Band rein, Band raus, Laderampe, Gleis, Tür.
+- Eigenschaften als Markierungen: `cooling`, `secure`, `fragile_safe`, `noise:3`, `comfort:2`.
+- Durchsatz, Geschwindigkeit, Strombedarf, Personalbedarf, Kosten.
+
+## Bedienung
+
+- Platzieren, Drehen in 90-Grad-Schritten, Verschieben, Entfernen, Linien ziehen (Förderbänder folgen dem Mauszug), Rechteck-Auswahl, Kopieren, Ebene wechseln.
+- Rückgängig und Wiederholen ohne Grenze innerhalb einer Bausitzung.
+- Jede Aktion ist ein Kommando: `grid.place`, `grid.remove`, `grid.rotate`, `grid.move`, `grid.draw_line`, `grid.apply_blueprint`. Damit ist der Editor vollständig testbar und netzwerkfähig.
+- Baukosten werden beim Bestätigen gebucht, nicht pro Klick. Vor dem Bestätigen zeigt der Editor Kosten und Änderung des Durchsatzes.
+
+## Regeln und Prüfung
+
+- Der Editor prüft laufend und markiert Probleme direkt am Bauteil: offene Bandenden, Kreisläufe ohne Ausgang, Zerbrechliches auf schnellen Bändern oder Rutschen, Gekühltes außerhalb von Kühlzonen, Wertsendungen außerhalb gesicherter Bereiche, fehlende Wege für Personal.
+- Jedes Problem hat einen Code und einen Text-Schlüssel und ist über die Testschnittstelle abrufbar.
+- Die Prüfregeln stehen als Daten bei den Bauteilen, nicht als Sonderfälle im Code.
+
+## Vorlagen
+
+- Jeder Aufbau oder Ausschnitt lässt sich als Vorlage speichern, benennen und auf ein anderes Grundstück oder Fahrzeug gleichen Typs anwenden. Das erfüllt die Regel aus dem Design: Was der Spieler zum dritten Mal tut, wird zur Vorlage.
+- Passt eine Vorlage nicht vollständig, zeigt der Editor die Konflikte und baut den passenden Teil.
+- Vorlagen sind Datendateien und lassen sich in Tests direkt laden.
+
+## Simulation der Bänder
+
+- Förderbänder werden wie in Factorio als Abschnitte mit Warteschlangen berechnet, nicht pro Paket mit Physik.
+- Sichtbare Pakete auf Bändern sind reine Darstellung und folgen den Abschnitten. Unsichtbare Zentren rechnen nur Durchsatz.
+- Fehlsortierung, Beschädigung und Diebstahl entstehen aus Bauqualität und Personal, nie zufällig ohne Ursache.
+
+## Abnahme
+
+- Ein Testzentrum mit 200 Bauteilen wird per Kommandos gebaut, geprüft und als Vorlage gespeichert und geladen.
+- Derselbe Editor baut einen Postwagen-Innenraum ohne eigenen Sondercode.
+- Durchsatz eines Testzentrums ist bei gleichem Startwert in jedem Lauf identisch.

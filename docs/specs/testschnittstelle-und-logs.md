@@ -1,0 +1,62 @@
+# Testschnittstelle und Logs
+
+Claude, Tests und Bots steuern das Spiel über eine einzige Schnittstelle: JSON-RPC 2.0 über Standard-Ein- und -Ausgabe oder einen lokalen Port. Dieselben Methoden gelten für das Programm ohne Fenster und für den laufenden Client. Zuständig: Thread "Testschnittstelle", mit dem Fundament zusammen im ersten Bauabschnitt.
+
+## Programme
+
+- `pp-headless`: Spiel ohne Fenster. Startet Partien, nimmt Kommandos, spult Zeit vor, liefert Zustände. Grundlage für Claude, automatische Tests und Balancing-KI.
+- `pp-client --control-port 7878`: der normale Client mit offener Steuerschnittstelle, nur im Entwicklermodus und nur auf localhost.
+- `pp-cli`: kleines Kommandozeilen-Werkzeug, das Methoden aufruft und Ergebnisse lesbar ausgibt, etwa `pp-cli query firm.finances --firm 1`.
+
+## Methoden
+
+| Methode | Zweck | headless | Client |
+| --- | --- | --- | --- |
+| `game.new` | Partie mit Startwert und Einstellungen anlegen | ja | ja |
+| `game.load`, `game.save` | Spielstand laden, speichern | ja | ja |
+| `cmd.send` | Kommando senden, Ergebnis mit Events oder Ablehnung | ja | ja |
+| `time.advance` | um Ticks vorspulen oder bis zu einer Bedingung | ja | ja |
+| `query.*` | alle Abfragen aus `kommandos-und-events.md` | ja | ja |
+| `events.subscribe`, `events.poll` | Events mitlesen | ja | ja |
+| `log.tail` | letzte Logeinträge, filterbar nach Stufe, System, Tick | ja | ja |
+| `errors.list` | alle Fehler und Regelverstöße seit Start | ja | ja |
+| `invariants.check` | Selbstprüfungen sofort ausführen | ja | ja |
+| `replay.run` | Replay abspielen und Prüfsummen vergleichen | ja | nein |
+| `perf.stats` | Tickdauer, Objektzahlen, Speicher, Bildrate | ja | ja |
+| `ui.tree` | UI-Baum als JSON mit IDs und Texten | nein | ja |
+| `ui.click`, `ui.type`, `ui.hover` | Bedienelement über `UiId` auslösen | nein | ja |
+| `camera.set` | Kamera auf Position oder benannte Voreinstellung | nein | ja |
+| `screenshot` | Bild aus Kamera, Größe, optional ohne UI, als PNG-Datei | nein | ja |
+
+## Screenshots
+
+- Der Client kann ohne sichtbares Fenster in ein Bild rendern. Damit funktionieren Screenshot-Tests auch in der Cloud.
+- Benannte Kameras für wiederholbare Bilder: `globe`, `city_overview`, `street`, `sorting_center`, `vehicle_interior`, `ui_gallery`.
+- Screenshot-Tests vergleichen mit gespeicherten Referenzbildern und melden Abweichungen über einer Schwelle.
+
+## Logs
+
+- Alle Programme loggen über `tracing` als JSON-Zeilen in `logs/<programm>-<datum>.jsonl`, mit Rotation.
+- Pflichtfelder: Zeit, Tick, Stufe, System, Firma (wenn vorhanden), Meldungs-Code, Daten.
+- Fehlercodes sind fest: `E-<SYSTEM>-<NUMMER>`, zum Beispiel `E-SIM-0012`. Jeder Code ist in einem Katalog erklärt.
+- Die letzten 10.000 Einträge liegen zusätzlich im Speicher und sind über `log.tail` sofort abrufbar.
+
+## Absturzberichte
+
+Bei einem Absturz schreibt das Programm `crashes/<zeit>/` mit Fehlermeldung, Aufrufkette, Version, Startwert, Datenprüfsumme, Replay bis zum Absturz und den letzten 1.000 Logzeilen. `replay.run` auf diesen Ordner stellt den Absturz nach.
+
+## Selbstprüfungen
+
+- Regeln als eigene Funktionen in `sim`, im Entwicklermodus nach jedem Tick, sonst stündlich in Spielzeit.
+- Startliste: Geldmenge bleibt erhalten (nur bekannte Quellen und Senken), jede Sendung hat Absender, Empfänger und Ort, jeder Einwohner hat eine Wohnung, kein Fahrzeug ist doppelt vorhanden oder verschwunden, kein Lager ist negativ.
+- Verstöße werden als Fehler mit Code geloggt und hängen das Replay an.
+
+## Entwicklerwerkzeuge
+
+Zusätzlich zur eigenen Schnittstelle kann im Entwicklermodus das Bevy Remote Protocol aktiv sein, um Objekte der Engine direkt zu untersuchen. Es ersetzt die eigene Schnittstelle nicht, weil es keine Spielkommandos kennt.
+
+## Abnahme
+
+- Claude legt über `pp-headless` eine Partie an, kauft einen Postwagen, setzt eine Route, spult einen Tag vor und liest die zugestellten Sendungen aus, ohne Hilfe eines Menschen.
+- Claude startet den Client, klickt sich per `ui.click` in das Finanzmenü und speichert einen Screenshot.
+- Ein absichtlich ausgelöster Absturz lässt sich aus dem Bericht nachstellen.
