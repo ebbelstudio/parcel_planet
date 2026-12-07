@@ -1,0 +1,12 @@
+{
+  "id": "prop_satellite_dish_a",
+  "object": "satellite dish on a short wall bracket",
+  "size_m": [
+    null,
+    0.8,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 120,
+  "_doc": "Keith 07.12.2026: small details like on the reference pictures (roof units, bins, garden furniture, street furniture)."
+}

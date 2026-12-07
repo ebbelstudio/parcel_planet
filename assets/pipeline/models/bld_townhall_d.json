@@ -1,0 +1,12 @@
+{
+  "id": "bld_townhall_d",
+  "object": "old European town hall with a stepped gable, arcade with arches on the ground floor and a small clock tower on the roof",
+  "size_m": [
+    16,
+    null,
+    12
+  ],
+  "fit_axis": "box",
+  "target_polycount": 2000,
+  "_doc": "Keith 07.12.2026: European town centre with market square."
+}

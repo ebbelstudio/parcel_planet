@@ -1,0 +1,12 @@
+{
+  "id": "prop_ac_unit_a",
+  "object": "rooftop air conditioning unit, boxy metal casing with a round fan grille on top",
+  "size_m": [
+    1.2,
+    null,
+    0.8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 200,
+  "_doc": "Keith 07.12.2026: small details like on the reference pictures (roof units, bins, garden furniture, street furniture)."
+}

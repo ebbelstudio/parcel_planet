@@ -1,0 +1,12 @@
+{
+  "id": "prop_sign_shop_a",
+  "object": "hanging shop sign on a wall bracket, blank wooden board",
+  "size_m": [
+    0.8,
+    null,
+    0.1
+  ],
+  "fit_axis": "box",
+  "target_polycount": 100,
+  "_doc": "Keith 07.12.2026: small details like on the reference pictures (roof units, bins, garden furniture, street furniture)."
+}

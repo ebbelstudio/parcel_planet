@@ -1,0 +1,12 @@
+{
+  "id": "prop_trash_bin_a",
+  "object": "wheelie trash bin with a lid and two wheels",
+  "size_m": [
+    0.6,
+    null,
+    0.7
+  ],
+  "fit_axis": "box",
+  "target_polycount": 150,
+  "_doc": "Keith 07.12.2026: small details like on the reference pictures (roof units, bins, garden furniture, street furniture)."
+}

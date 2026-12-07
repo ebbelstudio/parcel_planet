@@ -1,0 +1,22 @@
+{
+  "id": "bld_row_mid_b",
+  "object": "two-storey brick row house, eaves facing the street, small front steps, small roof details: chimneys, a skylight and a satellite dish, flower boxes under some windows",
+  "suffix": "single house out of a European terraced row, both side walls flat and blank with no windows, roof ends flush with the side walls with no overhang at the sides, nothing sticking out sideways, front facade with windows and door",
+  "size_m": [
+    6,
+    null,
+    12
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "terraced": true,
+  "wealth": "mid",
+  "sockets": {
+    "socket_mailbox": [
+      0.3,
+      0.0,
+      0.5
+    ]
+  },
+  "_doc": "Keith 07.12.2026: European towns, houses built wall to wall. Fixed frontage width, 12 m deep; side walls must be flat (check 'terraced')."
+}

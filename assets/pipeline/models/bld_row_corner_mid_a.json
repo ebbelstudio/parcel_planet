@@ -1,0 +1,21 @@
+{
+  "id": "bld_row_corner_mid_a",
+  "object": "three-storey corner house with a rounded corner tower bay and a cafe on the ground floor, small roof details: chimneys, a skylight and a satellite dish, flower boxes under some windows",
+  "suffix": "corner house of a European terraced block, the two street facades have windows, the two other walls are flat and blank, roof without overhang on the blank sides",
+  "size_m": [
+    12,
+    null,
+    12
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "wealth": "mid",
+  "sockets": {
+    "socket_mailbox": [
+      0.3,
+      0.0,
+      0.5
+    ]
+  },
+  "_doc": "Keith 07.12.2026: corner piece for European terraced blocks; street sides are +Z (front) and +X (left)."
+}

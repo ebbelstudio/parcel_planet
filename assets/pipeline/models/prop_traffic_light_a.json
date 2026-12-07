@@ -1,0 +1,12 @@
+{
+  "id": "prop_traffic_light_a",
+  "object": "traffic light on a pole with three lights and a small pedestrian light",
+  "size_m": [
+    null,
+    4.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 200,
+  "_doc": "Keith 07.12.2026: small details like on the reference pictures (roof units, bins, garden furniture, street furniture)."
+}

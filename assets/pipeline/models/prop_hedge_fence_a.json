@@ -1,0 +1,12 @@
+{
+  "id": "prop_hedge_fence_a",
+  "object": "straight segment of a low garden wall with a hedge on top",
+  "size_m": [
+    2.0,
+    null,
+    0.5
+  ],
+  "fit_axis": "box",
+  "target_polycount": 200,
+  "_doc": "Keith 07.12.2026: small details like on the reference pictures (roof units, bins, garden furniture, street furniture)."
+}
