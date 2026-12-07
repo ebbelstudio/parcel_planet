@@ -161,6 +161,92 @@ fn terrain_queries_check_their_arguments() {
 }
 
 #[test]
+fn weather_is_deterministic_bounded_and_follows_the_biome() {
+    let (a, b) = (game(4), game(4));
+    let (ta, tb) = (a.terrain(), b.terrain());
+    let mut seen_rain = BTreeSet::new();
+    for city in &a.state().cities {
+        let p = city.center;
+        let biome = ta.biome_at(p.face, p.x_m.into(), p.y_m.into());
+        for hour in 0..48u64 {
+            let second = hour * 3600 + 1234;
+            let w = ta.weather_at(p.face, p.x_m.into(), p.y_m.into(), second);
+            assert_eq!(w, tb.weather_at(p.face, p.x_m.into(), p.y_m.into(), second));
+            assert!(
+                w.wind_bft <= 12 && w.wind_dir_deg < 360 && w.precipitation <= 3,
+                "{w:?}"
+            );
+            let in_storm = !ta.storms_at(p.face, second).iter().all(|s| {
+                let (dx, dy) = (i64::from(p.x_m) - s.x_m, i64::from(p.y_m) - s.y_m);
+                dx * dx + dy * dy >= i64::from(s.radius_m).pow(2)
+            });
+            if !in_storm {
+                let (lo, hi) = biome.wind_bft;
+                assert!((lo..=hi).contains(&w.wind_bft), "{w:?} in {}", biome.id);
+            }
+            seen_rain.insert(w.precipitation);
+        }
+    }
+    assert!(seen_rain.len() >= 2, "{seen_rain:?}");
+}
+
+#[test]
+fn storms_move_and_raise_the_wind() {
+    let g = game(2);
+    let t = g.terrain();
+    let wg = &content().worldgen["default"].weather;
+    // Find a storm in the first days on any face.
+    let (face, second, storm) = (0..6u8)
+        .flat_map(|f| (0..96u64).map(move |h| (f, h * 3600)))
+        .find_map(|(f, s)| t.storms_at(f, s).first().map(|st| (f, s, *st)))
+        .expect("storms happen");
+    assert!((wg.storm_radius_m.0..=wg.storm_radius_m.1).contains(&storm.radius_m));
+    let w = t.weather_at(face, storm.x_m, storm.y_m, second);
+    assert!(w.wind_bft >= wg.storm_bft, "{w:?}");
+    assert_eq!(w.precipitation, 3);
+    // Half an hour later the same storm has moved on.
+    let later = t.storms_at(face, second + 1800);
+    if let Some(s) = later
+        .iter()
+        .find(|s| s.radius_m == storm.radius_m && s.heading_deg == storm.heading_deg)
+    {
+        assert_ne!((s.x_m, s.y_m), (storm.x_m, storm.y_m));
+    }
+}
+
+#[test]
+fn weather_changes_are_reported_and_queryable() {
+    let mut g = game(6);
+    let mut changes = 0;
+    // Step through one game day.
+    while g.game_second() < 86_400 {
+        for e in g.step() {
+            if let Event::WeatherChanged {
+                wind_bft,
+                precipitation,
+                ..
+            } = e.event
+            {
+                assert!(wind_bft <= 12 && precipitation <= 3);
+                changes += 1;
+            }
+        }
+    }
+    assert!(changes > 0, "no weather.changed in a day");
+    let c = &g.state().cities[0];
+    let w = g
+        .query(
+            "weather.at",
+            &json!({"face": c.center.face, "x": c.center.x_m, "y": c.center.y_m}),
+        )
+        .unwrap();
+    assert!(w["wind_bft"].as_u64().unwrap() <= 12);
+    assert!(g.query("weather.storms", &json!({"face": 0})).unwrap()["storms"].is_array());
+    assert!(g.query("weather.storms", &json!({"face": 7})).is_err());
+    assert!(g.query("weather.at", &json!({"face": 0, "x": 1})).is_err());
+}
+
+#[test]
 #[ignore = "prints a map for a look by eye"]
 fn print_map() {
     let g = game(5);

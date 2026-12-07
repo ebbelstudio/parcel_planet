@@ -73,6 +73,15 @@ fn spawn_gallery(
             r.spawn(slider(ui_id("gallery.header.scale"), RangeModel::new(75, 200, 25, 100), client("ui.set_scale", json!({}))));
         });
 
+        // New world and the seed of the running world.
+        p.spawn(section()).with_children(|s| {
+            s.spawn(heading(t("ui-gallery-world")));
+            s.spawn(row()).with_children(|r| {
+                r.spawn(button(ui_id("gallery.world.new_game"), V::Primary, t("ui-newgame-open"), client("newgame.open", json!({}))));
+                crate::new_game::spawn_seed_badge(r);
+            });
+        });
+
         // Buttons.
         p.spawn(section()).with_children(|s| {
             s.spawn(heading(t("ui-gallery-buttons")));

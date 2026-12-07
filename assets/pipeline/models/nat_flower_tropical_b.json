@@ -1,0 +1,32 @@
+{
+  "id": "nat_flower_tropical_b",
+  "object": "clump of tropical cup flowers, built in code",
+  "size_m": [
+    null,
+    null,
+    null
+  ],
+  "target_polycount": 250,
+  "biomes": [
+    "tropical"
+  ],
+  "procedural": {
+    "shape": "tulip",
+    "count": 7,
+    "seed": 41,
+    "height": [
+      0.3,
+      0.5
+    ],
+    "stem_color": "conifer",
+    "center_color": "mustard",
+    "petal_colors": [
+      "coral",
+      "mustard",
+      "brick",
+      "plaster_peach"
+    ],
+    "spread": 0.3
+  },
+  "_doc": "Keith 07.12.2026: flowers by code. Tropical variant with darker leaves and taller stems."
+}

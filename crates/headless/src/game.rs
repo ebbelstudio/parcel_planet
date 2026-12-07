@@ -25,7 +25,7 @@ pub(crate) fn mount(router: &mut Router<Host>) {
     router
         .raw(
             "game.new",
-            "New game: seed, setup (default small_test), optional citizens, cities, firms.",
+            "New game: optional seed (random if missing, see summary.seed), setup (default small_test), optional citizens, cities, firms.",
             game_new,
         )
         .typed(
@@ -198,6 +198,11 @@ fn game_new(host: &mut Host, params: Value) -> Result<Value, RpcError> {
     params
         .entry("setup")
         .or_insert_with(|| json!(DEFAULT_SETUP));
+    // Without a seed the world is random; the chosen seed is logged, returned
+    // in the summary and stored in the save game, so it can be rebuilt.
+    params
+        .entry("seed")
+        .or_insert_with(|| json!(GameSettings::random_seed()));
     let settings: GameSettings = serde_json::from_value(Value::Object(params))
         .map_err(|err| RpcError::invalid_params(err.to_string()))?;
     let content = host.content()?;

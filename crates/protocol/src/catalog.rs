@@ -72,6 +72,16 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "weather.at",
+        description: "Weather now at a point: wind force in Beaufort, direction the wind comes from in degrees, precipitation 0 to 3.",
+        example_args: r#"{"face": 0, "x": 120, "y": -40}"#,
+    },
+    QueryInfo {
+        name: "weather.storms",
+        description: "Storm cells now active on a cube face: centre in metres, radius, heading and speed.",
+        example_args: r#"{"face": 0}"#,
+    },
+    QueryInfo {
         name: "city.overview",
         description: "Population, jobs, buildings and trips of one city.",
         example_args: r#"{"city": 0}"#,
@@ -127,6 +137,12 @@ pub fn event_examples() -> Vec<Event> {
             firms: 1,
         },
         Event::DayStarted { day: 1, weekday: 1 },
+        Event::WeatherChanged {
+            country: CountryId(0),
+            wind_bft: 4,
+            wind_dir_deg: 270,
+            precipitation: 1,
+        },
         Event::FirmFounded {
             firm: FirmId(0),
             home_city: CityId(0),
@@ -175,6 +191,7 @@ fn exhaustive(c: &Command, e: &Event) {
     match e {
         Event::GameStarted { .. }
         | Event::DayStarted { .. }
+        | Event::WeatherChanged { .. }
         | Event::FirmFounded { .. }
         | Event::MoneyTransferred { .. }
         | Event::VehiclePurchased { .. }

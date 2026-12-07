@@ -217,6 +217,26 @@ pub struct WorldGen {
     /// Biomes countries are drawn from, with weights.
     pub biomes: Vec<(BiomeId, u32)>,
     pub terrain: TerrainGen,
+    pub weather: WeatherGen,
+}
+
+/// Weather: computed from seed, place and game time, never stored.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WeatherGen {
+    /// Size of a weather region (lattice spacing of the weather noise).
+    pub region_cell_m: u32,
+    /// Weather changes every this many game minutes (blended in between).
+    pub change_minutes: u32,
+    /// Storm cells per cube face and day, moving across the face.
+    pub storms_per_face_per_day: u32,
+    pub storm_radius_m: (u32, u32),
+    pub storm_speed_kmh: (u32, u32),
+    pub storm_hours: (u32, u32),
+    /// Wind in the storm centre (Beaufort); falls off towards the edge.
+    pub storm_bft: u8,
+    /// Area storms start in, around the face origin (half width in metres).
+    pub storm_area_m: u32,
 }
 
 /// Terrain: a height field with ground types, plus rivers per city.
@@ -269,6 +289,9 @@ pub struct Biome {
     pub scatter: Vec<(Ground, Vec<Scatter>)>,
     /// Resources found in countries of this biome.
     pub resources: Vec<ResourceId>,
+    /// Usual wind range (Beaufort) and share of hours with precipitation.
+    pub wind_bft: (u8, u8),
+    pub rain_permille: u32,
 }
 
 /// A natural resource.

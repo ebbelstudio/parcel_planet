@@ -1,0 +1,35 @@
+{
+  "id": "nat_flower_spike_a",
+  "object": "clump of tall spike flowers like lupines, built in code",
+  "size_m": [
+    null,
+    null,
+    null
+  ],
+  "target_polycount": 250,
+  "biomes": [
+    "temperate",
+    "boreal",
+    "alpine"
+  ],
+  "procedural": {
+    "shape": "spike",
+    "count": 8,
+    "seed": 23,
+    "height": [
+      0.35,
+      0.55
+    ],
+    "stem_color": "foliage_dark",
+    "center_color": "mustard",
+    "petal_colors": [
+      "sky_blue",
+      "coral",
+      "plaster_peach",
+      "light",
+      "mustard"
+    ],
+    "spread": 0.3
+  },
+  "_doc": "Keith 07.12.2026: flowers by code in different colours. The game tints material petal with one of petal_colors per instance."
+}

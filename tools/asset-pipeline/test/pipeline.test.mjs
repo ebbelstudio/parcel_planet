@@ -34,6 +34,7 @@ test('fitScale: uniform axis fit and box fit', () => {
   assert.deepEqual([s[0], s[2]], [0.5, 0.5]);
   assert.ok(Math.abs(s[1] - 0.5) < 1e-12, 'free axis takes the mean scale');
   assert.throws(() => fitScale([1, 1, 1], [null, null, null], 'box'));
+  assert.deepEqual(fitScale([4, 2, 8], [16, null, 16], 'within'), [2, 2, 2], 'within: uniform, longest side fills');
 });
 
 test('naming rule', () => {
@@ -139,4 +140,28 @@ test('every nature model names known biomes', () => {
     assert.ok(Array.isArray(m.biomes) && m.biomes.length, `${id}: biomes missing`);
     for (const b of m.biomes) assert.ok(known.has(b), `${id}: unknown biome ${b}`);
   }
+});
+
+test('procedural flowers: palette colours, tintable petal material, deterministic build', async () => {
+  const { buildProcedural } = await import('../src/procedural.mjs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { readFileSync } = await import('node:fs');
+  const palette = Palette.load();
+  const ids = listModelIds().filter((id) => loadModel(id).procedural);
+  assert.ok(ids.length >= 4, 'procedural flower models exist');
+  for (const id of ids) {
+    const g = loadModel(id).procedural;
+    const c = g.container ?? {};
+    for (const col of [g.stem_color, g.center_color, ...g.petal_colors, c.color, c.soil].filter(Boolean))
+      assert.ok(palette.byId.has(col), `${id}: ${col} is not a palette colour`);
+    assert.ok(g.petal_colors.length >= 2, `${id}: petal needs several colours to tint`);
+  }
+  // same template, same seed -> byte-identical model
+  const model = loadModel(ids[0]);
+  const a = join(tmpdir(), 'pp_proc_a.glb'), b = join(tmpdir(), 'pp_proc_b.glb');
+  const tri = await buildProcedural(model, a);
+  await buildProcedural(model, b);
+  assert.ok(readFileSync(a).equals(readFileSync(b)), 'procedural build is deterministic');
+  assert.ok(tri.triangles > 0);
 });

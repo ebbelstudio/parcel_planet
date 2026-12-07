@@ -6,7 +6,7 @@
 
 use crate::rng::roll;
 use crate::world::{City, Country, River};
-use content::{Biome, ContentSet, Ground, TerrainGen};
+use content::{Biome, ContentSet, Ground, TerrainGen, WeatherGen};
 use serde::{Deserialize, Serialize};
 
 /// Fixed-point scale of the noise functions (1.0 = 1024).
@@ -60,6 +60,7 @@ pub struct Terrain<'a> {
     pub seed: u64,
     pub content: &'a ContentSet,
     pub params: &'a TerrainGen,
+    pub weather: &'a WeatherGen,
     pub cities: &'a [City],
     pub countries: &'a [Country],
     pub rivers: &'a [River],

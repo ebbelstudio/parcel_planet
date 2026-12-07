@@ -371,10 +371,16 @@ impl Game {
             seed: self.state.settings.seed,
             content: &self.content,
             params: &self.content.worldgen[&setup.worldgen].terrain,
+            weather: &self.content.worldgen[&setup.worldgen].weather,
             cities: &self.state.cities,
             countries: &self.state.countries,
             rivers: &self.state.rivers,
         }
+    }
+
+    /// Game time in seconds since the start.
+    pub fn game_second(&self) -> u64 {
+        self.state.tick.0 * self.rules.clock.seconds_per_tick
     }
 
     pub fn tick(&self) -> Tick {
@@ -544,6 +550,7 @@ impl Game {
         if self.rules.clock.is_day_start(tick) {
             self.start_day(tick, &mut events);
         }
+        self.weather_step(tick, &mut events);
 
         let mut due = std::mem::take(&mut self.due);
         self.queue.pop_due(tick.0, &mut due);
@@ -604,6 +611,55 @@ impl Game {
                     },
                 );
             }
+        }
+    }
+
+    /// At each weather change boundary, report every country whose weather
+    /// at its capital noticeably differs from the step before. Weather is a pure
+    /// function of time, so the previous value is recomputed, not stored.
+    fn weather_step(&mut self, tick: Tick, events: &mut Vec<EventEnvelope>) {
+        let spt = self.rules.clock.seconds_per_tick;
+        let second = self.game_second();
+        let setup = &self.content.setups[&self.state.settings.setup];
+        let change = u64::from(
+            self.content.worldgen[&setup.worldgen]
+                .weather
+                .change_minutes
+                .max(1),
+        ) * 60;
+        if second % change >= spt || second < change {
+            return;
+        }
+        let terrain = self.terrain();
+        let mut changed = Vec::new();
+        for country in &self.state.countries {
+            let Some(capital) = self.state.cities.iter().find(|c| c.country == country.id) else {
+                continue;
+            };
+            let p = capital.center;
+            let (x, y) = (i64::from(p.x_m), i64::from(p.y_m));
+            let now = terrain.weather_at(p.face, x, y, second - second % change);
+            if !now.same_as(&terrain.weather_at(p.face, x, y, second - second % change - change)) {
+                changed.push((country.id, now));
+            }
+        }
+        let mut em = Emitter {
+            next_id: &mut self.state.next_event_id,
+            tick,
+            out: events,
+        };
+        for (country, w) in changed {
+            em.emit(
+                Cause::Rule {
+                    rule: "weather.change".into(),
+                },
+                Event::WeatherChanged {
+                    country,
+                    wind_bft: w.wind_bft,
+                    wind_dir_deg: w.wind_dir_deg,
+                    precipitation: w.precipitation,
+                },
+            );
         }
     }
 

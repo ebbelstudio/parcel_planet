@@ -1,0 +1,34 @@
+{
+  "id": "nat_flower_tulip_a",
+  "object": "clump of tulips, built in code",
+  "size_m": [
+    null,
+    null,
+    null
+  ],
+  "target_polycount": 250,
+  "biomes": [
+    "temperate",
+    "alpine"
+  ],
+  "procedural": {
+    "shape": "tulip",
+    "count": 8,
+    "seed": 11,
+    "height": [
+      0.22,
+      0.34
+    ],
+    "stem_color": "foliage_dark",
+    "center_color": "mustard",
+    "petal_colors": [
+      "coral",
+      "mustard",
+      "plaster_peach",
+      "brick",
+      "light"
+    ],
+    "spread": 0.3
+  },
+  "_doc": "Keith 07.12.2026: flowers by code in different colours. The game tints material petal with one of petal_colors per instance."
+}

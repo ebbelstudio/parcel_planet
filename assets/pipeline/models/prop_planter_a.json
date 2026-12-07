@@ -1,0 +1,38 @@
+{
+  "id": "prop_planter_a",
+  "object": "terracotta planter pot with flowers, built in code",
+  "size_m": [
+    0.6,
+    null,
+    null
+  ],
+  "target_polycount": 250,
+  "procedural": {
+    "shape": "daisy",
+    "count": 9,
+    "seed": 9,
+    "height": [
+      0.14,
+      0.22
+    ],
+    "stem_color": "meadow",
+    "center_color": "mustard",
+    "petal_colors": [
+      "light",
+      "plaster_peach",
+      "coral",
+      "sky_blue",
+      "mustard"
+    ],
+    "container": {
+      "kind": "pot",
+      "height": 0.45,
+      "wall": 0.04,
+      "foot": 0.7,
+      "color": "roof_terracotta",
+      "soil": "soil"
+    },
+    "flower_scale": 1.4
+  },
+  "_doc": "Keith 07.12.2026: flowers by code. The Meshy version had shredded flowers; pot and flowers are now generated, petal is tinted per instance."
+}

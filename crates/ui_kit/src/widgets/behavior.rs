@@ -1,6 +1,7 @@
 //! Behavior of kit components: turning widget events into [`UiActivatedMsg`],
 //! test input by id, localization, tooltips, toasts and dev-mode checks.
 
+use super::input::{InputField, field_of, replace_text};
 use super::style::Styled;
 use super::theme::{L10n, Theme, UiSettings, color};
 use super::{
@@ -12,6 +13,7 @@ use crate::model::{ComponentKind as K, Intent, UiActivated, UiInput};
 use crate::text::Label;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
+use bevy::text::EditableText;
 use bevy::ui::{Checked, InteractionDisabled, UiGlobalTransform};
 use bevy::ui_widgets::{
     Activate, Button, Checkbox, SetChecked, SetSliderValue, SliderThumb, SliderValue,
@@ -86,7 +88,12 @@ fn emit(
 ) {
     let Some(id) = element.id.clone() else { return };
     let intent = intent.map_or(Intent::Local, |i| i.0.clone());
-    out.write(UiActivatedMsg(UiActivated { id, intent, value }));
+    out.write(UiActivatedMsg(UiActivated {
+        id,
+        intent,
+        value,
+        text: None,
+    }));
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
@@ -273,12 +280,15 @@ fn handle_input(
         Option<&ComputedNode>,
         Option<&InheritedVisibility>,
     )>,
+    children: Query<&Children>,
+    fields: Query<(), With<InputField>>,
+    mut editors: Query<(&mut EditableText, &InputField)>,
     mut forced: ResMut<ForcedHover>,
     mut commands: Commands,
 ) {
     for UiInputMsg(input) in inputs.read() {
         let id = input.id();
-        let Some((entity, _, is_button, is_check, is_range, disabled, computed, visibility)) =
+        let Some((entity, element, is_button, is_check, is_range, disabled, computed, visibility)) =
             elements
                 .iter()
                 .find(|(_, el, ..)| el.id.as_ref() == Some(id))
@@ -310,6 +320,18 @@ fn handle_input(
                 checked: *value != 0,
             }),
             UiInput::Hover { .. } => forced.0 = Some(entity),
+            UiInput::Type { text, .. } if element.kind == K::TextInput => {
+                let Some((mut editable, field)) =
+                    field_of(entity, &children, &fields).and_then(|f| editors.get_mut(f).ok())
+                else {
+                    continue;
+                };
+                if field.spec.accepts(text) {
+                    replace_text(&mut editable, text);
+                } else {
+                    warn!(code = "E-UI-0025", id = %id, text, "text not allowed by this input");
+                }
+            }
             _ => warn!(code = "E-UI-0023", id = %id, ?input, "element does not accept this input"),
         }
     }

@@ -29,4 +29,15 @@ WorldGen(
         scatter_cell_m: 10,
         max_query_area_m2: 16000000,
     ),
+    // Wetter: aus Startwert, Ort und Spielzeit berechnet, nicht gespeichert.
+    weather: (
+        region_cell_m: 20000,
+        change_minutes: 60,
+        storms_per_face_per_day: 2,
+        storm_radius_m: (3000, 9000),
+        storm_speed_kmh: (20, 60),
+        storm_hours: (6, 18),
+        storm_bft: 10,
+        storm_area_m: 60000,
+    ),
 )

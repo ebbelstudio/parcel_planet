@@ -10,6 +10,7 @@ mod args;
 mod control;
 mod gallery;
 mod intents;
+mod new_game;
 mod script;
 mod world;
 
@@ -78,7 +79,11 @@ fn main() -> AppExit {
             dev_mode: true,
         },
     })
-    .add_plugins((intents::IntentsPlugin, script::ScriptPlugin::new(&args)));
+    .add_plugins((
+        intents::IntentsPlugin,
+        new_game::NewGamePlugin,
+        script::ScriptPlugin::new(&args),
+    ));
     match args.view {
         args::View::Gallery => {
             app.add_plugins(gallery::GalleryPlugin)

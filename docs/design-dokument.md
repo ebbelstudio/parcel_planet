@@ -20,7 +20,7 @@ Diese Regeln gelten für jedes System:
 
 ## Spielwelt
 
-Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehreren Kontinenten, prozedural aus einem Startwert erzeugt.
+Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehreren Kontinenten, prozedural aus einem Startwert erzeugt. Der Startwert (Seed) ist bei jeder neuen Partie zufällig; wer eine bestimmte Welt will, gibt ihn fest ein (Keith, 07.12.2026). Der verwendete Startwert wird angezeigt, geloggt und im Spielstand gespeichert, sodass jede Welt wiederherstellbar ist. Zufällige Startwerte haben höchstens 12 Ziffern.
 
 - **Zoom:** Von weit oben sieht man den Globus mit Wolken, Flugzeugen und Schiffsrouten. Beim Heranzoomen flacht die Ansicht nahtlos ab bis zur schrägen Stadtansicht. Die Krümmung bleibt in der Fernsicht immer spürbar.
 - **Staaten:** Der Planet ist in mehrere Staaten geteilt, die nach Einwohnerzahl, Stadtgröße und Städtezahl ausgeglichen sind. Jeder Staat hat eine eigene Staatspost. Vertrauen wird pro Staat gesammelt. Sendungen über eine Grenze gehen durch den Zoll, der automatisch abgewickelt wird und Zeit und Gebühren kostet.
@@ -31,6 +31,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
 - **Heimatgebiet:** Jeder Spieler startet in einer eigenen Stadt, in der die Einwohner ihm gegenüber eine Start-Markentreue haben.
 - **Zeit:** Ein Spieltag dauert rund 12 Minuten bei Normaltempo. Ein Simulationstick entspricht 10 Sekunden Spielzeit, also 8.640 Ticks pro Spieltag; die drei Tempi laufen mit 12, 24 und 36 Ticks pro Sekunde (Wert in balance/time.ron). Es gibt drei Geschwindigkeiten, Tag und Nacht, Wochentage und Saisonspitzen wie Weihnachten.
 - **Ereignisse:** Wetter beeinflusst Verkehr, See- und Luftfracht. Streiks entstehen aus schlechten Arbeitsbedingungen und nie zufällig.
+- **Wetter (07.12.2026):** Das Wetter gehört zur Simulation, weil es Spielwirkung hat. Es wird wie das Gelände aus Startwert, Ort und Spielzeit berechnet und nicht gespeichert: Wind in Beaufort (0 bis 12), Windrichtung in Grad und Niederschlag in vier Stufen (trocken, leicht, mäßig, stark), je Wetterregion von 20 km und mit stündlichem Wechsel, fließend dazwischen. Das Biom legt den üblichen Windbereich und die Regenneigung fest. Dazu ziehen Sturmzellen als Kreise geradlinig über die Würfelseiten (zwei je Seite und Tag, 3 bis 9 km Radius, 20 bis 60 km/h, 6 bis 18 Stunden); im Zentrum herrscht Windstärke 10, zum Rand drei Stufen weniger, und es regnet stark. Ändert sich das Wetter in der Hauptstadt eines Staates spürbar (Windstärke, Niederschlag oder Windrichtung um eine von acht Himmelsrichtungen), meldet die Simulation das. Alle Werte stehen in content/worldgen und content/biomes. Die Wirkung auf Verkehr, Schiffe und Flugzeuge folgt mit diesen Systemen.
 
 ## Wirtschaftssimulation
 
@@ -196,6 +197,14 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 - **Bahnpost:** In Sortierwaggons sortiert Personal die Post während der Fahrt vor. Die Sendungen kommen nach Zustellbezirken geordnet an und sparen Zeit im Sortierzentrum am Ziel.
 - Am Bahnhof braucht der Spieler eine Ladezone oder ein Sortierzentrum mit Gleisanschluss.
 - Eigene Strecken und Bahnhöfe sind möglich, aber wie Häfen und Flughäfen extrem teuer.
+
+### Frachtterminals (Keith, 07.12.2026)
+
+- In öffentlichen Häfen, Flughäfen und Bahnhöfen kann der Spieler ein Frachtterminal kaufen. Dort werden ausschließlich seine eigenen Sendungen umgeschlagen.
+- Ein gekauftes Terminal ist eine Fläche an der Anlage (Keith, 07.12.2026). Auf ihr platziert der Spieler Ausrüstung wie Ladekräne, Ladeflächen und Förderbänder selbst auf einem Raster von 8 × 8 m je Platz, im selben Raster-Editor wie Sortierzentren und Fahrzeuge. Die Fläche hat eine feste Größe in Plätzen; die gesetzte Ausrüstung bestimmt den Durchsatz des Terminals. Gleise, Kaimauer und Landebahnen gehören zur Anlage selbst.
+- Ohne eigenes Terminal läuft der Umschlag über die öffentliche Abfertigung der Anlage. Sie wird mit allen anderen Firmen geteilt, ist langsamer und hat Wartezeiten, wenn viele Firmen gleichzeitig umschlagen.
+- Wer einen eigenen Hafen, Flughafen oder Bahnhof baut, braucht dort kein gekauftes Terminal: Die ganze Anlage gehört ihm, und er belegt ihr Raster frei mit Ausrüstung.
+- Datenmodell (vorgesehen, gebaut mit dem Fernverkehr): Verkehrsanlage (Art: Hafen, Flughafen, Bahnhof; Besitz: öffentlich oder Firma) mit öffentlicher Abfertigung und Terminal-Stellplätzen; Terminal (Firma, Anlage, Fläche in Plätzen zu 8 × 8 m); gesetzte Ausrüstung (Typ aus `content/` mit Größe in Plätzen und Durchsatz je Stunde, Position und Drehung auf dem Raster). Kauf und Ausrüstung laufen über Kommandos.
 
 ## Unternehmen
 
@@ -363,7 +372,7 @@ Die Arbeitsaufträge für die Bau-Threads stehen in [Parcel Planet: Specs und Fr
 - **UI-Designsystem:** eigenes UI-Kit auf Bevy UI mit Design-Tokens, festen IDs für jedes Bedienelement und Komponenten-Galerie.
 - **Kommandos und Events:** einziger Weg in die Simulation, Grundlage für Netzwerk, KI, Replays und Tests.
 - **Content-Daten:** Fahrzeuge, Waren, Gebäude, Bauteile und alle Balancing-Werte als RON-Dateien.
-- **Raster-Editor:** ein Editor für Sortierzentren, Filialen, Fahrzeug-Innenräume und Waggons.
+- **Raster-Editor:** ein Editor für Sortierzentren, Filialen, Fahrzeug-Innenräume, Waggons und Frachtterminals.
 - **Testschnittstelle und Logs:** JSON-RPC für das Programm ohne Fenster und den Client, Screenshots, Fehlercodes, Absturzberichte.
 - **Lokalisierung:** Fluent, ICU4X-Formate, Glossar, Pseudo-Sprache für Layout-Tests.
 - **Animation und Audio-Stil:** beides nur über Events ausgelöst, passend zur warmen Optik.

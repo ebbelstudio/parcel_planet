@@ -32,7 +32,7 @@ icu_locale_core = "2"
 icu_provider = { version = "2", features = ["sync"] }
 memory-stats = "1"
 # One feature set for every crate, so Cargo builds Bevy only once.
-bevy = { version = "0.20.1", default-features = false, features = ["ui", "3d", "tonemapping_luts"] }
+bevy = { version = "0.20.1", default-features = false, features = ["ui", "3d", "tonemapping_luts", "system_clipboard"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

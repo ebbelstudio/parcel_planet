@@ -322,6 +322,24 @@
         details: "Das Element ist gerade nicht zu sehen (geschlossener Dialog, anderer Reiter). Ein Mensch könnte es nicht bedienen; erst öffnen, dann bedienen.",
     ),
     (
+        code: "E-UI-0025",
+        system: "ui",
+        summary: "Text passt nicht in das Eingabefeld.",
+        details: "Das Feld erlaubt nur bestimmte Zeichen (z. B. nur Ziffern) oder eine Höchstlänge. Der Text wurde nicht übernommen.",
+    ),
+    (
+        code: "E-UI-0026",
+        system: "ui",
+        summary: "Seed zu groß.",
+        details: "Ein Seed ist eine ganze Zahl bis 18446744073709551615. Der Dialog zeigt den Fehler an und startet keine Welt.",
+    ),
+    (
+        code: "E-UI-0027",
+        system: "ui",
+        summary: "Seed konnte nicht in die Zwischenablage kopiert werden.",
+        details: "Das System hat den Zugriff auf die Zwischenablage abgelehnt. Der Seed bleibt im Spiel sichtbar und kann abgeschrieben werden.",
+    ),
+    (
         code: "E-UI-0030",
         system: "ui",
         summary: "Unbekanntes Client-Kommando.",

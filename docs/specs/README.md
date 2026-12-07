@@ -12,7 +12,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | UI-Designsystem | Bedienung und Aussehen aller Bildschirme, feste IDs | alle Bildschirme | Oberfläche | `ui-designsystem.md` |
 | Kommandos und Events | einziger Weg in die Simulation; Grundlage für Netzwerk, KI, Replays, Tests | alle | Fundament | `kommandos-und-events.md` |
 | Content-Daten | Fahrzeuge, Waren, Gebäude, Bauteile, Balancing als Datendateien | alle Spielsysteme, Balancing-KI | Fundament | `content-daten.md` |
-| Raster-Editor | ein Editor für Sortierzentren, Fahrzeuge, Waggons, Filialen | Sortierzentren, Fahrzeuge | Sortierzentren | `raster-editor.md` |
+| Raster-Editor | ein Editor für Sortierzentren, Fahrzeuge, Waggons, Filialen, Frachtterminals | Sortierzentren, Fahrzeuge | Sortierzentren | `raster-editor.md` |
 | Testschnittstelle und Logs | Claude bedient und prüft alles, Fehler sind jederzeit lesbar | Claude, Tests, Bots | Testschnittstelle | `testschnittstelle-und-logs.md` |
 | Lokalisierung | alle Texte und Formate, Glossar | alle | Fundament | `lokalisierung.md` |
 | Animation und Audio-Stil | Bewegung und Klang passend zur Optik, beides nur über Events | Darstellung, Ton | Animation, Ton | `animation.md`, `audio-stil.md` |
