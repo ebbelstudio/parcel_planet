@@ -163,7 +163,7 @@ pub fn switch(kit: &Kit, seed: u64, to_right: bool, key: u64) -> Mesh {
     // point machine beside the switch blades
     let side = if to_right { -1.0 } else { 1.0 };
     let p = [side * 1.6, 0.0, -l / 2.0 + 2.0];
-    m.cuboid(add(p, [-0.3, 0.0, -0.4]), add(p, [0.3, 0.5, 0.4]), kit.color("infra.machine"), false);
+    m.bevel_box(add(p, [-0.3, 0.0, -0.4]), add(p, [0.3, 0.5, 0.4]), kit.num("bevel.wall"), kit.color("infra.machine"), false);
     m
 }
 

@@ -165,6 +165,84 @@ impl Mesh {
         }
     }
 
+    /// Box with chamfered edges of size `b`, to match the bevelled edges of
+    /// the Meshy models (44 triangles instead of 12). `bottom: false` leaves
+    /// out the flat face on the ground, the chamfers there stay.
+    pub fn bevel_box(&mut self, min: V3, max: V3, b: f32, color: u8, bottom: bool) {
+        let size = sub(max, min);
+        let b = b.min(size[0] * 0.45).min(size[1] * 0.45).min(size[2] * 0.45);
+        if b <= 1e-4 {
+            self.cuboid(min, max, color, bottom);
+            return;
+        }
+        let center = scale(add(min, max), 0.5);
+        // corner with signs `s`, pulled in by `b` on every axis except `keep`
+        let p = |s: [usize; 3], keep: usize| -> V3 {
+            let mut v = [0.0; 3];
+            for k in 0..3 {
+                let edge = if s[k] == 1 { max[k] } else { min[k] };
+                v[k] = if k == keep {
+                    edge
+                } else if s[k] == 1 {
+                    edge - b
+                } else {
+                    edge + b
+                };
+            }
+            v
+        };
+        for a in 0..3 {
+            let (u, v) = ((a + 1) % 3, (a + 2) % 3);
+            for sa in 0..2 {
+                if a == 1 && sa == 0 && !bottom {
+                    continue;
+                }
+                let corner = |su: usize, sv: usize| {
+                    let mut s = [0; 3];
+                    s[a] = sa;
+                    s[u] = su;
+                    s[v] = sv;
+                    p(s, a)
+                };
+                self.convex_quad([corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)], center, color);
+            }
+        }
+        for e in 0..3 {
+            let (u, v) = ((e + 1) % 3, (e + 2) % 3);
+            for su in 0..2 {
+                for sv in 0..2 {
+                    let mut s0 = [0; 3];
+                    s0[u] = su;
+                    s0[v] = sv;
+                    let mut s1 = s0;
+                    s1[e] = 1;
+                    self.convex_quad([p(s0, u), p(s1, u), p(s1, v), p(s0, v)], center, color);
+                }
+            }
+        }
+        for i in 0..8 {
+            let s = [i & 1, (i >> 1) & 1, (i >> 2) & 1];
+            self.convex_tri(p(s, 0), p(s, 1), p(s, 2), center, color);
+        }
+    }
+
+    /// Triangle of a convex body, turned so it faces away from `center`.
+    pub fn convex_tri(&mut self, a: V3, b: V3, c: V3, center: V3, color: u8) {
+        let n = cross(sub(b, a), sub(c, a));
+        let mid = scale(add(add(a, b), c), 1.0 / 3.0);
+        if dot(n, sub(mid, center)) >= 0.0 {
+            self.tri(a, b, c, color);
+        } else {
+            self.tri(a, c, b, color);
+        }
+    }
+
+    /// Quad of a convex body (corners in order), turned to face away from `center`.
+    pub fn convex_quad(&mut self, q: [V3; 4], center: V3, color: u8) {
+        self.convex_tri(q[0], q[1], q[2], center, color);
+        self.convex_tri(q[0], q[2], q[3], center, color);
+    }
+
     /// Square beam of thickness `t` from `a` to `b` (poles, rails, wires, braces).
     pub fn beam(&mut self, a: V3, b: V3, t: f32, color: u8) {
         self.beam_wh(a, b, t, t, color);
