@@ -482,6 +482,13 @@ dependencies = [
 [[package]]
 name = "tools"
 version = "0.1.0"
+dependencies = [
+ "clap",
+ "control",
+ "serde_json",
+ "telemetry",
+ "tempfile",
+]
 
 [[package]]
 name = "tracing"

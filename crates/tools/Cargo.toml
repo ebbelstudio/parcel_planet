@@ -1,5 +1,6 @@
 [package]
 name = "tools"
+description = "Developer tools: pp-cli calls the control interface of pp-headless or a running client."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,4 +9,15 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[[bin]]
+name = "pp-cli"
+path = "src/bin/pp-cli.rs"
+
 [dependencies]
+clap = { version = "4", features = ["derive"] }
+control = { path = "../control" }
+serde_json = "1"
+telemetry = { path = "../telemetry" }
+
+[dev-dependencies]
+tempfile = "3"
