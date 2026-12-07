@@ -14,7 +14,6 @@ mod script;
 use bevy::log::{BoxedLayer, LogPlugin};
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
-use std::path::PathBuf;
 use std::sync::OnceLock;
 use telemetry::{Config, CrashReporter, Level, Telemetry};
 use ui_kit::tokens::ColorToken;
@@ -40,7 +39,7 @@ fn main() -> AppExit {
         telemetry.clone(),
     );
     reporter.install_panic_hook();
-    let root = project_root();
+    let root = content::repo_root();
     let tokens = ui_kit::Tokens::builtin();
     let clear = color(tokens.color(ColorToken::SurfaceBase));
 
@@ -104,11 +103,4 @@ static TELEMETRY: OnceLock<Telemetry> = OnceLock::new();
 /// (`log.tail`, `errors.list`).
 fn telemetry_layer(_: &mut App) -> Option<BoxedLayer> {
     TELEMETRY.get().map(|t| Box::new(t.layer()) as BoxedLayer)
-}
-
-/// The repository root: `PP_ROOT`, else the workspace this binary was built in.
-fn project_root() -> PathBuf {
-    std::env::var_os("PP_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."))
 }
