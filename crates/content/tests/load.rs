@@ -69,7 +69,7 @@ fn broken_reference_names_file_line_entry_field() {
     let text = std::fs::read_to_string(&path)
         .unwrap()
         .replace("\"karlsen_motors\"", "\"nobody_motors\"");
-    std::fs::write(&path, text).unwrap();
+    std::fs::write(&path, &text).unwrap();
     let errors = errors_for(&root);
     let e = errors
         .iter()
@@ -77,7 +77,12 @@ fn broken_reference_names_file_line_entry_field() {
         .expect("manufacturer error");
     assert_eq!(e.file, PathBuf::from("content/vehicles/postvan.ron"));
     assert_eq!(e.entry.as_deref(), Some("postvan_a"));
-    assert_eq!(e.line, Some(6));
+    let line = text
+        .lines()
+        .position(|l| l.contains("nobody_motors"))
+        .unwrap()
+        + 1;
+    assert_eq!(e.line, Some(line));
     assert!(e.message.contains("nobody_motors"));
     std::fs::remove_dir_all(root).unwrap();
 }
@@ -189,9 +194,11 @@ fn new_vehicle_type_needs_no_code() {
     class: Transporter,
     interior_grid: (w: 8, h: 4, levels: 1, cell_mm: 500),
     speed_kmh: 80,
-    fuel: Electric(kwh_per_100km: 30),
+    fuel: Electric(kwh_per_100km: 30, battery_kwh: 75),
     price_cents: 3_200_000,
     maintenance_cents_per_day: 3_000,
+    service_interval_km: 20_000,
+    service_cents: 50_000,
     available: (min_world_wealth: 0),
 )"#,
     )
@@ -220,9 +227,11 @@ fn ships_carry_exactly_their_deck_load() {
     class: Ship,
     interior_grid: (w: 24, h: 60, levels: 1, cell_mm: 500),
     speed_kmh: 30,
-    fuel: Diesel(l_per_100km: 1500),
+    fuel: Diesel(l_per_100km: 1500, tank_l: 60_000),
     price_cents: 100,
     maintenance_cents_per_day: 0,
+    service_interval_km: 20_000,
+    service_cents: 100,
     available: (min_world_wealth: 0),
     {containers}
 )"#
@@ -369,6 +378,54 @@ fn grid_parts_need_consistent_roles_and_scanner_values() {
 }
 
 #[test]
+fn fuel_and_service_values_must_be_consistent() {
+    let root = scratch("fleet");
+    let edit = |file: &str, from: &str, to: &str| {
+        let path = root.join(file);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{file}: {from}");
+        std::fs::write(&path, text.replace(from, to)).unwrap();
+    };
+    // A service bay without mechanics, a pump that counts parcels.
+    edit(
+        "content/grid_parts/fleet.ron",
+        "vehicles_per_day: 3, staff: 2",
+        "vehicles_per_day: 3, staff: 0",
+    );
+    edit(
+        "content/grid_parts/fleet.ron",
+        "vehicles_per_day: 60,",
+        "throughput_per_hour: 60,",
+    );
+    // A van without a tank, an own bay slower than the public workshop,
+    // an interval range that excludes the manufacturer's interval.
+    edit("content/vehicles/postvan.ron", "tank_l: 60", "tank_l: 0");
+    edit(
+        "balance/fleet.ron",
+        "own_service_minutes: 180",
+        "own_service_minutes: 600",
+    );
+    edit(
+        "balance/fleet.ron",
+        "service_interval_min_permille: 500",
+        "service_interval_min_permille: 1_200",
+    );
+    let errors = errors_for(&root);
+    let err = |entry: &str, field: &str| {
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some(entry) && e.field.as_deref() == Some(field))
+    };
+    assert!(err("service_bay", "staff"), "{errors:?}");
+    assert!(err("fuel_pump", "vehicles_per_day"), "{errors:?}");
+    assert!(!err("charger_fast", "vehicles_per_day"), "{errors:?}");
+    assert!(err("postvan_a", "fuel"), "{errors:?}");
+    assert!(err("fleet", "own_service_minutes"), "{errors:?}");
+    assert!(err("fleet", "service_interval_min_permille"), "{errors:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn planes_are_the_fastest_vehicles() {
     let root = scratch("planes");
     std::fs::write(
@@ -381,9 +438,11 @@ fn planes_are_the_fastest_vehicles() {
     class: Plane,
     interior_grid: (w: 8, h: 4, levels: 1, cell_mm: 500),
     speed_kmh: 60,
-    fuel: Diesel(l_per_100km: 300),
+    fuel: Diesel(l_per_100km: 300, tank_l: 20_000),
     price_cents: 30_000_000,
     maintenance_cents_per_day: 30_000,
+    service_interval_km: 20_000,
+    service_cents: 100_000,
     available: (min_world_wealth: 0),
 )"#,
     )

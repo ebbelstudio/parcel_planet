@@ -16,3 +16,13 @@ grid-spiral-conveyor-name = Wendelförderer
 grid-spiral-conveyor-desc = Bringt Pakete platzsparend auf eine andere Ebene.
 grid-manual-check-name = Nachkontrolle
 grid-manual-check-desc = Personal liest nicht erkannte Pakete von Hand und legt sie zurück aufs Band.
+
+# Tanken, Laden und Wartung der eigenen Fahrzeuge
+grid-fuel-pump-name = Zapfsäule
+grid-fuel-pump-desc = Eigene Dieselzapfsäule. Tanken zum Großhandelspreis, ohne Umweg zur Tankstelle.
+grid-charger-depot-name = Ladepunkt
+grid-charger-depot-desc = Lädt ein Elektrofahrzeug über Nacht. Günstig, aber langsam.
+grid-charger-fast-name = Schnellladesäule
+grid-charger-fast-desc = Lädt Elektrofahrzeuge in kurzer Zeit, auch zwischen zwei Touren.
+grid-service-bay-name = Werkstattplatz
+grid-service-bay-desc = Mechaniker warten und reparieren eigene Fahrzeuge, schneller und billiger als die öffentliche Werkstatt.

@@ -230,10 +230,25 @@ Schmuggel spielt erst eine Rolle, sobald ein Unternehmen international tätig is
 - Start mit einem Postwagen, später Transporter, LKW, Kühlfahrzeuge, Züge mit Waggons, Schiffe und Flugzeuge.
 - Der Innenraum wird in einem Raster-Editor ausgebaut: Regale, Paletten, Sortierhilfen, Kühlfächer, gepolsterte und gesicherte Fächer.
 - Der Ausbau bestimmt Kapazität und Zugriffszeit pro Stopp. Ein gut sortierter Wagen schafft mehr Stopps pro Schicht.
-- Fahrzeuge brauchen Kraftstoff oder Strom und Wartung und können Pannen haben. Unfälle gibt es nicht.
+- Fahrzeuge brauchen Kraftstoff oder Strom und Wartung und können Pannen haben. Unfälle gibt es nicht (Einzelheiten unten).
 - Stark befahrene Straßen stauen sich.
 
 Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder gebraucht erworben, altern, wechseln über den Gebrauchtmarkt den Besitzer (auch aus Insolvenzen) und werden am Ende verschrottet. Kein Fahrzeug verschwindet einfach.
+
+**Tanken, Laden und Wartung (Keith, 07.12.2026):** Jedes Fahrzeug hat einen Tank oder Akku mit Reichweite und muss in festen Abständen in die Werkstatt. Dafür gibt es drei Wege, die der Spieler mischen kann:
+
+- **Öffentlich:** Tankstellen, Ladesäulen und Werkstätten in den Städten. Sofort verfügbar, aber teuer (Aufschlag auf Kraftstoff und deutlich auf die Wartung), und jeder Halt kostet einen Umweg und Zeit. Werkstätten brauchen länger als eine eigene.
+- **Im Sortierzentrum:** Zapfsäule, Ladepunkte und Werkstattplätze werden im Raster des Sortierzentrums gebaut. Getankt wird beim Beladen zum Großhandelspreis, gewartet über Nacht oder in wenigen Stunden.
+- **Eigener Fuhrparkhof:** ein eigenes Grundstück mit denselben Anlagen, Stellplätzen und mehr Platz, auch näher an den Zustellbezirken. Lohnt sich ab einer größeren Flotte.
+
+Kein Micromanagement: Eine Automatik plant Tanken und Wartung. Vor jeder Tour prüft sie die Reichweite samt Reserve und tankt am Stützpunkt oder legt einen Halt an der günstigsten Tankstelle mit dem kleinsten Umweg ein. Liegenbleiben mit leerem Tank gibt es deshalb nicht. Fällige Wartung legt sie in die Nacht oder in eine Lücke im Tourenplan und weicht auf die öffentliche Werkstatt aus, wenn die eigene voll ist. Der Spieler stellt je Standort oder Firma nur wenige Regler ein:
+
+- **Tankschwelle:** ab welchem Füllstand getankt wird.
+- **Wartungsintervall:** in Prozent der Herstellerangabe, von 50 % (sicher, teuer) bis 200 % (billig, mehr Pannen).
+- **Ersatzfahrzeuge:** wie viele Fahrzeuge der Standort für Pannen zurückhält.
+- **Öffentliche Anlagen erlaubt:** ja oder nein.
+
+Pannen haben eine Ursache: Ihr Risiko je Kilometer steigt mit überzogener Wartung und mit dem Fahrzeugalter. Bei einer Panne wartet das Fahrzeug auf den Abschleppwagen und fällt für die Reparatur aus. Ein Ersatzfahrzeug übernimmt die Ladung, sonst kommen die Sendungen zu spät. Abschleppen und Reparatur kosten mehr als eine Wartung. Ein altes Fahrzeug wird so immer teurer im Unterhalt und wird irgendwann besser verkauft oder verschrottet. Alle Werte stehen in `balance/fleet.ron`, die Werte je Fahrzeug in `content/vehicles/` und die Anlagen in `content/grid_parts/fleet.ron`.
 
 ### Routen
 

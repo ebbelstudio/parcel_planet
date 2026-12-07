@@ -636,3 +636,76 @@ fn dump_fullness() {
         );
     }
 }
+
+#[test]
+#[ignore = "prints figures about the street net of some cities"]
+fn dump_net() {
+    let g = game(5, 12, 60_000);
+    for (i, st) in g.state().streets.iter().enumerate() {
+        let n = st.nodes.len();
+        let mut out: Vec<Vec<f64>> = vec![Vec::new(); n];
+        for s in st.segments.iter().filter(|s| s.built) {
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            let ang = f64::from(b.y_dm - a.y_dm)
+                .atan2(f64::from(b.x_dm - a.x_dm))
+                .to_degrees();
+            out[s.a as usize].push(ang);
+            out[s.b as usize].push(ang + 180.0);
+        }
+        let (mut dead, mut junctions, mut acute, mut four) = (0, 0, 0, 0);
+        for o in &mut out {
+            match o.len() {
+                0 | 2 => continue,
+                1 => {
+                    dead += 1;
+                    continue;
+                }
+                _ => {}
+            }
+            junctions += 1;
+            four += usize::from(o.len() >= 4);
+            for a in o.iter_mut() {
+                *a = a.rem_euclid(360.0);
+            }
+            o.sort_by(f64::total_cmp);
+            let k = o.len();
+            let least = (0..k)
+                .map(|j| (o[(j + 1) % k] - o[j]).rem_euclid(360.0))
+                .fold(f64::MAX, f64::min);
+            acute += usize::from(least < 50.0);
+        }
+        let mut depths: Vec<(i64, bool)> = st
+            .blocks
+            .iter()
+            .filter(|b| b.kind == BlockKind::Housing)
+            .map(|b| {
+                let k = b.outline.len();
+                let (mut a2, mut per) = (0f64, 0f64);
+                for j in 0..k {
+                    let (p, q) = (b.outline[j], b.outline[(j + 1) % k]);
+                    a2 += f64::from(p.0) * f64::from(q.1) - f64::from(q.0) * f64::from(p.1);
+                    per += f64::from(q.0 - p.0).hypot(f64::from(q.1 - p.1));
+                }
+                ((a2.abs() / per) as i64 / 10, b.central)
+            })
+            .collect();
+        depths.sort();
+        let pick = |c: bool, q: usize| {
+            let v: Vec<i64> = depths.iter().filter(|d| d.1 == c).map(|d| d.0).collect();
+            if v.is_empty() {
+                0
+            } else {
+                v[(v.len() - 1) * q / 100]
+            }
+        };
+        println!(
+            "city {i}: junctions {junctions} (four-way {four}, acute {acute}), dead ends {dead}, block depth m core {}/{}/{} outside {}/{}/{}",
+            pick(true, 10),
+            pick(true, 50),
+            pick(true, 90),
+            pick(false, 10),
+            pick(false, 50),
+            pick(false, 90),
+        );
+    }
+}

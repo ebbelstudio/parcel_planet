@@ -11,9 +11,11 @@ Vehicle(
     class: Ship,
     interior_grid: (w: 14, h: 38, levels: 1, cell_mm: 500),
     speed_kmh: 28,
-    fuel: Diesel(l_per_100km: 900),
+    fuel: Diesel(l_per_100km: 900, tank_l: 30_000),
     price_cents: 120_000_000,
     maintenance_cents_per_day: 60_000,
+    service_interval_km: 20_000,
+    service_cents: 2_000_000,
     available: (min_world_wealth: 1_000_000),
     containers: Some((size: Ft20, bays: 2, rows: 2, tiers: 2)),
 )
