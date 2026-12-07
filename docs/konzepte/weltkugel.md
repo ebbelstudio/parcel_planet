@@ -6,11 +6,11 @@ Online-Fassung: https://claude.ai/artifact/4SN971HM3DqbKGXdE4tVGo
 
 ## Kurzfassung
 
-Der Planet wird eine echte Kugel mit 150 km Radius, auf der Kontinente, Klima, Staaten, Städte und Verkehrswege in dieser Reihenfolge aus dem Startwert entstehen. Die wichtigsten Entscheidungen:
+Der Planet wird eine echte Kugel mit 350 km Radius, auf der Kontinente, Klima, Staaten, Städte und Verkehrswege in dieser Reihenfolge aus dem Startwert entstehen. Die wichtigsten Entscheidungen:
 
-- **Größe:** Radius 150 km, Umfang 942 km, Oberfläche rund 283.000 km², davon etwa 32 % Land. Innerhalb der Städte gilt weiter 1 Einheit = 1 m.
+- **Größe:** Radius 350 km, Umfang 2.199 km, Oberfläche rund 1,54 Mio. km², davon etwa 32 % Land. Innerhalb der Städte gilt weiter 1 Einheit = 1 m.
 - **Aufteilung:** Die Würfelkugel bleibt, bekommt aber feste Maße, eine gleichwinklige Abbildung und eine Nachbarschaftstabelle für alle 12 Kanten und 8 Ecken. Alle Felder werden im Raum abgetastet und sind dadurch von selbst nahtlos.
-- **Zwei Ebenen:** Ein Grobraster mit rund 393.000 Zellen von etwa 0,9 km trägt Platten, Höhen, Klima, Flüsse und Staaten. Das feine Gelände bleibt eine reine Funktion aus Grobraster und Rauschen und wird nicht gespeichert.
+- **Zwei Ebenen:** Ein Grobraster mit rund 393.000 Zellen von etwa 2,1 km trägt Platten, Höhen, Klima, Flüsse und Staaten. Das feine Gelände bleibt eine reine Funktion aus Grobraster und Rauschen und wird nicht gespeichert.
 - **Gelände:** Plattentektonik light erzeugt Kontinente und Gebirge, eine vereinfachte Flusserosion schneidet Täler, Flüsse laufen bergab bis ins Meer oder in einen See.
 - **Klima:** Temperatur aus Breitengrad, Höhe und Meeresnähe, Regen aus Windgürteln mit Regenschatten. Daraus folgen die Biome.
 - **Staaten:** Sechs Staaten wachsen von ihren Hauptstädten aus und enden an Gebirgskämmen, großen Flüssen und Küsten. Jeder Staat hat ein Leitbiom statt eines einzigen Bioms.
@@ -45,38 +45,38 @@ Was bleibt, weil es sich bewährt hat:
 
 ## Planetengröße und Maßstab
 
-Empfohlen ist ein Radius von 150 km. Er ist der kleinste Wert, bei dem sechs Staaten mit Hinterland Platz haben, und der größte, bei dem Städte aus dem Orbit noch als Flecken erkennbar sind.
+Der Radius ist 350 km. Keith hat das am 07.12.2026 entschieden: Ein Flugzeug soll mit 100 km/h etwa einen Spieltag für eine Umrundung brauchen und das schnellste Verkehrsmittel bleiben. Die erste Fassung dieses Konzepts hatte 150 km empfohlen; damit wäre das Flugzeug bei einem Tag je Umrundung langsamer als ein LKW gewesen. Die Klimagürtel sind jetzt rund 150 km breit, eine Stadt ist aus dem Orbit noch etwa 4 Pixel groß.
 
-| Größe | Wert bei Radius 150 km |
+| Größe | Wert bei Radius 350 km |
 | --- | --- |
-| Umfang | 942 km |
+| Umfang | 2.199 km |
 | Weiteste Entfernung (halber Umfang) | 471 km |
-| Oberfläche | rund 283.000 km² |
-| Land bei 32 % | rund 90.000 km² |
-| Kante einer Würfelseite | 235,6 km |
-| Staat mit Hinterland | 10.000 bis 14.000 km² |
-| Abstand der Städte im Staat | 30 bis 60 km |
-| Abstand der Hauptstädte | mindestens 90 km |
+| Oberfläche | rund 1,54 Mio. km² |
+| Land bei 32 % | rund 493.000 km² |
+| Kante einer Würfelseite | 549,8 km |
+| Staat | bis 40.000 km² bebaubare Fläche, der Rest ist Wildnis |
+| Abstand der Städte im Staat | 70 bis 160 km |
+| Abstand der Hauptstädte | mindestens 200 km |
 | Höchste Berge | 2.500 m |
 
-Begründung:
+Begründung (die Werte der ersten Fassung für 150 km stehen in der Versionsgeschichte):
 
-- **Flächenbedarf:** Eine Stadt mit 10.000 Einwohnern belegt etwa 3 km², ein Staat mit vier Städten, Feldern, Wäldern und Bergwerken braucht mindestens 10.000 km². Sechs Staaten und ein Drittel Wildnis ergeben rund 90.000 km² Land.
-- **Krümmung:** Aus 2 km Höhe liegt der Horizont 24 km entfernt, die Krümmung ist in jeder Fernsicht sichtbar. In einer Stadt fällt der Boden 2 km von der Mitte nur um 13 m ab, die Stadt wirkt flach.
-- **Sichtbarkeit:** Füllt der Planet den Bildschirm, ist eine Stadt von 3 km Breite etwa 9 Pixel groß. Bei 600 km Radius wäre sie kleiner als 3 Pixel.
-- **Berge:** 2.500 m sind 1,7 % des Radius. Auf der Erde sind es 0,14 %. Gebirge sind dadurch schon aus dem Orbit als Relief zu sehen, was zum stilisierten Planeten passt.
+- **Flächenbedarf:** Eine Stadt mit 10.000 Einwohnern belegt etwa 3 km². Sechs Staaten mit je bis zu 40.000 km² bebaubarer Fläche belegen höchstens die Hälfte der rund 493.000 km² Land, der Rest ist Wildnis und Raum für Fernverkehr.
+- **Krümmung:** Aus 2 km Höhe liegt der Horizont 37 km entfernt, die Krümmung ist in jeder Fernsicht sichtbar. In einer Stadt fällt der Boden 2 km von der Mitte nur um 6 m ab, die Stadt wirkt flach.
+- **Sichtbarkeit:** Füllt der Planet den Bildschirm, ist eine Stadt von 3 km Breite etwa 4 Pixel groß. Städte brauchen in der Orbitansicht deshalb ein Symbol oder einen Lichtfleck.
+- **Berge:** 2.500 m sind 0,7 % des Radius. Auf der Erde sind es 0,14 %. Gebirge sind dadurch schon aus dem Orbit als Relief zu sehen, was zum stilisierten Planeten passt.
 
 Reisezeiten bei reiner Fahrt. Eine Spielstunde dauert bei Normaltempo 30 Sekunden.
 
 | Strecke | Entfernung | Fahrzeug und Tempo | Spielzeit | Echtzeit bei Normaltempo |
 | --- | --- | --- | --- | --- |
-| Nachbarstadt im Staat | 40 km | LKW, 80 km/h | 30 min | 15 s |
-| Quer durch einen Staat | 110 km | LKW, 80 km/h | 1 h 20 min | 40 s |
-| Quer über einen Kontinent | 300 km | Zug, 110 km/h | 2 h 45 min | 1 min 20 s |
-| Quer über einen Kontinent | 300 km | LKW, 80 km/h | 3 h 45 min | 1 min 50 s |
-| Nachbarkontinent über See | 250 km | Schiff, 20 km/h | 12 h 30 min | 6 min 15 s |
-| Weitester Seeweg mit Umwegen | 600 km | Schiff, 20 km/h | 30 h | 15 min |
-| Weitester Flug | 471 km | Flugzeug, 350 km/h | 1 h 20 min | 40 s |
+| Nachbarstadt im Staat | 100 km | LKW, 70 km/h | 1 h 25 min | 43 s |
+| Quer durch einen Staat | 250 km | LKW, 70 km/h | 3 h 35 min | 1 min 47 s |
+| Quer über einen Kontinent | 700 km | Zug, 80 km/h | 8 h 45 min | 4 min 23 s |
+| Quer über einen Kontinent | 700 km | LKW, 70 km/h | 10 h | 5 min |
+| Nachbarkontinent über See | 600 km | Schiff, 25 km/h | 24 h | 12 min |
+| Weitester Seeweg mit Umwegen | 1.400 km | Schiff, 25 km/h | 56 h | 28 min |
+| Weitester Flug | 1.100 km | Flugzeug, 100 km/h | 11 h | 5 min 30 s |
 
 Die Tempi für Schiff und Flugzeug sind bewusst niedriger als in der Wirklichkeit, so wie die Schiffe bewusst kürzer sind. Zusammen mit Fahrplan, Umschlag und Zoll ergeben sich die Laufzeitklassen des Spiels: am selben Tag im Staat, am nächsten Tag auf dem Kontinent und per Luft, zwei bis drei Tage über See. Alle Tempi sind Werte in content/vehicles.
 
@@ -181,7 +181,7 @@ Staaten entstehen aus der Landschaft: Zuerst werden die besten Siedlungsplätze 
 
 **Eignung.** Jede Landzelle bekommt einen Wert für Besiedlung: flach, mildes Klima, nah an Fluss oder Küste, kein Eis, kein Hochgebirge.
 
-**Hauptstädte.** Sechs Hauptstädte werden mit mindestens 90 km Abstand gewählt. Zuerst wird für jedes der fünf bewohnbaren Biome der beste Platz gesucht, die sechste Hauptstadt nimmt den besten übrigen Platz. So kommt jedes Biom mindestens einmal als Leitbiom vor.
+**Hauptstädte.** Sechs Hauptstädte werden mit mindestens 200 km Abstand gewählt. Zuerst wird für jedes der fünf bewohnbaren Biome der beste Platz gesucht, die sechste Hauptstadt nimmt den besten übrigen Platz. So kommt jedes Biom mindestens einmal als Leitbiom vor.
 
 **Grenzen.** Alle Staaten wachsen gleichzeitig von ihrer Hauptstadt aus. Der Weg in die nächste Zelle kostet mehr, je steiler es ist, und viel mehr über einen großen Fluss oder eine Meerenge. Jeder Staat wächst, bis er seine Zielgröße an besiedelbarem Land hat. Grenzen liegen dadurch auf Gebirgskämmen, an Flüssen und an Küsten. Land, das kein Staat erreicht, bleibt Wildnis ohne Staatspost: Polkappen, Hochgebirge, Wüsten und ferne Inseln.
 
@@ -240,14 +240,14 @@ Jede Würfelseite ist ein Vierbaum aus Geländestücken mit 64 × 64 Feldern, di
 
 | Zoomstufe | Kamerahöhe | Sichtbar |
 | --- | --- | --- |
-| Orbit | über 150 km | Globus mit Biomfarben und Relief, Wolken, Lichtsaum der Atmosphäre, Staatsgrenzen und Namen, Schiffs- und Fluglinien, Städte als helle Flecken |
-| Kontinent | 30 bis 150 km | Flüsse als Bänder, Straßen und Gleise als Linien, Stadtflächen, Symbole für Häfen und Flughäfen |
+| Orbit | über 350 km | Globus mit Biomfarben und Relief, Wolken, Lichtsaum der Atmosphäre, Staatsgrenzen und Namen, Schiffs- und Fluglinien, Städte als helle Flecken |
+| Kontinent | 70 bis 350 km | Flüsse als Bänder, Straßen und Gleise als Linien, Stadtflächen, Symbole für Häfen und Flughäfen |
 | Region | 5 bis 30 km | feines Gelände, Wald als Baumgruppen, Felder, Straßen mit Breite, Städte als vereinfachte Blöcke |
 | Stadt | 300 m bis 5 km | einzelne Gebäude, Straßen aus dem Baukasten, Streuobjekte, Fahrzeuge |
 | Straße | unter 300 m | Einwohner, Markierungen, Laternen, alle Details |
 
 - **Abflachen ohne Trick:** Weil der Planet eine echte Kugel ist, sieht er aus der Nähe von selbst flach aus. Die Kamera wechselt nur stufenlos von der Sicht auf den Planetenmittelpunkt zur schrägen Sicht mit dem örtlichen Lot als Oben.
-- **Genauigkeit:** Bei 150 km Abstand vom Mittelpunkt löst eine einfache Gleitkommazahl nur 1,5 cm auf, was in Bewegung als Zittern sichtbar wäre. Die Darstellung rechnet deshalb relativ zur Kamera. Die Positionen selbst bleiben ganze Zahlen.
+- **Genauigkeit:** Bei 350 km Abstand vom Mittelpunkt löst eine einfache Gleitkommazahl nur 3 cm auf, was in Bewegung als Zittern sichtbar wäre. Die Darstellung rechnet deshalb relativ zur Kamera. Die Positionen selbst bleiben ganze Zahlen.
 - **Geländestücke:** Arbeiter-Threads berechnen sie aus der Geländefunktion, ein Zwischenspeicher hält die zuletzt gebrauchten. Übergänge zwischen Stufen werden überblendet.
 - **Städte in der Ferne:** Je Häuserblock ein zusammengefasstes Modell, darüber nur noch die Stadtfläche als Textur.
 - **Karten-Einfärbungen:** Wohlstand, Versorgung und die anderen Einfärbungen kommen als Textur je Geländestück aus Abfragen an die Simulation.
@@ -269,7 +269,7 @@ Leistungsziele. Die Werte sind Schätzungen und werden mit dem Prototyp gemessen
 | Größe | Ziel |
 | --- | --- |
 | Grobraster erzeugen, Standardplanet | unter 2 s auf einem Kern |
-| Miniplanet für Tests (25 km Radius, 32 × 32 Zellen je Seite) | unter 50 ms |
+| Miniplanet für Tests (25 km Radius, 40 × 40 Zellen je Seite) | unter 50 ms |
 | Arbeitsspeicher des Grobrasters | unter 8 MB |
 | Geländeabfrage an einem Punkt | unter 200 ns |
 | Höhenraster eines Baufensters (16 m Raster, 6 × 6 km) | unter 0,5 MB, bei Bedarf berechnet |
@@ -372,7 +372,7 @@ versuche(startwert, versuch, inhalte, einstellung):
 
     # 5 Staaten und Städte
     eignung[] = flach * klima * (nah an Fluss oder Küste)
-    hauptstädte = je Biom bester Platz, dann beste übrige; Abstand >= 90 km
+    hauptstädte = je Biom bester Platz, dann beste übrige; Abstand >= 200 km
     staat[] = wachse_gleichzeitig(hauptstädte,
                   kosten = 1 + steigung + fluss + meerenge,
                   halt bei zielgröße an besiedelbarem Land)
@@ -417,7 +417,7 @@ Jede Stufe ist über die Testschnittstelle prüfbar und lässt das Spiel lauffä
 
 Keith hat das Konzept am 07.12.2026 freigegeben, ohne die Fragen einzeln zu beantworten. Deshalb gilt bei jeder Frage die Empfehlung, bis Keith etwas anderes sagt.
 
-1. **Planetengröße.** Soll der Standardplanet 150 km Radius haben, mit bewusst langsamen Schiffen (20 km/h) und Flugzeugen (350 km/h)? Empfehlung: ja. Ein größerer Planet bringt längere Seewege, aber Städte verschwinden aus der Orbitansicht und das Land wirkt leer.
+1. **Planetengröße.** Soll der Standardplanet 150 km Radius haben, mit bewusst langsamen Schiffen (20 km/h) und Flugzeugen (350 km/h)? Empfehlung war: ja. **Antwort von Keith (07.12.2026): Radius 350 km, Flugzeug 100 km/h**, damit eine Umrundung etwa einen Spieltag dauert und das Flugzeug das schnellste Verkehrsmittel bleibt.
 2. **Leitbiom statt ein Biom je Staat.** Darf ein Staat neben seinem Leitbiom kleinere Zonen anderer Biome haben? Empfehlung: ja. Sonst lassen sich Biome nicht aus dem Klima ableiten, und Gebirge an Grenzen wären unmöglich.
 3. **Zahl der Staaten und Städte.** Sechs Staaten mit je vier Städten auf zwei oder drei Kontinenten, davon mindestens ein Inselstaat? Empfehlung: ja. Das ergibt 24 Städte, Platz für 12 Spieler und sowohl Landgrenzen als auch reine Seeverbindungen.
 4. **Wildnis.** Darf es Land ohne Staat geben (Polkappen, Hochgebirge, Wüste)? Empfehlung: ja. Die Staaten bleiben dadurch gleich groß, und die Welt wirkt natürlicher.

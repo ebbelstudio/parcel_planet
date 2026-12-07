@@ -8,8 +8,8 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 
 | Thema | Festlegung |
 | --- | --- |
-| Größe | Echte Kugel, Radius 150 km als Wert in `content/worldgen`. Rund 32 % Land. In Städten 1 Einheit = 1 m. |
-| Testplanet | Radius 25 km, 32 × 32 Grobzellen je Seite, zwei Städte. |
+| Größe | Echte Kugel, Radius 350 km als Wert in `content/worldgen` (Keith, 07.12.2026: Ein Flugzeug mit 100 km/h umrundet den Planeten in etwa einem Spieltag). Umfang 2.199 km, Grobzelle rund 2,1 km. Rund 32 % Land. In Städten 1 Einheit = 1 m. |
+| Testplanet | Radius 25 km, 40 × 40 Grobzellen je Seite, zwei Staaten mit je zwei Städten. |
 | Aufteilung | Würfelkugel mit sechs Seiten, gleichwinklige Abbildung über eine Tangenstabelle, Pole in der Mitte zweier Seiten. |
 | Globale Position | Seite plus zwei ganze Zahlen mit 2²² Schritten je Kante. |
 | Lokale Karte | Flache Ebene in ganzzahligen Dezimetern mit Anker auf der Kugel und Nordrichtung. Gebäude, Grundstücke und Einwohner speichern Karte plus Position. |
@@ -21,11 +21,11 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 | Flüsse und Ufer als Form | Flüsse, Seen und Küsten sind im Gelände ausgeformt und nicht nur Textur (Keith, 07.12.2026). Jeder Fluss hat ein eingeschnittenes Bett mit Sohle, Böschungen und eigener Wasserfläche unter der Uferkante. Breite und Tiefe folgen der Wassermenge: Bach 4 m breit und 0,5 m tief, großer Strom bis 120 m breit und 5 m tief. Daneben liegt eine Aue als flacher Streifen. Küsten und Seeufer haben je nach Neigung Strand, Flachufer mit Schilf oder Steilufer mit Kliff. Die Höhenabfrage der Welt enthält Bett und Ufer bereits, damit Straßen, Brücken und Städte daran anschließen. Die Maße stehen in content/worldgen. |
 | Klima | Temperatur aus Breitengrad, Höhe und Meeresnähe. Regen aus drei Windgürteln je Halbkugel mit Regenschatten. |
 | Biome | Gemäßigt, nordisch, trocken, tropisch, Gebirge aus Temperatur, Regen und Höhe. Dazu Eis als unbewohnte Fläche. |
-| Staaten | Sechs Staaten mit je vier Städten auf zwei oder drei Kontinenten. Jeder Staat hat ein Leitbiom und darf Zonen anderer Biome enthalten. Leitbiom ist das Biom, in dem die Hauptstadt steht und das ihr Umland prägt (mindestens ein Viertel der bebaubaren Fläche im Umkreis von 25 km, mindestens 150 km²). Ein Staat wächst zuerst in sein Leitbiom und umfasst höchstens 8.000 km² bebaubare Fläche, weil die Klimagürtel auf dem kleinen Planeten nur rund 65 km breit sind. Grenzen an Kämmen, großen Flüssen und Küsten. Land ohne Staat ist Wildnis. |
-| Städte | Hauptstädte mindestens 90 km auseinander, weitere Städte 30 bis 60 km von vorhandenen. Einwohner nach Rang, Summe je Staat gleich. |
+| Staaten | Sechs Staaten mit je vier Städten auf zwei oder drei Kontinenten. Jeder Staat hat ein Leitbiom und darf Zonen anderer Biome enthalten. Leitbiom ist das Biom, in dem die Hauptstadt steht und das ihr Umland prägt (mindestens ein Viertel der bebaubaren Fläche im Umkreis von 60 km, mindestens 800 km²). Ein Staat wächst zuerst in sein Leitbiom und umfasst höchstens 40.000 km² bebaubare Fläche, weil die Klimagürtel nur rund 150 km breit sind. Grenzen an Kämmen, großen Flüssen und Küsten. Land ohne Staat ist Wildnis. |
+| Städte | Hauptstädte mindestens 200 km auseinander, weitere Städte 70 bis 160 km von vorhandenen. Einwohner nach Rang, Summe je Staat gleich. |
 | Rohstoffe als Standortfaktoren | Aus Geologie und Klima. Jede Ressource kommt in mindestens einem Staat vor, keine in allen. Rohstoffe sind nur Standortfaktoren: Sie bestimmen, welche Industrie wo sitzt und welche Sendungen sie verschickt. Rohstoffe werden nie als Fracht bewegt. Sendungen sind ausschließlich Pakete und Briefe. Container sind nur ein Hilfsmittel, um Pakete gebündelt effizienter zu transportieren (Keith, 07.12.2026). |
 | Fernverkehr | Straßen und Gleise per Wegsuche über Steigung, Brücken und vorhandene Trassen. Seewege über tiefes Wasser. Flüge auf Großkreisen. Zollpunkt, wo Straße oder Bahn eine Grenze kreuzen. Auf allen Achsen reisen nur Pakete und Briefe, im Fernverkehr gebündelt in Containern. |
-| Tempi | LKW 80, Zug 110, Schiff 20, Flugzeug 350 km/h als Werte in `content/vehicles`. |
+| Tempi | Flugzeug 100, Zug 80, LKW und Postwagen 70, Schiffe 20 bis 30 km/h als Werte in `content/vehicles`. Das Flugzeug ist immer das schnellste Verkehrsmittel. |
 | Tageszeit | Eine Weltzeit für alle Städte. Die Beleuchtung der Orbitansicht ist nur Optik. |
 | Darstellung | Vierbaum je Würfelseite, fünf Zoomstufen (Orbit, Kontinent, Region, Stadt, Straße), Rechnen relativ zur Kamera. |
 | Spielstand | Speichert Startwert, Versuchszähler, Generatorstand und Prüfsumme des Grobrasters. |

@@ -22,6 +22,16 @@ pub struct Params {
     pub cities_per_country: usize,
     pub capital_spacing_m: i64,
     pub city_spacing_m: (i64, i64),
+    /// Radius around a capital whose land decides its lead biome.
+    pub capital_region_m: i64,
+    /// A capital has a harbour shore within this distance over land.
+    pub coast_reach_m: i64,
+    /// Towns closer than this get a direct road if the detour is long.
+    pub shortcut_m: i64,
+    /// Largest buildable area of a country.
+    pub country_area_km2: u64,
+    /// Buildable land of the lead biome a capital region needs.
+    pub lead_biome_km2: u32,
     pub peak_dm: i32,
     pub erosion_rounds: u32,
 }
@@ -29,14 +39,19 @@ pub struct Params {
 impl Default for Params {
     fn default() -> Self {
         Params {
-            radius_m: 150_000,
+            radius_m: 350_000,
             cells: 256,
             land_permille: 320,
             plates: 14,
             countries: 6,
             cities_per_country: 4,
-            capital_spacing_m: 90_000,
-            city_spacing_m: (30_000, 70_000),
+            capital_spacing_m: 200_000,
+            city_spacing_m: (70_000, 160_000),
+            capital_region_m: 60_000,
+            coast_reach_m: 100_000,
+            shortcut_m: 180_000,
+            country_area_km2: 40_000,
+            lead_biome_km2: 800,
             peak_dm: 25_000,
             erosion_rounds: 8,
         }
@@ -759,7 +774,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
 
     // Capitals: the rarest biome picks first, the last country takes the
     // best place left.
-    let reach = (25_000 * grid.n as i64 / (p.radius_m * 157 / 100)).max(3) as u32;
+    let reach = (p.capital_region_m * grid.n as i64 / (p.radius_m * 157 / 100)).max(3) as u32;
     let mut biome_area = [0u64; 5];
     for c in 0..cells {
         if buildable(c)
@@ -821,7 +836,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
             // The sea is at most about 45 km away.
             a[6] = u32::from(
                 coast_dist[site as usize]
-                    <= 45_000 * grid.n as u32 / (p.radius_m as u32 * 157 / 100),
+                    <= (p.coast_reach_m * grid.n as i64 / (p.radius_m * 157 / 100)) as u32,
             );
             a
         })
@@ -834,7 +849,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
     }
     // Countries stay smaller than a climate belt is wide; the rest is
     // wilderness.
-    let target = (build_total * 13 / 20 / p.countries as u64).min(8_000_000);
+    let target = (build_total * 13 / 20 / p.countries as u64).min(p.country_area_km2 * 1000);
     let mut used: Vec<u32> = Vec::new(); // land mass of each capital
     let mut want: Vec<Option<Biome>> = Vec::new();
     for (ci, wanted) in pick.iter().enumerate() {
@@ -882,7 +897,10 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
                         // The wanted biome must lead around the capital.
                         // The biome shapes the surroundings of the capital:
                         // a quarter of the buildable land, 150 km2 or more.
-                        if biome[site as usize] != b || a[i] * 4 < a[5] || a[i] < 150_000 / 16 {
+                        if biome[site as usize] != b
+                            || a[i] * 4 < a[5]
+                            || a[i] < p.lead_biome_km2 * 1000 / 16
+                        {
                             0
                         } else {
                             u64::from(a[i]) * u64::from(suit[site as usize])
@@ -1089,7 +1107,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
             true
         } else {
             // Short cut where the way over the network is half as long again.
-            d < 80_000 && network_dist(&net, a, b) * 2 > d * 3
+            d < p.shortcut_m && network_dist(&net, a, b) * 2 > d * 3
         };
         if build {
             net[a].push((b, d));
@@ -1421,6 +1439,11 @@ mod tests {
             cities_per_country: 2,
             capital_spacing_m: 15_000,
             city_spacing_m: (6_000, 30_000),
+            capital_region_m: 6_000,
+            coast_reach_m: 12_000,
+            shortcut_m: 20_000,
+            country_area_km2: 400,
+            lead_biome_km2: 5,
             ..Params::default()
         }
     }
