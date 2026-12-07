@@ -34,6 +34,7 @@ test('fitScale: uniform axis fit and box fit', () => {
   assert.deepEqual([s[0], s[2]], [0.5, 0.5]);
   assert.ok(Math.abs(s[1] - 0.5) < 1e-12, 'free axis takes the mean scale');
   assert.throws(() => fitScale([1, 1, 1], [null, null, null], 'box'));
+  assert.deepEqual(fitScale([4, 2, 8], [16, null, 16], 'within'), [2, 2, 2], 'within: uniform, longest side fills');
 });
 
 test('naming rule', () => {

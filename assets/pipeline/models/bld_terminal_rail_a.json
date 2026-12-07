@@ -6,7 +6,7 @@
     null,
     16
   ],
-  "fit_axis": "box",
+  "fit_axis": "within",
   "target_polycount": 1600,
   "firm_colors": {
     "firm_primary": "sky_blue"

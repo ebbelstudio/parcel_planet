@@ -34,9 +34,15 @@ export async function checkModel(id, { writeMeta = true } = {}) {
   // size within tolerance of target on every given axis
   const b = bbox(trisPoints(tris));
   const tol = model.stackable ? style.post.stack_size_tolerance : style.post.size_tolerance;
-  model.size_m.forEach((t, k) => {
-    if (t && Math.abs(b.size[k] - t) / t > tol) fail(`size ${'xyz'[k]} ${b.size[k].toFixed(2)} m not within ${tol * 100}% of ${t} m`);
-  });
+  if (model.fit_axis === 'within') {
+    const given = [0, 1, 2].filter((k) => model.size_m[k]);
+    for (const k of given) if (b.size[k] > model.size_m[k] * (1 + tol)) fail(`size ${'xyz'[k]} ${b.size[k].toFixed(2)} m larger than its footprint ${model.size_m[k]} m`);
+    if (!given.some((k) => Math.abs(b.size[k] - model.size_m[k]) / model.size_m[k] <= tol)) fail('model fills its footprint on no axis');
+  } else {
+    model.size_m.forEach((t, k) => {
+      if (t && Math.abs(b.size[k] - t) / t > tol) fail(`size ${'xyz'[k]} ${b.size[k].toFixed(2)} m not within ${tol * 100}% of ${t} m`);
+    });
+  }
 
   // stackable: top and bottom must be nearly flat over most of the footprint, so items
   // stack on their declared box size without visible gaps (no vertices are moved for this)

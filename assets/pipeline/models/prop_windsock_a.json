@@ -1,6 +1,6 @@
 {
   "id": "prop_windsock_a",
-  "object": "airfield windsock on a mast, striped cone",
+  "object": "windsock for an airfield: a plain tall pole with a striped cone-shaped fabric sleeve hanging from a ring at the top, nothing else",
   "size_m": [
     null,
     5,
@@ -8,5 +8,5 @@
   ],
   "fit_axis": "y",
   "target_polycount": 200,
-  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
+  "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres. First try came out as an airplane weathervane."
 }

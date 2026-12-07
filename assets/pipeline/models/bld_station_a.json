@@ -2,11 +2,11 @@
   "id": "bld_station_a",
   "object": "small town railway station building, two storeys, gabled roof, canopy over the platform side, clock above the entrance",
   "size_m": [
-    24,
+    16,
     null,
     8
   ],
-  "fit_axis": "box",
+  "fit_axis": "within",
   "target_polycount": 1600,
   "_doc": "Keith 07.12.2026: bought terminals at ports, stations and airports are areas where the player places cranes and equipment freely on the 1 m build grid. Each model is one placeable grid object; its footprint is whole metres."
 }
