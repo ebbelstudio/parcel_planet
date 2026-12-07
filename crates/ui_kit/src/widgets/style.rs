@@ -82,6 +82,7 @@ pub enum Styled {
     Kpi,
     Card,
     Input,
+    InputPlaceholder,
 }
 
 fn ix(disabled: bool, pressed: bool, hovered: bool) -> Interaction {
@@ -407,6 +408,9 @@ fn apply(
             node.border_radius = rad(Radius::M);
             background = Some(color(t.color(ColorToken::SurfaceRaised)));
             border_color = Some(fill(ColorToken::Border));
+        }
+        Styled::InputPlaceholder => {
+            node.left = sp(Space::S3);
         }
     }
 

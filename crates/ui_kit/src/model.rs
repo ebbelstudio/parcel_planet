@@ -125,6 +125,9 @@ pub struct UiActivated {
     /// New value for value controls.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<i64>,
+    /// New text of a text input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
 }
 
 impl UiActivated {
@@ -473,6 +476,7 @@ mod tests {
                 value_field: Some("level".into()),
             },
             value: Some(3),
+            text: None,
         };
         assert_eq!(a.game_command().unwrap()["level"], 3);
         let local = UiActivated {
