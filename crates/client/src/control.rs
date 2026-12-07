@@ -426,6 +426,12 @@ struct ScreenshotParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct DaylightParams {
+    hour: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct MinimapRotateParams {
     #[serde(default)]
     yaw_deg: Option<f32>,
@@ -554,6 +560,14 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
                 crate::world::sea::force(world, p.beaufort, p.from_deg).ok_or_else(|| {
                     RpcError::game("E-CLIENT-0003", "world.sea needs the world view")
                 })
+            },
+        )
+        .typed(
+            "world.daylight",
+            "Hold the view at an hour of the day (0 to 24, sun, sky and lamps follow) or let it follow the game clock again with hour null: {hour}. Answers hour, night (0 day to 1 night) and whether it is held.",
+            |world: &mut World, p: DaylightParams| {
+                crate::world::daylight::set_hour(world, p.hour)
+                    .ok_or_else(|| RpcError::game("E-CLIENT-0003", "world.daylight needs the world view"))
             },
         )
         .typed(

@@ -14,6 +14,8 @@
 
 pub mod agents;
 pub mod blocks;
+pub mod daylight;
+pub mod furniture;
 pub mod camera;
 pub mod cover;
 pub mod frame;
@@ -64,6 +66,8 @@ pub struct WorldPlugin {
 pub struct GameLink {
     pub session: Session,
     pub ticks_per_second: f32,
+    /// Game seconds per tick (balance), for the time of day.
+    pub seconds_per_tick: u32,
     /// Fraction of the next tick already passed, for smooth movement.
     pub fraction: f32,
     pub paused: bool,
@@ -79,6 +83,11 @@ impl GameLink {
     pub fn now(&self) -> f64 {
         self.session.tick().0 as f64 + f64::from(self.fraction)
     }
+
+    /// Hour of the game day, with fractions.
+    pub fn hour(&self) -> f32 {
+        (self.now() * f64::from(self.seconds_per_tick) % 86_400.0 / 3600.0) as f32
+    }
 }
 
 /// Events of the ticks run this frame.
@@ -93,6 +102,13 @@ pub struct CityView {
     pub roads: RoadCells,
     /// Street meshes per terrain chunk, handed to the chunk when it is built.
     pub streets: HashMap<(usize, usize), Mesh>,
+    /// Lamp heads that glow at night, and the points below them for the
+    /// pools of light, per terrain chunk.
+    pub lamp_glow: HashMap<(usize, usize), Mesh>,
+    pub lamp_lights: HashMap<(usize, usize), Vec<Vec3>>,
+    /// Street furniture: props for the scatter, advertising spaces.
+    pub street_props: Vec<(String, Transform)>,
+    pub adverts: Vec<(furniture::Item, Vec3)>,
     /// Ground cover meshes per terrain chunk, flowers until they are spawned.
     pub cover: HashMap<(usize, usize), Mesh>,
     /// Gardens and parks per terrain chunk.
@@ -149,6 +165,7 @@ impl Plugin for WorldPlugin {
         ))
             .insert_resource(style)
             .insert_resource(palette)
+            .init_resource::<daylight::Daylight>()
             .insert_resource(ModelLibrary::new(&self.root))
             .insert_resource(WorldSetup {
                 root: self.root.clone(),
@@ -190,6 +207,7 @@ impl Plugin for WorldPlugin {
                     (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
+                    daylight::update.after(advance_sim),
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
                 ),
@@ -225,6 +243,10 @@ fn request_restart(mut requests: MessageReader<crate::new_game::NewGameRequest>,
     }
 }
 
+/// A running game handed from one world view to the next: the session, its
+/// speed in ticks per second and game seconds per tick.
+type Running = (Session, f32, u32);
+
 /// Entities of the client that live across rebuilds of the world view
 /// (the minimap camera).
 #[derive(Component)]
@@ -251,7 +273,7 @@ fn restart_world(world: &mut World) {
         Restart::City(city) => {
             setup.options.city = Some(city);
             info!(system = "client", city, "other city: rebuilding the world view");
-            old.map(|l| (l.session, l.ticks_per_second))
+            old.map(|l| (l.session, l.ticks_per_second, l.seconds_per_tick))
         }
     };
     let roots: Vec<Entity> = world
@@ -277,7 +299,7 @@ fn setup_world(world: &mut World) {
     build_world(world, None);
 }
 
-fn build_world(world: &mut World, running: Option<(Session, f32)>) {
+fn build_world(world: &mut World, running: Option<Running>) {
     let started = std::time::Instant::now();
     let setup = world.remove_resource::<WorldSetup>().expect("inserted by plugin");
     world.insert_resource(StartedWith(setup.clone()));
@@ -422,6 +444,7 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         0.0,
     );
     world.spawn((
+        daylight::Sun,
         DirectionalLight {
             color: palette.get(&style.sun_color),
             illuminance: style.sun_illuminance,
@@ -481,6 +504,8 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         perceptual_roughness: 0.85,
         ..default()
     });
+    let night = daylight::NightMaterials::new(&mut mats);
+    world.insert_resource(night);
     world.insert_resource(WorldMaterials {
         terrain,
         water,
@@ -491,7 +516,7 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
 /// Creates the game, picks the city and loads its terrain.
 /// A new game for the view: content, settings from the options, the clock
 /// moved on to the view's start hour. Returns the session and its speed.
-fn new_session(setup: &WorldSetup, style: &WorldStyle) -> Result<(Session, f32), String> {
+fn new_session(setup: &WorldSetup, style: &WorldStyle) -> Result<Running, String> {
     let loaded = content::ContentSet::load(&setup.root, &content::LoadOptions::default())
         .map_err(|errs| format!("content: {} errors, first: {:?}", errs.len(), errs.first()))?;
     let content = Arc::new(loaded.content);
@@ -515,22 +540,23 @@ fn new_session(setup: &WorldSetup, style: &WorldStyle) -> Result<(Session, f32),
         .first()
         .copied()
         .unwrap_or(12) as f32;
-    let ticks_per_hour = 3600 / u64::from(content.balance.time.seconds_per_tick.max(1));
+    let seconds_per_tick = content.balance.time.seconds_per_tick.max(1);
+    let ticks_per_hour = 3600 / u64::from(seconds_per_tick);
     let (mut session, _) = Session::new(settings, content, SessionConfig::default())
         .map_err(|e| format!("session: {e}"))?;
     session.advance(style.start_hour * ticks_per_hour);
     // The view shows every trip of the shown city (spec: citizen events only for subscribers).
     session.game_options().watch_all_citizens(true);
-    Ok((session, ticks_per_second))
+    Ok((session, ticks_per_second, seconds_per_tick))
 }
 
 fn start_game(
     setup: &WorldSetup,
     style: &WorldStyle,
-    running: Option<(Session, f32)>,
+    running: Option<Running>,
 ) -> Result<(GameLink, CityView, WorldFrame, HeightGrid), String> {
     let o = &setup.options;
-    let (session, ticks_per_second) = match running {
+    let (session, ticks_per_second, seconds_per_tick) = match running {
         Some(r) => r,
         None => new_session(setup, style)?,
     };
@@ -625,7 +651,7 @@ fn start_game(
         curb_radius: style.curb_radius_m,
         bend_radius: style.bend_radius_m,
     };
-    let streets = streets::build(&kit, &layout, &net, &grid, &frame);
+    let streets = streets::build(&kit, &layout, &net, &grid, &frame, &style.furniture);
     let cover_started = std::time::Instant::now();
     let cover = cover::build(
         &kit,
@@ -649,7 +675,11 @@ fn start_game(
         name: info["name"].as_str().unwrap_or_default().to_owned(),
         net,
         roads,
-        streets,
+        streets: streets.surface,
+        lamp_glow: streets.glow,
+        lamp_lights: streets.lights,
+        street_props: streets.props,
+        adverts: streets.adverts,
         cover: cover.chunks,
         gardens: HashMap::default(),
         flowers: cover.flowers,
@@ -669,6 +699,7 @@ fn start_game(
     let link = GameLink {
         session,
         ticks_per_second,
+        seconds_per_tick,
         fraction: 0.0,
         paused: false,
         city,
@@ -793,14 +824,18 @@ fn populate(
     }
     // Yards and fences on the plots, walls in the wedges of curved rows.
     let gardens_started = std::time::Instant::now();
-    let mut cars: Vec<(String, (f64, f64), f32)> = Vec::new();
+    // cars and garden props of the yards, for the scatter
+    let mut yard_models: Vec<(String, (f64, f64), f32)> = Vec::new();
     let housed: Vec<&plots::Plot> = plot_list.iter().filter(|p| p.house.is_some()).collect();
     for (n, p) in housed.iter().enumerate() {
         let parts = plots::yard(&kit, seed, p, &style.plots);
         drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
         for (at, turn) in parts.cars {
             let model = &style.plots.cars[(p.id as usize + n) % style.plots.cars.len().max(1)];
-            cars.push((model.clone(), p.face(at), p.yaw() + turn));
+            yard_models.push((model.clone(), p.face(at), p.yaw() + turn));
+        }
+        for (i, at, turn) in parts.props {
+            yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
         }
         if !p.yard.green() {
             keepout.add_polygon(&p.outline);
@@ -872,7 +907,27 @@ fn populate(
 
     // Scatter objects of the whole area, in squares the query allows.
     let mut scatter = models::StaticInstances::default();
-    for (model, (x, y), rot) in park_trees.into_iter().chain(cars) {
+    for (model, at) in std::mem::take(&mut view.street_props) {
+        scatter.by_model.entry(model).or_default().push(at);
+    }
+    // advertising columns and poster boards: one entity each, so that a
+    // firm's poster can go up on it later
+    let posters = kit.colors("street.posters").to_vec();
+    let material = world.resource::<WorldMaterials>().road.clone();
+    for (n, (item, at)) in std::mem::take(&mut view.adverts).into_iter().enumerate() {
+        let poster = posters[(item.pick % posters.len().max(1) as u64) as usize];
+        let board = item.piece == furniture::Piece::Billboard;
+        let mesh = if board { procgen::town::billboard(&kit, poster) } else { procgen::town::ad_column(&kit, poster) };
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&mesh, &kit));
+        world.spawn((
+            Mesh3d(mesh),
+            MeshMaterial3d(material.clone()),
+            Transform::from_translation(at).with_rotation(Quat::from_rotation_y(item.yaw)),
+            furniture::Advert { id: n as u32, board },
+            Name::new(if board { "poster board" } else { "advertising column" }),
+        ));
+    }
+    for (model, (x, y), rot) in park_trees.into_iter().chain(yard_models) {
         scatter.by_model.entry(model).or_default().push(
             Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y)))
                 .with_rotation(Quat::from_rotation_y(rot)),
@@ -949,6 +1004,7 @@ fn advance_sim(time: Res<Time>, mut link: ResMut<GameLink>, mut events: ResMut<S
 }
 
 /// Builds a few terrain chunks per frame, nearest to the centre first.
+#[allow(clippy::too_many_arguments)]
 fn build_chunks(
     mut commands: Commands,
     mut view: ResMut<CityView>,
@@ -956,6 +1012,7 @@ fn build_chunks(
     frame: Res<WorldFrame>,
     style: Res<WorldStyle>,
     materials: Res<WorldMaterials>,
+    night: Res<daylight::NightMaterials>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let n = style.chunk_cells;
@@ -975,6 +1032,18 @@ fn build_chunks(
             chunk.with_child((
                 Mesh3d(meshes.add(road)),
                 MeshMaterial3d(materials.road.clone()),
+            ));
+        }
+        if let Some(glow) = view.lamp_glow.remove(&(ci, cj)) {
+            chunk.with_child((Mesh3d(meshes.add(glow)), MeshMaterial3d(night.glow.clone())));
+        }
+        if let Some(points) = view.lamp_lights.remove(&(ci, cj)) {
+            let pools = streets::light_pools(&points, style.daylight.pool_radius_m);
+            chunk.with_child((
+                Mesh3d(meshes.add(pools)),
+                MeshMaterial3d(night.pool.clone()),
+                bevy::light::NotShadowCaster,
+                bevy::light::NotShadowReceiver,
             ));
         }
         if let Some(garden) = view.gardens.remove(&(ci, cj)) {
@@ -1051,6 +1120,11 @@ pub fn stats(world: &mut World) -> Value {
     let time = link.query("world.summary", &json!({})).unwrap_or_default();
     let entities = world.entities().count_spawned();
     let ships = sea::ship_stats(world);
+    let adverts = {
+        let mut q = world.query::<&furniture::Advert>();
+        let all: Vec<_> = q.iter(world).map(|a| (a.id, a.board)).collect();
+        json!({"columns": all.iter().filter(|a| !a.1).count(), "boards": all.iter().filter(|a| a.1).count(), "ids": all.len()})
+    };
     let sea_json = world.get_resource::<sea::Sea>().map(|s| sea::stats(s, ships));
     let grid = world.resource::<HeightGrid>();
     let terrain = json!({"step_m": grid.step, "cells_x": grid.cells_x(), "cells_y": grid.cells_y()});
@@ -1061,6 +1135,8 @@ pub fn stats(world: &mut World) -> Value {
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
+        "daylight": daylight::state(world),
+        "adverts": adverts,
         "sim": {"tick": perf.tick, "mean_tick_ms": perf.mean_tick_ms, "max_tick_ms": perf.max_tick_ms, "day": time["day"], "hour": time["hour"], "minute": time["minute"]},
         "entities": entities,
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,

@@ -12,6 +12,7 @@
 //! chunk, drawn with vertex colours and one shared material.
 
 use super::frame::WorldFrame;
+use super::furniture;
 use super::roads::StreetNet;
 use super::terrain::HeightGrid;
 use bevy::asset::RenderAssetUsages;
@@ -40,6 +41,10 @@ pub struct Layout {
 pub fn class_of(key: &str) -> Option<RoadClass> {
     RoadClass::ALL.into_iter().find(|c| c.key() == key)
 }
+
+/// Distance of the first lamp from the end of a street band, metres:
+/// behind the zebra crossing (`town.crosswalk_depth` after half a metre).
+const LAMP_START_M: f32 = 5.0;
 
 /// One arm of a junction in the scene plane: unit direction away from the
 /// node, half carriageway and half full width (both as drawn).
@@ -190,7 +195,8 @@ pub fn build(
     net: &StreetNet,
     grid: &HeightGrid,
     frame: &WorldFrame,
-) -> HashMap<(usize, usize), Mesh> {
+    furnish: &super::style::FurnitureStyle,
+) -> Streets {
     let Layout { seed, chunk_cells, lift, curb_radius, bend_radius } = *layout;
     let scene = |n: usize| {
         let p = frame.to_scene(net.nodes[n].0, net.nodes[n].1, 0.0);
@@ -222,17 +228,40 @@ pub fn build(
         .map(|(n, a)| if bend[n] { 0.0 } else { trim(&a.iter().map(|x| x.1).collect::<Vec<_>>(), curb_radius) })
         .collect();
 
+    let chunk_of = |p: Vec2| {
+        let (fx, fy) = frame.to_face(Vec3::new(p.x, 0.0, p.y));
+        grid.cell_of(fx, fy).map(|(i, j)| (i / chunk_cells, j / chunk_cells))
+    };
     let mut chunks: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
+    let mut glow: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
+    let mut lights: HashMap<(usize, usize), Vec<Vec3>> = HashMap::default();
+    let light_color = kit.color("lamp.light");
     let mut put = |centre: Vec2, mesh: &procgen::Mesh, place: Place| {
-        let (fx, fy) = frame.to_face(Vec3::new(centre.x, 0.0, centre.y));
-        if let Some((i, j)) = grid.cell_of(fx, fy) {
-            chunks
-                .entry((i / chunk_cells, j / chunk_cells))
-                .or_default()
-                .extend_placed(mesh, &place);
+        let Some(chunk) = chunk_of(centre) else {
+            return;
+        };
+        let at = chunks.entry(chunk).or_default();
+        let first = at.sockets.len();
+        at.extend_placed(mesh, &place);
+        // every lamp head gets a glowing disc (lit at night) and a pool of
+        // light on the ground below it
+        for socket in at.sockets.drain(first..).filter(|s| s.name == "socket_light") {
+            let p = socket.pos;
+            glow.entry(chunk).or_default().cylinder([p[0], p[1] - 0.03, p[2]], 0.27, 0.27, 0.03, 8, light_color, true);
+            let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
+            // just above sidewalks and squares (curb height), so they show there too
+            let y = grid.height_at(fx, fy) + lift + kit.num("road.curb_height") + 0.05;
+            lights.entry(chunk).or_default().push(Vec3::new(p[0], y, p[2]));
         }
     };
     let marking_y = kit.num("road.surface_height") + kit.num("road.paint_lift");
+    let walk_y = kit.num("road.curb_height");
+    let ground = |p: Vec2| {
+        let (fx, fy) = frame.to_face(Vec3::new(p.x, 0.0, p.y));
+        Vec3::new(p.x, grid.height_at(fx, fy) + lift + walk_y, p.y)
+    };
+    let mut props: Vec<(String, Transform)> = Vec::new();
+    let mut adverts: Vec<(furniture::Item, Vec3)> = Vec::new();
     for chain in chains(net, &arms, &bend) {
         let s = &net.segments[chain.segments[0]];
         let line: Vec<[f32; 2]> = chain.nodes.iter().map(|&n| scene(n).to_array()).collect();
@@ -255,17 +284,49 @@ pub fn build(
         let key = chain.segments[0] as u64;
         let mesh = procgen::roads::along(kit, seed, s.class, RoadState::Finished, &pts, k, key);
         put(centre, &mesh, Place::default());
-        // lamps on one side of streets, on both sides of main roads
-        let lit = super::poly::cut(&pts, 2.0, 2.0);
-        if s.class != RoadClass::Lane && super::poly::length(&lit) > 2.0 {
+        // lamps on one side of lanes and streets, on both sides of main roads
+        // lamps start clear of the zebra crossings
+        let lit = super::poly::cut(&pts, LAMP_START_M, LAMP_START_M);
+        let lit_len = super::poly::length(&lit);
+        let mut lamp_at: Vec<f32> = Vec::new();
+        if lit_len > 2.0 {
             let offset = s.width as f32 / 2.0 - 0.6;
             let mut sides = vec![lit.clone()];
-            if s.class != RoadClass::Street {
+            if !matches!(s.class, RoadClass::Lane | RoadClass::Street) {
                 sides.push(lit.iter().rev().copied().collect());
+            }
+            let spacing = kit.num("lamp.spacing");
+            for k in 0..=(lit_len / spacing).floor() as usize {
+                let d = (k as f32 * spacing).min(lit_len);
+                lamp_at.push(LAMP_START_M + d);
+                if sides.len() > 1 {
+                    lamp_at.push(LAMP_START_M + lit_len - d);
+                }
             }
             for (n, side) in sides.iter().enumerate() {
                 let lamps = procgen::linear::lamps_along(kit, seed, side, offset, key * 2 + n as u64);
                 put(centre, &lamps, Place::default());
+            }
+        }
+        let side = furniture::Side {
+            line: &pts,
+            half_road: s.class.carriageway(kit) / 2.0 * k,
+            half_width: s.width as f32 / 2.0,
+            main: matches!(s.class, RoadClass::Main | RoadClass::Avenue),
+            lamps: &lamp_at,
+            key,
+        };
+        for item in furniture::along(furnish, seed, &side) {
+            let at = ground(item.at);
+            match &item.piece {
+                furniture::Piece::Model(id) => {
+                    props.push((id.clone(), Transform::from_translation(at).with_rotation(Quat::from_rotation_y(item.yaw))));
+                }
+                furniture::Piece::Rack => {
+                    let rack = procgen::town::bike_rack(kit, 4);
+                    put(item.at, &rack, Place::at([item.at.x, walk_y, item.at.y]).yaw(item.yaw));
+                }
+                furniture::Piece::Column | furniture::Piece::Billboard => adverts.push((item, at)),
             }
         }
     }
@@ -277,30 +338,90 @@ pub fn build(
         let a: Vec<Arm> = list.iter().map(|x| x.1).collect();
         let t = trims[node];
         put(c, &junction_plate(kit, &a, t, curb_radius), Place::at([c.x, 0.0, c.y]));
-        // stop lines where smaller streets meet a junction of three or more
+        if a.len() < 3 {
+            continue;
+        }
+        // zebra crossings over every street that meets a junction of three or
+        // more, stop lines behind them on the smaller streets, traffic lights
+        // where a main road takes part
         let biggest = a.iter().map(|x| x.half_width).fold(0.0, f32::max);
-        if a.len() >= 3 {
-            for arm in a.iter().filter(|x| x.half_width < biggest) {
-                let travel = -arm.dir;
-                let yaw = travel.x.atan2(travel.y);
-                // lane centre: half a lane to the right of travel (+X is left)
-                let right = Vec2::new(-yaw.cos(), yaw.sin());
-                let p = c + arm.dir * (t + 0.3) + right * (arm.half_road / 2.0);
+        let signals = list.iter().any(|x| matches!(net.segments[x.0].class, RoadClass::Main | RoadClass::Avenue));
+        let depth = kit.num("town.crosswalk_depth");
+        for (si, arm) in list {
+            let class = net.segments[*si].class;
+            let travel = -arm.dir;
+            let yaw = travel.x.atan2(travel.y);
+            // right of the incoming traffic (+X is left)
+            let right = Vec2::new(-yaw.cos(), yaw.sin());
+            let mut back = t + 0.5;
+            if class != RoadClass::Lane {
+                let p = c + arm.dir * (back + depth / 2.0);
+                let zebra = procgen::town::crosswalk(kit, arm.half_road * 2.0 - 0.4, marking_y);
+                put(c, &zebra, Place::at([p.x, 0.0, p.y]).yaw(yaw));
+                back += depth + 0.5;
+            }
+            if arm.half_width < biggest || signals {
+                let p = c + arm.dir * back + right * (arm.half_road / 2.0);
                 let line = procgen::town::stop_line(kit, arm.half_road * 0.9, marking_y);
                 put(c, &line, Place::at([p.x, 0.0, p.y]).yaw(yaw));
             }
+            if signals {
+                // on the sidewalk at the stop line, the head facing the traffic
+                let p = c + arm.dir * back + right * (arm.half_road + kit.num("signal.setback"));
+                let light = procgen::town::traffic_light(kit);
+                put(c, &light, Place::at([p.x, kit.num("road.curb_height"), p.y]).yaw(arm.dir.x.atan2(arm.dir.y)));
+            }
         }
     }
-    chunks
-        .into_iter()
-        .map(|(chunk, mut mesh)| {
-            mesh.deform(|p| {
-                let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
-                [p[0], p[1] + grid.height_at(fx, fy) + lift, p[2]]
-            });
-            (chunk, to_bevy(&mesh, kit))
-        })
-        .collect()
+    let drape = |map: HashMap<(usize, usize), procgen::Mesh>| -> HashMap<(usize, usize), Mesh> {
+        map.into_iter()
+            .map(|(chunk, mut mesh)| {
+                mesh.deform(|p| {
+                    let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
+                    [p[0], p[1] + grid.height_at(fx, fy) + lift, p[2]]
+                });
+                (chunk, to_bevy(&mesh, kit))
+            })
+            .collect()
+    };
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts }
+}
+
+/// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
+/// that glow at night, and the ground point below every lamp head.
+#[derive(Default)]
+pub struct Streets {
+    pub surface: HashMap<(usize, usize), Mesh>,
+    pub glow: HashMap<(usize, usize), Mesh>,
+    pub lights: HashMap<(usize, usize), Vec<Vec3>>,
+    /// Furniture props (Meshy models) placed in the scene.
+    pub props: Vec<(String, Transform)>,
+    /// Advertising columns and poster boards with their ground point.
+    pub adverts: Vec<(furniture::Item, Vec3)>,
+}
+
+/// Pools of lamp light on the ground: a disc of `radius` under every lamp,
+/// bright in the middle and fading out to its rim (vertex alpha), for an
+/// additive material.
+pub fn light_pools(points: &[Vec3], radius: f32) -> Mesh {
+    const SIDES: usize = 12;
+    let (mut pos, mut col) = (Vec::new(), Vec::new());
+    for p in points {
+        let rim = |k: usize| {
+            let a = std::f32::consts::TAU * k as f32 / SIDES as f32;
+            [p.x + radius * a.cos(), p.y, p.z + radius * a.sin()]
+        };
+        for k in 0..SIDES {
+            // wound to face up
+            pos.extend([[p.x, p.y, p.z], rim(k + 1), rim(k)]);
+            col.extend([[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 0.0], [1.0, 1.0, 1.0, 0.0]]);
+        }
+    }
+    let n = pos.len();
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pos)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; n])
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, col)
 }
 
 /// Segments joined through bends, with the nodes they pass in order.

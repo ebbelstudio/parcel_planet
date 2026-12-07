@@ -110,6 +110,9 @@
         // town details (07.12.2026): paving joints, traffic lights, gardens, roofs
         "town.joint": "rock",
         "signal.post": "shadow",
+        "street.frame": "shadow",
+        "street.dome": "conifer",
+        "street.steel": "metal",
         "signal.head": "asphalt",
         "signal.red": "coral",
         "signal.amber": "mustard",
@@ -169,6 +172,8 @@
         "field.vegetables.stages": ["meadow", "sage", "foliage_dark", "foliage_dark"],
         "field.fallow.stages": ["soil", "soil", "soil", "soil"],
         "boundary.stones": ["rock", "concrete", "rock"],
+        // poster colours until firms put up their own adverts
+        "street.posters": ["coral", "mustard", "sky_blue", "mint", "plaster_peach", "light"],
         "bridge.arch_stones": ["rock", "concrete"],
         "decay.rubble": ["rock", "brick", "concrete"],
         "parcel.card": ["soil"],
@@ -463,6 +468,10 @@
         "ship.depth_max_factor": 3.0,
         // town details (07.12.2026)
         "town.stop_line_depth": 0.5,
+        // zebra crossings at junctions (07.12.2026)
+        "town.crosswalk_depth": 3.0,
+        "town.crosswalk_stripe": 0.5,
+        "town.crosswalk_gap": 0.5,
         "town.arrow_length": 5.0,
         "town.arrow_shaft": 0.3,
         "town.arrow_head": 1.0,
@@ -474,6 +483,14 @@
         "town.lot_margin": 1.0,
         "town.slab": 1.0,
         "town.joint": 0.04,
+        // street furniture: advertising column, poster board, bike rack (07.12.2026)
+        "street.column_radius": 0.6,
+        "street.column_height": 3.2,
+        "street.billboard_w": 3.6,
+        "street.billboard_h": 2.4,
+        "street.billboard_lift": 0.5,
+        "street.rack_gap": 0.8,
+        "street.rack_height": 0.8,
         "signal.height": 3.0,
         "signal.post_radius": 0.07,
         "signal.setback": 1.0,
