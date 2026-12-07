@@ -1,0 +1,17 @@
+// Tanken, Laden und Wartung der eigenen Fahrzeuge (Keith, 07.12.2026). Baubar im Sortierzentrum
+// und auf einem eigenen Fuhrparkhof. Durchsatz in Fahrzeugen je Tag bei vollem Personal, nicht in
+// Paketen. Raster 1 m je Zelle. Startwerte für das Balancing; Preise und Zeiten in balance/fleet.ron.
+[
+    GridPart(id: "fuel_pump", name_key: "grid-fuel-pump-name", desc_key: "grid-fuel-pump-desc",
+        role: FuelPump, sites: [SortCentre, FleetYard], size_cells: (4, 8), levels: 1,
+        vehicles_per_day: 60, staff: 0, price_cents: 1_500_000, upkeep_cents_per_day: 1_000),
+    GridPart(id: "charger_depot", name_key: "grid-charger-depot-name", desc_key: "grid-charger-depot-desc",
+        role: Charger, sites: [SortCentre, FleetYard], size_cells: (3, 6), levels: 1,
+        vehicles_per_day: 2, staff: 0, price_cents: 800_000, upkeep_cents_per_day: 300),
+    GridPart(id: "charger_fast", name_key: "grid-charger-fast-name", desc_key: "grid-charger-fast-desc",
+        role: Charger, sites: [SortCentre, FleetYard], size_cells: (3, 6), levels: 1,
+        vehicles_per_day: 20, staff: 0, price_cents: 5_000_000, upkeep_cents_per_day: 2_000),
+    GridPart(id: "service_bay", name_key: "grid-service-bay-name", desc_key: "grid-service-bay-desc",
+        role: ServiceBay, sites: [SortCentre, FleetYard], size_cells: (6, 12), levels: 2,
+        vehicles_per_day: 3, staff: 2, price_cents: 8_000_000, upkeep_cents_per_day: 4_000),
+]

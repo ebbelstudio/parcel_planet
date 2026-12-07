@@ -1,5 +1,8 @@
 // Startfahrzeug. Neue Fahrzeugtypen brauchen nur eine neue Datei hier,
 // einen Text-Schlüssel in locales/ und ein Modell in assets/models/.
+// Reichweite = Tank / Verbrauch (Postwagen rund 660 km). maintenance_cents_per_day sind die
+// festen Tageskosten; Wartung nach service_interval_km kostet service_cents in der eigenen
+// Werkstatt, die öffentliche Werkstatt schlägt auf (balance/fleet.ron).
 Vehicle(
     id: "postvan_a",
     name_key: "vehicle-postvan-a-name",
@@ -8,8 +11,10 @@ Vehicle(
     class: Van,
     interior_grid: (w: 6, h: 3, levels: 1, cell_mm: 500),
     speed_kmh: 70,
-    fuel: Diesel(l_per_100km: 9),
+    fuel: Diesel(l_per_100km: 9, tank_l: 60),
     price_cents: 1_800_000,
     maintenance_cents_per_day: 2_500,
+    service_interval_km: 15_000,
+    service_cents: 40_000,
     available: (min_world_wealth: 0),
 )

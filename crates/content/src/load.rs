@@ -333,6 +333,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
     let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
     let licenses = ctx.read_single::<LicenseBalance>("balance/licenses.ron");
+    let fleet = ctx.read_single::<FleetBalance>("balance/fleet.ron");
 
     let (
         Some((time, time_src)),
@@ -340,7 +341,8 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         Some((prices, price_src)),
         Some((economy, _)),
         Some((licenses, _)),
-    ) = (time, citizens, prices, economy, licenses)
+        Some((fleet, _)),
+    ) = (time, citizens, prices, economy, licenses, fleet)
     else {
         return Err(ctx.issues);
     };
@@ -365,6 +367,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             prices,
             economy,
             licenses,
+            fleet,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -382,6 +385,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
 
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
+    validate_fleet(ctx, &c.balance.fleet);
     let l = &c.balance.licenses;
     if l.base_price_cents <= 0 || l.fee_cents < 0 {
         ctx.entry_error(
@@ -586,6 +590,22 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         }
         if v.speed_kmh == 0 {
             ctx.entry_error("vehicle", id, "speed_kmh", "must be greater than 0");
+        }
+        if v.fuel.range_km() == 0 {
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "fuel",
+                "consumption and tank or battery must be greater than 0",
+            );
+        }
+        if v.service_interval_km == 0 || v.service_cents <= 0 {
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "service_interval_km",
+                "service interval and service costs must be greater than 0",
+            );
         }
         let g = v.interior_grid;
         if g.w == 0 || g.h == 0 || g.levels == 0 || g.cell_mm == 0 {
@@ -845,19 +865,48 @@ fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "size and levels must be at least 1",
             );
         }
-        if p.throughput_per_hour == 0 {
-            ctx.entry_error("grid_part", id, "throughput_per_hour", "must be at least 1");
+        if p.role.serves_vehicles() {
+            if p.vehicles_per_day == 0 || p.throughput_per_hour != 0 {
+                ctx.entry_error(
+                    "grid_part",
+                    id,
+                    "vehicles_per_day",
+                    "parts for vehicles count vehicles per day, not parcels per hour",
+                );
+            }
+            if !p
+                .sites
+                .iter()
+                .all(|s| matches!(s, GridSite::SortCentre | GridSite::FleetYard))
+            {
+                ctx.entry_error(
+                    "grid_part",
+                    id,
+                    "sites",
+                    "parts for vehicles belong in sort centres and fleet yards",
+                );
+            }
+        } else if p.throughput_per_hour == 0 || p.vehicles_per_day != 0 {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "throughput_per_hour",
+                "parts for parcels count parcels per hour, at least 1",
+            );
         }
         if p.price_cents < 0 || p.upkeep_cents_per_day < 0 {
             ctx.entry_error("grid_part", id, "price_cents", "costs must not be negative");
         }
-        let needs_staff = matches!(p.role, GridRole::Unload | GridRole::ManualCheck);
+        let needs_staff = matches!(
+            p.role,
+            GridRole::Unload | GridRole::ManualCheck | GridRole::ServiceBay
+        );
         if needs_staff && p.staff == 0 {
             ctx.entry_error(
                 "grid_part",
                 id,
                 "staff",
-                "unloading and manual checks need staff",
+                "unloading, manual checks and service bays need staff",
             );
         }
         if (p.role == GridRole::ChuteSorter) != (p.chutes > 0) {
@@ -905,6 +954,49 @@ fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
             }
             (None, false) => {}
         }
+    }
+}
+
+fn validate_fleet(ctx: &mut Ctx<'_>, f: &FleetBalance) {
+    let mut err = |field: &str, msg: &str| ctx.entry_error("balance", "fleet", field, msg);
+    if f.diesel_cents_per_l <= 0 || f.power_cents_per_kwh <= 0 {
+        err("diesel_cents_per_l", "fuel prices must be positive");
+    }
+    if f.own_fuel_discount_permille >= 1000 {
+        err("own_fuel_discount_permille", "must be below 1000");
+    }
+    if f.own_service_minutes >= f.public_service_minutes {
+        err(
+            "own_service_minutes",
+            "an own service bay must be faster than a public workshop",
+        );
+    }
+    if f.range_reserve_permille >= f.default_refuel_below_permille
+        || f.default_refuel_below_permille >= 1000
+    {
+        err(
+            "default_refuel_below_permille",
+            "must lie between the range reserve and a full tank",
+        );
+    }
+    let (lo, hi) = (
+        f.service_interval_min_permille,
+        f.service_interval_max_permille,
+    );
+    if lo == 0 || lo > 1000 || hi < 1000 {
+        err(
+            "service_interval_min_permille",
+            "the manufacturer's interval (1000) must lie within min and max",
+        );
+    }
+    if f.tow_base_cents < 0 || f.tow_cents_per_km < 0 {
+        err("tow_base_cents", "costs must not be negative");
+    }
+    if f.repair_permille_of_service < 1000 {
+        err(
+            "repair_permille_of_service",
+            "a repair after a breakdown costs at least a service",
+        );
     }
 }
 

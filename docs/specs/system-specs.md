@@ -49,7 +49,7 @@ Jeder Bau-Thread bekommt diesen Abschnitt plus die Framework-Specs, die er nutzt
 ## 8. Fahrzeuge und Routen (zweite Welle)
 
 - **Ziel:** Fahrzeuge kaufen, ausbauen, fahren lassen.
-- **Liefert:** Fahrzeuge als dauerhafte Objekte mit Gebrauchtmarkt, Innenausbau über den Raster-Editor, Routenplaner mit Stoppliste, Verkehr mit Stau, Wartung und Pannen.
+- **Liefert:** Fahrzeuge als dauerhafte Objekte mit Gebrauchtmarkt, Innenausbau über den Raster-Editor, Routenplaner mit Stoppliste, Verkehr mit Stau, Tanken, Wartung und Pannen mit Automatik nach `fuhrpark.md`.
 - **Abnahme:** ein Postwagen stellt nach Route zu, Ausbau verändert Stopps pro Schicht messbar.
 
 ## 9. Netzwerk und Server (dritte Welle)
