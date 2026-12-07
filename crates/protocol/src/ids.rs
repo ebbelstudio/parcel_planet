@@ -38,6 +38,11 @@ numeric_id!(
     u16
 );
 numeric_id!(
+    /// A sea port at a coastal city.
+    PortId,
+    u16
+);
+numeric_id!(
     /// A single citizen of the world.
     CitizenId,
     u32

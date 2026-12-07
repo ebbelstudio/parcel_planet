@@ -2,9 +2,11 @@
 
 use crate::citizens::Citizens;
 use crate::rng::Rng;
-use crate::terrain::{DIRS, nearest_river};
+use crate::streets::{self, CityStreets, RoadClass};
+use crate::terrain::{Coast, DIRS, Terrain};
+use crate::trig::angle_of;
 use content::{BuildingKind, ContentSet, Setup, Wealth, WorldGen};
-use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId};
+use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
 use serde::{Deserialize, Serialize};
 
 /// Position on the planet: one of the six cube faces plus metres on that face.
@@ -45,7 +47,10 @@ pub struct Building {
     pub type_index: u16,
     pub kind: BuildingKind,
     pub city: CityId,
+    /// Centre of the house.
     pub pos: WorldPos,
+    /// Plot of the house in its city's street layout.
+    pub plot: u32,
     pub residents: u32,
     pub workers: u32,
     /// Nearest shop in the same city (for errands).
@@ -73,13 +78,123 @@ pub struct River {
     pub bbox: (i32, i32, i32, i32),
 }
 
+/// A sea port: a place on the shore of a coastal city where ships load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Port {
+    pub id: PortId,
+    pub city: CityId,
+    pub country: CountryId,
+    /// Last land point before the sea.
+    pub pos: WorldPos,
+    /// Compass direction from the port out to sea, degrees clockwise from north.
+    pub sea_dir_deg: u16,
+    /// Distance from the city centre to the shore.
+    pub coast_m: u32,
+}
+
 /// Generated world before simulation starts.
 pub struct GeneratedWorld {
     pub countries: Vec<Country>,
     pub rivers: Vec<River>,
+    pub ports: Vec<Port>,
+    pub streets: Vec<CityStreets>,
     pub cities: Vec<City>,
     pub buildings: Vec<Building>,
     pub citizens: Citizens,
+}
+
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum WorldError {
+    #[error("city {city} needs {buildings} buildings and found no room for them")]
+    CityTooLarge { city: CityId, buildings: usize },
+}
+
+/// Compass headings from a city to its country's neighbouring cities and
+/// out to sea from its port: the main roads go there first.
+fn main_road_targets(
+    ci: usize,
+    centres: &[WorldPos],
+    country: &[CountryId],
+    ports: &[Port],
+) -> Vec<i64> {
+    let c = centres[ci];
+    let mut out: Vec<(i64, i64)> = centres
+        .iter()
+        .enumerate()
+        .filter(|&(j, o)| j != ci && country[j] == country[ci] && o.face == c.face)
+        .map(|(_, o)| {
+            let (dx, dy) = (i64::from(o.x_m - c.x_m), i64::from(o.y_m - c.y_m));
+            (dx * dx + dy * dy, angle_of(dx, dy))
+        })
+        .collect();
+    out.sort();
+    out.truncate(2);
+    let mut headings: Vec<i64> = out.into_iter().map(|(_, h)| h).collect();
+    if let Some(p) = ports.iter().find(|p| p.city.index() == ci) {
+        headings.push(i64::from(p.sea_dir_deg));
+    }
+    headings
+}
+
+/// Put every planned building on a plot: plots nearest the centre first,
+/// each taking the densest building type that still has buildings left and
+/// fits. Returns the plot of each planned building, or None if some found
+/// no plot.
+fn assign_plots(
+    content: &ContentSet,
+    type_ids: &[&BuildingTypeId],
+    by_density: &[u16],
+    planned: &[(u16, BuildingKind, u32, u32)],
+    layout: &mut CityStreets,
+    first_building: u32,
+) -> Option<Vec<u32>> {
+    let mut queues: Vec<Vec<usize>> = vec![Vec::new(); type_ids.len()];
+    for (i, p) in planned.iter().enumerate().rev() {
+        queues[p.0 as usize].push(i);
+    }
+    let (cx, cy) = layout
+        .square
+        .map(|s| (i64::from(s.x_dm), i64::from(s.y_dm)))
+        .unwrap_or_else(|| {
+            layout
+                .nodes
+                .first()
+                .map_or((0, 0), |n| (i64::from(n.x_dm), i64::from(n.y_dm)))
+        });
+    let mut order: Vec<(i64, u32)> = layout
+        .plots
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let (dx, dy) = (i64::from(p.x_dm) - cx, i64::from(p.y_dm) - cy);
+            (dx * dx + dy * dy, i as u32)
+        })
+        .collect();
+    order.sort_unstable();
+    let mut placed = vec![u32::MAX; planned.len()];
+    let mut left = planned.len();
+    for (_, pi) in order {
+        if left == 0 {
+            break;
+        }
+        let plot = &mut layout.plots[pi as usize];
+        let (mw, md) = plot.house_max_dm;
+        let Some(&ti) = by_density.iter().find(|&&ti| {
+            let (fw, fd) = content.buildings[type_ids[ti as usize]].footprint_m;
+            !queues[ti as usize].is_empty() && fw * 10 <= mw && fd * 10 <= md
+        }) else {
+            continue;
+        };
+        let i = queues[ti as usize].pop().expect("checked non-empty");
+        let (fw, fd) = content.buildings[type_ids[ti as usize]].footprint_m;
+        // Attached houses fill the plot width so that rows close up.
+        let w = if plot.attached { mw } else { fw * 10 };
+        streets::place_house(plot, (w, fd * 10));
+        plot.building = Some(first_building + i as u32);
+        placed[i] = pi;
+        left -= 1;
+    }
+    (left == 0).then_some(placed)
 }
 
 /// Generate a name from language-neutral syllables.
@@ -141,27 +256,76 @@ fn generate_river(rng: &mut Rng, wg: &WorldGen, city: CityId, center: WorldPos) 
     }
 }
 
-/// Spiral grid coordinates: 0 -> (0,0), then rings around the centre.
-fn spiral(n: u32) -> (i32, i32) {
-    if n == 0 {
-        return (0, 0);
-    }
-    let n = i64::from(n);
-    // Ring k holds 8k cells; ring k ends at index (2k+1)^2 - 1.
-    let mut k = 1i64;
-    while (2 * k + 1) * (2 * k + 1) <= n {
-        k += 1;
-    }
-    let start = (2 * k - 1) * (2 * k - 1);
-    let offset = n - start;
-    let side = 2 * k;
-    let (x, y) = match offset / side {
-        0 => (k, -k + 1 + offset),
-        1 => (k - 1 - (offset - side), k),
-        2 => (-k, k - 1 - (offset - 2 * side)),
-        _ => (-k + 1 + (offset - 3 * side), -k),
+/// Ports: every city with the sea within `port_max_coast_m` of its centre
+/// gets one on the nearest shore; a country without such a city gets one at
+/// its city nearest the sea.
+fn place_ports(coast: &Coast<'_>, city_country: &[CountryId], centres: &[WorldPos]) -> Vec<Port> {
+    let o = coast.params;
+    let step = i64::from(o.port_step_m);
+    // The shore is never farther from a city than the widest coast.
+    let limit = i64::from(o.coast_m + o.coast_noise_m) + step;
+    let shores: Vec<Option<(i64, usize, WorldPos)>> = centres
+        .iter()
+        .map(|c| {
+            let (cx, cy) = (i64::from(c.x_m), i64::from(c.y_m));
+            (0..DIRS.len())
+                .filter_map(|d| {
+                    let (dx, dy) = DIRS[d];
+                    let at = |k: i64| (cx + dx * k * step / 1000, cy + dy * k * step / 1000);
+                    (1..=limit / step)
+                        .find(|&k| {
+                            let (x, y) = at(k);
+                            coast.is_sea(c.face, x, y)
+                        })
+                        .map(|k| {
+                            let (x, y) = at(k - 1);
+                            let pos = WorldPos {
+                                face: c.face,
+                                x_m: x as i32,
+                                y_m: y as i32,
+                            };
+                            ((k - 1) * step, d, pos)
+                        })
+                })
+                .min_by_key(|&(dist, d, _)| (dist, d))
+        })
+        .collect();
+    let mut ports: Vec<Port> = Vec::new();
+    let mut push = |ci: usize, (dist, d, pos): (i64, usize, WorldPos)| {
+        ports.push(Port {
+            id: PortId(ports.len() as u16),
+            city: CityId(ci as u16),
+            country: city_country[ci],
+            pos,
+            // DIRS start east and turn counter-clockwise.
+            sea_dir_deg: ((90 + 360 - d * 45 / 2) % 360) as u16,
+            coast_m: dist as u32,
+        });
     };
-    (x as i32, y as i32)
+    let mut served: Vec<CountryId> = Vec::new();
+    for (ci, shore) in shores.iter().enumerate() {
+        if let Some(s) = shore.filter(|s| s.0 <= i64::from(o.port_max_coast_m)) {
+            push(ci, s);
+            served.push(city_country[ci]);
+        }
+    }
+    let mut countries: Vec<CountryId> = city_country.to_vec();
+    countries.sort();
+    countries.dedup();
+    for country in countries.into_iter().filter(|c| !served.contains(c)) {
+        let best = (0..centres.len())
+            .filter(|&ci| city_country[ci] == country)
+            .filter_map(|ci| shores[ci].map(|s| (s.0, ci, s)))
+            .min_by_key(|&(dist, ci, _)| (dist, ci));
+        if let Some((_, ci, s)) = best {
+            push(ci, s);
+        }
+    }
+    ports.sort_by_key(|p| (p.city, p.pos.x_m, p.pos.y_m));
+    for (i, p) in ports.iter_mut().enumerate() {
+        p.id = PortId(i as u16);
+    }
+    ports
 }
 
 pub fn generate(
@@ -170,7 +334,7 @@ pub fn generate(
     setup: &Setup,
     cities: u16,
     population: u32,
-) -> GeneratedWorld {
+) -> Result<GeneratedWorld, WorldError> {
     let wg = &content.worldgen[&setup.worldgen];
     let balance = &content.balance.citizens;
     let type_ids: Vec<&BuildingTypeId> = content.buildings.keys().collect();
@@ -229,42 +393,82 @@ pub fn generate(
             }
         })
         .collect();
+    // City centres: a country's cities in a row, countries in rows apart.
+    let centres: Vec<WorldPos> = (0..cities as usize)
+        .map(|ci| {
+            let slot = (ci / 6) as i32;
+            let cpc = cpc as i32;
+            WorldPos {
+                face: (ci % 6) as u8,
+                x_m: (slot % cpc) * wg.city_spacing_m as i32,
+                y_m: (slot / cpc) * wg.country_spacing_m as i32,
+            }
+        })
+        .collect();
+    let coast = Coast::new(
+        seed,
+        &wg.ocean,
+        city_country.iter().copied().zip(centres.iter().copied()),
+    );
+    let ports = place_ports(&coast, &city_country, &centres);
     let mut rivers: Vec<River> = Vec::new();
 
-    let mut out_cities = Vec::with_capacity(cities as usize);
-    let mut buildings: Vec<Building> = Vec::new();
-    let mut citizens = Citizens::with_capacity(population as usize);
-
+    // Names and rivers first: the streets need the terrain of all cities.
+    let mut out_cities: Vec<City> = Vec::with_capacity(cities as usize);
     for (ci, &pop) in pops.iter().enumerate() {
         let id = CityId(ci as u16);
-        let slot = (ci / 6) as i32;
-        let spacing = wg.city_spacing_m as i32;
-        let center = WorldPos {
-            face: (ci % 6) as u8,
-            x_m: (slot % 4) * spacing,
-            y_m: (slot / 4) * spacing,
-        };
+        let center = centres[ci];
         let name = generate_name(&mut rng, wg);
         let country = city_country[ci];
         let biome = &content.biomes[&countries[country.index()].biome];
-        let first_river = rivers.len();
         let (rmin, rmax) = biome.rivers_per_city;
         for _ in 0..rng.range_inclusive(u64::from(rmin), u64::from(rmax)) {
             rivers.push(generate_river(&mut rng, wg, id, center));
         }
-        let city_rivers = &rivers[first_river..];
-        let t = &wg.terrain;
-        let near_water = |pos: WorldPos| {
-            nearest_river(
-                city_rivers,
-                pos.face,
-                i64::from(pos.x_m),
-                i64::from(pos.y_m),
-            )
-            .is_some_and(|(d, r)| {
-                d <= u64::from(r.width_m / 2 + t.bank_width_m + t.plot_clearance_m)
-            })
-        };
+        out_cities.push(City {
+            id,
+            country,
+            name,
+            center,
+            population: pop,
+            trips_today: [0; 3],
+            trips_yesterday: [0; 3],
+            shop_visits_today: 0,
+            shop_visits_yesterday: 0,
+        });
+    }
+    let terrain = Terrain {
+        seed,
+        content,
+        params: &wg.terrain,
+        weather: &wg.weather,
+        coast: Coast::new(
+            seed,
+            &wg.ocean,
+            city_country.iter().copied().zip(centres.iter().copied()),
+        ),
+        cities: &out_cities,
+        countries: &countries,
+        rivers: &rivers,
+    };
+
+    let mut buildings: Vec<Building> = Vec::new();
+    let mut citizens = Citizens::with_capacity(population as usize);
+    let mut all_streets: Vec<CityStreets> = Vec::with_capacity(cities as usize);
+    // Building types, densest first: they take the plots nearest the centre.
+    let mut by_density: Vec<u16> = (0..type_ids.len() as u16).collect();
+    by_density.sort_by_key(|&ti| {
+        let b = &content.buildings[type_ids[ti as usize]];
+        let area = u64::from(b.footprint_m.0) * u64::from(b.footprint_m.1);
+        (
+            std::cmp::Reverse(u64::from(b.residents + b.jobs) * 1_000_000 / area.max(1)),
+            ti,
+        )
+    });
+
+    for (ci, &pop) in pops.iter().enumerate() {
+        let id = CityId(ci as u16);
+        let center = centres[ci];
 
         // Decide the buildings of this city.
         let employed = (u64::from(pop) * u64::from(balance.employed_permille) / 1000) as u32;
@@ -305,32 +509,82 @@ pub fn generate(
         }
         rng.shuffle(&mut planned);
 
+        // Streets and plots, laid out again larger until every building fits.
+        let towards = main_road_targets(ci, &centres, &city_country, &ports);
+        let st = &wg.streets;
+        let need = planned.len() as u64 * u64::from(st.area_per_building_m2);
+        let mut radius =
+            ((need * 1000 / 3142).isqrt() * u64::from(st.reserve_permille) / 1000).max(100);
         let first = buildings.len() as u32;
-        let mut cell = 0u32;
-        for (ti, kind, _, _) in &planned {
-            // Next free plot of the spiral that is not in or beside a river.
-            let pos = loop {
-                let (gx, gy) = spiral(cell);
-                cell += 1;
-                let pos = WorldPos {
+        let (mut streets, placed) = 'attempts: {
+            for attempt in 0..st.max_attempts {
+                let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
+                let site = streets::Site {
+                    city: id,
                     face: center.face,
-                    x_m: center.x_m + gx * wg.plot_spacing_m as i32,
-                    y_m: center.y_m + gy * wg.plot_spacing_m as i32,
+                    centre_m: (center.x_m, center.y_m),
+                    population: pop,
+                    radius_m: radius as u32,
+                    towards: &towards,
                 };
-                if !near_water(pos) {
-                    break pos;
+                let mut layout = streets::generate(&terrain, st, &mut srng, &site);
+                if let Some(placed) = assign_plots(
+                    content,
+                    &type_ids,
+                    &by_density,
+                    &planned,
+                    &mut layout,
+                    first,
+                ) {
+                    break 'attempts (layout, placed);
                 }
-            };
+                radius = radius * u64::from(st.grow_permille) / 1000;
+            }
+            return Err(WorldError::CityTooLarge {
+                city: id,
+                buildings: planned.len(),
+            });
+        };
+        // Built so far: main roads and everything up to the outermost house.
+        let reach = streets
+            .plots
+            .iter()
+            .filter(|p| p.building.is_some())
+            .map(|p| p.stage)
+            .max()
+            .unwrap_or(0);
+        for seg in &mut streets.segments {
+            seg.built = seg.class == RoadClass::Main || seg.stage <= reach;
+        }
+        // A house always has its road.
+        for i in 0..streets.plots.len() {
+            if streets.plots[i].building.is_some() {
+                let s = streets.plots[i].segment as usize;
+                streets.segments[s].built = true;
+            }
+        }
+
+        for (offset, (ti, kind, _, _)) in planned.iter().enumerate() {
+            let plot = placed[offset];
+            let house = streets.plots[plot as usize]
+                .house
+                .expect("assigned plots have a house");
             buildings.push(Building {
                 type_index: *ti,
                 kind: *kind,
                 city: id,
-                pos,
+                pos: WorldPos {
+                    face: center.face,
+                    x_m: house.x_dm.div_euclid(10),
+                    y_m: house.y_dm.div_euclid(10),
+                },
+                plot,
                 residents: 0,
                 workers: 0,
                 nearest_shop: 0,
             });
         }
+        all_streets.push(streets);
         let last = buildings.len() as u32;
 
         // Nearest shop per building.
@@ -380,38 +634,16 @@ pub fn generate(
             buildings[w as usize].workers += 1;
             citizens.set_work(c, Some(w));
         }
-
-        out_cities.push(City {
-            id,
-            country,
-            name,
-            center,
-            population: pop,
-            trips_today: [0; 3],
-            trips_yesterday: [0; 3],
-            shop_visits_today: 0,
-            shop_visits_yesterday: 0,
-        });
     }
 
-    GeneratedWorld {
+    drop(terrain);
+    Ok(GeneratedWorld {
         countries,
         rivers,
+        ports,
+        streets: all_streets,
         cities: out_cities,
         buildings,
         citizens,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::BTreeSet;
-
-    #[test]
-    fn spiral_visits_unique_cells_in_rings() {
-        let cells: BTreeSet<(i32, i32)> = (0..81).map(spiral).collect();
-        assert_eq!(cells.len(), 81);
-        assert!(cells.iter().all(|(x, y)| x.abs() <= 4 && y.abs() <= 4));
-    }
+    })
 }

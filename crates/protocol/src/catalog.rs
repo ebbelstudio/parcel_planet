@@ -53,12 +53,12 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "terrain.sample",
-        description: "Height (dm), ground kind and biome at a point (face, x and y in metres).",
+        description: "Height (dm), ground kind and biome at a point (face, x and y in metres), whether it is sea and how far inland (negative: out at sea).",
         example_args: r#"{"face": 0, "x": 120, "y": -40}"#,
     },
     QueryInfo {
         name: "terrain.patch",
-        description: "Ground kinds as text rows (one letter per sample) and heights for a rectangle.",
+        description: "Ground kinds as text rows (one letter per sample) and heights for a rectangle; sea level is sea_level_dm, land lies above it, the sea floor below.",
         example_args: r#"{"face": 0, "x": -200, "y": -200, "w": 400, "h": 400, "step": 20}"#,
     },
     QueryInfo {
@@ -70,6 +70,21 @@ pub const QUERIES: &[QueryInfo] = &[
         name: "terrain.rivers",
         description: "Rivers as point lines with width, optionally of one city.",
         example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "city.streets",
+        description: "Street network of a city: nodes (dm), segments with class (lane, street, main), bridge, growth stage and whether built; square, parks and road widths.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "city.plots",
+        description: "Plots of a city: centre and size (dm), direction the front faces, front garden, house area and the house standing there, building, growth stage.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "port.list",
+        description: "Sea ports: city, country, shore position, direction out to sea and distance from the city centre.",
+        example_args: r#"{}"#,
     },
     QueryInfo {
         name: "weather.at",

@@ -182,8 +182,9 @@ pub fn boundary(kit: &Kit, seed: u64, kind: Boundary, points: &[[f32; 2]], decay
                 let (lo, hi) = (corner(-s, -s), corner(s, s));
                 let min = [lo[0].min(hi[0]), 0.0, lo[2].min(hi[2])];
                 let max = [lo[0].max(hi[0]), h + 0.15, lo[2].max(hi[2])];
-                m.cuboid(min, max, wall_c, false);
-                m.cuboid([min[0] - 0.04, max[1], min[2] - 0.04], [max[0] + 0.04, max[1] + 0.06, max[2] + 0.04], cap_c, false);
+                let bevel = kit.num("bevel.wall");
+                m.bevel_box(min, max, bevel, wall_c, false);
+                m.bevel_box([min[0] - 0.04, max[1], min[2] - 0.04], [max[0] + 0.04, max[1] + 0.06, max[2] + 0.04], bevel, cap_c, false);
             }
             if decay >= 1 {
                 rubble(kit, &mut m, points, &mut rng, f32::from(decay), wall_c);
@@ -281,17 +282,20 @@ pub fn lamp(kit: &Kit, seed: u64, key: u64) -> Mesh {
     let mut rng = Rng::for_object(seed, "lamp", &[key]);
     let h = kit.num("lamp.height") * rng.range(0.95, 1.05);
     let post = kit.color("lamp.post");
-    m.cylinder([0.0; 3], 0.16, 0.13, 0.4, 6, post, true);
-    m.cylinder([0.0, 0.4, 0.0], 0.07, 0.05, h - 0.4, 6, post, true);
+    // as sturdy as the Meshy lamps: post radius from data, base and arm in proportion
+    let r = kit.num("lamp.post_radius");
+    m.cylinder([0.0; 3], r * 2.3, r * 1.9, 0.45, 6, post, true);
+    m.cylinder([0.0, 0.45, 0.0], r, r * 0.75, h - 0.45, 6, post, true);
     let reach = kit.num("lamp.reach");
     let top = [0.0, h, 0.0];
-    let bend = [0.0, h + 0.15, reach * 0.4];
-    let head = [0.0, h + 0.1, reach];
-    m.beam(top, bend, 0.07, post);
-    m.beam(bend, head, 0.07, post);
-    m.cylinder(add(head, [0.0, -0.22, 0.0]), 0.2, 0.08, 0.2, 6, post, true);
-    m.cylinder(add(head, [0.0, -0.28, 0.0]), 0.12, 0.18, 0.06, 6, kit.color("lamp.light"), true);
-    m.socket("socket_light", add(head, [0.0, -0.3, 0.0]), [0.0, -1.0, 0.0]);
+    let bend = [0.0, h + 0.2, reach * 0.4];
+    let head = [0.0, h + 0.12, reach];
+    m.beam(top, bend, r * 1.4, post);
+    m.beam(bend, head, r * 1.4, post);
+    // warm head: a hood in the head colour over a wide light
+    m.cylinder(add(head, [0.0, -0.26, 0.0]), 0.3, 0.12, 0.26, 6, kit.color("lamp.head"), true);
+    m.cylinder(add(head, [0.0, -0.33, 0.0]), 0.2, 0.28, 0.07, 6, kit.color("lamp.light"), true);
+    m.socket("socket_light", add(head, [0.0, -0.35, 0.0]), [0.0, -1.0, 0.0]);
     m
 }
 

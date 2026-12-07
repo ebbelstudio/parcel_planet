@@ -4,8 +4,9 @@ use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
 use crate::clock::Clock;
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
-use crate::terrain::Terrain;
-use crate::world::{self, Building, City, Country, River};
+use crate::streets::CityStreets;
+use crate::terrain::{Coast, Terrain};
+use crate::world::{self, Building, City, Country, Port, River};
 use content::ContentSet;
 use protocol::ids::*;
 use protocol::{
@@ -18,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 2;
+pub const SAVE_FORMAT_VERSION: u16 = 4;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -32,6 +33,8 @@ pub enum GameError {
     UnknownSetup(String),
     #[error("invalid settings: {0}")]
     InvalidSettings(String),
+    #[error("world generation failed: {0}")]
+    World(#[from] world::WorldError),
     #[error(
         "save game was made with content checksum {expected:016x}, loaded content has {found:016x}"
     )]
@@ -91,6 +94,9 @@ pub struct State {
     pub next_event_id: u64,
     pub countries: Vec<Country>,
     pub rivers: Vec<River>,
+    pub ports: Vec<Port>,
+    /// Streets and plots per city (index = city id).
+    pub streets: Vec<CityStreets>,
     pub cities: Vec<City>,
     pub buildings: Vec<Building>,
     pub citizens: Citizens,
@@ -212,7 +218,7 @@ impl Game {
             ));
         }
         let rules = Rules::new(&content);
-        let generated = world::generate(settings.seed, &content, &setup, cities, population);
+        let generated = world::generate(settings.seed, &content, &setup, cities, population)?;
         let content_checksum = content.checksum();
 
         let mut state = State {
@@ -223,6 +229,8 @@ impl Game {
             next_event_id: 0,
             countries: generated.countries,
             rivers: generated.rivers,
+            ports: generated.ports,
+            streets: generated.streets,
             cities: generated.cities,
             buildings: generated.buildings,
             citizens: generated.citizens,
@@ -364,14 +372,26 @@ impl Game {
         protocol::hash::stable_hash(&self.save())
     }
 
+    /// World generation settings of this game's setup.
+    pub fn worldgen(&self) -> &content::WorldGen {
+        let setup = &self.content.setups[&self.state.settings.setup];
+        &self.content.worldgen[&setup.worldgen]
+    }
+
     /// Terrain lookups (height, ground, scatter) for this world.
     pub fn terrain(&self) -> Terrain<'_> {
-        let setup = &self.content.setups[&self.state.settings.setup];
+        let wg = self.worldgen();
+        let seed = self.state.settings.seed;
         Terrain {
-            seed: self.state.settings.seed,
+            seed,
             content: &self.content,
-            params: &self.content.worldgen[&setup.worldgen].terrain,
-            weather: &self.content.worldgen[&setup.worldgen].weather,
+            params: &wg.terrain,
+            weather: &wg.weather,
+            coast: Coast::new(
+                seed,
+                &wg.ocean,
+                self.state.cities.iter().map(|c| (c.country, c.center)),
+            ),
             cities: &self.state.cities,
             countries: &self.state.countries,
             rivers: &self.state.rivers,

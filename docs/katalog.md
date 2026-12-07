@@ -224,7 +224,7 @@ Countries with biome, resources, favoured industry and cities.
 
 ### `query.terrain.sample`
 
-Height (dm), ground kind and biome at a point (face, x and y in metres).
+Height (dm), ground kind and biome at a point (face, x and y in metres), whether it is sea and how far inland (negative: out at sea).
 
 ```json
 {"face": 0, "x": 120, "y": -40}
@@ -232,7 +232,7 @@ Height (dm), ground kind and biome at a point (face, x and y in metres).
 
 ### `query.terrain.patch`
 
-Ground kinds as text rows (one letter per sample) and heights for a rectangle.
+Ground kinds as text rows (one letter per sample) and heights for a rectangle; sea level is sea_level_dm, land lies above it, the sea floor below.
 
 ```json
 {"face": 0, "x": -200, "y": -200, "w": 400, "h": 400, "step": 20}
@@ -252,6 +252,30 @@ Rivers as point lines with width, optionally of one city.
 
 ```json
 {"city": 0}
+```
+
+### `query.city.streets`
+
+Street network of a city: nodes (dm), segments with class (lane, street, main), bridge, growth stage and whether built; square, parks and road widths.
+
+```json
+{"city": 0}
+```
+
+### `query.city.plots`
+
+Plots of a city: centre and size (dm), direction the front faces, front garden, house area and the house standing there, building, growth stage.
+
+```json
+{"city": 0}
+```
+
+### `query.port.list`
+
+Sea ports: city, country, shore position, direction out to sea and distance from the city centre.
+
+```json
+{}
 ```
 
 ### `query.weather.at`

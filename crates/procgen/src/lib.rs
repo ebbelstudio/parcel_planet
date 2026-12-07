@@ -45,6 +45,7 @@ pub mod rng;
 pub mod roads;
 pub mod sea;
 pub mod site;
+pub mod town;
 pub mod sky;
 pub mod water;
 

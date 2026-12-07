@@ -247,6 +247,179 @@ fn weather_changes_are_reported_and_queryable() {
 }
 
 #[test]
+fn sea_lies_between_countries_and_land_stays_above_it() {
+    let g = game(8);
+    let st = g.state();
+    let t = g.terrain();
+    let o = &content().worldgen["default"].ocean;
+    for city in &st.cities {
+        let p = city.center;
+        assert!(
+            !t.coast.is_sea(p.face, p.x_m.into(), p.y_m.into()),
+            "{}",
+            city.name
+        );
+    }
+    for b in &st.buildings {
+        let inland = t
+            .coast
+            .inland_m(b.pos.face, b.pos.x_m.into(), b.pos.y_m.into());
+        assert!(inland > 0, "building in the sea at {:?}", b.pos);
+    }
+    // A coarse grid over every face: land above sea level, sea floor below.
+    let (mut land, mut sea) = (0, 0);
+    for face in 0..6u8 {
+        for gy in -10..=30 {
+            for gx in -10..=30 {
+                let (x, y) = (gx * 4000, gy * 4000);
+                let s = t.sample(face, x, y);
+                if t.coast.is_sea(face, x, y) {
+                    assert_eq!(s.ground, Ground::Water);
+                    assert!(s.height_dm < 0, "sea floor at {s:?}");
+                    assert!(s.height_dm >= -(o.depth_dm as i32) - 100, "{s:?}");
+                    sea += 1;
+                } else {
+                    if s.ground != Ground::Water {
+                        assert!(
+                            s.height_dm > 0,
+                            "land below the sea at {face} {x} {y}: {s:?}"
+                        );
+                    }
+                    land += 1;
+                }
+            }
+        }
+    }
+    assert!(land > 0 && sea > land, "land {land}, sea {sea}");
+    // Between the city rows of two countries on one face lies open sea.
+    for a in &st.cities {
+        for b in st
+            .cities
+            .iter()
+            .filter(|b| b.country != a.country && b.center.face == a.center.face)
+        {
+            let (x, y) = (
+                (i64::from(a.center.x_m) + i64::from(b.center.x_m)) / 2,
+                (i64::from(a.center.y_m) + i64::from(b.center.y_m)) / 2,
+            );
+            if a.center.x_m == b.center.x_m {
+                assert!(
+                    t.coast.is_sea(a.center.face, x, y),
+                    "{} / {}",
+                    a.name,
+                    b.name
+                );
+            }
+        }
+    }
+    let p = g
+        .query(
+            "terrain.patch",
+            &json!({"face": 0, "x": 0, "y": 0, "w": 100, "h": 100, "step": 50}),
+        )
+        .unwrap();
+    assert_eq!(p["sea_level_dm"], 0);
+    let far = g
+        .query("terrain.sample", &json!({"face": 0, "x": 0, "y": -40000}))
+        .unwrap();
+    assert_eq!(far["sea"], true);
+    assert!(far["inland_m"].as_i64().unwrap() < 0);
+}
+
+#[test]
+fn every_country_has_a_port_on_its_shore() {
+    let (g, h) = (game(11), game(11));
+    let st = g.state();
+    let t = g.terrain();
+    let o = &content().worldgen["default"].ocean;
+    assert_eq!(st.ports, h.state().ports);
+    for country in &st.countries {
+        assert!(
+            st.ports.iter().any(|p| p.country == country.id),
+            "{country:?} has no port"
+        );
+    }
+    for (i, p) in st.ports.iter().enumerate() {
+        assert_eq!(p.id.index(), i);
+        let city = &st.cities[p.city.index()];
+        assert_eq!(city.country, p.country);
+        let (x, y) = (i64::from(p.pos.x_m), i64::from(p.pos.y_m));
+        assert!(!t.coast.is_sea(p.pos.face, x, y), "port {i} on the water");
+        // One step further out to sea is water.
+        let rad = f64::from(p.sea_dir_deg).to_radians();
+        let step = f64::from(o.port_step_m) * 1.5;
+        let (sx, sy) = (x + (rad.sin() * step) as i64, y + (rad.cos() * step) as i64);
+        assert!(
+            t.coast.is_sea(p.pos.face, sx, sy),
+            "port {i} not at the shore: {p:?}"
+        );
+        assert!(p.coast_m <= o.coast_m + o.coast_noise_m);
+    }
+    // Several ports, but not every city is on the coast.
+    assert!(st.ports.len() >= st.countries.len());
+    let list = g.query("port.list", &json!({})).unwrap();
+    assert_eq!(list["ports"].as_array().unwrap().len(), st.ports.len());
+}
+
+#[test]
+fn wind_is_stronger_over_the_sea() {
+    let g = game(4);
+    let t = g.terrain();
+    let wg = &content().worldgen["default"].weather;
+    let city = &g.state().cities[0];
+    // Straight out from the city centre, far beyond the coast.
+    let (x, y) = (
+        i64::from(city.center.x_m),
+        i64::from(city.center.y_m) - 30_000,
+    );
+    assert!(t.coast.is_sea(city.center.face, x, y));
+    let biome_here = t.biome_at(city.center.face, x, y);
+    for hour in 0..24 {
+        let w = t.weather_at(city.center.face, x, y, hour * 3600);
+        assert!(
+            w.wind_bft >= biome_here.wind_bft.0 + wg.sea_wind_bonus_bft,
+            "{w:?}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "prints a map for a look by eye"]
+fn print_world() {
+    let g = game(5);
+    let t = g.terrain();
+    for face in 0..2u8 {
+        println!("face {face}");
+        for gy in (-8..=36).rev() {
+            let row: String = (-8..=36)
+                .map(|gx| {
+                    let (x, y) = (gx * 2500, gy * 2500);
+                    if g.state().cities.iter().any(|c| {
+                        c.center.face == face
+                            && (i64::from(c.center.x_m) - x).abs() < 1250
+                            && (i64::from(c.center.y_m) - y).abs() < 1250
+                    }) {
+                        'C'
+                    } else if g.state().ports.iter().any(|p| {
+                        p.pos.face == face
+                            && (i64::from(p.pos.x_m) - x).abs() < 1250
+                            && (i64::from(p.pos.y_m) - y).abs() < 1250
+                    }) {
+                        'P'
+                    } else if t.coast.is_sea(face, x, y) {
+                        '~'
+                    } else {
+                        t.sample(face, x, y).ground.letter()
+                    }
+                })
+                .collect();
+            println!("{row}");
+        }
+    }
+    println!("{}", serde_json::to_string(&g.state().ports).unwrap());
+}
+
+#[test]
 #[ignore = "prints a map for a look by eye"]
 fn print_map() {
     let g = game(5);

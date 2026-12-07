@@ -12,6 +12,10 @@ use crate::roads::{curve, junction, straight, transition, RoadClass, RoadState};
 use crate::sea::SeaSurface;
 use crate::site::{construction, decay, scaffold, Footprint, SiteStage};
 use crate::sky::{cloud, puff, raindrop};
+use crate::town::{
+    ac_unit, chimney, flat_roof, gap_filler, garden_path, junction_lights, lawn, parapet, parking_bays, parking_lot, paving_joints, pond, pool, stop_line, terrace, traffic_light, turn_arrow, vent, Arrow, Bays, Chimney,
+};
+use crate::mesh::Place;
 use crate::water::{bridge, rail_bridge, river};
 
 /// One gallery piece: id (used as file name) and mesh.
@@ -57,6 +61,56 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     }
     add("pg_power_line".into(), &|| power_line(kit, seed, &[[0.0, -40.0], [0.0, 0.0], [10.0, 40.0]], 1));
     add("pg_lamp".into(), &|| lamp(kit, seed, 1));
+    // town details
+    let paint_y = kit.num("road.surface_height") + kit.num("road.paint_lift");
+    for a in Arrow::ALL {
+        add(format!("pg_arrow_{}", a.key()), &|| turn_arrow(kit, a, paint_y));
+    }
+    add("pg_road_street_markings".into(), &|| {
+        let class = RoadClass::Street;
+        let cw = class.carriageway(kit) / 2.0;
+        let mut m = straight(kit, seed, class, RoadState::Finished, 16.0, 7);
+        m.extend_placed(&stop_line(kit, cw, paint_y), &Place::at([-cw / 2.0, 0.0, 7.5]));
+        m.extend_placed(&turn_arrow(kit, Arrow::StraightRight, paint_y), &Place::at([-cw / 2.0, 0.0, -1.0]));
+        m.extend_placed(&turn_arrow(kit, Arrow::Left, paint_y), &Place::at([cw / 2.0, 0.0, 1.0]).yaw(std::f32::consts::PI));
+        m
+    });
+    add("pg_bays_parallel".into(), &|| {
+        let mut m = straight(kit, seed, RoadClass::Main, RoadState::Finished, 16.0, 8);
+        let cw = RoadClass::Main.carriageway(kit) / 2.0;
+        m.extend_placed(&parking_bays(kit, Bays::Parallel, 2, paint_y), &Place::at([-cw, 0.0, -6.0]));
+        m
+    });
+    add("pg_bays_perpendicular".into(), &|| parking_bays(kit, Bays::Perpendicular, 4, paint_y));
+    add("pg_parking_lot".into(), &|| parking_lot(kit, seed, 24.0, 32.0, 0, 1));
+    add("pg_parking_lot_worn".into(), &|| parking_lot(kit, seed, 24.0, 24.0, 1, 2));
+    add("pg_paving".into(), &|| {
+        let mut m = Mesh::new();
+        m.cuboid([-4.0, 0.0, -4.0], [4.0, 0.15, 4.0], kit.color("road.sidewalk"), false);
+        m.extend(&paving_joints(kit, 8.0, 8.0, 0.15 + kit.num("road.paint_lift")));
+        m
+    });
+    add("pg_traffic_light".into(), &|| traffic_light(kit));
+    add("pg_road_street_cross_lights".into(), &|| {
+        let class = RoadClass::Street;
+        let mut m = junction(kit, seed, class, RoadState::Finished, [true; 4], 1);
+        m.extend(&junction_lights(kit, class.carriageway(kit) / 2.0, [true; 4]));
+        m
+    });
+    add("pg_lawn".into(), &|| lawn(kit, 8.0, 6.0));
+    add("pg_garden_path".into(), &|| garden_path(kit, seed, &[[0.0, -4.0], [1.0, 0.0], [-0.5, 4.0]], 1));
+    add("pg_terrace".into(), &|| terrace(kit, 4.0, 3.0));
+    add("pg_pond".into(), &|| pond(kit, seed, 2.0, 1));
+    add("pg_pool".into(), &|| pool(kit, 6.0, 3.5));
+    let facade = kit.colors("roof.chimney_plaster")[1];
+    add("pg_gap_filler".into(), &|| gap_filler(kit, &[[0.0, -5.0], [1.6, 5.0], [-0.4, 5.0]], 9.0, facade));
+    add("pg_ac_unit".into(), &|| ac_unit(kit));
+    add("pg_vent_box".into(), &|| vent(kit, false));
+    add("pg_vent_pipe".into(), &|| vent(kit, true));
+    add("pg_parapet".into(), &|| parapet(kit, 10.0, 8.0, facade));
+    add("pg_flat_roof".into(), &|| flat_roof(kit, seed, 16.0, 12.0, facade, 1));
+    add("pg_chimney_brick".into(), &|| chimney(kit, seed, Chimney::Brick, 1.4, 1));
+    add("pg_chimney_plaster".into(), &|| chimney(kit, seed, Chimney::Plaster, 1.2, 2));
     add("pg_track".into(), &|| track(kit, seed, &[[0.0, -12.0], [0.0, 0.0], [3.0, 12.0]], 0, 1));
     add("pg_track_decay2".into(), &|| track(kit, seed, &[[0.0, -12.0], [0.0, 12.0]], 2, 2));
     for crop in Crop::ALL {

@@ -80,7 +80,8 @@ fn paths_in_agent_instructions_exist() {
     let mut files = vec![PathBuf::from("CLAUDE.md")];
     let skills = root().join(".claude/skills");
     if let Ok(dirs) = std::fs::read_dir(&skills) {
-        for d in dirs.flatten() {
+        // Only skill folders: Finder leaves files like .DS_Store next to them.
+        for d in dirs.flatten().filter(|d| d.path().is_dir()) {
             files.push(d.path().strip_prefix(root()).unwrap().join("SKILL.md"));
         }
     }
@@ -112,7 +113,11 @@ fn skills_are_wired_into_claude_md() {
     let claude = read("CLAUDE.md");
     let dir = root().join(".claude/skills");
     let mut names = Vec::new();
-    for d in std::fs::read_dir(&dir).expect("skills folder").flatten() {
+    for d in std::fs::read_dir(&dir)
+        .expect("skills folder")
+        .flatten()
+        .filter(|d| d.path().is_dir())
+    {
         let name = d.file_name().to_string_lossy().to_string();
         let text = std::fs::read_to_string(d.path().join("SKILL.md")).expect("SKILL.md");
         assert!(text.starts_with("---\n"), "{name}: front matter missing");
