@@ -61,6 +61,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
   - Es gibt dichte Stadtkerne, in denen Haus an Haus steht, auch in kleinen Orten ab 1200 Einwohnern.
   - Straßennetz und Bebauung passen zusammen: Gebaut ist eine Straße nur, wenn an ihr Häuser stehen oder sie zur Mitte führt, dazu die Hauptstraßen. Der Rest des Plans ist Reserve für das Wachstum. Freistehende Grundstücke nimmt das breiteste passende Gebäude, so füllt sich die Stadt dicht von der Mitte nach außen.
   - Nicht jedes Haus hat einen Garten: Jedes Grundstück hat eine Hofnutzung `yard`, nämlich Garten, Garage, Stellplätze oder gepflasterter Hof. Anteile in `content/worldgen/default.ron` (`yard_permille`).
+  - Läden und Werkstätten stehen mit in den Häuserzeilen des Kerns, zuerst an Hauptstraßen und rund um den Markt.
   - Blöcke sind über `city.blocks` abfragbar, Grundstücke tragen `outline`, `block` und `yard`.
 - **Stadtbild, Recherche und Vorbilder (07.12.2026):**
   - Straßenwachstum mit lokalen Regeln (Kreuzung teilen, an nahe Knoten anschließen, Einmündung): Parish und Müller, „Procedural Modeling of Cities“, SIGGRAPH 2001.

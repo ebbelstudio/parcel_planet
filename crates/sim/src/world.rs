@@ -3,7 +3,7 @@
 use crate::citizens::Citizens;
 use crate::rng::Rng;
 use crate::terrain::{Coast, DIRS, Terrain};
-use crate::town::{self, CityStreets};
+use crate::town::{self, CityStreets, RoadClass};
 use crate::trig::angle_of;
 use content::{BuildingForm, BuildingKind, ContentSet, Setup, Wealth, WorldGen};
 use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
@@ -199,6 +199,10 @@ fn assign_plots(
         if left == 0 {
             break;
         }
+        let busy = {
+            let p = &layout.plots[pi as usize];
+            layout.segments[p.segment as usize].class == RoadClass::Main || p.stage == 0
+        };
         let plot = &mut layout.plots[pi as usize];
         if plot.landmark {
             continue;
@@ -224,16 +228,36 @@ fn assign_plots(
                     .find(|&&h| ty(h).wealth == t.wealth && !queues[h as usize].is_empty())
                     .map(|&h| (h, ti))
             });
-            let Some((h, ti)) = found else {
-                continue;
-            };
-            let i = queues[h as usize].pop().expect("checked non-empty");
-            let (had, has) = (ty(h).residents, ty(ti).residents);
-            if had > has {
-                lost[ty(ti).wealth.map_or(0, Wealth::index)] += had - has;
+            // Shops and workshops stand in the row as well: first choice
+            // on main roads and around the market, elsewhere where no
+            // home is left for the plot.
+            let trade = by_density
+                .iter()
+                .copied()
+                .filter(|&ti| {
+                    let t = ty(ti);
+                    !plot.corner
+                        && t.kind != BuildingKind::Home
+                        && t.form == BuildingForm::Detached
+                        && !queues[ti as usize].is_empty()
+                        && fits(ti, false)
+                })
+                .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0));
+            match (found, trade) {
+                (_, Some(ti)) if busy || found.is_none() => {
+                    (queues[ti as usize].pop().expect("checked non-empty"), ti)
+                }
+                (Some((h, ti)), _) => {
+                    let i = queues[h as usize].pop().expect("checked non-empty");
+                    let (had, has) = (ty(h).residents, ty(ti).residents);
+                    if had > has {
+                        lost[ty(ti).wealth.map_or(0, Wealth::index)] += had - has;
+                    }
+                    planned[i] = (ti, BuildingKind::Home, has, 0);
+                    (i, ti)
+                }
+                (None, _) => continue,
             }
-            planned[i] = (ti, BuildingKind::Home, has, 0);
-            (i, ti)
         } else {
             // The widest building that fits takes the plot, so that small
             // plots stay free for small houses and none stays empty; among

@@ -243,7 +243,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
             Kind::Row => {
                 // Deeper houses only where the row width holds that far.
                 let short = i64::from(style.depth_min_m - style.back_min_m) * 10;
-                let long = depth.min(deepest) - back_min;
+                // (Stepping along whole degrees may lose a decimetre or two.)
+                let long = depth.min(deepest + TOL_DM) - back_min;
                 let (l, h, chord, _) = room(&quad, 0, long.max(short));
                 let holds = (chord / 2 - l).min(h - chord / 2) * 2 + 2 * TOL_DM >= house_w;
                 (0, house_w, if holds { long } else { short.min(long) }, 0)
@@ -428,17 +429,14 @@ impl<'i> Placer<'i, '_, '_, '_> {
         Some((id, w))
     }
 
-    /// Corner plot where the block turns from one street into the next:
-    /// `c` is the corner of the frontage, `a_deg` and `b_deg` the compass
-    /// headings of the street arriving and the street leaving.
-    #[allow(clippy::too_many_arguments)]
+    /// Corner plot where the block turns from one street into the next,
+    /// at the start of the frontage of the street that leaves.
     fn place_corner(
         &mut self,
         rng: &mut Rng,
         ch: &Chain,
         block: Option<u32>,
         s: i64,
-        a_deg: i64,
         width: i64,
         depth: i64,
     ) -> Option<u32> {
@@ -447,17 +445,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
         if s0.depth < depth || s1.depth < depth {
             return None;
         }
-        // Back along the street that arrives, then square into the block
-        // from there and from the end of the front: they meet inside.
-        let p3 = step(s0.f, a_deg + 180, depth);
-        let (na, nb) = (dir(a_deg - 90), dir(s1.back_deg));
-        let den = na.0 * nb.1 - na.1 * nb.0;
-        if den == 0 {
-            return None;
-        }
-        let d = (s1.f.0 - p3.0, s1.f.1 - p3.1);
-        let num = d.0 * nb.1 - d.1 * nb.0;
-        let inner = (p3.0 + na.0 * num / den, p3.1 + na.1 * num / den);
+        // A true rectangle on the front of the street that leaves, so the
+        // corner house fits whatever the angle of the corner; where the
+        // corner is sharper than square it would reach into the street
+        // that arrives, and `fits` turns it down.
+        let back = (angle_of(s1.f.0 - s0.f.0, s1.f.1 - s0.f.1) - 90).rem_euclid(360);
+        let (p3, inner) = (step(s0.f, back, depth), step(s1.f, back, depth));
         let quad = [s0.f, s1.f, inner, p3];
         if !convex(&quad) || !self.fits(&quad) {
             return None;
@@ -477,9 +470,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
         ))
     }
 
-    /// Fill the arc length range `a..b` of a chain with plots. `corner` is
-    /// the heading of the street arriving where a corner plot opens the
-    /// stretch.
+    /// Fill the arc length range `a..b` of a chain with plots. With `corner`
+    /// a corner plot opens the stretch.
     fn fill(
         &mut self,
         rng: &mut Rng,
@@ -487,11 +479,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
         block: Option<u32>,
         a: i64,
         b: i64,
-        corner: Option<i64>,
+        corner: bool,
     ) {
         let mut s = a;
         let mut prev: Option<u32> = None;
-        if let Some(a_deg) = corner {
+        if corner {
             let (at, _) = along(&ch.pts, s);
             let style = self.style(self.central(at));
             let (cw, cd) = (
@@ -499,7 +491,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 i64::from(style.corner_m + style.back_min_m) * 10,
             );
             if cw > 0 && s + cw <= b {
-                prev = self.place_corner(rng, ch, block, s, a_deg, cw, cd);
+                prev = self.place_corner(rng, ch, block, s, cw, cd);
                 if prev.is_some() {
                     s += cw;
                 }
@@ -794,8 +786,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
             if b <= a {
                 continue;
             }
-            let with_corner = (corner_start && corner_depth(&pl, ch.pts[0]) > 0)
-                .then(|| angle_of(arriving.0, arriving.1));
+            let with_corner = corner_start && corner_depth(&pl, ch.pts[0]) > 0;
             // A town hall or church in the middle of a side of the market.
             let lw = i64::from(inp.p.centre.landmark_plot_m.0) * 10;
             if let Some((ma, mb)) = ch.market
@@ -810,7 +801,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
                     {
                         landmarks_left -= 1;
                         pl.fill(rng, &ch, block, a, s, with_corner);
-                        pl.fill(rng, &ch, block, s + lw, b, None);
+                        pl.fill(rng, &ch, block, s + lw, b, false);
                         continue;
                     }
                 }
