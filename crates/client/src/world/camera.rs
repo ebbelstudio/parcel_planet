@@ -9,6 +9,11 @@ use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseSc
 use bevy::prelude::*;
 use serde_json::{Value, json};
 
+/// The traveller the camera keeps in view (`world.follow`); any manual
+/// camera move ends it.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct Following(pub Entity);
+
 #[derive(Component, Clone, Debug, PartialEq)]
 pub struct CityCamera {
     /// Point on the ground the camera looks at, scene x and z.
@@ -188,6 +193,60 @@ pub fn place(
         }
         let (fx, fy) = frame.to_face(Vec3::new(cam.focus.x, 0.0, cam.focus.y));
         *transform = cam.transform(grid.height_at(fx, fy).max(0.0));
+    }
+}
+
+/// Follows the traveller of `mode` (walk, bus, car) nearest to the camera
+/// focus, from close by (test interface).
+pub fn follow(world: &mut World, mode: &str) -> Option<Value> {
+    let mode = match mode {
+        "walk" => protocol::TravelMode::Walk,
+        "bus" => protocol::TravelMode::Bus,
+        "car" => protocol::TravelMode::Car,
+        _ => return None,
+    };
+    let mut cams = world.query::<(Entity, &CityCamera)>();
+    let (cam_entity, cam) = cams.single(world).ok()?;
+    let focus = cam.focus;
+    let mut q = world.query::<(Entity, &super::agents::Traveller, &GlobalTransform)>();
+    let (target, citizen, pos) = q
+        .iter(world)
+        .filter(|(_, t, _)| t.mode == mode)
+        .map(|(e, t, g)| (e, t.citizen, g.translation()))
+        .min_by(|a, b| {
+            let d = |p: Vec3| Vec2::new(p.x, p.z).distance(focus);
+            d(a.2).total_cmp(&d(b.2))
+        })?;
+    let mut cam = world.get_mut::<CityCamera>(cam_entity)?;
+    cam.focus = Vec2::new(pos.x, pos.z);
+    cam.distance_m = cam.distance_m.min(60.0);
+    cam.pitch_deg = 35.0;
+    let json = cam.to_json();
+    world.entity_mut(cam_entity).insert(Following(target));
+    Some(json!({"citizen": citizen, "camera": json}))
+}
+
+/// Keeps the followed traveller in the middle; stops when it is gone or
+/// the player moves the camera.
+pub fn keep_following(
+    mut commands: Commands,
+    mut cams: Query<(Entity, &mut CityCamera, &Following)>,
+    targets: Query<&Transform, Without<CityCamera>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    buttons: Res<ButtonInput<MouseButton>>,
+) {
+    let Ok((entity, mut cam, following)) = cams.single_mut() else {
+        return;
+    };
+    let manual = keys.get_pressed().next().is_some() || buttons.get_pressed().next().is_some();
+    match targets.get(following.0) {
+        Ok(t) if !manual => {
+            let p = t.translation;
+            cam.focus = Vec2::new(p.x, p.z);
+        }
+        _ => {
+            commands.entity(entity).remove::<Following>();
+        }
     }
 }
 

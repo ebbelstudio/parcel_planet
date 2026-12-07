@@ -38,8 +38,6 @@ pub struct WorldStyle {
     pub road_lift_m: f32,
     pub car_colors: Vec<String>,
     pub bus_color: String,
-    pub window_color: String,
-    pub tyre_color: String,
     pub start_hour: u64,
     pub max_travellers: usize,
     pub camera: CameraStyle,
@@ -128,8 +126,6 @@ mod tests {
             &style.clear_color,
             &style.fog_color,
             &style.bus_color,
-            &style.window_color,
-            &style.tyre_color,
         ];
         used.extend(style.car_colors.iter());
         for c in used {

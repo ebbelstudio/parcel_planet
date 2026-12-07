@@ -15,6 +15,8 @@ pub struct Part {
     pub material: Handle<StandardMaterial>,
     /// Material name in the glTF file (e.g. `petal` for tintable flowers).
     pub material_name: Option<String>,
+    /// Name of the glTF node the part hangs on (e.g. `wheel_fl`).
+    pub node: String,
     pub transform: Transform,
 }
 
@@ -42,6 +44,30 @@ pub struct ModelLibrary {
 #[derive(Component, Clone, Debug)]
 pub struct WantsModel {
     pub id: String,
+}
+
+/// Colour for the parts of a model whose material has this name (vehicle
+/// paint `firm_primary`, flower `petal`).
+#[derive(Component, Clone, Debug)]
+pub struct Tint {
+    pub material: &'static str,
+    pub color: Color,
+}
+
+/// Tinted materials, by material name and colour.
+type TintCache = HashMap<(&'static str, [u8; 4]), Handle<StandardMaterial>>;
+
+/// A wheel of a vehicle model: a part on a `wheel_*` node, turned about its
+/// own x axis by the distance driven.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct Wheel {
+    pub radius: f32,
+}
+
+/// Wheel radius of vehicle models (asset pipeline: wheel nodes sit at the
+/// wheel centre, which is the radius above the ground).
+fn wheel_radius(part: &Part) -> f32 {
+    part.transform.translation.y.max(0.1)
 }
 
 /// Marks an entity whose model has been spawned.
@@ -200,6 +226,7 @@ fn collect(node: &Handle<GltfNode>, parent: Transform, ctx: &Ctx, out: &mut Mode
                 mesh: p.mesh.clone(),
                 material,
                 material_name: p.material.as_ref().and_then(|h| names.get(&h.id()).cloned()),
+                node: n.name.clone(),
                 transform: world,
             });
         }
@@ -216,9 +243,11 @@ pub fn spawn_waiting(
     mut commands: Commands,
     mut library: ResMut<ModelLibrary>,
     assets: Res<AssetServer>,
-    waiting: Query<(Entity, &WantsModel), Without<ModelSpawned>>,
+    waiting: Query<(Entity, &WantsModel, Option<&Tint>), Without<ModelSpawned>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut tints: Local<TintCache>,
 ) {
-    for (entity, want) in &waiting {
+    for (entity, want, tint) in &waiting {
         library.request(&want.id, &assets);
         if !library.settled(&want.id) {
             continue;
@@ -228,13 +257,30 @@ pub fn spawn_waiting(
         let Some(model) = library.get(&want.id) else {
             continue;
         };
+        let tinted = tint.map(|t| {
+            tints
+                .entry((t.material, t.color.to_srgba().to_u8_array()))
+                .or_insert_with(|| {
+                    materials.add(StandardMaterial {
+                        base_color: t.color,
+                        perceptual_roughness: 0.55,
+                        ..default()
+                    })
+                })
+                .clone()
+        });
         e.with_children(|c| {
             for part in &model.parts {
-                c.spawn((
-                    Mesh3d(part.mesh.clone()),
-                    MeshMaterial3d(part.material.clone()),
-                    part.transform,
-                ));
+                let material = match (tint, &tinted) {
+                    (Some(t), Some(m)) if part.material_name.as_deref() == Some(t.material) => m.clone(),
+                    _ => part.material.clone(),
+                };
+                let mut child = c.spawn((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform));
+                if part.node.starts_with("wheel_") {
+                    child.insert(Wheel {
+                        radius: wheel_radius(part),
+                    });
+                }
             }
         });
     }

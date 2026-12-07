@@ -391,6 +391,13 @@ struct PauseParams {
     paused: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FollowParams {
+    /// walk, bus or car
+    mode: String,
+}
+
 #[derive(Serialize)]
 struct ClientPerf {
     uptime_ms: u64,
@@ -466,6 +473,18 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
             "world.pause",
             "Stop or resume the game clock of the world view: {paused}.",
             |world: &mut World, p: PauseParams| Ok(crate::world::set_paused(world, p.paused)),
+        )
+        .typed(
+            "world.follow",
+            "Point the city camera at the nearest traveller of a mode (walk, bus, car) and keep it there: {mode}.",
+            |world: &mut World, p: FollowParams| {
+                crate::world::camera::follow(world, &p.mode).ok_or_else(|| {
+                    RpcError::game(
+                        "E-CLIENT-0003",
+                        format!("no world view or no traveller by {} on the way", p.mode),
+                    )
+                })
+            },
         )
         .typed(
             "program.info",

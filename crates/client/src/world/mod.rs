@@ -155,7 +155,7 @@ impl Plugin for WorldPlugin {
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
                     camera::control,
-                    camera::place,
+                    (camera::keep_following.after(agents::move_travellers), camera::place).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
@@ -346,11 +346,6 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         water,
         road,
     });
-    let kit = world.resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
-        let mut mats = world.resource_mut::<Assets<StandardMaterial>>();
-        agents::VehicleKit::new(style, palette, &mut meshes, &mut mats)
-    });
-    world.insert_resource(kit);
 }
 
 /// Creates the game, picks the city and loads its terrain.

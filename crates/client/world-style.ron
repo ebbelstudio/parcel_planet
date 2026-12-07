@@ -44,11 +44,10 @@ WorldStyle(
     road_class: "street",
     road_lift_m: 0.08,
 
-    // Placeholder vehicles until the asset pipeline delivers car and bus models.
+    // Paint of the vehicle models (material firm_primary): cars pick one per citizen,
+    // buses use the operator colour (one operator until the game has bus companies).
     car_colors: ["coral", "sky_blue", "mustard", "mint", "plaster_cream"],
     bus_color: "mustard",
-    window_color: "glass",
-    tyre_color: "asphalt",
 
     // The view runs the game at normal speed (balance/time.ron) and starts at this hour,
     // so that the first picture shows people on their way to work.

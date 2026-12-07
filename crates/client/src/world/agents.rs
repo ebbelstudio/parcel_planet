@@ -4,9 +4,10 @@
 //! `citizen.arrived`. The simulation decides; the view only interpolates.
 
 use super::frame::WorldFrame;
-use super::models::WantsModel;
+use super::models::{Tint, WantsModel, Wheel};
+use super::style::Palette;
 use super::roads::along;
-use super::style::{Palette, WorldStyle};
+use super::style::WorldStyle;
 use super::terrain::HeightGrid;
 use super::{CityView, GameLink, SimEvents};
 use bevy::platform::collections::HashMap;
@@ -23,12 +24,6 @@ pub struct Traveller {
     pub mode: TravelMode,
 }
 
-/// Wheels of the placeholder vehicles, turned by speed.
-#[derive(Component)]
-pub struct Wheel {
-    pub radius: f32,
-}
-
 #[derive(Resource, Default)]
 pub struct Travellers {
     pub by_citizen: HashMap<u64, Entity>,
@@ -38,100 +33,26 @@ pub struct Travellers {
     pub dropped_over_limit: u64,
 }
 
-/// Shared meshes and materials of the placeholder vehicles.
-#[derive(Resource)]
-pub struct VehicleKit {
-    car_body: Handle<Mesh>,
-    car_cabin: Handle<Mesh>,
-    bus_body: Handle<Mesh>,
-    bus_windows: Handle<Mesh>,
-    wheel: Handle<Mesh>,
-    car_paint: Vec<Handle<StandardMaterial>>,
-    bus_paint: Handle<StandardMaterial>,
-    window: Handle<StandardMaterial>,
-    tyre: Handle<StandardMaterial>,
+/// Model id of a citizen's car: `veh_car_<wealth>_<a–c>`, fixed by the citizen id.
+pub fn car_model(citizen: u64, class: u8) -> String {
+    let wealth = WEALTH[usize::from(class.min(2))];
+    let variant = char::from(b'a' + (citizen % 3) as u8);
+    format!("veh_car_{wealth}_{variant}")
 }
 
-const WHEEL_RADIUS: f32 = 0.36;
-
-impl VehicleKit {
-    pub fn new(
-        style: &WorldStyle,
-        palette: &Palette,
-        meshes: &mut Assets<Mesh>,
-        materials: &mut Assets<StandardMaterial>,
-    ) -> Self {
-        let mut paint = |id: &str, rough: f32| {
-            materials.add(StandardMaterial {
-                base_color: palette.get(id),
-                perceptual_roughness: rough,
-                ..default()
-            })
-        };
-        Self {
-            car_body: meshes.add(Cuboid::new(1.8, 0.75, 4.2)),
-            car_cabin: meshes.add(Cuboid::new(1.6, 0.62, 2.1)),
-            bus_body: meshes.add(Cuboid::new(2.5, 2.2, 10.5)),
-            bus_windows: meshes.add(Cuboid::new(2.56, 0.8, 9.2)),
-            wheel: meshes.add(Cylinder::new(WHEEL_RADIUS, 0.3)),
-            car_paint: style.car_colors.iter().map(|c| paint(c, 0.55)).collect(),
-            bus_paint: paint(&style.bus_color, 0.6),
-            window: paint(&style.window_color, 0.2),
-            tyre: paint(&style.tyre_color, 0.9),
-        }
-    }
-
-    fn spawn(&self, parent: &mut ChildSpawnerCommands, mode: TravelMode, citizen: u64) {
-        let (body, top, paint, length, width, body_y, top_y, top_z) = match mode {
-            TravelMode::Bus => (
-                &self.bus_body,
-                &self.bus_windows,
-                self.bus_paint.clone(),
-                10.5,
-                2.5,
-                1.5,
-                2.1,
-                0.3,
-            ),
-            _ => (
-                &self.car_body,
-                &self.car_cabin,
-                self.car_paint[citizen as usize % self.car_paint.len().max(1)].clone(),
-                4.2,
-                1.8,
-                0.72,
-                1.38,
-                -0.25,
-            ),
-        };
-        parent.spawn((
-            Mesh3d(body.clone()),
-            MeshMaterial3d(paint),
-            Transform::from_xyz(0.0, body_y, 0.0),
-        ));
-        parent.spawn((
-            Mesh3d(top.clone()),
-            MeshMaterial3d(self.window.clone()),
-            Transform::from_xyz(0.0, top_y, top_z),
-        ));
-        let axle = length * 0.5 - 0.9;
-        for (x, z) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
-            parent.spawn((
-                Mesh3d(self.wheel.clone()),
-                MeshMaterial3d(self.tyre.clone()),
-                Transform::from_xyz(x * (width * 0.5 - 0.1), WHEEL_RADIUS, z * axle)
-                    .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
-                Wheel {
-                    radius: WHEEL_RADIUS,
-                },
-            ));
-        }
-    }
+/// Bus model: the 12 m bus, every third trip the midibus.
+pub fn bus_model(citizen: u64) -> &'static str {
+    if citizen % 3 == 2 { "veh_bus_b" } else { "veh_bus_a" }
 }
+
+const WEALTH: [&str; 3] = ["poor", "mid", "rich"];
+
+/// Material that takes the paint colour on vehicle models.
+const PAINT: &str = "firm_primary";
 
 /// Model id of a citizen: `chr_<wealth>_<f|m>_<a–h>`, fixed by the citizen id.
 pub fn citizen_model(citizen: u64, class: u8) -> String {
-    let wealth = ["poor", "mid", "rich"][usize::from(class.min(2))];
+    let wealth = WEALTH[usize::from(class.min(2))];
     let sex = if citizen.is_multiple_of(2) { "f" } else { "m" };
     let variant = char::from(b'a' + ((citizen / 2) % 8) as u8);
     format!("chr_{wealth}_{sex}_{variant}")
@@ -184,7 +105,7 @@ pub fn handle_events(
     link: Res<GameLink>,
     view: Res<CityView>,
     style: Res<WorldStyle>,
-    kit: Res<VehicleKit>,
+    palette: Res<Palette>,
     mut travellers: ResMut<Travellers>,
 ) {
     for env in &events.0 {
@@ -224,18 +145,26 @@ pub fn handle_events(
                     arrival: (arrival.0 as f64).max(env.tick.0 as f64 + 1.0),
                     mode: *mode,
                 };
-                let mut e = commands.spawn((traveller, Transform::default(), Visibility::default()));
-                match mode {
-                    TravelMode::Walk => {
-                        let class = class_of(&link, &mut travellers, citizen);
-                        e.insert(WantsModel {
-                            id: citizen_model(citizen, class),
-                        });
-                    }
-                    other => {
-                        let other = *other;
-                        e.with_children(|c| kit.spawn(c, other, citizen));
-                    }
+                let class = class_of(&link, &mut travellers, citizen);
+                let (model, paint) = match mode {
+                    TravelMode::Walk => (citizen_model(citizen, class), None),
+                    TravelMode::Bus => (bus_model(citizen).to_owned(), Some(&style.bus_color)),
+                    TravelMode::Car => (
+                        car_model(citizen, class),
+                        style.car_colors.get(citizen as usize % style.car_colors.len().max(1)),
+                    ),
+                };
+                let mut e = commands.spawn((
+                    traveller,
+                    Transform::default(),
+                    Visibility::default(),
+                    WantsModel { id: model },
+                ));
+                if let Some(paint) = paint {
+                    e.insert(Tint {
+                        material: PAINT,
+                        color: palette.get(paint),
+                    });
                 }
                 travellers.by_citizen.insert(citizen, e.id());
             }
@@ -255,7 +184,7 @@ pub fn move_travellers(
     grid: Res<HeightGrid>,
     frame: Res<WorldFrame>,
     time: Res<Time>,
-    mut travellers: Query<(&Traveller, &mut Transform, &Children)>,
+    mut travellers: Query<(&Traveller, &mut Transform, Option<&Children>)>,
     mut wheels: Query<(&Wheel, &mut Transform), Without<Traveller>>,
 ) {
     let now = link.now();
@@ -272,10 +201,11 @@ pub fn move_travellers(
         transform.translation = frame.to_scene(x, y, h);
         transform.rotation = WorldFrame::facing(dx as f32, dy as f32);
         let moved = before.distance(transform.translation);
+        let Some(children) = children else { continue };
         if t.mode != TravelMode::Walk && moved > 0.0 && moved < 50.0 {
             for child in children.iter() {
                 if let Ok((w, mut wt)) = wheels.get_mut(child) {
-                    wt.rotate_local_y(-moved / w.radius);
+                    wt.rotate_local_x(moved / w.radius);
                 }
             }
         }
@@ -322,6 +252,15 @@ mod tests {
         assert_eq!(citizen_model(3, 1), "chr_mid_m_b");
         assert_eq!(citizen_model(17, 2), "chr_rich_m_a");
         assert_eq!(citizen_model(15, 9), "chr_rich_m_h");
+    }
+
+    #[test]
+    fn vehicle_models_follow_the_naming_scheme() {
+        assert_eq!(car_model(0, 0), "veh_car_poor_a");
+        assert_eq!(car_model(4, 1), "veh_car_mid_b");
+        assert_eq!(car_model(5, 7), "veh_car_rich_c");
+        assert_eq!(bus_model(2), "veh_bus_b");
+        assert_eq!(bus_model(3), "veh_bus_a");
     }
 
     #[test]
