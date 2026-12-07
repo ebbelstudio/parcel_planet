@@ -283,3 +283,13 @@ fn sea_surface_follows_the_waves_and_closes_without_gaps() {
     assert!(s.mesh.normals.iter().all(|n| n[1] > 0.0), "no face turned upside down by steep crests");
     assert!(s.mesh.colors.contains(&k.color("sea.foam")), "storm shows foam");
 }
+
+#[test]
+fn container_ships_visibly_rock_in_a_storm() {
+    // Keith 07.12.2026: a 300 m container ship must heave and roll visibly at Bft 10
+    let big = Hull { length: 300.0, beam: 45.0, draft: 14.0 };
+    let (h, p, r) = ship_ranges(big, 10);
+    assert!(h > 3.0, "heave {h} m");
+    assert!(p.to_degrees() > 2.0 && r.to_degrees() > 1.5, "pitch {} deg, roll {} deg", p.to_degrees(), r.to_degrees());
+    assert!(r.to_degrees() < 20.0, "but it never capsizes: roll {} deg", r.to_degrees());
+}

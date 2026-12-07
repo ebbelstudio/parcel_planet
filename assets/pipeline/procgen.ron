@@ -324,7 +324,9 @@
         "rain.drops_per_m2": 0.05,
         "rain.column_height": 25.0,
         // sea: significant wave height (m) per Beaufort step (WMO sea state
-        // table, open sea), then scaled for the stylised view
+        // table, open sea), then scaled for the stylised view. Keith 07.12.2026:
+        // storms exaggerated so container ships visibly rock (height x1.6 and a
+        // long swell: peak period 5.5 sqrt(Hs) instead of about 3.6 sqrt(Hs))
         "sea.hs.0": 0.0,
         "sea.hs.1": 0.1,
         "sea.hs.2": 0.2,
@@ -338,9 +340,9 @@
         "sea.hs.10": 9.0,
         "sea.hs.11": 11.5,
         "sea.hs.12": 14.0,
-        "sea.height_scale": 1.0,
+        "sea.height_scale": 1.6,
         "sea.wave_count": 4.0,
-        "sea.period_factor": 3.6,
+        "sea.period_factor": 5.5,
         "sea.min_period": 2.0,
         "sea.direction_spread": 0.5,
         "sea.steepness": 0.7,
