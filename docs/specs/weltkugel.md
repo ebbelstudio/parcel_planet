@@ -28,7 +28,7 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 | Tempi | Flugzeug 100, Zug 80, LKW und Postwagen 70, Schiffe 20 bis 30 km/h als Werte in `content/vehicles`. Das Flugzeug ist immer das schnellste Verkehrsmittel. |
 | Tageszeit | Eine Weltzeit für alle Städte. Die Beleuchtung der Orbitansicht ist nur Optik. |
 | Darstellung | Vierbaum je Würfelseite, fünf Zoomstufen (Orbit, Kontinent, Region, Stadt, Straße), Rechnen relativ zur Kamera. |
-| Spielstand | Die Welt kommt aus dem Startwert: Der Spielstand speichert Startwert und Prüfsumme des Planeten (Format 6), der Planet wird beim Laden neu erzeugt und bei abweichender Prüfsumme abgelehnt. Der Stadtplan (Straßen, Blöcke, Grundstücke) liegt dagegen im Spielstand, ebenso Staaten, Flüsse der Stadtkarten und Häfen. |
+| Spielstand | Die Welt kommt aus dem Startwert: Der Spielstand speichert Startwert, Versuch des Generators und Prüfsumme des Planeten (Format 7), der Planet wird beim Laden aus genau diesem Versuch neu erzeugt und bei abweichender Prüfsumme abgelehnt. Der Stadtplan (Straßen, Blöcke, Grundstücke) liegt dagegen im Spielstand, ebenso Staaten, Flüsse der Stadtkarten und Häfen. |
 | Feines Gelände | Je Stadt eine ebene Karte um die Stadtmitte (`crates/planet/src/fine.rs`). Küste, Seen und Flüsse sind Form: Flussbett mit eigener Wasserfläche, Böschung und Uferkante, Seen mit ebener Fläche, Strand oder Steilufer je nach Höhe des Lands. Die Wasserfläche eines Flusses fällt flussabwärts nie an. Werte in `content/worldgen` unter `terrain.fine`. |
 | Koordinaten im Spiel | `face` einer Position ist die Nummer der Stadtkarte, die Stadtmitte liegt bei (0, 0), x zeigt nach Osten, y nach Norden. |
 | Abfragen | `world.globe` liefert den Planeten grob (je Würfelseite Textzeilen mit einem Buchstaben je Biom, Höhen, Städte mit Richtung in Millionsteln, Staaten). `terrain.sample` und `terrain.patch` liefern zusätzlich `water_dm`, die Höhe der Wasserfläche über dem Punkt. |
@@ -75,7 +75,7 @@ Zusagen der Stadt:
 - Die Nachbarschaft ist für alle Randzellen symmetrisch. Der Höhenunterschied zwischen Nachbarzellen ist über Kanten hinweg nicht größer als im Inneren der Seiten.
 - Jede angenommene Welt erfüllt die Gültigkeitsbedingungen. Die Abfrage der Weltübersicht zeigt Radius, Landanteil, Staaten und das Ergebnis jeder Bedingung.
 - Selbstprüfungen: Jeder Fluss endet im Meer oder in einem See. Die Wasserfläche eines Flusses liegt überall unter beiden Uferkanten und fällt flussabwärts nie an. Jede Stadt liegt auf Land mit zulässiger Neigung. Jeder Staat hat einen Hafen. Alle Städte eines Kontinents sind über Straßen verbunden.
-- Leistung: Grobraster des Standardplaneten unter 2 s auf einem Kern, Testplanet unter 50 ms, Grobraster unter 8 MB, Geländeabfrage unter 200 ns. Die Tickdauer der Simulation ändert sich nicht.
+- Leistung: Ein Versuch des Standardplaneten unter 1 s auf einem Kern, neues Spiel im Lasttest unter 1,5 s (ungünstigster Startwert der festen Liste unter 2,5 s), Planet beim Laden unter 1 s, Testplanet unter 50 ms, Grobraster unter 8 MB, Geländeabfrage unter 200 ns. Die Tickdauer der Simulation ändert sich nicht.
 - Darstellung: Screenshots der fünf Zoomstufen, keine sichtbare Naht an Würfelkanten, 60 Bilder pro Sekunde mit einer Stadt im Lasttest.
 
 ## Baureihenfolge
