@@ -7,7 +7,7 @@ WorldGen(
     plot_spacing_m: 40,
     city_spacing_m: 25000,
     // Gewichte gelten innerhalb derselben Wohlstandsstufe.
-    homes: [("home_house_poor", 3), ("home_apartment", 2), ("home_house_mid", 1), ("home_house_rich", 1)],
+    homes: [("home_house_poor", 3), ("home_apartment", 2), ("home_house_mid", 3), ("home_apartment_mid", 1), ("home_house_rich", 3), ("home_apartment_rich", 1)],
     workplaces: [("work_office", 1), ("work_workshop", 2)],
     shops: [("shop_corner", 4), ("shop_market", 1), ("shop_kiosk", 3), ("shop_pharmacy", 1)],
     citizens_per_shop: 150,
