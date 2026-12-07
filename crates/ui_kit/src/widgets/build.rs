@@ -30,6 +30,11 @@ pub fn styled_text(t: UiText) -> impl Bundle {
     (UiElement::anonymous(K::Label), Text::default(), t)
 }
 
+/// Text with explicit style and a fixed id, for texts tests read or code changes.
+pub fn named_text(id: UiId, t: UiText) -> impl Bundle {
+    (UiElement::new(id, K::Label), Text::default(), t)
+}
+
 pub fn heading(label: impl Into<Label>) -> impl Bundle {
     styled_text(
         UiText::new(label)
@@ -549,6 +554,38 @@ pub fn dialog(id: UiId, title: impl Into<Label>, message: impl Into<Label>) -> i
             BoxShadow::default(),
             children![heading(title), text(message)],
         )],
+    )
+}
+
+/// Backdrop of a dialog with its own content: add a [`dialog_card`] as child.
+pub fn dialog_frame(id: UiId) -> impl Bundle {
+    (
+        UiElement::new(id, K::Dialog),
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        GlobalZIndex(100),
+        Styled::Backdrop,
+        BackgroundColor::default(),
+    )
+}
+
+/// The card of a dialog made with [`dialog_frame`], starting with its title.
+pub fn dialog_card(title: impl Into<Label>) -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Column,
+            ..default()
+        },
+        Styled::Dialog,
+        BackgroundColor::default(),
+        BoxShadow::default(),
+        children![heading(title)],
     )
 }
 

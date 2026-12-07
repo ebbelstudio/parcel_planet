@@ -9,6 +9,7 @@ mod args;
 mod control;
 mod gallery;
 mod intents;
+mod new_game;
 mod script;
 
 use bevy::log::{BoxedLayer, LogPlugin};
@@ -79,6 +80,7 @@ fn main() -> AppExit {
     .add_plugins((
         intents::IntentsPlugin,
         gallery::GalleryPlugin,
+        new_game::NewGamePlugin,
         script::ScriptPlugin::new(&args),
     ))
     .add_systems(Startup, |mut commands: Commands| {

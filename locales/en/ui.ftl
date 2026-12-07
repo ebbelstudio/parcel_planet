@@ -59,3 +59,17 @@ ui-gallery-dialog-message = All shipments of the branch go to the nearest sortin
 ui-gallery-toast-message = Post van 3 is stuck in traffic. Click to show it on the map.
 ui-gallery-panel-title = Finances
 ui-gallery-panel-body = Panels can be moved by their header.
+
+ui-gallery-world = World
+ui-newgame-open = New world …
+ui-newgame-title = Create a new world
+ui-newgame-intro = Every world grows from a seed. Same seed, same world.
+ui-newgame-seed = Seed
+ui-newgame-seed-random = random
+ui-newgame-seed-roll = Roll a new random seed
+ui-newgame-seed-hint = Leave empty for a random world, or enter a seed to build a specific one.
+ui-newgame-seed-too-large = This seed is too large. Numbers up to 18446744073709551615 are allowed.
+ui-newgame-start = Create world
+ui-world-seed = Seed
+ui-world-seed-none = no world yet
+ui-world-seed-copy = Copy seed
