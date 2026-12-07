@@ -220,6 +220,7 @@ fn strict_assets_turns_missing_models_into_errors() {
     for b in content.buildings.values() {
         ids.extend(b.models.iter().cloned());
     }
+    ids.extend(content.resources.values().map(|r| r.model.clone()));
     for b in content.biomes.values() {
         ids.extend(
             b.scatter

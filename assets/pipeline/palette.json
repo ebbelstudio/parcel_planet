@@ -1,5 +1,5 @@
 {
-  "_doc": "The 24 fixed colours from docs/specs/art-style-und-meshy.md. Order and ids never change; models may only use these.",
+  "_doc": "The 26 fixed colours (sage and conifer added 07.12.2026, Keith) from docs/specs/art-style-und-meshy.md. Order and ids never change; models may only use these.",
   "colors": [
     { "id": "meadow",        "hex": "#8DBF5A" },
     { "id": "foliage_dark",  "hex": "#5E9A47" },
@@ -24,6 +24,8 @@
     { "id": "mint",          "hex": "#7FD1AE" },
     { "id": "sky_blue",      "hex": "#6BA8E0" },
     { "id": "shadow",        "hex": "#3B2F3A" },
-    { "id": "light",         "hex": "#FFF8EC" }
+    { "id": "light",         "hex": "#FFF8EC" },
+    { "id": "sage",          "hex": "#A3B58A" },
+    { "id": "conifer",       "hex": "#3D6B4C" }
   ]
 }
