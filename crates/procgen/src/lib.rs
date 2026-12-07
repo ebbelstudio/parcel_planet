@@ -1,0 +1,52 @@
+//! Procedural world elements of Parcel Planet.
+//!
+//! Low-poly pieces built from code instead of Meshy models wherever shape
+//! follows rules: roads, boundaries, poles and lamps, track, fields, ground
+//! cover, rivers and bridges, building sites and decay overlays, parcels and
+//! containers, terminal and airport ground works, clouds, smoke, rain, sea
+//! and ship motion.
+//!
+//! Rules:
+//! - Engine-free: plain mesh data ([`mesh::Mesh`]), the view turns it into
+//!   engine meshes. Visual only, never game state; weather values come from
+//!   the simulation (`weather.at`, `weather.storms`).
+//! - Deterministic: every object draws its randomness from (world seed,
+//!   kind, keys) ([`rng::Rng::for_object`]).
+//! - Palette colours and shape values from data ([`kit::Kit`]:
+//!   `assets/pipeline/palette.json`, `assets/pipeline/procgen.ron`).
+//! - Units metres, +Y up, front +Z, pivot bottom centre, as for all models.
+//!
+//! In the view (Bevy), one mesh becomes one engine mesh with vertex colours
+//! and a single shared material (base colour white, roughness 0.85):
+//!
+//! ```text
+//! let mut m = bevy::mesh::Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+//! m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pg.positions.clone());
+//! m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, pg.normals.clone());
+//! m.insert_attribute(Mesh::ATTRIBUTE_COLOR, pg.linear_colors(&kit.palette));
+//! ```
+//!
+//! Instanced pieces (ground cover, clouds, smoke puffs, rain streaks) are
+//! built once and drawn many times from the instance lists.
+
+// Geometry builders take positions, sizes and colours as plain arguments;
+// bundling them into structs would only hide what a call draws.
+#![allow(clippy::too_many_arguments)]
+
+pub mod cargo;
+pub mod gallery;
+pub mod glb;
+pub mod infra;
+pub mod kit;
+pub mod linear;
+pub mod mesh;
+pub mod nature;
+pub mod rng;
+pub mod roads;
+pub mod sea;
+pub mod site;
+pub mod sky;
+pub mod water;
+
+pub use kit::Kit;
+pub use mesh::Mesh;
