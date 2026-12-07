@@ -13,6 +13,7 @@ sim = { path = "crates/sim" }
 protocol = { path = "crates/protocol" }
 l10n = { path = "crates/l10n" }
 content = { path = "crates/content" }
+planet = { path = "crates/planet" }
 server = { path = "crates/server" }
 ui_kit = { path = "crates/ui_kit" }
 

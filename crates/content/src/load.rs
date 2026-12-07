@@ -703,9 +703,6 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "must be at least 1 and not above name_syllables_max",
             );
         }
-        if w.city_spacing_m == 0 {
-            ctx.entry_error("worldgen", id, "city_spacing_m", "must be greater than 0");
-        }
         validate_streets(ctx, id, &w.streets);
         if w.citizens_per_shop == 0 {
             ctx.entry_error(
@@ -804,6 +801,33 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "worldgen",
                 format!("unknown worldgen {}", s.worldgen),
             );
+        }
+        match c
+            .worldgen
+            .get(&s.worldgen)
+            .map(|w| w.planets.get(&s.planet))
+        {
+            Some(None) => {
+                ctx.entry_error(
+                    "setup",
+                    id,
+                    "planet",
+                    format!("unknown planet {}", s.planet),
+                );
+            }
+            Some(Some(pl)) if u32::from(s.cities) > pl.countries * pl.cities_per_country => {
+                ctx.entry_error(
+                    "setup",
+                    id,
+                    "cities",
+                    format!(
+                        "planet {} has only {} towns",
+                        s.planet,
+                        pl.countries * pl.cities_per_country
+                    ),
+                );
+            }
+            _ => {}
         }
         if s.cities == 0 {
             ctx.entry_error("setup", id, "cities", "must be at least 1");
@@ -1009,9 +1033,6 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "shares are at most 1000 permille",
             );
         }
-        if b.rivers_per_city.0 > b.rivers_per_city.1 {
-            ctx.entry_error("biome", id, "rivers_per_city", "minimum is above maximum");
-        }
         if b.wind_bft.0 > b.wind_bft.1 || b.wind_bft.1 > 12 {
             ctx.entry_error(
                 "biome",
@@ -1072,43 +1093,82 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
     for w in c.worldgen.values() {
         let id = w.id.as_str();
         let t = &w.terrain;
-        if w.cities_per_country == 0 {
-            ctx.entry_error(
-                "worldgen",
-                id,
-                "cities_per_country",
-                "must be greater than 0",
-            );
+        if w.planets.is_empty() {
+            ctx.entry_error("worldgen", id, "planets", "needs at least one planet");
         }
-        if w.biomes.is_empty() {
-            ctx.entry_error("worldgen", id, "biomes", "needs at least one biome");
-        }
-        for (bt, weight) in &w.biomes {
-            if !c.biomes.contains_key(bt) {
-                ctx.entry_error("worldgen", id, "biomes", format!("unknown biome {bt}"));
-            }
-            if *weight == 0 {
+        for (name, pl) in &w.planets {
+            let towns = u64::from(pl.countries) * u64::from(pl.cities_per_country);
+            if pl.radius_m < 1000
+                || pl.cells < 4
+                || pl.cells % 2 != 0
+                || pl.land_permille == 0
+                || pl.land_permille >= 1000
+                || pl.plates < 2
+                || pl.plates > 250
+                || pl.countries == 0
+                || pl.countries > 250
+                || pl.cities_per_country == 0
+                || towns > 255
+                || pl.city_spacing_m.0 == 0
+                || pl.city_spacing_m.0 > pl.city_spacing_m.1
+                || pl.peak_dm == 0
+                || pl.attempts == 0
+            {
                 ctx.entry_error(
                     "worldgen",
                     id,
-                    "biomes",
-                    format!("weight of {bt} must be greater than 0"),
+                    "planets",
+                    format!(
+                        "planet {name}: radius at least 1000 m, cells even and at least 4, land share below 1000, 2 to 250 plates, 1 to 250 countries, at most 255 towns, town spacing rising, peak and attempts greater than 0"
+                    ),
                 );
             }
+        }
+        for b in ["temperate", "boreal", "arid", "tropical", "alpine"] {
+            if !c.biomes.keys().any(|k| k.as_str() == b) {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "planets",
+                    format!("the planet needs the biome {b} in content/biomes"),
+                );
+            }
+        }
+        let f = &t.fine;
+        if f.node_m == 0
+            || f.half_m < 4 * f.node_m
+            || f.coast_cell_m < 2
+            || f.shore_band_permille == 0
+            || f.coast_swing_permille + f.shore_band_permille > 850
+            || f.beach_below_dm >= f.cliff_above_dm
+            || f.river_width_dm.0 == 0
+            || f.river_width_dm.0 > f.river_width_dm.1
+            || f.river_width_dm.1 > 60_000
+            || f.river_depth_dm.0 > f.river_depth_dm.1
+            || f.valley_m == 0
+            || f.bank_slope_m == 0
+            || f.centre_pad_m == 0
+            || f.river_jitter_permille > 450
+        {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "terrain",
+                "fine: sizes greater than 0, half_m at least four nodes, coast swing plus shore band at most 850 permille (the town centre stays dry), beach below cliff, river limits rising, jitter at most 450",
+            );
         }
         let cells = [
             t.hill_cell_m,
             t.bump_cell_m,
             t.soil_cell_m,
-            t.river_segment_m,
             t.scatter_cell_m,
         ];
-        if cells.contains(&0) || t.river_width_m.0 == 0 || t.river_width_m.0 > t.river_width_m.1 {
+        if cells.contains(&0) {
             ctx.entry_error(
                 "worldgen",
                 id,
                 "terrain",
-                "cell sizes and river widths must be greater than 0, minimum width not above maximum",
+                "cell sizes must be greater than 0",
             );
         }
         let wt = &w.weather;
@@ -1126,34 +1186,16 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
             );
         }
         let o = &w.ocean;
-        if o.coast_noise_m >= o.coast_m
-            || [o.coast_cell_m, o.shore_ramp_m, o.shelf_m, o.port_step_m].contains(&0)
-        {
+        if o.port_step_m == 0 {
             ctx.entry_error(
                 "worldgen",
                 id,
                 "ocean",
-                "coast_noise_m must stay below coast_m, cells, ramps and steps must be greater than 0",
-            );
-        }
-        if u64::from(w.country_spacing_m) <= 2 * u64::from(o.coast_m + o.coast_noise_m) {
-            ctx.entry_error(
-                "worldgen",
-                id,
-                "country_spacing_m",
-                "must exceed twice the widest coast (coast_m + coast_noise_m) so that sea lies between countries",
+                "port_step_m must be greater than 0",
             );
         }
         if wt.storm_bft.saturating_add(wt.sea_wind_bonus_bft) > 12 || wt.sea_wind_bonus_bft > 3 {
             ctx.entry_error("worldgen", id, "weather", "sea_wind_bonus_bft is at most 3");
-        }
-        if t.river_turn_permille > 1000 {
-            ctx.entry_error(
-                "worldgen",
-                id,
-                "terrain",
-                "river_turn_permille is at most 1000",
-            );
         }
     }
 }

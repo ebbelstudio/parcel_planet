@@ -148,6 +148,7 @@ fn chart_image(w: &World, city: usize, out: &str, half_m: Option<i64>) {
     let mut img = vec![0u8; side * side * 3];
     let t = Instant::now();
     let (mut lo, mut hi, mut kinds) = (i32::MAX, i32::MIN, [0usize; 4]);
+    let mut steepest = 0;
     for y in 0..side {
         for x in 0..side {
             let at = ChartPos {
@@ -169,6 +170,7 @@ fn chart_image(w: &World, city: usize, out: &str, half_m: Option<i64>) {
                 .height_dm;
             let shade =
                 (1.0 + f64::from(s.height_dm - west + s.height_dm - north) / 60.0).clamp(0.55, 1.3);
+            steepest = steepest.max((s.height_dm - west).abs());
             lo = lo.min(s.height_dm);
             hi = hi.max(s.height_dm);
             kinds[s.ground as usize] += 1;
@@ -199,7 +201,7 @@ fn chart_image(w: &World, city: usize, out: &str, half_m: Option<i64>) {
         }
     }
     println!(
-        "chart of city {city}: built in {built:?}, {} samples in {:?}, heights {lo}..{hi} dm, dry/shore/river/water {kinds:?}, {} river pieces",
+        "chart of city {city}: built in {built:?}, {} samples in {:?}, heights {lo}..{hi} dm, dry/shore/river/water {kinds:?}, steepest step {steepest} dm per 16 m, {} river pieces",
         side * side * 3,
         t.elapsed(),
         fine.rivers().len()

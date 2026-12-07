@@ -95,12 +95,14 @@ impl Game {
                 let inland = terrain.coast.inland_m(face, x, y);
                 Ok(json!({
                     "height_dm": s.height_dm,
+                    "water_dm": s.water_dm,
                     "ground": s.ground.as_str(),
                     "biome": terrain.biome_at(face, x, y).id,
                     "sea": inland <= 0,
                     "inland_m": inland.clamp(-1_000_000, 1_000_000),
                 }))
             }
+            "world.globe" => self.q_globe(args),
             "terrain.patch" => self.q_terrain_patch(args),
             "terrain.scatter" => self.q_terrain_scatter(args),
             "terrain.rivers" => {
@@ -225,10 +227,10 @@ impl Game {
 
     fn point_args(&self, args: &Value) -> Result<(u8, i64, i64), QueryError> {
         let face = arg_u64(args, "face")?;
-        if face > 5 {
+        if face >= self.state.cities.len() as u64 {
             return Err(QueryError::InvalidArgument {
                 name: "face".into(),
-                message: "cube faces are 0 to 5".into(),
+                message: "face is the chart of a city: its index".into(),
             });
         }
         Ok((face as u8, arg_i64(args, "x")?, arg_i64(args, "y")?))
@@ -265,6 +267,96 @@ impl Game {
         })
     }
 
+    /// The planet on a grid coarse enough for a globe view.
+    fn q_globe(&self, args: &Value) -> Result<Value, QueryError> {
+        let n = match args.get("n") {
+            None | Some(Value::Null) => 64,
+            Some(_) => arg_u64(args, "n")?,
+        };
+        if !(8..=128).contains(&n) || n % 2 != 0 {
+            return Err(QueryError::InvalidArgument {
+                name: "n".into(),
+                message: "even, 8 to 128 cells per face edge".into(),
+            });
+        }
+        let n = n as usize;
+        let world = &self.land.world;
+        let view = planet::Grid::new(n, world.grid.radius_m);
+        let letter = |b: planet::Biome| match b {
+            planet::Biome::Ocean => 'o',
+            planet::Biome::Lake => 'l',
+            planet::Biome::Ice => 'i',
+            planet::Biome::Alpine => 'a',
+            planet::Biome::Boreal => 'b',
+            planet::Biome::Temperate => 't',
+            planet::Biome::Arid => 'd',
+            planet::Biome::Tropical => 'r',
+        };
+        let faces: Vec<Value> = (0..6)
+            .map(|f| {
+                let (mut rows, mut heights) = (Vec::new(), Vec::new());
+                for j in 0..n {
+                    let cells: Vec<usize> = (0..n)
+                        .map(|i| world.grid.cell_of(view.dirs[f * n * n + j * n + i]) as usize)
+                        .collect();
+                    rows.push(
+                        cells
+                            .iter()
+                            .map(|&c| letter(world.biome[c]))
+                            .collect::<String>(),
+                    );
+                    heights.push(
+                        cells
+                            .iter()
+                            .map(|&c| world.height_dm[c])
+                            .collect::<Vec<_>>(),
+                    );
+                }
+                json!({"rows": rows, "height_dm": heights})
+            })
+            .collect();
+        let legend: std::collections::BTreeMap<String, &str> = [
+            planet::Biome::Ocean,
+            planet::Biome::Lake,
+            planet::Biome::Ice,
+            planet::Biome::Alpine,
+            planet::Biome::Boreal,
+            planet::Biome::Temperate,
+            planet::Biome::Arid,
+            planet::Biome::Tropical,
+        ]
+        .into_iter()
+        .map(|b| (letter(b).to_string(), crate::land::biome_name(b)))
+        .collect();
+        let cities: Vec<Value> = self
+            .state
+            .cities
+            .iter()
+            .map(|c| {
+                let town = &world.cities[usize::from(self.land.towns[c.id.index()])];
+                let d = world.grid.dirs[town.cell as usize];
+                let millionths = |v: i64| v * 1_000_000 / planet::UNIT;
+                json!({
+                    "city": c.id, "name": c.name, "country": c.country,
+                    "capital": town.capital,
+                    "port": self.state.ports.iter().any(|p| p.city == c.id),
+                    "population": c.population,
+                    "dir": [millionths(d[0]), millionths(d[1]), millionths(d[2])],
+                })
+            })
+            .collect();
+        Ok(json!({
+            "n": n,
+            "radius_m": world.grid.radius_m,
+            "legend": legend,
+            "faces": faces,
+            "cities": cities,
+            "countries": self.state.countries.iter().map(|c| json!({
+                "country": c.id, "name": c.name, "biome": c.biome,
+            })).collect::<Vec<_>>(),
+        }))
+    }
+
     /// Ground kinds as text rows, one letter per sample (`step` metres).
     fn q_terrain_patch(&self, args: &Value) -> Result<Value, QueryError> {
         let (face, x, y, w, h) = self.rect_args(args)?;
@@ -282,19 +374,23 @@ impl Game {
         let terrain = self.terrain();
         let mut rows = Vec::new();
         let mut heights = Vec::new();
+        let mut water = Vec::new();
         let mut yy = y;
         while yy < y + h {
             let mut row = String::new();
             let mut hrow = Vec::new();
+            let mut wrow = Vec::new();
             let mut xx = x;
             while xx < x + w {
                 let s = terrain.sample(face, xx, yy);
                 row.push(s.ground.letter());
                 hrow.push(s.height_dm);
+                wrow.push(s.water_dm);
                 xx += step;
             }
             rows.push(row);
             heights.push(hrow);
+            water.push(wrow);
             yy += step;
         }
         Ok(json!({
@@ -304,6 +400,7 @@ impl Game {
                 .collect::<std::collections::BTreeMap<_, _>>(),
             "rows": rows,
             "height_dm": heights,
+            "water_dm": water,
             "sea_level_dm": crate::terrain::SEA_LEVEL_DM,
         }))
     }

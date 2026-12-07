@@ -377,6 +377,12 @@ impl Fine {
         self.margin(at) <= 0
     }
 
+    /// Open sea at this point, not a lake.
+    pub fn is_sea(&self, at: ChartPos) -> bool {
+        let (x, y) = self.clamp(at);
+        self.fields(x, y).0 + self.swing(self.space(x, y)) <= 0
+    }
+
     /// Height of the land from the coarse fields alone, without hills,
     /// lakes and rivers; 0 in the sea.
     fn plain(&self, x: i64, y: i64) -> i64 {
@@ -467,7 +473,9 @@ impl Fine {
                 h = h.min(profile);
                 ground = Ground::Shore;
             } else if h > floor {
-                let t = smooth((r.dist - bank) * ONE / (p.bank_slope_m * 10).max(1));
+                // The deeper the river has cut in, the wider its slopes.
+                let wide = (4 * (h - floor)).clamp(p.bank_slope_m * 10, self.reach());
+                let t = smooth((r.dist - bank) * ONE / wide.max(1));
                 h = floor + (h - floor) * t / ONE;
             }
             if h < r.water {
@@ -593,7 +601,7 @@ impl Fine {
                 let coarse = i64::from(world.surface_dm[c as usize]);
                 let here = node(c)
                     .filter(|&(x, y)| x.abs() <= self.half && y.abs() <= self.half)
-                    .map_or(coarse, |(x, y)| self.plain(x, y).min(coarse));
+                    .map_or(coarse, |(x, y)| self.plain(x, y));
                 here - p.river_incision_dm
             })
             .collect();
@@ -698,7 +706,7 @@ impl Fine {
             let stem = slot(e.to).and_then(|k| main[k]).and_then(node).unwrap_or(a);
             let m0 = ((b.0 - before.0) / 2, (b.1 - before.1) / 2);
             let m1 = ((after.0 - stem.0) / 2, (after.1 - stem.1) / 2);
-            const STEPS: i64 = 8;
+            const STEPS: i64 = 16;
             let mut course = RiverCourse {
                 line: Vec::new(),
                 width_dm: Vec::new(),
@@ -718,7 +726,20 @@ impl Fine {
                     (h00 * a.1 + h10 * m0.1 + h01 * b.1 + h11 * m1.1) / d3,
                 );
                 let t = k * ONE / STEPS;
-                let (w, water) = (lerp(e.width.0, e.width.1, t), lerp(e.water.0, e.water.1, t));
+                let w = lerp(e.width.0, e.width.1, t);
+                // The water follows the ground under the river's own
+                // course, never rising, and reaches the level of the next
+                // cell at the end.
+                let water = match prev {
+                    None => e.water.0,
+                    Some(_) if k == STEPS => e.water.1,
+                    Some((_, _, above)) if at.0.abs() <= self.half && at.1.abs() <= self.half => {
+                        above
+                            .min(self.plain(at.0, at.1) - p.river_incision_dm)
+                            .max(e.water.1)
+                    }
+                    Some((_, _, above)) => above.min(lerp(e.water.0, e.water.1, t)).max(e.water.1),
+                };
                 course.line.push(ChartPos {
                     x_dm: at.0.clamp(-(1 << 30), 1 << 30) as i32,
                     y_dm: at.1.clamp(-(1 << 30), 1 << 30) as i32,

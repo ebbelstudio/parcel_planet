@@ -34,6 +34,9 @@ pub struct Params {
     pub lead_biome_km2: u32,
     pub peak_dm: i32,
     pub erosion_rounds: u32,
+    /// Demand the checks of the full planet; off for small test planets,
+    /// which only need their towns.
+    pub strict: bool,
 }
 
 impl Default for Params {
@@ -54,6 +57,7 @@ impl Default for Params {
             lead_biome_km2: 800,
             peak_dm: 25_000,
             erosion_rounds: 8,
+            strict: true,
         }
     }
 }
@@ -185,7 +189,7 @@ pub fn generate(seed: u64, params: &Params, max_attempts: u32) -> World {
     let mut last = None;
     for attempt in 0..max_attempts.max(1) {
         let w = attempt_world(seed, attempt, params);
-        if w.checks.valid() {
+        if w.checks.valid() || (!params.strict && w.checks.every_country_has_cities) {
             return w;
         }
         last = Some(w);
@@ -882,7 +886,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
                         continue;
                     }
                 }
-                if last {
+                if last && p.strict {
                     let mut all = used.clone();
                     all.push(mass);
                     let single = all
@@ -1468,6 +1472,8 @@ pub(crate) mod tests {
             shortcut_m: 20_000,
             country_area_km2: 400,
             lead_biome_km2: 5,
+            peak_dm: 4_000,
+            strict: false,
             ..Params::default()
         }
     }
@@ -1506,6 +1512,7 @@ pub(crate) mod tests {
     fn towns_stand_on_dry_land_of_their_country() {
         for seed in 1..=4 {
             let w = attempt_world(seed, 0, &small());
+            assert_eq!(w.cities.len(), 4, "seed {seed}");
             for city in &w.cities {
                 let c = city.cell as usize;
                 assert!(

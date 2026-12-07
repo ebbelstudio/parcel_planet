@@ -130,7 +130,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
 #[ignore = "writes SVG plans of cities to PP_SVG_DIR for a look by eye"]
 fn dump_city_plans() {
     let dir = std::env::var("PP_SVG_DIR").expect("set PP_SVG_DIR");
-    let g = game(5, 12, 60_000);
+    let g = game(5, 4, 60_000);
     let sg = &g.worldgen().streets;
     let widths =
         [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|c| CityStreets::width_dm(sg, c));
@@ -372,9 +372,9 @@ fn cities_get_streets_blocks_plots_and_houses() {
 
 #[test]
 fn street_layouts_are_deterministic_and_queryable() {
-    let (a, b) = (game(3, 6, 12_000), game(3, 6, 12_000));
+    let (a, b) = (game(3, 4, 12_000), game(3, 4, 12_000));
     assert_eq!(a.state().streets, b.state().streets);
-    let c = game(4, 6, 12_000);
+    let c = game(4, 4, 12_000);
     assert_ne!(a.state().streets[0].segments, c.state().streets[0].segments);
     let streets = a
         .query("city.streets", &serde_json::json!({"city": 0}))
