@@ -76,3 +76,7 @@ ui-world-seed = Seed
 ui-world-seed-none = noch keine Welt
 ui-world-hud = Welt
 ui-world-seed-copy = Seed kopieren
+ui-minimap-home = Zur gezeigten Stadt
+ui-minimap-zoom-in = Näher heran
+ui-minimap-zoom-out = Weiter weg
+ui-minimap-collapse = Karte ein- oder ausklappen

@@ -45,6 +45,52 @@ pub struct WorldStyle {
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
+    pub minimap: MinimapStyle,
+}
+
+/// Minimap with the planet globe (`world::minimap`). Distances in globe
+/// radii, colours as palette ids.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MinimapStyle {
+    /// Side of the globe image on screen, logical px; drawn at twice that.
+    pub size_px: f32,
+    pub margin_px: f32,
+    /// Cells per cube face asked of `world.globe` and used by the stand-in.
+    pub grid_n: usize,
+    pub fov_deg: f32,
+    pub distance: f32,
+    pub min_distance: f32,
+    pub max_distance: f32,
+    pub zoom_step: f32,
+    pub max_pitch_deg: f32,
+    pub drag_deg_per_px: f32,
+    /// Less movement than this between press and release is a click.
+    pub click_px: f32,
+    /// A click this close to a city (degrees on the globe) opens it.
+    pub pick_deg: f32,
+    /// Height of the highest land above the sea, globe radii.
+    pub relief: f32,
+    pub light_lux: f32,
+    /// Biome key to palette id.
+    pub biomes: std::collections::BTreeMap<String, String>,
+    /// Letter of `world.globe` rows to biome key.
+    pub letters: std::collections::BTreeMap<String, String>,
+    pub ocean: String,
+    /// Land of an unknown biome.
+    pub land: String,
+    pub city: String,
+    pub city_here: String,
+    pub dot_radius: f32,
+    pub capital_scale: f32,
+    pub here_scale: f32,
+    pub atmosphere: String,
+    pub atmosphere_alpha: f32,
+    pub atmosphere_scale: f32,
+    /// Stand-in globe: planet radius for metres on a face, and how far land
+    /// reaches around a city.
+    pub radius_m: f32,
+    pub land_deg: f32,
 }
 
 /// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.
@@ -251,6 +297,12 @@ mod tests {
         ];
         used.extend(style.car_colors.iter());
         used.extend(style.plots.end_wall_colors.iter());
+        let m = &style.minimap;
+        used.extend(m.biomes.values());
+        used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere]);
+        for biome in m.letters.values() {
+            assert!(m.biomes.contains_key(biome), "letter for unknown biome {biome}");
+        }
         for c in used {
             assert!(ids.contains(&c.as_str()), "{c} is not a palette colour");
         }
