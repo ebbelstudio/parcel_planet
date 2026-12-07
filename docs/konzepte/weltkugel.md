@@ -1,6 +1,6 @@
 # Parcel Planet: Konzept Weltkugel
 
-Stand 07.12.2026. Status: Vorschlag, noch nicht von Keith freigegeben. Umgesetzt wird erst nach der Freigabe.
+Stand 07.12.2026. Status: von Keith am 07.12.2026 freigegeben. Die verbindliche Spec ist `../specs/weltkugel.md`.
 
 Online-Fassung: https://claude.ai/artifact/4SN971HM3DqbKGXdE4tVGo
 
@@ -401,7 +401,9 @@ Jede Stufe ist über die Testschnittstelle prüfbar und lässt das Spiel lauffä
 6. **Darstellung.** Vierbaum, Kamera und Zoomstufen im Client.
 7. **Wetter auf der Kugel.** Windgürtel und Sturmbahnen auf Großkreisen.
 
-## Offene Fragen an Keith
+## Fragen an Keith und ihre Antworten
+
+Keith hat das Konzept am 07.12.2026 freigegeben, ohne die Fragen einzeln zu beantworten. Deshalb gilt bei jeder Frage die Empfehlung, bis Keith etwas anderes sagt.
 
 1. **Planetengröße.** Soll der Standardplanet 150 km Radius haben, mit bewusst langsamen Schiffen (20 km/h) und Flugzeugen (350 km/h)? Empfehlung: ja. Ein größerer Planet bringt längere Seewege, aber Städte verschwinden aus der Orbitansicht und das Land wirkt leer.
 2. **Leitbiom statt ein Biom je Staat.** Darf ein Staat neben seinem Leitbiom kleinere Zonen anderer Biome haben? Empfehlung: ja. Sonst lassen sich Biome nicht aus dem Klima ableiten, und Gebirge an Grenzen wären unmöglich.

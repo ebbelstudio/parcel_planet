@@ -1,0 +1,85 @@
+# Weltkugel
+
+Stand 07.12.2026. Von Keith am 07.12.2026 freigegeben. Begründung, Algorithmus in Pseudocode und Quellen stehen im Konzept `../konzepte/weltkugel.md` ([Online-Fassung](https://claude.ai/artifact/4SN971HM3DqbKGXdE4tVGo)).
+
+Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelaufteilung, Gelände, Klima, Staaten, Städte, Fernverkehr, Darstellung und die Schnittstelle zur Stadtgenerierung.
+
+## Festlegungen
+
+| Thema | Festlegung |
+| --- | --- |
+| Größe | Echte Kugel, Radius 150 km als Wert in `content/worldgen`. Rund 32 % Land. In Städten 1 Einheit = 1 m. |
+| Testplanet | Radius 25 km, 32 × 32 Grobzellen je Seite, zwei Städte. |
+| Aufteilung | Würfelkugel mit sechs Seiten, gleichwinklige Abbildung über eine Tangenstabelle, Pole in der Mitte zweier Seiten. |
+| Globale Position | Seite plus zwei ganze Zahlen mit 2²² Schritten je Kante. |
+| Lokale Karte | Flache Ebene in ganzzahligen Dezimetern mit Anker auf der Kugel und Nordrichtung. Gebäude, Grundstücke und Einwohner speichern Karte plus Position. |
+| Kanten | Eine Nachbarschaftstabelle für alle 12 Kanten und 8 Ecken. Rauschen wird am Punkt im Raum berechnet. |
+| Grobraster | 256 × 256 Zellen je Seite mit Platte, Höhe, Temperatur, Regen, Abfluss, Biom und Staat. Einmal je Partie berechnet, nicht gespeichert. |
+| Feines Gelände | Reine Funktion aus Grobraster, Rauschen, Flussbetten und Einebnungen der Städte. |
+| Gelände | Platten mit eigener Drehung, Hebung an den Plattenrändern, Meeresspiegel nach Landanteil, acht Durchläufe Flusserosion. Höchste Berge 2.500 m. |
+| Flüsse und Seen | Flüsse folgen dem Gefälle bis ins Meer oder in einen See und gehören zur Welt. Linienzüge mit Breite je Stützpunkt. |
+| Klima | Temperatur aus Breitengrad, Höhe und Meeresnähe. Regen aus drei Windgürteln je Halbkugel mit Regenschatten. |
+| Biome | Gemäßigt, nordisch, trocken, tropisch, Gebirge aus Temperatur, Regen und Höhe. Dazu Eis als unbewohnte Fläche. |
+| Staaten | Sechs Staaten mit je vier Städten auf zwei oder drei Kontinenten. Jeder Staat hat ein Leitbiom und darf kleinere Zonen anderer Biome enthalten. Grenzen an Kämmen, großen Flüssen und Küsten. Land ohne Staat ist Wildnis. |
+| Städte | Hauptstädte mindestens 90 km auseinander, weitere Städte 30 bis 60 km von vorhandenen. Einwohner nach Rang, Summe je Staat gleich. |
+| Ressourcen | Aus Geologie und Klima. Jede Ressource kommt in mindestens einem Staat vor, keine in allen. |
+| Fernverkehr | Straßen und Gleise per Wegsuche über Steigung, Brücken und vorhandene Trassen. Seewege über tiefes Wasser. Flüge auf Großkreisen. Zollpunkt, wo Straße oder Bahn eine Grenze kreuzen. |
+| Tempi | LKW 80, Zug 110, Schiff 20, Flugzeug 350 km/h als Werte in `content/vehicles`. |
+| Tageszeit | Eine Weltzeit für alle Städte. Die Beleuchtung der Orbitansicht ist nur Optik. |
+| Darstellung | Vierbaum je Würfelseite, fünf Zoomstufen (Orbit, Kontinent, Region, Stadt, Straße), Rechnen relativ zur Kamera. |
+| Spielstand | Speichert Startwert, Versuchszähler, Generatorstand und Prüfsumme des Grobrasters. |
+| Ländliche Erzeuger und Dörfer | Eigene kleine Karten im Umland, gebaut mit dem Bauabschnitt Wirtschaft. Sie gehören zur Welt. |
+
+## Gültigkeit einer Welt
+
+Eine Welt wird nur angenommen, wenn alle Bedingungen erfüllt sind. Sonst erzeugt der Generator mit demselben Startwert und dem nächsten Versuchszähler neu.
+
+- Zwei oder drei Kontinente tragen Staaten.
+- Mindestens zwei Staaten teilen eine Landgrenze, mindestens ein Staat ist nur über See und Luft erreichbar.
+- Jedes der fünf bewohnbaren Biome ist Leitbiom mindestens eines Staates.
+- Jeder Staat hat mindestens einen Hafen, mindestens zwei Ressourcen und eine passende Industrie.
+- Jede Ressource kommt in mindestens einem Staat vor, keine in allen.
+- Besiedelbares Land und Einwohner der Staaten weichen höchstens 15 % voneinander ab.
+
+## Schnittstelle zur Stadtgenerierung
+
+Abgestimmt mit dem [Konzept der Stadtgenerierung](https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9). Der Stadtgenerator sieht nie die Kugel.
+
+- Koordinaten sind ganzzahlige Dezimeter auf der Karte. Die Umrechnung zwischen Karte und Welt ist eine Funktion der Welt.
+- Die Karte hat 4 bis 8 km Radius. Gerechnet wird im Baufenster, dessen Radius aus der Ziel-Einwohnerzahl folgt. Die Formel steht in `content/worldgen`.
+- Wächst die Stadt, fordert sie einen Erweiterungsring von 250 m an.
+
+| Richtung | Angaben |
+| --- | --- |
+| Welt an Stadt | Stammdaten mit Ziel-Einwohnerzahl und eigenem Zufallsstrom; Anker, Nordrichtung, Radius von Karte und Baufenster; Höhenraster mit 16 m im Baufenster und Punktabfrage für Höhe, Bodentyp und Neigung; Küste, Flüsse und Seen als Linienzüge; Zufahrten der Fernstraßen am Rand des Baufensters mit Richtung, Klasse und Zielstadt; Gleis als Linienzug; Uferabschnitt für den Hafen; Biom, Temperatur, Regen, Windrichtung |
+| Stadt an Welt | Straßen und Grundstücke; Marktpunkt (bis 300 m von der Stadtkoordinate); Anschlusspunkte der Zufahrten und des Hafens; Bahnhofsblock mit Anschlusspunkt; Umriss der Stadtfläche samt Umlandgürtel; eingeebnete Flächen als Vielecke mit Zielhöhe |
+
+Zusagen der Welt:
+
+- Die bebaubare Fläche im Baufenster ist mindestens das 1,6-Fache des Bedarfs (Neigung bis 25 %, trocken, mit Uferabstand).
+- Das Gleis hat im Abstand von 400 bis 900 m zur Stadtkoordinate ein gerades, flaches Stück von mindestens 300 m.
+- Zufahrten lassen sich nach außen fortsetzen.
+
+Zusagen der Stadt:
+
+- Sie hängt nur von ihrem Bauplatz und den Inhalten ab und ändert kein Gelände außerhalb ihrer Karte.
+- Ihre Hauptstraßen laufen zu den Zufahrten.
+
+## Abnahme
+
+- Gleicher Startwert, gleicher Generatorstand und gleiche Inhalte ergeben auf macOS, Linux und Windows dieselbe Prüfsumme, nachgewiesen für zehn Startwerte.
+- Die Nachbarschaft ist für alle Randzellen symmetrisch. Der Höhenunterschied zwischen Nachbarzellen ist über Kanten hinweg nicht größer als im Inneren der Seiten.
+- Jede angenommene Welt erfüllt die Gültigkeitsbedingungen. Die Abfrage der Weltübersicht zeigt Radius, Landanteil, Staaten und das Ergebnis jeder Bedingung.
+- Selbstprüfungen: Jeder Fluss endet im Meer oder in einem See. Jede Stadt liegt auf Land mit zulässiger Neigung. Jeder Staat hat einen Hafen. Alle Städte eines Kontinents sind über Straßen verbunden.
+- Leistung: Grobraster des Standardplaneten unter 2 s auf einem Kern, Testplanet unter 50 ms, Grobraster unter 8 MB, Geländeabfrage unter 200 ns. Die Tickdauer der Simulation ändert sich nicht.
+- Darstellung: Screenshots der fünf Zoomstufen, keine sichtbare Naht an Würfelkanten, 60 Bilder pro Sekunde mit einer Stadt im Lasttest.
+
+## Baureihenfolge
+
+1. Prototyp des Grobrasters mit zehn Kartenbildern.
+2. Kugelkoordinaten und lokale Karte.
+3. Gelände aus Grobraster und Flüssen der Welt.
+4. Staaten, Städte und Ressourcen samt Schnittstelle zur Stadt.
+5. Fernverkehrsnetz mit Häfen, Flughäfen und Grenzübergängen.
+6. Darstellung mit Vierbaum, Kamera und Zoomstufen.
+7. Wetter auf der Kugel.
