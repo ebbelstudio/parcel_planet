@@ -125,6 +125,7 @@ Standardsendungen ohne Express kosten bei Verspätung kein Geld, senken aber das
 
 - Annahme in Filiale, Paketshop und Packstation sowie Abholung bei Firmen und Haushalten.
 - Zustellung an die Haustür. Ist der Empfänger nicht zu Hause, folgt ein zweiter Zustellversuch oder die Abholung in Shop oder Packstation.
+- Hausbriefkästen nehmen nur Briefe, nie Pakete (Keith, 07.12.2026). Briefe gehen ohne Anwesenheit des Empfängers in den Briefkasten; Pakete jeder Stufe gehen an die Tür oder an einen Abholpunkt.
 - Retouren vom Haushalt zurück zum Händler.
 - Fernverkehr: Sendungen werden gebündelt und per LKW, Seecontainer oder Flugzeug transportiert. Der Spieler entscheidet je Strecke und Dringlichkeit über das Verkehrsmittel.
 - Der Ort jeder Sendung ist im Spiel immer sichtbar. Sendungsverfolgung ist keine eigene Leistung.
