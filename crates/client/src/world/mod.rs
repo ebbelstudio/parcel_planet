@@ -225,6 +225,7 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<HeightGrid>();
     world.remove_resource::<WorldFrame>();
     world.remove_resource::<sea::Sea>();
+    world.remove_resource::<sea::WaveUpload>();
     world.remove_resource::<models::StaticInstances>();
     world.insert_resource(agents::Travellers::default());
     world.insert_resource(SimEvents::default());

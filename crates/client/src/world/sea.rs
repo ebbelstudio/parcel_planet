@@ -231,6 +231,10 @@ fn upload_waves(
         return;
     }
     for (id, data) in &upload.images {
+        // a sea built a moment ago (new game) has no waves yet
+        if data.is_empty() {
+            return;
+        }
         let Some(gpu) = images.get(*id) else {
             return;
         };
