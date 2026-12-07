@@ -188,9 +188,12 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_raindrop".into(), &|| raindrop(kit));
     for bft in [2u8, 6, 10] {
         add(format!("pg_sea_bft{bft}"), &|| {
-            let sea = crate::sea::SeaState::from_beaufort(kit, seed, bft, 0.4, 1);
+            let mut ocean = crate::sea::Ocean::with_size(kit, seed, 1, 64);
+            ocean.set_wind(bft, 0.4, 0.0);
+            ocean.finish_change();
+            ocean.update(3.0);
             let mut s = SeaSurface::new(kit, 120.0, 40);
-            s.update(&sea, [0.0, 0.0], 3.0);
+            s.update(&ocean, [0.0, 0.0]);
             s.mesh
         });
     }

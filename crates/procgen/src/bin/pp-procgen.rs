@@ -7,7 +7,7 @@
 //!   calm, rough and storm seas (one simulated minute each).
 
 use procgen::gallery::pieces;
-use procgen::sea::{Hull, HullResponse, SeaState, ShipMotion};
+use procgen::sea::{Hull, Ocean, ShipBody};
 use procgen::Kit;
 use serde_json::json;
 use std::time::Instant;
@@ -68,35 +68,112 @@ fn main() {
             }
             println!("total {total:.1} ms for {} pieces", times.len());
         }
+        Some("sea") => {
+            // wave statistics per wind force: height, slope, share of white caps
+            let mut ocean = Ocean::new(&kit, seed, 1);
+            println!(
+                "{:>4} {:>7} {:>7} {:>8} {:>8} {:>8} {:>8}",
+                "bft", "Hs m", "Tp s", "top m", "slope", "J min", "foam %"
+            );
+            for bft in 0..=12u8 {
+                ocean.set_wind(bft, 0.6, 0.0);
+                ocean.finish_change();
+                ocean.update(17.0);
+                let (mut slope, mut jmin, mut foam, mut n) = (0.0f32, f32::MAX, 0usize, 0usize);
+                for c in &ocean.cascades {
+                    for g in &c.grad {
+                        slope = slope.max((g[0] * g[0] + g[1] * g[1]).sqrt());
+                    }
+                }
+                for i in 0..200 {
+                    for j in 0..200 {
+                        let g = ocean.grad(i as f32 * 3.7, j as f32 * 4.1);
+                        jmin = jmin.min(g[2]);
+                        foam += usize::from(g[2] < procgen::sea::foam_below(&kit));
+                        n += 1;
+                    }
+                }
+                println!(
+                    "{bft:>4} {:>7.2} {:>7.2} {:>8.2} {:>8.2} {:>8.2} {:>8.2}",
+                    ocean.hs,
+                    ocean.peak_period,
+                    ocean.top,
+                    slope,
+                    jmin,
+                    100.0 * foam as f32 / n as f32
+                );
+            }
+        }
         Some("ships") => {
+            // stylised ship sizes of the city view (world-style.ron)
             let hulls = [
-                ("boat 12 m", Hull { length: 12.0, beam: 4.0, draft: 1.2 }),
-                ("feeder 140 m", Hull { length: 140.0, beam: 22.0, draft: 8.0 }),
-                ("container ship 300 m", Hull { length: 300.0, beam: 45.0, draft: 14.0 }),
+                (
+                    "fishing boat 12 m",
+                    Hull {
+                        length: 12.0,
+                        beam: 4.6,
+                        draft: 0.7,
+                    },
+                ),
+                (
+                    "feeder 19 m",
+                    Hull {
+                        length: 19.4,
+                        beam: 7.5,
+                        draft: 1.0,
+                    },
+                ),
+                (
+                    "container ship 31 m",
+                    Hull {
+                        length: 31.3,
+                        beam: 12.0,
+                        draft: 1.4,
+                    },
+                ),
             ];
-            println!("{:<22} {:>4} {:>10} {:>10} {:>10}", "hull", "bft", "heave m", "pitch deg", "roll deg");
+            println!(
+                "{:<22} {:>4} {:>7} {:>10} {:>10} {:>10}",
+                "hull", "bft", "Hs m", "heave m", "pitch deg", "roll deg"
+            );
+            let mut ocean = Ocean::new(&kit, seed, 1);
+            let t0 = std::time::Instant::now();
+            let mut updates = 0u32;
             for bft in [2u8, 6, 10] {
-                let sea = SeaState::from_beaufort(&kit, seed, bft, 0.6, 1);
+                ocean.set_wind(bft, 0.6, 0.0);
+                ocean.finish_change();
                 for (name, hull) in hulls {
-                    let resp = HullResponse::new(&kit, hull);
-                    let mut m = ShipMotion::default();
+                    let mut ship = ShipBody::new(&kit, hull);
                     let (mut h, mut p, mut r) = (0.0f32, 0.0f32, 0.0f32);
                     let dt = 1.0 / 30.0;
                     for i in 1..=(120 * 30) {
                         let t = i as f32 * dt;
-                        m.step(&kit, &sea, hull, &resp, [0.0, 0.0], 0.0, t, dt);
-                        if t > 60.0 {
-                            h = h.max(m.heave.abs());
-                            p = p.max(m.pitch.abs());
-                            r = r.max(m.roll.abs());
+                        ocean.update(t);
+                        updates += 1;
+                        ship.step(&ocean, [0.0, 0.0], 0.3, 1.0, dt);
+                        if t > 30.0 {
+                            h = h.max(ship.motion.heave.abs());
+                            p = p.max(ship.motion.pitch.abs());
+                            r = r.max(ship.motion.roll.abs());
                         }
                     }
-                    println!("{name:<22} {bft:>4} {h:>10.2} {:>10.2} {:>10.2}", p.to_degrees(), r.to_degrees());
+                    println!(
+                        "{name:<22} {bft:>4} {:>7.2} {h:>10.2} {:>10.2} {:>10.2}",
+                        ocean.hs,
+                        p.to_degrees(),
+                        r.to_degrees()
+                    );
                 }
             }
+            println!(
+                "ocean update: {:.2} ms",
+                t0.elapsed().as_secs_f64() * 1000.0 / f64::from(updates)
+            );
         }
         _ => {
-            eprintln!("usage: pp-procgen gallery <dir> | bench | ships  [--seed=N] [--filter=text]");
+            eprintln!(
+                "usage: pp-procgen gallery <dir> | bench | sea | ships  [--seed=N] [--filter=text]"
+            );
             std::process::exit(2);
         }
     }

@@ -1,7 +1,7 @@
 //! Commands: the only way to change the game state.
 
 use crate::event::EventEnvelope;
-use crate::ids::{AddOnId, FirmId, ParcelTierId, PriceTierId, VehicleModelId};
+use crate::ids::{AddOnId, CountryId, FirmId, ParcelTierId, PriceTierId, VehicleModelId};
 use crate::reject::Reject;
 use crate::units::Tick;
 use serde::{Deserialize, Serialize};
@@ -33,6 +33,9 @@ pub enum Command {
         service: ServiceRef,
         tier: PriceTierId,
     },
+    /// Buy the postal licence of a country whose state post is gone.
+    #[serde(rename = "license.buy")]
+    LicenseBuy { country: CountryId },
 }
 
 impl Command {
@@ -41,6 +44,7 @@ impl Command {
         match self {
             Command::VehicleBuy { .. } => "vehicle.buy",
             Command::PriceSetTier { .. } => "price.set_tier",
+            Command::LicenseBuy { .. } => "license.buy",
         }
     }
 }

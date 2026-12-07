@@ -130,6 +130,32 @@ pub struct Availability {
     pub min_world_wealth: u32,
 }
 
+/// ISO container length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContainerSize {
+    Ft20,
+    Ft40,
+}
+
+/// Containers a ship carries: exactly the block that stands visibly on its
+/// deck, `bays` along the ship, `rows` across, `tiers` high (Keith
+/// 07.12.2026: a ship carries what one sees).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContainerLoad {
+    pub size: ContainerSize,
+    pub bays: u8,
+    pub rows: u8,
+    pub tiers: u8,
+}
+
+impl ContainerLoad {
+    /// Number of containers.
+    pub fn capacity(&self) -> u32 {
+        u32::from(self.bays) * u32::from(self.rows) * u32::from(self.tiers)
+    }
+}
+
 /// Vehicle model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,6 +172,9 @@ pub struct Vehicle {
     pub price_cents: i64,
     pub maintenance_cents_per_day: i64,
     pub available: Availability,
+    /// Ships only: the containers on deck, which are its whole capacity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub containers: Option<ContainerLoad>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -174,6 +203,20 @@ impl Wealth {
     }
 }
 
+/// How a building stands on its plot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum BuildingForm {
+    /// Free-standing, with space around it.
+    #[default]
+    Detached,
+    /// Terraced house: flat blank side walls, stands wall to wall in a row.
+    Row,
+    /// Corner house of a row: closes a row end or a junction.
+    Corner,
+    /// Town hall, church: on a large plot facing the market square.
+    Landmark,
+}
+
 /// Building type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -190,6 +233,8 @@ pub struct Building {
     pub wealth: Option<Wealth>,
     /// Model variants (asset ids); rendering picks `building id % len`.
     pub models: Vec<String>,
+    #[serde(default)]
+    pub form: BuildingForm,
 }
 
 /// Parameters of world and city generation.
@@ -213,6 +258,10 @@ pub struct WorldGen {
     pub shops: Vec<(BuildingTypeId, u32)>,
     /// One shop per this many citizens.
     pub citizens_per_shop: u32,
+    /// Landmarks on the market square with the population a city needs
+    /// for each; only cities with a square get them.
+    #[serde(default)]
+    pub landmarks: Vec<(BuildingTypeId, u32)>,
     /// Cities are grouped into countries of about this many cities.
     pub cities_per_country: u16,
     /// Biomes countries are drawn from, with weights.
@@ -288,6 +337,8 @@ pub struct CentreGen {
     pub radius_permille: u32,
     pub square_radius_m: u32,
     pub plots: PlotStyle,
+    /// Plot of a landmark facing the square (width, depth).
+    pub landmark_plot_m: (u32, u32),
 }
 
 /// How frontage is cut into plots.
@@ -417,7 +468,9 @@ pub struct Biome {
     pub rain_permille: u32,
 }
 
-/// A natural resource.
+/// A natural resource. Only a location factor: it decides which industries
+/// settle in a country. Resources are never shipped; the game carries
+/// letters and parcels only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resource {
@@ -427,14 +480,19 @@ pub struct Resource {
     pub model: String,
 }
 
-/// An industry that turns resources into goods. Every country has one
-/// industry that works there with a bonus (`balance/economy.ron`).
+/// An industry. Every country has one industry that works there with a
+/// bonus (`balance/economy.ron`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Industry {
     pub id: IndustryId,
     pub name_key: String,
+    /// Resources the country must have for the industry to settle there
+    /// (location factors, never transported).
     pub inputs: Vec<ResourceId>,
+    /// Goods groups its plants send as parcels, besides the letters every
+    /// firm sends.
+    pub ships: Vec<GoodsGroupId>,
 }
 
 /// The five ground kinds the terrain generator knows.
@@ -511,6 +569,10 @@ pub struct Setup {
     pub citizens: u32,
     pub start_capital_cents: i64,
     pub world_wealth: u32,
+    /// Foreign markets open from the start, as if every state post were
+    /// gone: a scenario and test setting.
+    #[serde(default)]
+    pub open_markets: bool,
 }
 
 /// `balance/time.ron`.
@@ -571,6 +633,30 @@ pub struct Balance {
     pub citizens: CitizenBalance,
     pub prices: PriceBalance,
     pub economy: EconomyBalance,
+    pub licenses: LicenseBalance,
+}
+
+/// `balance/licenses.ron`: the postal licence a firm buys in a country
+/// whose state post is gone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LicenseBalance {
+    /// Price of a first licence in a country.
+    pub base_price_cents: i64,
+    /// Extra on the base price for every earlier revocation in that
+    /// country, in permille of the base price.
+    pub surcharge_permille_per_revocation: u32,
+    /// Licence fee, due every `fee_interval_days`.
+    pub fee_cents: i64,
+    pub fee_interval_days: u32,
+    /// Unpaid fees in a row that revoke the licence.
+    pub missed_fees_to_revoke: u32,
+    /// Warnings within `warning_days` that revoke the licence.
+    pub warnings_to_revoke: u32,
+    /// Days a warning counts.
+    pub warning_days: u32,
+    /// Days after a revocation before the licence can be bought again.
+    pub lockout_days: u32,
 }
 
 /// `balance/economy.ron`.

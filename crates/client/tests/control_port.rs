@@ -30,7 +30,7 @@ fn game_code(err: CallError) -> String {
 fn finance_panel_opens_by_click_over_the_control_port() {
     let dir = tempfile::tempdir().unwrap();
     let mut child = Command::new(env!("CARGO_BIN_EXE_pp-client"))
-        .args(["--hidden", "--control-port", "0", "--logs-dir"])
+        .args(["--view", "gallery", "--hidden", "--control-port", "0", "--logs-dir"])
         .arg(dir.path().join("logs"))
         .arg("--crashes-dir")
         .arg(dir.path().join("crashes"))

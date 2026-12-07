@@ -414,22 +414,45 @@
         "sea.hs.11": 11.5,
         "sea.hs.12": 14.0,
         "sea.height_scale": 1.6,
-        "sea.wave_count": 4.0,
         "sea.period_factor": 5.5,
         "sea.min_period": 2.0,
-        "sea.direction_spread": 0.5,
-        "sea.steepness": 0.7,
-        "sea.foam_level": 0.55,
-        // hull response: heave/pitch T = f sqrt(draft); roll T = f B / sqrt(GM),
-        // GM = fraction x beam; damping ratios; static heel per Bft^2 per beam metre
-        "sea.heave_period_factor": 2.6,
-        "sea.pitch_period_factor": 2.4,
-        "sea.roll_period_factor": 0.8,
-        "sea.gm_fraction": 0.06,
-        "sea.heave_damping": 0.35,
-        "sea.pitch_damping": 0.4,
-        "sea.roll_damping": 0.12,
-        "sea.wind_heel": 0.002,
+        // Waves after Tessendorf (07.12.2026): a JONSWAP spectrum (peak
+        // enhancement gamma) with cos^2s(θ/2) spreading around the wind, turned
+        // into height and choppy displacement by an inverse FFT of fft_size^2
+        // points. Two periodic patches (cascades): the large one carries the
+        // long swell up to cascade_split of its grid's shortest wave, the small
+        // one all shorter waves down to shortest_wave_m. A change of wind takes
+        // change_s seconds. Choppiness (horizontal sharpening of crests) at
+        // Bft 12, falling with sqrt(Bft / 12).
+        "sea.fft_size": 128.0,
+        "sea.cascade_0_m": 1200.0,
+        "sea.cascade_1_m": 140.0,
+        "sea.cascade_split": 0.5,
+        "sea.shortest_wave_m": 1.2,
+        "sea.jonswap_gamma": 3.3,
+        "sea.spread_s": 6.0,
+        "sea.choppiness": 1.8,
+        "sea.change_s": 8.0,
+        // white caps where the surface folds together: Jacobian below this
+        "sea.foam_jacobian": 0.6,
+        // Ships (07.12.2026): rigid body at anchor with buoyancy at 4 x 3 points
+        // under the hull. Waterplane = length x beam x fill; points spread over
+        // this share of length and beam; mass so that the hull floats at its
+        // draft, plus added water mass. Radii of gyration as shares of length
+        // (pitch) and beam (roll); damping as shares of critical damping
+        // (heave, all points; roll extra). The centre of gravity lies this many
+        // drafts above the waterline; a point is pushed under at most
+        // depth_max_factor drafts (deck awash).
+        "ship.waterplane_fill": 0.8,
+        "ship.points_along": 0.8,
+        "ship.points_across": 0.75,
+        "ship.added_mass": 0.6,
+        "ship.gyration_pitch": 0.26,
+        "ship.gyration_roll": 0.38,
+        "ship.damping": 0.3,
+        "ship.roll_damping": 0.1,
+        "ship.cog_above_waterline": 0.6,
+        "ship.depth_max_factor": 3.0,
         // town details (07.12.2026)
         "town.stop_line_depth": 0.5,
         "town.arrow_length": 5.0,

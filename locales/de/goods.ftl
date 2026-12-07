@@ -12,4 +12,4 @@ goods-food-medicine-desc = Gekühlt und mit kurzer Frist.
 goods-spare-parts-name = Ersatzteile
 goods-spare-parts-desc = Schwere, zeitkritische Vorprodukte für Fabriken und Werkstätten.
 goods-import-goods-name = Importware
-goods-import-goods-desc = Große Mengen aus Übersee, per Container zum Großhandel.
+goods-import-goods-desc = Viele große Pakete aus Übersee an den Großhandel, unterwegs gebündelt im Container.

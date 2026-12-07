@@ -43,11 +43,14 @@ const DEFERRED: [&str; 6] = [
     "frames.wait",
     "screenshot",
 ];
-/// Camera presets of the spec. Only `ui_gallery` exists until the planet view is built.
-const CAMERA_PRESETS: [&str; 6] = [
+/// Camera presets of the spec. `city_overview`, `street`, `city_low` and `harbour` work in the
+/// world view, `ui_gallery` in the gallery; the rest come with their views.
+const CAMERA_PRESETS: [&str; 8] = [
     "globe",
     "city_overview",
     "street",
+    "city_low",
+    "harbour",
     "sorting_center",
     "vehicle_interior",
     "ui_gallery",
@@ -102,6 +105,9 @@ enum Job {
         path: PathBuf,
         done: Option<ScreenshotSlot>,
         waited: u32,
+        /// World view: camera drawing into an image, spawned with the request so
+        /// the image exists in the renderer once the frames have passed.
+        photo: Option<(Entity, Handle<Image>)>,
     },
 }
 
@@ -195,8 +201,11 @@ fn deferred_job(world: &mut World, method: &str, params: Value) -> Result<(u32, 
             if p.path.extension().and_then(|e| e.to_str()) != Some("png") {
                 return Err(RpcError::invalid_params("path must end with .png"));
             }
+            let photo = crate::world::photo_camera(world);
             // A hidden window is not presented (at least on macOS): the image would be blank.
-            let hidden = world
+            // The world view's photo camera does not need the window.
+            let hidden = photo.is_none()
+                && world
                 .query_filtered::<&Window, With<PrimaryWindow>>()
                 .iter(world)
                 .next()
@@ -207,7 +216,7 @@ fn deferred_job(world: &mut World, method: &str, params: Value) -> Result<(u32, 
                     "the window is hidden, the screenshot would be blank; start pp-client without --hidden",
                 ));
             }
-            if screen_locked() {
+            if photo.is_none() && screen_locked() {
                 return Err(RpcError::game(
                     "E-CLIENT-0007",
                     "the screen is locked, the screenshot would be blank; unlock the Mac and try again",
@@ -220,6 +229,7 @@ fn deferred_job(world: &mut World, method: &str, params: Value) -> Result<(u32, 
                     path: p.path,
                     done: None,
                     waited: 0,
+                    photo,
                 },
             ))
         }
@@ -272,8 +282,13 @@ fn advance_pending(world: &mut World, pending: &mut Vec<Pending>) {
                 answer(&item.message, item.id.take(), Ok(std::mem::take(value)));
                 finished.push(index);
             }
-            Job::Screenshot { path, done, waited } => match done {
-                None => *done = Some(take_screenshot(world, path.clone())),
+            Job::Screenshot {
+                path,
+                done,
+                waited,
+                photo,
+            } => match done {
+                None => *done = Some(take_screenshot(world, path.clone(), photo.take())),
                 Some(slot) => {
                     *waited += 1;
                     let result = slot.lock().unwrap_or_else(|p| p.into_inner()).take();
@@ -303,14 +318,27 @@ fn advance_pending(world: &mut World, pending: &mut Vec<Pending>) {
 }
 
 /// Asks the renderer for an image of the window and writes it as PNG when it arrives.
-fn take_screenshot(world: &mut World, path: PathBuf) -> ScreenshotSlot {
+/// The world view is photographed by a camera that draws into an image, so the
+/// picture does not depend on the window being on screen (`world::photo_camera`).
+fn take_screenshot(
+    world: &mut World,
+    path: PathBuf,
+    photo: Option<(Entity, Handle<Image>)>,
+) -> ScreenshotSlot {
     let slot: ScreenshotSlot = Arc::new(Mutex::new(None));
     let result_slot = Arc::clone(&slot);
+    let (request, photo) = match photo {
+        Some((camera, image)) => (Screenshot::image(image), Some(camera)),
+        None => (Screenshot::primary_window(), None),
+    };
     world
-        .spawn(Screenshot::primary_window())
-        .observe(move |captured: On<ScreenshotCaptured>| {
+        .spawn(request)
+        .observe(move |captured: On<ScreenshotCaptured>, mut commands: Commands| {
             let result = write_png(&captured.image, &path);
             *result_slot.lock().unwrap_or_else(|p| p.into_inner()) = Some(result);
+            if let Some(camera) = photo {
+                commands.entity(camera).despawn();
+            }
         });
     slot
 }
@@ -358,6 +386,29 @@ struct CameraParams {
     preset: String,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PauseParams {
+    paused: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FollowParams {
+    /// walk, bus or car
+    mode: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SeaParams {
+    /// Wind force 0 to 12; null follows the game's weather again.
+    beaufort: Option<u8>,
+    /// Compass direction the wind comes from.
+    #[serde(default)]
+    from_deg: Option<u16>,
+}
+
 #[derive(Serialize)]
 struct ClientPerf {
     uptime_ms: u64,
@@ -403,7 +454,7 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
         .typed(
             "camera.set",
             "Move the camera to a named preset.",
-            |_: &mut World, p: CameraParams| {
+            |world: &mut World, p: CameraParams| {
                 if !CAMERA_PRESETS.contains(&p.preset.as_str()) {
                     return Err(RpcError::invalid_params(format!(
                         "unknown preset {}; known: {}",
@@ -411,13 +462,48 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
                         CAMERA_PRESETS.join(", ")
                     )));
                 }
-                if p.preset != "ui_gallery" {
-                    return Err(RpcError::game(
-                        "E-CLIENT-0003",
-                        format!("camera preset {} comes with the planet view", p.preset),
-                    ));
+                if p.preset == "ui_gallery" {
+                    return Ok(json!({"preset": p.preset}));
                 }
-                Ok(json!({"preset": p.preset}))
+                crate::world::camera::set_preset(world, &p.preset)
+                    .map(|cam| json!({"preset": p.preset, "camera": cam}))
+                    .ok_or_else(|| {
+                        RpcError::game(
+                            "E-CLIENT-0003",
+                            format!("camera preset {} needs a view that is not open", p.preset),
+                        )
+                    })
+            },
+        )
+        .typed(
+            "world.stats",
+            "World view: city, buildings, scatter objects, terrain chunks, models, travellers, game time; ready once everything is drawn.",
+            |world: &mut World, _: Empty| Ok(crate::world::stats(world)),
+        )
+        .typed(
+            "world.pause",
+            "Stop or resume the game clock of the world view: {paused}.",
+            |world: &mut World, p: PauseParams| Ok(crate::world::set_paused(world, p.paused)),
+        )
+        .typed(
+            "world.sea",
+            "Set the view's sea state (wind force 0 to 12, direction it comes from); beaufort null follows the game's weather again. The game's weather is not changed: {beaufort, from_deg?}.",
+            |world: &mut World, p: SeaParams| {
+                crate::world::sea::force(world, p.beaufort, p.from_deg).ok_or_else(|| {
+                    RpcError::game("E-CLIENT-0003", "world.sea needs the world view")
+                })
+            },
+        )
+        .typed(
+            "world.follow",
+            "Point the city camera at the nearest traveller of a mode (walk, bus, car) and keep it there: {mode}.",
+            |world: &mut World, p: FollowParams| {
+                crate::world::camera::follow(world, &p.mode).ok_or_else(|| {
+                    RpcError::game(
+                        "E-CLIENT-0003",
+                        format!("no world view or no traveller by {} on the way", p.mode),
+                    )
+                })
             },
         )
         .typed(
@@ -489,4 +575,16 @@ pub(crate) fn screen_locked() -> bool {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn screen_locked() -> bool {
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn world_camera_presets_are_spec_presets() {
+        for name in crate::world::camera::PRESETS {
+            assert!(CAMERA_PRESETS.contains(&name), "{name}");
+        }
+    }
 }

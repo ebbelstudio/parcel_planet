@@ -32,7 +32,7 @@ icu_locale_core = "2"
 icu_provider = { version = "2", features = ["sync"] }
 memory-stats = "1"
 # One feature set for every crate, so Cargo builds Bevy only once.
-bevy = { version = "0.20.1", default-features = false, features = ["ui", "system_clipboard"] }
+bevy = { version = "0.20.1", default-features = false, features = ["ui", "3d", "tonemapping_luts", "system_clipboard"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -56,6 +56,11 @@ opt-level = 2
 # so that debug test runs stay inside the time budget.
 [profile.dev.package.sim]
 opt-level = 1
+
+# Procedural meshes (ground cover: tens of thousands of pieces) are built at
+# view start; unoptimized this takes seconds.
+[profile.dev.package.procgen]
+opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"

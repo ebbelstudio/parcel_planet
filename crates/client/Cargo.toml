@@ -18,12 +18,17 @@ protocol.workspace = true
 control = { path = "../control" }
 memory-stats.workspace = true
 telemetry = { path = "../telemetry" }
+procgen = { path = "../procgen" }
 ui_kit = { workspace = true, features = ["bevy"] }
 l10n.workspace = true
+server.workspace = true
 serde.workspace = true
+ron.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 bevy.workspace = true
+# half floats for the wave textures (already built for Bevy)
+half = "2"
 
 [dev-dependencies]
 tempfile = "3"

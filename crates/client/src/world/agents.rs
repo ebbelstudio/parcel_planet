@@ -1,0 +1,275 @@
+//! Citizens on their way: every `citizen.departed` event of the shown city
+//! puts a figure (on foot) or a vehicle (car, bus) on the streets, which
+//! moves between the departure tick and the arrival tick and disappears with
+//! `citizen.arrived`. The simulation decides; the view only interpolates.
+
+use super::frame::WorldFrame;
+use super::models::{Tint, WantsModel, Wheel};
+use super::style::Palette;
+use super::roads::along;
+use super::style::WorldStyle;
+use super::terrain::HeightGrid;
+use super::{CityView, GameLink, SimEvents};
+use bevy::platform::collections::HashMap;
+use bevy::prelude::*;
+use protocol::{Event, TravelMode};
+use serde_json::json;
+
+#[derive(Component, Debug)]
+pub struct Traveller {
+    pub citizen: u64,
+    pub path: Vec<(f64, f64)>,
+    pub depart: f64,
+    pub arrival: f64,
+    pub mode: TravelMode,
+}
+
+#[derive(Resource, Default)]
+pub struct Travellers {
+    pub by_citizen: HashMap<u64, Entity>,
+    /// Wealth class per citizen (0 poor, 1 middle, 2 wealthy), asked once.
+    classes: HashMap<u64, u8>,
+    pub departures_seen: u64,
+    pub dropped_over_limit: u64,
+}
+
+/// Model id of a citizen's car: `veh_car_<wealth>_<a–c>`, fixed by the citizen id.
+pub fn car_model(citizen: u64, class: u8) -> String {
+    let wealth = WEALTH[usize::from(class.min(2))];
+    let variant = char::from(b'a' + (citizen % 3) as u8);
+    format!("veh_car_{wealth}_{variant}")
+}
+
+/// Bus model: the 12 m bus, every third trip the midibus.
+pub fn bus_model(citizen: u64) -> &'static str {
+    if citizen % 3 == 2 { "veh_bus_b" } else { "veh_bus_a" }
+}
+
+const WEALTH: [&str; 3] = ["poor", "mid", "rich"];
+
+/// Material that takes the paint colour on vehicle models.
+const PAINT: &str = "firm_primary";
+
+/// Model id of a citizen: `chr_<wealth>_<f|m>_<a–h>`, fixed by the citizen id.
+pub fn citizen_model(citizen: u64, class: u8) -> String {
+    let wealth = WEALTH[usize::from(class.min(2))];
+    let sex = if citizen.is_multiple_of(2) { "f" } else { "m" };
+    let variant = char::from(b'a' + ((citizen / 2) % 8) as u8);
+    format!("chr_{wealth}_{sex}_{variant}")
+}
+
+fn class_of(link: &GameLink, travellers: &mut Travellers, citizen: u64) -> u8 {
+    *travellers.classes.entry(citizen).or_insert_with(|| {
+        link.query("citizen.get", &json!({"citizen": citizen}))
+            .ok()
+            .and_then(|v| v["class"].as_str().map(str::to_owned))
+            .map_or(0, |c| match c.as_str() {
+                "wealthy" => 2,
+                "middle" => 1,
+                _ => 0,
+            })
+    })
+}
+
+/// Shift a street path sideways (to the right of the direction of travel),
+/// so walkers use the pavement and cars their lane.
+fn offset_path(path: &[(f64, f64)], offset: f64) -> Vec<(f64, f64)> {
+    if path.len() < 2 || offset == 0.0 {
+        return path.to_vec();
+    }
+    let right = |a: (f64, f64), b: (f64, f64)| {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l = dx.hypot(dy).max(1e-9);
+        (dy / l, -dx / l)
+    };
+    let n = path.len();
+    let mut out = Vec::with_capacity(n);
+    for k in 0..n {
+        // Interior points move along the sum of both neighbours' normals,
+        // which keeps right angles right.
+        let r_in = (k > 0).then(|| right(path[k - 1], path[k]));
+        let r_out = (k + 1 < n).then(|| right(path[k], path[k + 1]));
+        let (rx, ry) = match (r_in, r_out) {
+            (Some(a), Some(b)) => (a.0 + b.0, a.1 + b.1),
+            (Some(a), None) | (None, Some(a)) => a,
+            (None, None) => (0.0, 0.0),
+        };
+        out.push((path[k].0 + rx * offset, path[k].1 + ry * offset));
+    }
+    out
+}
+
+pub fn handle_events(
+    mut commands: Commands,
+    events: Res<SimEvents>,
+    link: Res<GameLink>,
+    view: Res<CityView>,
+    style: Res<WorldStyle>,
+    palette: Res<Palette>,
+    mut travellers: ResMut<Travellers>,
+) {
+    for env in &events.0 {
+        match &env.event {
+            Event::CitizenDeparted {
+                citizen,
+                from,
+                to,
+                mode,
+                arrival,
+                ..
+            } => {
+                let (Some(&a), Some(&b)) = (
+                    view.buildings.get(&u64::from(from.0)),
+                    view.buildings.get(&u64::from(to.0)),
+                ) else {
+                    continue;
+                };
+                let citizen = u64::from(citizen.0);
+                travellers.departures_seen += 1;
+                if let Some(old) = travellers.by_citizen.remove(&citizen) {
+                    commands.entity(old).despawn();
+                }
+                if travellers.by_citizen.len() >= style.max_travellers {
+                    travellers.dropped_over_limit += 1;
+                    continue;
+                }
+                let offset = match mode {
+                    TravelMode::Walk => view.walk_offset_m,
+                    _ => view.drive_offset_m,
+                };
+                let path = offset_path(&view.plots.path(a, b), f64::from(offset));
+                let traveller = Traveller {
+                    citizen,
+                    path,
+                    depart: env.tick.0 as f64,
+                    arrival: (arrival.0 as f64).max(env.tick.0 as f64 + 1.0),
+                    mode: *mode,
+                };
+                let class = class_of(&link, &mut travellers, citizen);
+                let (model, paint) = match mode {
+                    TravelMode::Walk => (citizen_model(citizen, class), None),
+                    TravelMode::Bus => (bus_model(citizen).to_owned(), Some(&style.bus_color)),
+                    TravelMode::Car => (
+                        car_model(citizen, class),
+                        style.car_colors.get(citizen as usize % style.car_colors.len().max(1)),
+                    ),
+                };
+                let mut e = commands.spawn((
+                    traveller,
+                    Transform::default(),
+                    Visibility::default(),
+                    WantsModel { id: model },
+                ));
+                if let Some(paint) = paint {
+                    e.insert(Tint {
+                        material: PAINT,
+                        color: palette.get(paint),
+                    });
+                }
+                travellers.by_citizen.insert(citizen, e.id());
+            }
+            Event::CitizenArrived { citizen, .. } => {
+                if let Some(e) = travellers.by_citizen.remove(&u64::from(citizen.0)) {
+                    commands.entity(e).despawn();
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Moves every traveller to its place at the current (fractional) tick.
+pub fn move_travellers(
+    link: Res<GameLink>,
+    grid: Res<HeightGrid>,
+    frame: Res<WorldFrame>,
+    time: Res<Time>,
+    mut travellers: Query<(&Traveller, &mut Transform, Option<&Children>)>,
+    mut wheels: Query<(&Wheel, &mut Transform), Without<Traveller>>,
+) {
+    let now = link.now();
+    let bob_phase = time.elapsed_secs() * 9.0;
+    for (t, mut transform, children) in &mut travellers {
+        let f = (now - t.depart) / (t.arrival - t.depart);
+        let ((x, y), (dx, dy)) = along(&t.path, f);
+        let mut h = grid.height_at(x, y);
+        if t.mode == TravelMode::Walk && f < 1.0 {
+            // A light step bounce (animation spec: slightly exaggerated, readable).
+            h += (bob_phase + t.citizen as f32).sin().abs() * 0.06;
+        }
+        let before = transform.translation;
+        transform.translation = frame.to_scene(x, y, h);
+        transform.rotation = WorldFrame::facing(dx as f32, dy as f32);
+        let moved = before.distance(transform.translation);
+        let Some(children) = children else { continue };
+        if t.mode != TravelMode::Walk && moved > 0.0 && moved < 50.0 {
+            for child in children.iter() {
+                if let Ok((w, mut wt)) = wheels.get_mut(child) {
+                    wt.rotate_local_x(moved / w.radius);
+                }
+            }
+        }
+    }
+}
+
+/// Removes travellers of citizens whose arrival was missed (for example
+/// when the view skipped ticks), so nobody stands on the street forever.
+pub fn drop_stale(
+    mut commands: Commands,
+    link: Res<GameLink>,
+    mut travellers: ResMut<Travellers>,
+    query: Query<(Entity, &Traveller)>,
+) {
+    let now = link.now();
+    for (e, t) in &query {
+        if now > t.arrival + 60.0 {
+            travellers.by_citizen.remove(&t.citizen);
+            commands.entity(e).despawn();
+        }
+    }
+}
+
+/// Travellers on foot, by bus and by car.
+pub fn count_by_mode<'a>(travellers: impl Iterator<Item = &'a Traveller>) -> [usize; 3] {
+    let mut n = [0; 3];
+    for t in travellers {
+        n[match t.mode {
+            TravelMode::Walk => 0,
+            TravelMode::Bus => 1,
+            TravelMode::Car => 2,
+        }] += 1;
+    }
+    n
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn citizen_models_follow_the_naming_scheme() {
+        assert_eq!(citizen_model(0, 0), "chr_poor_f_a");
+        assert_eq!(citizen_model(3, 1), "chr_mid_m_b");
+        assert_eq!(citizen_model(17, 2), "chr_rich_m_a");
+        assert_eq!(citizen_model(15, 9), "chr_rich_m_h");
+    }
+
+    #[test]
+    fn vehicle_models_follow_the_naming_scheme() {
+        assert_eq!(car_model(0, 0), "veh_car_poor_a");
+        assert_eq!(car_model(4, 1), "veh_car_mid_b");
+        assert_eq!(car_model(5, 7), "veh_car_rich_c");
+        assert_eq!(bus_model(2), "veh_bus_b");
+        assert_eq!(bus_model(3), "veh_bus_a");
+    }
+
+    #[test]
+    fn offset_keeps_right_angles_and_moves_right() {
+        let path = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0)];
+        let p = offset_path(&path, 2.0);
+        // Heading east, right is south (-y); then heading north, right is east (+x).
+        assert_eq!(p[0], (0.0, -2.0));
+        assert_eq!(p[1], (12.0, -2.0));
+        assert_eq!(p[2], (12.0, 10.0));
+    }
+}
