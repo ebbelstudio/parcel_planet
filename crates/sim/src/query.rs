@@ -147,6 +147,7 @@ impl Game {
                     "plots": st.plots.iter().enumerate().map(|(i, p)| {
                         let mut v = json!(p);
                         v["id"] = json!(i);
+                        v["outline"] = json!(p.corners());
                         v
                     }).collect::<Vec<_>>(),
                 }))

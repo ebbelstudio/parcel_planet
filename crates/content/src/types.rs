@@ -375,6 +375,9 @@ pub struct PlotStyle {
     /// Plots reach to the middle of their block, within these limits.
     pub depth_min_m: u32,
     pub depth_max_m: u32,
+    /// Plots grow backwards into land left over in their block, up to
+    /// this depth.
+    pub reach_m: u32,
     /// Front garden depth.
     pub front_m: (u32, u32),
     /// Least yard or garden behind the house.

@@ -10,7 +10,7 @@
 | Messgröße | Wert |
 | --- | --- |
 | Content laden und prüfen | 1.3 ms |
-| Welt erzeugen | 266 ms (mit Straßennetz und Grundstücken, 07.12.2026) |
+| Welt erzeugen | 467 ms (Stadtgenerierung mit Blöcken und Nachwachsen der Grundstücke, 07.12.2026; erster Generator 266 ms) |
 | Tickdauer Mittel | 0.001 ms |
 | Tickdauer p50 / p99 | 0.000 / 0.016 ms |
 | Tickdauer max | 0.769 ms (Tag 2, 00:00) |
@@ -20,9 +20,9 @@
 | Einwohner-Ereignisse gesamt | 1009022 (3.4 je Einwohner und Tag) |
 | Einwohner-Ereignisse pro Sekunde | 35757147 |
 | Speicher Simulation (Schätzung) | 7.6 MB (79 Byte je Einwohner) |
-| Prozess-Speicher vor / nach Welt / Spitze | 1.4 / 7.7 / 10.9 MB |
+| Prozess-Speicher vor / nach Welt / Spitze | 1.5 / 15.5 / 18.1 MB |
 | Prüfsumme über Gesamtzustand (Mittel aus 20) | 2.90 ms (7c4b57fe99fcba28) |
-| Spielstand speichern / laden | 2.56 / 3.29 ms, 1.9 MB |
+| Spielstand speichern / laden | 4.80 / 5.21 ms, 3.1 MB |
 | Selbstprüfungen | 0.52 ms, 0 Verstöße |
 | Geladener Stand gleich Original | ja |
 | Nach weiterem Tag gleich (geladen vs. original) | ja (29 ms für 2 Spiele) |
@@ -51,6 +51,14 @@
   die Box und dann exakt ohne Wurzel prüfen, nach Fehlversuchen weiter springen und genug Fläche für einen
   einzigen Versuch je Stadt einplanen. Nächster Hebel, falls nötig: Städte parallel erzeugen, denn jede hat
   ihren eigenen Zufallsstrom.
+- **Stadtgenerierung mit Blöcken** (`crates/sim/src/town/`, 07.12.2026, 2 Spieltage, 13.991 Gebäude): Welt
+  erzeugen 493 ms, Budget bleibt 0,5 s. Die erste Fassung brauchte 798 ms. Schneller wurde sie so: Reserve
+  des Plans von 1,4 auf 1,2 des Radius, Zugkosten der Hauptstraßensuche je Zelle und Richtung nur einmal
+  berechnen, Blockteilung mit einem Graphaufbau statt bis zu vier (die Hälften werden aus dem Umriss
+  geschnitten), Grundstücksstile ohne Kopie und mit vorsortierten Breiten. Der Spielstand wächst auf 3,0 MB,
+  weil Blöcke und Grundstücksumrisse dazukommen; Umrisse stehen relativ zum Grundstück als 16-Bit-Werte.
+  Nächste Hebel: Städte parallel erzeugen, Stadtplan beim Laden neu erzeugen statt speichern (offene
+  Entscheidung, siehe Spec Stadtgenerierung).
 - **Weltkugel** (`crates/planet`, `crates/sim/src/land.rs`, 07.12.2026, 2 Spieltage, 14.175 Gebäude): Welt
   erzeugen 4,1 s statt 0,47 s, Prozess-Speicher 123 MB statt 16 MB, Spielstand laden im selben Prozess
   176 ms statt 5 ms, Tickdauer unverändert (Mittel 0,001 ms, p99 0,014 ms). Davon braucht der Planet mit

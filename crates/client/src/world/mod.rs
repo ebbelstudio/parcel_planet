@@ -13,13 +13,16 @@
 //! The view never changes the game state: it advances time and reads.
 
 pub mod agents;
+pub mod blocks;
 pub mod camera;
 pub mod cover;
 pub mod frame;
+pub mod minimap;
 pub mod models;
 pub mod roads;
 pub mod sea;
 pub mod plots;
+pub mod poly;
 pub mod streets;
 pub mod style;
 pub mod terrain;
@@ -153,8 +156,20 @@ impl Plugin for WorldPlugin {
             })
             .init_resource::<SimEvents>()
             .init_resource::<agents::Travellers>()
-            .add_systems(Startup, (setup_world, crate::new_game::spawn_world_hud))
-            .add_systems(Update, (request_restart, restart_world.run_if(resource_exists::<PendingRestart>)).chain())
+            .add_systems(Startup, (setup_world, crate::new_game::spawn_world_hud, minimap::spawn))
+            .add_systems(
+                Update,
+                (
+                    request_restart,
+                    restart_world.run_if(resource_exists::<PendingRestart>),
+                    minimap::rebuild.run_if(resource_added::<GameLink>),
+                )
+                    .chain(),
+            )
+            .add_systems(
+                Update,
+                (minimap::input, minimap::commands, minimap::place_camera).chain().before(camera::control),
+            )
             .add_systems(
                 Update,
                 (
@@ -171,7 +186,7 @@ impl Plugin for WorldPlugin {
                 (
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
-                    camera::control,
+                    camera::control.run_if(minimap::pointer_free),
                     (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
@@ -192,35 +207,60 @@ struct WorldSetup {
 #[derive(Resource, Clone)]
 struct StartedWith(WorldSetup);
 
-/// A new game was asked for (new-game dialog); built next in this frame.
+/// What the view rebuilds next frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Restart {
+    /// A new game with this seed (new-game dialog), at its home city.
+    NewGame(u64),
+    /// Another city of the running game (minimap): the game goes on.
+    City(u64),
+}
+
 #[derive(Resource)]
-struct PendingRestart(u64);
+pub struct PendingRestart(pub Restart);
 
 fn request_restart(mut requests: MessageReader<crate::new_game::NewGameRequest>, mut commands: Commands) {
     if let Some(r) = requests.read().last() {
-        commands.insert_resource(PendingRestart(r.seed));
+        commands.insert_resource(PendingRestart(Restart::NewGame(r.seed)));
     }
 }
 
-/// New game with another seed: removes the world view (everything in the
-/// scene that is not UI or a window) and builds it again from the new game.
+/// Entities of the client that live across rebuilds of the world view
+/// (the minimap camera).
+#[derive(Component)]
+pub struct KeepOnRestart;
+
+/// Removes the world view (everything in the scene that is not UI, a window
+/// or kept) and builds it again: from a new game, or for another city of
+/// the running one.
 fn restart_world(world: &mut World) {
-    let Some(PendingRestart(seed)) = world.remove_resource::<PendingRestart>() else {
+    let Some(PendingRestart(restart)) = world.remove_resource::<PendingRestart>() else {
         return;
     };
     let Some(StartedWith(mut setup)) = world.remove_resource::<StartedWith>() else {
         return;
     };
-    setup.options.seed = seed;
-    info!(system = "client", seed, "new game: rebuilding the world view");
+    let old = world.remove_resource::<GameLink>();
+    let running = match restart {
+        Restart::NewGame(seed) => {
+            setup.options.seed = seed;
+            setup.options.city = None;
+            info!(system = "client", seed, "new game: rebuilding the world view");
+            None
+        }
+        Restart::City(city) => {
+            setup.options.city = Some(city);
+            info!(system = "client", city, "other city: rebuilding the world view");
+            old.map(|l| (l.session, l.ticks_per_second))
+        }
+    };
     let roots: Vec<Entity> = world
-        .query_filtered::<Entity, (With<Transform>, Without<ChildOf>, Without<Node>, Without<Window>)>()
+        .query_filtered::<Entity, (With<Transform>, Without<ChildOf>, Without<Node>, Without<Window>, Without<KeepOnRestart>)>()
         .iter(world)
         .collect();
     for e in roots {
         world.entity_mut(e).despawn();
     }
-    world.remove_resource::<GameLink>();
     world.remove_resource::<CityView>();
     world.remove_resource::<HeightGrid>();
     world.remove_resource::<WorldFrame>();
@@ -230,17 +270,21 @@ fn restart_world(world: &mut World) {
     world.insert_resource(agents::Travellers::default());
     world.insert_resource(SimEvents::default());
     world.insert_resource(setup);
-    setup_world(world);
+    build_world(world, running);
 }
 
 fn setup_world(world: &mut World) {
+    build_world(world, None);
+}
+
+fn build_world(world: &mut World, running: Option<(Session, f32)>) {
     let started = std::time::Instant::now();
     let setup = world.remove_resource::<WorldSetup>().expect("inserted by plugin");
     world.insert_resource(StartedWith(setup.clone()));
     let style = world.resource::<WorldStyle>().clone();
     let palette = world.resource::<Palette>().clone();
     spawn_lights_and_camera(world, &style, &palette);
-    match start_game(&setup, &style) {
+    match start_game(&setup, &style, running) {
         Ok((link, city, frame, grid)) => {
             let mut link = link;
             let mut view = city;
@@ -445,10 +489,9 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
 }
 
 /// Creates the game, picks the city and loads its terrain.
-fn start_game(
-    setup: &WorldSetup,
-    style: &WorldStyle,
-) -> Result<(GameLink, CityView, WorldFrame, HeightGrid), String> {
+/// A new game for the view: content, settings from the options, the clock
+/// moved on to the view's start hour. Returns the session and its speed.
+fn new_session(setup: &WorldSetup, style: &WorldStyle) -> Result<(Session, f32), String> {
     let loaded = content::ContentSet::load(&setup.root, &content::LoadOptions::default())
         .map_err(|errs| format!("content: {} errors, first: {:?}", errs.len(), errs.first()))?;
     let content = Arc::new(loaded.content);
@@ -478,7 +521,19 @@ fn start_game(
     session.advance(style.start_hour * ticks_per_hour);
     // The view shows every trip of the shown city (spec: citizen events only for subscribers).
     session.game_options().watch_all_citizens(true);
+    Ok((session, ticks_per_second))
+}
 
+fn start_game(
+    setup: &WorldSetup,
+    style: &WorldStyle,
+    running: Option<(Session, f32)>,
+) -> Result<(GameLink, CityView, WorldFrame, HeightGrid), String> {
+    let o = &setup.options;
+    let (session, ticks_per_second) = match running {
+        Some(r) => r,
+        None => new_session(setup, style)?,
+    };
     let q = |name: &str, args: &Value| session.query(name, args).map_err(|e| e.to_string());
     let city = match o.city {
         Some(c) => c,
@@ -634,7 +689,6 @@ fn populate(
         .query("city.buildings", &json!({"city": link.city}))
         .unwrap_or_default();
     let style = world.resource::<WorldStyle>().clone();
-    let streets = link.query("city.streets", &json!({"city": link.city})).unwrap_or_default();
     let plot_list = plots::Plot::list(&link.query("city.plots", &json!({"city": link.city})).unwrap_or_default());
     let by_building: HashMap<u64, &plots::Plot> =
         plot_list.iter().filter_map(|p| Some((p.building?, p))).collect();
@@ -642,6 +696,7 @@ fn populate(
     let palette_index = |id: &str| kit.palette.index(id).unwrap_or(0);
     let mut drape = plots::Drape::default();
     let mut keepout = plots::Keepout::default();
+    let mut footprints: HashMap<u64, plots::Footprint> = HashMap::default();
     let mut spawned = 0usize;
     for b in list["buildings"].as_array().into_iter().flatten() {
         let id = b["building"].as_u64().unwrap_or(0);
@@ -676,6 +731,22 @@ fn populate(
         };
         let h = grid.min_height(x, y, f64::from(fw * sx) / 2.0, f64::from(fd * sz) / 2.0);
         keepout.add((x, y), f64::from((fw * sx).hypot(fd * sz)) / 2.0 + 1.0);
+        if let Some(p) = plot.filter(|p| p.attached) {
+            let (dx, dy) = p.front();
+            let (fx, fy) = (f64::from(dx), f64::from(dy));
+            let (hw, hd) = (f64::from(fw * sx) / 2.0, f64::from(fd * sz) / 2.0);
+            let corner = |u: f64, v: f64| (x + fy * u + fx * v, y - fx * u + fy * v);
+            let height = world.resource::<models::ModelLibrary>().size(&model).map_or(fd, |s| s[1]);
+            footprints.insert(
+                p.id,
+                plots::Footprint {
+                    corners: [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)],
+                    centre: (x, y),
+                    base: h,
+                    height,
+                },
+            );
+        }
         let house = world.spawn((
             Transform::from_translation(frame.to_scene(x, y, h))
                 .with_rotation(rotation)
@@ -718,57 +789,88 @@ fn populate(
         }
         spawned += 1;
     }
-    // Gardens around detached houses, parks.
+    // Yards and fences on the plots, walls in the wedges of curved rows.
     let gardens_started = std::time::Instant::now();
-    for p in plot_list.iter().filter(|p| !p.attached && !p.landmark && p.house.is_some()) {
-        drape.put(grid, &frame, style.chunk_cells, p.centre, &plots::garden(&kit, seed, p), p.yaw());
-    }
-    let parks = plots::Park::list(&streets);
-    for park in &parks {
-        keepout.add(park.centre, f64::from(park.radius));
-    }
-    // The market square: paving with a fountain in the middle.
-    if let Some((c, r)) = view.net.square {
-        drape.put(grid, &frame, style.chunk_cells, c, &plots::square(&kit, r as f32), 0.0);
-        keepout.add(c, r);
-        if let Some(prop) = style.plots.park_props.first() {
-            world.spawn((
-                Transform::from_translation(frame.to_scene(c.0, c.1, grid.height_at(c.0, c.1) + kit.num("road.curb_height"))),
-                Visibility::default(),
-                WantsModel { id: prop.clone() },
-                Name::new("square fountain"),
-            ));
+    let mut cars: Vec<(String, (f64, f64), f32)> = Vec::new();
+    let housed: Vec<&plots::Plot> = plot_list.iter().filter(|p| p.house.is_some()).collect();
+    for (n, p) in housed.iter().enumerate() {
+        let parts = plots::yard(&kit, seed, p, &style.plots);
+        drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
+        for (at, turn) in parts.cars {
+            let model = &style.plots.cars[(p.id as usize + n) % style.plots.cars.len().max(1)];
+            cars.push((model.clone(), p.face(at), p.yaw() + turn));
+        }
+        if !p.yard.green() {
+            keepout.add_polygon(&p.outline);
         }
     }
+    for (i, mesh) in plots::fences(&kit, seed, &housed) {
+        drape.put(grid, &frame, style.chunk_cells, housed[i].centre, &mesh, housed[i].yaw());
+    }
+    let mut wedges = procgen::Mesh::new();
+    let colors = &style.plots.end_wall_colors;
+    for p in plot_list.iter().filter(|p| p.attached) {
+        let (Some(a), Some(b)) = (footprints.get(&p.id), p.right.and_then(|r| footprints.get(&r))) else {
+            continue;
+        };
+        let Some(gap) = plots::wedge(a, b, style.plots.wedge_max_m) else {
+            continue;
+        };
+        let base = a.base.min(b.base);
+        let height = a.height.min(b.height) * style.plots.end_wall_eave + a.base.max(b.base) - base;
+        let o = frame.to_scene(gap[0].0, gap[0].1, 0.0);
+        let pts: Vec<[f32; 2]> = gap
+            .iter()
+            .map(|&(x, y)| {
+                let s = frame.to_scene(x, y, 0.0);
+                [s.x - o.x, s.z - o.z]
+            })
+            .collect();
+        let facade = palette_index(&colors[p.id as usize % colors.len().max(1)]);
+        wedges.extend_placed(&procgen::town::gap_filler(&kit, &pts, height, facade), &procgen::mesh::Place::at([o.x, base, o.z]));
+    }
+    if !wedges.is_empty() {
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&wedges, &kit));
+        let material = world.resource::<WorldMaterials>().road.clone();
+        world.spawn((Mesh3d(mesh), MeshMaterial3d(material), Transform::IDENTITY, Name::new("row wedges")));
+    }
+    // Blocks without houses: market, parks, greens.
     let mut park_trees = Vec::new();
-    for (n, park) in parks.iter().enumerate() {
-        drape.put(grid, &frame, style.chunk_cells, park.centre, &plots::park(&kit, seed, park, n as u64), 0.0);
-        for ((x, y), i) in plots::park_trees(park, n as u64) {
-            let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
-            park_trees.push((model.clone(), (x, y), i as f32 * 1.3));
+    let fountain = view.net.square.map(|(c, _)| c);
+    let block_list = blocks::Block::list(&link.query("city.blocks", &json!({"city": link.city})).unwrap_or_default());
+    for (n, block) in block_list.iter().enumerate() {
+        let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain);
+        if parts.mesh.is_empty() {
+            continue;
         }
-        if let Some(prop) = style.plots.park_props.get(n % style.plots.park_props.len().max(1)) {
-            let (x, y) = park.centre;
+        drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
+        keepout.add_polygon(&parts.keepout);
+        for (at, i) in parts.trees {
+            let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
+            park_trees.push((model.clone(), at, i as f32 * 1.3));
+        }
+        let lift = if block.kind == blocks::Kind::Market { kit.num("road.curb_height") } else { 0.0 };
+        for (prop, (x, y)) in parts.props {
             world.spawn((
-                Transform::from_translation(frame.to_scene(x - f64::from(park.radius) * 0.25, y, grid.height_at(x, y))),
+                Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y) + lift)),
                 Visibility::default(),
-                WantsModel { id: prop.clone() },
-                Name::new(format!("park {n}")),
+                WantsModel { id: prop },
+                Name::new(format!("block {n}")),
             ));
         }
     }
     view.gardens = drape.finish(&kit, grid, &frame, style.plots.garden_lift_m);
     debug!(
         system = "client",
-        parks = parks.len(),
+        blocks = block_list.len(),
         ms = gardens_started.elapsed().as_secs_f64() * 1000.0,
-        "gardens and parks built"
+        "yards, fences and blocks built"
     );
     debug!(buildings = spawned, "buildings placed");
 
     // Scatter objects of the whole area, in squares the query allows.
     let mut scatter = models::StaticInstances::default();
-    for (model, (x, y), rot) in park_trees {
+    for (model, (x, y), rot) in park_trees.into_iter().chain(cars) {
         scatter.by_model.entry(model).or_default().push(
             Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y)))
                 .with_rotation(Quat::from_rotation_y(rot)),

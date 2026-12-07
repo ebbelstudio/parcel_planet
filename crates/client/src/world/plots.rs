@@ -1,26 +1,66 @@
 //! Plots of the city view (`city.plots`) and what the view builds on them
-//! besides the house: lawns, garden paths and fences around detached
-//! houses, a firewall that closes an open row end, and parks
-//! (`city.streets` parks) with lawn, paths, a pond and trees.
+//! besides the house: the yard the game chose (garden, garage, parking or
+//! paved), fences and hedges along the plot outline, a firewall that closes
+//! an open row end and the wall that fills the wedge between two houses of
+//! a curved row.
 //!
 //! A plot's own frame: +Z is the front (towards the street, `front_deg`),
-//! +X to the left seen from the house (the procgen convention), the plot
-//! centre at the origin. Display only: nothing here feeds back into the game.
+//! +X to the left seen from the house (the procgen convention), the centre
+//! of the plot's front rectangle at the origin. Display only: nothing here
+//! feeds back into the game.
 
 use super::frame::WorldFrame;
+use super::poly;
+use super::style::PlotStyle;
 use super::terrain::HeightGrid;
-use bevy::platform::collections::HashMap;
+use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use procgen::linear::Boundary;
 use procgen::mesh::Place;
 use procgen::Kit;
 use serde_json::Value;
 
+/// What lies around a house (`city.plots` yard).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Yard {
+    #[default]
+    Garden,
+    /// A garage beside or behind the house, the rest garden.
+    Garage,
+    /// Parking spaces instead of a garden.
+    Parking,
+    Paved,
+}
+
+impl Yard {
+    fn from_key(key: &str) -> Yard {
+        match key {
+            "garage" => Yard::Garage,
+            "parking" => Yard::Parking,
+            "paved" => Yard::Paved,
+            _ => Yard::Garden,
+        }
+    }
+
+    /// Yards with a lawn and a fence around it.
+    pub fn green(self) -> bool {
+        matches!(self, Yard::Garden | Yard::Garage)
+    }
+}
+
 /// One plot in face metres.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Plot {
     pub id: u64,
+    /// Centre of the front rectangle (the part of the plot the house
+    /// stands in).
     pub centre: (f64, f64),
+    /// Four corners: front start, front end, back end, back start.
+    pub outline: [(f64, f64); 4],
+    pub yard: Yard,
+    /// Neighbour plot ids in the row.
+    pub left: Option<u64>,
+    pub right: Option<u64>,
     /// Compass bearing of the front: 0 is +y (north), clockwise.
     pub front_deg: f32,
     pub width: f32,
@@ -46,6 +86,13 @@ impl Plot {
             .map(|p| Plot {
                 id: p["id"].as_u64().unwrap_or(0),
                 centre: (m(&p["x_dm"]), m(&p["y_dm"])),
+                outline: {
+                    let o = |i: usize| (m(&p["outline"][i][0]), m(&p["outline"][i][1]));
+                    [o(0), o(1), o(2), o(3)]
+                },
+                yard: Yard::from_key(p["yard"].as_str().unwrap_or_default()),
+                left: p["left"].as_u64(),
+                right: p["right"].as_u64(),
                 front_deg: p["front_deg"].as_f64().unwrap_or(0.0) as f32,
                 width: m(&p["width_dm"]) as f32,
                 depth: m(&p["depth_dm"]) as f32,
@@ -83,79 +130,80 @@ impl Plot {
         // inverse of procgen's rot_y
         [sx * c - sz * s, sx * s + sz * c]
     }
-}
 
-/// A park of the city (`city.streets` parks), face metres.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Park {
-    pub centre: (f64, f64),
-    pub radius: f32,
-}
+    /// A point of the plot frame in face metres (inverse of `local`).
+    pub fn face(&self, p: [f32; 2]) -> (f64, f64) {
+        let (s, c) = self.yaw().sin_cos();
+        let (sx, sz) = (p[0] * c + p[1] * s, -p[0] * s + p[1] * c);
+        (self.centre.0 + f64::from(sx), self.centre.1 - f64::from(sz))
+    }
 
-impl Park {
-    pub fn list(streets: &Value) -> Vec<Park> {
-        streets["parks"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|p| Park {
-                centre: (
-                    p["x_dm"].as_f64().unwrap_or(0.0) / 10.0,
-                    p["y_dm"].as_f64().unwrap_or(0.0) / 10.0,
-                ),
-                radius: p["radius_dm"].as_f64().unwrap_or(0.0) as f32 / 10.0,
-            })
-            .collect()
+    /// The outline in the plot frame.
+    pub fn outline_local(&self) -> [[f32; 2]; 4] {
+        self.outline.map(|p| self.local(p))
+    }
+
+    /// The house footprint in the plot frame: min and max corner.
+    pub fn house_local(&self) -> Option<([f32; 2], [f32; 2])> {
+        let (c, w, d) = self.house?;
+        let c = self.local(c);
+        Some(([c[0] - w / 2.0, c[1] - d / 2.0], [c[0] + w / 2.0, c[1] + d / 2.0]))
     }
 }
 
-/// The market square (`city.streets` square): paved disc in its own frame
-/// at sidewalk height with slab joints on the square inside it.
-pub fn square(kit: &Kit, radius: f32) -> procgen::Mesh {
-    let mut m = procgen::Mesh::new();
-    let y = kit.num("road.curb_height");
-    let paving = kit.color("road.sidewalk");
-    let n = 32;
-    let p = |i: usize| {
-        let a = i as f32 / n as f32 * std::f32::consts::TAU;
-        [radius * a.cos(), y, radius * a.sin()]
-    };
-    for i in 0..n {
-        // counter-clockwise seen from above: centre, next, this
-        m.tri([0.0, y, 0.0], p(i + 1), p(i), paving);
-    }
-    let side = radius * std::f32::consts::SQRT_2 * 0.98;
-    m.extend(&procgen::town::paving_joints(kit, side, side, y + kit.num("road.paint_lift")));
-    m
-}
-
-/// Places where no scatter object (tree, rock) may stand: houses, the
-/// square, parks. Discs in face metres, bucketed for quick lookups.
-/// Centre and radius, face metres.
-type Disc = ((f64, f64), f64);
-
+/// Places where no scatter object (tree, rock) may stand: houses, paved
+/// yards, squares, parks. Discs and polygons in face metres, bucketed for
+/// quick lookups.
 #[derive(Default)]
 pub struct Keepout {
-    cells: HashMap<(i64, i64), Vec<Disc>>,
+    cells: HashMap<(i64, i64), Vec<Shape>>,
+    polys: Vec<Vec<[f32; 2]>>,
+}
+
+#[derive(Clone, Copy)]
+enum Shape {
+    /// Centre and radius, face metres.
+    Disc((f64, f64), f64),
+    Poly(usize),
 }
 
 impl Keepout {
     const CELL: f64 = 32.0;
 
-    pub fn add(&mut self, c: (f64, f64), r: f64) {
+    fn cover(&mut self, min: (f64, f64), max: (f64, f64), shape: Shape) {
         let k = |v: f64| (v / Self::CELL).floor() as i64;
-        for i in k(c.0 - r)..=k(c.0 + r) {
-            for j in k(c.1 - r)..=k(c.1 + r) {
-                self.cells.entry((i, j)).or_default().push((c, r));
+        for i in k(min.0)..=k(max.0) {
+            for j in k(min.1)..=k(max.1) {
+                self.cells.entry((i, j)).or_default().push(shape);
             }
         }
     }
 
+    pub fn add(&mut self, c: (f64, f64), r: f64) {
+        self.cover((c.0 - r, c.1 - r), (c.0 + r, c.1 + r), Shape::Disc(c, r));
+    }
+
+    pub fn add_polygon(&mut self, pts: &[(f64, f64)]) {
+        if pts.len() < 3 {
+            return;
+        }
+        let fold = |f: fn(f64, f64) -> f64, start: f64, axis: usize| {
+            pts.iter().map(|p| if axis == 0 { p.0 } else { p.1 }).fold(start, f)
+        };
+        let min = (fold(f64::min, f64::MAX, 0), fold(f64::min, f64::MAX, 1));
+        let max = (fold(f64::max, f64::MIN, 0), fold(f64::max, f64::MIN, 1));
+        self.polys.push(pts.iter().map(|p| [p.0 as f32, p.1 as f32]).collect());
+        self.cover(min, max, Shape::Poly(self.polys.len() - 1));
+    }
+
     pub fn contains(&self, x: f64, y: f64) -> bool {
         let key = ((x / Self::CELL).floor() as i64, (y / Self::CELL).floor() as i64);
-        self.cells
-            .get(&key)
-            .is_some_and(|l| l.iter().any(|&(c, r)| (c.0 - x).hypot(c.1 - y) < r))
+        self.cells.get(&key).is_some_and(|l| {
+            l.iter().any(|s| match *s {
+                Shape::Disc(c, r) => (c.0 - x).hypot(c.1 - y) < r,
+                Shape::Poly(i) => poly::contains(&self.polys[i], [x as f32, y as f32]),
+            })
+        })
     }
 }
 
@@ -192,59 +240,245 @@ pub fn end_wall(kit: &Kit, wall: EndWall) -> procgen::Mesh {
     m
 }
 
-/// Garden of a detached house in the plot frame: lawn over the plot, a
-/// slab path from the street to the front door, a fence or hedge along the
-/// sides and the back and a low fence along the front with a gap for the path.
-pub fn garden(kit: &Kit, seed: u64, plot: &Plot) -> procgen::Mesh {
-    let mut m = procgen::Mesh::new();
-    let (w, d) = (plot.width - 0.3, plot.depth - 0.3);
-    m.extend(&procgen::town::lawn(kit, w, d));
-    let (hw, hd) = (w / 2.0, d / 2.0);
-    if let Some((h, _, house_d)) = plot.house {
-        let c = plot.local(h);
-        let door = [c[0], c[1] + house_d / 2.0 + 0.3];
-        if hd - door[1] > 0.8 {
-            m.extend(&procgen::town::garden_path(kit, seed, &[door, [c[0], hd]], plot.id));
-            let gap = 0.9;
-            let kind = if plot.id.is_multiple_of(3) { Boundary::Hedge } else { Boundary::Picket };
-            let back = [[-hw, hd], [-hw, -hd], [hw, -hd], [hw, hd]];
-            m.extend(&procgen::linear::boundary(kit, seed, kind, &back, 0, plot.id * 4));
-            for (n, pts) in [[[-hw, hd], [c[0] - gap, hd]], [[c[0] + gap, hd], [hw, hd]]].iter().enumerate() {
-                if (pts[1][0] - pts[0][0]).abs() > 0.5 {
-                    m.extend(&procgen::linear::boundary(kit, seed, Boundary::Picket, pts, 0, plot.id * 4 + 1 + n as u64));
+/// What a yard brings besides its draped mesh: cars to place as models
+/// (plot frame position and yaw).
+#[derive(Default)]
+pub struct YardParts {
+    pub mesh: procgen::Mesh,
+    pub cars: Vec<([f32; 2], f32)>,
+}
+
+/// The yard of a plot in the plot frame, from the outline and the house:
+/// a lawn with a path to the door, a garage with a driveway and a car,
+/// parking bays with cars on asphalt, or paving. Fences come separately
+/// (`fences`), because neighbours share them.
+pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
+    let mut out = YardParts::default();
+    let Some((h0, h1)) = plot.house_local() else {
+        return out;
+    };
+    let outline = plot.outline_local();
+    let hd = plot.depth / 2.0;
+    let lawn_y = kit.num("garden.lawn_height");
+    let mut rng = SmallRng(seed ^ plot.id.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    let door_x = (h0[0] + h1[0]) / 2.0;
+    let front_room = hd - h1[1];
+    match plot.yard {
+        Yard::Garden | Yard::Garage => {
+            poly::fill(&mut out.mesh, &outline, lawn_y * 0.5, kit.color("garden.lawn"));
+            out.mesh.extend(&procgen::town::lawn(kit, plot.width - 0.3, plot.depth - 0.3));
+            if front_room > 0.8 {
+                out.mesh.extend(&procgen::town::garden_path(kit, seed, &[[door_x, h1[1] + 0.3], [door_x, hd]], plot.id));
+            }
+            if plot.yard == Yard::Garage {
+                garage(kit, plot, style, (h0, h1), &mut out, &mut rng);
+            }
+        }
+        Yard::Parking => {
+            let y = kit.num("road.surface_height");
+            poly::fill(&mut out.mesh, &outline, y, kit.color("road.asphalt"));
+            let (bay_w, bay_d) = (kit.num("town.bay_w"), kit.num("town.bay_depth"));
+            let back_room = h0[1] + hd;
+            // bays in front of the house or behind it, wherever there is room
+            let rows: Vec<(f32, f32)> = [(front_room, 1.0), (back_room, -1.0)]
+                .into_iter()
+                .filter(|&(room, _)| room >= bay_d + 0.3)
+                .collect();
+            for (_, dir) in rows {
+                let count = ((plot.width - 0.6) / bay_w).floor().max(0.0) as usize;
+                if count == 0 {
+                    continue;
+                }
+                let x0 = -(count as f32) * bay_w / 2.0;
+                let paint = y + kit.num("road.paint_lift");
+                let bays = procgen::town::parking_bays(kit, procgen::town::Bays::Perpendicular, count, paint);
+                // the kit's curb runs along +Z with bays towards +X: turn it so
+                // the curb lies on the front (or back) edge, bays reaching inwards
+                let (anchor, yaw) = if dir > 0.0 {
+                    ([x0, hd], std::f32::consts::FRAC_PI_2)
+                } else {
+                    ([-x0, -hd], -std::f32::consts::FRAC_PI_2)
+                };
+                out.mesh.extend_placed(&bays, &Place::at([anchor[0], 0.0, anchor[1]]).yaw(yaw));
+                for i in 0..count {
+                    if rng.permille() < style.car_permille {
+                        let x = x0 + bay_w * (i as f32 + 0.5);
+                        let z = dir * (hd - bay_d / 2.0);
+                        let turn = if rng.permille() < 500 { 0.0 } else { std::f32::consts::PI };
+                        out.cars.push(([x, z], turn));
+                    }
                 }
             }
         }
+        Yard::Paved => {
+            let y = lawn_y * 0.5;
+            poly::fill(&mut out.mesh, &outline, y, kit.color("road.sidewalk"));
+            out.mesh.extend(&procgen::town::paving_joints(kit, plot.width - 0.2, plot.depth - 0.2, y + kit.num("road.paint_lift")));
+        }
     }
-    m
+    out
 }
 
-/// Park in its own frame: lawn square, two crossing slab paths, a pond in the
-/// middle of a large park. Trees come as model instances (`park_trees`).
-pub fn park(kit: &Kit, seed: u64, park: &Park, key: u64) -> procgen::Mesh {
-    let mut m = procgen::Mesh::new();
-    let side = park.radius * 1.5;
-    m.extend(&procgen::town::lawn(kit, side, side));
-    let h = side / 2.0 - 0.5;
-    m.extend(&procgen::town::garden_path(kit, seed, &[[-h, 0.0], [h, 0.0]], key * 4));
-    m.extend(&procgen::town::garden_path(kit, seed, &[[0.0, -h], [0.0, h]], key * 4 + 1));
-    if park.radius > 15.0 {
-        let pond = procgen::town::pond(kit, seed, park.radius * 0.18, key);
-        m.extend_placed(&pond, &Place::at([side * 0.22, 0.0, side * 0.22]));
+/// Garage beside the house where the plot leaves room (driveway to the
+/// street, a car on it), otherwise behind it; no garage if neither fits.
+fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out: &mut YardParts, rng: &mut SmallRng) {
+    let (h0, h1) = house;
+    let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
+    let [gw, gd, gh] = style.garage_m;
+    let (room_pos, room_neg) = (hw - h1[0], h0[0] + hw);
+    let side = if room_pos >= room_neg { 1.0 } else { -1.0 };
+    let room = room_pos.max(room_neg);
+    let colors = &style.end_wall_colors;
+    let facade = kit.palette.index(&colors[plot.id as usize % colors.len().max(1)]).unwrap_or(0);
+    let (centre, beside) = if room >= gw + 0.4 {
+        let x = if side > 0.0 { h1[0] + 0.2 + gw / 2.0 } else { h0[0] - 0.2 - gw / 2.0 };
+        ([x, h1[1] - gd / 2.0], true)
+    } else if h0[1] + hd >= gd + 1.2 {
+        ([(h0[0] + h1[0]) / 2.0, h0[1] - 0.6 - gd / 2.0], false)
+    } else {
+        return;
+    };
+    let (x0, x1, z0, z1) = (centre[0] - gw / 2.0, centre[0] + gw / 2.0, centre[1] - gd / 2.0, centre[1] + gd / 2.0);
+    out.mesh.extend(&procgen::town::gap_filler(kit, &[[x0, z0], [x1, z0], [x1, z1], [x0, z1]], gh, facade));
+    // the door on the front, slightly darker
+    let door = kit.darker(facade, 2);
+    let inset = 0.3;
+    let c = [centre[0], gh / 2.0, centre[1]];
+    out.mesh.convex_quad(
+        [[x0 + inset, 0.02, z1 + 0.02], [x1 - inset, 0.02, z1 + 0.02], [x1 - inset, gh * 0.8, z1 + 0.02], [x0 + inset, gh * 0.8, z1 + 0.02]],
+        c,
+        door,
+    );
+    if beside {
+        let y = kit.num("garden.lawn_height") + 0.01;
+        let pad = [[x0, z1], [x1, z1], [x1, hd], [x0, hd]];
+        if hd - z1 > 0.3 {
+            poly::fill(&mut out.mesh, &pad, y, kit.color("road.sidewalk"));
+        }
+        if hd - z1 >= 5.0 && rng.permille() < style.car_permille {
+            out.cars.push(([centre[0], z1 + 2.6], 0.0));
+        }
     }
-    m
 }
 
-/// Tree places in a park (face metres): a ring inside the lawn's edge.
-pub fn park_trees(park: &Park, key: u64) -> Vec<((f64, f64), usize)> {
-    let r = f64::from(park.radius) * 0.62;
-    let n = ((r * std::f64::consts::TAU) / 9.0).floor().max(3.0) as usize;
-    (0..n)
-        .map(|i| {
-            let a = (i as f64 + 0.5) / n as f64 * std::f64::consts::TAU + key as f64;
-            ((park.centre.0 + r * a.cos(), park.centre.1 + r * a.sin()), i)
-        })
-        .collect()
+/// An edge between two points rounded to 20 cm, the same from both ends.
+type EdgeKey = ((i64, i64), (i64, i64));
+
+/// Fences and hedges along the sides and backs of green yards, once per
+/// shared edge, cut where a house stands on it, and a low front fence with
+/// a gap for the path. Returns each fence mesh with the plot whose frame it
+/// is in.
+pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot]) -> Vec<(usize, procgen::Mesh)> {
+    let key = |p: (f64, f64)| ((p.0 * 5.0).round() as i64, (p.1 * 5.0).round() as i64);
+    let edge_key = |a: (f64, f64), b: (f64, f64)| {
+        let (ka, kb) = (key(a), key(b));
+        if ka < kb { (ka, kb) } else { (kb, ka) }
+    };
+    // houses that touch an edge: of every plot that has it
+    let mut owners: HashMap<EdgeKey, Vec<usize>> = HashMap::default();
+    for (i, p) in plots.iter().enumerate() {
+        let o = p.outline;
+        for (a, b) in [(o[0], o[3]), (o[3], o[2]), (o[2], o[1])] {
+            owners.entry(edge_key(a, b)).or_default().push(i);
+        }
+    }
+    let mut done: HashSet<EdgeKey> = HashSet::default();
+    let mut out = Vec::new();
+    for (i, p) in plots.iter().enumerate() {
+        if !p.yard.green() {
+            continue;
+        }
+        let mut m = procgen::Mesh::new();
+        let kind = if p.id.is_multiple_of(3) { Boundary::Hedge } else { Boundary::Picket };
+        let o = p.outline;
+        for (n, (a, b)) in [(o[0], o[3]), (o[3], o[2]), (o[2], o[1])].into_iter().enumerate() {
+            let k = edge_key(a, b);
+            if !done.insert(k) {
+                continue;
+            }
+            // cut out every house of the plots sharing this edge
+            let mut parts = vec![[p.local(a), p.local(b)]];
+            for &j in owners.get(&k).into_iter().flatten() {
+                let q = plots[j];
+                let Some((h0, h1)) = q.house_local() else { continue };
+                let grow = 0.25;
+                let (h0, h1) = ([h0[0] - grow, h0[1] - grow], [h1[0] + grow, h1[1] + grow]);
+                parts = parts
+                    .into_iter()
+                    .flat_map(|[s, e]| {
+                        let (s, e) = (q.local(p.face(s)), q.local(p.face(e)));
+                        poly::outside_rect(s, e, h0, h1)
+                            .into_iter()
+                            .map(|[s, e]| [p.local(q.face(s)), p.local(q.face(e))])
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+            }
+            for (part, pts) in parts.iter().enumerate() {
+                if (pts[1][0] - pts[0][0]).hypot(pts[1][1] - pts[0][1]) > 0.5 {
+                    m.extend(&procgen::linear::boundary(kit, seed, kind, pts, 0, p.id * 16 + n as u64 * 4 + part as u64));
+                }
+            }
+        }
+        // front fence with a gap for the path, where there is a front garden
+        if let Some((h0, h1)) = p.house_local() {
+            let (hw, hd) = (p.width / 2.0, p.depth / 2.0);
+            if hd - h1[1] > 1.5 {
+                let gap = 0.9;
+                let door = (h0[0] + h1[0]) / 2.0;
+                for (n, pts) in [[[-hw, hd], [door - gap, hd]], [[door + gap, hd], [hw, hd]]].iter().enumerate() {
+                    if (pts[1][0] - pts[0][0]).abs() > 0.5 {
+                        m.extend(&procgen::linear::boundary(kit, seed, Boundary::Picket, pts, 0, p.id * 16 + 12 + n as u64));
+                    }
+                }
+            }
+        }
+        if !m.is_empty() {
+            out.push((i, m));
+        }
+    }
+    out
+}
+
+/// House footprint in face metres for the wedge walls: four corners
+/// (front left, front right, back right, back left seen from the street
+/// are not needed: any order around the house), base height, model height.
+#[derive(Clone, Copy, Debug)]
+pub struct Footprint {
+    pub corners: [(f64, f64); 4],
+    pub centre: (f64, f64),
+    pub base: f32,
+    pub height: f32,
+}
+
+/// The wall that fills the wedge between two neighbouring row houses of a
+/// curved row: the hull of the two facing side walls, if the gap is open
+/// at all and no wider than `max_gap` metres. Points in face metres.
+pub fn wedge(a: &Footprint, b: &Footprint, max_gap: f64) -> Option<Vec<(f64, f64)>> {
+    let near = |f: &Footprint, to: (f64, f64)| {
+        let mut c = f.corners;
+        c.sort_by(|p, q| (p.0 - to.0).hypot(p.1 - to.1).total_cmp(&(q.0 - to.0).hypot(q.1 - to.1)));
+        [c[0], c[1]]
+    };
+    let (sa, sb) = (near(a, b.centre), near(b, a.centre));
+    let gap = sa.iter().map(|p| sb.iter().map(|q| (p.0 - q.0).hypot(p.1 - q.1)).fold(f64::MAX, f64::min)).fold(0.0, f64::max);
+    if !(0.05..=max_gap).contains(&gap) {
+        return None;
+    }
+    let o = sa[0];
+    let pts: Vec<[f32; 2]> = sa.iter().chain(&sb).map(|p| [(p.0 - o.0) as f32, (p.1 - o.1) as f32]).collect();
+    let h = poly::hull(&pts);
+    (h.len() >= 3).then(|| h.iter().map(|p| (o.0 + f64::from(p[0]), o.1 + f64::from(p[1]))).collect())
+}
+
+/// Tiny deterministic generator for display choices (cars, their turn).
+struct SmallRng(u64);
+
+impl SmallRng {
+    fn permille(&mut self) -> u32 {
+        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        ((self.0 >> 33) % 1000) as u32
+    }
 }
 
 /// Draped meshes per terrain chunk: places each piece by its anchor (face
@@ -288,10 +522,20 @@ mod tests {
     fn plot(front_deg: f64) -> Plot {
         Plot::list(&json!({"plots": [{
             "id": 7, "x_dm": 1000, "y_dm": 2000, "front_deg": front_deg, "width_dm": 140, "depth_dm": 300,
-            "attached": false, "open_left": true, "building": 3,
-            "house": {"x_dm": 1000, "y_dm": 1950, "width_dm": 100, "depth_dm": 120},
+            "outline": [[1070, 2150], [930, 2150], [930, 1850], [1070, 1850]], "yard": "garage",
+            "attached": false, "open_left": true, "building": 3, "right": 8,
+            "house": {"x_dm": 1030, "y_dm": 2030, "width_dm": 70, "depth_dm": 100},
         }]}))
         .remove(0)
+    }
+
+    fn kit() -> Kit {
+        Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
+    }
+
+    fn style() -> PlotStyle {
+        crate::world::style::WorldStyle::builtin().unwrap()
+            .plots
     }
 
     #[test]
@@ -308,18 +552,76 @@ mod tests {
         // the house 5 m south of a north-facing plot's centre lies at -Z
         let l = plot(0.0).local((100.0, 195.0));
         assert!(l[0].abs() < 1e-4 && (l[1] + 5.0).abs() < 1e-4, "{l:?}");
+        // face and local are inverse, the outline reads in metres
+        let p = plot(37.0);
+        let back = p.face(p.local((93.0, 215.0)));
+        assert!((back.0 - 93.0).abs() < 1e-4 && (back.1 - 215.0).abs() < 1e-4);
+        assert_eq!(p.outline[1], (93.0, 215.0));
+        assert_eq!((p.yard, p.right, p.left), (Yard::Garage, Some(8), None));
+    }
+
+    #[test]
+    fn yards_follow_the_kind_the_game_chose() {
+        let (kit, style) = (kit(), style());
+        let mut p = plot(0.0);
+        for kind in [Yard::Garden, Yard::Garage, Yard::Parking, Yard::Paved] {
+            p.yard = kind;
+            let y = yard(&kit, 1, &p, &style);
+            assert!(y.mesh.triangle_count() > 10, "{kind:?}");
+        }
+        // the house stands 3 m left of the centre: the garage takes the free side
+        p.yard = Yard::Garage;
+        let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
+        assert!((g.max[1] - style.garage_m[2]).abs() < 1e-3, "garage as high as styled");
+        // parking: a row of five bays in front of the house and one behind it
+        p.yard = Yard::Parking;
+        let cars = yard(&kit, 5, &p, &style).cars;
+        assert!(!cars.is_empty() && cars.len() <= 10);
+        assert!(cars.iter().all(|(c, _)| c[0].abs() < 7.0 && c[1].abs() < 15.0), "cars stand on the plot");
+    }
+
+    #[test]
+    fn neighbours_share_one_fence_and_houses_cut_it() {
+        let kit = kit();
+        let a = plot(0.0);
+        let mut b = plot(0.0);
+        b.id = 8;
+        // b to the west of a, sharing a's front start - back start edge
+        for (q, d) in b.outline.iter_mut().zip([(-14.0, 0.0); 4]) {
+            q.0 += d.0;
+        }
+        b.centre.0 -= 14.0;
+        b.house = Some(((b.centre.0 + 3.0, b.centre.1 + 3.0), 7.0, 10.0));
+        let one = fences(&kit, 1, &[&a]);
+        let two = fences(&kit, 1, &[&a, &b]);
+        assert_eq!(one.len(), 1);
+        assert_eq!(two.len(), 2);
+        let tris = |f: &[(usize, procgen::Mesh)]| f.iter().map(|x| x.1.triangle_count()).sum::<usize>();
+        assert!(tris(&two) < 2 * tris(&one), "the shared edge is fenced once");
+    }
+
+    #[test]
+    fn wedges_fill_small_gaps_between_turned_houses() {
+        let fp = |c: (f64, f64), a: f64| {
+            let (s, co) = a.to_radians().sin_cos();
+            let corner = |x: f64, y: f64| (c.0 + x * co - y * s, c.1 + x * s + y * co);
+            Footprint { corners: [corner(-3.0, -5.0), corner(3.0, -5.0), corner(3.0, 5.0), corner(-3.0, 5.0)], centre: c, base: 0.0, height: 10.0 }
+        };
+        // side by side: no gap
+        assert!(wedge(&fp((0.0, 0.0), 0.0), &fp((6.0, 0.0), 0.0), 1.5).is_none());
+        // the right house turned by 6 degrees about its near front corner: a wedge opens
+        let w = wedge(&fp((0.0, 0.0), 0.0), &fp((6.3, 0.2), -6.0), 1.5).expect("wedge");
+        assert!(w.len() >= 3);
+        // far apart: not a wedge but a gap the row leaves open
+        assert!(wedge(&fp((0.0, 0.0), 0.0), &fp((12.0, 0.0), 0.0), 1.5).is_none());
     }
 
     #[test]
     fn end_walls_stand_against_the_open_side_and_reach_the_ridge() {
-        let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let kit = kit();
         let b = end_wall(&kit, EndWall { w: 8.0, d: 12.0, eave: 11.0, ridge: 15.0, side: -1.0, thickness: 0.3, facade: 0 }).bounds().unwrap();
         assert!((b.max[0] + 4.0).abs() < 1e-4 && (b.min[0] + 4.3).abs() < 1e-4);
         assert!((b.max[1] - 15.0).abs() < 1e-4 && (b.size()[2] - 12.0).abs() < 1e-4);
-        let g = garden(&kit, 1, &plot(0.0));
-        assert!(g.triangle_count() > 20);
-        let sq = square(&kit, 20.0);
-        assert!(sq.normals.iter().all(|n| n[1] > 0.99), "the square faces up");
     }
 
     #[test]
@@ -328,5 +630,7 @@ mod tests {
         k.add((31.0, 0.0), 5.0);
         assert!(k.contains(34.0, 1.0) && k.contains(28.0, -1.0));
         assert!(!k.contains(40.0, 0.0));
+        k.add_polygon(&[(100.0, 100.0), (140.0, 100.0), (140.0, 130.0)]);
+        assert!(k.contains(135.0, 105.0) && !k.contains(105.0, 125.0));
     }
 }

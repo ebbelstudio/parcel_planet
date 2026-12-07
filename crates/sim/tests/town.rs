@@ -79,7 +79,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             "#ddd8c6"
         };
         let pts: Vec<String> = p
-            .outline
+            .corners()
             .iter()
             .map(|q| format!("{},{}", q.0, q.1))
             .collect();
@@ -121,6 +121,11 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             b.y_dm,
             widths[s.class.index()]
         );
+    }
+    let mut misses = Vec::new();
+    fullness(st, &mut misses);
+    for (x, y) in misses {
+        out += &format!("<circle cx='{x:.0}' cy='{y:.0}' r='9' fill='#e0206a'/>\n");
     }
     out += "</g></svg>\n";
     out
@@ -190,7 +195,7 @@ fn house_corners(p: &sim::town::Plot) -> Vec<(f64, f64)> {
 
 #[test]
 fn cities_get_streets_blocks_plots_and_houses() {
-    let g = game(7, 4, 20_000);
+    let g = game(7, 4, 30_000);
     let st = g.state();
     let sg = &g.worldgen().streets;
     assert_eq!(st.streets.len(), st.cities.len());
@@ -202,7 +207,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
         assert!(house.width_dm <= plot.house_max_dm.0 && house.depth_dm <= plot.house_max_dm.1);
         // The house stands on its plot, which follows the street.
         for c in house_corners(plot) {
-            assert!(within(&plot.outline, c, 12.0), "{plot:?} {c:?}");
+            assert!(within(&plot.corners(), c, 12.0), "{plot:?} {c:?}");
         }
         // Its road exists already.
         assert!(layout.segments[plot.segment as usize].built, "{plot:?}");
@@ -212,16 +217,17 @@ fn cities_get_streets_blocks_plots_and_houses() {
     for (layout, city) in st.streets.iter().zip(&st.cities) {
         assert_eq!(layout.city, city.id);
         let has_centre = city.population >= sg.centre.min_population;
-        assert_eq!(layout.square.is_some(), has_centre, "{}", city.population);
+        // (A town whose middle lies on a bank has no room for a market.)
+        assert!(layout.square.is_some() <= has_centre, "{}", city.population);
         for p in &layout.plots {
             // Four corners, counter-clockwise, never folded over.
-            assert!(area2(&p.outline) > 0, "{p:?}");
+            assert!(area2(&p.corners()) > 0, "{p:?}");
             assert!(p.central <= has_centre);
             if let Some(b) = p.block {
                 assert_eq!(layout.blocks[b as usize].kind, BlockKind::Housing);
             }
             // Sides square to a bending street are not parallel.
-            let o = p.outline;
+            let o = p.corners();
             let (s0, s1) = (
                 (o[3].0 - o[0].0, o[3].1 - o[0].1),
                 (o[2].0 - o[1].0, o[2].1 - o[1].1),
@@ -241,7 +247,14 @@ fn cities_get_streets_blocks_plots_and_houses() {
             // Depths between the shallowest and the deepest style: plots
             // on the edge of the centre take the room of either.
             let lo = sg.centre.plots.depth_min_m.min(sg.plots.depth_min_m) * 10;
-            let hi = sg.centre.plots.depth_max_m.max(sg.plots.depth_max_m) * 10;
+            // (Plots reach the middle of blocks up to two shallow plots and a lane deep.)
+            let hi = sg
+                .centre
+                .plots
+                .depth_max_m
+                .max(sg.plots.depth_max_m)
+                .max(2 * sg.plots.depth_min_m + 10)
+                * 10;
             assert!(p.depth_dm >= lo || p.corner, "{p:?}");
             assert!(p.depth_dm <= hi, "{p:?}");
             assert!(p.front_dm >= style.front_m.0 * 10 && p.front_dm <= style.front_m.1 * 10);
@@ -249,7 +262,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
         // No two plots share ground: the middles of their houses and of
         // their outlines lie in no other plot nearby.
         let mid = |p: &sim::town::Plot| {
-            let o = p.outline;
+            let o = p.corners();
             (
                 o.iter().map(|q| f64::from(q.0)).sum::<f64>() / 4.0,
                 o.iter().map(|q| f64::from(q.1)).sum::<f64>() / 4.0,
@@ -270,12 +283,39 @@ fn cities_get_streets_blocks_plots_and_houses() {
                 for dy in -1..=1 {
                     for &j in cells.get(&(cx + dx, cy + dy)).into_iter().flatten() {
                         assert!(
-                            i == j || !within(&layout.plots[j].outline, m, -8.0),
+                            i == j || !within(&layout.plots[j].corners(), m, -8.0),
                             "plots {i} and {j} overlap"
                         );
                     }
                 }
             }
+        }
+        // One net: every junction is reached from the first, over all
+        // streets and over the built ones alone.
+        for built_only in [false, true] {
+            let used: Vec<_> = layout
+                .segments
+                .iter()
+                .filter(|s| s.built || !built_only)
+                .collect();
+            let mut part: Vec<usize> = (0..layout.nodes.len()).collect();
+            fn find(part: &mut [usize], mut i: usize) -> usize {
+                while part[i] != i {
+                    part[i] = part[part[i]];
+                    i = part[i];
+                }
+                i
+            }
+            for s in &used {
+                let (a, b) = (find(&mut part, s.a as usize), find(&mut part, s.b as usize));
+                part[a.max(b)] = a.min(b);
+            }
+            let roots: std::collections::BTreeSet<usize> = used
+                .iter()
+                .flat_map(|s| [s.a as usize, s.b as usize])
+                .map(|n| find(&mut part, n))
+                .collect();
+            assert_eq!(roots.len(), 1, "net in pieces (built only: {built_only})");
         }
         // Streets, blocks between them, and some reserve for growth.
         for class in [RoadClass::Main, RoadClass::Street] {
@@ -318,6 +358,8 @@ fn cities_get_streets_blocks_plots_and_houses() {
     let types: Vec<&content::Building> = g.content().buildings.values().collect();
     let mut rows = 0;
     let mut landmarks = 0;
+    let mut trades = 0;
+    let mut corners = 0;
     for b in &st.buildings {
         let layout = &st.streets[b.city.index()];
         let plot = &layout.plots[b.plot as usize];
@@ -328,17 +370,24 @@ fn cities_get_streets_blocks_plots_and_houses() {
             (false, true, false) => BuildingForm::Row,
             (false, false, _) => BuildingForm::Detached,
         };
-        assert_eq!(t.form, want, "{} on {plot:?}", t.id);
+        // Shops and workshops stand in rows too; homes there are row
+        // and corner houses.
+        let trade = plot.attached && !plot.corner && t.kind != content::BuildingKind::Home;
+        trades += usize::from(trade);
+        // (A corner too skewed for a corner house holds a row house.)
+        let stand_in = plot.attached && plot.corner && t.form == BuildingForm::Row;
+        assert!(t.form == want || trade || stand_in, "{} on {plot:?}", t.id);
         if plot.attached {
             assert_eq!(plot.house.unwrap().width_dm, plot.house_max_dm.0);
             assert!(t.footprint_m.0 * 10 <= plot.width_dm + 10);
         }
+        corners += usize::from(t.form == BuildingForm::Corner);
         rows += usize::from(t.form == BuildingForm::Row);
         landmarks += usize::from(t.form == BuildingForm::Landmark);
     }
     assert!(
-        rows > 0 && landmarks > 0,
-        "rows {rows} landmarks {landmarks}"
+        rows > 0 && landmarks > 0 && trades > 0 && corners > 0,
+        "rows {rows} landmarks {landmarks} shops in rows {trades} corner houses {corners}"
     );
     // Haus an Haus: most row houses have a neighbour on both sides.
     let inner = st
@@ -401,4 +450,148 @@ fn street_layouts_are_deterministic_and_queryable() {
         a.query("city.plots", &serde_json::json!({"city": 99}))
             .is_err()
     );
+}
+
+/// How full the built blocks of a city are, per mille: (points inside
+/// the blocks that lie on a plot, points just behind the street edge all
+/// round the blocks that lie on a plot), and open row ends per 100 row
+/// houses.
+fn fullness(st: &CityStreets, misses: &mut Vec<(f64, f64)>) -> (i64, i64, i64) {
+    let mut cells: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    for (i, p) in st.plots.iter().enumerate() {
+        let c = p.corners();
+        let (x0, x1) = (
+            c.iter().map(|q| q.0).min().unwrap(),
+            c.iter().map(|q| q.0).max().unwrap(),
+        );
+        let (y0, y1) = (
+            c.iter().map(|q| q.1).min().unwrap(),
+            c.iter().map(|q| q.1).max().unwrap(),
+        );
+        for cx in x0.div_euclid(400)..=x1.div_euclid(400) {
+            for cy in y0.div_euclid(400)..=y1.div_euclid(400) {
+                cells.entry((cx, cy)).or_default().push(i);
+            }
+        }
+    }
+    let on_plot = |x: f64, y: f64| {
+        cells
+            .get(&((x as i32).div_euclid(400), (y as i32).div_euclid(400)))
+            .is_some_and(|l| {
+                l.iter()
+                    .any(|&i| within(&st.plots[i].corners(), (x, y), 3.0))
+            })
+    };
+    let mut built = vec![false; st.blocks.len()];
+    for p in st.plots.iter().filter(|p| p.building.is_some()) {
+        if let Some(b) = p.block {
+            built[b as usize] = true;
+        }
+    }
+    let (mut inner, mut inner_on, mut edge, mut edge_on) = (0i64, 0i64, 0i64, 0i64);
+    for (b, _) in st.blocks.iter().zip(&built).filter(|(_, built)| **built) {
+        let o: Vec<(f64, f64)> = b
+            .outline
+            .iter()
+            .map(|q| (f64::from(q.0), f64::from(q.1)))
+            .collect();
+        let k = o.len();
+        let dist_edge = |x: f64, y: f64| {
+            (0..k)
+                .map(|j| {
+                    let (a, c) = (o[j], o[(j + 1) % k]);
+                    let (dx, dy) = (c.0 - a.0, c.1 - a.1);
+                    let t = (((x - a.0) * dx + (y - a.1) * dy) / (dx * dx + dy * dy).max(1.0))
+                        .clamp(0.0, 1.0);
+                    (x - a.0 - t * dx).hypot(y - a.1 - t * dy)
+                })
+                .fold(f64::MAX, f64::min)
+        };
+        let inside = |x: f64, y: f64| {
+            let mut odd = false;
+            for j in 0..k {
+                let (a, c) = (o[j], o[(j + 1) % k]);
+                if (a.1 > y) != (c.1 > y) && x < a.0 + (y - a.1) / (c.1 - a.1) * (c.0 - a.0) {
+                    odd = !odd;
+                }
+            }
+            odd
+        };
+        let (x0, x1) = (
+            o.iter().map(|q| q.0).fold(f64::MAX, f64::min),
+            o.iter().map(|q| q.0).fold(f64::MIN, f64::max),
+        );
+        let (y0, y1) = (
+            o.iter().map(|q| q.1).fold(f64::MAX, f64::min),
+            o.iter().map(|q| q.1).fold(f64::MIN, f64::max),
+        );
+        // A point every 4 m; the outline runs in the middle of the
+        // streets, so the first 8 m belong to the street.
+        let mut y = y0;
+        while y < y1 {
+            let mut x = x0;
+            while x < x1 {
+                if inside(x, y) {
+                    let d = dist_edge(x, y);
+                    if d >= 80.0 {
+                        let on = i64::from(on_plot(x, y));
+                        if on == 0 {
+                            misses.push((x, y));
+                        }
+                        inner += 1;
+                        inner_on += on;
+                        if d < 120.0 {
+                            edge += 1;
+                            edge_on += on;
+                        }
+                    }
+                }
+                x += 40.0;
+            }
+            y += 40.0;
+        }
+    }
+    let rows = st
+        .plots
+        .iter()
+        .filter(|p| p.attached && p.building.is_some())
+        .count() as i64;
+    let open = st
+        .plots
+        .iter()
+        .map(|p| i64::from(p.open_left) + i64::from(p.open_right))
+        .sum::<i64>();
+    (
+        inner_on * 1000 / inner.max(1),
+        edge_on * 1000 / edge.max(1),
+        open * 100 / rows.max(1),
+    )
+}
+
+/// Keith, 07.12.2026: no empty land in closed blocks, no gaps along the
+/// streets. The land of a built block belongs to its plots.
+#[test]
+fn built_blocks_are_full_of_plots() {
+    let g = game(5, 4, 60_000);
+    for (i, st) in g.state().streets.iter().enumerate() {
+        let (inner, edge, open) = fullness(st, &mut Vec::new());
+        assert!(
+            inner >= 830,
+            "city {i}: middle of the blocks {inner} per mille"
+        );
+        assert!(edge >= 770, "city {i}: along the streets {edge} per mille");
+        assert!(
+            open <= 80,
+            "city {i}: {open} open row ends per 100 row houses"
+        );
+    }
+}
+
+#[test]
+#[ignore = "prints how full the blocks of some cities are"]
+fn dump_fullness() {
+    let g = game(5, 4, 60_000);
+    for (i, st) in g.state().streets.iter().enumerate() {
+        println!("city {i}: {:?}", fullness(st, &mut Vec::new()));
+    }
 }

@@ -4,7 +4,7 @@ use crate::citizens::Citizens;
 use crate::land::{Land, biome_id};
 use crate::rng::Rng;
 use crate::terrain::{Coast, DIRS, Terrain};
-use crate::town::{self as streets, CityStreets};
+use crate::town::{self, CityStreets, RoadClass};
 use content::{BuildingForm, BuildingKind, ContentSet, Setup, Wealth, WorldGen};
 use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
 use serde::{Deserialize, Serialize};
@@ -178,6 +178,10 @@ fn assign_plots(
         if left == 0 {
             break;
         }
+        let busy = {
+            let p = &layout.plots[pi as usize];
+            layout.segments[p.segment as usize].class == RoadClass::Main || p.stage == 0
+        };
         let plot = &mut layout.plots[pi as usize];
         if plot.landmark {
             continue;
@@ -203,16 +207,50 @@ fn assign_plots(
                     .find(|&&h| ty(h).wealth == t.wealth && !queues[h as usize].is_empty())
                     .map(|&h| (h, ti))
             });
-            let Some((h, ti)) = found else {
-                continue;
-            };
-            let i = queues[h as usize].pop().expect("checked non-empty");
-            let (had, has) = (ty(h).residents, ty(ti).residents);
-            if had > has {
-                lost[ty(ti).wealth.map_or(0, Wealth::index)] += had - has;
+            // A corner plot too small or too skewed for a corner house
+            // takes a row house instead.
+            let found = found.or_else(|| {
+                rows.iter().filter(|_| plot.corner).find_map(|&ti| {
+                    let t = ty(ti);
+                    if !fits(ti, false) {
+                        return None;
+                    }
+                    small_homes
+                        .iter()
+                        .find(|&&h| ty(h).wealth == t.wealth && !queues[h as usize].is_empty())
+                        .map(|&h| (h, ti))
+                })
+            });
+            // Shops and workshops stand in the row as well: first choice
+            // on main roads and around the market, elsewhere where no
+            // home is left for the plot.
+            let trade = by_density
+                .iter()
+                .copied()
+                .filter(|&ti| {
+                    let t = ty(ti);
+                    !plot.corner
+                        && t.kind != BuildingKind::Home
+                        && t.form == BuildingForm::Detached
+                        && !queues[ti as usize].is_empty()
+                        && fits(ti, false)
+                })
+                .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0));
+            match (found, trade) {
+                (_, Some(ti)) if busy || found.is_none() => {
+                    (queues[ti as usize].pop().expect("checked non-empty"), ti)
+                }
+                (Some((h, ti)), _) => {
+                    let i = queues[h as usize].pop().expect("checked non-empty");
+                    let (had, has) = (ty(h).residents, ty(ti).residents);
+                    if had > has {
+                        lost[ty(ti).wealth.map_or(0, Wealth::index)] += had - has;
+                    }
+                    planned[i] = (ti, BuildingKind::Home, has, 0);
+                    (i, ti)
+                }
+                (None, _) => continue,
             }
-            planned[i] = (ti, BuildingKind::Home, has, 0);
-            (i, ti)
         } else {
             // The widest building that fits takes the plot, so that small
             // plots stay free for small houses and none stays empty; among
@@ -230,7 +268,7 @@ fn assign_plots(
         let (fw, fd) = ty(ti).footprint_m;
         // Attached houses fill the plot width so that rows close up.
         let w = if plot.attached { mw } else { fw * 10 };
-        streets::place_house(plot, (w, fd * 10));
+        town::place_house(plot, (w, fd * 10));
         plot.building = Some(first_building + i as u32);
         placed[i] = pi;
         left -= 1;
@@ -260,7 +298,7 @@ fn assign_plots(
                 fw * 10 <= mw && fd * 10 <= md
             })?;
             let plot = &mut layout.plots[pi as usize];
-            streets::place_house(plot, (fw * 10, fd * 10));
+            town::place_house(plot, (fw * 10, fd * 10));
             plot.building = Some(first_building + planned.len() as u32);
             planned.push((h, BuildingKind::Home, ty(h).residents, 0));
             placed.push(pi);
@@ -280,12 +318,12 @@ fn assign_plots(
             continue;
         };
         let plot = &mut layout.plots[pi as usize];
-        streets::place_house(plot, (fw * 10, fd * 10));
+        town::place_house(plot, (fw * 10, fd * 10));
         plot.building = Some(first_building + planned.len() as u32);
         planned.push((ti, t.kind, t.residents, t.jobs));
         placed.push(pi);
     }
-    streets::mark_row_ends(layout);
+    town::mark_row_ends(layout);
     Some((planned, placed))
 }
 
@@ -605,7 +643,7 @@ pub fn generate(
         let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
-                let site = streets::Site {
+                let site = town::Site {
                     city: id,
                     face: center.face,
                     centre_m: (center.x_m, center.y_m),
@@ -614,7 +652,7 @@ pub fn generate(
                     towards: &towards,
                     landmarks: landmarks.len() as u8,
                 };
-                let mut layout = streets::generate(&terrain, st, &mut srng, &site);
+                let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(
                     content,
                     &type_ids,
@@ -633,7 +671,7 @@ pub fn generate(
                 buildings: planned.len(),
             });
         };
-        streets::mark_built(&mut streets);
+        town::mark_built(&mut streets);
 
         for (offset, (ti, kind, _, _)) in planned.iter().enumerate() {
             let plot = placed[offset];

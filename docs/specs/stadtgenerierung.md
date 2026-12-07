@@ -38,8 +38,17 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - Dichte Kerne mit Reihen Wand an Wand ab `centre.min_population` (1200).
 - `built` eines Segments: Hauptstraße, Haus am Abschnitt oder kürzester Weg von dort zur Mitte (`mark_built`). Mehr als die Hälfte der gebauten Nebenstraßen trägt Häuser. (Test: derselbe)
 - Jedes Grundstück hat `yard`: `garden`, `garage`, `parking` oder `paved`, Anteile je Stil in `yard_permille`. Der Client zeichnet danach Garten, Garage oder Stellplätze. (Test: derselbe)
-- Messung: Welterzeugung 100.000 Einwohner, 20 Städte: 601 ms (vorher 266 ms), Spielstand 3,1 MB (vorher 1,9 MB). Das Ziel von 600 ms ist knapp erreicht; größter Posten ist die Blockteilung mit erneutem Graphaufbau.
-- Offen aus dieser Stufe: Läden und Arbeitsstätten in den Zeilen des Kerns, Innenhöfe großer Kernblöcke, Ring nur wo das Gelände ihn trägt.
+- Messung: Welterzeugung 100.000 Einwohner, 20 Städte: 493 ms (erster Generator 266 ms), Spielstand 3,0 MB (vorher 1,9 MB). Einzelheiten in `docs/berichte/lasttest-100k.md`.
+- Das Straßennetz jeder Stadt ist ein Stück, das gebaute Netz ebenfalls. Ortsteile ohne Verbindung zur Mitte entfallen. (Test: `cities_get_streets_blocks_plots_and_houses`)
+- Offene Entscheidung: Das Konzept speichert den Stadtplan im Spielstand (Frage 9 der Freigabe), das Weltkugel-Konzept speichert nur Startwert, Generatorstand und Prüfsumme und erzeugt neu. Bis Keith entscheidet, bleibt der Plan im Spielstand.
+- Läden und Werkstätten stehen mit in den Zeilen des Kerns: an Hauptstraßen und rund um den Markt zuerst, sonst dort, wo kein Wohnhaus mehr passt. Eckgrundstücke sind Rechtecke an der Front und tragen Eckhäuser. (Test: derselbe)
+- Keine Leerstellen in Blöcken (Keith, 07.12.2026: „es gibt noch viele Leerstellen in den Städten, vor allem in geschlossenen Blöcken“). Das Land eines bebauten Blocks gehört seinen Grundstücken:
+  - Nach dem Schneiden wachsen die Grundstücke reihum in Schritten von 3 m nach hinten, bis sie an Nachbarn, eine Straße oder Wasser stoßen, höchstens bis `reach_m` (Kern 45 m, außen 80 m). Rücken an Rücken treffen sie sich in der Blockmitte. Das Haus bleibt, wo es steht, der Garten oder Hof wird größer.
+  - Passt an der Straße kein Grundstück mit voller Tiefe, wird eines mit Mindesttiefe versucht. Passt auch das nicht, bekommt das Grundstück davor oder dahinter den Streifen.
+  - Ecken zwischen 50 und 130 Grad bekommen im Kern ein Eckgrundstück mit zwei Fronten, die Zeilen beider Straßen schließen daran an.
+  - Messung über zwölf Städte: Blockmitte zu 85 bis 92 Prozent von Grundstücken belegt (vorher rund 70), Streifen an der Straße zu 79 bis 86 Prozent (vorher rund 66). Der Rest sind kleine Keile an schiefen Ecken, sie bleiben Grund des Blocks. (Test: `built_blocks_are_full_of_plots`)
+  - Welterzeugung 100.000 Einwohner: 467 ms.
+- Offen aus dieser Stufe: Ring nur wo das Gelände ihn trägt, weniger offene Zeilenenden im Kern (heute 35 bis 70 je 100 Reihenhäuser).
 
 ## Schnittstellen
 
@@ -57,7 +66,7 @@ Jedes Gebäude steht auf einer Parzelle. Parzellen überschneiden sich nicht und
 
 ## Leistung
 
-Welt mit 100.000 Einwohnern und 20 Städten: alle Stadtpläne zusammen in höchstens 600 ms auf einem Kern. Abfragen liefern Ausschnitte nach Rechteck und Revision, damit der Client nur Geändertes nachlädt.
+Welt mit 100.000 Einwohnern und 20 Städten: alle Stadtpläne zusammen mit der übrigen Welterzeugung in höchstens 500 ms auf einem Kern. Abfragen liefern Ausschnitte nach Rechteck und Revision, damit der Client nur Geändertes nachlädt.
 
 ## Stufen und Abnahme
 

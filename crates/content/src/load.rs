@@ -1254,6 +1254,7 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
             || style.front_m.1 + style.back_min_m >= style.depth_min_m
             || style.depth_min_m > style.depth_m
             || style.depth_m > style.depth_max_m
+            || style.depth_max_m > style.reach_m
             || 2 * style.side_min_m >= narrowest
             || style.pair_permille > 1000
             || style.yard_permille.0 + style.yard_permille.1 + style.yard_permille.2 > 1000
