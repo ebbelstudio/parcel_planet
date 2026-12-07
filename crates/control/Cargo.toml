@@ -1,0 +1,16 @@
+[package]
+name = "control"
+description = "JSON-RPC 2.0 control interface shared by pp-headless, pp-client and pp-cli: protocol types, method router, stdio and localhost transports, event subscriptions."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+telemetry = { path = "../telemetry" }
+tracing = "0.1"
