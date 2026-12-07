@@ -10,6 +10,12 @@
         details: "Bericht liegt unter crashes/<zeit>/. Mit replay.run auf den Ordner nachstellen.",
     ),
     (
+        code: "E-HEADLESS-0001",
+        system: "headless",
+        summary: "Methode nur im Entwicklermodus.",
+        details: "debug.*-Methoden sind nur verfügbar, wenn pp-headless mit --dev gestartet wurde.",
+    ),
+    (
         code: "E-RPC-0001",
         system: "rpc",
         summary: "Anfrage ist kein gültiges JSON.",

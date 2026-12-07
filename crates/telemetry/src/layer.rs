@@ -172,7 +172,7 @@ impl Fields {
         match (field.name(), value) {
             ("message", Value::String(text)) => self.message = text,
             ("system", Value::String(text)) => self.system = Some(text),
-            ("code", Value::String(text)) => self.code = Some(text),
+            ("code", Value::String(text)) => self.code = Some(text).filter(|c| !c.is_empty()),
             ("firm", Value::Number(n)) if n.as_u64().is_some() => self.firm = n.as_u64(),
             ("tick", Value::Number(n)) if n.as_u64().is_some() => self.tick = n.as_u64(),
             (name, value) => {

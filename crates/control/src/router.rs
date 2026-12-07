@@ -27,12 +27,16 @@ pub struct MethodInfo {
 /// event feed, telemetry); each program builds one router at start.
 pub struct Router<C> {
     methods: BTreeMap<String, Method<C>>,
+    on_panic: Option<PanicHandler<C>>,
 }
+
+type PanicHandler<C> = Box<dyn Fn(&mut C, RpcError) -> RpcError + Send>;
 
 impl<C> Default for Router<C> {
     fn default() -> Self {
         Self {
             methods: BTreeMap::new(),
+            on_panic: None,
         }
     }
 }
@@ -40,6 +44,12 @@ impl<C> Default for Router<C> {
 impl<C> Router<C> {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Runs after a handler panicked: the host can mark its state as broken and add the
+    /// crash report folder to the error.
+    pub fn on_panic(&mut self, handler: impl Fn(&mut C, RpcError) -> RpcError + Send + 'static) {
+        self.on_panic = Some(Box::new(handler));
     }
 
     /// Registers a handler on raw JSON params. Registering a name twice is a programming error.
@@ -129,7 +139,12 @@ impl<C> Router<C> {
         match catch_unwind(AssertUnwindSafe(|| (entry.handler)(ctx, params))) {
             Ok(result) => result,
             Err(_) => {
-                Err(RpcError::internal(format!("method {method} panicked")).with("crashed", true))
+                let err =
+                    RpcError::internal(format!("method {method} panicked")).with("crashed", true);
+                Err(match &self.on_panic {
+                    Some(handler) => handler(ctx, err),
+                    None => err,
+                })
             }
         }
     }
@@ -255,5 +270,20 @@ mod tests {
             serde_json::from_value(responses[1].result.clone().unwrap()).unwrap();
         let names: Vec<&str> = methods.iter().map(|m| m.name.as_str()).collect();
         assert_eq!(names, ["math.add", "test.panic", "rpc.methods"]);
+    }
+
+    #[test]
+    fn panic_handler_sees_state_and_extends_error() {
+        let mut router = router();
+        router.on_panic(|total: &mut i64, err| {
+            *total = -1;
+            err.with("report", "crashes/x")
+        });
+        let mut total = 0;
+        let err = router
+            .call(&mut total, "test.panic", serde_json::Value::Null)
+            .unwrap_err();
+        assert_eq!(total, -1);
+        assert_eq!(err.data.unwrap()["report"], "crashes/x");
     }
 }
