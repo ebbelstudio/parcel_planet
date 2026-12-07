@@ -1,0 +1,22 @@
+[package]
+name = "planet"
+description = "Planet generator of Parcel Planet: cube sphere grid, plates, heights, climate, rivers, countries and cities. Integer arithmetic only, deterministic from the world seed."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Map images for the tool pp-worldmap.
+map = ["dep:png"]
+
+[[bin]]
+name = "pp-worldmap"
+path = "src/bin/pp-worldmap.rs"
+required-features = ["map"]
+
+[dependencies]
+png = { version = "0.18", optional = true }
