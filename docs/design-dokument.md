@@ -34,7 +34,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
   - Kontinente und Gebirge entstehen aus Plattentektonik light, Täler aus vereinfachter Flusserosion. Flüsse laufen bergab bis ins Meer oder in einen See und gehören zur Welt, nicht mehr zur Stadt.
   - Biome folgen aus Temperatur und Regen nach Breitengrad, Höhe und Meeresnähe. Neu ist Eis als unbewohnte Fläche.
   - Sechs Staaten mit je vier Städten wachsen von ihren Hauptstädten bis an Gebirgskämme, große Flüsse und Küsten. Jeder Staat hat ein Leitbiom und darf kleinere Zonen anderer Biome enthalten. Land ohne Staat bleibt Wildnis.
-  - Ressourcen folgen aus Geologie und Klima. Jede Ressource kommt in mindestens einem Staat vor, keine in allen.
+  - Ressourcen folgen aus Geologie und Klima. Jede Ressource kommt in mindestens einem Staat vor, keine in allen. Rohstoffe bestimmen nur, wo welche Industrie steht und welche Sendungen diese Industrie erzeugt. Transportiert werden ausschließlich Briefe, Pakete, Sperrgut und Container, es gibt keinen Transport von Schüttgut oder Flüssigkeiten (Keith, 07.12.2026).
   - Jede Stadt liegt auf einer eigenen flachen Karte in Metern. Die Welt übergibt Gelände, Wasser, Zufahrten und Hafenlage, die Stadt gibt Straßen, Anschlusspunkte und Stadtfläche zurück.
   - Fernstraßen und Gleise entstehen per Wegsuche über Steigung, Flüsse und vorhandene Trassen, Seewege über tiefes Wasser, Flüge auf Großkreisen. Wo Straße oder Bahn eine Grenze kreuzen, liegt ein Zollpunkt.
   - Fünf Zoomstufen (Orbit, Kontinent, Region, Stadt, Straße) über einen Vierbaum je Würfelseite. Die Abflachung ergibt sich aus der echten Kugel.

@@ -194,7 +194,7 @@ Staaten entstehen aus der Landschaft: Zuerst werden die besten Siedlungsplätze 
 | Milch | Weideland: gemäßigt und Gebirgstäler |
 | Obst | warm und feucht |
 
-Ein Staat hat die Ressourcen, die auf seinem Gebiet vorkommen. Seine bevorzugte Industrie wird wie bisher aus den Industrien gewählt, deren Rohstoffe er selbst hat. Erzeuger stehen an den Vorkommen im Umland und sind über Landstraßen angebunden.
+Ein Staat hat die Ressourcen, die auf seinem Gebiet vorkommen. Seine bevorzugte Industrie wird wie bisher aus den Industrien gewählt, deren Rohstoffe er selbst hat. Erzeuger stehen an den Vorkommen im Umland und sind über Landstraßen angebunden. Rohstoffe bestimmen nur, wo welche Industrie steht und welche Sendungen diese Industrie erzeugt. Transportiert werden ausschließlich Briefe, Pakete, Sperrgut und Container, es gibt keinen Transport von Schüttgut oder Flüssigkeiten (Keith, 07.12.2026).
 
 **Gültigkeit.** Eine Welt wird nur angenommen, wenn alle Bedingungen erfüllt sind. Sonst wird mit demselben Startwert und dem nächsten Versuchszähler neu erzeugt.
 

@@ -22,7 +22,7 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 | Biome | Gemäßigt, nordisch, trocken, tropisch, Gebirge aus Temperatur, Regen und Höhe. Dazu Eis als unbewohnte Fläche. |
 | Staaten | Sechs Staaten mit je vier Städten auf zwei oder drei Kontinenten. Jeder Staat hat ein Leitbiom und darf kleinere Zonen anderer Biome enthalten. Grenzen an Kämmen, großen Flüssen und Küsten. Land ohne Staat ist Wildnis. |
 | Städte | Hauptstädte mindestens 90 km auseinander, weitere Städte 30 bis 60 km von vorhandenen. Einwohner nach Rang, Summe je Staat gleich. |
-| Ressourcen | Aus Geologie und Klima. Jede Ressource kommt in mindestens einem Staat vor, keine in allen. |
+| Ressourcen | Aus Geologie und Klima. Jede Ressource kommt in mindestens einem Staat vor, keine in allen. Rohstoffe bestimmen nur, wo welche Industrie steht und welche Sendungen diese Industrie erzeugt. Transportiert werden ausschließlich Briefe, Pakete, Sperrgut und Container, es gibt keinen Transport von Schüttgut oder Flüssigkeiten (Keith, 07.12.2026). |
 | Fernverkehr | Straßen und Gleise per Wegsuche über Steigung, Brücken und vorhandene Trassen. Seewege über tiefes Wasser. Flüge auf Großkreisen. Zollpunkt, wo Straße oder Bahn eine Grenze kreuzen. |
 | Tempi | LKW 80, Zug 110, Schiff 20, Flugzeug 350 km/h als Werte in `content/vehicles`. |
 | Tageszeit | Eine Weltzeit für alle Städte. Die Beleuchtung der Orbitansicht ist nur Optik. |
