@@ -1,6 +1,6 @@
 # Stadtgenerierung: Konzept und Algorithmus
 
-Stand: 07.12.2026. Status: Konzept, Freigabe durch Keith offen. Führend ist das Online-Dokument https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9, diese Datei ist der Abzug davon. Planbilder liegen in `docs/konzepte/bilder/`, die Wegwerf-Skizze in `tools/prototypes/stadtkonzept/skizze.py`.
+Stand: 07.12.2026. Status: von Keith am 07.12.2026 freigegeben, die Empfehlungen zu den neun Fragen gelten als seine Antworten; Arbeitsauftrag in `docs/specs/stadtgenerierung.md`. Führend ist das Online-Dokument https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9, diese Datei ist der Abzug davon. Planbilder liegen in `docs/konzepte/bilder/`, die Wegwerf-Skizze in `tools/prototypes/stadtkonzept/skizze.py`.
 
 ## Kurzfassung
 
@@ -611,7 +611,7 @@ Die Simulation prüft nach dem Erzeugen und im Test: Jedes Gebäude steht auf ei
 
 ## Umsetzungsschritte und Abnahme
 
-Die Umsetzung läuft in sieben Stufen. Jede Stufe ist für sich spielbar und über die Testschnittstelle abnehmbar. Stufe 1 bringt den größten sichtbaren Gewinn und funktioniert schon auf dem heutigen Straßennetz. Umgesetzt wird erst nach Keiths Freigabe.
+Die Umsetzung läuft in sieben Stufen. Jede Stufe ist für sich spielbar und über die Testschnittstelle abnehmbar. Stufe 1 bringt den größten sichtbaren Gewinn und funktioniert schon auf dem heutigen Straßennetz. Keith hat das Konzept am 07.12.2026 freigegeben.
 
 | Stufe | Inhalt | Wer | Abnahme über die Testschnittstelle |
 | --- | --- | --- | --- |

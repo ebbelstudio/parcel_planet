@@ -37,7 +37,7 @@ Jeder Bau-Thread bekommt diesen Abschnitt plus die Framework-Specs, die er nutzt
 ## 6. Simulation und Wirtschaft (zweite Welle)
 
 - **Ziel:** die Welt aus Einwohnern, Firmen, Händlern und Behörden, aus der Sendungen entstehen.
-- **Liefert:** Weltgenerierung aus Startwert, Einwohner mit Tagesplan und Verkehrsmittel nach Wohlstand (zu Fuß, öffentlicher Bus, eigenes Auto, beides belastet die Straßen), Bestellungen nach Wohlstand, Firmen mit Lieferketten, Händler mit Lager, Staatspost als Grundversorgung, Vertrauen, Markentreue. Stadtwachstum über Baustellen, die Gebäude und Straßen in Stufen errichten; Straßen in mehreren Größen mit eigener Kapazität; Verfall von Gebäuden und Straßen je Gebiet bei zu wenig Zustellungen oder fehlender Arbeit und Instandsetzung, sobald das Gebiet wieder beliefert wird und die Einwohner Arbeit finden.
+- **Liefert:** Weltgenerierung aus Startwert (Städte nach `stadtgenerierung.md`), Einwohner mit Tagesplan und Verkehrsmittel nach Wohlstand (zu Fuß, öffentlicher Bus, eigenes Auto, beides belastet die Straßen), Bestellungen nach Wohlstand, Firmen mit Lieferketten, Händler mit Lager, Staatspost als Grundversorgung, Vertrauen, Markentreue. Stadtwachstum über Baustellen, die Gebäude und Straßen in Stufen errichten; Straßen in mehreren Größen mit eigener Kapazität; Verfall von Gebäuden und Straßen je Gebiet bei zu wenig Zustellungen oder fehlender Arbeit und Instandsetzung, sobald das Gebiet wieder beliefert wird und die Einwohner Arbeit finden.
 - **Abnahme:** jede Sendung hat eine abfragbare Ursache; Geldmenge bleibt erhalten; Wirtschaft wächst bei guter Versorgung und schrumpft bei schlechter (Messreihe über 30 Spieltage).
 
 ## 7. Sortierzentren und Förderbänder (zweite Welle)
