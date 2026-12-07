@@ -25,8 +25,6 @@ pub struct WorldStyle {
     pub terrain_step_m: i64,
     pub chunk_cells: usize,
     pub view_margin_m: i64,
-    /// Street grid spacing until the view draws the streets of `city.streets`.
-    pub street_grid_m: i64,
     pub view_max_m: i64,
     pub chunks_per_frame: usize,
     pub scatter_radius_m: f32,

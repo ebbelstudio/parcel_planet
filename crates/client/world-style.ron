@@ -23,7 +23,6 @@ WorldStyle(
     chunk_cells: 32,
     // Margin of terrain around the outermost building, and the largest area loaded.
     view_margin_m: 480,
-    street_grid_m: 40,
     view_max_m: 3072,
     chunks_per_frame: 12,
     // Scatter objects (terrain.scatter): only near the city; small ground cover

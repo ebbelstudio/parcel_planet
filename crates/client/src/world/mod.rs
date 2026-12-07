@@ -32,7 +32,7 @@ use bevy::prelude::*;
 use frame::WorldFrame;
 use models::{ModelLibrary, WantsModel};
 use protocol::{EventEnvelope, GameSettings, SetupId};
-use roads::{PlotGrid, RoadCells};
+use roads::{RoadCells, StreetNet};
 use serde_json::{Value, json};
 use server::{Session, SessionConfig};
 use std::path::PathBuf;
@@ -83,7 +83,7 @@ pub struct SimEvents(pub Vec<EventEnvelope>);
 #[derive(Resource)]
 pub struct CityView {
     pub name: String,
-    pub plots: PlotGrid,
+    pub net: StreetNet,
     pub roads: RoadCells,
     /// Street meshes per terrain chunk, handed to the chunk when it is built.
     pub streets: HashMap<(usize, usize), Mesh>,
@@ -402,12 +402,11 @@ fn start_game(
         cities: None,
         firms: 1,
     };
-    let worldgen = content
+    content
         .setups
         .get(&settings.setup)
         .and_then(|s| content.worldgen.get(&s.worldgen))
         .ok_or_else(|| format!("unknown setup {}", o.setup))?;
-    let spacing = style.street_grid_m;
     let ticks_per_second = content
         .balance
         .time
@@ -442,13 +441,12 @@ fn start_game(
     );
     let frame = WorldFrame { face, cx, cy };
 
+    let net = StreetNet::from_query(&q("city.streets", &json!({"city": city}))?);
     let list = q("city.buildings", &json!({"city": city}))?;
-    let mut plots = PlotGrid::new(spacing, cx, cy);
     let mut buildings = HashMap::default();
-    let mut reach = spacing;
+    let mut reach = net.reach(cx as f64, cy as f64).ceil() as i64;
     for b in list["buildings"].as_array().into_iter().flatten() {
         let (x, y) = (b["x"].as_i64().unwrap_or(0), b["y"].as_i64().unwrap_or(0));
-        plots.add_building(x, y);
         buildings.insert(b["building"].as_u64().unwrap_or(0), (x, y));
         reach = reach.max((x - cx).abs()).max((y - cy).abs());
     }
@@ -458,8 +456,7 @@ fn start_game(
     let harbour = q("port.list", &json!({}))
         .ok()
         .and_then(|ports| sea::Harbour::of_city(&ports, city, face));
-    let half = ((reach + style.view_margin_m) / spacing + 1) * spacing;
-    let half = half.min(style.view_max_m / 2);
+    let half = (reach + style.view_margin_m).min(style.view_max_m / 2);
     let (mut x0, mut y0, mut x1, mut y1) = (cx - half, cy - half, cx + half, cy + half);
     if let Some(h) = harbour {
         let m = style.sea.harbour_margin_m as f64;
@@ -494,8 +491,7 @@ fn start_game(
     let class = streets::class_of(&style.road_class)
         .ok_or_else(|| format!("unknown road class {}", style.road_class))?;
     let (carriageway, sidewalk) = (class.carriageway(&kit), class.sidewalk(&kit));
-    let half_width = (class.total_width(&kit) / 2.0).ceil() as i64;
-    let roads = RoadCells::build(&grid, &plots, half_width);
+    let roads = RoadCells::build(&grid, &net);
 
     // Chunks nearest to the city centre first (the queue pops from the end).
     let (nx, ny) = (cells_x / style.chunk_cells, cells_y / style.chunk_cells);
@@ -511,12 +507,10 @@ fn start_game(
     });
     let layout = streets::Layout {
         seed: o.seed,
-        class,
-        spacing: spacing as f64,
         chunk_cells: style.chunk_cells,
         lift: style.road_lift_m,
     };
-    let streets = streets::build(&kit, &layout, &plots.pieces(), &grid, &frame);
+    let streets = streets::build(&kit, &layout, &net, &grid, &frame);
     let cover_started = std::time::Instant::now();
     let cover = cover::build(
         &kit,
@@ -538,7 +532,7 @@ fn start_game(
     );
     let view = CityView {
         name: info["name"].as_str().unwrap_or_default().to_owned(),
-        plots,
+        net,
         roads,
         streets,
         cover: cover.chunks,
