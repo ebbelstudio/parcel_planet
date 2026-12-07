@@ -11,5 +11,9 @@
   "biomes": [
     "tropical"
   ],
-  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references. Leaves came out yellow; remapped to greens.",
+  "palette_remap": {
+    "mustard": "meadow",
+    "metal": "foliage_dark"
+  }
 }

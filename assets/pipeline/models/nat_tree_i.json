@@ -11,5 +11,8 @@
   "biomes": [
     "alpine"
   ],
-  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references. Palette has no dark conifer green, so dark needles snapped to asphalt; remapped to foliage_dark.",
+  "palette_remap": {
+    "asphalt": "foliage_dark"
+  }
 }

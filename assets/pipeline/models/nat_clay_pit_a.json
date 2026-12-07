@@ -9,9 +9,13 @@
   "fit_axis": "box",
   "target_polycount": 400,
   "resource": "clay",
-  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026).",
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026). Patchwork colours remapped to clay tones.",
   "biomes": [
     "temperate",
     "tropical"
-  ]
+  ],
+  "palette_remap": {
+    "coral": "brick",
+    "mustard": "soil"
+  }
 }

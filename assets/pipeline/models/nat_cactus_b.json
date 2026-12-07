@@ -1,6 +1,6 @@
 {
   "id": "nat_cactus_b",
-  "object": "prickly pear cactus, cluster of flat oval green pads",
+  "object": "round barrel cactus, chunky ball shape with vertical ribs, one cactus green color, a small pink flower on top, standing on the ground",
   "size_m": [
     null,
     1.2,
@@ -11,5 +11,5 @@
   "biomes": [
     "arid"
   ],
-  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references. First try had floating pads. Prickly pear pads came out broken twice; changed to a barrel cactus."
 }

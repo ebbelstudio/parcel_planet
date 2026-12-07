@@ -1,6 +1,6 @@
 {
   "id": "nat_field_wheat_a",
-  "object": "square patch of golden wheat field with rows, flat ground tile, tileable edges",
+  "object": "square patch of dense golden wheat field, thick rows of wheat as solid blocks, flat ground tile, tileable edges",
   "size_m": [
     10.0,
     null,
@@ -9,7 +9,7 @@
   "fit_axis": "box",
   "target_polycount": 400,
   "resource": "grain",
-  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026).",
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026). First try had sparse thin spikes.",
   "biomes": [
     "temperate",
     "arid"

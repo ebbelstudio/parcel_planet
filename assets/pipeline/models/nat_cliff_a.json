@@ -8,12 +8,13 @@
   ],
   "fit_axis": "box",
   "target_polycount": 500,
-  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Segment must be exactly 4 x 3 x 2 m to tile, so more stretch is allowed.",
   "biomes": [
     "temperate",
     "boreal",
     "arid",
     "tropical",
     "alpine"
-  ]
+  ],
+  "max_axis_stretch": 1.7
 }

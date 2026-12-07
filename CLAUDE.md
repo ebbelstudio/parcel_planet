@@ -66,7 +66,7 @@ Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohn
 
 Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.
 
-Alle Worktrees bauen in ein gemeinsames Verzeichnis target im Hauptordner. Das regelt die lokale, nicht eingecheckte Datei .cargo/config.toml im Hauptordner (`[build] target-dir = "target"`); Cargo findet sie von jedem Worktree unter .worktrees aus. Kein eigenes `target-dir` in Worktrees setzen. Bauen zwei Threads gleichzeitig, wartet einer kurz auf die Sperre.
+Alle Worktrees bauen in ein gemeinsames Verzeichnis target im Hauptordner. Das regelt die lokale, nicht eingecheckte Datei .cargo/config.toml im Hauptordner (`[build] target-dir = "target"`); Cargo findet sie von jedem Worktree unter .worktrees aus. Kein eigenes `target-dir` in Worktrees setzen. Bauen zwei Threads gleichzeitig, wartet einer kurz auf die Sperre. Programme finden ihre Daten deshalb zur Laufzeit (`content::repo_root`: Umgebungsvariable `PP_ROOT`, sonst aktueller Ordner und darüber), nie über einen einkompilierten Pfad. Binärdateien wie `target/debug/content-check` teilen sich alle Worktrees: immer über `cargo run` im eigenen Worktree starten, nicht direkt aus target.
 
 Prüfen: `cargo test --workspace` (schnell), `cargo clippy --workspace --all-targets`, `cargo run -p content --bin content-check`, Lasttest `cargo run --release -p sim --bin pp-loadtest`.
 

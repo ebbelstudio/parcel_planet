@@ -4,10 +4,16 @@
   "size_m": [
     3.0,
     null,
-    1.6
+    null
   ],
-  "fit_axis": "box",
+  "fit_axis": "x",
   "target_polycount": 350,
   "resource": "wood",
-  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026)."
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026). Blue base and coral logs remapped; fit on length only.",
+  "palette_remap": {
+    "coral": "wood",
+    "water_shallow": "soil",
+    "metal": "rock",
+    "mint": "soil"
+  }
 }

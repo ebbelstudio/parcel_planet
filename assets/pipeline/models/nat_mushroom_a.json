@@ -1,6 +1,6 @@
 {
   "id": "nat_mushroom_a",
-  "object": "small group of three forest mushrooms with brown caps on the ground",
+  "object": "group of three chunky forest mushrooms with round brown caps and thick white stems, standing on a small patch of ground",
   "size_m": [
     null,
     0.3,
@@ -11,5 +11,5 @@
   "biomes": [
     "boreal"
   ],
-  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references. First try had broken caps."
 }

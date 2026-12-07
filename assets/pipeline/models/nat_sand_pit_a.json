@@ -9,10 +9,16 @@
   "fit_axis": "box",
   "target_polycount": 400,
   "resource": "sand",
-  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026).",
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026). Patchwork colours remapped to sand tones.",
   "biomes": [
     "arid",
     "temperate",
     "tropical"
-  ]
+  ],
+  "palette_remap": {
+    "coral": "soil",
+    "mustard": "sand",
+    "mint": "meadow",
+    "shadow": "soil"
+  }
 }
