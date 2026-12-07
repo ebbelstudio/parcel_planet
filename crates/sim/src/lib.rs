@@ -16,7 +16,9 @@ pub mod invariants;
 mod query;
 mod queue;
 pub mod rng;
+pub mod streets;
 pub mod terrain;
+pub mod trig;
 pub mod weather;
 pub mod world;
 

@@ -10,7 +10,7 @@
 | Messgröße | Wert |
 | --- | --- |
 | Content laden und prüfen | 1.3 ms |
-| Welt erzeugen | 5.2 ms |
+| Welt erzeugen | 266 ms (mit Straßennetz und Grundstücken, 07.12.2026) |
 | Tickdauer Mittel | 0.001 ms |
 | Tickdauer p50 / p99 | 0.000 / 0.016 ms |
 | Tickdauer max | 0.769 ms (Tag 2, 00:00) |
@@ -45,6 +45,12 @@
   Entwicklermodus alle 60 Ticks. Stündlich (vorher) kostete das im Schnelldurchlauf rund 62 ms je Spieltag
   bei 10 ms reiner Simulation; jetzt rund 10 ms. Nächster Hebel, falls nötig: die Einwohner-Spalten mit
   fester Breite direkt hashen statt über postcard.
+- **Welterzeugung** dauert seit dem Straßennetz (07.12.2026) rund 0,27 s statt 5 ms, für 20 Städte mit
+  zusammen rund 20.000 Grundstücken. Die erste Fassung brauchte 5,3 s. Schneller wurde sie durch diese Schritte:
+  Flüsse nur aus der Nähe der Stadt prüfen, Bauland je 3-m-Zelle merken, Abstand zu Straßen erst grob über
+  die Box und dann exakt ohne Wurzel prüfen, nach Fehlversuchen weiter springen und genug Fläche für einen
+  einzigen Versuch je Stadt einplanen. Nächster Hebel, falls nötig: Städte parallel erzeugen, denn jede hat
+  ihren eigenen Zufallsstrom.
 - **Ereignisse:** 3,4 Einwohner-Ereignisse je Einwohner und Tag (Arbeitsweg hin und zurück, Einkauf,
   Tagesplanung).
 

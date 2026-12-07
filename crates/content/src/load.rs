@@ -617,14 +617,10 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "must be at least 1 and not above name_syllables_max",
             );
         }
-        if w.plot_spacing_m == 0 || w.city_spacing_m == 0 {
-            ctx.entry_error(
-                "worldgen",
-                id,
-                "plot_spacing_m",
-                "spacings must be greater than 0",
-            );
+        if w.city_spacing_m == 0 {
+            ctx.entry_error("worldgen", id, "city_spacing_m", "must be greater than 0");
         }
+        validate_streets(ctx, id, &w.streets);
         if w.citizens_per_shop == 0 {
             ctx.entry_error(
                 "worldgen",
@@ -952,6 +948,57 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "river_turn_permille is at most 1000",
             );
         }
+    }
+}
+
+fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
+    let mut bad: Vec<&str> = Vec::new();
+    let ranges = [
+        st.main_roads,
+        st.street_length_m,
+        st.lane_length_m,
+        st.park_radius_m,
+    ];
+    if ranges.iter().any(|r| r.0 == 0 || r.0 > r.1) {
+        bad.push("ranges must start above 0 and rise");
+    }
+    let sizes = [
+        st.step_m,
+        st.snap_m,
+        st.stage_m,
+        st.area_per_building_m2,
+        st.citizens_per_park,
+        st.max_attempts,
+        st.max_segments,
+    ];
+    if sizes.contains(&0) {
+        bad.push("steps, sizes and limits must be greater than 0");
+    }
+    let (l, s, m) = st.width_m;
+    if l == 0 || l > s || s > m {
+        bad.push("width_m must rise from lane to main road");
+    }
+    if st.reserve_permille < 1000 || st.grow_permille <= 1000 {
+        bad.push("reserve_permille must be at least 1000, grow_permille above 1000");
+    }
+    if st.branch_swing_deg > 45 || st.centre.radius_permille > 1000 {
+        bad.push("branch_swing_deg is at most 45, centre radius at most 1000 per mille");
+    }
+    for style in [&st.centre.plots, &st.plots] {
+        let narrowest = style.widths_m.iter().min().copied().unwrap_or(0);
+        if narrowest == 0
+            || style.block_m.0 == 0
+            || style.block_m.0 > style.block_m.1
+            || style.front_m.0 > style.front_m.1
+            || style.front_m.1 + style.back_min_m >= style.depth_m
+            || 2 * style.side_min_m >= narrowest
+            || style.pair_permille > 1000
+        {
+            bad.push("plot styles need widths above twice the side garden, gardens shallower than the plot and rising ranges");
+        }
+    }
+    for msg in bad {
+        ctx.entry_error("worldgen", id, "streets", msg);
     }
 }
 
