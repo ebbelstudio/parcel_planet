@@ -17,6 +17,7 @@ mod query;
 mod queue;
 pub mod rng;
 pub mod terrain;
+pub mod weather;
 pub mod world;
 
 pub use game::{Firm, Game, GameError, Ledger, SAVE_FORMAT_VERSION, State, VehicleRecord};
