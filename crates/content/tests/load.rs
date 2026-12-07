@@ -353,7 +353,7 @@ fn grid_parts_need_consistent_roles_and_scanner_values() {
             "throughput_per_hour: 180, staff: 1",
             "throughput_per_hour: 180, staff: 0",
         )
-        .replace("chutes: 8, ", "");
+        .replace("chutes: 16, ", "");
     std::fs::write(&path, text).unwrap();
     let errors = errors_for(&root);
     let err = |entry: &str, field: &str| {
