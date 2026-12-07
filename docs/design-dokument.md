@@ -59,6 +59,23 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
     - Innenstadtblöcke sind 70 bis 100 m lang, damit lange Häuserzeilen entstehen.
   - Die Stadt wächst in Ringen von 100 m von innen nach außen. Gebaut sind die Hauptstraßen und alles bis zum äußersten bewohnten Ring, der Rest ist geplant und kommt mit dem Wachstum.
   - Alle Werte stehen in content/worldgen. Die Abfragen heißen `city.streets` und `city.plots`.
+- **Stadtgenerierung, Zielkonzept (Keith, freigegeben 07.12.2026):** Ausführlich mit Pseudocode und Quellen in `docs/konzepte/stadtgenerierung.md` (Quelle: https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9), Arbeitsauftrag in `docs/specs/stadtgenerierung.md`. Die neun offenen Fragen des Konzepts gelten mit der Freigabe als nach den Empfehlungen entschieden. Der Abschnitt „Stadtbild“ oben beschreibt den ersten Generator; er ist seit dem 07.12.2026 durch `crates/sim/src/town/` ersetzt, es gilt die Spec. Beschlossen ist:
+  - Der Block ist die Grundeinheit. Erst entsteht ein Netz, das brauchbare Blöcke ergibt, dann umschließen Häuserzeilen jeden Block lückenlos. Parzellen werden nicht mehr einzeln an Straßen gestempelt.
+  - Hauptstraßen entstehen als billigste Wege über das Gelände zu den Ortseingängen (Steigung, Kurven, Brücken als Kosten). Nebenstraßen folgen einem Richtungsfeld aus Hauptstraße, Ufer, Höhenlinien, Platz und Ring. Straßen bestehen aus Geraden und Bögen mit Mindestradien.
+  - Stadttypen sind Größenklasse (Dorf, Kleinstadt, Stadt) plus Lagemerkmale (Hafen, Hang, Fluss), keine getrennten Generatoren.
+  - Zonen ergeben sich aus dem Lagewert (Weg zum Markt, Hauptstraßen und Ufer zählen kürzer) statt aus Kreisringen: Kern mit Reihen- und Eckhäusern, Rand mit Zeilen und kleinen Gärten, Vorstadt mit freistehenden Häusern und Garten.
+  - Markt, Plätzchen, Parks und Sonderbauten sind eigene Blöcke mit eigenem Umriss, keine Kreise.
+  - Wachstum läuft je Parzelle und Straße über Zustände (geplant, Baustelle, gebaut, Verfall) in der Reihenfolge des Wachstumsrangs. Ist der Plan zu 85 % bebaut, kommt ein Erweiterungsring dazu.
+  - Geplante, noch unbebaute Blöcke erscheinen als Felder mit Feldwegen und bilden so den Übergang ins Umland.
+  - Fassadenfamilien Klinker, Putz und Mediterran werden je Klimazone und Viertel gewählt. Dafür bekommen die Modelle ein Feld `facade` in den Metadaten.
+  - Der Stadtplan wird mit Generatorversion im Spielstand gespeichert und nicht bei jedem Laden neu berechnet. Ganzzahlen und fester Zufall wie bisher.
+- **Stadtgenerierung, Nacharbeit (Keith, 07.12.2026):** Umgesetzt in `crates/sim/src/town/`, der erste Generator ist ersetzt.
+  - Grundstücke und Häuser schmiegen sich an den Straßenverlauf. Ein Grundstück ist ein Viereck entlang der Straße (`outline`), seine Seiten stehen senkrecht zur Straße und fächern in Kurven auf, hinten endet es in der Blockmitte. Blöcke und Straßenzüge werden so natürlich gefüllt, nicht mit lauter Rechtecken.
+  - Zu tiefe Blöcke bekommen eine weitere Straße oder Gasse durch ihre Mitte.
+  - Es gibt dichte Stadtkerne, in denen Haus an Haus steht, auch in kleinen Orten ab 1200 Einwohnern.
+  - Straßennetz und Bebauung passen zusammen: Gebaut ist eine Straße nur, wenn an ihr Häuser stehen oder sie zur Mitte führt, dazu die Hauptstraßen. Der Rest des Plans ist Reserve für das Wachstum. Freistehende Grundstücke nimmt das breiteste passende Gebäude, so füllt sich die Stadt dicht von der Mitte nach außen.
+  - Nicht jedes Haus hat einen Garten: Jedes Grundstück hat eine Hofnutzung `yard`, nämlich Garten, Garage, Stellplätze oder gepflasterter Hof. Anteile in `content/worldgen/default.ron` (`yard_permille`).
+  - Blöcke sind über `city.blocks` abfragbar, Grundstücke tragen `outline`, `block` und `yard`.
 - **Stadtbild, Recherche und Vorbilder (07.12.2026):**
   - Straßenwachstum mit lokalen Regeln (Kreuzung teilen, an nahe Knoten anschließen, Einmündung): Parish und Müller, „Procedural Modeling of Cities“, SIGGRAPH 2001.
   - Straßen mit Kostenfunktion aus Steigung und Kurven: Galin u. a., „Authoring Hierarchical Road Networks“, 2011. Straßen als Felder von Hauptrichtungen: Chen u. a., „Interactive Procedural Street Modeling“, 2008.
@@ -239,6 +256,9 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 
 - Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen gebündelt in Containern per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell). Der Container ist dabei nur Behälter für Pakete und Briefe des Spielers.
 - Anfangs bucht der Spieler Platz bei öffentlichen Häfen und Flughäfen. Eigene Anlagen sind möglich, aber extrem teuer.
+- **Tempo und Planetengröße (Keith, 07.12.2026, Variante A):** Ein Flugzeug umrundet den Planeten in etwa einem Spieltag und ist das schnellste Verkehrsmittel. Dafür hat der Planet 350 km Radius (rund 2.200 km Umfang), und Flugzeuge fliegen stilisiert 100 km/h: Eine Umrundung dauert etwa 22 Spielstunden, bei Normaltempo rund 11 Minuten. Alle anderen Fahrzeuge sind langsamer: Zug 80 km/h, LKW und Postwagen 70 km/h, Schiffe 20 bis 30 km/h. Die Datenprüfung lehnt jedes Fahrzeug ab, das so schnell ist wie das langsamste Flugzeug oder schneller.
+- **Luftfracht und Drehkreuze (Keith, 07.12.2026):** Am Flughafen werden Pakete in Luftfrachtcontainer (ULD) geladen, die in den Frachtraum passen. Wie Seecontainer, Paletten und Rollbehälter sind ULDs nur ein Hilfsmittel, um Pakete gebündelt zu transportieren, kein Kundengut. Im ersten Fernverkehr dürfen Pakete auch lose oder in Rollbehältern geladen werden; ULDs kommen in einer späteren Ausbaustufe.
+- Später können Flughäfen als Drehkreuze arbeiten: Flüge aus vielen Städten landen dort, die Pakete werden umgeladen und fliegen gebündelt weiter. Ein Drehkreuz spart Direktflüge zwischen allen Städten, kostet aber Umschlagzeit und braucht genug Durchsatz am Umschlagplatz. Der Umschlag läuft über das Frachtterminal am Flughafen mit denselben Anlagen wie im Sortierzentrum.
 - **Schiffe tragen, was man sieht (Keith, 07.12.2026):** Schiffe sind stilisiert und deutlich kürzer als echte, die Container darauf behalten ihre echte Größe. Ein Schiff transportiert genau die sichtbare Menge: das Containerschiff 16 Container (2 lang, 4 breit, 2 hoch), der Feeder 8. Die Seefracht-Ökonomie und das Balancing rechnen mit diesen Kapazitäten, nicht mit realen Schiffsgrößen. Die Werte stehen in content/vehicles (`containers`); die Stadtansicht stellt genau diesen Block aufs Deck. Bis der Seeverkehr kommt, sind die Schiffe nicht kaufbar.
 
 ### Bahn
@@ -423,7 +443,7 @@ Gebaut wird in Abschnitten, die jeweils spielbar und über die Testschnittstelle
 5. **Region und Welt:** mehrere Städte, Staaten, Vertrauen, Zoll, Fernverkehr per LKW, Bahn, See und Luft, Schmuggel und Scanner.
 6. **Wettbewerb:** Preise, Markentreue, Werbung, Kredite, Pleite, Übernahmen.
 7. **Mehrspieler:** Server, bis 12 Spieler, Koop, Tempo-Abstimmung, Speichern, KI-Vertretung.
-8. **Spätes Spiel und Balancing:** eigene Straßen, Häfen und Flughäfen, Disponenten, lernende Balancing-KI.
+8. **Spätes Spiel und Balancing:** eigene Straßen, Häfen und Flughäfen, Flughäfen als Drehkreuze mit Luftfrachtcontainern (ULD), Disponenten, lernende Balancing-KI.
 
 Eigene Threads pro System: Simulation und Wirtschaft, Spieldesign und Balancing, Planet und Darstellung, Oberfläche, 3D-Modelle mit Meshy, Animation, Netzwerk und Server, KI-Gegner und Balancing-KI, Testschnittstelle, Ton.
 

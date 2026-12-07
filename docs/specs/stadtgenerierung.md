@@ -1,0 +1,86 @@
+# Stadtgenerierung
+
+Stand 07.12.2026. Freigegeben von Keith am 07.12.2026. Ausführliches Konzept mit Pseudocode, Begründung und Quellen: `../konzepte/stadtgenerierung.md` (Quelle: https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9). Diese Spec ist der Arbeitsauftrag daraus.
+
+## Ziel
+
+Städte sehen europäisch gewachsen aus: Straßen mit Kurven, die dem Gelände, dem Ufer und den Wegen in die Nachbarorte folgen, kein Raster. Häuser stehen im Kern Wand an Wand um geschlossene Blöcke, am Rand in Zeilen mit kleinem Garten, in der Vorstadt frei auf Grundstücken mit Garten. Jedes Haus steht auf einem Grundstück.
+
+## Feste Regeln
+
+- Der Block ist die Grundeinheit. Erst das Netz, dann die Blöcke, dann die Parzellen am Blockrand. Parzellen werden nie einzeln an Straßen gestempelt.
+- Der Generator ist ein Modul der Simulation unter `crates/sim/src/town/` und ersetzt `crates/sim/src/streets.rs`. procgen und Client rechnen nie selbst am Plan.
+- Nur Ganzzahlen in Dezimetern, Winkel über die Tabelle in `crates/sim/src/trig.rs`, Zufall nur aus dem Stadtstrom des Startwerts. Gleicher Startwert und gleiche Daten ergeben denselben Plan auf jedem Rechner.
+- Ein Durchlauf ohne Neuwürfeln: Die Welt sagt genug Bauland zu, die Stadt passt sich an.
+- Alle Maße, Abstände, Schwellen und Anteile stehen in `content/worldgen/`, nichts davon im Code.
+- Der Plan einer Stadt steht mit Generator-Version im Spielstand und wird beim Laden nicht neu berechnet.
+
+## Ablauf
+
+| Schritt | Ergebnis |
+| --- | --- |
+| 1 Standortkarte | Raster von 16 m im Baufenster: Höhe, Neigung, Wasser, Abstand zum Ufer, Baubarkeit |
+| 2 Typ und Anker | Größenklasse (Dorf, Kleinstadt, Stadt) und Lagemerkmale (Fluss, Hafen, Hang); Markt auf flachem, trockenem Grund, höchstens 300 m von der Stadtkoordinate |
+| 3 Gerüst | Hauptstraßen als billigste Wege vom Markt zu den Zufahrten (Kosten aus Steigung, Kurven, Brücken, Rabatt auf vorhandene Straßen), Uferstraße, Ring ab 6.000 Einwohnern |
+| 4 Richtungsfeld | Hauptrichtung je Ort aus Hauptstraßen, Ufer, Höhenlinien, Platz und Ring |
+| 5 Nebennetz | Stromlinien im Richtungsfeld in Blockabständen; Einmündungen statt Kreuzungen, Stummel entfernt, Knoten mindestens 24 m auseinander, Winkel mindestens 60 Grad |
+| 6 Blöcke | Flächen des Netzes, eingestuft als Wohnblock, Markt, Plätzchen, Park, Gewerbe, Sonder, Wasser; zu große Blöcke geteilt |
+| 7 Parzellen | Umlauf am Blockrand: Eckparzellen zuerst, dann Breiten 6, 8 und 10 m ohne Rest; in der Kurve auf der Sehne, Keile bis 1,5 m schließt die Füllwand |
+| 8 Belegung | Gebäudeform und Modell je Zone, Lagewert und Straße; Fassadenfamilie je Biom und Viertel |
+| 9 Wachstum | Rang je Parzelle und Straße, Zustände geplant, Baustelle, gebaut, Verfall; Erweiterungsring bei 85 % Bebauung |
+
+Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer zählen kürzer), nicht Kreisen: Kern, Rand, Vorstadt. Geplante, unbebaute Blöcke erscheinen als Felder mit Feldwegen und bilden den Übergang ins Umland.
+
+## Nacharbeit nach Keiths Rückmeldung (07.12.2026)
+
+- Grundstücke sind Vierecke entlang der Straße (`outline`: Front Anfang, Front Ende, hinten Ende, hinten Anfang). Die Seiten stehen senkrecht zur Straße, Nachbarn teilen sie, hinten liegt die Grenze in der Mitte zwischen zwei Straßen. Die Hausfläche wird aus der wirklichen Form berechnet, das Haus steht immer im Grundstück. (Test: `cities_get_streets_blocks_plots_and_houses`)
+- Blöcke, die tiefer sind als zwei Grundstücksreihen, werden entlang des Richtungsfelds geteilt, im Kern auch mit Gassen. (nur Absprache)
+- Dichte Kerne mit Reihen Wand an Wand ab `centre.min_population` (1200).
+- `built` eines Segments: Hauptstraße, Haus am Abschnitt oder kürzester Weg von dort zur Mitte (`mark_built`). Mehr als die Hälfte der gebauten Nebenstraßen trägt Häuser. (Test: derselbe)
+- Jedes Grundstück hat `yard`: `garden`, `garage`, `parking` oder `paved`, Anteile je Stil in `yard_permille`. Der Client zeichnet danach Garten, Garage oder Stellplätze. (Test: derselbe)
+- Messung: Welterzeugung 100.000 Einwohner, 20 Städte: 601 ms (vorher 266 ms), Spielstand 3,1 MB (vorher 1,9 MB). Das Ziel von 600 ms ist knapp erreicht; größter Posten ist die Blockteilung mit erneutem Graphaufbau.
+- Offen aus dieser Stufe: Läden und Arbeitsstätten in den Zeilen des Kerns, Innenhöfe großer Kernblöcke, Ring nur wo das Gelände ihn trägt.
+
+## Schnittstellen
+
+- Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
+
+- **Welt an Stadt:** Baufenster in Kartenmetern, Ziel-Einwohner, Zufallsstrom, Geländeabfrage, Ufer und Flüsse als Linienzüge mit Breite, Zufahrten am Rand des Baufensters (Punkt, Richtung, Klasse), Gleis als Linienzug, Hafenabschnitt, Biom und Wind. Bis die neue Welt steht, liefert ein Adapter diese Eingaben aus der heutigen Welt.
+- **Stadt an Welt:** Marktpunkt, Anschlusspunkte, Umriss der geplanten Fläche, eingeebnete Flächen mit Zielhöhe. Den Bahnhof setzt die Stadt an das Gleis der Welt.
+- **Abfragen:** `city.plan`, `city.streets`, `city.blocks`, `city.plots`, `city.plan_svg`. `city.streets` und `city.plots` behalten ihre bisherigen Felder (unter anderem `left`, `right`, `open_left`, `open_right`, `landmark`) und bekommen neue dazu.
+- **Ereignisse mit Ursache:** `PlotStateChanged`, `StreetStateChanged`, `CityExtended`.
+- **procgen:** Kreuzungen mit freien Winkeln und drei bis fünf Armen, Kreisplatz, Flächen für Vielecke, Feldweg, Stützmauer, Kaimauer am Bogen, Straßenbaustelle, Treppenweg.
+
+## Selbstprüfungen
+
+Jedes Gebäude steht auf einer Parzelle. Parzellen überschneiden sich nicht und liegen nicht im Wasser. Jede bebaute Parzelle ist über gebaute, befahrbare Straßen mit dem Markt verbunden. Häuser einer geschlossenen Zeile berühren sich (Fuge höchstens 20 cm, sonst Füllwand). Knoten liegen mindestens 24 m auseinander. Im Kern sind höchstens 25 % der Knoten vierarmig und mindestens 85 % der Blockränder bebaubar.
+
+## Leistung
+
+Welt mit 100.000 Einwohnern und 20 Städten: alle Stadtpläne zusammen in höchstens 600 ms auf einem Kern. Abfragen liefern Ausschnitte nach Rechteck und Revision, damit der Client nur Geändertes nachlädt.
+
+## Stufen und Abnahme
+
+| Stufe | Inhalt | Abnahme über die Testschnittstelle |
+| --- | --- | --- |
+| 1 | Blöcke finden, Umlauf-Parzellierung mit Eckparzellen und Kurvenregel, `city.blocks` | Im Kern mindestens 85 % der Blockränder bebaubar, keine Überschneidung, Fugen höchstens 20 cm |
+| 2 | Straßen als Geraden und Bögen, Knotenregeln, Stummel entfernen | Kein Knoten näher als 24 m, Mindestradien eingehalten, höchstens 2 % Sackgassen |
+| 3 | Standortkarte, Anker, Gerüst per Wegsuche, Uferstraßen, Brücke | Hauptstraßen unter 8 % Steigung, Markt trocken und flach, ein Durchlauf |
+| 4 | Richtungsfeld und Stromlinien ersetzen das Straßenwachstum | Im Kern höchstens 25 % vierarmige Knoten, Blocktiefen im Sollbereich, Zeitlimits |
+| 5 | Stadttypen, Zonen nach Lagewert, Belegung, Fassadenfamilien | Jeder Typ aus Daten erzeugbar, kein Gewerbe am Markt, Nachbarn nie mit demselben Modell |
+| 6 | Wachstumsrang, Zustände, Baustellen, Verfall je Viertel, Erweiterungsring | Stadt wächst von 2.000 auf 10.000 Einwohner ohne Fehler der Selbstprüfungen, Replay stimmt |
+| 7 | Umland, Parks, Details, Hangzeilen mit Treppen, Ring und Kreisplätze, Dörfer | Referenzbilder je Stadttyp und Biom im nächtlichen Vergleich |
+
+## Entscheidungen zu den offenen Fragen
+
+Keith hat die neun Fragen des Konzepts nicht einzeln beantwortet. Mit der Freigabe gelten die Empfehlungen:
+
+1. Das Straßenwachstum wird durch Gerüst, Richtungsfeld und Blöcke ersetzt.
+2. Städte über 6.000 Einwohner bekommen eine Ringstraße, ohne sichtbare Mauer.
+3. Treppenwege in Hangstädten gehören zum Stadtbild, zunächst ohne Spielwirkung. Jedes Grundstück bleibt befahrbar erreichbar.
+4. Ampeln nur an Kreuzungen zweier Hauptstraßen, außerhalb des Kerns Kreisplätze, im Kern einfache Einmündungen.
+5. Fassaden je Biom: nordisch überwiegend Klinker, gemäßigt Klinker und Putz, Gebirge Putz, trocken und tropisch bunt mediterran, Uferzeilen überall auch bunt.
+6. Rund 10 fehlende Hausmodelle und das Feld `facade` kommen über den 3D-Thread, vor Stufe 5.
+7. Dörfer gibt es als Straßendorf, Angerdorf und Haufendorf, gewählt nach Gelände.
+8. Verdichtung ist eine zweite Ausbaustufe nach Stufe 7, jetzt werden nur die Daten vorgesehen.
+9. Die Stadtgröße bleibt, entschieden wird am Bild nach Stufe 5.

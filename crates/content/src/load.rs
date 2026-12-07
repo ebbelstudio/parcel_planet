@@ -537,6 +537,31 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         key(ctx, "manufacturer", m.id.as_str(), "name_key", &m.name_key);
     }
 
+    // Planes are the fastest means of transport (Keith, 07.12.2026): every
+    // other vehicle is slower than the slowest plane.
+    let slowest_plane = c
+        .vehicles
+        .values()
+        .filter(|v| v.class == VehicleClass::Plane)
+        .map(|v| v.speed_kmh)
+        .min();
+    if let Some(plane) = slowest_plane {
+        for v in c
+            .vehicles
+            .values()
+            .filter(|v| v.class != VehicleClass::Plane)
+        {
+            if v.speed_kmh >= plane {
+                ctx.entry_error(
+                    "vehicle",
+                    v.id.as_str(),
+                    "speed_kmh",
+                    format!("must be below the slowest plane ({plane} km/h)"),
+                );
+            }
+        }
+    }
+
     for v in c.vehicles.values() {
         let id = v.id.as_str();
         key(ctx, "vehicle", id, "name_key", &v.name_key);
@@ -1138,20 +1163,21 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     let ranges = [
         st.main_roads,
         st.street_length_m,
-        st.lane_length_m,
+        st.cross_stops,
         st.park_radius_m,
     ];
     if ranges.iter().any(|r| r.0 == 0 || r.0 > r.1) {
         bad.push("ranges must start above 0 and rise");
     }
     let sizes = [
+        st.cell_m,
+        st.skeleton_cell_m,
         st.step_m,
-        st.snap_m,
+        st.junction_min_m,
         st.stage_m,
         st.area_per_building_m2,
         st.citizens_per_park,
         st.max_attempts,
-        st.max_segments,
         st.centre.landmark_plot_m.0,
         st.centre.landmark_plot_m.1,
     ];
@@ -1165,8 +1191,17 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     if st.reserve_permille < 1000 || st.grow_permille <= 1000 {
         bad.push("reserve_permille must be at least 1000, grow_permille above 1000");
     }
-    if st.branch_swing_deg > 45 || st.centre.radius_permille > 1000 {
-        bad.push("branch_swing_deg is at most 45, centre radius at most 1000 per mille");
+    if st.centre.radius_permille > 1000
+        || st.ring_radius_permille > 1000
+        || st.reuse_permille > 1000
+        || st.main_stop_permille > 1000
+        || st.edge_noise_permille > 500
+    {
+        bad.push("shares are at most 1000 per mille, edge_noise_permille at most 500");
+    }
+    if st.field.base == 0 || st.field.main.1 == 0 || st.field.shore.1 == 0 || st.field.market.1 == 0
+    {
+        bad.push("field needs a base weight and reaches above 0");
     }
     for style in [&st.centre.plots, &st.plots] {
         let narrowest = style.widths_m.iter().min().copied().unwrap_or(0);
@@ -1174,9 +1209,12 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
             || style.block_m.0 == 0
             || style.block_m.0 > style.block_m.1
             || style.front_m.0 > style.front_m.1
-            || style.front_m.1 + style.back_min_m >= style.depth_m
+            || style.front_m.1 + style.back_min_m >= style.depth_min_m
+            || style.depth_min_m > style.depth_m
+            || style.depth_m > style.depth_max_m
             || 2 * style.side_min_m >= narrowest
             || style.pair_permille > 1000
+            || style.yard_permille.0 + style.yard_permille.1 + style.yard_permille.2 > 1000
         {
             bad.push("plot styles need widths above twice the side garden, gardens shallower than the plot and rising ranges");
         }

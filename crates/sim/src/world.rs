@@ -2,8 +2,8 @@
 
 use crate::citizens::Citizens;
 use crate::rng::Rng;
-use crate::streets::{self, CityStreets, RoadClass};
 use crate::terrain::{Coast, DIRS, Terrain};
+use crate::town::{self as streets, CityStreets};
 use crate::trig::angle_of;
 use content::{BuildingForm, BuildingKind, ContentSet, Setup, Wealth, WorldGen};
 use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
@@ -235,9 +235,14 @@ fn assign_plots(
             planned[i] = (ti, BuildingKind::Home, has, 0);
             (i, ti)
         } else {
-            let Some(&ti) = by_density
+            // The widest building that fits takes the plot, so that small
+            // plots stay free for small houses and none stays empty; among
+            // equals the denser type stands nearer the centre.
+            let Some(ti) = by_density
                 .iter()
-                .find(|&&ti| !queues[ti as usize].is_empty() && fits(ti, false))
+                .copied()
+                .filter(|&ti| !queues[ti as usize].is_empty() && fits(ti, false))
+                .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0))
             else {
                 continue;
             };
@@ -664,24 +669,7 @@ pub fn generate(
                 buildings: planned.len(),
             });
         };
-        // Built so far: main roads and everything up to the outermost house.
-        let reach = streets
-            .plots
-            .iter()
-            .filter(|p| p.building.is_some())
-            .map(|p| p.stage)
-            .max()
-            .unwrap_or(0);
-        for seg in &mut streets.segments {
-            seg.built = seg.class == RoadClass::Main || seg.stage <= reach;
-        }
-        // A house always has its road.
-        for i in 0..streets.plots.len() {
-            if streets.plots[i].building.is_some() {
-                let s = streets.plots[i].segment as usize;
-                streets.segments[s].built = true;
-            }
-        }
+        streets::mark_built(&mut streets);
 
         for (offset, (ti, kind, _, _)) in planned.iter().enumerate() {
             let plot = placed[offset];

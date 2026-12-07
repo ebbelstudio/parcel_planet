@@ -1,0 +1,542 @@
+//! Streets, blocks and plots of a city.
+//!
+//! European towns instead of a grid, laid out block by block:
+//!
+//! 1. `site`: ground, height and a direction field on a raster.
+//! 2. `net`: the skeleton (market square, main roads as cheapest paths over
+//!    the terrain, ring road, quays) and side streets that follow the
+//!    field: along main roads, shores and contour lines, in rings around
+//!    the market. Cross streets end on the streets they meet.
+//! 3. `graph`: the lines become a planar graph; its faces are the blocks.
+//! 4. `parcels`: plots line the edge of every block, corner plots first,
+//!    wall to wall in the centre and with gardens farther out.
+//!
+//! The network is laid out at once for the larger city the town can grow
+//! into. Every segment and plot has a growth stage (distance bands from the
+//! centre); the town starts with the stages its citizens need and grows
+//! into the rest later. Approach after Chen et al. 2008 (streets from a
+//! direction field), Galin et al. 2011 (roads as cheapest paths) and
+//! Vanegas et al. 2012 (parcels from blocks); see
+//! `docs/specs/stadtgenerierung.md`.
+//!
+//! All lengths are decimetres on the city's cube face, integer only and
+//! deterministic for a seed.
+
+mod geom;
+mod graph;
+mod net;
+mod parcels;
+mod site;
+
+use crate::rng::Rng;
+use crate::terrain::Terrain;
+use crate::trig::dir;
+use crate::world::River;
+use content::StreetGen;
+use geom::{P, dist, inside};
+use protocol::ids::CityId;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoadClass {
+    Lane,
+    Street,
+    Main,
+}
+
+impl RoadClass {
+    pub fn index(self) -> usize {
+        self as usize
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoadNode {
+    pub x_dm: i32,
+    pub y_dm: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RoadSegment {
+    pub a: u32,
+    pub b: u32,
+    pub class: RoadClass,
+    pub bridge: bool,
+    /// Growth stage: distance band of the segment from the centre.
+    pub stage: u16,
+    /// Exists already (false: reserved for later growth).
+    pub built: bool,
+}
+
+/// The house on a plot (set when a building is placed).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct House {
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub width_dm: u32,
+    pub depth_dm: u32,
+}
+
+/// A plot: a four-cornered piece of a block with its front on a road.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Plot {
+    /// Corners of the plot, counter-clockwise: both ends of the front on
+    /// the road (the right one first, seen from the road), then the back.
+    /// Sides follow the bend of the road, the back the middle of the block.
+    pub outline: [(i32, i32); 4],
+    /// What lies around the house: not every house has a garden.
+    pub yard: Yard,
+    /// Rectangle on the front edge that lies inside the outline: its
+    /// centre, the compass direction the front faces (towards the road),
+    /// its width along the road and its depth. Houses are placed in it.
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub front_deg: u16,
+    pub width_dm: u32,
+    pub depth_dm: u32,
+    /// Front garden; 0 means the house stands on the pavement line.
+    pub front_dm: u32,
+    /// Largest house that fits (width, depth).
+    pub house_max_dm: (u32, u32),
+    /// Semi-detached pairs: the house leans to one side of its plot, -1
+    /// towards the right neighbour seen from the road, 1 towards the left
+    /// one; 0 centred.
+    pub house_side: i8,
+    /// Houses stand wall to wall with the neighbours.
+    pub attached: bool,
+    /// Corner plot at the corner of a block.
+    pub corner: bool,
+    /// Large plot facing the market square, for a town hall or church.
+    pub landmark: bool,
+    /// Attached neighbours in the same row, seen from the road.
+    pub left: Option<u32>,
+    pub right: Option<u32>,
+    /// A side wall of the house is exposed: no house stands on that side
+    /// in the row. Set once buildings are placed (`mark_row_ends`).
+    pub open_left: bool,
+    pub open_right: bool,
+    /// In the dense centre.
+    pub central: bool,
+    /// Road segment the front lies on.
+    pub segment: u32,
+    /// Block the plot belongs to; None on the outer edge of the town.
+    pub block: Option<u32>,
+    /// Growth stage: distance band from the centre.
+    pub stage: u16,
+    /// Building index (global) once a building stands here.
+    pub building: Option<u32>,
+    pub house: Option<House>,
+}
+
+/// A park, as a circle inside its block (see `Block` for the outline).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Park {
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub radius_dm: u32,
+}
+
+/// Market square in the centre of larger cities, as a circle inside its
+/// block (see `Block` for the outline).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Square {
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub radius_dm: u32,
+}
+
+/// What a plot holds besides its house.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Yard {
+    Garden,
+    /// A garage beside or behind the house, the rest garden.
+    Garage,
+    /// Parking spaces instead of a garden.
+    Parking,
+    /// Paved yard.
+    Paved,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BlockKind {
+    /// Plots along the edge, yards and gardens inside.
+    Housing,
+    /// The market square.
+    Market,
+    Park,
+    /// Too small to build on: a little square or green.
+    Green,
+}
+
+/// A block: the area between streets. The outline runs along the street
+/// centre lines, counter-clockwise.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Block {
+    pub kind: BlockKind,
+    pub central: bool,
+    pub area_m2: u32,
+    pub outline: Vec<(i32, i32)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CityStreets {
+    pub city: CityId,
+    pub face: u8,
+    pub square: Option<Square>,
+    /// Radius of the dense centre; 0 for towns without one.
+    pub centre_radius_dm: u32,
+    pub parks: Vec<Park>,
+    pub nodes: Vec<RoadNode>,
+    pub segments: Vec<RoadSegment>,
+    pub blocks: Vec<Block>,
+    pub plots: Vec<Plot>,
+}
+
+impl CityStreets {
+    /// Road width in decimetres for a class.
+    pub fn width_dm(p: &StreetGen, class: RoadClass) -> u32 {
+        let (l, s, m) = p.width_m;
+        [l, s, m][class.index()] * 10
+    }
+}
+
+/// Where and how large a city is laid out.
+pub struct Site<'a> {
+    pub city: CityId,
+    pub face: u8,
+    pub centre_m: (i32, i32),
+    pub population: u32,
+    /// Side streets stay within this radius.
+    pub radius_m: u32,
+    /// Compass headings the first main roads take (neighbours, port).
+    pub towards: &'a [i64],
+    /// Landmark plots to lay out at the market square.
+    pub landmarks: u8,
+}
+
+/// Rivers farther away than this never matter for a town.
+const NEAR_RIVER_MARGIN_M: i64 = 2000;
+
+/// Generate streets, blocks and plots for one city. Plots carry no
+/// buildings yet.
+pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) -> CityStreets {
+    let m: P = (
+        i64::from(site.centre_m.0) * 10,
+        i64::from(site.centre_m.1) * 10,
+    );
+    let radius = i64::from(site.radius_m) * 10;
+    let centre_radius = if site.population >= p.centre.min_population {
+        radius * i64::from(p.centre.radius_permille) / 1000
+    } else {
+        0
+    };
+    // Only rivers near the city: every terrain sample searches the nearest
+    // river, and the rest of the face can never be the nearest one within
+    // reach of a bank.
+    let reach_m = radius * 3 / 20 + 100 + NEAR_RIVER_MARGIN_M;
+    let (mx, my) = (m.0 / 10, m.1 / 10);
+    let near_rivers: Vec<River> = t
+        .rivers
+        .iter()
+        .filter(|r| {
+            let (x0, y0, x1, y1) = r.bbox;
+            r.face == site.face
+                && i64::from(x0) <= mx + reach_m
+                && i64::from(x1) >= mx - reach_m
+                && i64::from(y0) <= my + reach_m
+                && i64::from(y1) >= my - reach_m
+        })
+        .cloned()
+        .collect();
+    let near = Terrain {
+        rivers: &near_rivers,
+        coast: t.coast.clone(),
+        ..*t
+    };
+    let half = radius * 3 / 2 + 1000;
+    let mut map = site::SiteMap::new(&near, p, site.face, m, half);
+    let net = net::Net::new(&mut map, m, radius, centre_radius);
+    let (lines, square) = net.build(rng, site);
+    let graph = graph::build(&lines, m, half, i64::from(p.junction_min_m) * 10);
+    let faces = graph.faces();
+
+    // Nodes and segments: junctions first, then the bends of each street.
+    let mut nodes: Vec<P> = graph.nodes.clone();
+    let mut segments: Vec<RoadSegment> = Vec::new();
+    // First segment of each edge.
+    let mut first_seg: Vec<u32> = Vec::with_capacity(graph.edges.len());
+    let band = i64::from(p.stage_m.max(1)) * 10;
+    for e in &graph.edges {
+        first_seg.push(segments.len() as u32);
+        let n = e.shape.len();
+        let mut prev = e.a;
+        for i in 1..n {
+            let next = if i == n - 1 {
+                e.b
+            } else {
+                nodes.push(e.shape[i]);
+                (nodes.len() - 1) as u32
+            };
+            let (pa, pb) = (e.shape[i - 1], e.shape[i]);
+            let mid = ((pa.0 + pb.0) / 2, (pa.1 + pb.1) / 2);
+            let wet = [
+                mid,
+                ((pa.0 + mid.0) / 2, (pa.1 + mid.1) / 2),
+                ((pb.0 + mid.0) / 2, (pb.1 + mid.1) / 2),
+            ]
+            .iter()
+            .any(|&q| map.kind(q) >= site::RIVER);
+            segments.push(RoadSegment {
+                a: prev,
+                b: next,
+                class: e.class,
+                bridge: wet,
+                stage: (dist(mid, m) / band).min(i64::from(u16::MAX)) as u16,
+                built: false,
+            });
+            prev = next;
+        }
+    }
+
+    // Blocks: every face but the one around the town.
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut block_of_face: Vec<Option<u32>> = vec![None; faces.len()];
+    let mut parks: Vec<Park> = Vec::new();
+    let mut park_candidates: Vec<u32> = Vec::new();
+    let (park_lo, park_hi) = p.park_radius_m;
+    let park_area = |r: u32| i64::from(r) * i64::from(r) * 314;
+    for (fi, f) in faces.iter().enumerate() {
+        if f.area2 <= 0 {
+            continue;
+        }
+        let outline: Vec<P> = f
+            .edges
+            .iter()
+            .flat_map(|&h| {
+                let s = graph.shape(h);
+                s[..s.len() - 1].to_vec()
+            })
+            .collect();
+        let c = centroid(&outline);
+        let area_dm2 = f.area2 / 2;
+        let kind = if square.is_some() && inside(&outline, m) {
+            BlockKind::Market
+        } else if area_dm2 < 600 * 100 {
+            BlockKind::Green
+        } else {
+            BlockKind::Housing
+        };
+        if kind == BlockKind::Housing
+            && area_dm2 >= park_area(park_lo)
+            && area_dm2 <= park_area(park_hi) * 2
+            && dist(c, m) > centre_radius / 2
+        {
+            park_candidates.push(blocks.len() as u32);
+        }
+        block_of_face[fi] = Some(blocks.len() as u32);
+        blocks.push(Block {
+            kind,
+            central: dist(c, m) < centre_radius,
+            area_m2: (area_dm2 / 100) as u32,
+            outline: outline.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(),
+        });
+    }
+    let want = site.population / p.citizens_per_park
+        + u32::from(
+            rng.below(u64::from(p.citizens_per_park))
+                < u64::from(site.population % p.citizens_per_park),
+        );
+    for _ in 0..want {
+        if park_candidates.is_empty() {
+            break;
+        }
+        let k = rng.below(park_candidates.len() as u64) as usize;
+        let b = park_candidates.swap_remove(k) as usize;
+        blocks[b].kind = BlockKind::Park;
+        let outline: Vec<P> = blocks[b]
+            .outline
+            .iter()
+            .map(|q| (i64::from(q.0), i64::from(q.1)))
+            .collect();
+        let c = centroid(&outline);
+        parks.push(Park {
+            x_dm: c.0 as i32,
+            y_dm: c.1 as i32,
+            radius_dm: inner_radius(&outline, c) as u32,
+        });
+    }
+
+    let plots = parcels::cut(
+        &parcels::Input {
+            p,
+            m,
+            radius,
+            centre_radius,
+            graph: &graph,
+            faces: &faces,
+            block_of_face: &block_of_face,
+            blocks: &blocks,
+            first_seg: &first_seg,
+            landmarks: site.landmarks,
+        },
+        &mut map,
+        rng,
+    );
+
+    let square = square.map(|(a, b)| Square {
+        x_dm: m.0 as i32,
+        y_dm: m.1 as i32,
+        radius_dm: (a.min(b) - i64::from(CityStreets::width_dm(p, RoadClass::Street)) / 2).max(10)
+            as u32,
+    });
+    CityStreets {
+        city: site.city,
+        face: site.face,
+        square,
+        centre_radius_dm: centre_radius as u32,
+        parks,
+        nodes: nodes
+            .iter()
+            .map(|&(x, y)| RoadNode {
+                x_dm: x as i32,
+                y_dm: y as i32,
+            })
+            .collect(),
+        segments,
+        blocks,
+        plots,
+    }
+}
+
+fn centroid(poly: &[P]) -> P {
+    let n = poly.len().max(1) as i64;
+    (
+        poly.iter().map(|q| q.0).sum::<i64>() / n,
+        poly.iter().map(|q| q.1).sum::<i64>() / n,
+    )
+}
+
+/// Distance from a point inside a polygon to its nearest edge.
+fn inner_radius(poly: &[P], c: P) -> i64 {
+    (0..poly.len())
+        .map(|i| {
+            let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+            dist(geom::project(a, b, c), c)
+        })
+        .min()
+        .unwrap_or(0)
+}
+
+/// Mark the exposed side walls of attached houses: where the neighbouring
+/// plot of the row is missing or still empty. The renderer closes them.
+pub fn mark_row_ends(streets: &mut CityStreets) {
+    let built: Vec<bool> = streets.plots.iter().map(|p| p.building.is_some()).collect();
+    let open = |n: Option<u32>| n.is_none_or(|i| !built[i as usize]);
+    for i in 0..streets.plots.len() {
+        let p = streets.plots[i];
+        let attached = p.attached && built[i];
+        streets.plots[i].open_left = attached && open(p.left);
+        streets.plots[i].open_right = attached && open(p.right);
+    }
+}
+
+/// Put a house of `size_dm` (width, depth) on a free plot.
+pub fn place_house(plot: &mut Plot, size_dm: (u32, u32)) -> House {
+    let (w, d) = (i64::from(size_dm.0), i64::from(size_dm.1));
+    let back = dir(i64::from(plot.front_deg) + 180);
+    let along = dir(i64::from(plot.front_deg) + 90);
+    let shift_u = i64::from(plot.house_side) * (i64::from(plot.width_dm) - w) / 2;
+    let v = i64::from(plot.front_dm) + d / 2 - i64::from(plot.depth_dm) / 2;
+    let x = i64::from(plot.x_dm) + (back.0 * v + along.0 * shift_u) / 1024;
+    let y = i64::from(plot.y_dm) + (back.1 * v + along.1 * shift_u) / 1024;
+    let house = House {
+        x_dm: x as i32,
+        y_dm: y as i32,
+        width_dm: w as u32,
+        depth_dm: d as u32,
+    };
+    plot.house = Some(house);
+    house
+}
+
+/// Streets that exist today: main roads, every stretch with a house on it and the
+/// shortest way from there to the middle of the town. The rest of the net
+/// is planned and appears as the town grows.
+pub fn mark_built(layout: &mut CityStreets) {
+    let n = layout.nodes.len();
+    let mut next: Vec<Vec<(u32, u32)>> = vec![Vec::new(); n];
+    for (i, s) in layout.segments.iter().enumerate() {
+        next[s.a as usize].push((s.b, i as u32));
+        next[s.b as usize].push((s.a, i as u32));
+    }
+    let Some(first) = layout.nodes.first() else {
+        return;
+    };
+    let (cx, cy) = layout
+        .square
+        .map_or((first.x_dm, first.y_dm), |s| (s.x_dm, s.y_dm));
+    let d2 = |k: usize| {
+        let (dx, dy) = (
+            i64::from(layout.nodes[k].x_dm - cx),
+            i64::from(layout.nodes[k].y_dm - cy),
+        );
+        dx * dx + dy * dy
+    };
+    let Some(root) = (0..n).min_by_key(|&k| (d2(k), k)) else {
+        return;
+    };
+    // Shortest ways by length from the node nearest the middle.
+    let mut best = vec![u64::MAX; n];
+    let mut via = vec![u32::MAX; n];
+    let mut heap = std::collections::BinaryHeap::new();
+    best[root] = 0;
+    heap.push(std::cmp::Reverse((0u64, root as u32)));
+    while let Some(std::cmp::Reverse((d, k))) = heap.pop() {
+        if d != best[k as usize] {
+            continue;
+        }
+        for &(to, seg) in &next[k as usize] {
+            let (a, b) = (layout.nodes[k as usize], layout.nodes[to as usize]);
+            let len = dist(
+                (i64::from(a.x_dm), i64::from(a.y_dm)),
+                (i64::from(b.x_dm), i64::from(b.y_dm)),
+            ) as u64;
+            if d + len < best[to as usize] {
+                best[to as usize] = d + len;
+                via[to as usize] = seg;
+                heap.push(std::cmp::Reverse((d + len, to)));
+            }
+        }
+    }
+    // Main roads lead on to the next town.
+    for s in &mut layout.segments {
+        s.built = s.class == RoadClass::Main;
+    }
+    let with_house: Vec<u32> = layout
+        .plots
+        .iter()
+        .filter(|p| p.building.is_some())
+        .map(|p| p.segment)
+        .collect();
+    for seg in with_house {
+        layout.segments[seg as usize].built = true;
+        let s = layout.segments[seg as usize];
+        let mut k = if best[s.a as usize] <= best[s.b as usize] {
+            s.a
+        } else {
+            s.b
+        };
+        while via[k as usize] != u32::MAX {
+            let i = via[k as usize] as usize;
+            if layout.segments[i].built && i != seg as usize {
+                break;
+            }
+            layout.segments[i].built = true;
+            let t = layout.segments[i];
+            k = if t.a == k { t.b } else { t.a };
+        }
+    }
+}

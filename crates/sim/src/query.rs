@@ -3,7 +3,7 @@
 
 use crate::citizens::{NextKind, State as CitizenState, purpose_from_u8};
 use crate::game::Game;
-use crate::streets::{CityStreets, RoadClass};
+use crate::town::{CityStreets, RoadClass};
 use content::BuildingKind;
 use protocol::{Account, Cents, FirmId};
 use serde_json::{Value, json};
@@ -144,6 +144,19 @@ impl Game {
                     "face": st.face,
                     "plots": st.plots.iter().enumerate().map(|(i, p)| {
                         let mut v = json!(p);
+                        v["id"] = json!(i);
+                        v
+                    }).collect::<Vec<_>>(),
+                }))
+            }
+            "city.blocks" => {
+                let city = self.city_arg(args)?;
+                let st = &self.state.streets[city as usize];
+                Ok(json!({
+                    "city": city,
+                    "face": st.face,
+                    "blocks": st.blocks.iter().enumerate().map(|(i, b)| {
+                        let mut v = json!(b);
                         v["id"] = json!(i);
                         v
                     }).collect::<Vec<_>>(),
