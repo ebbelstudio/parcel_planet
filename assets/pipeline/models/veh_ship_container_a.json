@@ -1,12 +1,12 @@
 {
   "id": "veh_ship_container_a",
-  "object": "very long and narrow container ship, hull about eight times as long as it is wide, flat open deck covered by plain hatch covers with no containers on it, tall white bridge superstructure at the stern, funnel behind the bridge, hull painted in one main color with a contrasting lower band",
+  "object": "very simple stylized toy-like container ship, chunky short hull with a big flat empty cargo deck in the middle for four rows of containers, small boxy bridge house at the stern, one short funnel, no containers on deck, no cranes, smooth clean shapes, hull painted in one main color with a contrasting lower band",
   "size_m": [
-    32,
+    12,
     null,
-    250
+    42
   ],
-  "fit_axis": "box",
+  "fit_axis": "within",
   "target_polycount": 5000,
   "triangles": [
     3000,
@@ -17,7 +17,6 @@
     "firm_primary": "coral",
     "firm_secondary": "rock"
   },
-  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it. First try inherited 'visible separate wheels' from the vehicle suffix and stood on wheels; ships now have their own suffix.",
-  "suffix": "ship floating on its waterline, flat bottom at the waterline, no wheels, no water, no base",
-  "max_axis_stretch": 1.8
+  "_doc": "Ships, Keith 07.12.2026: simple toy style, shortened scale (not 1:1). Containers keep real size; the container ship carries 16 forty-foot containers (2 long x 4 wide x 2 high), the feeder 8 (2 x 2 x 2). First try stood on wheels (vehicle suffix), ships now have their own suffix.",
+  "suffix": "ship floating on its waterline, flat bottom at the waterline, no wheels, no water, no base"
 }

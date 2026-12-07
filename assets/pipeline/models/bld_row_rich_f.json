@@ -18,6 +18,8 @@
       0.5
     ]
   },
-  "_doc": "Keith 07.12.2026: European towns, houses built wall to wall. Fixed frontage width, 12 m deep; side walls must be flat (check 'terraced'). Shop on the ground floor.",
-  "shop": true
+  "_doc": "Keith 07.12.2026: European towns, houses built wall to wall. Fixed frontage width, 12 m deep; side walls must be flat (check 'terraced'). Shop on the ground floor. Flat party walls are added in processing; stretch up to 2.0 is allowed so the frontage width stays exact.",
+  "shop": true,
+  "max_axis_stretch": 2.0,
+  "rotate_y_deg": 0
 }

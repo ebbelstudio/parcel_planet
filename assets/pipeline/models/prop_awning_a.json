@@ -6,7 +6,7 @@
     null,
     1.2
   ],
-  "fit_axis": "box",
+  "fit_axis": "within",
   "target_polycount": 150,
   "_doc": "Small detail props requested by the world thread (07.12.2026). The canvas is firm_primary so the game can paint awnings in several colours.",
   "firm_colors": {

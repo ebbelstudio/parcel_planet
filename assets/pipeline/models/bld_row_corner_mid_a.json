@@ -17,5 +17,6 @@
       0.5
     ]
   },
-  "_doc": "Keith 07.12.2026: corner piece for European terraced blocks; street sides are +Z (front) and +X (left)."
+  "_doc": "Keith 07.12.2026: corner piece for European terraced blocks; street sides are +Z (front) and +X (left).",
+  "rotate_y_deg": 0
 }

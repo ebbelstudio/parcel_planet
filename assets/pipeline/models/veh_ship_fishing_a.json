@@ -1,10 +1,10 @@
 {
   "id": "veh_ship_fishing_a",
-  "object": "small fishing trawler, raised bow, wheelhouse in the middle, net drum and A-frame gantry at the stern, buoys, hull painted in one main color with a contrasting lower band",
+  "object": "very simple stylized toy-like fishing boat, chunky hull with raised bow, small wheelhouse in the middle, simple mast and net boom at the stern, smooth clean shapes, hull painted in one main color with a contrasting lower band",
   "size_m": [
-    7,
+    5,
     null,
-    25
+    12
   ],
   "fit_axis": "within",
   "target_polycount": 3500,
@@ -17,6 +17,6 @@
     "firm_primary": "coral",
     "firm_secondary": "rock"
   },
-  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it. First try inherited 'visible separate wheels' from the vehicle suffix and stood on wheels; ships now have their own suffix.",
+  "_doc": "Ships, Keith 07.12.2026: simple toy style, shortened scale (not 1:1). Containers keep real size; the container ship carries 16 forty-foot containers (2 long x 4 wide x 2 high), the feeder 8 (2 x 2 x 2). First try stood on wheels (vehicle suffix), ships now have their own suffix.",
   "suffix": "ship floating on its waterline, flat bottom at the waterline, no wheels, no water, no base"
 }
