@@ -1,0 +1,9 @@
+# Test runner settings (cargo-nextest). Budgets from CLAUDE.md:
+# fast tier < 30 s in total, every single test has a time limit.
+[profile.default]
+slow-timeout = { period = "10s", terminate-after = 3 }
+status-level = "fail"
+final-status-level = "slow"
+
+[profile.integration]
+slow-timeout = { period = "60s", terminate-after = 5 }
