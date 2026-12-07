@@ -1450,11 +1450,11 @@ fn trace_road(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// The small test planet: two countries with two towns each.
-    fn small() -> Params {
+    pub(crate) fn small() -> Params {
         Params {
             radius_m: 25_000,
             cells: 40,

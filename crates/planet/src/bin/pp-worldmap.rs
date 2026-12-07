@@ -132,6 +132,89 @@ fn dir(v: [f64; 3]) -> [i64; 3] {
     v.map(|x| (x * UNIT as f64) as i64)
 }
 
+/// Fine terrain around one city as an image, north up, 16 m per pixel.
+fn chart_image(w: &World, city: usize, out: &str, half_m: Option<i64>) {
+    use planet::fine::{Fine, FineParams};
+    use planet::site::{ChartPos, Ground};
+    let mut params = FineParams::default();
+    if let Some(h) = half_m {
+        params.half_m = h;
+    }
+    let t = Instant::now();
+    let fine = Fine::new(w, w.cities[city].cell, &params);
+    let built = t.elapsed();
+    let px = 160;
+    let side = (2 * params.half_m * 10 / px) as usize;
+    let mut img = vec![0u8; side * side * 3];
+    let t = Instant::now();
+    let (mut lo, mut hi, mut kinds) = (i32::MAX, i32::MIN, [0usize; 4]);
+    for y in 0..side {
+        for x in 0..side {
+            let at = ChartPos {
+                x_dm: (x as i64 * px - params.half_m * 10 + px / 2) as i32,
+                y_dm: (params.half_m * 10 - y as i64 * px - px / 2) as i32,
+            };
+            let s = fine.spot(at);
+            let west = fine
+                .spot(ChartPos {
+                    x_dm: at.x_dm - px as i32,
+                    ..at
+                })
+                .height_dm;
+            let north = fine
+                .spot(ChartPos {
+                    y_dm: at.y_dm + px as i32,
+                    ..at
+                })
+                .height_dm;
+            let shade =
+                (1.0 + f64::from(s.height_dm - west + s.height_dm - north) / 60.0).clamp(0.55, 1.3);
+            lo = lo.min(s.height_dm);
+            hi = hi.max(s.height_dm);
+            kinds[s.ground as usize] += 1;
+            let h = f64::from(s.height_dm);
+            let col = match s.ground {
+                Ground::Water => mix([70, 150, 200], [20, 60, 120], (-h / 300.0).clamp(0.0, 1.0)),
+                Ground::River => [60, 130, 220],
+                Ground::Shore => [225, 210, 160].map(|c| (f64::from(c) * shade).min(255.0) as u8),
+                Ground::Dry => mix(
+                    mix([120, 170, 90], [200, 190, 130], (h / 600.0).clamp(0.0, 1.0)),
+                    [150, 130, 110],
+                    ((h - 600.0) / 2500.0).clamp(0.0, 1.0),
+                )
+                .map(|c| (f64::from(c) * shade).min(255.0) as u8),
+            };
+            let col = if fine.inland_dm(at).abs() % 1000 < 40 && s.ground != Ground::Water {
+                col.map(|c| c / 2 + 60)
+            } else {
+                col
+            };
+            img[(y * side + x) * 3..][..3].copy_from_slice(&col);
+        }
+    }
+    let c = side / 2;
+    for d in 0..5 {
+        for (x, y) in [(c + d, c), (c - d, c), (c, c + d), (c, c - d)] {
+            img[(y * side + x) * 3..][..3].copy_from_slice(&[230, 40, 40]);
+        }
+    }
+    println!(
+        "chart of city {city}: built in {built:?}, {} samples in {:?}, heights {lo}..{hi} dm, dry/shore/river/water {kinds:?}, {} river pieces",
+        side * side * 3,
+        t.elapsed(),
+        fine.rivers().len()
+    );
+    let file = std::fs::File::create(out).expect("output file");
+    let mut enc = png::Encoder::new(std::io::BufWriter::new(file), side as u32, side as u32);
+    enc.set_color(png::ColorType::Rgb);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.write_header()
+        .expect("png header")
+        .write_image_data(&img)
+        .expect("png data");
+    println!("wrote {out}");
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let arg = |name: &str| {
@@ -215,6 +298,10 @@ fn main() {
         }
     }
     let w = world.expect("one attempt");
+    if let Some(city) = arg("--chart").and_then(|s| s.parse::<usize>().ok()) {
+        chart_image(&w, city, &out, arg("--half").and_then(|s| s.parse().ok()));
+        return;
+    }
     let total_ms = start.elapsed().as_millis();
 
     let g = &w.grid;

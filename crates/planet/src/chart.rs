@@ -89,8 +89,28 @@ pub fn compass_deg(dx: i64, dy: i64) -> u16 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Sixteen directions, thousandths.
+    pub(crate) const CIRCLE: [(i64, i64); 16] = [
+        (1000, 0),
+        (924, 383),
+        (707, 707),
+        (383, 924),
+        (0, 1000),
+        (-383, 924),
+        (-707, 707),
+        (-924, 383),
+        (-1000, 0),
+        (-924, -383),
+        (-707, -707),
+        (-383, -924),
+        (0, -1000),
+        (383, -924),
+        (707, -707),
+        (924, -383),
+    ];
 
     #[test]
     fn chart_axes_point_east_and_north() {
