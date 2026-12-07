@@ -249,6 +249,14 @@ Population, jobs, buildings and trips of one city.
 {"city": 0}
 ```
 
+### `query.city.buildings`
+
+Every building of one city: id, type, kind, position, residents and workers.
+
+```json
+{"city": 0}
+```
+
 ### `query.citizen.get`
 
 One citizen: home, workplace, class, wealth, location and next planned event.

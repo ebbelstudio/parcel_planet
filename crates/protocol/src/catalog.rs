@@ -77,6 +77,11 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "city.buildings",
+        description: "Every building of one city: id, type, kind, position, residents and workers.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
         name: "citizen.get",
         description: "One citizen: home, workplace, class, wealth, location and next planned event.",
         example_args: r#"{"citizen": 0}"#,

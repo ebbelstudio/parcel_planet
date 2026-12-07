@@ -107,6 +107,26 @@ impl Game {
                 }))
             }
             "city.overview" => self.q_city_overview(arg_u64(args, "city")?),
+            "city.buildings" => {
+                let city = self.city_arg(args)?;
+                let types: Vec<_> = self.content.buildings.keys().collect();
+                Ok(json!({
+                    "city": city,
+                    "buildings": self.state.buildings.iter().enumerate()
+                        .filter(|(_, b)| b.city.0 == city)
+                        .map(|(id, b)| json!({
+                            "building": id,
+                            "type": types[b.type_index as usize],
+                            "kind": b.kind,
+                            "face": b.pos.face,
+                            "x": b.pos.x_m,
+                            "y": b.pos.y_m,
+                            "residents": b.residents,
+                            "workers": b.workers,
+                        }))
+                        .collect::<Vec<_>>()
+                }))
+            }
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
             "money.supply" => Ok(self.q_money_supply()),
             "perf.counts" => Ok(json!({

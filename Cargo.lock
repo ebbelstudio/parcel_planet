@@ -2232,7 +2232,6 @@ dependencies = [
  "serde",
  "serde_json",
  "server",
- "sim",
  "telemetry",
  "tempfile",
  "tracing",
