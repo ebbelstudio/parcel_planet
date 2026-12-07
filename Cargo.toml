@@ -37,6 +37,15 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 
+# Keep build output small: full debug info for Bevy and other dependencies
+# made one worktree's target folder grow to 18 GB. Our own code keeps line
+# tables, so backtraces still show file and line.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # Tests and tools are fast to build; the simulation is always optimized a bit
 # so that debug test runs stay inside the time budget.
 [profile.dev.package.sim]

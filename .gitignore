@@ -3,6 +3,8 @@
 **/target/
 # Local worktrees of parallel threads
 /.worktrees/
+# Machine-local cargo settings (shared build folder for all worktrees)
+/.cargo/config.toml
 # Runtime output of the game and tools
 /logs/
 /crashes/
