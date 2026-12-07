@@ -62,7 +62,7 @@ Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohn
 | `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
 | `crates/ui_kit/` | UI-Kit: Tokens `crates/ui_kit/tokens.ron`, UiId, Komponenten auf Bevy UI, UI-Baum |
 | `crates/client/` | `pp-client`: Bevy-Client mit Komponenten-Galerie, Skript-Steuerung, Screenshots |
-| `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
+| `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
 | `docs/berichte/` | Messberichte, z. B. Lasttest |
 
 Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.
