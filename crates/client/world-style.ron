@@ -1,0 +1,61 @@
+// Look of the 3D world view (pp-client). Colours are palette ids from
+// assets/pipeline/palette.json (art style spec); no colour values in code.
+WorldStyle(
+    // Warm afternoon sun, cool sky light, soft shadows (art style spec "Licht macht die Stimmung").
+    sun_color: "light",
+    sun_illuminance: 9000.0,
+    sun_elevation_deg: 40.0,
+    sun_azimuth_deg: 220.0,
+    sky_color: "sky_blue",
+    ambient_brightness: 900.0,
+    shadow_distance_m: 900.0,
+    clear_color: "glass",
+    fog_color: "glass",
+    fog_start_m: 1400.0,
+    fog_end_m: 3200.0,
+
+    // Terrain: one texture tile covers this many metres; samples every step_m metres.
+    terrain_tile_m: 12.0,
+    terrain_step_m: 4,
+    chunk_cells: 32,
+    // Margin of terrain around the outermost building, and the largest area loaded.
+    view_margin_m: 480,
+    view_max_m: 3072,
+    chunks_per_frame: 12,
+
+    // Water surface: height above the river bed, flow speed of the texture.
+    water_fill_m: 2.0,
+    water_alpha: 0.82,
+    water_flow_m_per_s: 0.6,
+
+    // Streets derived from the 40 m plot grid until the simulation has a road network.
+    road_color: "asphalt",
+    road_half_width_m: 4,
+    road_lift_m: 0.06,
+    walk_offset_m: 3.2,
+    drive_offset_m: 1.6,
+
+    // Placeholder vehicles until the asset pipeline delivers car and bus models.
+    car_colors: ["coral", "sky_blue", "mustard", "mint", "plaster_cream"],
+    bus_color: "mustard",
+    window_color: "glass",
+    tyre_color: "asphalt",
+
+    // Simulation pace of the view: ticks (10 s game time) per real second.
+    ticks_per_second: 3.0,
+    start_hour: 7,
+    max_travellers: 4000,
+
+    camera: (
+        pitch_deg: 50.0,
+        min_pitch_deg: 25.0,
+        max_pitch_deg: 75.0,
+        start_distance_m: 420.0,
+        min_distance_m: 25.0,
+        max_distance_m: 2600.0,
+        zoom_factor: 1.15,
+        pan_speed: 1.2,
+        rotate_speed_deg: 90.0,
+        fov_deg: 35.0,
+    ),
+)
