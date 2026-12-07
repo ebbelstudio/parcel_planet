@@ -36,6 +36,22 @@ pub fn resolve_model(root: &Path, id: &str) -> Option<ModelFile> {
         .max_by_key(|m| m.version)
 }
 
+/// Outer size in metres (x, height, z) measured by the asset pipeline and
+/// stored next to the model as `<file>.meta.ron` (`check.size_m`).
+pub fn model_size_m(model: &ModelFile) -> Option<(f64, f64, f64)> {
+    #[derive(serde::Deserialize)]
+    struct Meta {
+        check: Check,
+    }
+    #[derive(serde::Deserialize)]
+    struct Check {
+        size_m: (f64, f64, f64),
+    }
+    let meta = model.path.with_extension("meta.ron");
+    let text = std::fs::read_to_string(meta).ok()?;
+    ron::from_str::<Meta>(&text).ok().map(|m| m.check.size_m)
+}
+
 /// Version number if `file_name` is `<id>_v<digits>.glb`.
 fn model_version(file_name: &str, id: &str) -> Option<u32> {
     let rest = file_name.strip_prefix(id)?.strip_prefix("_v")?;

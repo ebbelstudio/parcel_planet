@@ -25,7 +25,7 @@ Format ist RON (Rusts eigenes, gut lesbares Datenformat). Jede Datei beschreibt 
 - Modelle werden über die Asset-ID verknüpft (`model: "veh_postvan_a"`), Icons über Icon-Namen aus dem UI-Kit.
   Die Datei liegt nach Art-Style-Spec unter assets/models/<Präfix>/<ID>_v<NN>.glb (Präfix = Teil der ID vor dem
   ersten Unterstrich); die höchste Version gilt. Gebäudetypen haben eine Variantenliste (`models: [...]`),
-  die Darstellung wählt je Gebäude fest eine Variante (Gebäude-ID modulo Anzahl), die Simulation speichert dafür nichts. Fehlende Modelle sind Warnungen, mit `strict_assets` Fehler.
+  die Darstellung wählt je Gebäude fest eine Variante (Gebäude-ID modulo Anzahl), die Simulation speichert dafür nichts. Fehlende Modelle sind Warnungen, mit `strict_assets` Fehler. Die Grundfläche eines Gebäudetyps muss jede Variante fassen; die Maße kommen aus der .meta.ron-Datei der Asset-Pipeline (`check.size_m`).
 - Daten enthalten keine Kommazahlen, Bruchteile werden in kleineren Einheiten angegeben (`cell_mm: 500` statt 0,5 m). Zahlen haben Einheiten im Feldnamen: `capacity_l`, `speed_kmh`, `price_cents`, `weight_kg`, `duration_ticks`.
 - Geld ist die fiktive Planetenwährung Coins und wird als ganze Zahl in Hundertsteln gespeichert, nie als Kommazahl (Determinismus). Feldnamen behalten das Suffix `_cents`.
 - Bauteile beschreiben Grundfläche, Ebenen, Anschlüsse und Eigenschaften für den Raster-Editor (siehe `raster-editor.md`).
