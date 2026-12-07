@@ -59,15 +59,28 @@
   weil Blöcke und Grundstücksumrisse dazukommen; Umrisse stehen relativ zum Grundstück als 16-Bit-Werte.
   Nächste Hebel: Städte parallel erzeugen, Stadtplan beim Laden neu erzeugen statt speichern (offene
   Entscheidung, siehe Spec Stadtgenerierung).
-- **Weltkugel** (`crates/planet`, `crates/sim/src/land.rs`, 07.12.2026, 2 Spieltage, 14.175 Gebäude): Welt
-  erzeugen 4,1 s statt 0,47 s, Prozess-Speicher 123 MB statt 16 MB, Spielstand laden im selben Prozess
-  176 ms statt 5 ms, Tickdauer unverändert (Mittel 0,001 ms, p99 0,014 ms). Davon braucht der Planet mit
-  6 × 256² Zellen rund 1,9 s, das feine Gelände der 20 Städte 0,16 s, der Rest ist die Stadtgenerierung,
-  die das Gelände jetzt aus Fluss- und Uferformen statt aus einem Streifen liest (rund 0,2 µs je Punkt).
-  Der Planet wird je Startwert einmal erzeugt und im Prozess gemerkt (die letzten vier); ein frisch
-  gestartetes Programm baut ihn beim Laden eines Spielstands neu (rund 2 s). Nächste Hebel: Planet in
-  einer Datei neben dem Spielstand ablegen, Würfelseiten und Städte parallel erzeugen, Höhen je Stadt
-  vorab in ein Raster legen.
+- **Weltkugel** (`crates/planet`, `crates/sim/src/land.rs`, 07.12.2026, 2 Spieltage, 14.175 Gebäude): Die
+  Tickdauer ist unverändert (Mittel 0,001 ms, p99 0,014 ms). Die erste Fassung brauchte für die Welt 4,1 s
+  statt 0,47 s und 123 MB Prozess-Speicher statt 16 MB. Die Kosten lagen bei den Versuchen des Planeten:
+  Ein Versuch dauerte rund 1,0 s, über die Startwerte 1 bis 30 waren im Mittel 2,3 Versuche nötig (Startwert
+  19 sechs, Startwert 23 fünf), fast immer wegen der Regel, dass jedes der fünf Biome Leitbiom eines Staats
+  sein muss. Die Stadtgenerierung kostet rund 0,65 s, das feine Gelände der 20 Städte 0,16 s. Nach der
+  Durchsicht des Fundaments (07.12.2026):
+  - Versuche laufen zu viert nebeneinander, der kleinste gültige gewinnt (Ergebnis unabhängig von der Zahl
+    der Kerne). Ein Versuch gibt auf, sobald Leitbiome oder Landmassen nicht mehr passen können; das spart
+    nur rund 25 ms, weil die Hauptstädte erst nach Gelände, Klima und Erosion feststehen.
+  - Ein Versuch dauert noch rund 0,73 s: Die Kosten der Plattengrenzen werden je Zelle einmal berechnet,
+    die Umkreissuche um die Hauptstadtplätze läuft ohne Hash-Menge.
+  - Der Spielstand nennt den Versuch (Format 7), Laden baut genau diesen einen.
+  - Im Prozess bleibt nur noch ein Planet gemerkt statt vier.
+  - Gemessen: Welt erzeugen 1,45 s (Startwert 1), Planet suchen 0,8 s bei zwei Versuchen und 1,6 s bei
+    fünf bis sechs, Planet beim Laden 0,73 s, Spielstand laden im selben Prozess 174 ms. Der Lasttest misst
+    dafür die Startwerte 1, 7, 19 und 23 und schreibt die Tabelle unter die Messwerte.
+  - Speicher: Die Spitze liegt bei 292 MB, weil vier Versuche gleichzeitig je einen Planeten halten; belegt
+    bleiben rund 60 MB. Nächste Hebel: Richtungen der Zellen als 32-Bit-Werte (rund 4,7 MB), Zwischenfelder
+    eines Versuchs früher freigeben, bei wenig Arbeitsspeicher nur zwei Versuche nebeneinander.
+  - Offen ist die Designfrage, ob ein Staat mit fehlendem Leitbiom umgefärbt werden darf, statt den
+    Planeten zu verwerfen. Dann bräuchte fast jeder Startwert nur einen Versuch.
 - **Ereignisse:** 3,4 Einwohner-Ereignisse je Einwohner und Tag (Arbeitsweg hin und zurück, Einkauf,
   Tagesplanung).
 

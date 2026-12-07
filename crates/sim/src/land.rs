@@ -19,11 +19,13 @@ pub struct Land {
     pub charts: Vec<Fine>,
 }
 
-/// Planets already built in this process: tests and reloads ask for the
-/// same few again and again.
-static BUILT: Mutex<Vec<(u64, PlanetGen, Arc<World>)>> = Mutex::new(Vec::new());
+/// The planet built last in this process: a reload and the tests ask for
+/// the same one again. Only one is kept, so the planet of an earlier game
+/// does not stay in memory.
+static BUILT: Mutex<Option<(u64, PlanetGen, Arc<World>)>> = Mutex::new(None);
 
-fn planet_params(g: &PlanetGen) -> Params {
+/// Generator parameters of a planet from `content/worldgen`.
+pub fn planet_params(g: &PlanetGen) -> Params {
     Params {
         radius_m: i64::from(g.radius_m),
         cells: g.cells as usize,
@@ -108,29 +110,33 @@ pub fn biome_name(b: Biome) -> &'static str {
 impl Land {
     /// The planet of a seed and the ground of its first `cities` towns:
     /// the capitals of all countries first, then the other towns in turn.
+    /// A save game names the `attempt` that gave its planet, so loading
+    /// builds that one attempt instead of searching again.
     pub fn build(
         seed: u64,
         content: &ContentSet,
         worldgen: &str,
         planet: &str,
         cities: u16,
+        attempt: Option<u32>,
     ) -> Result<Land, WorldError> {
         let wg = &content.worldgen[worldgen];
         let gen_params = &wg.planets[planet];
         let world = {
             let mut built = BUILT.lock().expect("planet cache");
-            match built.iter().find(|(s, g, _)| *s == seed && g == gen_params) {
+            match built.as_ref().filter(|(s, g, w)| {
+                *s == seed && g == gen_params && attempt.is_none_or(|a| a == w.attempt)
+            }) {
                 Some((_, _, w)) => w.clone(),
                 None => {
-                    let w = Arc::new(planet::generate(
-                        seed,
-                        &planet_params(gen_params),
-                        gen_params.attempts,
-                    ));
-                    if built.len() >= 4 {
-                        built.remove(0);
-                    }
-                    built.push((seed, gen_params.clone(), w.clone()));
+                    // Free the old planet before the new one is built.
+                    *built = None;
+                    let params = planet_params(gen_params);
+                    let w = Arc::new(match attempt {
+                        Some(a) => planet::generate::attempt_world(seed, a, &params),
+                        None => planet::generate(seed, &params, gen_params.attempts),
+                    });
+                    *built = Some((seed, gen_params.clone(), w.clone()));
                     w
                 }
             }

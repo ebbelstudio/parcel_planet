@@ -183,18 +183,49 @@ pub const NO_COUNTRY: u8 = 255;
 const RIVER_FLOW: u32 = 20_000;
 const ARID_RAIN: u16 = 60;
 
+/// Attempts that run side by side; each holds a whole planet while it runs.
+const PARALLEL_ATTEMPTS: u32 = 4;
+
 /// Generates the first valid world for a seed; after `max_attempts` the best
 /// attempt so far is returned with its failed checks.
+///
+/// Attempts run in parallel in groups and the lowest valid attempt number
+/// wins, so the result does not depend on the number of cores.
 pub fn generate(seed: u64, params: &Params, max_attempts: u32) -> World {
-    let mut last = None;
-    for attempt in 0..max_attempts.max(1) {
-        let w = attempt_world(seed, attempt, params);
-        if w.checks.valid() || (!params.strict && w.checks.every_country_has_cities) {
+    let max = max_attempts.max(1);
+    let accepted =
+        |w: &World| w.checks.valid() || (!params.strict && w.checks.every_country_has_cities);
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get() as u32)
+        .min(PARALLEL_ATTEMPTS);
+    let mut first = 0;
+    while first < max {
+        let group = threads.min(max - first);
+        let found = if group == 1 {
+            build_attempt(seed, first, params, true).filter(|w| accepted(w))
+        } else {
+            std::thread::scope(|scope| {
+                let runs: Vec<_> = (first..first + group)
+                    .map(|attempt| scope.spawn(move || build_attempt(seed, attempt, params, true)))
+                    .collect();
+                let worlds: Vec<Option<World>> = runs
+                    .into_iter()
+                    .map(|r| r.join().expect("planet attempt"))
+                    .collect();
+                worlds.into_iter().flatten().find(|w| accepted(w))
+            })
+        };
+        if let Some(w) = found {
             return w;
         }
-        last = Some(w);
+        first += group;
     }
-    last.expect("at least one attempt")
+    attempt_world(seed, max - 1, params)
+}
+
+/// One attempt in full, valid or not.
+pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
+    build_attempt(seed, attempt, p, false).expect("a full attempt always ends")
 }
 
 fn fall(d: u32, width: u32) -> i64 {
@@ -205,7 +236,9 @@ fn fall(d: u32, width: u32) -> i64 {
     (t * t) >> 10
 }
 
-pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
+/// With `give_up_early` an attempt of a strict planet stops as soon as a
+/// check that can no longer be met has failed.
+fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Option<World> {
     let grid = Grid::new(p.cells, p.radius_m);
     let cells = grid.cells();
     let s = seed ^ (u64::from(attempt) << 48);
@@ -232,6 +265,8 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
     let mut plate = vec![u8::MAX; cells];
     {
         let mut cost = vec![u32::MAX; cells];
+        let mut step = vec![0u32; cells];
+        let plate_salt = salt(11);
         let mut heap = BinaryHeap::new();
         for (i, &c) in seeds.iter().enumerate() {
             cost[c as usize] = 0;
@@ -247,9 +282,12 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
                 if plate[n as usize] != u8::MAX {
                     continue;
                 }
-                let dir = grid.dirs[n as usize];
-                let step = 40 + (((fbm(salt(11), dir, 3, 4) + 1024) * 5) >> 3) as u32;
-                let nd = d + step;
+                // The cost of entering a cell is the same from every side.
+                if step[n as usize] == 0 {
+                    let dir = grid.dirs[n as usize];
+                    step[n as usize] = 40 + (((fbm(plate_salt, dir, 3, 4) + 1024) * 5) >> 3) as u32;
+                }
+                let nd = d + step[n as usize];
                 if nd < cost[n as usize] {
                     cost[n as usize] = nd;
                     heap.push(Reverse((nd, n, pl)));
@@ -835,11 +873,14 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
         }
     }
     // How much buildable land of each biome lies around a site.
+    let mut seen = vec![u32::MAX; cells];
+    let mut near: Vec<(u32, u32)> = Vec::new();
     let around: Vec<[u32; 7]> = sites
         .iter()
         .map(|&site| {
             let mut a = [0u32; 7];
-            for (n, _) in ring(&grid, site, reach) {
+            ring_into(&grid, site, reach, &mut seen, &mut near);
+            for &(n, _) in &near {
                 let n = n as usize;
                 if buildable(n) && landmass[n] == landmass[site as usize] {
                     a[5] += grid.area[n] / 16;
@@ -945,6 +986,27 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
             });
         } else {
             want.push(None);
+        }
+    }
+
+    // The capitals settle the lead biomes and the land masses with
+    // countries: an attempt that fails these checks is not worth finishing.
+    if give_up_early && p.strict {
+        let mut leads: Vec<Biome> = want.iter().flatten().copied().collect();
+        leads.sort_unstable();
+        leads.dedup();
+        let mut masses = used.clone();
+        let single = masses
+            .iter()
+            .any(|&m| masses.iter().filter(|&&u| u == m).count() == 1);
+        masses.sort_unstable();
+        masses.dedup();
+        if cities.len() < p.countries
+            || leads.len() < HABITABLE.len()
+            || !(2..=3).contains(&masses.len())
+            || !single
+        {
+            return None;
         }
     }
 
@@ -1208,7 +1270,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
             .map_or(1000, |b| b as u32),
     };
 
-    World {
+    Some(World {
         grid,
         seed,
         attempt,
@@ -1231,6 +1293,29 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
         wanted_biome: want,
         biome_km2,
         checks,
+    })
+}
+
+/// Like `ring`, for many calls in a row: `seen` holds the start cell of the
+/// search that reached a cell last, so nothing is cleared between calls.
+fn ring_into(grid: &Grid, start: u32, radius: u32, seen: &mut [u32], out: &mut Vec<(u32, u32)>) {
+    out.clear();
+    out.push((start, 0));
+    seen[start as usize] = start;
+    let mut i = 0;
+    while i < out.len() {
+        let (c, d) = out[i];
+        i += 1;
+        if d >= radius {
+            continue;
+        }
+        for k in 0..8 {
+            let n = grid.nbr[c as usize][k];
+            if n != NONE && seen[n as usize] != start {
+                seen[n as usize] = start;
+                out.push((n, d + 1));
+            }
+        }
     }
 }
 
