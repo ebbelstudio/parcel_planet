@@ -10,6 +10,7 @@ Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster ba
 | Filiale, Abholpunkt | 1 m | 1 | Schalter, Regale, Packstation-Fächer |
 | Fahrzeug-Innenraum | 0,5 m | 1 bis 2 | Regale, Paletten, Kühlfächer, gesicherte Fächer |
 | Waggon | 0,5 m | 1 bis 2 | zusätzlich Sortierplätze für Bahnpost |
+| Fuhrparkhof | 1 m | 1 | Stellplätze, Zapfsäulen, Ladepunkte, Werkstattplätze für eigene Fahrzeuge (`fuhrpark.md`) |
 | Frachtterminal (Hafen, Bahnhof, Flughafen) | 8 m | 1 | Ladekräne, Ladeflächen, Förderbänder; am Flughafen später Packplätze für Luftfrachtcontainer (ULD) und Umschlag als Drehkreuz; feste Fläche je gekauftem Terminal, bei eigener Anlage die ganze Anlage |
 
 ## Bauteile
@@ -39,6 +40,19 @@ Grundausstattung in `content/grid_parts/sort_centre.ron`. Jedes Bauteil hat eine
 - Nicht erkannte Pakete ohne erreichbare Nachkontrolle sind ein Prüfungsfehler im Editor („Abweisband ohne Ziel“).
 - Fehlt Personal, sinkt der Durchsatz anteilig.
 - Maße im Sortierzentrum (07.12.2026, wie `crates/procgen/src/conveyor.rs` und `assets/pipeline/procgen.ron`): Zelle 1 m, Ebene 2,5 m, Bandoberkante auf Ebene n bei n × 2,5 m + 0,55 m. Das Hochband hat eine Rutsche je Zelle Länge, der Wendelförderer belegt 3 × 3 Zellen, das Teleskopband einen Sockel von 4 Zellen.
+
+### Anlagen für Fahrzeuge (Keith, 07.12.2026)
+
+In `content/grid_parts/fleet.ron`, baubar im Sortierzentrum und auf dem Fuhrparkhof (`FleetYard`). Sie zählen Fahrzeuge je Tag (`vehicles_per_day`), nicht Pakete je Stunde.
+
+| Aufgabe | Bauteile | Besonderheit |
+| --- | --- | --- |
+| `FuelPump` | Zapfsäule | Tanken zum Großhandelspreis beim Beladen, kein Umweg |
+| `Charger` | Ladepunkt, Schnellladesäule | Ladepunkt über Nacht, Schnellladesäule auch zwischen Touren |
+| `ServiceBay` | Werkstattplatz | Wartung und Reparatur, braucht Mechaniker, zwei Ebenen hoch (Hebebühne) |
+
+- Zapfsäule und Ladepunkte brauchen eine Zufahrt von der Straße. Fehlt sie, ist das ein Prüfungsfehler („Anlage ohne Zufahrt“).
+- Stellplätze für den Fuhrparkhof folgen mit dem Fahrzeug-Thread.
 
 ## Bedienung
 

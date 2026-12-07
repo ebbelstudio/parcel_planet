@@ -1,0 +1,35 @@
+// Tanken, Laden, Wartung und Pannen der Fahrzeuge (Keith, 07.12.2026; Startwerte für das Balancing).
+// Beträge in Hundertsteln Coins, Anteile in Promille. Die Automatik plant mit diesen Werten,
+// der Spieler stellt nur Tankschwelle, Wartungsintervall und Ersatzfahrzeuge ein.
+FleetBalance(
+    // Grundpreise.
+    diesel_cents_per_l: 180,
+    power_cents_per_kwh: 40,
+    // Öffentliche Tankstellen und Ladesäulen schlagen auf, eigene Zapfsäulen bekommen Großhandelsrabatt.
+    public_fuel_markup_permille: 250,
+    own_fuel_discount_permille: 150,
+    // Öffentliche Werkstatt: Aufschlag auf service_cents des Fahrzeugs und längere Standzeit.
+    public_workshop_markup_permille: 800,
+    own_service_minutes: 180,
+    public_service_minutes: 480,
+    // Halt an einer öffentlichen Tankstelle, Schnellladen auf 80 %.
+    refuel_stop_minutes: 10,
+    public_fast_charge_minutes: 40,
+    // Reserve, die bei jeder Tourplanung im Tank bleibt.
+    range_reserve_permille: 150,
+    // Standard: tanken unter 30 % Füllstand.
+    default_refuel_below_permille: 300,
+    // Wartungsintervall, das der Spieler einstellen darf (1000 = Herstellerangabe).
+    service_interval_min_permille: 500,
+    service_interval_max_permille: 2_000,
+    // Pannen je 1000 km in Promille: pünktlich gewartet, Zuschlag je volles überzogenes Intervall,
+    // Zuschlag je 100 Tage Fahrzeugalter.
+    breakdown_base_permille_per_1000km: 5,
+    breakdown_overdue_permille_per_1000km: 60,
+    breakdown_age_permille_per_1000km_per_100_days: 2,
+    // Nach einer Panne: Warten auf den Abschleppwagen, Abschleppen, Reparatur.
+    breakdown_wait_minutes: 60,
+    tow_base_cents: 20_000,
+    tow_cents_per_km: 500,
+    repair_permille_of_service: 1_500,
+)

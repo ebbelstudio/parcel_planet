@@ -109,8 +109,33 @@ pub enum VehicleClass {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Fuel {
-    Diesel { l_per_100km: u32 },
-    Electric { kwh_per_100km: u32 },
+    /// Consumption and tank size in litres.
+    Diesel { l_per_100km: u32, tank_l: u32 },
+    /// Consumption and battery size in kilowatt hours.
+    Electric {
+        kwh_per_100km: u32,
+        battery_kwh: u32,
+    },
+}
+
+impl Fuel {
+    /// Kilometres on a full tank or battery.
+    pub fn range_km(self) -> u32 {
+        let (per_100km, full) = match self {
+            Fuel::Diesel {
+                l_per_100km,
+                tank_l,
+            } => (l_per_100km, tank_l),
+            Fuel::Electric {
+                kwh_per_100km,
+                battery_kwh,
+            } => (kwh_per_100km, battery_kwh),
+        };
+        if per_100km == 0 {
+            return 0;
+        }
+        (u64::from(full) * 100 / u64::from(per_100km)) as u32
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -170,7 +195,13 @@ pub struct Vehicle {
     pub speed_kmh: u32,
     pub fuel: Fuel,
     pub price_cents: i64,
+    /// Fixed daily costs. Until vehicles drive, this is all their upkeep.
     pub maintenance_cents_per_day: i64,
+    /// Kilometres between two services, as the manufacturer recommends.
+    pub service_interval_km: u32,
+    /// Parts and labour of one service in an own service bay; a public
+    /// workshop adds `FleetBalance::public_workshop_markup_permille`.
+    pub service_cents: i64,
     pub available: Availability,
     /// Ships only: the containers on deck, which are its whole capacity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -590,6 +621,9 @@ pub enum GridSite {
     VehicleInterior,
     Wagon,
     FreightTerminal,
+    /// An own fleet yard: parking, fuel and service for vehicles away
+    /// from the sort centre.
+    FleetYard,
 }
 
 /// What a grid part does with the parcels that reach it.
@@ -610,6 +644,23 @@ pub enum GridRole {
     Spiral,
     /// Staff read rejected parcels by hand and put them back on the belt.
     ManualCheck,
+    /// Diesel pump for the firm's own vehicles.
+    FuelPump,
+    /// Charging point for the firm's own electric vehicles.
+    Charger,
+    /// Workshop bay where mechanics service and repair vehicles.
+    ServiceBay,
+}
+
+impl GridRole {
+    /// Parts that serve vehicles, not parcels: they count vehicles per
+    /// day instead of parcels per hour.
+    pub fn serves_vehicles(self) -> bool {
+        matches!(
+            self,
+            GridRole::FuelPump | GridRole::Charger | GridRole::ServiceBay
+        )
+    }
 }
 
 /// How well a scanner reads labels. Failure is never without cause: it
@@ -638,8 +689,12 @@ pub struct GridPart {
     pub size_cells: (u32, u32),
     /// Height in levels.
     pub levels: u32,
-    /// Parcels per hour at full staff.
+    /// Parcels per hour at full staff (parts for parcels only).
+    #[serde(default)]
     pub throughput_per_hour: u32,
+    /// Vehicles per day at full staff (parts for vehicles only).
+    #[serde(default)]
+    pub vehicles_per_day: u32,
     /// Workers needed at full throughput; fewer workers, less throughput.
     pub staff: u32,
     /// Chutes of a chute sorter, one destination each.
@@ -793,6 +848,51 @@ pub struct Balance {
     pub prices: PriceBalance,
     pub economy: EconomyBalance,
     pub licenses: LicenseBalance,
+    pub fleet: FleetBalance,
+}
+
+/// `balance/fleet.ron`: fuel, service and breakdowns of vehicles. The
+/// automatic fleet care plans with these values; the player only sets the
+/// policy (refuel level, service interval, reserve vehicles).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FleetBalance {
+    /// Base price of diesel and of power.
+    pub diesel_cents_per_l: i64,
+    pub power_cents_per_kwh: i64,
+    /// Extra at public stations and chargers, in permille of the base price.
+    pub public_fuel_markup_permille: u32,
+    /// Discount at the firm's own pumps (bulk delivery), in permille.
+    pub own_fuel_discount_permille: u32,
+    /// Extra a public workshop charges on `Vehicle::service_cents`.
+    pub public_workshop_markup_permille: u32,
+    /// Time a vehicle is away for one service.
+    pub own_service_minutes: u32,
+    pub public_service_minutes: u32,
+    /// A stop at a public station; a public fast charge to 80 %.
+    pub refuel_stop_minutes: u32,
+    pub public_fast_charge_minutes: u32,
+    /// Range the planner always keeps in the tank, in permille of the
+    /// full range.
+    pub range_reserve_permille: u32,
+    /// Default policy: refuel below this level, in permille of the tank.
+    pub default_refuel_below_permille: u32,
+    /// Service interval the player may set, in permille of the
+    /// manufacturer's interval.
+    pub service_interval_min_permille: u32,
+    pub service_interval_max_permille: u32,
+    /// Breakdowns per 1000 km in permille: when serviced on time, extra
+    /// per full interval overdue, extra per 100 days of age.
+    pub breakdown_base_permille_per_1000km: u32,
+    pub breakdown_overdue_permille_per_1000km: u32,
+    pub breakdown_age_permille_per_1000km_per_100_days: u32,
+    /// Waiting for the tow truck after a breakdown.
+    pub breakdown_wait_minutes: u32,
+    /// Towing to the workshop: fixed and per km.
+    pub tow_base_cents: i64,
+    pub tow_cents_per_km: i64,
+    /// A repair after a breakdown, in permille of a service.
+    pub repair_permille_of_service: u32,
 }
 
 /// `balance/licenses.ron`: the postal licence a firm buys in a country

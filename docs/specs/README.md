@@ -34,7 +34,7 @@ Gebaut wird in drei Wellen. Die Kurz-Specs je Thread stehen in `system-specs.md`
 | 2 | Planet und Darstellung | Art-Style und Meshy, Animation, Testschnittstelle und Logs |
 | 2 | Simulation und Wirtschaft | Kommandos und Events, Content-Daten |
 | 2 | Sortierzentren und Förderbänder | Raster-Editor, Content-Daten, UI-Designsystem |
-| 2 | Fahrzeuge und Routen | Raster-Editor, Content-Daten, Animation |
+| 2 | Fahrzeuge und Routen | Raster-Editor, Content-Daten, Fuhrpark (`fuhrpark.md`), Animation |
 | 3 | Netzwerk und Server | Kommandos und Events, Testschnittstelle und Logs |
 | 3 | KI-Gegner und Balancing-KI | Kommandos und Events, Content-Daten, Testschnittstelle und Logs |
 | 3 | Animation, Ton | Animation, Audio-Stil |
