@@ -1,6 +1,6 @@
 # Konzept: Staaten, Grenzen und Verkehrsnetze
 
-Stand: 07.12.2026. Status: Entwurf, wartet auf Keiths Freigabe. Führend ist das Online-Dokument https://claude.ai/artifact/SvEK5j2JXwZK8cakguhnyQ, diese Datei ist der Abzug davon. Das Konzept baut auf dem freigegebenen Konzept Weltkugel (`weltkugel.md`) und dem Konzept Stadtgenerierung (`stadtgenerierung.md`) auf und verfeinert deren Abschnitte zu Staaten und Fernverkehr.
+Stand: 07.12.2026. Status: von Keith am 07.12.2026 freigegeben, alle elf Fragen sind beantwortet. Führend ist das Online-Dokument https://claude.ai/artifact/SvEK5j2JXwZK8cakguhnyQ, diese Datei ist der Abzug davon. Das Konzept baut auf dem freigegebenen Konzept Weltkugel (`weltkugel.md`) und dem Konzept Stadtgenerierung (`stadtgenerierung.md`) auf und verfeinert deren Abschnitte zu Staaten und Fernverkehr.
 
 ## Kurzfassung
 
@@ -16,7 +16,7 @@ Die wichtigsten Entscheidungen:
 - **Zoll einmal je Sendung:** Verzollt wird beim Eintritt in den Zielstaat, als Wartezeit und Gebühr. Durchfahrt durch einen dritten Staat ist frei.
 - **Zustellung braucht Zulassung:** Ohne Vertrauen oder Zulassung im Zielstaat übergibt die Firma ihre Sendungen an der Grenze, im Hafen oder am Flughafen an die Staatspost oder einen Partner.
 
-Nicht Teil dieses Konzepts: das Innere der Städte, der Editor für Frachtterminals, Fahrpläne und die Bedienung des Fernverkehrs durch den Spieler. Elf Fragen an Keith stehen am Ende.
+Nicht Teil dieses Konzepts: das Innere der Städte, der Editor für Frachtterminals, Fahrpläne und die Bedienung des Fernverkehrs durch den Spieler. Die elf Fragen an Keith und seine Antworten stehen am Ende.
 
 ## Staaten darstellen
 
@@ -355,7 +355,7 @@ Grenzlinien, Bezirke, Übergänge und jedes Netz ziehen aus einem eigenen Zufall
 
 ## Umsetzungsstufen und Abnahme
 
-Umgesetzt wird erst nach Keiths Freigabe, in sechs Stufen. Die ersten beiden gehören zum Generator der Weltkugel (dort Stufen 4 und 5), die letzten beiden zum Bauabschnitt „Region und Welt“ des Design-Dokuments.
+Umgesetzt wird in sechs Stufen. Die ersten beiden gehören zum Generator der Weltkugel (dort Stufen 4 und 5), die letzten beiden zum Bauabschnitt „Region und Welt“ des Design-Dokuments.
 
 | Stufe | Inhalt | Wer | Abnahme über die Testschnittstelle |
 | --- | --- | --- | --- |
@@ -368,7 +368,7 @@ Umgesetzt wird erst nach Keiths Freigabe, in sechs Stufen. Die ersten beiden geh
 
 Mechanikfehler, nach denen die Stufen 5 und 6 gezielt suchen: Zoll umgehen über Wildnis oder Durchfahrt, doppelte Gebühr, Sendungen ohne Zustellweg, endlose Schlangen durch eine einzige Firma an der öffentlichen Abfertigung.
 
-## Fragen an Keith
+## Fragen an Keith und seine Antworten
 
 1. **Atlas-Stil für Staaten?** Im Orbit und auf dem Kontinent eine Grenzlinie mit weichem Farbsaum, die Landschaft bleibt sichtbar; volle Farbflächen nur im Kartenmodus „Politisch“ und auf der Minimap. Empfehlung: ja. Der Planet bleibt schön, und die Staaten sind trotzdem auf einen Blick zu lesen.
 2. **Am Boden Dinge statt Linie?** Zollstation, Grenzsteine, Flaggen und die Staatspost in Kennfarbe, dazu eine kurze Einblendung beim Überqueren. Empfehlung: ja. Eine gemalte Linie im Gelände würde das Stadtbild stören.
@@ -381,6 +381,11 @@ Mechanikfehler, nach denen die Stufen 5 und 6 gezielt suchen: Zoll umgehen über
 9. **Durchfahrt ohne Zulassung erlaubt?** Fahrzeuge dürfen jeden Staat durchqueren und an Häfen, Bahnhöfen und Flughäfen umschlagen, aber nur mit Vertrauen oder Zulassung abholen und zustellen. Empfehlung: ja. Verbote für die Durchfahrt wären schwer zu durchschauen.
 10. **Auslandspostamt als fester Übergabeort?** An jedem Übergang, Hafen und Flughafen übernimmt die Staatspost oder ein Partner die Sendungen. Empfehlung: ja. Das Abkommen aus dem Design-Dokument bekommt damit einen Ort auf der Karte.
 11. **Zuerst ohne Fähren, Binnenschiffe und Tunnel?** LKW fahren nicht auf Schiffe, Flüsse sind kein Verkehrsweg, die Bahn nimmt Pässe. Empfehlung: ja. Alle drei lassen sich später ergänzen, ohne das Netz umzubauen.
+
+Keith hat am 07.12.2026 alle elf Fragen mit Ja beantwortet. Zwei Antworten tragen einen Zusatz:
+
+- **Zu Frage 7:** Ja, und dasselbe gilt für Flugzeug und Schiff. Bahn, Schiff und Flugzeug verzollen also alle am Ziel; nur der LKW verzollt am Grenzübergang.
+- **Zu Frage 10:** Ja, es sei denn, die Firma darf selbst zustellen, weil sie die Zulassung hat. Die Übergabe am Auslandspostamt gilt nur für Firmen ohne Zulassung im Zielstaat.
 
 ## Grundlagen
 
