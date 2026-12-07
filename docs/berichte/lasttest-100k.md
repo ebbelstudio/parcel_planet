@@ -51,6 +51,15 @@
   die Box und dann exakt ohne Wurzel prüfen, nach Fehlversuchen weiter springen und genug Fläche für einen
   einzigen Versuch je Stadt einplanen. Nächster Hebel, falls nötig: Städte parallel erzeugen, denn jede hat
   ihren eigenen Zufallsstrom.
+- **Weltkugel** (`crates/planet`, `crates/sim/src/land.rs`, 07.12.2026, 2 Spieltage, 14.175 Gebäude): Welt
+  erzeugen 4,1 s statt 0,47 s, Prozess-Speicher 123 MB statt 16 MB, Spielstand laden im selben Prozess
+  176 ms statt 5 ms, Tickdauer unverändert (Mittel 0,001 ms, p99 0,014 ms). Davon braucht der Planet mit
+  6 × 256² Zellen rund 1,9 s, das feine Gelände der 20 Städte 0,16 s, der Rest ist die Stadtgenerierung,
+  die das Gelände jetzt aus Fluss- und Uferformen statt aus einem Streifen liest (rund 0,2 µs je Punkt).
+  Der Planet wird je Startwert einmal erzeugt und im Prozess gemerkt (die letzten vier); ein frisch
+  gestartetes Programm baut ihn beim Laden eines Spielstands neu (rund 2 s). Nächste Hebel: Planet in
+  einer Datei neben dem Spielstand ablegen, Würfelseiten und Städte parallel erzeugen, Höhen je Stadt
+  vorab in ein Raster legen.
 - **Ereignisse:** 3,4 Einwohner-Ereignisse je Einwohner und Tag (Arbeitsweg hin und zurück, Einkauf,
   Tagesplanung).
 

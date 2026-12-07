@@ -231,7 +231,7 @@ Die Verkehrswege entstehen aus dem Gelände: Eine Wegsuche findet den billigsten
 - **Natürliche Achsen:** Küstenebenen, Flusstäler und Pässe ergeben sich aus der Wegsuche. Der tiefste Sattel zwischen zwei Tälern wird zum Pass, eine Meerenge zur Schifffahrtsstraße.
 - **Häfen:** Eine Küstenzelle taugt als Hafen, wenn das Wasser davor tief genug ist und im Umkreis von 3 km viel Land liegt, die Stelle also in einer Bucht oder Flussmündung geschützt ist.
 - **Flughäfen:** Hauptstädte und große Städte bekommen einen Flughafen 5 bis 10 km außerhalb auf flachem Land. Die Bahn liegt in der üblichen Windrichtung. Der Abstand begrenzt den Lärm in der Stadt.
-- **Grenzübergänge:** Wo Straße oder Bahn eine Staatsgrenze kreuzen, entsteht ein Zollpunkt. Seefracht und Luftfracht verzollen am Hafen und Flughafen.
+- **Grenzübergänge:** Nur der LKW verzollt am Grenzübergang der Straße; je Landgrenze gibt es ein bis drei feste Übergänge. Bahn, Schiff und Flugzeug verzollen am Ziel, also im Zielbahnhof, Hafen oder Flughafen (Keith, 07.12.2026, Staatenkonzept Frage 7).
 - **Simulation:** Ein Fahrzeug im Fernverkehr ist ein Ereignis mit Abfahrt und Ankunft auf einer Strecke bekannter Länge. Es kostet keine Rechenzeit je Tick. Die Darstellung errechnet seine Position auf der Strecke.
 
 ## Darstellung von Orbit bis Straße
@@ -261,7 +261,7 @@ Gleicher Startwert, gleicher Generatorstand und gleiche Inhalte ergeben auf jede
 - **Eigener Zufallsstrom je Schritt:** Platten, Höhen, Klima, Staaten, Städte und Verkehr ziehen aus getrennten Strömen. Eine Änderung an einem Schritt verschiebt die anderen nicht.
 - **Feste Reihenfolge:** Zellen werden nach Nummer bearbeitet, Warteschlangen lösen Gleichstände über die Zellnummer. Parallel laufen nur Schritte, deren Ergebnis nicht von der Reihenfolge abhängt.
 - **Versuchszähler:** Erfüllt eine Welt die Gültigkeitsbedingungen nicht, zählt der Generator den Versuch hoch. Der Zähler steht im Log.
-- **Generatorstand:** Der Spielstand speichert Startwert, Versuchszähler, Generatorstand und eine Prüfsumme des Grobrasters. Passt die Prüfsumme beim Laden nicht, meldet das Spiel den Fehler, statt eine andere Welt zu zeigen.
+- **Generatorstand:** Der Spielstand speichert den Startwert und eine Prüfsumme des Planeten; der Planet wird beim Laden neu erzeugt. Der Stadtplan liegt dagegen im Spielstand und wird nicht neu berechnet. Passt die Prüfsumme beim Laden nicht, meldet das Spiel den Fehler, statt eine andere Welt zu zeigen.
 - **Prüfung:** Feste Prüfsummen für zehn Startwerte laufen auf macOS, Linux und Windows.
 
 Leistungsziele. Die Werte sind Schätzungen und werden mit dem Prototyp gemessen.
@@ -423,7 +423,7 @@ Keith hat das Konzept am 07.12.2026 freigegeben, ohne die Fragen einzeln zu bean
 4. **Wildnis.** Darf es Land ohne Staat geben (Polkappen, Hochgebirge, Wüste)? Empfehlung: ja. Die Staaten bleiben dadurch gleich groß, und die Welt wirkt natürlicher.
 5. **Ressourcen aus Geologie und Klima.** Sollen Vorkommen aus Gebirgen, Becken und Klima folgen statt aus einer festen Liste je Biom? Empfehlung: ja, mit der Zusage, dass jede Ressource mindestens einmal vorkommt.
 6. **Tageszeit.** Eine Weltzeit für alle Städte oder Zeitzonen je Staat? Empfehlung: zuerst eine Weltzeit, mit einer Beleuchtung der Orbitansicht, die nur Optik ist. Zeitzonen wären reizvoll für den Nachtflug, verdoppeln aber den Aufwand bei Tagesplänen und Fahrplänen.
-7. **Welt im Spielstand.** Reicht es, Startwert, Versuchszähler, Generatorstand und Prüfsumme zu speichern? Empfehlung: ja. Ein Spielstand aus einem älteren Generatorstand lädt dann nur mit dem dazu passenden Spiel.
+7. **Welt im Spielstand.** Reicht es, Startwert, Versuchszähler, Generatorstand und Prüfsumme zu speichern? Empfehlung: ja. Ein Spielstand aus einem älteren Generatorstand lädt dann nur mit dem dazu passenden Spiel. **Stand der Umsetzung (07.12.2026):** Die Welt kommt aus dem Startwert, der Stadtplan liegt im Spielstand.
 8. **Ländliche Erzeuger und Dörfer.** Sollen Bergwerke, Höfe und Dörfer eigene kleine Karten im Umland bekommen? Empfehlung: ja, aber erst mit dem Bauabschnitt Wirtschaft.
 9. **Prototyp zuerst.** Soll als Erstes der Prototyp des Grobrasters mit zehn Kartenbildern gebaut werden, bevor das Spiel angefasst wird? Empfehlung: ja. Erst die Bilder zeigen, ob Kontinente, Staaten und Flüsse so aussehen wie gewünscht.
 
