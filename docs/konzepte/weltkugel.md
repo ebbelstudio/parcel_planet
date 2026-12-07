@@ -260,7 +260,7 @@ Leistungsziele. Die Werte sind Schätzungen und werden mit dem Prototyp gemessen
 | Miniplanet für Tests (25 km Radius, 32 × 32 Zellen je Seite) | unter 50 ms |
 | Arbeitsspeicher des Grobrasters | unter 8 MB |
 | Geländeabfrage an einem Punkt | unter 200 ns |
-| Höhenraster einer Stadtkarte (16 m Raster, 12 × 12 km) | unter 1,5 MB, bei Bedarf berechnet |
+| Höhenraster eines Baufensters (16 m Raster, 6 × 6 km) | unter 0,5 MB, bei Bedarf berechnet |
 | Tickdauer der Simulation | unverändert, Fernverkehr läuft über Ereignisse |
 | Sichtbare Geländestücke | höchstens 400, zusammen unter 1,5 Millionen Dreiecke |
 
@@ -268,38 +268,47 @@ Neue Abfragen der Testschnittstelle: Übersicht der Welt mit Radius, Landanteil,
 
 ## Schnittstelle zur Stadtgenerierung
 
-Die Welt übergibt jeder Stadt einen Bauplatz mit flacher Karte, die Stadt gibt ihr Straßennetz und ihre Anschlusspunkte zurück. Der Stadtgenerator sieht nie die Kugel.
+Die Welt übergibt jeder Stadt einen Bauplatz mit flacher Karte, die Stadt gibt ihr Straßennetz und ihre Anschlusspunkte zurück. Der Stadtgenerator sieht nie die Kugel. Die Schnittstelle ist mit dem [Konzept der Stadtgenerierung](https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9) abgestimmt (07.12.2026).
+
+Grundlagen:
+
+- **Koordinaten:** ganzzahlige Dezimeter auf der Karte. Die Umrechnung zwischen Karte und Welt ist eine Funktion der Welt.
+- **Karte und Baufenster:** Die Karte ist der Koordinatenraum mit 4 bis 8 km Radius. Gerechnet wird nur im Baufenster, dessen Radius aus der Ziel-Einwohnerzahl folgt (etwa 2 bis 3 km). Die Formel steht in content/worldgen, damit Welt und Stadt denselben Wert nutzen.
+- **Wachstum:** Wächst die Stadt, fordert sie einen Erweiterungsring von 250 m an. Die Welt füllt das Raster dafür nach und setzt die Zufahrten nach außen fort.
 
 Die Welt liefert je Stadt:
 
 | Angabe | Inhalt |
 | --- | --- |
 | Stammdaten | Nummer, Name, Staat, Hauptstadt ja oder nein, Ziel-Einwohnerzahl, eigener Zufallsstrom |
-| Karte | Anker auf der Kugel, Nordrichtung, Radius der Karte (aus der Einwohnerzahl, 4 bis 8 km) |
-| Gelände | Abfrage für Höhe, Bodentyp, Neigung und Wasser an jedem Kartenpunkt, dazu ein fertiges Raster mit 16 m |
-| Wasser | Küstenlinie, Flüsse und Seen als Linienzüge mit Breite und Fließrichtung |
-| Zufahrten | Für jede Fernstraße und jedes Gleis: Punkt am Kartenrand, Richtung, Klasse und Zielstadt |
+| Karte | Anker auf der Kugel (Stadtkoordinate), Nordrichtung, Radius der Karte, Radius des Baufensters |
+| Gelände | Höhenraster mit 16 m, nur im Baufenster gefüllt, dazu eine Punktabfrage für Höhe, Bodentyp und Neigung |
+| Wasser | Küstenlinie, Flüsse und Seen als Linienzüge. Flusslinien tragen die Breite je Stützpunkt und die Fließrichtung. Wasserkanten werden nur aus diesen Linienzügen abgeleitet, nicht aus dem Raster. |
+| Zufahrten | Für jede Fernstraße: Punkt am Rand des Baufensters, Richtung, Klasse und Zielstadt. Die Strecke bis zur Nachbarstadt gehört der Welt. |
+| Gleis | Linienzug des Gleises durch die Karte |
 | Hafen | Uferabschnitt für die Kaimauer und Richtung zur See, falls die Stadt einen Hafen hat |
 | Umfeld | Biom, Temperatur, Regen und übliche Windrichtung |
-| Zusage | Der Bauplatz hat genug bebaubare Fläche für die Zielgröße samt Reserve |
+| Zusage | Die bebaubare Fläche im Baufenster ist mindestens das 1,6-Fache des Bedarfs. Bebaubar heißt: Neigung bis 25 %, trocken, mit Uferabstand. |
 
 Die Stadt gibt zurück:
 
 | Angabe | Inhalt |
 | --- | --- |
-| Straßen und Grundstücke | wie heute, in Metern der Karte |
-| Anschlusspunkte | Wo die Hauptstraßen die Zufahrten aufnehmen, wo Bahnhof und Hafengelände liegen |
-| Stadtfläche | Umriss der geplanten Stadt, damit Fernstraßen außen herumgeführt und ferne Ansichten gezeichnet werden können |
-| Geländeänderungen | Liste von eingeebneten Flächen, die die Geländefunktion übernimmt |
+| Straßen und Grundstücke | wie heute, in Dezimetern der Karte |
+| Marktpunkt | Der Markt darf bis zu 300 m von der Stadtkoordinate abrücken |
+| Anschlusspunkte | Wo die Hauptstraßen die Zufahrten aufnehmen und wo das Hafengelände liegt |
+| Bahnhof | Bahnhofsblock und Anschlusspunkt. Die Stadt setzt den Bahnhof an das Gleis der Welt, auf ein gerades, flaches Stück von mindestens 300 m, 400 bis 900 m vom Markt entfernt. |
+| Stadtfläche | Umriss der geplanten Stadt samt Umlandgürtel, damit Fernstraßen außen herumgeführt und ferne Ansichten gezeichnet werden können |
+| Geländeänderungen | Eingeebnete Flächen als Vielecke mit Zielhöhe. Die Welt legt sie als Überlagerung auf das Gelände, auch für den Client. |
 
 Regeln:
 
 - Die Stadt hängt nur von ihrem Bauplatz und den Inhalten ab. Städte können deshalb parallel und in beliebiger Reihenfolge erzeugt werden.
 - Die Stadt ändert kein Gelände außerhalb ihrer Karte.
 - Die Hauptstraßen laufen zu den Zufahrten, nicht mehr zu den zwei nächsten Städten.
+- Die Welt führt das Gleis so durch die Karte, dass im Abstand von 400 bis 900 m zur Stadtkoordinate ein gerades, flaches Stück von mindestens 300 m liegt.
+- Dörfer und Einzelhöfe zwischen den Städten gehören zur Welt.
 - Ablauf: Welt bis zu den Bauplätzen, dann alle Städte, dann schließt die Welt die Fernwege an die Anschlusspunkte an.
-
-Diese Schnittstelle ist ein Vorschlag an den Thread der Stadtgenerierung und wird über den Koordinator abgestimmt.
 
 ## Algorithmus in Pseudocode
 
