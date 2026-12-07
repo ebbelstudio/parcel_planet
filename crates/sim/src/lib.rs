@@ -17,6 +17,7 @@ pub mod license;
 mod query;
 mod queue;
 pub mod rng;
+pub mod score;
 pub mod terrain;
 pub mod town;
 pub mod trig;

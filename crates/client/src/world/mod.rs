@@ -51,6 +51,8 @@ pub struct WorldOptions {
     pub city: Option<u64>,
     /// Citizens instead of the setup's number.
     pub citizens: Option<u32>,
+    /// Firms in the game: the player (firm 0) and competitors (ranking).
+    pub firms: u32,
 }
 
 pub struct WorldPlugin {
@@ -460,7 +462,7 @@ fn start_game(
         setup: SetupId::new(o.setup.clone()).map_err(|e| format!("setup: {e:?}"))?,
         citizens: o.citizens,
         cities: None,
-        firms: 1,
+        firms: o.firms,
     };
     content
         .setups

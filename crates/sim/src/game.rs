@@ -5,6 +5,7 @@ use crate::clock::Clock;
 use crate::license::{self, LicenseChange, Licensing};
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
+use crate::score::FirmStats;
 use crate::terrain::{Coast, Terrain};
 use crate::town::CityStreets;
 use crate::world::{self, Building, City, Country, Port, River};
@@ -20,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 5;
+pub const SAVE_FORMAT_VERSION: u16 = 6;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -53,6 +54,8 @@ pub struct Firm {
     pub home_city: CityId,
     pub prices: BTreeMap<ServiceRef, PriceTierId>,
     pub vehicles: Vec<VehicleId>,
+    /// Deliveries for the ranking (`score`).
+    pub stats: FirmStats,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -289,6 +292,7 @@ impl Game {
                     .map(|s| (s.clone(), default_tier.clone()))
                     .collect(),
                 vehicles: Vec::new(),
+                stats: FirmStats::new(content.balance.ranking.window_days),
             });
             let founded = em.emit(
                 Cause::WorldGen,

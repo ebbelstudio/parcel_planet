@@ -363,4 +363,10 @@
         summary: "UI-Baum nicht schreibbar.",
         details: "Die Datei für --ui-tree konnte nicht geschrieben werden. Pfad und Rechte prüfen.",
     ),
+    (
+        code: "E-UI-0041",
+        system: "ui",
+        summary: "HUD kann den Spielstand nicht lesen.",
+        details: "Eine der Abfragen firm.balance_sheet, firm.ranking oder world.summary ist fehlgeschlagen. Kontostand und Rangliste zeigen den letzten Stand. Fehlertext im Log und die Abfrage mit pp-cli prüfen.",
+    ),
 ]

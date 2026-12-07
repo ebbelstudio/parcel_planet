@@ -110,7 +110,7 @@ fn route_intents(
                     theme.tokens.toast_seconds,
                 ));
             }
-            other if crate::new_game::COMMANDS.contains(&other) => {}
+            other if crate::new_game::COMMANDS.contains(&other) || crate::hud::COMMANDS.contains(&other) => {}
             other => warn!(
                 code = "E-UI-0030",
                 command = other,

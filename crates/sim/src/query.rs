@@ -2,7 +2,8 @@
 //! internal data. With a `viewer` firm only what that firm may see is returned.
 
 use crate::citizens::{NextKind, State as CitizenState, purpose_from_u8};
-use crate::game::Game;
+use crate::game::{Game, VehicleRecord};
+use crate::score::{self, Score, WindowStats};
 use crate::town::{CityStreets, RoadClass};
 use content::BuildingKind;
 use protocol::{Account, Cents, FirmId};
@@ -73,6 +74,14 @@ impl Game {
                     .collect();
                 Ok(json!({"firm": firm, "prices": prices}))
             }
+            "firm.balance_sheet" => {
+                let firm = self.firm_arg(args)?;
+                if viewer.is_some_and(|v| v != firm) {
+                    return Err(QueryError::NotVisible(viewer.map_or(0, |v| v.0)));
+                }
+                Ok(self.q_balance_sheet(firm))
+            }
+            "firm.ranking" => self.q_ranking(viewer, args),
             "firm.licenses" => {
                 let firm = self.firm_arg(args)?;
                 if viewer.is_some_and(|v| v != firm) {
@@ -392,21 +401,124 @@ impl Game {
 
     fn q_firm_finances(&self, firm: FirmId) -> Value {
         let f = &self.state.firms[firm.index()];
-        let daily: i64 = f
+        json!({
+            "firm": firm,
+            "name": f.name,
+            "home_city": f.home_city,
+            "cash_cents": self.state.ledger.balance(&Account::Firm(firm)),
+            "daily_costs_cents": self.daily_costs(firm),
+        })
+    }
+
+    fn daily_costs(&self, firm: FirmId) -> i64 {
+        self.state.firms[firm.index()]
             .vehicles
             .iter()
             .map(|v| {
                 self.content.vehicles[&self.state.vehicles[v.index()].model]
                     .maintenance_cents_per_day
             })
-            .sum();
+            .sum()
+    }
+
+    /// Book values of a firm's vehicles: (vehicle, purchase price, book value).
+    fn vehicle_values(&self, firm: FirmId) -> impl Iterator<Item = (&VehicleRecord, i64, i64)> {
+        let today = self.rules.clock.day(self.state.tick);
+        let economy = &self.content.balance.economy;
+        self.state.firms[firm.index()].vehicles.iter().map(move |v| {
+            let r = &self.state.vehicles[v.index()];
+            let price = self.content.vehicles[&r.model].price_cents;
+            let age = today.saturating_sub(self.rules.clock.day(r.purchased));
+            (r, price, score::vehicle_value(economy, price, age))
+        })
+    }
+
+    /// Company value = equity of the balance sheet: cash plus vehicles at book
+    /// value minus debts (a negative cash balance until loans exist).
+    pub fn company_value(&self, firm: FirmId) -> i64 {
+        let cash = self.state.ledger.balance(&Account::Firm(firm)).0;
+        cash + self.vehicle_values(firm).map(|(_, _, v)| v).sum::<i64>()
+    }
+
+    fn q_balance_sheet(&self, firm: FirmId) -> Value {
+        let cash = self.state.ledger.balance(&Account::Firm(firm)).0;
+        let vehicles: Vec<Value> = self
+            .vehicle_values(firm)
+            .map(|(r, price, value)| {
+                json!({"vehicle": r.id, "model": r.model, "purchase_cents": price, "book_value_cents": value})
+            })
+            .collect();
+        let vehicles_value: i64 = self.vehicle_values(firm).map(|(_, _, v)| v).sum();
+        let assets = cash.max(0) + vehicles_value;
+        let liabilities = (-cash).max(0);
         json!({
             "firm": firm,
-            "name": f.name,
-            "home_city": f.home_city,
-            "cash_cents": self.state.ledger.balance(&Account::Firm(firm)),
-            "daily_costs_cents": daily,
+            "name": self.state.firms[firm.index()].name,
+            "day": self.rules.clock.day(self.state.tick),
+            "cash_cents": cash,
+            "vehicles": vehicles,
+            "vehicles_value_cents": vehicles_value,
+            "assets_cents": assets,
+            "liabilities_cents": liabilities,
+            "equity_cents": assets - liabilities,
+            "daily_costs_cents": self.daily_costs(firm),
         })
+    }
+
+    /// Score of every firm, best first (ties: lower firm id first).
+    pub fn ranking(&self) -> Vec<(FirmId, Score, WindowStats)> {
+        let today = self.rules.clock.day(self.state.tick) as u32;
+        let r = &self.content.balance.ranking;
+        let mut all: Vec<_> = self
+            .state
+            .firms
+            .iter()
+            .map(|f| {
+                let w = f.stats.window(today);
+                let s = score::score(r, self.company_value(f.id), &w, f.stats.in_transit);
+                (f.id, s, w)
+            })
+            .collect();
+        all.sort_by(|a, b| b.1.total.cmp(&a.1.total).then(a.0.cmp(&b.0)));
+        all
+    }
+
+    /// Top `top` places (default 3) plus the viewer's place. Other firms show
+    /// only name and score; the parts are private like the finances.
+    fn q_ranking(&self, viewer: Option<FirmId>, args: &Value) -> Result<Value, QueryError> {
+        let top = match args.get("top") {
+            None | Some(Value::Null) => 3,
+            Some(_) => arg_u64(args, "top")? as usize,
+        };
+        let entry = |rank: usize, (firm, s, w): &(FirmId, Score, WindowStats)| {
+            let f = &self.state.firms[firm.index()];
+            let mut e = json!({"rank": rank, "firm": firm, "name": f.name, "score": s.total});
+            if viewer.is_none_or(|v| v == *firm) {
+                e["parts"] = json!({
+                    "company_value_cents": self.company_value(*firm),
+                    "value_points": s.value_points,
+                    "delivered_points": s.delivered_points,
+                    "in_transit_points": s.in_transit_points,
+                    "delivered_window": w.delivered,
+                    "delivered_total": f.stats.delivered_total,
+                    "in_transit": f.stats.in_transit,
+                    "in_transit_counted": s.counted_in_transit,
+                    "pace_permille": s.pace_permille,
+                    "avg_delivery_minutes": w.avg_minutes(),
+                    "seconds_per_km": w.seconds_per_km(),
+                });
+            }
+            e
+        };
+        let all = self.ranking();
+        let own = viewer.and_then(|v| all.iter().position(|(f, _, _)| *f == v));
+        Ok(json!({
+            "day": self.rules.clock.day(self.state.tick),
+            "window_days": self.content.balance.ranking.window_days,
+            "firms": all.len(),
+            "top": all.iter().take(top).enumerate().map(|(i, e)| entry(i + 1, e)).collect::<Vec<_>>(),
+            "own": own.map(|i| entry(i + 1, &all[i])),
+        }))
     }
 
     fn q_city_overview(&self, id: u64) -> Result<Value, QueryError> {

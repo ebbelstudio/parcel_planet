@@ -60,7 +60,8 @@ Neue Komponenten entstehen nur im Kit, mit Beispielseite in der Komponenten-Gale
 
 ## Bildschirmaufbau
 
-- **Oben:** Firma, Kontostand, Datum und Uhrzeit, Tempo mit Abstimmung, Meldungszähler.
+- **Oben:** Firma, Kontostand, Datum und Uhrzeit, Tempo mit Abstimmung, Meldungszähler. Der Kontostand ist ein Knopf (`hud.top.balance`) und öffnet die Bilanz (`hud.balance_sheet.panel`).
+- **Rechts oben:** Rangliste (`hud.ranking.card`): Plätze 1 bis 3 (`hud.ranking.place_1` bis `place_3`) und der eigene Platz (`hud.ranking.own`), wenn er nicht darunter ist; die eigene Zeile ist fett, ein Punkt in der Firmenfarbe steht vor jedem Namen.
 - **Links:** Werkzeugleiste (Bauen, Routen, Personal, Finanzen, Verträge, Karten-Einfärbungen).
 - **Rechts:** Inspektor für das ausgewählte Objekt.
 - **Unten:** kontextabhängige Leiste, etwa Bauteile im Raster-Editor oder die Stoppliste im Routenplaner.

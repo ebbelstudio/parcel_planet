@@ -2,4 +2,9 @@
 EconomyBalance(
     // Mehrleistung der bevorzugten Industrie eines Staates in Promille.
     favoured_industry_bonus_permille: 250,
+    // Fahrzeuge verlieren ihren Wert gleichmäßig über diese Zahl Spieltage
+    // bis auf den Restwert (Promille des Kaufpreises). Geht in den
+    // Unternehmenswert der Bilanz ein.
+    vehicle_writeoff_days: 1825,
+    vehicle_residual_permille: 100,
 )
