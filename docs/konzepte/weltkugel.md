@@ -180,9 +180,9 @@ Staaten entstehen aus der Landschaft: Zuerst werden die besten Siedlungsplätze 
 
 **Einwohner.** Innerhalb eines Staates sinkt die Größe mit dem Rang: Die Hauptstadt ist am größten, die vierte Stadt am kleinsten. Die Summe ist für alle Staaten gleich, wie es das Design verlangt.
 
-**Ressourcen.** Vorkommen folgen aus Geologie und Klima statt aus einer festen Liste je Biom:
+**Rohstoffe als Standortfaktoren.** Vorkommen folgen aus Geologie und Klima statt aus einer festen Liste je Biom. Sie legen nur fest, wo welche Industrie sitzt:
 
-| Ressource | Vorkommen |
+| Rohstoff | Wo die Industrie dazu sitzt |
 | --- | --- |
 | Erz | an Gebirgen aus Plattenkollision |
 | Stein | Hügel und Bergland |
@@ -194,7 +194,7 @@ Staaten entstehen aus der Landschaft: Zuerst werden die besten Siedlungsplätze 
 | Milch | Weideland: gemäßigt und Gebirgstäler |
 | Obst | warm und feucht |
 
-Ein Staat hat die Ressourcen, die auf seinem Gebiet vorkommen. Seine bevorzugte Industrie wird wie bisher aus den Industrien gewählt, deren Rohstoffe er selbst hat. Erzeuger stehen an den Vorkommen im Umland und sind über Landstraßen angebunden. Rohstoffe bestimmen nur, wo welche Industrie steht und welche Sendungen diese Industrie erzeugt. Transportiert werden ausschließlich Briefe, Pakete, Sperrgut und Container, es gibt keinen Transport von Schüttgut oder Flüssigkeiten (Keith, 07.12.2026).
+Ein Staat hat die Ressourcen, die auf seinem Gebiet vorkommen. Seine bevorzugte Industrie wird wie bisher aus den Industrien gewählt, deren Rohstoffe er selbst hat. Erzeuger stehen an den Vorkommen im Umland und sind über Landstraßen angebunden. Rohstoffe sind nur Standortfaktoren: Sie bestimmen, welche Industrie wo sitzt und welche Sendungen sie verschickt. Rohstoffe werden nie als Fracht bewegt. Sendungen sind ausschließlich Pakete und Briefe. Container sind nur ein Hilfsmittel, um Pakete gebündelt effizienter zu transportieren (Keith, 07.12.2026).
 
 **Gültigkeit.** Eine Welt wird nur angenommen, wenn alle Bedingungen erfüllt sind. Sonst wird mit demselben Startwert und dem nächsten Versuchszähler neu erzeugt.
 
@@ -216,6 +216,7 @@ Die Verkehrswege entstehen aus dem Gelände: Eine Wegsuche findet den billigsten
 | See | Verbindungen zwischen allen Häfen über tiefes Wasser | Länge, Abstand zur Küste, kein Eis, Rabatt auf vorhandenen Linien | Häfen |
 | Luft | Großkreise zwischen Flughäfen, kein Netz nötig | keine | Flughäfen |
 
+- **Zweck:** Auf allen Achsen reisen nur Pakete und Briefe. Im Fernverkehr werden sie in Containern gebündelt. Häfen, Bahnhöfe und Flughäfen sind die Orte, an denen diese Bündel umgeschlagen werden.
 - **Natürliche Achsen:** Küstenebenen, Flusstäler und Pässe ergeben sich aus der Wegsuche. Der tiefste Sattel zwischen zwei Tälern wird zum Pass, eine Meerenge zur Schifffahrtsstraße.
 - **Häfen:** Eine Küstenzelle taugt als Hafen, wenn das Wasser davor tief genug ist und im Umkreis von 3 km viel Land liegt, die Stelle also in einer Bucht oder Flussmündung geschützt ist.
 - **Flughäfen:** Hauptstädte und große Städte bekommen einen Flughafen 5 bis 10 km außerhalb auf flachem Land. Die Bahn liegt in der üblichen Windrichtung. Der Abstand begrenzt den Lärm in der Stadt.
