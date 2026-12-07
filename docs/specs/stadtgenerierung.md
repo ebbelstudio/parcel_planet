@@ -31,7 +31,19 @@ Städte sehen europäisch gewachsen aus: Straßen mit Kurven, die dem Gelände, 
 
 Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer zählen kürzer), nicht Kreisen: Kern, Rand, Vorstadt. Geplante, unbebaute Blöcke erscheinen als Felder mit Feldwegen und bilden den Übergang ins Umland.
 
+## Nacharbeit nach Keiths Rückmeldung (07.12.2026)
+
+- Grundstücke sind Vierecke entlang der Straße (`outline`: Front Anfang, Front Ende, hinten Ende, hinten Anfang). Die Seiten stehen senkrecht zur Straße, Nachbarn teilen sie, hinten liegt die Grenze in der Mitte zwischen zwei Straßen. Die Hausfläche wird aus der wirklichen Form berechnet, das Haus steht immer im Grundstück. (Test: `cities_get_streets_blocks_plots_and_houses`)
+- Blöcke, die tiefer sind als zwei Grundstücksreihen, werden entlang des Richtungsfelds geteilt, im Kern auch mit Gassen. (nur Absprache)
+- Dichte Kerne mit Reihen Wand an Wand ab `centre.min_population` (1200).
+- `built` eines Segments: Hauptstraße, Haus am Abschnitt oder kürzester Weg von dort zur Mitte (`mark_built`). Mehr als die Hälfte der gebauten Nebenstraßen trägt Häuser. (Test: derselbe)
+- Jedes Grundstück hat `yard`: `garden`, `garage`, `parking` oder `paved`, Anteile je Stil in `yard_permille`. Der Client zeichnet danach Garten, Garage oder Stellplätze. (Test: derselbe)
+- Messung: Welterzeugung 100.000 Einwohner, 20 Städte: 601 ms (vorher 266 ms), Spielstand 3,1 MB (vorher 1,9 MB). Das Ziel von 600 ms ist knapp erreicht; größter Posten ist die Blockteilung mit erneutem Graphaufbau.
+- Offen aus dieser Stufe: Läden und Arbeitsstätten in den Zeilen des Kerns, Innenhöfe großer Kernblöcke, Ring nur wo das Gelände ihn trägt.
+
 ## Schnittstellen
+
+- Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
 
 - **Welt an Stadt:** Baufenster in Kartenmetern, Ziel-Einwohner, Zufallsstrom, Geländeabfrage, Ufer und Flüsse als Linienzüge mit Breite, Zufahrten am Rand des Baufensters (Punkt, Richtung, Klasse), Gleis als Linienzug, Hafenabschnitt, Biom und Wind. Bis die neue Welt steht, liefert ein Adapter diese Eingaben aus der heutigen Welt.
 - **Stadt an Welt:** Marktpunkt, Anschlusspunkte, Umriss der geplanten Fläche, eingeebnete Flächen mit Zielhöhe. Den Bahnhof setzt die Stadt an das Gleis der Welt.

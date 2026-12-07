@@ -45,7 +45,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
     - Innenstadtblöcke sind 70 bis 100 m lang, damit lange Häuserzeilen entstehen.
   - Die Stadt wächst in Ringen von 100 m von innen nach außen. Gebaut sind die Hauptstraßen und alles bis zum äußersten bewohnten Ring, der Rest ist geplant und kommt mit dem Wachstum.
   - Alle Werte stehen in content/worldgen. Die Abfragen heißen `city.streets` und `city.plots`.
-- **Stadtgenerierung, Zielkonzept (Keith, freigegeben 07.12.2026):** Ausführlich mit Pseudocode und Quellen in `docs/konzepte/stadtgenerierung.md` (Quelle: https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9), Arbeitsauftrag in `docs/specs/stadtgenerierung.md`. Die neun offenen Fragen des Konzepts gelten mit der Freigabe als nach den Empfehlungen entschieden. Der Abschnitt „Stadtbild“ oben beschreibt den ersten Generator und wird Stufe für Stufe ersetzt. Beschlossen ist:
+- **Stadtgenerierung, Zielkonzept (Keith, freigegeben 07.12.2026):** Ausführlich mit Pseudocode und Quellen in `docs/konzepte/stadtgenerierung.md` (Quelle: https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9), Arbeitsauftrag in `docs/specs/stadtgenerierung.md`. Die neun offenen Fragen des Konzepts gelten mit der Freigabe als nach den Empfehlungen entschieden. Der Abschnitt „Stadtbild“ oben beschreibt den ersten Generator; er ist seit dem 07.12.2026 durch `crates/sim/src/town/` ersetzt, es gilt die Spec. Beschlossen ist:
   - Der Block ist die Grundeinheit. Erst entsteht ein Netz, das brauchbare Blöcke ergibt, dann umschließen Häuserzeilen jeden Block lückenlos. Parzellen werden nicht mehr einzeln an Straßen gestempelt.
   - Hauptstraßen entstehen als billigste Wege über das Gelände zu den Ortseingängen (Steigung, Kurven, Brücken als Kosten). Nebenstraßen folgen einem Richtungsfeld aus Hauptstraße, Ufer, Höhenlinien, Platz und Ring. Straßen bestehen aus Geraden und Bögen mit Mindestradien.
   - Stadttypen sind Größenklasse (Dorf, Kleinstadt, Stadt) plus Lagemerkmale (Hafen, Hang, Fluss), keine getrennten Generatoren.
@@ -55,6 +55,13 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
   - Geplante, noch unbebaute Blöcke erscheinen als Felder mit Feldwegen und bilden so den Übergang ins Umland.
   - Fassadenfamilien Klinker, Putz und Mediterran werden je Klimazone und Viertel gewählt. Dafür bekommen die Modelle ein Feld `facade` in den Metadaten.
   - Der Stadtplan wird mit Generatorversion im Spielstand gespeichert und nicht bei jedem Laden neu berechnet. Ganzzahlen und fester Zufall wie bisher.
+- **Stadtgenerierung, Nacharbeit (Keith, 07.12.2026):** Umgesetzt in `crates/sim/src/town/`, der erste Generator ist ersetzt.
+  - Grundstücke und Häuser schmiegen sich an den Straßenverlauf. Ein Grundstück ist ein Viereck entlang der Straße (`outline`), seine Seiten stehen senkrecht zur Straße und fächern in Kurven auf, hinten endet es in der Blockmitte. Blöcke und Straßenzüge werden so natürlich gefüllt, nicht mit lauter Rechtecken.
+  - Zu tiefe Blöcke bekommen eine weitere Straße oder Gasse durch ihre Mitte.
+  - Es gibt dichte Stadtkerne, in denen Haus an Haus steht, auch in kleinen Orten ab 1200 Einwohnern.
+  - Straßennetz und Bebauung passen zusammen: Gebaut ist eine Straße nur, wenn an ihr Häuser stehen oder sie zur Mitte führt, dazu die Hauptstraßen. Der Rest des Plans ist Reserve für das Wachstum. Freistehende Grundstücke nimmt das breiteste passende Gebäude, so füllt sich die Stadt dicht von der Mitte nach außen.
+  - Nicht jedes Haus hat einen Garten: Jedes Grundstück hat eine Hofnutzung `yard`, nämlich Garten, Garage, Stellplätze oder gepflasterter Hof. Anteile in `content/worldgen/default.ron` (`yard_permille`).
+  - Blöcke sind über `city.blocks` abfragbar, Grundstücke tragen `outline`, `block` und `yard`.
 - **Stadtbild, Recherche und Vorbilder (07.12.2026):**
   - Straßenwachstum mit lokalen Regeln (Kreuzung teilen, an nahe Knoten anschließen, Einmündung): Parish und Müller, „Procedural Modeling of Cities“, SIGGRAPH 2001.
   - Straßen mit Kostenfunktion aus Steigung und Kurven: Galin u. a., „Authoring Hierarchical Road Networks“, 2011. Straßen als Felder von Hauptrichtungen: Chen u. a., „Interactive Procedural Street Modeling“, 2008.
