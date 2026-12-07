@@ -13,6 +13,7 @@ pub mod citizens;
 pub mod clock;
 mod game;
 pub mod invariants;
+pub mod license;
 mod query;
 mod queue;
 pub mod rng;

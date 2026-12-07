@@ -130,6 +130,32 @@ pub struct Availability {
     pub min_world_wealth: u32,
 }
 
+/// ISO container length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContainerSize {
+    Ft20,
+    Ft40,
+}
+
+/// Containers a ship carries: exactly the block that stands visibly on its
+/// deck, `bays` along the ship, `rows` across, `tiers` high (Keith
+/// 07.12.2026: a ship carries what one sees).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContainerLoad {
+    pub size: ContainerSize,
+    pub bays: u8,
+    pub rows: u8,
+    pub tiers: u8,
+}
+
+impl ContainerLoad {
+    /// Number of containers.
+    pub fn capacity(&self) -> u32 {
+        u32::from(self.bays) * u32::from(self.rows) * u32::from(self.tiers)
+    }
+}
+
 /// Vehicle model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,6 +172,9 @@ pub struct Vehicle {
     pub price_cents: i64,
     pub maintenance_cents_per_day: i64,
     pub available: Availability,
+    /// Ships only: the containers on deck, which are its whole capacity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub containers: Option<ContainerLoad>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -471,7 +500,9 @@ pub struct Biome {
     pub rain_permille: u32,
 }
 
-/// A natural resource.
+/// A natural resource. Only a location factor: it decides which industries
+/// settle in a country. Resources are never shipped; the game carries
+/// letters and parcels only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resource {
@@ -481,14 +512,89 @@ pub struct Resource {
     pub model: String,
 }
 
-/// An industry that turns resources into goods. Every country has one
-/// industry that works there with a bonus (`balance/economy.ron`).
+/// An industry. Every country has one industry that works there with a
+/// bonus (`balance/economy.ron`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Industry {
     pub id: IndustryId,
     pub name_key: String,
+    /// Resources the country must have for the industry to settle there
+    /// (location factors, never transported).
     pub inputs: Vec<ResourceId>,
+    /// Goods groups its plants send as parcels, besides the letters every
+    /// firm sends.
+    pub ships: Vec<GoodsGroupId>,
+}
+
+/// Where a grid part can be built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum GridSite {
+    SortCentre,
+    Branch,
+    VehicleInterior,
+    Wagon,
+    FreightTerminal,
+}
+
+/// What a grid part does with the parcels that reach it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum GridRole {
+    /// Takes parcels from a docked truck, swap body or container; staff
+    /// put them on the belt.
+    Unload,
+    /// Carries parcels along.
+    Belt,
+    /// Reads the destination from the label; may fail (`ScannerSpec`).
+    Scanner,
+    /// A fork: sends each parcel left or right by its scan result.
+    Diverter,
+    /// Raised belt that drops each parcel into the chute of its destination.
+    ChuteSorter,
+    /// Spiral conveyor between levels.
+    Spiral,
+    /// Staff read rejected parcels by hand and put them back on the belt.
+    ManualCheck,
+}
+
+/// How well a scanner reads labels. Failure is never without cause: it
+/// depends on the scanner and on the label of the parcel.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScannerSpec {
+    /// Unread parcels with a clean printed label, in permille.
+    pub fail_printed_permille: u32,
+    /// Unread parcels with a handwritten label, in permille.
+    pub fail_handwritten_permille: u32,
+    /// Unread parcels with a damaged or covered label, in permille.
+    pub fail_damaged_permille: u32,
+}
+
+/// A part for the grid editors (`content/grid_parts/`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GridPart {
+    pub id: GridPartId,
+    pub name_key: String,
+    pub desc_key: String,
+    pub role: GridRole,
+    pub sites: Vec<GridSite>,
+    /// Footprint in cells of the site (width, depth).
+    pub size_cells: (u32, u32),
+    /// Height in levels.
+    pub levels: u32,
+    /// Parcels per hour at full staff.
+    pub throughput_per_hour: u32,
+    /// Workers needed at full throughput; fewer workers, less throughput.
+    pub staff: u32,
+    /// Chutes of a chute sorter, one destination each.
+    #[serde(default)]
+    pub chutes: u32,
+    /// Scanners only.
+    #[serde(default)]
+    pub scanner: Option<ScannerSpec>,
+    pub price_cents: i64,
+    pub upkeep_cents_per_day: i64,
 }
 
 /// The five ground kinds the terrain generator knows.
@@ -565,6 +671,10 @@ pub struct Setup {
     pub citizens: u32,
     pub start_capital_cents: i64,
     pub world_wealth: u32,
+    /// Foreign markets open from the start, as if every state post were
+    /// gone: a scenario and test setting.
+    #[serde(default)]
+    pub open_markets: bool,
 }
 
 /// `balance/time.ron`.
@@ -625,6 +735,30 @@ pub struct Balance {
     pub citizens: CitizenBalance,
     pub prices: PriceBalance,
     pub economy: EconomyBalance,
+    pub licenses: LicenseBalance,
+}
+
+/// `balance/licenses.ron`: the postal licence a firm buys in a country
+/// whose state post is gone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LicenseBalance {
+    /// Price of a first licence in a country.
+    pub base_price_cents: i64,
+    /// Extra on the base price for every earlier revocation in that
+    /// country, in permille of the base price.
+    pub surcharge_permille_per_revocation: u32,
+    /// Licence fee, due every `fee_interval_days`.
+    pub fee_cents: i64,
+    pub fee_interval_days: u32,
+    /// Unpaid fees in a row that revoke the licence.
+    pub missed_fees_to_revoke: u32,
+    /// Warnings within `warning_days` that revoke the licence.
+    pub warnings_to_revoke: u32,
+    /// Days a warning counts.
+    pub warning_days: u32,
+    /// Days after a revocation before the licence can be bought again.
+    pub lockout_days: u32,
 }
 
 /// `balance/economy.ron`.

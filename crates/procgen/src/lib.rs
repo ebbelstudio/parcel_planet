@@ -2,7 +2,7 @@
 //!
 //! Low-poly pieces built from code instead of Meshy models wherever shape
 //! follows rules: roads, boundaries, poles and lamps, track, fields, ground
-//! cover, rivers and bridges, building sites and decay overlays, parcels and
+//! cover, rivers and bridges, sorting-centre conveyors, building sites and decay overlays, parcels and
 //! containers, terminal and airport ground works, clouds, smoke, rain, sea
 //! and ship motion.
 //!
@@ -34,6 +34,7 @@
 #![allow(clippy::too_many_arguments)]
 
 pub mod cargo;
+pub mod conveyor;
 pub mod gallery;
 pub mod glb;
 pub mod infra;

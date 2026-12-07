@@ -74,4 +74,5 @@ ui-newgame-seed-too-large = Dieser Seed ist zu groß. Erlaubt sind Zahlen bis 18
 ui-newgame-start = Welt erstellen
 ui-world-seed = Seed
 ui-world-seed-none = noch keine Welt
+ui-world-hud = Welt
 ui-world-seed-copy = Seed kopieren

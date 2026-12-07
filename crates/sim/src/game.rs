@@ -2,6 +2,7 @@
 
 use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
 use crate::clock::Clock;
+use crate::license::{self, LicenseChange, Licensing};
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
 use crate::terrain::{Coast, Terrain};
@@ -19,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 4;
+pub const SAVE_FORMAT_VERSION: u16 = 5;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -103,6 +104,8 @@ pub struct State {
     pub firms: Vec<Firm>,
     pub vehicles: Vec<VehicleRecord>,
     pub ledger: Ledger,
+    /// Open markets and postal licences abroad.
+    pub licensing: Licensing,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -237,7 +240,11 @@ impl Game {
             firms: Vec::new(),
             vehicles: Vec::new(),
             ledger: Ledger::default(),
+            licensing: Licensing::default(),
         };
+        if setup.open_markets {
+            state.licensing.open = state.countries.iter().map(|c| c.id).collect();
+        }
 
         // Citizens' starting money comes from the mint.
         let citizen_money: i64 = state.citizens.wealth_cents.iter().sum();
@@ -555,8 +562,76 @@ impl Game {
                     },
                 );
             }
+            Command::LicenseBuy { country } => {
+                let country = *country;
+                if country.index() >= self.state.countries.len() {
+                    return Err(Reject::new(RejectCode::LicenseBuyUnknownCountry)
+                        .arg("country", i64::from(country.0)));
+                }
+                if country == self.home_country(firm) {
+                    return Err(Reject::new(RejectCode::LicenseBuyHomeCountry)
+                        .arg("country", i64::from(country.0)));
+                }
+                if !self.state.licensing.open.contains(&country) {
+                    return Err(Reject::new(RejectCode::LicenseBuyMarketClosed)
+                        .arg("country", i64::from(country.0)));
+                }
+                let day = self.rules.clock.day(tick) as u32;
+                let revocations = match self.state.licensing.get(firm, country) {
+                    Some(l) if l.active => {
+                        return Err(Reject::new(RejectCode::LicenseBuyAlreadyLicensed)
+                            .arg("country", i64::from(country.0)));
+                    }
+                    Some(l) if l.locked_until_day > day => {
+                        return Err(Reject::new(RejectCode::LicenseBuyLocked)
+                            .arg("day", i64::from(l.locked_until_day)));
+                    }
+                    Some(l) => l.revocations,
+                    None => 0,
+                };
+                let b = &self.content.balance.licenses;
+                let price = Cents(license::price_cents(b, revocations));
+                let cash = self.state.ledger.balance(&Account::Firm(firm));
+                if cash < price {
+                    return Err(Reject::new(RejectCode::LicenseBuyInsufficientFunds)
+                        .arg("needed", price.0)
+                        .arg("available", cash.0));
+                }
+                let treasury = Account::Country(country);
+                self.state
+                    .ledger
+                    .transfer(&Account::Firm(firm), &treasury, price);
+                self.state.licensing.grant(b, firm, country, day);
+                let mut em = Emitter {
+                    next_id: &mut self.state.next_event_id,
+                    tick,
+                    out: &mut events,
+                };
+                em.emit(
+                    cause.clone(),
+                    Event::MoneyTransferred {
+                        from: Account::Firm(firm),
+                        to: treasury,
+                        amount: price,
+                        reason: MoneyReason::LicensePurchase,
+                    },
+                );
+                em.emit(
+                    cause,
+                    Event::LicenseBought {
+                        firm,
+                        country,
+                        price,
+                    },
+                );
+            }
         }
         Ok(events)
+    }
+
+    /// Country of a firm's home city: its licence there is never at risk.
+    pub(crate) fn home_country(&self, firm: FirmId) -> CountryId {
+        self.state.cities[self.state.firms[firm.index()].home_city.index()].country
     }
 
     // ----- time step -----
@@ -631,6 +706,54 @@ impl Game {
                     },
                 );
             }
+        }
+
+        // Licence fees and expiring warnings. A fee is only taken when the
+        // firm can pay it; otherwise the licence is warned.
+        let b = &self.content.balance.licenses;
+        let fee = Cents(b.fee_cents);
+        let ledger = &mut self.state.ledger;
+        let changes = self.state.licensing.day(b, day as u32, |firm, country| {
+            if ledger.balance(&Account::Firm(firm)) < fee {
+                return false;
+            }
+            ledger.transfer(&Account::Firm(firm), &Account::Country(country), fee);
+            true
+        });
+        for (firm, country, change) in changes {
+            let cause = Cause::Event { id: day_event };
+            match change {
+                LicenseChange::FeePaid => em.emit(
+                    cause,
+                    Event::MoneyTransferred {
+                        from: Account::Firm(firm),
+                        to: Account::Country(country),
+                        amount: fee,
+                        reason: MoneyReason::LicenseFee,
+                    },
+                ),
+                LicenseChange::Warned { issue, warnings } => em.emit(
+                    cause,
+                    Event::LicenseWarned {
+                        firm,
+                        country,
+                        issue,
+                        warnings,
+                    },
+                ),
+                LicenseChange::Revoked {
+                    issue,
+                    locked_until_day,
+                } => em.emit(
+                    cause,
+                    Event::LicenseRevoked {
+                        firm,
+                        country,
+                        issue,
+                        locked_until_day,
+                    },
+                ),
+            };
         }
     }
 

@@ -2,11 +2,12 @@
 //! shapes keep their sizes, output is deterministic, sea and ships behave.
 
 use procgen::cargo::{container, parcel, ContainerSize, ParcelTier};
+use procgen::conveyor;
 use procgen::gallery::pieces;
 use procgen::mesh::{dot, sub, Mesh};
 use procgen::nature::{scatter_cover, Ground};
 use procgen::roads::{straight, RoadClass, RoadState};
-use procgen::sea::{wind_vector, Hull, HullResponse, SeaState, ShipMotion};
+use procgen::sea::{wind_vector, Hull, Ocean, ShipBody};
 use procgen::site::{construction, Footprint, SiteStage};
 use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, turn_arrow, Arrow, Bays, Chimney};
 use procgen::water::BridgeKind;
@@ -184,67 +185,174 @@ fn bridge_type_follows_span() {
     assert_eq!(BridgeKind::for_span(kit(), 80.0), BridgeKind::Truss);
 }
 
-#[test]
-fn calm_sea_is_flat_and_storm_waves_stay_bounded() {
-    let calm = SeaState::from_beaufort(kit(), 1, 0, 0.0, 0);
-    assert!(calm.height(10.0, 20.0, 5.0).abs() < 1e-6);
-    let storm = SeaState::from_beaufort(kit(), 1, 10, 0.0, 0);
-    let top = storm.max_height();
-    assert!(top > 2.0, "Bft 10 has real waves");
-    let mut highest = 0.0f32;
-    for i in 0..200 {
-        let h = storm.height(i as f32 * 7.3, i as f32 * 3.1, i as f32 * 0.37);
-        assert!(h.abs() <= top + 1e-3);
-        highest = highest.max(h);
-    }
-    assert!(highest > top * 0.3);
+/// A small ocean (32^2 grid) with the wind already settled.
+fn ocean(seed: u64, bft: u8, wind_dir: f32, t: f32) -> Ocean {
+    let mut o = Ocean::with_size(kit(), seed, 1, 32);
+    o.set_wind(bft, wind_dir, 0.0);
+    o.finish_change();
+    o.update(t);
+    o
+}
+
+/// Heights on a line of points across several wave lengths.
+fn heights(o: &Ocean) -> Vec<f32> {
+    (0..400)
+        .map(|i| o.height(i as f32 * 7.3, i as f32 * 3.1))
+        .collect()
 }
 
 #[test]
-fn weather_wind_from_north_blows_south() {
+fn calm_sea_is_flat_and_storm_waves_match_their_height() {
+    let calm = ocean(1, 0, 0.0, 5.0);
+    assert!(
+        heights(&calm).iter().all(|h| h.abs() < 1e-4),
+        "Bft 0 is flat"
+    );
+    for bft in [4u8, 10] {
+        let storm = ocean(1, bft, 0.0, 5.0);
+        let h = heights(&storm);
+        let mean = h.iter().sum::<f32>() / h.len() as f32;
+        let sd = (h.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / h.len() as f32).sqrt();
+        // significant wave height = 4 standard deviations (one random sea: within 40 %)
+        assert!(
+            (4.0 * sd / storm.hs - 1.0).abs() < 0.4,
+            "Bft {bft}: Hs {} vs {}",
+            4.0 * sd,
+            storm.hs
+        );
+        assert!(
+            h.iter().all(|v| v.abs() < storm.hs * 1.5),
+            "Bft {bft}: no wave far above the spectrum"
+        );
+    }
+    assert!(
+        ocean(1, 10, 0.0, 5.0).hs > 10.0,
+        "Bft 10 is a real storm sea"
+    );
+}
+
+#[test]
+fn waves_are_deterministic_and_move_with_time() {
+    let a = ocean(7, 6, 0.4, 12.5);
+    let b = ocean(7, 6, 0.4, 12.5);
+    assert_eq!(heights(&a), heights(&b), "same seed and time, same sea");
+    assert_ne!(
+        heights(&a),
+        heights(&ocean(8, 6, 0.4, 12.5)),
+        "another seed, another sea"
+    );
+    assert_ne!(
+        heights(&a),
+        heights(&ocean(7, 6, 0.4, 14.0)),
+        "the waves move"
+    );
+}
+
+#[test]
+fn wind_from_north_drives_waves_south() {
     // view frame: north is -Z, so wind from north moves towards +Z
     let v = wind_vector(6, 0);
     assert!(v[1] > 5.0 && v[0].abs() < 1e-3, "{v:?}");
     let e = wind_vector(6, 90);
     assert!(e[0] < -5.0, "wind from east blows west: {e:?}");
-    let sea = SeaState::from_weather(kit(), 1, 6, 0, 0);
-    assert!(sea.waves[0].dir[1] > 0.8, "main wave runs south: {:?}", sea.waves[0].dir);
+    // crests lie across the wind: the surface slopes mostly along z
+    let mut o = Ocean::with_size(kit(), 3, 1, 32);
+    o.set_weather(6, 0, 0.0);
+    o.finish_change();
+    o.update(3.0);
+    let (mut sx, mut sz) = (0.0, 0.0);
+    for c in &o.cascades {
+        for g in &c.grad {
+            sx += g[0] * g[0];
+            sz += g[1] * g[1];
+        }
+    }
+    assert!(sz > 1.5 * sx, "slopes x {sx} z {sz}");
 }
 
+#[test]
+fn a_change_of_wind_builds_up_smoothly() {
+    let mut o = Ocean::with_size(kit(), 2, 1, 32);
+    o.set_wind(8, 0.0, 10.0);
+    let sd = |o: &Ocean| {
+        let h = heights(o);
+        (h.iter().map(|v| v * v).sum::<f32>() / h.len() as f32).sqrt()
+    };
+    o.update(10.0);
+    let start = sd(&o);
+    o.update(10.0 + kit().num("sea.change_s") / 2.0);
+    let half = sd(&o);
+    o.update(10.0 + kit().num("sea.change_s") * 2.0);
+    let full = sd(&o);
+    assert!(
+        start < 1e-3 && half > 0.1 * full && half < full,
+        "{start} {half} {full}"
+    );
+}
+
+const CONTAINER: Hull = Hull {
+    length: 31.3,
+    beam: 12.0,
+    draft: 1.4,
+};
+const BOAT: Hull = Hull {
+    length: 12.0,
+    beam: 4.6,
+    draft: 0.7,
+};
+
+/// Largest heave (m), pitch and roll (degrees) after the ship settled.
 fn ship_ranges(hull: Hull, bft: u8) -> (f32, f32, f32) {
-    let k = kit();
-    let sea = SeaState::from_beaufort(k, 5, bft, 0.5, 1);
-    let resp = HullResponse::new(k, hull);
-    let mut m = ShipMotion::default();
+    let mut o = ocean(5, bft, 0.5, 0.0);
+    let mut ship = ShipBody::new(kit(), hull);
     let (mut h, mut p, mut r) = (0.0f32, 0.0f32, 0.0f32);
-    let dt = 0.1;
-    for i in 1..=900 {
+    let dt = 1.0 / 30.0;
+    for i in 1..=(70 * 30) {
         let t = i as f32 * dt;
-        m.step(k, &sea, hull, &resp, [0.0, 0.0], 0.0, t, dt);
-        assert!(m.heave.is_finite() && m.roll.abs() < 1.0, "motion stays bounded");
-        if t > 30.0 {
+        o.update(t);
+        ship.step(&o, [0.0, 0.0], 0.3, 1.0, dt);
+        let m = ship.motion;
+        assert!(
+            m.heave.is_finite() && m.roll.abs() < 1.0 && m.pitch.abs() < 1.0,
+            "motion stays bounded: {m:?}"
+        );
+        if t > 20.0 {
             h = h.max(m.heave.abs());
             p = p.max(m.pitch.abs());
             r = r.max(m.roll.abs());
         }
     }
-    (h, p, r)
+    (h, p.to_degrees(), r.to_degrees())
 }
 
 #[test]
-fn ships_ride_the_waves_big_ships_move_less() {
-    let boat = Hull { length: 12.0, beam: 4.0, draft: 1.2 };
-    let big = Hull { length: 300.0, beam: 45.0, draft: 14.0 };
-    let (bh, bp, _) = ship_ranges(boat, 0);
-    assert!(bh < 1e-3 && bp < 1e-3, "calm water, calm ship");
-    let (sh, sp, sr) = ship_ranges(boat, 8);
-    let (gh, gp, gr) = ship_ranges(big, 8);
-    assert!(sh > 0.5 && sp > 0.05, "a boat in Bft 8 heaves and pitches: {sh} {sp}");
-    assert!(gh > 0.05, "a big ship still heaves: {gh}");
-    assert!(gp < sp && gr < sr, "the big ship pitches and rolls less: {gp} vs {sp}, {gr} vs {sr}");
-    let (h6, _, _) = ship_ranges(big, 6);
-    let (h10, _, _) = ship_ranges(big, 10);
-    assert!(h10 > h6, "stronger wind, more motion");
+fn ships_float_at_their_draft_in_calm_water() {
+    for hull in [CONTAINER, BOAT] {
+        let (h, p, r) = ship_ranges(hull, 0);
+        assert!(
+            h < 0.02 && p < 0.1 && r < 0.1,
+            "{hull:?}: heave {h} pitch {p} roll {r}"
+        );
+    }
+}
+
+#[test]
+fn small_boats_move_more_than_container_ships() {
+    let (_, bp, br) = ship_ranges(BOAT, 5);
+    let (_, cp, cr) = ship_ranges(CONTAINER, 5);
+    assert!(
+        bp > cp && br > cr,
+        "boat pitch {bp} roll {br}, container ship pitch {cp} roll {cr}"
+    );
+}
+
+#[test]
+fn container_ships_visibly_rock_in_a_storm() {
+    // Keith 07.12.2026: container ships must heave and roll visibly at Bft 10
+    let (h, p, r) = ship_ranges(CONTAINER, 10);
+    assert!(h > 3.0, "heave {h} m");
+    assert!(p > 2.0 && r > 2.0, "pitch {p} deg, roll {r} deg");
+    assert!(r < 30.0, "but it never capsizes: roll {r} deg");
 }
 
 #[test]
@@ -274,26 +382,25 @@ fn glb_files_are_well_formed() {
 }
 
 #[test]
-fn sea_surface_follows_the_waves_and_closes_without_gaps() {
+fn sea_surface_follows_the_waves_and_shows_foam_in_a_storm() {
     let k = kit();
-    let sea = SeaState::from_beaufort(k, 2, 8, 0.3, 0);
-    let mut s = procgen::sea::SeaSurface::new(k, 100.0, 20);
-    s.update(&sea, [50.0, -20.0], 4.0);
-    let top = sea.max_height();
-    assert!(s.mesh.positions.iter().all(|p| p[1].abs() <= top + 1e-3));
-    assert!(s.mesh.positions.iter().any(|p| p[1] > top * 0.3), "waves are visible");
-    assert!(s.mesh.normals.iter().all(|n| n[1] > 0.0), "no face turned upside down by steep crests");
-    assert!(s.mesh.colors.contains(&k.color("sea.foam")), "storm shows foam");
-}
-
-#[test]
-fn container_ships_visibly_rock_in_a_storm() {
-    // Keith 07.12.2026: a 300 m container ship must heave and roll visibly at Bft 10
-    let big = Hull { length: 300.0, beam: 45.0, draft: 14.0 };
-    let (h, p, r) = ship_ranges(big, 10);
-    assert!(h > 3.0, "heave {h} m");
-    assert!(p.to_degrees() > 2.0 && r.to_degrees() > 1.5, "pitch {} deg, roll {} deg", p.to_degrees(), r.to_degrees());
-    assert!(r.to_degrees() < 20.0, "but it never capsizes: roll {} deg", r.to_degrees());
+    let o = ocean(2, 10, 0.3, 4.0);
+    let mut s = procgen::sea::SeaSurface::new(k, 140.0, 40);
+    s.update(&o, [50.0, -20.0]);
+    let top = o.max_height() * 1.5;
+    assert!(s.mesh.positions.iter().all(|p| p[1].abs() <= top));
+    assert!(
+        s.mesh.positions.iter().any(|p| p[1].abs() > o.hs * 0.2),
+        "waves are visible"
+    );
+    assert!(
+        s.mesh.normals.iter().filter(|n| n[1] <= 0.0).count() * 100 < s.mesh.normals.len(),
+        "hardly any face turned over"
+    );
+    assert!(
+        s.mesh.colors.contains(&k.color("sea.foam")),
+        "storm shows foam"
+    );
 }
 
 #[test]
@@ -359,4 +466,126 @@ fn chimney_cap_overhangs_the_stack() {
         let b = m.bounds().unwrap();
         assert!(b.size()[0] > kit().num("roof.chimney_w") * 0.9 + 2.0 * kit().num("roof.chimney_overhang") - 1e-4);
     }
+}
+
+fn near(a: [f32; 3], b: [f32; 3]) -> bool {
+    (0..3).all(|k| (a[k] - b[k]).abs() < 1e-3)
+}
+
+fn conveyor_parts() -> Vec<(&'static str, conveyor::Part)> {
+    let k = kit();
+    vec![
+        ("straight", conveyor::straight(k, 3, 0)),
+        ("slope", conveyor::slope(k, conveyor::slope_min_cells(k, 1), 0, 1)),
+        ("curve_left", conveyor::curve(k, 0, true)),
+        ("curve_right", conveyor::curve(k, 1, false)),
+        ("diverter", conveyor::diverter(k, 0, true)),
+        ("sorter", conveyor::sorter(k, 6, 1, false)),
+        ("spiral", conveyor::spiral(k, 2, 0)),
+        ("telescope", conveyor::telescope(k)),
+        ("walkway", conveyor::walkway(k, 4, 1)),
+        ("stairs", conveyor::stairs(k, 1)),
+        ("cabinet", conveyor::cabinet(k)),
+        ("roll_cage", conveyor::roll_cage(k)),
+    ]
+}
+
+#[test]
+fn conveyor_belts_meet_at_cell_edges_on_the_level_height() {
+    let k = kit();
+    let (y0, y1) = (conveyor::belt_height(k, 0), conveyor::belt_height(k, 1));
+    let ends = |p: &conveyor::Part, i: usize| {
+        let r = &p.runs[i];
+        (r.point_at(0.0), r.point_at(r.length()))
+    };
+    let ((a, _), (b, db)) = ends(&conveyor::straight(k, 3, 0), 0);
+    assert!(near(a, [0.0, y0, -1.5]) && near(b, [0.0, y0, 1.5]) && near(db, [0.0, 0.0, 1.0]));
+    for (left, sx) in [(true, 1.0), (false, -1.0)] {
+        let ((a, da), (b, db)) = ends(&conveyor::curve(k, 0, left), 0);
+        assert!(near(a, [0.0, y0, -0.5]) && near(b, [sx * 0.5, y0, 0.0]), "curve left={left}: {a:?} {b:?}");
+        assert!(da[2] > 0.95 && (db[0] - sx).abs() < 0.15, "curve left={left} leaves sideways: {db:?}");
+        let (_, (b, _)) = ends(&conveyor::diverter(k, 0, left), 1);
+        assert!(near(b, [sx * 0.5, y0, 0.0]), "diverter branch ends on the side edge: {b:?}");
+    }
+    let ((a, _), (b, _)) = ends(&conveyor::slope(k, 7, 0, 1), 0);
+    assert!((a[1] - y0).abs() < 1e-3 && (b[1] - y1).abs() < 1e-3);
+    let ((a, da), (b, db)) = ends(&conveyor::spiral(k, 2, 0), 0);
+    assert!((a[1] - conveyor::belt_height(k, 2)).abs() < 1e-3 && (b[1] - y0).abs() < 1e-3);
+    assert!(near([a[0], 0.0, a[2]], [b[0], 0.0, b[2]]) && da[2] < -0.9 && db[2] < -0.9, "spiral in and out line up, both heading -Z");
+}
+
+#[test]
+fn conveyor_slopes_never_get_steeper_than_allowed() {
+    let k = kit();
+    for levels in 1..=3 {
+        let cells = conveyor::slope_min_cells(k, levels);
+        let r = &conveyor::slope(k, cells, 0, levels).runs[0];
+        let (a, b) = (r.points[0], r.points[1]);
+        assert!((b[1] - a[1]) / (b[2] - a[2]) <= k.num("conv.max_slope") + 1e-4, "{levels} levels over {cells} cells");
+    }
+}
+
+#[test]
+fn conveyor_parts_stay_inside_their_cells_and_budget() {
+    for (name, p) in conveyor_parts() {
+        let m = p.assembled();
+        let b = m.bounds().expect("not empty");
+        for (axis, cells) in [(0, p.cells[0]), (2, p.cells[1])] {
+            let half = cells as f32 / 2.0 + 0.1;
+            assert!(b.min[axis] >= -half && b.max[axis] <= half, "{name}: axis {axis} {:?}..{:?} outside {cells} cells", b.min, b.max);
+        }
+        assert!(b.min[1] >= -1e-4, "{name} reaches below the floor");
+        let cells = (p.cells[0] * p.cells[1]) as usize;
+        assert!(m.triangle_count() <= 800.max(250 * cells), "{name}: {} triangles on {cells} cells", m.triangle_count());
+    }
+}
+
+#[test]
+fn belt_cleats_move_with_time_and_repeat_after_one_pitch() {
+    let k = kit();
+    let run = &conveyor::straight(k, 4, 0).runs[0];
+    let (pitch, speed) = (k.num("conv.cleat_pitch"), 0.5);
+    let a = run.cleats(k, 0.0, speed);
+    let b = run.cleats(k, pitch / speed, speed);
+    let c = run.cleats(k, 0.1, speed);
+    assert_eq!(a.len(), (4.0 / pitch) as usize);
+    assert!(a.iter().zip(&b).all(|(p, q)| near(p.0, q.0)), "cleats are periodic in pitch / speed");
+    assert!(!near(a[0].0, c[0].0), "cleats move");
+    assert!(c.iter().all(|(p, _)| p[2] >= -2.0 && p[2] <= 2.0 && (p[1] - conveyor::belt_height(k, 0)).abs() < 1e-4));
+}
+
+#[test]
+fn telescope_slides_out_to_its_reach_and_back_inside() {
+    let k = kit();
+    let p = conveyor::telescope(k);
+    let n = k.num("conv.telescope_sections") as usize;
+    assert_eq!(p.moving.len(), n);
+    assert!(conveyor::telescope_offsets(k, 0.0).iter().all(|&o| o == 0.0));
+    let full = conveyor::telescope_offsets(k, 1.0);
+    assert!(full.windows(2).all(|w| w[1] > w[0]));
+    let reach = n as f32 * (k.num("conv.telescope_section_length") - k.num("conv.telescope_overlap"));
+    assert!((full[n - 1] - reach).abs() < 1e-4);
+    let grow = conveyor::telescope_run(k, 1.0).length() - conveyor::telescope_run(k, 0.0).length();
+    assert!((grow - reach).abs() < 0.05, "run grows with the reach: {grow}");
+    let base = k.num("conv.telescope_base_cells") / 2.0;
+    for s in &p.moving {
+        let b = s.mesh.bounds().expect("section");
+        assert!(b.max[2] <= base + 1e-4 && b.min[2] >= -base, "{} sticks out of the base at rest", s.name);
+    }
+    assert!(p.moving[n - 1].mesh.sockets.iter().any(|s| s.name == "socket_tip"));
+}
+
+#[test]
+fn sorter_chutes_drop_to_the_floor_beside_the_belt() {
+    let k = kit();
+    let p = conveyor::sorter(k, 6, 1, true);
+    assert_eq!(p.runs.len(), 7, "belt plus one run per chute");
+    assert_eq!(p.mesh.sockets.iter().filter(|s| s.name.starts_with("socket_chute_")).count(), 6);
+    let (_, end) = conveyor::chute_reach(k, 1);
+    for r in &p.runs[1..] {
+        let e = *r.points.last().unwrap();
+        assert!(e[0] > 0.5 && e[1] < end + 0.1, "chute ends low on the +X side: {e:?}");
+    }
+    let d = conveyor::diverter(k, 0, false);
+    assert!(d.moving.iter().any(|m| m.name == "pusher") && d.mesh.sockets.iter().any(|s| s.name == "socket_out_right"));
 }

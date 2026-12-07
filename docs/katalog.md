@@ -34,6 +34,18 @@ Choose a fixed price tier for a parcel tier or an add-on service.
 }
 ```
 
+### `license.buy`
+
+Buy the postal licence of a foreign country whose state post is gone. The price rises with every earlier revocation there.
+
+```json
+{
+  "license.buy": {
+    "country": 1
+  }
+}
+```
+
 ## Ablehnungen
 
 | Code | Text-Schlüssel |
@@ -45,6 +57,12 @@ Choose a fixed price tier for a parcel tier or an add-on service.
 | `vehicle.buy.insufficient_funds` | `reject-vehicle-buy-insufficient-funds` |
 | `price.set_tier.unknown_service` | `reject-price-set-tier-unknown-service` |
 | `price.set_tier.unknown_tier` | `reject-price-set-tier-unknown-tier` |
+| `license.buy.unknown_country` | `reject-license-buy-unknown-country` |
+| `license.buy.home_country` | `reject-license-buy-home-country` |
+| `license.buy.market_closed` | `reject-license-buy-market-closed` |
+| `license.buy.already_licensed` | `reject-license-buy-already-licensed` |
+| `license.buy.locked` | `reject-license-buy-locked` |
+| `license.buy.insufficient_funds` | `reject-license-buy-insufficient-funds` |
 
 ## Events
 
@@ -143,6 +161,44 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 }
 ```
 
+### `license.bought`
+
+```json
+{
+  "license.bought": {
+    "firm": 0,
+    "country": 1,
+    "price": 2500000
+  }
+}
+```
+
+### `license.warned`
+
+```json
+{
+  "license.warned": {
+    "firm": 0,
+    "country": 1,
+    "issue": "unpaid_fee",
+    "warnings": 1
+  }
+}
+```
+
+### `license.revoked`
+
+```json
+{
+  "license.revoked": {
+    "firm": 0,
+    "country": 1,
+    "issue": "unpaid_fee",
+    "locked_until_day": 42
+  }
+}
+```
+
 ### `citizen.departed`
 
 ```json
@@ -201,6 +257,14 @@ Vehicles owned by a firm.
 ### `query.firm.prices`
 
 Chosen price tier per service of a firm.
+
+```json
+{"firm": 0}
+```
+
+### `query.firm.licenses`
+
+Postal licences of a firm per country: home or bought, fee due day, unpaid fees, warnings, revocations and lockout.
 
 ```json
 {"firm": 0}
@@ -305,6 +369,14 @@ Storm cells now active on a cube face: centre in metres, radius, heading and spe
 ### `query.city.overview`
 
 Population, jobs, buildings and trips of one city.
+
+```json
+{"city": 0}
+```
+
+### `query.city.buildings`
+
+Every building of one city: id, type, kind, position, residents and workers.
 
 ```json
 {"city": 0}

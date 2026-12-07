@@ -73,6 +73,13 @@ impl Game {
                     .collect();
                 Ok(json!({"firm": firm, "prices": prices}))
             }
+            "firm.licenses" => {
+                let firm = self.firm_arg(args)?;
+                if viewer.is_some_and(|v| v != firm) {
+                    return Err(QueryError::NotVisible(viewer.map_or(0, |v| v.0)));
+                }
+                Ok(self.q_firm_licenses(firm))
+            }
             "city.list" => Ok(json!({
                 "cities": self.state.cities.iter().map(|c| json!({
                     "city": c.id, "country": c.country, "name": c.name,
@@ -171,6 +178,26 @@ impl Game {
                 Ok(json!({ "storms": self.terrain().storms_at(face, self.game_second()) }))
             }
             "city.overview" => self.q_city_overview(arg_u64(args, "city")?),
+            "city.buildings" => {
+                let city = self.city_arg(args)?;
+                let types: Vec<_> = self.content.buildings.keys().collect();
+                Ok(json!({
+                    "city": city,
+                    "buildings": self.state.buildings.iter().enumerate()
+                        .filter(|(_, b)| b.city.0 == city)
+                        .map(|(id, b)| json!({
+                            "building": id,
+                            "type": types[b.type_index as usize],
+                            "kind": b.kind,
+                            "face": b.pos.face,
+                            "x": b.pos.x_m,
+                            "y": b.pos.y_m,
+                            "residents": b.residents,
+                            "workers": b.workers,
+                        }))
+                        .collect::<Vec<_>>()
+                }))
+            }
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
             "money.supply" => Ok(self.q_money_supply()),
             "perf.counts" => Ok(json!({
@@ -459,17 +486,58 @@ impl Game {
         }))
     }
 
+    fn q_firm_licenses(&self, firm: FirmId) -> Value {
+        let home = self.home_country(firm);
+        let day = self.rules.clock.day(self.state.tick) as u32;
+        let lic = &self.state.licensing;
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                if c.id == home {
+                    return json!({"country": c.id, "status": "home"});
+                }
+                let open = lic.open.contains(&c.id);
+                match lic.get(firm, c.id) {
+                    Some(l) if l.active => json!({
+                        "country": c.id, "status": "licensed",
+                        "bought_day": l.bought_day, "next_fee_day": l.next_fee_day,
+                        "missed_fees": l.missed_fees,
+                        "warnings": l.warnings.iter().map(|(d, i)| json!({"day": d, "issue": i})).collect::<Vec<_>>(),
+                        "revocations": l.revocations,
+                    }),
+                    Some(l) => json!({
+                        "country": c.id,
+                        "status": if !open { "closed" } else if l.locked_until_day > day { "locked" } else { "available" },
+                        "revocations": l.revocations, "locked_until_day": l.locked_until_day,
+                        "price_cents": crate::license::price_cents(&self.content.balance.licenses, l.revocations),
+                    }),
+                    None => json!({
+                        "country": c.id,
+                        "status": if open { "available" } else { "closed" },
+                        "revocations": 0,
+                        "price_cents": crate::license::price_cents(&self.content.balance.licenses, 0),
+                    }),
+                }
+            })
+            .collect();
+        json!({"firm": firm, "day": day, "countries": countries})
+    }
+
     fn q_money_supply(&self) -> Value {
         let mut firms = Cents::ZERO;
         let mut manufacturers = Cents::ZERO;
         let mut upkeep = Cents::ZERO;
         let mut mint = Cents::ZERO;
+        let mut countries = Cents::ZERO;
         for (account, amount) in &self.state.ledger.balances {
             match account {
                 Account::Firm(_) => firms += *amount,
                 Account::Manufacturer(_) => manufacturers += *amount,
                 Account::Upkeep => upkeep += *amount,
                 Account::Mint => mint += *amount,
+                Account::Country(_) => countries += *amount,
                 Account::Citizen(_) => {}
             }
         }
@@ -479,8 +547,9 @@ impl Game {
             "firms_cents": firms,
             "manufacturers_cents": manufacturers,
             "upkeep_cents": upkeep,
+            "countries_cents": countries,
             "citizens_cents": citizens,
-            "balance_cents": firms.0 + manufacturers.0 + upkeep.0 + citizens + mint.0,
+            "balance_cents": firms.0 + manufacturers.0 + upkeep.0 + countries.0 + citizens + mint.0,
         })
     }
 }

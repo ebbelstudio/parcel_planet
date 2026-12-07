@@ -4,7 +4,7 @@
 //! `catalog_file_is_current` (run with `UPDATE_CATALOG=1` to rewrite it).
 
 use crate::command::{Command, ServiceRef};
-use crate::event::{Account, CitizenActivity, Event, MoneyReason, TravelMode};
+use crate::event::{Account, CitizenActivity, Event, LicenseIssue, MoneyReason, TravelMode};
 use crate::ids::*;
 use crate::reject::RejectCode;
 use crate::units::{Cents, Tick};
@@ -39,6 +39,11 @@ pub const QUERIES: &[QueryInfo] = &[
     QueryInfo {
         name: "firm.prices",
         description: "Chosen price tier per service of a firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "firm.licenses",
+        description: "Postal licences of a firm per country: home or bought, fee due day, unpaid fees, warnings, revocations and lockout.",
         example_args: r#"{"firm": 0}"#,
     },
     QueryInfo {
@@ -107,6 +112,11 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "city.buildings",
+        description: "Every building of one city: id, type, kind, position, residents and workers.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
         name: "citizen.get",
         description: "One citizen: home, workplace, class, wealth, location and next planned event.",
         example_args: r#"{"citizen": 0}"#,
@@ -138,6 +148,12 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
                 tier: PriceTierId("cheap".into()),
             },
             "Choose a fixed price tier for a parcel tier or an add-on service.",
+        ),
+        (
+            Command::LicenseBuy {
+                country: CountryId(1),
+            },
+            "Buy the postal licence of a foreign country whose state post is gone. The price rises with every earlier revocation there.",
         ),
     ]
 }
@@ -180,6 +196,23 @@ pub fn event_examples() -> Vec<Event> {
             service: ServiceRef::AddOn(AddOnId("express".into())),
             tier: PriceTierId("expensive".into()),
         },
+        Event::LicenseBought {
+            firm: FirmId(0),
+            country: CountryId(1),
+            price: Cents(2_500_000),
+        },
+        Event::LicenseWarned {
+            firm: FirmId(0),
+            country: CountryId(1),
+            issue: LicenseIssue::UnpaidFee,
+            warnings: 1,
+        },
+        Event::LicenseRevoked {
+            firm: FirmId(0),
+            country: CountryId(1),
+            issue: LicenseIssue::UnpaidFee,
+            locked_until_day: 42,
+        },
         Event::CitizenDeparted {
             citizen: CitizenId(5),
             from: BuildingId(10),
@@ -201,7 +234,7 @@ pub fn event_examples() -> Vec<Event> {
 #[allow(dead_code)]
 fn exhaustive(c: &Command, e: &Event) {
     match c {
-        Command::VehicleBuy { .. } | Command::PriceSetTier { .. } => {}
+        Command::VehicleBuy { .. } | Command::PriceSetTier { .. } | Command::LicenseBuy { .. } => {}
     }
     match e {
         Event::GameStarted { .. }
@@ -211,6 +244,9 @@ fn exhaustive(c: &Command, e: &Event) {
         | Event::MoneyTransferred { .. }
         | Event::VehiclePurchased { .. }
         | Event::PriceTierChanged { .. }
+        | Event::LicenseBought { .. }
+        | Event::LicenseWarned { .. }
+        | Event::LicenseRevoked { .. }
         | Event::CitizenDeparted { .. }
         | Event::CitizenArrived { .. } => {}
     }

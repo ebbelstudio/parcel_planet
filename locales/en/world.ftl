@@ -21,4 +21,5 @@ building-civic-townhall-name = Town hall
 building-civic-church-name = Church
 setup-standard-name = Standard
 setup-small-test-name = Small test world
+setup-markets-test-name = Test world with open markets
 setup-load-test-name = Load test
