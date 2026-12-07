@@ -184,6 +184,17 @@ Die Kernkette ist Annahme, Abholung, Sortierung, Fernverkehr und Zustellung. Jed
 - Zerbrechliches verträgt keine schnellen Bänder, Rutschen oder hohen Stapel. Gekühltes braucht Kühlzonen. Wertsendungen brauchen gesicherte Bereiche.
 - Betrieb erzeugt Lärm, der das Umfeld belastet.
 
+**Anlagen im Paketzentrum (Keith, 07.12.2026, nach Bildern aus großen Paketzentren):** Der Weg eines Pakets durch das Zentrum besteht aus wenigen, gut sichtbaren Anlagen, die der Spieler im Raster frei verbindet.
+
+- **Entladen:** LKW, Wechselbrücke oder Container docken an einem Tor an. Ein Teleskopband fährt in den Laderaum, und Personal legt die Pakete von Hand auf. Der Durchsatz hängt am Personal. Der Container ist dabei nur Behälter (siehe Grundsätze).
+- **Scanner:** Er liest das Ziel vom Etikett. Es gibt ihn in Güteklassen, vom einfachen Etikettenscanner bis zum Lesetunnel, der alle Seiten liest. Diese Lesescanner sind andere Geräte als die Durchleuchtungsscanner gegen Schmuggel.
+- **Fehlerquote mit Ursache:** Kein Scanner erkennt jedes Paket. Die Quote hängt vom Scanner und vom Etikett ab: Gedruckte Etiketten von Firmen liest er fast immer, handschriftliche von Haushalten deutlich seltener, beschädigte oder verdeckte am schlechtesten. Beschädigte Etiketten entstehen aus grober Behandlung im Zentrum oder unterwegs. Welches Paket scheitert, folgt deterministisch aus Paket und Quote.
+- **Weiche:** Eine Gabelung im Band schickt jedes Paket nach dem Scan in die richtige Richtung. Nicht erkannte Pakete leitet sie auf ein eigenes Band zur Nachkontrolle.
+- **Nachkontrolle:** An einem Arbeitsplatz liest Personal das Ziel von Hand und legt das Paket zurück aufs Band. Der Platz hat Personal, Durchsatz je Person und Kosten. Ist er zu klein oder fehlt er, stauen sich nicht erkannte Pakete, verpassen ihren Linien-LKW und kommen zu spät. Billige Scanner sparen also Geld bei der Anlage und kosten es beim Personal.
+- **Hochband mit Zielrutschen:** Ein erhöhtes Band wirft jedes Paket in die Rutsche seines Ziels, etwa eines Zustellbezirks oder eines Linien-LKW. Unten sammeln Rollbehälter oder Ladebänder die Pakete. Zerbrechliches gehört nicht auf Rutschen.
+- **Wendelförderer:** Er verbindet Ebenen auf wenig Fläche.
+- Werte und Kosten stehen je Anlage in `content/grid_parts/`.
+
 ### Schmuggelware
 
 - Unter den Sendungen sind gelegentlich illegale Pakete mit Schmuggelware. Sie stammen von Schmugglern, die als Akteure in der Welt existieren, und entstehen nicht zufällig.
