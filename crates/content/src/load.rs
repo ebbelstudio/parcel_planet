@@ -848,6 +848,14 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 ctx.entry_error("industry", id, "inputs", format!("unknown resource {r}"));
             }
         }
+        if i.ships.is_empty() {
+            ctx.entry_error("industry", id, "ships", "needs at least one goods group");
+        }
+        for g in &i.ships {
+            if !c.goods.contains_key(g) {
+                ctx.entry_error("industry", id, "ships", format!("unknown goods group {g}"));
+            }
+        }
     }
 
     for b in c.biomes.values() {

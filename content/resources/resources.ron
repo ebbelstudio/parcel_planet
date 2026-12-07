@@ -1,4 +1,5 @@
-// Natürliche Ressourcen. Welche ein Staat hat, legt sein Biom fest.
+// Natürliche Ressourcen. Welche ein Staat hat, legt sein Biom fest. Sie sind nur Standortfaktoren für
+// Industrien und werden nie transportiert: Sendungen sind nur Briefe und Pakete (Keith, 07.12.2026).
 // model = Kennzeichen in der Landschaft (Feld, Grube, Holzstapel), wo die Ressource gewonnen wird.
 [
     Resource(id: "wood", name_key: "resource-wood-name", model: "prop_log_pile_a"),

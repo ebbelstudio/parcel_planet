@@ -439,7 +439,9 @@ pub struct Biome {
     pub rain_permille: u32,
 }
 
-/// A natural resource.
+/// A natural resource. Only a location factor: it decides which industries
+/// settle in a country. Resources are never shipped; the game carries
+/// letters and parcels only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resource {
@@ -449,14 +451,19 @@ pub struct Resource {
     pub model: String,
 }
 
-/// An industry that turns resources into goods. Every country has one
-/// industry that works there with a bonus (`balance/economy.ron`).
+/// An industry. Every country has one industry that works there with a
+/// bonus (`balance/economy.ron`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Industry {
     pub id: IndustryId,
     pub name_key: String,
+    /// Resources the country must have for the industry to settle there
+    /// (location factors, never transported).
     pub inputs: Vec<ResourceId>,
+    /// Goods groups its plants send as parcels, besides the letters every
+    /// firm sends.
+    pub ships: Vec<GoodsGroupId>,
 }
 
 /// The five ground kinds the terrain generator knows.

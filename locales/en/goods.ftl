@@ -11,4 +11,4 @@ goods-food-medicine-desc = Chilled and with a short deadline.
 goods-spare-parts-name = Spare parts
 goods-spare-parts-desc = Heavy, time-critical supplies for factories and workshops.
 goods-import-goods-name = Import goods
-goods-import-goods-desc = Large quantities from overseas, by container to wholesalers.
+goods-import-goods-desc = Many large parcels from overseas to wholesalers, bundled in containers on the way.

@@ -12,3 +12,4 @@ description: Nutzen bei Arbeit an Datendateien in content/ oder balance/ oder an
 - Fehlende 3D-Modelle sind Warnungen, mit `content-check --strict-assets` Fehler. (Wächter: `content-check`)
 - Neues Feld im Schema: Typ in `crates/content/src/types.rs`, Prüfung in `crates/content/src/load.rs`, Test in `crates/content/tests/load.rs`. (nur Absprache)
 - Datenänderungen ändern die Datenprüfsumme und damit die Referenz-Prüfsumme der Simulation (`GOLDEN` in `crates/sim/tests/game.rs`). (Test: `golden_checksum`)
+- Sendungen sind nur Briefe und Pakete (`content/parcels/tiers/`). Kein Sperrgut, Schüttgut, keine Flüssigkeiten und keine Container als Sendung; Container, Paletten und Rollbehälter sind nur Bündel für Pakete. Ressourcen sind Standortfaktoren für Industrien, jede Industrie nennt in `ships` die Warengruppen, die sie als Pakete verschickt. (Wächter: `content-check` prüft `ships`; sonst nur Absprache)
