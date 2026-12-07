@@ -1,0 +1,207 @@
+//! Small polygon helpers for the city view: plot and block outlines come
+//! from the game as polygons (`city.plots` outline, `city.blocks` outline).
+//! Points are `[x, z]` in whatever plane the caller works in.
+
+/// Twice the signed area: positive when the points run counter-clockwise
+/// (x right, z up).
+pub fn area2(pts: &[[f32; 2]]) -> f32 {
+    let n = pts.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (pts[i], pts[(i + 1) % n]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum()
+}
+
+pub fn centroid(pts: &[[f32; 2]]) -> [f32; 2] {
+    let n = pts.len().max(1) as f32;
+    [pts.iter().map(|p| p[0]).sum::<f32>() / n, pts.iter().map(|p| p[1]).sum::<f32>() / n]
+}
+
+/// Whether `p` lies inside the polygon (even-odd rule).
+pub fn contains(pts: &[[f32; 2]], p: [f32; 2]) -> bool {
+    let n = pts.len();
+    let mut inside = false;
+    let mut j = n.wrapping_sub(1);
+    for i in 0..n {
+        let (a, b) = (pts[i], pts[j]);
+        if (a[1] > p[1]) != (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+/// Triangles of a simple polygon (ear clipping), as index triples.
+pub fn triangulate(pts: &[[f32; 2]]) -> Vec<[usize; 3]> {
+    let mut idx: Vec<usize> = (0..pts.len()).collect();
+    if area2(pts) < 0.0 {
+        idx.reverse();
+    }
+    let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let mut out = Vec::new();
+    let mut guard = 0;
+    while idx.len() > 3 && guard < pts.len() * pts.len() {
+        guard += 1;
+        let n = idx.len();
+        let mut cut = None;
+        for i in 0..n {
+            let (ia, ib, ic) = (idx[(i + n - 1) % n], idx[i], idx[(i + 1) % n]);
+            let (a, b, c) = (pts[ia], pts[ib], pts[ic]);
+            if cross(a, b, c) <= 1e-6 {
+                continue;
+            }
+            let blocked = idx.iter().any(|&k| {
+                k != ia && k != ib && k != ic && {
+                    let p = pts[k];
+                    cross(a, b, p) >= 0.0 && cross(b, c, p) >= 0.0 && cross(c, a, p) >= 0.0
+                }
+            });
+            if !blocked {
+                cut = Some(i);
+                break;
+            }
+        }
+        // degenerate rest: cut the first vertex anyway
+        let i = cut.unwrap_or(0);
+        out.push([idx[(i + n - 1) % n], idx[i], idx[(i + 1) % n]]);
+        idx.remove(i);
+    }
+    if idx.len() == 3 {
+        out.push([idx[0], idx[1], idx[2]]);
+    }
+    out
+}
+
+/// The polygon moved inwards by `d` (each edge shifted along its inner
+/// normal, corners mitred, a mitre never longer than three times `d`).
+pub fn inset(pts: &[[f32; 2]], d: f32) -> Vec<[f32; 2]> {
+    let n = pts.len();
+    let ccw = area2(pts) >= 0.0;
+    let inner = |a: [f32; 2], b: [f32; 2]| {
+        let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+        let l = dx.hypot(dz).max(1e-6);
+        // left of the direction is inside for a counter-clockwise polygon
+        if ccw { [-dz / l, dx / l] } else { [dz / l, -dx / l] }
+    };
+    (0..n)
+        .map(|i| {
+            let (p, a, b) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
+            let (n0, n1) = (inner(p, a), inner(a, b));
+            let m = [n0[0] + n1[0], n0[1] + n1[1]];
+            let dot = (m[0] * n0[0] + m[1] * n0[1]).max(1e-3);
+            let k = (d / dot).min(3.0 * d / m[0].hypot(m[1]).max(1e-3));
+            [a[0] + m[0] * k, a[1] + m[1] * k]
+        })
+        .collect()
+}
+
+/// Convex hull (counter-clockwise), for small point sets.
+pub fn hull(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut p = points.to_vec();
+    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    p.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-5 && (a[1] - b[1]).abs() < 1e-5);
+    if p.len() < 3 {
+        return p;
+    }
+    let cross = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    let mut h: Vec<[f32; 2]> = Vec::new();
+    for pass in 0..2 {
+        let start = h.len();
+        let iter: Box<dyn Iterator<Item = &[f32; 2]>> = if pass == 0 { Box::new(p.iter()) } else { Box::new(p.iter().rev()) };
+        for &q in iter {
+            while h.len() >= start + 2 && cross(h[h.len() - 2], h[h.len() - 1], q) <= 0.0 {
+                h.pop();
+            }
+            h.push(q);
+        }
+        h.pop();
+    }
+    h
+}
+
+/// Parts of the segment a→b that lie outside the axis-aligned rectangle
+/// (min, max).
+pub fn outside_rect(a: [f32; 2], b: [f32; 2], min: [f32; 2], max: [f32; 2]) -> Vec<[[f32; 2]; 2]> {
+    // Liang-Barsky: the part inside is t0..t1
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for axis in 0..2 {
+        if d[axis].abs() < 1e-9 {
+            if a[axis] < min[axis] || a[axis] > max[axis] {
+                return vec![[a, b]];
+            }
+            continue;
+        }
+        let (mut u0, mut u1) = ((min[axis] - a[axis]) / d[axis], (max[axis] - a[axis]) / d[axis]);
+        if u0 > u1 {
+            std::mem::swap(&mut u0, &mut u1);
+        }
+        t0 = t0.max(u0);
+        t1 = t1.min(u1);
+    }
+    if t0 >= t1 {
+        return vec![[a, b]];
+    }
+    let at = |t: f32| [a[0] + d[0] * t, a[1] + d[1] * t];
+    let mut out = Vec::new();
+    if t0 > 1e-4 {
+        out.push([a, at(t0)]);
+    }
+    if t1 < 1.0 - 1e-4 {
+        out.push([at(t1), b]);
+    }
+    out
+}
+
+/// Flat polygon at height `y`, facing up.
+pub fn fill(m: &mut procgen::Mesh, pts: &[[f32; 2]], y: f32, color: u8) {
+    for [a, b, c] in triangulate(pts) {
+        super::streets::up_tri(m, [pts[a][0], y, pts[a][1]], [pts[b][0], y, pts[b][1]], [pts[c][0], y, pts[c][1]], color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const L: [[f32; 2]; 6] = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0]];
+
+    #[test]
+    fn concave_polygons_triangulate_into_their_area() {
+        let tris = triangulate(&L);
+        assert_eq!(tris.len(), 4);
+        let sum: f32 = tris.iter().map(|t| area2(&[L[t[0]], L[t[1]], L[t[2]]]).abs()).sum();
+        assert!((sum - 2.0 * 12.0).abs() < 1e-4);
+        assert!(contains(&L, [1.0, 3.0]) && !contains(&L, [3.0, 3.0]));
+        for pts in [L.to_vec(), L.iter().rev().copied().collect()] {
+            let mut m = procgen::Mesh::new();
+            fill(&mut m, &pts, 0.1, 0);
+            assert!(m.normals.iter().all(|n| n[1] > 0.99), "filled polygons face up");
+        }
+    }
+
+    #[test]
+    fn inset_moves_every_edge_inwards() {
+        let sq = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        for pts in [sq.to_vec(), sq.iter().rev().copied().collect()] {
+            let i = inset(&pts, 2.0);
+            assert!(i.iter().all(|p| (p[0] - 2.0).abs() < 1e-4 || (p[0] - 8.0).abs() < 1e-4));
+            assert!((area2(&i).abs() - 72.0).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn hull_and_rect_clipping() {
+        let h = hull(&[[0.0, 0.0], [1.0, 0.0], [0.5, 0.2], [1.0, 1.0], [0.0, 1.0]]);
+        assert_eq!(h.len(), 4);
+        assert!(area2(&h) > 0.0);
+        let parts = outside_rect([-2.0, 0.5], [3.0, 0.5], [0.0, 0.0], [1.0, 1.0]);
+        assert_eq!(parts.len(), 2);
+        assert!((parts[0][1][0]).abs() < 1e-5 && (parts[1][0][0] - 1.0).abs() < 1e-5);
+        assert_eq!(outside_rect([2.0, 2.0], [3.0, 3.0], [0.0, 0.0], [1.0, 1.0]).len(), 1);
+        assert!(outside_rect([0.2, 0.2], [0.8, 0.8], [0.0, 0.0], [1.0, 1.0]).is_empty());
+    }
+}

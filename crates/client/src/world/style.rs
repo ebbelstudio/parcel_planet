@@ -141,6 +141,21 @@ pub struct PlotStyle {
     pub park_trees: Vec<String>,
     pub park_props: Vec<String>,
     pub garden_lift_m: f32,
+    /// Garage: width, depth, height (metres).
+    pub garage_m: [f32; 3],
+    /// Cars parked in driveways and bays.
+    pub cars: Vec<String>,
+    /// Chance per bay or driveway that a car stands there, per mille.
+    pub car_permille: u32,
+    /// Block outlines run along street centres: moved in by this much.
+    pub block_inset_m: f32,
+    pub market_inset_m: f32,
+    pub park_tree_spacing_m: f32,
+    pub pond_min_m2: f32,
+    /// Side of the slab joint square around the market fountain.
+    pub market_joints_m: f32,
+    /// Widest wedge between two row houses that a wall fills.
+    pub wedge_max_m: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
