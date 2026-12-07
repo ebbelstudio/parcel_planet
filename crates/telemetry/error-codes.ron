@@ -4,6 +4,42 @@
 // Fields: code, system (the logging system), summary (one line), details (what it means, what to do).
 [
     (
+        code: "E-CLIENT-0001",
+        system: "client",
+        summary: "Unbekannte UI-ID.",
+        details: "Kein Element mit dieser ID im UI-Baum. IDs über ui.tree nachsehen.",
+    ),
+    (
+        code: "E-CLIENT-0002",
+        system: "client",
+        summary: "UI-Element nicht bedienbar.",
+        details: "Das Element ist unsichtbar oder deaktiviert. Zustand über ui.tree prüfen.",
+    ),
+    (
+        code: "E-CLIENT-0003",
+        system: "client",
+        summary: "Kamera-Voreinstellung nicht vorhanden.",
+        details: "Benannte Kameras (globe, city_overview, street, sorting_center, vehicle_interior, ui_gallery) entstehen mit der Planetendarstellung; bis dahin gibt es nur ui_gallery.",
+    ),
+    (
+        code: "E-CLIENT-0004",
+        system: "client",
+        summary: "Screenshot fehlgeschlagen.",
+        details: "Bild konnte nicht erzeugt oder geschrieben werden. Pfad und Endung (.png) prüfen.",
+    ),
+    (
+        code: "E-CLIENT-0005",
+        system: "client",
+        summary: "Methode nicht in einem Stapel erlaubt.",
+        details: "ui.click, ui.hover, ui.type, ui.set_value, frames.wait und screenshot antworten erst nach einigen Bildern und gehen nur als einzelne Anfrage.",
+    ),
+    (
+        code: "E-CLIENT-0006",
+        system: "client",
+        summary: "Screenshot bei verstecktem Fenster.",
+        details: "macOS zeichnet ein verstecktes Fenster nicht, das Bild wäre leer. pp-client für Screenshots ohne --hidden starten.",
+    ),
+    (
         code: "E-CRASH-0001",
         system: "crash",
         summary: "Panic: das Programm ist abgestürzt.",
@@ -182,5 +218,83 @@
         system: "telemetry",
         summary: "Unbekannter Fehlercode geloggt.",
         details: "Ein Logeintrag nennt einen Code, der nicht in crates/telemetry/error-codes.ron steht. Code dort eintragen.",
+    ),
+    (
+        code: "E-UI-0001",
+        system: "ui",
+        summary: "Bedienelement ohne feste UI-ID.",
+        details: "Jedes bedienbare Element braucht eine UiId <bildschirm>.<bereich>.<element>. Das Element im Bau-Code der Oberfläche mit UiElement::new versehen.",
+    ),
+    (
+        code: "E-UI-0002",
+        system: "ui",
+        summary: "UI-ID doppelt vergeben.",
+        details: "Zwei Elemente tragen dieselbe UiId. Tests und Steuerport können sie nicht unterscheiden; eine der IDs ändern.",
+    ),
+    (
+        code: "E-UI-0003",
+        system: "ui",
+        summary: "Text abgeschnitten.",
+        details: "Der angezeigte Text ist größer als sein Element. Mit --lang qps prüfen und das Layout dehnbar machen.",
+    ),
+    (
+        code: "E-UI-0010",
+        system: "ui",
+        summary: "Schriftdatei fehlt.",
+        details: "Die in tokens.ron genannte Schrift liegt nicht unter assets/. Die Oberfläche nutzt die Ersatzschrift der Engine.",
+    ),
+    (
+        code: "E-UI-0011",
+        system: "ui",
+        summary: "Unbekanntes Icon.",
+        details: "Der Icon-Name fehlt in der Icon-Tabelle neben der Icon-Schrift. Namen aus dem Phosphor-Satz verwenden.",
+    ),
+    (
+        code: "E-UI-0012",
+        system: "ui",
+        summary: "Icon-Tabelle nicht lesbar.",
+        details: "Die .ron-Tabelle neben der Icon-Schrift ist fehlerhaft. Datei neu erzeugen.",
+    ),
+    (
+        code: "E-UI-0020",
+        system: "ui",
+        summary: "Sprache nicht umschaltbar.",
+        details: "Die gewählte Sprache ist nicht geladen. Gültig sind de, en und qps.",
+    ),
+    (
+        code: "E-UI-0021",
+        system: "ui",
+        summary: "UI-Eingabe für unbekannte ID.",
+        details: "ui.click, ui.hover, ui.type oder SetValue nannten eine UiId, die gerade nicht existiert. Mit ui.tree die vorhandenen IDs ansehen.",
+    ),
+    (
+        code: "E-UI-0022",
+        system: "ui",
+        summary: "UI-Eingabe auf gesperrtes Element.",
+        details: "Das Element ist deaktiviert; die Eingabe wurde verworfen wie ein Klick eines Menschen.",
+    ),
+    (
+        code: "E-UI-0023",
+        system: "ui",
+        summary: "Element nimmt diese Eingabe nicht an.",
+        details: "Zum Beispiel SetValue auf einen Button. Passende Eingabe für die Komponente wählen.",
+    ),
+    (
+        code: "E-UI-0024",
+        system: "ui",
+        summary: "UI-Eingabe auf verborgenes Element.",
+        details: "Das Element ist gerade nicht zu sehen (geschlossener Dialog, anderer Reiter). Ein Mensch könnte es nicht bedienen; erst öffnen, dann bedienen.",
+    ),
+    (
+        code: "E-UI-0030",
+        system: "ui",
+        summary: "Unbekanntes Client-Kommando.",
+        details: "Ein Bedienelement löst ein Client-Kommando aus, das der Client nicht kennt. Namen in intents.rs prüfen.",
+    ),
+    (
+        code: "E-UI-0040",
+        system: "ui",
+        summary: "UI-Baum nicht schreibbar.",
+        details: "Die Datei für --ui-tree konnte nicht geschrieben werden. Pfad und Rechte prüfen.",
     ),
 ]

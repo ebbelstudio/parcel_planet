@@ -5,7 +5,7 @@ description: Nutzen, wenn das Spiel ohne Fenster bedient, geprüft oder untersuc
 
 # Testschnittstelle
 
-Spec: `docs/specs/testschnittstelle-und-logs.md`. Code: `crates/telemetry` (Logs, Fehlerkatalog, Absturzberichte), `crates/control` (JSON-RPC, Router, Transporte, Events, Client), `crates/headless` (pp-headless), `crates/tools` (pp-cli).
+Spec: `docs/specs/testschnittstelle-und-logs.md`. Code: `crates/telemetry` (Logs, Fehlerkatalog, Absturzberichte), `crates/control` (JSON-RPC, Router, Transporte, Events, Client), `crates/headless` (pp-headless), `crates/tools` (pp-cli), `crates/client/src/control.rs` (Steuerport des Clients).
 
 ## Spiel bedienen
 
@@ -24,7 +24,20 @@ Eine Skriptzeile ist `methode`, `methode key=value ...` oder `methode {json}`. T
 pp-headless direkt: eine JSON-RPC-2.0-Nachricht je Zeile auf stdin, Antworten auf stdout.
 `--control-port 0` öffnet zusätzlich einen Port nur auf 127.0.0.1, `--dev` erlaubt `debug.*` und prüft nach jedem Tick.
 
+## Client bedienen
+
+```
+target/debug/pp-client --control-port 0          # meldet "pp-client control port <adresse>" auf stderr
+target/debug/pp-cli --port <port> call ui.click id=gallery.overlays.open_panel
+target/debug/pp-cli --port <port> call screenshot path=/abs/pfad/finanzen.png
+```
+
+Methoden: `ui.tree`, `ui.click`, `ui.hover`, `ui.type`, `ui.set_value`, `camera.set`, `screenshot`, `frames.wait`, `perf.stats` (Bildzeiten, Speicher), `program.shutdown`, dazu `log.tail` und `errors.list`.
+Eingaben und Screenshots antworten erst, wenn sie wirkten bzw. die Datei geschrieben ist; im Stapel lehnt der Client sie mit `E-CLIENT-0005` ab.
+
 ## Regeln
+
+- Screenshots nur mit sichtbarem Fenster: macOS zeichnet ein Fenster mit `--hidden` nicht, `screenshot` lehnt dann mit `E-CLIENT-0006` ab. `ui.tree` und Eingaben gehen auch versteckt. (Test: `crates/client/tests/control_port.rs`)
 
 - stdout von pp-headless trägt nur JSON-RPC, Logs gehen in den Ordner logs und ab Warnung nach stderr. (Test: `crates/headless/tests/headless.rs`)
 - Loggen nur über `tracing` mit Feld `system`; Fehler zusätzlich mit `code`. (nur Absprache)

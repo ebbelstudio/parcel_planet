@@ -85,3 +85,12 @@ Neue Komponenten entstehen nur im Kit, mit Beispielseite in der Komponenten-Gale
 - Komponenten-Galerie mit allen Komponenten in allen Zuständen, je ein Screenshot in Deutsch, Englisch und Pseudo-Sprache.
 - Jede Komponente per Testschnittstelle klickbar und auslesbar.
 - Keine fest codierte Farbe, Größe oder Zeichenkette außerhalb der Token- und Sprachdateien (automatische Prüfung im Build).
+
+## Entscheidungen beim Bau (07.12.2026, Thread Oberfläche)
+
+- **Schriftgrößen in px statt rem:** `font.xs` bis `font.xxl` = 14 / 16 / 18 / 22 / 28 / 36 px bei 100 %. Die rem-Stufen der Tabelle hätten bei 16 px Grundgröße 12 px als kleinste Schrift ergeben, die Regel verlangt 14 px.
+- **Zusätzliche Tokens:** `border` (#E3D3B8) für Linien, Schienen von Schiebern und Fortschrittsbalken, `focus_ring` (Himmelblau), Zustände `hover_mix`, `pressed_mix`, `disabled_alpha` sowie feste Steuergrößen unter `size` und Bildschirmmaße unter `layout`.
+- **Firmenfarben vorläufig:** 12 Farben aus der Palette plus Pflaume und Rosa, bis der Asset-Thread sie bestätigt.
+- **Ziffern fester Breite** über das OpenType-Merkmal `tnum` bei allen Beträgen, Zahlen und Uhrzeiten.
+- **Werte in Bedienelementen sind ganze Zahlen** (Schieber, Zahleneingabe, Auswahlindex, Fortschritt in Promille).
+- **Steuerung ohne Steuerport:** `pp-client` nimmt `--input`, `--ui-tree`, `--screenshot`, `--exit`. Der Steuerport der Testschnittstelle nutzt dieselben Bausteine.

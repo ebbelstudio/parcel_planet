@@ -60,6 +60,8 @@ Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohn
 | `crates/control/` | JSON-RPC 2.0: Router, stdio- und Port-Transport, Event-Abos, Client |
 | `crates/headless/` | `pp-headless`: Spiel ohne Fenster mit allen Spielmethoden |
 | `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
+| `crates/ui_kit/` | UI-Kit: Tokens `crates/ui_kit/tokens.ron`, UiId, Komponenten auf Bevy UI, UI-Baum |
+| `crates/client/` | `pp-client`: Bevy-Client mit Komponenten-Galerie, Skript-Steuerung, Screenshots |
 | `docs/berichte/` | Messberichte, z. B. Lasttest |
 
 Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.
@@ -74,4 +76,5 @@ Prüfen: `cargo test --workspace` (schnell), `cargo clippy --workspace --all-tar
 | Simulation, Kommandos, Events, Selbstprüfungen | `simulation` |
 | Datendateien, Balancing-Werte, Sprachdateien | `content-daten` |
 | Spiel ohne Fenster bedienen, Logs, Fehlercodes, Abstürze, Replays | `testschnittstelle` |
+| Oberfläche, UI-Kit, Tokens, Galerie, Screenshots | `oberflaeche` |
 | 3D-Modelle, Meshy, Asset-Pipeline, Aufkleber | `3d-assets` |

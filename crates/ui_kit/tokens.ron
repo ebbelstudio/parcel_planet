@@ -1,0 +1,88 @@
+// Design tokens of the Parcel Planet UI kit. Spec: docs/specs/ui-designsystem.md.
+// Components use only these values. Colors are #RRGGBB or #RRGGBBAA (sRGB).
+(
+    color: (
+        surface_base: "#FFF8EC",
+        // White with 6 % warmth.
+        surface_raised: "#FFFCF6",
+        surface_sunken: "#F3E6CF",
+        // Shadow color at 60 % for modal backdrops.
+        surface_overlay: "#3B2F3A99",
+        text_primary: "#3B2F3A",
+        text_secondary: "#6E5F68",
+        text_inverse: "#FFF8EC",
+        accent_primary: "#EE6C4D",
+        accent_secondary: "#F2B33D",
+        status_ok: "#7FD1AE",
+        status_warn: "#F2B33D",
+        status_error: "#C8664B",
+        status_info: "#6BA8E0",
+        border: "#E3D3B8",
+        focus_ring: "#6BA8E0",
+        // Provisional, to be confirmed with the 3D models thread.
+        firm: [
+            "#EE6C4D", "#2F7FA6", "#F2B33D", "#5E9A47",
+            "#8E5A9B", "#5EC4C9", "#B5523B", "#E78FB3",
+            "#5D6A7A", "#8DBF5A", "#F2B98B", "#A4704A",
+        ],
+    ),
+    // How interaction states change a fill: mix towards text_primary by these shares.
+    state: (
+        hover_mix: 0.08,
+        pressed_mix: 0.18,
+        disabled_alpha: 0.45,
+    ),
+    // space.1 .. space.8 in px at 100 % UI scale.
+    space: [4, 8, 12, 16, 24, 32, 48, 64],
+    radius: (s: 6, m: 10, l: 16),
+    // font.xs .. font.xxl in px at 100 % UI scale. The spec's rem steps
+    // (0.75 / 0.875 / 1 / 1.25 / 1.5 / 2) are scaled so that the smallest
+    // text is 14 px at 100 % and 1080p.
+    font: (xs: 14, s: 16, m: 18, l: 22, xl: 28, xxl: 36),
+    font_files: (
+        regular: "fonts/Nunito-Variable.ttf",
+        semibold: "fonts/Nunito-Variable.ttf",
+        bold: "fonts/Nunito-Variable.ttf",
+        icons: "fonts/Phosphor.ttf",
+    ),
+    shadow: (
+        panel: (color: "#3B2F3A2E", x: 0, y: 4, blur: 16, spread: 0),
+        popup: (color: "#3B2F3A3D", x: 0, y: 8, blur: 24, spread: 0),
+    ),
+    motion: (fast_ms: 120, normal_ms: 220),
+    // Fixed sizes of controls in px at 100 % UI scale.
+    size: (
+        control_height: 40,
+        control_height_small: 32,
+        icon: 20,
+        icon_large: 28,
+        border: 1,
+        focus_ring: 2,
+        toggle_width: 44,
+        toggle_height: 24,
+        checkbox: 22,
+        slider_track: 6,
+        slider_thumb: 20,
+        slider_width: 220,
+        progress_height: 10,
+        status_light: 12,
+        panel_min_width: 280,
+        panel_header: 44,
+        kpi_min_width: 160,
+        toast_width: 360,
+        dialog_width: 440,
+        tooltip_max_width: 320,
+        table_row: 32,
+        input_width: 220,
+    ),
+    layout: (
+        // Panels may cover at most this share of the screen.
+        panel_max_coverage: 0.40,
+        top_bar_height: 56,
+        tool_bar_width: 64,
+        inspector_width: 340,
+        bottom_bar_height: 96,
+    ),
+    scale: (min: 0.75, max: 2.0, default: 1.0),
+    toast_seconds: 6,
+)

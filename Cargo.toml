@@ -14,6 +14,7 @@ protocol = { path = "crates/protocol" }
 l10n = { path = "crates/l10n" }
 content = { path = "crates/content" }
 server = { path = "crates/server" }
+ui_kit = { path = "crates/ui_kit" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -30,6 +31,8 @@ icu_locale_core = "2"
 # "sync" makes the ICU formatters, and with them l10n::Localizer, Send + Sync.
 icu_provider = { version = "2", features = ["sync"] }
 memory-stats = "1"
+# One feature set for every crate, so Cargo builds Bevy only once.
+bevy = { version = "0.20.1", default-features = false, features = ["ui"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -43,8 +46,11 @@ all = { level = "warn", priority = -1 }
 [profile.dev]
 debug = "line-tables-only"
 
+# Dependencies: no debug info (keeps the build folder small) but optimized,
+# because Bevy is very slow in unoptimized builds.
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
 
 # Tests and tools are fast to build; the simulation is always optimized a bit
 # so that debug test runs stay inside the time budget.
