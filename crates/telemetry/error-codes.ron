@@ -76,6 +76,12 @@
         details: "Während die Weltansicht die Zeit vorrückt, hat eine Invariante der Simulation angeschlagen. Mit invariants.check und einem Replay in pp-headless nachstellen.",
     ),
     (
+        code: "E-CLIENT-0007",
+        system: "client",
+        summary: "Screenshot bei gesperrtem Bildschirm.",
+        details: "Solange der Mac gesperrt ist, liefert macOS nur ein leeres Bild. Mac entsperren und erneut versuchen.",
+    ),
+    (
         code: "E-CRASH-0001",
         system: "crash",
         summary: "Panic: das Programm ist abgestürzt.",

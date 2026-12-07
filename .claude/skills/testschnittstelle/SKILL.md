@@ -37,7 +37,7 @@ Eingaben und Screenshots antworten erst, wenn sie wirkten bzw. die Datei geschri
 
 ## Regeln
 
-- Screenshots nur mit sichtbarem Fenster: macOS zeichnet ein Fenster mit `--hidden` nicht, `screenshot` lehnt dann mit `E-CLIENT-0006` ab. `ui.tree` und Eingaben gehen auch versteckt. (Test: `crates/client/tests/control_port.rs`)
+- Screenshots nur mit sichtbarem Fenster: macOS zeichnet ein Fenster mit `--hidden` nicht, `screenshot` lehnt dann mit `E-CLIENT-0006` ab, bei gesperrtem Bildschirm mit `E-CLIENT-0007` (macOS liefert dann nur ein weißes Bild). `ui.tree` und Eingaben gehen auch versteckt. (Test: `crates/client/tests/control_port.rs`)
 
 - stdout von pp-headless trägt nur JSON-RPC, Logs gehen in den Ordner logs und ab Warnung nach stderr. (Test: `crates/headless/tests/headless.rs`)
 - Loggen nur über `tracing` mit Feld `system`; Fehler zusätzlich mit `code`. (nur Absprache)

@@ -215,6 +215,12 @@ fn deferred_job(world: &mut World, method: &str, params: Value) -> Result<(u32, 
                     "the window is hidden, the screenshot would be blank; start pp-client without --hidden",
                 ));
             }
+            if photo.is_none() && screen_locked() {
+                return Err(RpcError::game(
+                    "E-CLIENT-0007",
+                    "the screen is locked, the screenshot would be blank; unlock the Mac and try again",
+                ));
+            }
             let frames = p.settle_frames.unwrap_or(SCREENSHOT_SETTLE_FRAMES);
             Ok((
                 frames,
@@ -512,6 +518,24 @@ fn deferred_summary(method: &str) -> &'static str {
         "frames.wait" => "Answer after the given number of frames: {frames}.",
         _ => "Save a PNG of the window: {path, settle_frames?}. Answers once the file is written.",
     }
+}
+
+/// Whether the macOS login session has its screen locked. Frames still run then, but the
+/// window server hands back a blank image. Read from `ioreg` because the workspace forbids
+/// the unsafe calls into CoreGraphics; about 20 ms, only paid per screenshot.
+#[cfg(target_os = "macos")]
+fn screen_locked() -> bool {
+    std::process::Command::new("ioreg")
+        .args(["-n", "Root", "-d1"])
+        .output()
+        .is_ok_and(|out| {
+            String::from_utf8_lossy(&out.stdout).contains("\"CGSSessionScreenIsLocked\"=Yes")
+        })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn screen_locked() -> bool {
+    false
 }
 
 #[cfg(test)]

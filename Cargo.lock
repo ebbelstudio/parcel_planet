@@ -4831,6 +4831,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "procgen"
+version = "0.1.0"
+dependencies = [
+ "content",
+ "ron",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "profiling"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
