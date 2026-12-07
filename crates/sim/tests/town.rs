@@ -79,7 +79,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             "#ddd8c6"
         };
         let pts: Vec<String> = p
-            .outline
+            .corners()
             .iter()
             .map(|q| format!("{},{}", q.0, q.1))
             .collect();
@@ -190,7 +190,7 @@ fn house_corners(p: &sim::town::Plot) -> Vec<(f64, f64)> {
 
 #[test]
 fn cities_get_streets_blocks_plots_and_houses() {
-    let g = game(7, 4, 20_000);
+    let g = game(7, 6, 30_000);
     let st = g.state();
     let sg = &g.worldgen().streets;
     assert_eq!(st.streets.len(), st.cities.len());
@@ -202,7 +202,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
         assert!(house.width_dm <= plot.house_max_dm.0 && house.depth_dm <= plot.house_max_dm.1);
         // The house stands on its plot, which follows the street.
         for c in house_corners(plot) {
-            assert!(within(&plot.outline, c, 12.0), "{plot:?} {c:?}");
+            assert!(within(&plot.corners(), c, 12.0), "{plot:?} {c:?}");
         }
         // Its road exists already.
         assert!(layout.segments[plot.segment as usize].built, "{plot:?}");
@@ -212,16 +212,17 @@ fn cities_get_streets_blocks_plots_and_houses() {
     for (layout, city) in st.streets.iter().zip(&st.cities) {
         assert_eq!(layout.city, city.id);
         let has_centre = city.population >= sg.centre.min_population;
-        assert_eq!(layout.square.is_some(), has_centre, "{}", city.population);
+        // (A town whose middle lies on a bank has no room for a market.)
+        assert!(layout.square.is_some() <= has_centre, "{}", city.population);
         for p in &layout.plots {
             // Four corners, counter-clockwise, never folded over.
-            assert!(area2(&p.outline) > 0, "{p:?}");
+            assert!(area2(&p.corners()) > 0, "{p:?}");
             assert!(p.central <= has_centre);
             if let Some(b) = p.block {
                 assert_eq!(layout.blocks[b as usize].kind, BlockKind::Housing);
             }
             // Sides square to a bending street are not parallel.
-            let o = p.outline;
+            let o = p.corners();
             let (s0, s1) = (
                 (o[3].0 - o[0].0, o[3].1 - o[0].1),
                 (o[2].0 - o[1].0, o[2].1 - o[1].1),
@@ -249,7 +250,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
         // No two plots share ground: the middles of their houses and of
         // their outlines lie in no other plot nearby.
         let mid = |p: &sim::town::Plot| {
-            let o = p.outline;
+            let o = p.corners();
             (
                 o.iter().map(|q| f64::from(q.0)).sum::<f64>() / 4.0,
                 o.iter().map(|q| f64::from(q.1)).sum::<f64>() / 4.0,
@@ -270,12 +271,39 @@ fn cities_get_streets_blocks_plots_and_houses() {
                 for dy in -1..=1 {
                     for &j in cells.get(&(cx + dx, cy + dy)).into_iter().flatten() {
                         assert!(
-                            i == j || !within(&layout.plots[j].outline, m, -8.0),
+                            i == j || !within(&layout.plots[j].corners(), m, -8.0),
                             "plots {i} and {j} overlap"
                         );
                     }
                 }
             }
+        }
+        // One net: every junction is reached from the first, over all
+        // streets and over the built ones alone.
+        for built_only in [false, true] {
+            let used: Vec<_> = layout
+                .segments
+                .iter()
+                .filter(|s| s.built || !built_only)
+                .collect();
+            let mut part: Vec<usize> = (0..layout.nodes.len()).collect();
+            fn find(part: &mut [usize], mut i: usize) -> usize {
+                while part[i] != i {
+                    part[i] = part[part[i]];
+                    i = part[i];
+                }
+                i
+            }
+            for s in &used {
+                let (a, b) = (find(&mut part, s.a as usize), find(&mut part, s.b as usize));
+                part[a.max(b)] = a.min(b);
+            }
+            let roots: std::collections::BTreeSet<usize> = used
+                .iter()
+                .flat_map(|s| [s.a as usize, s.b as usize])
+                .map(|n| find(&mut part, n))
+                .collect();
+            assert_eq!(roots.len(), 1, "net in pieces (built only: {built_only})");
         }
         // Streets, blocks between them, and some reserve for growth.
         for class in [RoadClass::Main, RoadClass::Street] {

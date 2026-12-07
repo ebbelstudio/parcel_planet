@@ -38,7 +38,9 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - Dichte Kerne mit Reihen Wand an Wand ab `centre.min_population` (1200).
 - `built` eines Segments: Hauptstraße, Haus am Abschnitt oder kürzester Weg von dort zur Mitte (`mark_built`). Mehr als die Hälfte der gebauten Nebenstraßen trägt Häuser. (Test: derselbe)
 - Jedes Grundstück hat `yard`: `garden`, `garage`, `parking` oder `paved`, Anteile je Stil in `yard_permille`. Der Client zeichnet danach Garten, Garage oder Stellplätze. (Test: derselbe)
-- Messung: Welterzeugung 100.000 Einwohner, 20 Städte: 601 ms (vorher 266 ms), Spielstand 3,1 MB (vorher 1,9 MB). Das Ziel von 600 ms ist knapp erreicht; größter Posten ist die Blockteilung mit erneutem Graphaufbau.
+- Messung: Welterzeugung 100.000 Einwohner, 20 Städte: 493 ms (erster Generator 266 ms), Spielstand 3,0 MB (vorher 1,9 MB). Einzelheiten in `docs/berichte/lasttest-100k.md`.
+- Das Straßennetz jeder Stadt ist ein Stück, das gebaute Netz ebenfalls. Ortsteile ohne Verbindung zur Mitte entfallen. (Test: `cities_get_streets_blocks_plots_and_houses`)
+- Offene Entscheidung: Das Konzept speichert den Stadtplan im Spielstand (Frage 9 der Freigabe), das Weltkugel-Konzept speichert nur Startwert, Generatorstand und Prüfsumme und erzeugt neu. Bis Keith entscheidet, bleibt der Plan im Spielstand.
 - Offen aus dieser Stufe: Läden und Arbeitsstätten in den Zeilen des Kerns, Innenhöfe großer Kernblöcke, Ring nur wo das Gelände ihn trägt.
 
 ## Schnittstellen
@@ -57,7 +59,7 @@ Jedes Gebäude steht auf einer Parzelle. Parzellen überschneiden sich nicht und
 
 ## Leistung
 
-Welt mit 100.000 Einwohnern und 20 Städten: alle Stadtpläne zusammen in höchstens 600 ms auf einem Kern. Abfragen liefern Ausschnitte nach Rechteck und Revision, damit der Client nur Geändertes nachlädt.
+Welt mit 100.000 Einwohnern und 20 Städten: alle Stadtpläne zusammen mit der übrigen Welterzeugung in höchstens 500 ms auf einem Kern. Abfragen liefern Ausschnitte nach Rechteck und Revision, damit der Client nur Geändertes nachlädt.
 
 ## Stufen und Abnahme
 

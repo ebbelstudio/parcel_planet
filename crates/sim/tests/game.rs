@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "ad292f3a22fb69b7";
+const GOLDEN: &str = "b3946728689f7b6e";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -386,7 +386,9 @@ fn city_buildings_list_every_building_of_the_city_once() {
     let mut seen = 0;
     let cities = g.query("city.list", &json!({})).unwrap();
     for c in cities["cities"].as_array().unwrap() {
-        let list = g.query("city.buildings", &json!({"city": c["city"]})).unwrap();
+        let list = g
+            .query("city.buildings", &json!({"city": c["city"]}))
+            .unwrap();
         for b in list["buildings"].as_array().unwrap() {
             assert_eq!(b["face"], c["face"]);
             assert!(b["type"].as_str().is_some_and(|t| !t.is_empty()));
@@ -394,7 +396,10 @@ fn city_buildings_list_every_building_of_the_city_once() {
                 b["x"].as_i64().unwrap() - c["x"].as_i64().unwrap(),
                 b["y"].as_i64().unwrap() - c["y"].as_i64().unwrap(),
             );
-            assert!(dx.abs() < 5000 && dy.abs() < 5000, "building far from its city");
+            assert!(
+                dx.abs() < 5000 && dy.abs() < 5000,
+                "building far from its city"
+            );
             seen += 1;
         }
     }

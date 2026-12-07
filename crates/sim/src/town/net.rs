@@ -41,6 +41,9 @@ const MAX_LINES: usize = 6000;
 /// their deepest point.
 const SPLIT_ROUNDS: u32 = 4;
 const SPLIT_RASTER: i64 = 8;
+/// Marks in the table of move costs.
+const UNKNOWN: u64 = u64::MAX;
+const BLOCKED: u64 = u64::MAX - 1;
 
 pub struct Net<'s, 't, 'a> {
     pub site: &'s mut SiteMap<'t, 'a>,
@@ -60,6 +63,8 @@ pub struct Net<'s, 't, 'a> {
     buf: Vec<u32>,
     /// Streets that split a block ignore the spacing to their neighbours.
     free: bool,
+    /// Cost of every move of the main road search, filled as needed.
+    move_cost: Vec<u64>,
 }
 
 impl<'s, 't, 'a> Net<'s, 't, 'a> {
@@ -84,6 +89,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             step: i64::from(p.step_m) * 10,
             buf: Vec::new(),
             free: false,
+            move_cost: Vec::new(),
             site,
         }
     }
@@ -280,6 +286,9 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let gc = centre(g);
         let h = |k: usize| dist(centre(k), gc) as u64 * reuse * 3 / 4000;
         let n = (gn * gn) as usize;
+        if self.move_cost.len() != n * 16 {
+            self.move_cost = vec![UNKNOWN; n * 16];
+        }
         let mut best = vec![u64::MAX; n];
         let mut from = vec![u32::MAX; n];
         let mut heap = BinaryHeap::new();
@@ -314,40 +323,52 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             }
             let (i, j) = (k as i64 % gn, k as i64 / gn);
             let here = centre(k);
-            for (di, dj) in MOVES {
+            for (m, (di, dj)) in MOVES.into_iter().enumerate() {
                 let (ni, nj) = (i + di, j + dj);
                 if ni < 0 || nj < 0 || ni >= gn || nj >= gn {
                     continue;
                 }
                 let nk = (nj * gn + ni) as usize;
-                let there = centre(nk);
-                let len = dist(here, there);
-                let parts = (len / self.site.cell).max(1);
-                let (mut bridge, mut blocked) = (false, false);
-                for s in 1..=parts {
-                    let q = (
-                        here.0 + (there.0 - here.0) * s / parts,
-                        here.1 + (there.1 - here.1) * s / parts,
-                    );
-                    match self.site.kind(q) {
-                        SEA => blocked = true,
-                        RIVER => bridge = true,
-                        _ => {}
+                // What a move costs never changes: work it out once for
+                // all main roads of the town.
+                let slot = k * MOVES.len() + m;
+                if self.move_cost[slot] == UNKNOWN {
+                    let there = centre(nk);
+                    let len = dist(here, there);
+                    let parts = (len / self.site.cell).max(1);
+                    let (mut bridge, mut blocked) = (false, false);
+                    for s in 1..=parts {
+                        let q = (
+                            here.0 + (there.0 - here.0) * s / parts,
+                            here.1 + (there.1 - here.1) * s / parts,
+                        );
+                        match self.site.kind(q) {
+                            SEA => blocked = true,
+                            RIVER => bridge = true,
+                            _ => {}
+                        }
                     }
+                    self.move_cost[slot] = if blocked {
+                        BLOCKED
+                    } else {
+                        let mut c = len as u64;
+                        if bridge {
+                            c *= u64::from(self.p.bridge_cost);
+                        } else {
+                            let rise = (self.site.height(there) - self.site.height(here)).abs();
+                            let slope = (rise * 1000 / len) as u64;
+                            c = c * (1000 + u64::from(self.p.slope_cost) * slope * slope / 1000)
+                                / 1000;
+                        }
+                        let wander =
+                            value_noise(seed, SALT_WANDER, face, there.0 / 10, there.1 / 10, 150);
+                        (c * (4096 + wander) as u64 / 4096).max(1)
+                    };
                 }
-                if blocked {
+                let mut c = self.move_cost[slot];
+                if c == BLOCKED {
                     continue;
                 }
-                let mut c = len as u64;
-                if bridge {
-                    c *= u64::from(self.p.bridge_cost);
-                } else {
-                    let rise = (self.site.height(there) - self.site.height(here)).abs();
-                    let slope = (rise * 1000 / len) as u64;
-                    c = c * (1000 + u64::from(self.p.slope_cost) * slope * slope / 1000) / 1000;
-                }
-                let wander = value_noise(seed, SALT_WANDER, face, there.0 / 10, there.1 / 10, 150);
-                c = c * (4096 + wander) as u64 / 4096;
                 if used[nk] {
                     c = c * reuse / 1000;
                 }
@@ -751,14 +772,15 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let half = self.radius * 3 / 2 + 1000;
         let merge = i64::from(self.p.junction_min_m) * 10;
         self.free = true;
-        for _ in 0..SPLIT_ROUNDS {
-            let graph = graph::build(&self.lines, self.m, half, merge);
-            let mut added = false;
-            for f in graph.faces() {
-                if f.area2 <= 0 || self.lines.len() >= MAX_LINES {
-                    continue;
-                }
-                let outline: Vec<P> = f
+        // The net becomes a graph once; the pieces of a block that was
+        // split are cut from its outline and looked at again.
+        let graph = graph::build(&self.lines, self.m, half, merge);
+        let mut todo: Vec<(Vec<P>, u32)> = graph
+            .faces()
+            .iter()
+            .filter(|f| f.area2 > 0)
+            .map(|f| {
+                let outline = f
                     .edges
                     .iter()
                     .flat_map(|&h| {
@@ -766,6 +788,15 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                         s[..s.len() - 1].to_vec()
                     })
                     .collect();
+                (outline, 0)
+            })
+            .collect();
+        todo.reverse();
+        {
+            while let Some((outline, round)) = todo.pop() {
+                if self.lines.len() >= MAX_LINES || outline.len() < 3 {
+                    continue;
+                }
                 let n = outline.len();
                 let (lo, hi) = outline.iter().fold(
                     ((i64::MAX, i64::MAX), (i64::MIN, i64::MIN)),
@@ -835,6 +866,34 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 }
                 let mut pts: Vec<P> = back.into_iter().rev().collect();
                 pts.extend_from_slice(&ahead[1..]);
+                // Both halves: the outline from one end of the new street
+                // round to the other, closed along the street.
+                let nearest = |q: P| {
+                    (0..n)
+                        .min_by_key(|&i| dist2(q, project(outline[i], outline[(i + 1) % n], q)))
+                        .unwrap_or(0)
+                };
+                let (ia, ib) = (nearest(pts[0]), nearest(pts[pts.len() - 1]));
+                if round + 1 < SPLIT_ROUNDS && ia != ib {
+                    let walk = |from: usize, to: usize| {
+                        let mut out = Vec::new();
+                        let mut i = (from + 1) % n;
+                        loop {
+                            out.push(outline[i]);
+                            if i == to {
+                                break;
+                            }
+                            i = (i + 1) % n;
+                        }
+                        out
+                    };
+                    let mut one = walk(ia, ib);
+                    one.extend(pts.iter().rev());
+                    let mut two = walk(ib, ia);
+                    two.extend(pts.iter());
+                    todo.push((one, round + 1));
+                    todo.push((two, round + 1));
+                }
                 self.add_line(Line {
                     pts,
                     class: if lane {
@@ -845,10 +904,6 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     fam: fam as u8,
                     market: false,
                 });
-                added = true;
-            }
-            if !added {
-                break;
             }
         }
         self.free = false;
