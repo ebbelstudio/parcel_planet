@@ -45,6 +45,8 @@ pub enum Account {
     /// Source of starting capital. Its balance is negative by exactly the
     /// amount of money created.
     Mint,
+    /// Treasury of a country: licence prices and fees.
+    Country(CountryId),
 }
 
 /// What a money transfer was for.
@@ -54,6 +56,22 @@ pub enum MoneyReason {
     StartCapital,
     VehiclePurchase,
     VehicleMaintenance,
+    LicensePurchase,
+    LicenseFee,
+}
+
+/// Why a postal licence was warned or revoked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LicenseIssue {
+    /// The licence fee was not paid when due.
+    UnpaidFee,
+    /// Too few citizens served for the firm's market share.
+    Coverage,
+    /// Too many lost, damaged or late shipments.
+    Quality,
+    /// Too many warnings within the warning period.
+    Warnings,
 }
 
 /// How a citizen travels.
@@ -143,6 +161,28 @@ pub enum Event {
         service: ServiceRef,
         tier: PriceTierId,
     },
+    #[serde(rename = "license.bought")]
+    LicenseBought {
+        firm: FirmId,
+        country: CountryId,
+        price: Cents,
+    },
+    /// A licence breach: `warnings` now count within the warning period.
+    #[serde(rename = "license.warned")]
+    LicenseWarned {
+        firm: FirmId,
+        country: CountryId,
+        issue: LicenseIssue,
+        warnings: u32,
+    },
+    /// The licence is gone; it can be bought again from `locked_until_day`.
+    #[serde(rename = "license.revoked")]
+    LicenseRevoked {
+        firm: FirmId,
+        country: CountryId,
+        issue: LicenseIssue,
+        locked_until_day: u32,
+    },
     /// Internal citizen event. Only emitted for subscribed citizens.
     #[serde(rename = "citizen.departed")]
     CitizenDeparted {
@@ -173,6 +213,9 @@ impl Event {
             Event::MoneyTransferred { .. } => "money.transferred",
             Event::VehiclePurchased { .. } => "vehicle.purchased",
             Event::PriceTierChanged { .. } => "price.tier_changed",
+            Event::LicenseBought { .. } => "license.bought",
+            Event::LicenseWarned { .. } => "license.warned",
+            Event::LicenseRevoked { .. } => "license.revoked",
             Event::CitizenDeparted { .. } => "citizen.departed",
             Event::CitizenArrived { .. } => "citizen.arrived",
         }

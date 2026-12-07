@@ -533,6 +533,10 @@ pub struct Setup {
     pub citizens: u32,
     pub start_capital_cents: i64,
     pub world_wealth: u32,
+    /// Foreign markets open from the start, as if every state post were
+    /// gone: a scenario and test setting.
+    #[serde(default)]
+    pub open_markets: bool,
 }
 
 /// `balance/time.ron`.
@@ -593,6 +597,30 @@ pub struct Balance {
     pub citizens: CitizenBalance,
     pub prices: PriceBalance,
     pub economy: EconomyBalance,
+    pub licenses: LicenseBalance,
+}
+
+/// `balance/licenses.ron`: the postal licence a firm buys in a country
+/// whose state post is gone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LicenseBalance {
+    /// Price of a first licence in a country.
+    pub base_price_cents: i64,
+    /// Extra on the base price for every earlier revocation in that
+    /// country, in permille of the base price.
+    pub surcharge_permille_per_revocation: u32,
+    /// Licence fee, due every `fee_interval_days`.
+    pub fee_cents: i64,
+    pub fee_interval_days: u32,
+    /// Unpaid fees in a row that revoke the licence.
+    pub missed_fees_to_revoke: u32,
+    /// Warnings within `warning_days` that revoke the licence.
+    pub warnings_to_revoke: u32,
+    /// Days a warning counts.
+    pub warning_days: u32,
+    /// Days after a revocation before the licence can be bought again.
+    pub lockout_days: u32,
 }
 
 /// `balance/economy.ron`.

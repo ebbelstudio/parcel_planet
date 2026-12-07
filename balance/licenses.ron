@@ -1,0 +1,18 @@
+// Postzulassung in Staaten ohne Staatspost (Startwerte für das Balancing).
+// Beträge in Hundertsteln Coins, Fristen in Spieltagen.
+LicenseBalance(
+    // Erstkauf in einem Staat.
+    base_price_cents: 2_500_000,
+    // Aufschlag je früherem Entzug im selben Staat, in Promille des Grundpreises.
+    surcharge_permille_per_revocation: 500,
+    // Laufende Gebühr und ihr Abstand.
+    fee_cents: 50_000,
+    fee_interval_days: 7,
+    // Unbezahlte Gebühren in Folge, die zum Entzug führen.
+    missed_fees_to_revoke: 2,
+    // Verwarnungen innerhalb von warning_days, die zum Entzug führen.
+    warnings_to_revoke: 3,
+    warning_days: 90,
+    // Sperrfrist nach einem Entzug.
+    lockout_days: 30,
+)

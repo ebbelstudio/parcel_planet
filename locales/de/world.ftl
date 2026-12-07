@@ -22,4 +22,5 @@ building-civic-townhall-name = Rathaus
 building-civic-church-name = Kirche
 setup-standard-name = Standard
 setup-small-test-name = Kleine Testwelt
+setup-markets-test-name = Testwelt mit offenen Märkten
 setup-load-test-name = Lasttest

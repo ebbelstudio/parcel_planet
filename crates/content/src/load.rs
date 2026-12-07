@@ -330,13 +330,15 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
     let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
+    let licenses = ctx.read_single::<LicenseBalance>("balance/licenses.ron");
 
     let (
         Some((time, time_src)),
         Some((citizens, cit_src)),
         Some((prices, price_src)),
         Some((economy, _)),
-    ) = (time, citizens, prices, economy)
+        Some((licenses, _)),
+    ) = (time, citizens, prices, economy, licenses)
     else {
         return Err(ctx.issues);
     };
@@ -359,6 +361,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             citizens,
             prices,
             economy,
+            licenses,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -375,6 +378,30 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
 }
 
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
+    let l = &c.balance.licenses;
+    if l.base_price_cents <= 0 || l.fee_cents < 0 {
+        ctx.entry_error(
+            "balance",
+            "licenses",
+            "base_price_cents",
+            "prices must be positive",
+        );
+    }
+    if [
+        l.fee_interval_days,
+        l.missed_fees_to_revoke,
+        l.warnings_to_revoke,
+        l.warning_days,
+    ]
+    .contains(&0)
+    {
+        ctx.entry_error(
+            "balance",
+            "licenses",
+            "fee_interval_days",
+            "intervals, limits and the warning period must be greater than 0",
+        );
+    }
     let key = |ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, k: &str| {
         if !is_valid_text_key(k) {
             ctx.entry_error(

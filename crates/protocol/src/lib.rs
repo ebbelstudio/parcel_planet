@@ -19,7 +19,8 @@ pub mod units;
 
 pub use command::{COMMAND_VERSION, Command, CommandEnvelope, CommandOutcome, ServiceRef};
 pub use event::{
-    Account, Cause, CitizenActivity, Event, EventEnvelope, EventId, MoneyReason, TravelMode,
+    Account, Cause, CitizenActivity, Event, EventEnvelope, EventId, LicenseIssue, MoneyReason,
+    TravelMode,
 };
 pub use ids::*;
 pub use reject::{ArgValue, Reject, RejectCode};
