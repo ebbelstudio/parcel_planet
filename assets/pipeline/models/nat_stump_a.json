@@ -1,0 +1,16 @@
+{
+  "id": "nat_stump_a",
+  "object": "tree stump with visible rings on top, short roots",
+  "size_m": [
+    null,
+    0.5,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 200,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal"
+  ]
+}

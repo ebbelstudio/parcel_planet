@@ -1,0 +1,10 @@
+// Bodentypen. Die Farbe kommt aus der Textur assets/terrain/<texture>.png (Palette der Art-Style-Spec),
+// der Shader überblendet benachbarte Typen. Welche Streuobjekte wachsen, legt das Biom fest.
+[
+    GroundType(ground: Grass, name_key: "ground-grass-name", texture: "grass"),
+    GroundType(ground: Soil, name_key: "ground-soil-name", texture: "soil"),
+    GroundType(ground: Sand, name_key: "ground-sand-name", texture: "sand"),
+    GroundType(ground: Rock, name_key: "ground-rock-name", texture: "rock"),
+    GroundType(ground: Snow, name_key: "ground-snow-name", texture: "snow"),
+    GroundType(ground: Water, name_key: "ground-water-name", texture: "water"),
+]

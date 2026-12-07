@@ -1,0 +1,16 @@
+{
+  "id": "nat_grass_b",
+  "object": "wide patch of short grass tufts on the ground, all one leaf green color",
+  "size_m": [
+    1.0,
+    null,
+    1.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 200,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal"
+  ]
+}

@@ -8,5 +8,9 @@
   ],
   "fit_axis": "y",
   "target_polycount": 400,
-  "_doc": "Garden and street greenery. First try was multicolour patchwork; concept without references."
+  "_doc": "Garden and street greenery. First try was multicolour patchwork; concept without references.",
+  "biomes": [
+    "temperate",
+    "tropical"
+  ]
 }

@@ -1,0 +1,15 @@
+{
+  "id": "nat_plant_bigleaf_a",
+  "object": "tropical ground plant with a few huge heart shaped green leaves",
+  "size_m": [
+    null,
+    1.2,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "biomes": [
+    "tropical"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

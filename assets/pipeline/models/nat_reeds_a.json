@@ -1,0 +1,17 @@
+{
+  "id": "nat_reeds_a",
+  "object": "clump of river reeds with a few brown cattail heads, green stalks",
+  "size_m": [
+    null,
+    1.4,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 250,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal",
+    "tropical"
+  ]
+}

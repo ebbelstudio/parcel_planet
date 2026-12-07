@@ -1,0 +1,13 @@
+{
+  "id": "prop_log_pile_a",
+  "object": "stack of cut tree logs, round ends visible, held by two wooden posts",
+  "size_m": [
+    3.0,
+    null,
+    1.6
+  ],
+  "fit_axis": "box",
+  "target_polycount": 350,
+  "resource": "wood",
+  "_doc": "Resource marker in the landscape (Fundament resource list, 07.12.2026)."
+}

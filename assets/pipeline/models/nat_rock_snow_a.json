@@ -1,0 +1,15 @@
+{
+  "id": "nat_rock_snow_a",
+  "object": "faceted grey boulder with a white snow cap on top",
+  "size_m": [
+    null,
+    1.8,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 300,
+  "biomes": [
+    "alpine"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}

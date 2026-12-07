@@ -111,3 +111,32 @@ test('palette_remap swaps one exact palette colour and leaves the others', async
   assert.deepEqual([...data], [...rgb('plaster_cream'), ...rgb('mint')]);
   assert.throws(() => remapColors(data, 3, palette, { nope: 'mint' }), /unknown colour/);
 });
+
+test('terrain textures tile without seams and use palette colours only', async () => {
+  const { terrainPixels, loadTerrain, TERRAIN_DIR } = await import('../src/terrain.mjs');
+  const { join } = await import('node:path');
+  const palette = Palette.load();
+  const cfg = loadTerrain();
+  for (const type of Object.keys(cfg.types)) {
+    const { data, size } = terrainPixels(type, cfg, palette);
+    for (let p = 0; p < data.length; p += 3) assert.ok(palette.isExact(data[p], data[p + 1], data[p + 2]), `${type}: off-palette pixel`);
+    // seam check: neighbouring pixels across the wrap differ no more often than inside the tile
+    const px = (x, y) => data.readUIntBE(((y % size) * size + (x % size)) * 3, 3);
+    let across = 0, inside = 0;
+    for (let y = 0; y < size; y++) {
+      across += px(size - 1, y) !== px(0, y);
+      inside += px(size / 2 - 1, y) !== px(size / 2, y);
+    }
+    assert.ok(across <= inside + size * 0.1, `${type}: visible seam (${across} vs ${inside})`);
+    assert.ok(existsSync(join(TERRAIN_DIR, `${type}.png`)), `${type}.png missing, run pp-assets terrain`);
+  }
+});
+
+test('every nature model names known biomes', () => {
+  const known = new Set(['temperate', 'boreal', 'arid', 'tropical', 'alpine']);
+  for (const id of listModelIds().filter((i) => i.startsWith('nat_'))) {
+    const m = loadModel(id);
+    assert.ok(Array.isArray(m.biomes) && m.biomes.length, `${id}: biomes missing`);
+    for (const b of m.biomes) assert.ok(known.has(b), `${id}: unknown biome ${b}`);
+  }
+});

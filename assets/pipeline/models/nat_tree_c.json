@@ -1,0 +1,16 @@
+{
+  "id": "nat_tree_c",
+  "object": "birch tree, slim white trunk with dark marks, round light green crown",
+  "size_m": [
+    null,
+    7.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 450,
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "biomes": [
+    "temperate",
+    "boreal"
+  ]
+}

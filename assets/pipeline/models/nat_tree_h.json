@@ -1,0 +1,15 @@
+{
+  "id": "nat_tree_h",
+  "object": "tall jungle tree, wide buttress roots, large layered green crown",
+  "size_m": [
+    null,
+    12.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 550,
+  "biomes": [
+    "tropical"
+  ],
+  "_doc": "Biome vegetation (Keith 07.12.2026). Concept without references."
+}
