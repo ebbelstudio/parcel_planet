@@ -20,7 +20,7 @@ Diese Regeln gelten für jedes System:
 
 ## Spielwelt
 
-Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehreren Kontinenten, prozedural aus einem Startwert erzeugt.
+Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehreren Kontinenten, prozedural aus einem Startwert erzeugt. Der Startwert (Seed) ist bei jeder neuen Partie zufällig; wer eine bestimmte Welt will, gibt ihn fest ein (Keith, 07.12.2026). Der verwendete Startwert wird angezeigt, geloggt und im Spielstand gespeichert, sodass jede Welt wiederherstellbar ist. Zufällige Startwerte haben höchstens 12 Ziffern.
 
 - **Zoom:** Von weit oben sieht man den Globus mit Wolken, Flugzeugen und Schiffsrouten. Beim Heranzoomen flacht die Ansicht nahtlos ab bis zur schrägen Stadtansicht. Die Krümmung bleibt in der Fernsicht immer spürbar.
 - **Staaten:** Der Planet ist in mehrere Staaten geteilt, die nach Einwohnerzahl, Stadtgröße und Städtezahl ausgeglichen sind. Jeder Staat hat eine eigene Staatspost. Vertrauen wird pro Staat gesammelt. Sendungen über eine Grenze gehen durch den Zoll, der automatisch abgewickelt wird und Zeit und Gebühren kostet.
