@@ -407,7 +407,7 @@ Diese Punkte sind Vorschläge von Claude und von Keith noch nicht ausdrücklich 
 
 - [ ] Die genaue Kurve, wie stark die Versorgungserwartung des Staates mit dem Marktanteil steigt (Balancing).
 - [ ] Ob der Name Parcel Planet frei ist (Markenrecht, Domains, andere Spiele).
-- [ ] Straßen der Stadtansicht: Bis die Simulation ein Straßennetz hat, leitet der Client die Straßen aus dem 40-m-Raster der Baugrundstücke ab (Straße an jeder Grundstückskante). Wege der Einwohner laufen über diese Straßen.
+- [ ] Straßen der Stadtansicht: Bis die Simulation ein Straßennetz hat, leitet der Client die Straßen aus dem 40-m-Raster der Baugrundstücke ab (Straße an jeder Grundstückskante) und baut sie aus dem procgen-Straßenbaukasten (Klasse in `world-style.ron`, vorerst „street“, 12 m). Wege der Einwohner laufen über diese Straßen, zu Fuß auf dem Gehweg.
 - [ ] Autos und Busse sind Platzhalter aus Quadern in Palettenfarben, bis die Asset-Pipeline Fahrzeugmodelle liefert.
 
 - Die Specs hat Keith am 07.12.2026 abgenommen: Figuren leicht überzeichnet, Palette mit 24 Farben, Stilanker gibt Keith frei, Meshy Ultra, Schrift Nunito und Phosphor-Icons, erste Welle startet. Ton- und Musikquellen werden Keith vor der Verwendung mit Lizenz gezeigt.
