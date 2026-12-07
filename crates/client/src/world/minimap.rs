@@ -436,15 +436,20 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
             KeepOnRestart,
             Name::new("minimap camera"),
         ))
-        .with_child((
-            DirectionalLight {
-                illuminance: s.light_lux,
-                shadow_maps_enabled: false,
-                ..default()
-            },
-            Transform::from_xyz(0.0, 0.0, 0.0).looking_to(Vec3::new(0.6, -0.5, -1.0), Vec3::Y),
-            RenderLayers::layer(LAYER),
-        ));
+        ;
+    // the sun of the globe: lights the day side, see `sun`
+    commands.spawn((
+        DirectionalLight {
+            illuminance: s.light_lux,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::default().looking_to(Vec3::new(0.6, -0.5, -1.0), Vec3::Y),
+        RenderLayers::layer(LAYER),
+        GlobeSun,
+        KeepOnRestart,
+        Name::new("minimap sun"),
+    ));
     commands.insert_resource(map);
 
     commands
@@ -657,6 +662,32 @@ pub fn place_camera(map: Res<Minimap>, mut cams: Query<(&mut Transform, &mut Cam
     }
 }
 
+/// Marks the light of the globe.
+#[derive(Component)]
+pub struct GlobeSun;
+
+/// Where the sun stands over the globe (unit vector towards it, scene axes)
+/// when the shown city has local time `hour`: over the equator, on the
+/// city's meridian at noon, moving west by 15 degrees an hour. Until the
+/// game names local times and the sun itself, the clock of the view counts
+/// as the local time of the shown city.
+pub fn sun_dir(here: Vec3, hour: f32) -> Vec3 {
+    let flat = Vec3::new(here.x, 0.0, here.z).normalize_or(Vec3::X);
+    Quat::from_rotation_y(-(hour - 12.0) * 15f32.to_radians()) * flat
+}
+
+/// Turns the globe's light with the time of day, so the line between day
+/// and night shows on the minimap.
+pub fn sun(map: Res<Minimap>, day: Res<super::daylight::Daylight>, mut lights: Query<&mut Transform, With<GlobeSun>>) {
+    let Some(here) = map.current.and_then(|c| map.globe.cities.iter().find(|g| g.id == c)).map(|g| g.dir) else {
+        return;
+    };
+    let towards = sun_dir(here, day.hour);
+    for mut t in &mut lights {
+        *t = Transform::default().looking_to(-towards, Vec3::Y);
+    }
+}
+
 /// `minimap.click` of the control port: like a click at `uv` on the globe.
 pub fn click(world: &mut World, uv: Vec2) -> Option<Value> {
     let style = world.get_resource::<WorldStyle>()?.minimap.clone();
@@ -746,6 +777,15 @@ mod tests {
         assert_eq!(g.cells.len(), 6 * s.grid_n * s.grid_n);
         assert!(g.cells.iter().any(|c| c.0 == s.biomes["arid"]) && g.cells.iter().any(|c| c.0 == s.ocean));
         assert!(g.cities[0].dir.abs_diff_eq(face_dir(2, 0.0, 0.0), 1e-6));
+    }
+
+    #[test]
+    fn the_sun_stands_over_the_city_at_noon_and_moves_west() {
+        let here = Vec3::new(0.0, 0.5, -1.0).normalize();
+        assert!(sun_dir(here, 12.0).distance(Vec3::new(0.0, 0.0, -1.0)) < 1e-5);
+        // six hours later a quarter turn on; at midnight on the far side
+        assert!(sun_dir(here, 18.0).dot(Vec3::new(0.0, 0.0, -1.0)).abs() < 1e-5);
+        assert!(sun_dir(here, 0.0).distance(Vec3::new(0.0, 0.0, 1.0)) < 1e-5);
     }
 
     #[test]

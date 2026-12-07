@@ -185,7 +185,7 @@ impl Plugin for WorldPlugin {
             )
             .add_systems(
                 Update,
-                (minimap::input, minimap::commands, minimap::place_camera).chain().before(camera::control),
+                ((minimap::input, minimap::commands, minimap::place_camera).chain().before(camera::control), minimap::sun.after(daylight::update)),
             )
             .add_systems(
                 Update,
