@@ -1,13 +1,16 @@
-// Industrien verarbeiten Ressourcen. Jeder Staat hat eine Industrie, die dort besonders effizient ist
-// (Bonus in balance/economy.ron); sie wird aus den Industrien gewählt, deren Ressourcen der Staat selbst hat.
+// Industrien. Ressourcen sind nur Standortfaktoren: `inputs` sagt, welche Ressourcen ein Staat haben
+// muss, damit die Industrie dort sitzt. Transportiert werden nie Rohstoffe, nur Briefe und Pakete
+// (Keith, 07.12.2026). `ships` nennt die Warengruppen, die die Werke als Pakete verschicken; Briefe
+// verschickt jede Firma. Jeder Staat hat eine Industrie, die dort besonders effizient ist
+// (Bonus in balance/economy.ron); sie wird aus den Industrien gewählt, deren Ressourcen der Staat hat.
 [
-    Industry(id: "sawmill", name_key: "industry-sawmill-name", inputs: ["wood"]),
-    Industry(id: "steelworks", name_key: "industry-steelworks-name", inputs: ["ore"]),
-    Industry(id: "refinery", name_key: "industry-refinery-name", inputs: ["oil"]),
-    Industry(id: "mill", name_key: "industry-mill-name", inputs: ["grain"]),
-    Industry(id: "dairy", name_key: "industry-dairy-name", inputs: ["milk"]),
-    Industry(id: "glassworks", name_key: "industry-glassworks-name", inputs: ["sand"]),
-    Industry(id: "brickworks", name_key: "industry-brickworks-name", inputs: ["clay"]),
-    Industry(id: "stoneworks", name_key: "industry-stoneworks-name", inputs: ["stone"]),
-    Industry(id: "juicery", name_key: "industry-juicery-name", inputs: ["fruit"]),
+    Industry(id: "sawmill", name_key: "industry-sawmill-name", inputs: ["wood"], ships: ["fragile", "spare_parts"]),
+    Industry(id: "steelworks", name_key: "industry-steelworks-name", inputs: ["ore"], ships: ["spare_parts"]),
+    Industry(id: "refinery", name_key: "industry-refinery-name", inputs: ["oil"], ships: ["spare_parts", "food_medicine"]),
+    Industry(id: "mill", name_key: "industry-mill-name", inputs: ["grain"], ships: ["food_medicine"]),
+    Industry(id: "dairy", name_key: "industry-dairy-name", inputs: ["milk"], ships: ["food_medicine"]),
+    Industry(id: "glassworks", name_key: "industry-glassworks-name", inputs: ["sand"], ships: ["fragile"]),
+    Industry(id: "brickworks", name_key: "industry-brickworks-name", inputs: ["clay"], ships: ["fragile", "spare_parts"]),
+    Industry(id: "stoneworks", name_key: "industry-stoneworks-name", inputs: ["stone"], ships: ["fragile", "spare_parts"]),
+    Industry(id: "juicery", name_key: "industry-juicery-name", inputs: ["fruit"], ships: ["food_medicine"]),
 ]

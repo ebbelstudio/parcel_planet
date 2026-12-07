@@ -22,10 +22,22 @@ pub enum RejectCode {
     PriceSetTierUnknownService,
     #[serde(rename = "price.set_tier.unknown_tier")]
     PriceSetTierUnknownTier,
+    #[serde(rename = "license.buy.unknown_country")]
+    LicenseBuyUnknownCountry,
+    #[serde(rename = "license.buy.home_country")]
+    LicenseBuyHomeCountry,
+    #[serde(rename = "license.buy.market_closed")]
+    LicenseBuyMarketClosed,
+    #[serde(rename = "license.buy.already_licensed")]
+    LicenseBuyAlreadyLicensed,
+    #[serde(rename = "license.buy.locked")]
+    LicenseBuyLocked,
+    #[serde(rename = "license.buy.insufficient_funds")]
+    LicenseBuyInsufficientFunds,
 }
 
 impl RejectCode {
-    pub const ALL: [RejectCode; 7] = [
+    pub const ALL: [RejectCode; 13] = [
         RejectCode::UnsupportedVersion,
         RejectCode::UnknownFirm,
         RejectCode::VehicleBuyUnknownModel,
@@ -33,6 +45,12 @@ impl RejectCode {
         RejectCode::VehicleBuyInsufficientFunds,
         RejectCode::PriceSetTierUnknownService,
         RejectCode::PriceSetTierUnknownTier,
+        RejectCode::LicenseBuyUnknownCountry,
+        RejectCode::LicenseBuyHomeCountry,
+        RejectCode::LicenseBuyMarketClosed,
+        RejectCode::LicenseBuyAlreadyLicensed,
+        RejectCode::LicenseBuyLocked,
+        RejectCode::LicenseBuyInsufficientFunds,
     ];
 
     /// The code text, e.g. `vehicle.buy.insufficient_funds`.
@@ -45,6 +63,12 @@ impl RejectCode {
             RejectCode::VehicleBuyInsufficientFunds => "vehicle.buy.insufficient_funds",
             RejectCode::PriceSetTierUnknownService => "price.set_tier.unknown_service",
             RejectCode::PriceSetTierUnknownTier => "price.set_tier.unknown_tier",
+            RejectCode::LicenseBuyUnknownCountry => "license.buy.unknown_country",
+            RejectCode::LicenseBuyHomeCountry => "license.buy.home_country",
+            RejectCode::LicenseBuyMarketClosed => "license.buy.market_closed",
+            RejectCode::LicenseBuyAlreadyLicensed => "license.buy.already_licensed",
+            RejectCode::LicenseBuyLocked => "license.buy.locked",
+            RejectCode::LicenseBuyInsufficientFunds => "license.buy.insufficient_funds",
         }
     }
 

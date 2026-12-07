@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "a00d3455259e9704";
+const GOLDEN: &str = "c8946578740db61b";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -400,4 +400,174 @@ fn city_buildings_list_every_building_of_the_city_once() {
     }
     assert_eq!(seen, total);
     assert!(g.query("city.buildings", &json!({"city": 99})).is_err());
+}
+
+fn markets_game(seed: u64) -> Game {
+    let s = GameSettings::new(seed, SetupId::new("markets_test").unwrap());
+    Game::new(s, content()).expect("game starts").0
+}
+
+fn license_buy(game: &Game, seq: u64, country: u16) -> CommandEnvelope {
+    cmd(
+        game,
+        seq,
+        0,
+        Command::LicenseBuy {
+            country: CountryId(country),
+        },
+    )
+}
+
+fn reject_of(outcome: CommandOutcome) -> RejectCode {
+    match outcome {
+        CommandOutcome::Rejected { reject } => reject.code,
+        CommandOutcome::Accepted { .. } => panic!("command was accepted"),
+    }
+}
+
+fn status(game: &Game, country: usize) -> serde_json::Value {
+    game.query("firm.licenses", &json!({"firm": 0})).unwrap()["countries"][country].clone()
+}
+
+#[test]
+fn licences_are_sold_only_abroad_in_open_markets() {
+    let b = &content().balance.licenses;
+    // Closed markets in the standard small world.
+    let mut closed = new_game(3);
+    let env = license_buy(&closed, 0, 1);
+    assert_eq!(
+        reject_of(closed.apply(&env)),
+        RejectCode::LicenseBuyMarketClosed
+    );
+    assert_eq!(status(&closed, 1)["status"], "closed");
+
+    let mut g = markets_game(3);
+    assert_eq!(status(&g, 0)["status"], "home");
+    let env = license_buy(&g, 0, 0);
+    assert_eq!(reject_of(g.apply(&env)), RejectCode::LicenseBuyHomeCountry);
+    let env = license_buy(&g, 1, 99);
+    assert_eq!(
+        reject_of(g.apply(&env)),
+        RejectCode::LicenseBuyUnknownCountry
+    );
+
+    let start = cash(&g, 0);
+    let env = license_buy(&g, 2, 1);
+    let CommandOutcome::Accepted { events } = g.apply(&env) else {
+        panic!("licence not bought")
+    };
+    assert!(events.iter().any(|e| matches!(
+        e.event,
+        Event::MoneyTransferred {
+            to: Account::Country(CountryId(1)),
+            reason: MoneyReason::LicensePurchase,
+            ..
+        }
+    )));
+    assert_eq!(cash(&g, 0), start - b.base_price_cents);
+    assert_eq!(status(&g, 1)["status"], "licensed");
+    let env = license_buy(&g, 3, 1);
+    assert_eq!(
+        reject_of(g.apply(&env)),
+        RejectCode::LicenseBuyAlreadyLicensed
+    );
+
+    // Fees are paid every interval and the money stays in the system.
+    let days = u64::from(b.fee_interval_days) * 2;
+    let ticks = day(&g) * days;
+    let events = run(&mut g, ticks);
+    let fees = events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.event,
+                Event::MoneyTransferred {
+                    reason: MoneyReason::LicenseFee,
+                    ..
+                }
+            )
+        })
+        .count();
+    assert_eq!(fees, 2);
+    assert_eq!(cash(&g, 0), start - b.base_price_cents - 2 * b.fee_cents);
+    let supply = g.query("money.supply", &json!({})).unwrap();
+    assert_eq!(supply["balance_cents"], 0);
+    assert_eq!(
+        supply["countries_cents"],
+        b.base_price_cents + 2 * b.fee_cents
+    );
+    assert!(g.check_invariants().is_empty());
+}
+
+#[test]
+fn unpaid_fees_revoke_the_licence_and_rebuying_costs_more() {
+    let b = content().balance.licenses.clone();
+    let mut g = markets_game(5);
+    let env = license_buy(&g, 0, 1);
+    assert!(g.apply(&env).is_accepted());
+    // Spend the rest on vans; their upkeep soon leaves nothing for the fee.
+    let mut seq = 1;
+    while g.apply(&buy(&g, seq)).is_accepted() {
+        seq += 1;
+    }
+    let mut events = Vec::new();
+    for _ in 0..120 {
+        let ticks = day(&g);
+        events.extend(run(&mut g, ticks));
+        if events
+            .iter()
+            .any(|e| matches!(e.event, Event::LicenseRevoked { .. }))
+        {
+            break;
+        }
+    }
+    assert!(cash(&g, 0) < b.fee_cents);
+    let warned = events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.event,
+                Event::LicenseWarned {
+                    issue: LicenseIssue::UnpaidFee,
+                    ..
+                }
+            )
+        })
+        .count() as u32;
+    assert!(warned >= b.missed_fees_to_revoke);
+    let revoked = events
+        .iter()
+        .find_map(|e| match e.event {
+            Event::LicenseRevoked {
+                issue,
+                locked_until_day,
+                ..
+            } => Some((issue, locked_until_day)),
+            _ => None,
+        })
+        .expect("licence revoked");
+    assert_eq!(revoked.0, LicenseIssue::UnpaidFee);
+    let s = status(&g, 1);
+    assert_eq!(s["status"], "locked");
+    assert_eq!(s["revocations"], 1);
+    let surcharged = b.base_price_cents
+        + b.base_price_cents * i64::from(b.surcharge_permille_per_revocation) / 1000;
+    assert_eq!(s["price_cents"], surcharged);
+
+    // Locked: no purchase, and no money from nowhere.
+    let env = license_buy(&g, 100, 1);
+    assert_eq!(reject_of(g.apply(&env)), RejectCode::LicenseBuyLocked);
+    let supply = g.query("money.supply", &json!({})).unwrap();
+    assert_eq!(supply["balance_cents"], 0);
+    assert!(g.check_invariants().is_empty());
+
+    // After the lockout the licence is for sale again, at the higher price.
+    let ticks = day(&g) * u64::from(b.lockout_days);
+    run(&mut g, ticks);
+    assert_eq!(status(&g, 1)["status"], "available");
+    let env = license_buy(&g, 101, 1);
+    assert_eq!(
+        reject_of(g.apply(&env)),
+        RejectCode::LicenseBuyInsufficientFunds
+    );
 }
