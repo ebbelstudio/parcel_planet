@@ -1,0 +1,17 @@
+{
+  "id": "veh_car_mid_b",
+  "object": "family station wagon with a long roof and roof rails, body painted in one main color with a contrasting lower band",
+  "size_m": [
+    1.8,
+    1.5,
+    4.7
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1200,
+  "firm_colors": {
+    "firm_primary": "mustard",
+    "firm_secondary": "roof_terracotta"
+  },
+  "wealth": "mid",
+  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours)."
+}

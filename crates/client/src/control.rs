@@ -524,7 +524,7 @@ fn deferred_summary(method: &str) -> &'static str {
 /// window server hands back a blank image. Read from `ioreg` because the workspace forbids
 /// the unsafe calls into CoreGraphics; about 20 ms, only paid per screenshot.
 #[cfg(target_os = "macos")]
-fn screen_locked() -> bool {
+pub(crate) fn screen_locked() -> bool {
     std::process::Command::new("ioreg")
         .args(["-n", "Root", "-d1"])
         .output()
@@ -534,7 +534,7 @@ fn screen_locked() -> bool {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn screen_locked() -> bool {
+pub(crate) fn screen_locked() -> bool {
     false
 }
 

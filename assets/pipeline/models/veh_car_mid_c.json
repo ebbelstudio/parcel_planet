@@ -1,0 +1,17 @@
+{
+  "id": "veh_car_mid_c",
+  "object": "family minivan, tall body, sliding rear door, body painted in one main color with a contrasting lower band",
+  "size_m": [
+    1.9,
+    1.75,
+    4.8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1200,
+  "firm_colors": {
+    "firm_primary": "plaster_cream",
+    "firm_secondary": "roof_terracotta"
+  },
+  "wealth": "mid",
+  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours)."
+}

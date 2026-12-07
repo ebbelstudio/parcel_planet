@@ -1,0 +1,17 @@
+{
+  "id": "veh_car_rich_b",
+  "object": "large premium SUV, tall and boxy with big wheels, body painted in one main color with a contrasting lower band",
+  "size_m": [
+    2.0,
+    1.8,
+    4.9
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1400,
+  "firm_colors": {
+    "firm_primary": "plaster_cream",
+    "firm_secondary": "brick"
+  },
+  "wealth": "rich",
+  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours)."
+}

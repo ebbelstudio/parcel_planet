@@ -1,0 +1,21 @@
+{
+  "id": "veh_ship_container_a",
+  "object": "large container ship, long hull with a flat open deck covered by plain hatch covers and no containers on it, tall white bridge superstructure at the stern, funnel behind the bridge, bulbous bow, hull painted in one main color with a contrasting lower band",
+  "size_m": [
+    32,
+    null,
+    250
+  ],
+  "fit_axis": "within",
+  "target_polycount": 5000,
+  "triangles": [
+    3000,
+    6000
+  ],
+  "required_nodes": [],
+  "firm_colors": {
+    "firm_primary": "coral",
+    "firm_secondary": "rock"
+  },
+  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it."
+}
