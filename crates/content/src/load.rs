@@ -537,6 +537,31 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         key(ctx, "manufacturer", m.id.as_str(), "name_key", &m.name_key);
     }
 
+    // Planes are the fastest means of transport (Keith, 07.12.2026): every
+    // other vehicle is slower than the slowest plane.
+    let slowest_plane = c
+        .vehicles
+        .values()
+        .filter(|v| v.class == VehicleClass::Plane)
+        .map(|v| v.speed_kmh)
+        .min();
+    if let Some(plane) = slowest_plane {
+        for v in c
+            .vehicles
+            .values()
+            .filter(|v| v.class != VehicleClass::Plane)
+        {
+            if v.speed_kmh >= plane {
+                ctx.entry_error(
+                    "vehicle",
+                    v.id.as_str(),
+                    "speed_kmh",
+                    format!("must be below the slowest plane ({plane} km/h)"),
+                );
+            }
+        }
+    }
+
     for v in c.vehicles.values() {
         let id = v.id.as_str();
         key(ctx, "vehicle", id, "name_key", &v.name_key);

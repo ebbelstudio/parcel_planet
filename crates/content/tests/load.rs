@@ -367,3 +367,34 @@ fn grid_parts_need_consistent_roles_and_scanner_values() {
     assert!(!err("scanner_tunnel", "scanner"), "{errors:?}");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn planes_are_the_fastest_vehicles() {
+    let root = scratch("planes");
+    std::fs::write(
+        root.join("content/vehicles/plane.ron"),
+        r#"Vehicle(
+    id: "plane_slow",
+    name_key: "vehicle-postvan-a-name",
+    manufacturer: "karlsen_motors",
+    model: "veh_postvan_a",
+    class: Plane,
+    interior_grid: (w: 8, h: 4, levels: 1, cell_mm: 500),
+    speed_kmh: 60,
+    fuel: Diesel(l_per_100km: 300),
+    price_cents: 30_000_000,
+    maintenance_cents_per_day: 30_000,
+    available: (min_world_wealth: 0),
+)"#,
+    )
+    .unwrap();
+    let errors = errors_for(&root);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some("postvan_a")
+                && e.field.as_deref() == Some("speed_kmh")),
+        "{errors:?}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
