@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hourly disk cleanup for Parcel Planet build folders. Install:
+     cp scripts/launchd/com.parcelplanet.clean-targets.plist ~/Library/LaunchAgents/
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.parcelplanet.clean-targets.plist
+     Stop: launchctl bootout gui/$(id -u)/com.parcelplanet.clean-targets -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.parcelplanet.clean-targets</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/sh</string>
+        <string>/Users/keithschuijlenburg/Projects/parcel planet/scripts/clean-targets.sh</string>
+        <string>--auto</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>3600</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>LowPriorityIO</key>
+    <true/>
+    <key>Nice</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/keithschuijlenburg/Library/Logs/parcel-planet-clean.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/keithschuijlenburg/Library/Logs/parcel-planet-clean.log</string>
+</dict>
+</plist>

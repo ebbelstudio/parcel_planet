@@ -30,6 +30,9 @@ pub struct Input<'i> {
     /// Index of the first road segment of each edge.
     pub first_seg: &'i [u32],
     pub landmarks: u8,
+    /// Frontage the detached buildings of the town ask for, one entry
+    /// each; empty: the widths of the plot style.
+    pub fronts_m: &'i [u32],
 }
 
 /// Overlap between plots and with roads that still counts as touching.
@@ -53,6 +56,8 @@ struct Placer<'i, 's, 't, 'a> {
     roads: Vec<(P, P, i64)>,
     road_grid: Grid,
     near: Vec<u32>,
+    /// Plots that keep the outline they were cut with.
+    fixed: Vec<bool>,
     /// A plot that is being reshaped and may overlap its old self.
     skip: Option<u32>,
     /// Plot widths in dm, sorted, without doubles: outside and centre.
@@ -81,7 +86,10 @@ struct Side {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    Row,
+    /// Wall to wall; a town house fills its plot and has no yard.
+    Row {
+        town: bool,
+    },
     /// Two fronts where a block turns from one street into the next.
     Corner,
     Landmark,
@@ -264,7 +272,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     0,
                 )
             }
-            Kind::Row => {
+            Kind::Row { town } => {
+                let back_min = if town { 0 } else { back_min };
                 // Deeper houses only where the row width holds that far.
                 let short = i64::from(style.depth_min_m - style.back_min_m) * 10;
                 // (Stepping along whole degrees may lose a decimetre or two.)
@@ -277,7 +286,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 let (lo, hi) = style.front_m;
                 let front = (i64::from(lo) + rng.below(u64::from(hi - lo) + 1) as i64) * 10;
                 let gap = i64::from(style.side_min_m) * 10;
-                let max_d = depth.min(deepest) - front - back_min;
+                // Plots are cut for houses of this depth: the width of the
+                // house is what the plot holds that far back, however its
+                // sides run behind it.
+                let house_d =
+                    i64::from(style.depth_min_m - style.front_m.1 - style.back_min_m) * 10;
+                let max_d = (depth.min(deepest) - front - back_min).min(house_d);
                 let (l, h, chord, _) = room(&quad, front, front + max_d.max(0));
                 // Half of a pair stands on the shared border, if the plot
                 // reaches that far all the way back.
@@ -299,10 +313,16 @@ impl<'i> Placer<'i, '_, '_, '_> {
         let (lo, hi) = bounds(&quad);
         self.grid.insert(id, lo, hi);
         self.quads.push(quad);
-        let attached = matches!(kind, Kind::Row | Kind::Corner);
+        self.fixed.push(matches!(
+            kind,
+            Kind::Row { town: true } | Kind::Corner | Kind::Landmark
+        ));
+        let attached = matches!(kind, Kind::Row { .. } | Kind::Corner);
         let band = i64::from(p.stage_m.max(1)) * 10;
         let roll = rng.below(1000) as u32;
-        let yard = if kind == Kind::Landmark || roll < garden {
+        let yard = if matches!(kind, Kind::Row { town: true }) {
+            Yard::Paved
+        } else if kind == Kind::Landmark || roll < garden {
             Yard::Garden
         } else if roll < garden + garage {
             Yard::Garage
@@ -366,6 +386,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         // The house must fit as far back as it reaches.
         let house_d = i64::from(style.depth_min_m - style.back_min_m) * 10;
         let mut w = house_w;
+        let row = matches!(kind, Kind::Row { .. });
         let mut found = None;
         for _ in 0..4 {
             if s + w > limit {
@@ -379,13 +400,29 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 ((b.0 - a.0) * u.0 + (b.1 - a.1) * u.1) / 1024
             };
             let narrowest = width_at(0).min(width_at(house_d));
-            if narrowest >= house_w || kind != Kind::Row {
+            if narrowest >= house_w || !row {
                 found = Some((s1, narrowest));
                 break;
             }
             w += house_w - narrowest + 1;
         }
         let (mut s1, narrowest) = found?;
+        // A town house takes no more land than it stands on.
+        let town = matches!(kind, Kind::Row { town: true });
+        let (s0, _) = (
+            Side {
+                depth: if town {
+                    s0.depth.min(house_d + 10)
+                } else {
+                    s0.depth
+                },
+                ..s0
+            },
+            (),
+        );
+        if town {
+            s1.depth = s1.depth.min(house_d + 10);
+        }
         let mut quad;
         let (mut d0, mut d1);
         loop {
@@ -404,7 +441,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 step(s1.f, s1.back_deg, d1),
                 step(s0.f, s0.back_deg, d0),
             ];
-            if kind != Kind::Row {
+            if !row {
                 break;
             }
             // A row house stands in the middle of the front: widen the
@@ -418,6 +455,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 return None;
             }
             s1 = self.side(ch, s + w, fixed)?;
+            if town {
+                s1.depth = s1.depth.min(house_d + 10);
+            }
         }
         // Sides that cross before the back make no plot.
         let sound = |q: &[P; 4]| dist2(q[2], q[3]) >= 30 * 30 && convex(q);
@@ -437,11 +477,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         }
         let (_, im) = along(&ch.pts, s + w / 2);
         let segment = ch.segs[im.min(ch.segs.len() - 1)];
-        let house_w = if kind == Kind::Row {
-            house_w
-        } else {
-            narrowest.min(w)
-        };
+        let house_w = if row { house_w } else { narrowest.min(w) };
         let id = self.push(
             rng,
             quad,
@@ -576,10 +612,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
     fn grow(&mut self) {
         const STEP_DM: i64 = 30;
         let mut active: Vec<u32> = (0..self.plots.len() as u32)
-            .filter(|&i| {
-                let p = &self.plots[i as usize];
-                !p.corner && !p.landmark && p.block.is_some()
-            })
+            .filter(|&i| !self.fixed[i as usize] && self.plots[i as usize].block.is_some())
             .collect();
         while !active.is_empty() {
             let mut next = Vec::with_capacity(active.len());
@@ -695,7 +728,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     row.reverse();
                 }
                 let w = row.pop().unwrap_or(narrow);
-                match self.place(rng, ch, block, s, w, b, Kind::Row, prev) {
+                let town = rng.below(1000) < u64::from(style.townhouse_permille);
+                match self.place(rng, ch, block, s, w, b, Kind::Row { town }, prev) {
                     Some((id, took)) => {
                         prev = Some(id);
                         last = prev;
@@ -720,8 +754,13 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 continue;
             }
             row.clear();
-            let mut w =
-                i64::from(style.widths_m[rng.below(style.widths_m.len() as u64) as usize]) * 10;
+            // As wide as one of the buildings that look for a plot.
+            let wanted = if self.inp.fronts_m.is_empty() {
+                &style.widths_m[..]
+            } else {
+                self.inp.fronts_m
+            };
+            let mut w = i64::from(wanted[rng.below(wanted.len() as u64) as usize]) * 10;
             if w > left {
                 w = widths
                     .iter()
@@ -889,9 +928,18 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         roads: Vec::new(),
         road_grid: Grid::new(inp.m.0, inp.m.1, half, 300),
         near: Vec::new(),
+        fixed: Vec::new(),
         skip: None,
-        widths: [&inp.p.plots, &inp.p.centre.plots].map(|style| {
-            let mut w: Vec<i64> = style.widths_m.iter().map(|&w| i64::from(w) * 10).collect();
+        widths: [
+            if inp.fronts_m.is_empty() {
+                &inp.p.plots.widths_m[..]
+            } else {
+                inp.fronts_m
+            },
+            &inp.p.centre.plots.widths_m[..],
+        ]
+        .map(|widths| {
+            let mut w: Vec<i64> = widths.iter().map(|&w| i64::from(w) * 10).collect();
             w.sort_unstable();
             w.dedup();
             w

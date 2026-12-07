@@ -14,3 +14,13 @@ grid-spiral-conveyor-name = Spiral conveyor
 grid-spiral-conveyor-desc = Moves parcels to another level in little space.
 grid-manual-check-name = Manual check
 grid-manual-check-desc = Staff read unrecognised parcels by hand and put them back on the belt.
+
+# Fuel, charging and service for the firm's own vehicles
+grid-fuel-pump-name = Fuel pump
+grid-fuel-pump-desc = Own diesel pump. Fuel at wholesale prices, no detour to a filling station.
+grid-charger-depot-name = Charging point
+grid-charger-depot-desc = Charges one electric vehicle overnight. Cheap but slow.
+grid-charger-fast-name = Fast charger
+grid-charger-fast-desc = Charges electric vehicles quickly, even between two rounds.
+grid-service-bay-name = Service bay
+grid-service-bay-desc = Mechanics service and repair your own vehicles, faster and cheaper than a public workshop.

@@ -48,7 +48,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "city.list",
-        description: "All cities with country, population and position.",
+        description: "All cities with country, population and position: face is the chart of the city (its own index), x and y metres east and north of its anchor.",
         example_args: r#"{}"#,
     },
     QueryInfo {
@@ -57,13 +57,18 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{}"#,
     },
     QueryInfo {
+        name: "world.globe",
+        description: "The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.",
+        example_args: r#"{"n": 32}"#,
+    },
+    QueryInfo {
         name: "terrain.sample",
-        description: "Height (dm), ground kind and biome at a point (face, x and y in metres), whether it is sea and how far inland (negative: out at sea).",
+        description: "Height (dm), ground kind and biome at a point (face is the chart of a city, x and y in metres east and north of its anchor), the water level over river beds, lake floors and the sea floor (water_dm, else null), whether it is sea or lake and how far from their shore (inland_m, negative on the water, capped at about 500).",
         example_args: r#"{"face": 0, "x": 120, "y": -40}"#,
     },
     QueryInfo {
         name: "terrain.patch",
-        description: "Ground kinds as text rows (one letter per sample) and heights for a rectangle; sea level is sea_level_dm, land lies above it, the sea floor below.",
+        description: "Ground kinds as text rows (one letter per sample) and heights for a rectangle; sea level is sea_level_dm, land lies above it, the sea floor below. water_dm gives the water surface per sample (null on dry ground): rivers and lakes have their own level.",
         example_args: r#"{"face": 0, "x": -200, "y": -200, "w": 400, "h": 400, "step": 20}"#,
     },
     QueryInfo {
@@ -73,7 +78,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "terrain.rivers",
-        description: "Rivers as point lines with width, optionally of one city.",
+        description: "River pieces as point lines (metres on the chart of their city) with width, optionally of one city. Beds and banks are part of the terrain.",
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
@@ -103,7 +108,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "weather.storms",
-        description: "Storm cells now active on a cube face: centre in metres, radius, heading and speed.",
+        description: "Storm cells now active on the chart of a city (face): centre in metres, radius, heading and speed.",
         example_args: r#"{"face": 0}"#,
     },
     QueryInfo {

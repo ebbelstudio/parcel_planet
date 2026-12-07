@@ -13,6 +13,7 @@ sim = { path = "crates/sim" }
 protocol = { path = "crates/protocol" }
 l10n = { path = "crates/l10n" }
 content = { path = "crates/content" }
+planet = { path = "crates/planet" }
 server = { path = "crates/server" }
 ui_kit = { path = "crates/ui_kit" }
 
@@ -56,6 +57,10 @@ opt-level = 2
 # so that debug test runs stay inside the time budget.
 [profile.dev.package.sim]
 opt-level = 1
+
+# The world generator is number crunching over hundreds of thousands of cells.
+[profile.dev.package.planet]
+opt-level = 2
 
 # Procedural meshes (ground cover: tens of thousands of pieces) are built at
 # view start; unoptimized this takes seconds.
