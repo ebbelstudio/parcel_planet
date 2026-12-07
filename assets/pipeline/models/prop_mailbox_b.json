@@ -1,0 +1,19 @@
+{
+  "id": "prop_mailbox_b",
+  "object": "modern house mailbox, standing metal box on a slim stand with a mail slot",
+  "size_m": [
+    null,
+    1.2,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 200,
+  "sockets": {
+    "socket_letter_slot": [
+      0,
+      0.7,
+      0.5
+    ]
+  },
+  "_doc": "Private letterbox at socket_mailbox of houses. Letters only, never parcels."
+}

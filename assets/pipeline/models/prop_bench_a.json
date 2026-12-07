@@ -1,0 +1,12 @@
+{
+  "id": "prop_bench_a",
+  "object": "park bench, chunky wooden slats, two solid side legs connected to the seat, with backrest, one wood color",
+  "size_m": [
+    1.6,
+    null,
+    null
+  ],
+  "fit_axis": "x",
+  "target_polycount": 250,
+  "_doc": "Street prop. First try had floating legs."
+}

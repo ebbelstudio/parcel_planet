@@ -8,9 +8,16 @@
   ],
   "fit_axis": "box",
   "target_polycount": 1400,
-  "_doc": "House variant for city variety (series after style anchors). First tries had white walls that Meshy textured dark grey on the hidden sides; walls named explicitly. Three Meshy runs still textured the cream walls slate grey, so palette_remap turns roof_slate into plaster_cream. Renamed from bld_house_c when houses and residents were split by wealth tier.",
+  "_doc": "House variant for city variety (series after style anchors). First tries had white walls that Meshy textured dark grey on the hidden sides; walls named explicitly. Three Meshy runs still textured the cream walls slate grey, so palette_remap turns roof_slate into plaster_cream. Renamed from bld_house_c when houses and residents were split by wealth tier. socket_mailbox: letterbox for letters only (Keith 07.12.2026).",
   "palette_remap": {
     "roof_slate": "plaster_cream"
   },
-  "wealth": "mid"
+  "wealth": "mid",
+  "sockets": {
+    "socket_mailbox": [
+      0.4,
+      0.0,
+      0.5
+    ]
+  }
 }

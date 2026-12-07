@@ -9,5 +9,12 @@
   "fit_axis": "box",
   "target_polycount": 1300,
   "wealth": "poor",
-  "_doc": "House variant, six per wealth tier (Keith 07.12.2026). First try had holes in a patchwork roof; roof simplified."
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026). First try had holes in a patchwork roof; roof simplified. socket_mailbox: letterbox for letters only (Keith 07.12.2026).",
+  "sockets": {
+    "socket_mailbox": [
+      0.4,
+      0.0,
+      0.5
+    ]
+  }
 }

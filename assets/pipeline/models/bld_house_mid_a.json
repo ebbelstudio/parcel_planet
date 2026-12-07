@@ -8,6 +8,13 @@
   ],
   "fit_axis": "box",
   "target_polycount": 1500,
-  "_doc": "Renamed from bld_house_a when houses and residents were split by wealth tier.",
-  "wealth": "mid"
+  "_doc": "Renamed from bld_house_a when houses and residents were split by wealth tier. socket_mailbox: letterbox for letters only (Keith 07.12.2026).",
+  "wealth": "mid",
+  "sockets": {
+    "socket_mailbox": [
+      0.4,
+      0.0,
+      0.5
+    ]
+  }
 }

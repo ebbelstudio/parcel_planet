@@ -1,0 +1,12 @@
+{
+  "id": "nat_bush_a",
+  "object": "round leafy bush, all leaves in one single leaf green color, no flowers in other colors, no pot",
+  "size_m": [
+    null,
+    1.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 400,
+  "_doc": "Garden and street greenery. First try was multicolour patchwork; concept without references."
+}

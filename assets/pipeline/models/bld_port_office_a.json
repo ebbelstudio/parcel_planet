@@ -1,0 +1,12 @@
+{
+  "id": "bld_port_office_a",
+  "object": "harbour office, two storeys, flat roof with a small control tower, big windows facing the quay, cream walls on every side, closed building with walls all around",
+  "size_m": [
+    12,
+    null,
+    10
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1700,
+  "_doc": "Industry and port, Keith 07.12.2026."
+}

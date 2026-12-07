@@ -8,6 +8,13 @@
   ],
   "fit_axis": "box",
   "target_polycount": 1600,
-  "_doc": "House variant for city variety (series after style anchors). Footprint 4 x 6 m: Meshy made it less deep than 8 m. Renamed from bld_house_b when houses and residents were split by wealth tier.",
-  "wealth": "poor"
+  "_doc": "House variant for city variety (series after style anchors). Footprint 4 x 6 m: Meshy made it less deep than 8 m. Renamed from bld_house_b when houses and residents were split by wealth tier. socket_mailbox: letterbox for letters only (Keith 07.12.2026).",
+  "wealth": "poor",
+  "sockets": {
+    "socket_mailbox": [
+      0.4,
+      0.0,
+      0.5
+    ]
+  }
 }

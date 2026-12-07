@@ -1,0 +1,32 @@
+{
+  "id": "prop_container_a",
+  "object": "20 foot shipping container painted in one solid coral color, corrugated steel sides, double doors at one end, plain without any writing",
+  "size_m": [
+    6.0,
+    2.5,
+    2.5
+  ],
+  "fit_axis": "box",
+  "target_polycount": 350,
+  "firm_colors": {
+    "firm_primary": "coral"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "stackable": true,
+  "sockets": {
+    "socket_logo_left": [
+      0,
+      0.6,
+      -0.5
+    ],
+    "socket_logo_right": [
+      0,
+      0.6,
+      0.5
+    ]
+  },
+  "_doc": "Import goods; tinted per shipping line, stackable. First try was multicolour, so firm tint did not cover it. Roof rim and corrugation need an 8 % cap band (20 cm).",
+  "stack_cap_band": 0.08
+}

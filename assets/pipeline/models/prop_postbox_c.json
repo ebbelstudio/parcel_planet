@@ -1,0 +1,27 @@
+{
+  "id": "prop_postbox_c",
+  "object": "wall-mounted rectangular mail drop box with a slanted top and mail slot, plain without writing",
+  "size_m": [
+    null,
+    0.6,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 200,
+  "firm_colors": {
+    "firm_primary": "roof_terracotta",
+    "firm_secondary": "mint"
+  },
+  "required_materials": [
+    "firm_primary",
+    "firm_secondary"
+  ],
+  "sockets": {
+    "socket_letter_slot": [
+      0,
+      0.7,
+      0.5
+    ]
+  },
+  "_doc": "Public letter drop box, mounted on walls; tinted per postal company. Box is firm_primary, frame firm_secondary."
+}

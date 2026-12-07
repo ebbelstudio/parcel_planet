@@ -8,6 +8,13 @@
   ],
   "fit_axis": "box",
   "target_polycount": 2000,
-  "_doc": "House variant for city variety (series after style anchors). Renamed from bld_house_d when houses and residents were split by wealth tier.",
-  "wealth": "poor"
+  "_doc": "House variant for city variety (series after style anchors). Renamed from bld_house_d when houses and residents were split by wealth tier. socket_mailbox: letterbox for letters only (Keith 07.12.2026).",
+  "wealth": "poor",
+  "sockets": {
+    "socket_mailbox": [
+      0.4,
+      0.0,
+      0.5
+    ]
+  }
 }
