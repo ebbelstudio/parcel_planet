@@ -12,6 +12,7 @@ pub mod cube;
 pub mod generate;
 pub mod noise;
 pub mod rng;
+pub mod site;
 
 pub use cube::{Grid, NONE, UNIT, V3};
 pub use generate::{Biome, City, Params, World, generate};
