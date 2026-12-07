@@ -28,6 +28,13 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
+    // macOS draws no window while the screen is locked, the PNG would be black.
+    if args.screenshot.is_some() && control::screen_locked() {
+        eprintln!(
+            "E-CLIENT-0007: --screenshot needs an unlocked screen, unlock the Mac and try again"
+        );
+        return AppExit::error();
+    }
     let telemetry = Telemetry::new(Config {
         logs_dir: Some(args.logs_dir.clone()),
         min_level: Level::Info,

@@ -28,7 +28,7 @@ cargo run -p client -- --lang qps --input '{"action":"click","id":"gallery.butto
 Screenshots nur mit sichtbarem Fenster: `--hidden` zusammen mit `--screenshot` lehnt der Client mit E-CLIENT-0006 ab, weil macOS ein verstecktes Fenster nicht zeichnet. (Test: `rejects_screenshot_of_hidden_window`)
 
 - `--input` nimmt ein `UiInput` als JSON (`click`, `hover`, `type`, `set_value`), mehrfach erlaubt.
-- Bei gesperrtem Bildschirm zeichnet macOS kein Fenster: Screenshots sind dann schwarz, UI-Baum und Eingaben funktionieren weiter.
+- Bei gesperrtem Bildschirm zeichnet macOS kein Fenster: `--screenshot` lehnt dann mit E-CLIENT-0007 ab, UI-Baum und Eingaben funktionieren weiter. Ein Versuch mit einer Kamera, die die Oberfläche in ein Bild zeichnet, lieferte bei gesperrtem Bildschirm ebenfalls nur Schwarz (07.12.).
 - `--ui-tree` schreibt den UI-Baum (ID, Komponente, Text-Schlüssel, Text, sichtbar, aktiv, Wert, Position, abgeschnitten).
 - Das Log nennt je Bedienung das Intent und am Ende mittlere und langsamste Bildzeit.
 - Für den Steuerport (`ui.tree`, `ui.click`, `screenshot`): `ui_kit::widgets::tree::ui_tree(world)`, `UiInputMsg` schreiben, `request_screenshot` in `crates/client/src/script.rs`.
