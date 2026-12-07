@@ -1,6 +1,6 @@
 //! Streets and plots of generated cities.
 
-use content::ContentSet;
+use content::{BuildingForm, ContentSet};
 use protocol::*;
 use sim::Game;
 use sim::streets::{CityStreets, RoadClass};
@@ -94,7 +94,13 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
                     f64::from(h.x_dm),
                     f64::from(h.y_dm)
                 ),
-                if p.central { "#a0523c" } else { "#c07a55" }
+                match (p.landmark, p.corner, p.open_left || p.open_right, p.central) {
+                    (true, ..) => "#5b4a8a",
+                    (_, true, ..) => "#6e2a1e",
+                    (_, _, true, _) => "#2f6fb0",
+                    (.., true) => "#a0523c",
+                    _ => "#c07a55",
+                }
             );
         }
     }
@@ -166,7 +172,7 @@ fn cities_get_streets_plots_and_houses() {
         assert_eq!(layout.city, city.id);
         let has_centre = city.population >= sg.centre.min_population;
         assert_eq!(layout.square.is_some(), has_centre, "{}", city.population);
-        for p in &layout.plots {
+        for p in layout.plots.iter().filter(|p| !p.landmark) {
             let style = if p.central {
                 &sg.centre.plots
             } else {
@@ -187,6 +193,56 @@ fn cities_get_streets_plots_and_houses() {
             );
         }
         assert!(layout.plots.iter().any(|p| p.building.is_none()));
+    }
+    // Forms: rows and corners only on attached plots and filling their
+    // width, landmarks only at the square.
+    let types: Vec<&content::Building> = g.content().buildings.values().collect();
+    let mut rows = 0;
+    let mut landmarks = 0;
+    for b in &st.buildings {
+        let layout = &st.streets[b.city.index()];
+        let plot = &layout.plots[b.plot as usize];
+        let t = types[b.type_index as usize];
+        let want = match (plot.landmark, plot.attached, plot.corner) {
+            (true, _, _) => BuildingForm::Landmark,
+            (false, true, true) => BuildingForm::Corner,
+            (false, true, false) => BuildingForm::Row,
+            (false, false, _) => BuildingForm::Detached,
+        };
+        assert_eq!(t.form, want, "{} on {plot:?}", t.id);
+        if plot.attached {
+            assert_eq!(plot.house.unwrap().width_dm, plot.width_dm);
+            assert!(t.footprint_m.0 * 10 <= plot.width_dm);
+        }
+        rows += usize::from(t.form == BuildingForm::Row);
+        landmarks += usize::from(t.form == BuildingForm::Landmark);
+    }
+    assert!(
+        rows > 0 && landmarks > 0,
+        "rows {rows} landmarks {landmarks}"
+    );
+    // Haus an Haus: most row houses have a neighbour on both sides.
+    let inner = st
+        .streets
+        .iter()
+        .flat_map(|l| &l.plots)
+        .filter(|p| p.attached && p.building.is_some() && !p.open_left && !p.open_right)
+        .count();
+    assert!(inner * 3 > rows, "inner {inner} of {rows} row houses");
+    // Exposed side walls: exactly where the row has no house next door.
+    for layout in &st.streets {
+        let built = |n: Option<u32>| n.is_some_and(|i| layout.plots[i as usize].building.is_some());
+        for (i, p) in layout.plots.iter().enumerate() {
+            if let Some(n) = p.left {
+                assert_eq!(layout.plots[n as usize].right, Some(i as u32));
+            }
+            if let Some(n) = p.right {
+                assert_eq!(layout.plots[n as usize].left, Some(i as u32));
+            }
+            let on = p.attached && p.building.is_some();
+            assert_eq!(p.open_left, on && !built(p.left), "{p:?}");
+            assert_eq!(p.open_right, on && !built(p.right), "{p:?}");
+        }
     }
     assert!(st.streets.iter().any(|l| !l.parks.is_empty()));
     assert!(

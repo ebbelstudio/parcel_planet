@@ -5,7 +5,7 @@ use crate::rng::Rng;
 use crate::streets::{self, CityStreets, RoadClass};
 use crate::terrain::{Coast, DIRS, Terrain};
 use crate::trig::angle_of;
-use content::{BuildingKind, ContentSet, Setup, Wealth, WorldGen};
+use content::{BuildingForm, BuildingKind, ContentSet, Setup, Wealth, WorldGen};
 use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
 use serde::{Deserialize, Serialize};
 
@@ -136,22 +136,43 @@ fn main_road_targets(
     headings
 }
 
-/// Put every planned building on a plot: plots nearest the centre first,
-/// each taking the densest building type that still has buildings left and
-/// fits. Returns the plot of each planned building, or None if some found
-/// no plot.
+/// A planned building: type index, kind, residents cap, jobs cap.
+type Planned = (u16, BuildingKind, u32, u32);
+
+/// Put every planned building on a plot: plots nearest the centre first.
+/// Detached plots take the densest building type that still has buildings
+/// left and fits. Attached plots of the centre turn a planned home into a
+/// row or corner house of the same wealth that fills the plot width; flats
+/// lost that way come back as extra small homes on free detached plots. Landmarks go on the plots at the square; those that
+/// find none are left out. Returns the final plan with the plot of each
+/// building, or None if some planned building found no plot.
 fn assign_plots(
     content: &ContentSet,
     type_ids: &[&BuildingTypeId],
     by_density: &[u16],
-    planned: &[(u16, BuildingKind, u32, u32)],
+    planned: &[Planned],
+    landmarks: &[u16],
     layout: &mut CityStreets,
     first_building: u32,
-) -> Option<Vec<u32>> {
+) -> Option<(Vec<Planned>, Vec<u32>)> {
+    let ty = |ti: u16| &content.buildings[type_ids[ti as usize]];
+    let mut planned = planned.to_vec();
     let mut queues: Vec<Vec<usize>> = vec![Vec::new(); type_ids.len()];
     for (i, p) in planned.iter().enumerate().rev() {
         queues[p.0 as usize].push(i);
     }
+    // Row and corner types, and detached homes from the fewest flats up.
+    let of_form = |form: BuildingForm| -> Vec<u16> {
+        (0..type_ids.len() as u16)
+            .filter(|&ti| ty(ti).form == form)
+            .collect()
+    };
+    let (rows, corners) = (of_form(BuildingForm::Row), of_form(BuildingForm::Corner));
+    let mut small_homes: Vec<u16> = (0..type_ids.len() as u16)
+        .filter(|&ti| ty(ti).kind == BuildingKind::Home && ty(ti).form == BuildingForm::Detached)
+        .collect();
+    small_homes.sort_by_key(|&ti| (ty(ti).residents, ti));
+
     let (cx, cy) = layout
         .square
         .map(|s| (i64::from(s.x_dm), i64::from(s.y_dm)))
@@ -173,20 +194,56 @@ fn assign_plots(
     order.sort_unstable();
     let mut placed = vec![u32::MAX; planned.len()];
     let mut left = planned.len();
-    for (_, pi) in order {
+    let mut lost = [0u32; 3];
+    for &(_, pi) in &order {
         if left == 0 {
             break;
         }
         let plot = &mut layout.plots[pi as usize];
-        let (mw, md) = plot.house_max_dm;
-        let Some(&ti) = by_density.iter().find(|&&ti| {
-            let (fw, fd) = content.buildings[type_ids[ti as usize]].footprint_m;
-            !queues[ti as usize].is_empty() && fw * 10 <= mw && fd * 10 <= md
-        }) else {
+        if plot.landmark {
             continue;
+        }
+        let (mw, md) = plot.house_max_dm;
+        let fits = |ti: u16, exact: bool| {
+            let (fw, fd) = ty(ti).footprint_m;
+            (if exact { fw * 10 == mw } else { fw * 10 <= mw }) && fd * 10 <= md
         };
-        let i = queues[ti as usize].pop().expect("checked non-empty");
-        let (fw, fd) = content.buildings[type_ids[ti as usize]].footprint_m;
+        let (i, ti) = if plot.attached {
+            let kinds = if plot.corner { &corners } else { &rows };
+            let n = kinds.len().max(1);
+            // Vary the type along the street; the first that takes a
+            // planned home of its wealth without losing flats wins.
+            let found = (0..kinds.len()).find_map(|k| {
+                let ti = kinds[(pi as usize + k) % n];
+                let t = ty(ti);
+                if !fits(ti, !plot.corner) {
+                    return None;
+                }
+                small_homes
+                    .iter()
+                    .find(|&&h| ty(h).wealth == t.wealth && !queues[h as usize].is_empty())
+                    .map(|&h| (h, ti))
+            });
+            let Some((h, ti)) = found else {
+                continue;
+            };
+            let i = queues[h as usize].pop().expect("checked non-empty");
+            let (had, has) = (ty(h).residents, ty(ti).residents);
+            if had > has {
+                lost[ty(ti).wealth.map_or(0, Wealth::index)] += had - has;
+            }
+            planned[i] = (ti, BuildingKind::Home, has, 0);
+            (i, ti)
+        } else {
+            let Some(&ti) = by_density
+                .iter()
+                .find(|&&ti| !queues[ti as usize].is_empty() && fits(ti, false))
+            else {
+                continue;
+            };
+            (queues[ti as usize].pop().expect("checked non-empty"), ti)
+        };
+        let (fw, fd) = ty(ti).footprint_m;
         // Attached houses fill the plot width so that rows close up.
         let w = if plot.attached { mw } else { fw * 10 };
         streets::place_house(plot, (w, fd * 10));
@@ -194,7 +251,58 @@ fn assign_plots(
         placed[i] = pi;
         left -= 1;
     }
-    (left == 0).then_some(placed)
+    if left > 0 {
+        return None;
+    }
+    // Make up for lost flats with the smallest homes of each wealth level,
+    // on the free detached plots nearest the centre.
+    let free: Vec<u32> = order
+        .iter()
+        .map(|&(_, pi)| pi)
+        .filter(|&pi| {
+            let p = &layout.plots[pi as usize];
+            !p.attached && !p.landmark && p.building.is_none()
+        })
+        .collect();
+    let mut free = free.into_iter();
+    for wealth in Wealth::ALL {
+        let Some(&h) = small_homes.iter().find(|&&h| ty(h).wealth == Some(wealth)) else {
+            continue;
+        };
+        let (fw, fd) = ty(h).footprint_m;
+        while lost[wealth.index()] > 0 {
+            let pi = free.find(|&pi| {
+                let (mw, md) = layout.plots[pi as usize].house_max_dm;
+                fw * 10 <= mw && fd * 10 <= md
+            })?;
+            let plot = &mut layout.plots[pi as usize];
+            streets::place_house(plot, (fw * 10, fd * 10));
+            plot.building = Some(first_building + planned.len() as u32);
+            planned.push((h, BuildingKind::Home, ty(h).residents, 0));
+            placed.push(pi);
+            lost[wealth.index()] = lost[wealth.index()].saturating_sub(ty(h).residents);
+        }
+    }
+    for &ti in landmarks {
+        let t = ty(ti);
+        let (fw, fd) = t.footprint_m;
+        let Some(&(_, pi)) = order.iter().find(|&&(_, pi)| {
+            let p = &layout.plots[pi as usize];
+            p.landmark
+                && p.building.is_none()
+                && fw * 10 <= p.house_max_dm.0
+                && fd * 10 <= p.house_max_dm.1
+        }) else {
+            continue;
+        };
+        let plot = &mut layout.plots[pi as usize];
+        streets::place_house(plot, (fw * 10, fd * 10));
+        plot.building = Some(first_building + planned.len() as u32);
+        planned.push((ti, t.kind, t.residents, t.jobs));
+        placed.push(pi);
+    }
+    streets::mark_row_ends(layout);
+    Some((planned, placed))
 }
 
 /// Generate a name from language-neutral syllables.
@@ -472,7 +580,7 @@ pub fn generate(
 
         // Decide the buildings of this city.
         let employed = (u64::from(pop) * u64::from(balance.employed_permille) / 1000) as u32;
-        let mut planned: Vec<(u16, BuildingKind, u32, u32)> = Vec::new(); // type, kind, residents cap, jobs cap
+        let mut planned: Vec<Planned> = Vec::new();
         // Citizens per wealth level; the rounding rest goes to the poor.
         let mut per_class: [u32; 3] = std::array::from_fn(|c| {
             (u64::from(pop) * u64::from(balance.class_share_permille[c]) / 1000) as u32
@@ -516,7 +624,16 @@ pub fn generate(
         let mut radius =
             ((need * 1000 / 3142).isqrt() * u64::from(st.reserve_permille) / 1000).max(100);
         let first = buildings.len() as u32;
-        let (mut streets, placed) = 'attempts: {
+        let landmarks: Vec<u16> = if pop >= st.centre.min_population {
+            wg.landmarks
+                .iter()
+                .filter(|(_, min)| pop >= *min)
+                .map(|(bt, _)| type_index(bt))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
                 let site = streets::Site {
@@ -526,17 +643,19 @@ pub fn generate(
                     population: pop,
                     radius_m: radius as u32,
                     towards: &towards,
+                    landmarks: landmarks.len() as u8,
                 };
                 let mut layout = streets::generate(&terrain, st, &mut srng, &site);
-                if let Some(placed) = assign_plots(
+                if let Some((plan, placed)) = assign_plots(
                     content,
                     &type_ids,
                     &by_density,
                     &planned,
+                    &landmarks,
                     &mut layout,
                     first,
                 ) {
-                    break 'attempts (layout, placed);
+                    break 'attempts (layout, plan, placed);
                 }
                 radius = radius * u64::from(st.grow_permille) / 1000;
             }

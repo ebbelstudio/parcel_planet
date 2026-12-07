@@ -11,6 +11,8 @@ WorldGen(
     workplaces: [("work_office", 1), ("work_workshop", 2)],
     shops: [("shop_corner", 4), ("shop_market", 1), ("shop_kiosk", 3), ("shop_pharmacy", 1)],
     citizens_per_shop: 150,
+    // Wahrzeichen am Marktplatz ab dieser Einwohnerzahl (nur Städte mit Platz).
+    landmarks: [("civic_townhall", 4000), ("civic_church", 4000)],
     cities_per_country: 4,
     biomes: [("temperate", 3), ("boreal", 2), ("arid", 2), ("tropical", 2), ("alpine", 1)],
     // Gelände: Höhenraster mit Bodentypen, aus dem Startwert berechnet; nur Flüsse werden gespeichert.
@@ -61,8 +63,8 @@ WorldGen(
             square_radius_m: 22,
             // Innenstadt: schmale Parzellen, Häuser Wand an Wand, kleiner Hinterhof.
             plots: (
-                block_m: (40, 60),
-                widths_m: [6, 8, 10],
+                block_m: (70, 100),
+                widths_m: [6, 8, 8],
                 corner_m: 12,
                 depth_m: 18,
                 front_m: (0, 0),
@@ -71,6 +73,8 @@ WorldGen(
                 attached: true,
                 pair_permille: 0,
             ),
+            // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
+            landmark_plot_m: (22, 26),
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (

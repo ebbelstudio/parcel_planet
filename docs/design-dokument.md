@@ -35,6 +35,13 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
   - Je 6.000 Einwohner kommt ein Park dazu.
   - Die Straßenränder werden in Grundstücke geschnitten. Im Zentrum stehen die Häuser Haus an Haus, mit 6, 8 oder 10 m Breite, 18 m Tiefe, kleinem Hof und Eckhäusern von 12 m an den Kreuzungen. Außerhalb haben die Grundstücke 12 bis 22 m Breite, 30 m Tiefe, Vorgarten und Garten; ein Teil sind Doppelhaushälften.
   - Jedes Gebäude steht auf einem Grundstück. Es bleiben freie Grundstücke als Reserve für Wachstum.
+  - **Reihenhäuser, Eckhäuser und Wahrzeichen (07.12.2026):**
+    - In der Innenstadt stehen Reihenhäuser von 6 oder 8 m Breite mit flachen Brandwänden, passend zum Wohlstand der Bewohner.
+    - Wo eine Straße auf der eigenen Seite einmündet, schließt ein Eckhaus von 12 m die Reihe ab. Endet eine Reihe vorher, wird ihr letztes Grundstück zum Eckhaus, wenn der Platz reicht.
+    - Mündet eine Straße nur von der Gegenseite ein, läuft die Reihe weiter. Häuser einer Reihe kennen ihre Nachbarn links und rechts.
+    - Bleibt eine Seitenwand ohne Nachbarn (`open_left`, `open_right`), schließt die Darstellung sie mit einem Abschluss aus Code, weil die Brandwände über dem Dach zackig sind.
+    - Ab 4.000 Einwohnern stehen Rathaus und Kirche auf großen Grundstücken von 22 × 26 m am Marktplatz, mit der Front zum Platz.
+    - Innenstadtblöcke sind 70 bis 100 m lang, damit lange Häuserzeilen entstehen.
   - Die Stadt wächst in Ringen von 100 m von innen nach außen. Gebaut sind die Hauptstraßen und alles bis zum äußersten bewohnten Ring, der Rest ist geplant und kommt mit dem Wachstum.
   - Alle Werte stehen in content/worldgen. Die Abfragen heißen `city.streets` und `city.plots`.
 - **Stadtbild, Recherche und Vorbilder (07.12.2026):**
