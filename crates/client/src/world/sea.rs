@@ -6,12 +6,14 @@
 //!   Gerstner waves as `procgen::sea` (`water.wesl`). Waves come from the
 //!   game's weather at the port (`weather.at`), asked again every few seconds,
 //!   and calm down in shallow water (depth map from the terrain).
-//! - A quay at the port and container ships at anchor in the roadstead that
-//!   heave, pitch and roll with the water under their hull. The hulls are
-//!   placeholders until the ship models exist (asset pipeline).
+//! - A quay at the port and ships at anchor in the roadstead (models from the
+//!   asset pipeline, containers on deck from procgen) that heave, pitch and
+//!   roll with the water under their hull. The water stays below each hull
+//!   (hull mask in the shader), so waves never cut through a ship.
 
 use super::frame::WorldFrame;
-use super::style::WorldStyle;
+use super::models::WantsModel;
+use super::style::{CargoStyle, WorldStyle};
 use super::GameLink;
 use bevy::asset::RenderAssetUsages;
 use super::terrain::HeightGrid;
@@ -95,8 +97,10 @@ pub struct Ship {
     base: Vec3,
     /// Heading in the `procgen::sea` convention.
     heading: f32,
-    /// Bow direction in the scene, as a rotation about +Y.
-    yaw: Quat,
+    /// Bow direction in the scene: rotation about +Y, radians.
+    yaw: f32,
+    /// How deep the hull reaches below the waterline.
+    draft: f32,
 }
 
 /// Sea plane, wave patch, quay and ships. Called once the terrain is known.
@@ -127,6 +131,8 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
             foam: lin(&s.foam_color),
             sky: lin(&style.sky_reflection_color).truncate().extend(s.sky_brightness),
             extra: Vec4::ZERO,
+            hull_pos: [Vec4::ZERO; MAX_HULLS],
+            hull_size: [Vec4::ZERO; MAX_HULLS],
         },
         depth_map,
     };
@@ -176,23 +182,33 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
             // At anchor the bow points into the sea, turned a little per ship.
             let course = (h.sea_dir_deg + spec.turn_deg).rem_euclid(360.0);
             let a = course.to_radians();
-            let yaw = Quat::from_rotation_y(f32::atan2(a.sin(), a.cos()) + std::f32::consts::PI);
-            let mesh = ship_mesh(&kit, &palette_indices(&kit, &style), seed, i as u64, hull, spec.tiers);
-            let handle = world.resource_mut::<Assets<Mesh>>().add(to_bevy(&mesh, &kit));
-            world.spawn((
-                Mesh3d(handle),
-                MeshMaterial3d(solid.clone()),
-                Transform::from_translation(p).with_rotation(yaw),
-                Ship {
-                    hull,
-                    response: HullResponse::new(&kit, hull),
-                    motion: ShipMotion::default(),
-                    base: p,
-                    heading: heading_from_course(course),
-                    yaw,
-                },
-                Name::new(format!("ship {i}")),
-            ));
+            let yaw = f32::atan2(a.sin(), a.cos()) + std::f32::consts::PI;
+            let sunk = Transform::from_xyz(0.0, -spec.draft_m, 0.0);
+            let model = world
+                .spawn((sunk, Visibility::default(), WantsModel { id: spec.model.clone() }))
+                .id();
+            let mut children = vec![model];
+            if let Some(cargo) = &spec.cargo {
+                let mesh = cargo_mesh(&kit, seed, i as u64, cargo);
+                let handle = world.resource_mut::<Assets<Mesh>>().add(to_bevy(&mesh, &kit));
+                children.push(world.spawn((Mesh3d(handle), MeshMaterial3d(solid.clone()), sunk)).id());
+            }
+            world
+                .spawn((
+                    Transform::from_translation(p).with_rotation(Quat::from_rotation_y(yaw)),
+                    Visibility::default(),
+                    Ship {
+                        hull,
+                        response: HullResponse::new(&kit, hull),
+                        motion: ShipMotion::default(),
+                        base: p,
+                        heading: heading_from_course(course),
+                        yaw,
+                        draft: spec.draft_m,
+                    },
+                    Name::new(format!("ship {i} {}", spec.model)),
+                ))
+                .add_children(&children);
         }
     }
 
@@ -211,82 +227,33 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
     world.insert_resource(sea);
 }
 
-/// Palette indices of the placeholder hull: (hull, bottom, deck, house, windows).
-fn palette_indices(kit: &Kit, style: &WorldStyle) -> [u8; 5] {
-    let s = &style.sea;
-    [&s.hull_color, &s.bottom_color, &s.deck_color, &s.house_color, &s.window_color]
-        .map(|id| kit.palette.index(id).unwrap_or(0))
+/// Container size from its key in `world-style.ron`.
+fn container_size(key: &str) -> ContainerSize {
+    if key == "ft40" { ContainerSize::Ft40 } else { ContainerSize::Ft20 }
 }
 
-/// Placeholder container ship, bow at +Z, waterline at y = 0, in the game's
-/// stylised scale (Keith 07.12.2026): a short hull with a pointed bow, a
-/// deck house at the stern and neat full stacks of real-size 40 ft
-/// containers, `tiers` high, as many bays and rows as the hull holds.
-fn ship_mesh(kit: &Kit, colors: &[u8; 5], seed: u64, key: u64, hull: Hull, tiers: usize) -> PgMesh {
-    let [hull_c, bottom_c, deck_c, house_c, window_c] = *colors;
-    let mut m = PgMesh::new();
-    let (hl, hb) = (hull.length / 2.0, hull.beam / 2.0);
-    let freeboard = (hull.draft * 0.7).max(1.6);
-    let bow = hl - hull.length * 0.18;
-    // plan outline, counter-clockwise seen from above
-    let outline: [[f32; 2]; 6] = [[-hb, -hl], [hb, -hl], [hb, bow], [0.0, hl], [-hb, bow], [-hb, -hl]];
-    let band = |m: &mut PgMesh, y0: f32, y1: f32, c: u8| {
-        for w in outline.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            m.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], c);
-        }
-    };
-    band(&mut m, -hull.draft, 0.0, bottom_c);
-    band(&mut m, 0.0, freeboard, hull_c);
-    m.quad([-hb, freeboard, -hl], [hb, freeboard, -hl], [hb, freeboard, bow], [-hb, freeboard, bow], deck_c);
-    m.tri([-hb, freeboard, bow], [hb, freeboard, bow], [0.0, freeboard, hl], deck_c);
-
-    // deck house at the stern: block with a window band and a funnel
-    let house_l = (hull.length * 0.12).max(5.0);
-    let house_h = 6.5;
-    let z0 = -hl + 1.0;
-    m.cuboid([-hb * 0.85, freeboard, z0], [hb * 0.85, freeboard + house_h, z0 + house_l], house_c, false);
-    m.cuboid(
-        [-hb * 0.87, freeboard + house_h - 2.0, z0 + house_l - 0.4],
-        [hb * 0.87, freeboard + house_h - 0.8, z0 + house_l + 0.05],
-        window_c,
-        false,
-    );
-    m.cuboid([-0.8, freeboard + house_h, z0 + 0.8], [0.8, freeboard + house_h + 2.2, z0 + 2.6], hull_c, false);
-
-    // container stacks between the deck house and the bow, full and even
-    let [cw, ch, cl] = ContainerSize::Ft40.size(kit);
-    let gap = 0.3;
-    let rows = (((hull.beam - 1.0) + gap) / (cw + gap)).floor().max(1.0) as usize;
-    let start = z0 + house_l + 1.0;
-    let bays = ((bow - 0.5 - start + gap) / (cl + gap)).floor().max(0.0) as usize;
-    let mut rng = Rng::for_object(seed, "ship.stacks", &[key]);
+/// The containers on a ship's deck, one random paint each, in model
+/// coordinates (bow +Z, waterline at y = 0).
+fn cargo_mesh(kit: &Kit, seed: u64, key: u64, cargo: &CargoStyle) -> PgMesh {
+    let size = container_size(&cargo.size);
+    let [cw, ch, cl] = size.size(kit);
+    let mut rng = Rng::for_object(seed, "ship.cargo", &[key]);
     let colours = kit.colors("container.paint");
-    for bay in 0..bays {
-        let z = start + bay as f32 * (cl + gap) + cl / 2.0;
-        for row in 0..rows {
-            let x = (row as f32 - (rows as f32 - 1.0) / 2.0) * (cw + gap);
-            for tier in 0..tiers {
+    let mut m = PgMesh::new();
+    let centre = |n: usize, i: usize, step: f32| (i as f32 - (n as f32 - 1.0) / 2.0) * step;
+    for bay in 0..cargo.bays {
+        let z = cargo.centre_z_m + centre(cargo.bays, bay, cl + cargo.gap_m);
+        for row in 0..cargo.rows {
+            let x = centre(cargo.rows, row, cw + cargo.gap_m);
+            for tier in 0..cargo.tiers {
                 let paint = *rng.pick(colours);
-                let b = container(kit, seed, ContainerSize::Ft40, Some(paint), key * 64 + (bay * 8 + row * 2 + tier) as u64);
-                m.extend_placed(&b, &Place::at([x, freeboard + tier as f32 * ch, z]));
+                let n = ((bay * cargo.rows + row) * cargo.tiers + tier) as u64;
+                let b = container(kit, seed, size, Some(paint), key * 256 + n);
+                m.extend_placed(&b, &Place::at([x, cargo.deck_y_m + tier as f32 * ch, z]));
             }
         }
     }
     m
-}
-
-/// Containers a placeholder ship of this hull carries.
-#[cfg(test)]
-fn ship_capacity(kit: &Kit, hull: Hull, tiers: usize) -> usize {
-    let [cw, _, cl] = ContainerSize::Ft40.size(kit);
-    let gap = 0.3;
-    let rows = (((hull.beam - 1.0) + gap) / (cw + gap)).floor().max(1.0) as usize;
-    let hl = hull.length / 2.0;
-    let start = -hl + 1.0 + (hull.length * 0.12).max(5.0) + 1.0;
-    let bow = hl - hull.length * 0.18;
-    let bays = ((bow - 0.5 - start + gap) / (cl + gap)).floor().max(0.0) as usize;
-    bays * rows * tiers
 }
 
 fn to_bevy(mesh: &PgMesh, kit: &Kit) -> Mesh {
@@ -368,15 +335,27 @@ pub fn animate(
         // crest foam from fresh breeze on (Beaufort 5), full in a gale
         p.extra.x = ((f32::from(state.beaufort) - 4.0) / 4.0).clamp(0.0, 1.0);
     }
+    let (mut hull_pos, mut hull_size) = ([Vec4::ZERO; MAX_HULLS], [Vec4::ZERO; MAX_HULLS]);
+    let mut hulls = 0;
     for (mut ship, mut transform) in &mut ships {
         let ship = &mut *ship;
         let pos = [ship.base.x, ship.base.z];
         ship.motion.step(&sea.kit, &sea.state, ship.hull, &ship.response, pos, ship.heading, t, dt);
         transform.translation = ship.base + Vec3::Y * ship.motion.heave;
         // pitch bow up about the ship's beam axis, roll starboard down about its length
-        transform.rotation = ship.yaw
+        transform.rotation = Quat::from_rotation_y(ship.yaw)
             * Quat::from_rotation_x(-ship.motion.pitch)
             * Quat::from_rotation_z(ship.motion.roll);
+        if hulls < MAX_HULLS {
+            let p = transform.translation;
+            hull_pos[hulls] = Vec4::new(p.x, p.z, ship.yaw.cos(), ship.yaw.sin());
+            hull_size[hulls] = Vec4::new(ship.hull.beam / 2.0, ship.hull.length / 2.0, p.y - ship.draft, 1.0);
+            hulls += 1;
+        }
+    }
+    if let Some(mut m) = materials.get_mut(&sea.material) {
+        m.extension.params.hull_pos = hull_pos;
+        m.extension.params.hull_size = hull_size;
     }
 }
 
@@ -426,6 +405,8 @@ pub fn stats(sea: &Sea, ships: usize) -> Value {
 
 /// Waves the shader takes (procgen uses `sea.wave_count`, at most this many).
 pub const MAX_WAVES: usize = 8;
+/// Ships whose hull keeps the water out (`hull_mask` in the shader).
+pub const MAX_HULLS: usize = 4;
 
 #[derive(Clone, Copy, Debug, ShaderType)]
 pub struct WaterParams {
@@ -440,6 +421,8 @@ pub struct WaterParams {
     pub foam: Vec4,
     pub sky: Vec4,
     pub extra: Vec4,
+    pub hull_pos: [Vec4; MAX_HULLS],
+    pub hull_size: [Vec4; MAX_HULLS],
 }
 
 /// Wave motion, depth colours, foam and sky reflection of the sea (`water.wesl`).
@@ -575,20 +558,23 @@ mod tests {
     }
 
     #[test]
-    fn placeholder_ships_carry_about_sixteen_containers() {
-        let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    fn ships_match_their_models_and_the_container_ship_carries_sixteen() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let kit = Kit::load(&root).unwrap();
         let style = WorldStyle::builtin().unwrap();
-        let big = &style.sea.ships[0];
-        let hull = Hull { length: big.length_m, beam: big.beam_m, draft: big.draft_m };
-        assert_eq!(ship_capacity(&kit, hull, big.tiers), 16, "Keith 07.12.2026: about 16 containers");
+        let big = style.sea.ships[0].cargo.as_ref().unwrap();
+        assert_eq!(big.bays * big.rows * big.tiers, 16, "Keith 07.12.2026: about 16 containers");
         for spec in &style.sea.ships {
-            let hull = Hull { length: spec.length_m, beam: spec.beam_m, draft: spec.draft_m };
-            assert!(ship_capacity(&kit, hull, spec.tiers) >= 4);
+            // hull sizes from the model check: (width, height, length)
+            let meta = std::fs::read_to_string(root.join(format!("assets/models/veh/{}_v01.meta.ron", spec.model))).unwrap();
+            let size = &meta[meta.find("size_m: (").unwrap() + 9..];
+            let size: Vec<f32> = size[..size.find(')').unwrap()].split(',').map(|v| v.trim().parse().unwrap()).collect();
+            assert!((size[0] - spec.beam_m).abs() < 0.2 && (size[2] - spec.length_m).abs() < 0.2, "{}", spec.model);
+            if let Some(cargo) = &spec.cargo {
+                let b = cargo_mesh(&kit, 1, 0, cargo).bounds().unwrap();
+                assert!(b.min[0] > -spec.beam_m / 2.0 && b.max[0] < spec.beam_m / 2.0, "{} cargo too wide", spec.model);
+                assert!(b.min[2] > -spec.length_m / 2.0 && b.max[2] < spec.length_m / 2.0, "{} cargo too long", spec.model);
+            }
         }
-        let m = ship_mesh(&kit, &[0, 1, 2, 3, 4], 1, 0, hull, big.tiers);
-        let min_y = m.positions.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
-        let max_z = m.positions.iter().map(|p| p[2]).fold(f32::MIN, f32::max);
-        assert!((min_y + big.draft_m).abs() < 1e-3);
-        assert!((max_z - big.length_m / 2.0).abs() < 1e-3);
     }
 }

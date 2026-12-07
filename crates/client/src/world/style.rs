@@ -25,6 +25,8 @@ pub struct WorldStyle {
     pub terrain_step_m: i64,
     pub chunk_cells: usize,
     pub view_margin_m: i64,
+    /// Street grid spacing until the view draws the streets of `city.streets`.
+    pub street_grid_m: i64,
     pub view_max_m: i64,
     pub chunks_per_frame: usize,
     pub scatter_radius_m: f32,
@@ -76,27 +78,40 @@ pub struct SeaStyle {
     pub deep_m: f32,
     pub weather_every_s: f32,
     pub quay_m: f32,
-    pub hull_color: String,
-    pub bottom_color: String,
-    pub deck_color: String,
-    pub house_color: String,
-    pub window_color: String,
     pub ships: Vec<ShipStyle>,
 }
 
-/// One ship at anchor: hull size, container tiers and place off the port (metres seaward,
-/// metres to the right seen from land, bow turned from the seaward direction).
+/// One ship at anchor: its model (bow +Z, pivot at the waterline, sizes
+/// from the model check), how deep it lies, the containers on its deck and
+/// its place off the port (metres seaward, metres to the right seen from
+/// land, bow turned from the seaward direction).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ShipStyle {
+    pub model: String,
     pub length_m: f32,
     pub beam_m: f32,
     pub draft_m: f32,
-    /// Container tiers on deck.
-    pub tiers: usize,
+    pub cargo: Option<CargoStyle>,
     pub out_m: f32,
     pub side_m: f32,
     pub turn_deg: f32,
+}
+
+/// Containers on a ship's deck: a block of `bays` along the ship, `rows`
+/// across and `tiers` high, standing on the deck at `deck_y_m`, centred at
+/// `centre_z_m` (model metres).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CargoStyle {
+    /// `ft20` or `ft40`.
+    pub size: String,
+    pub bays: usize,
+    pub rows: usize,
+    pub tiers: usize,
+    pub gap_m: f32,
+    pub deck_y_m: f32,
+    pub centre_z_m: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -186,11 +201,6 @@ mod tests {
             &style.sea.deep_color,
             &style.sea.shallow_color,
             &style.sea.foam_color,
-            &style.sea.hull_color,
-            &style.sea.bottom_color,
-            &style.sea.deck_color,
-            &style.sea.house_color,
-            &style.sea.window_color,
         ];
         used.extend(style.car_colors.iter());
         for c in used {

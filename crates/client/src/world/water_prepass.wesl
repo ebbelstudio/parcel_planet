@@ -30,6 +30,10 @@ struct WaterParams {
     sky: vec4<f32>,
     // crest foam strength (grows with the wind), unused x3
     extra: vec4<f32>,
+    // per ship: scene x, z, cos and sin of its yaw
+    hull_pos: array<vec4<f32>, 4>,
+    // per ship: half beam, half length, hull bottom height, 1 if present
+    hull_size: array<vec4<f32>, 4>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> params: WaterParams;
@@ -43,6 +47,28 @@ fn water_depth(xz: vec2<f32>) -> f32 {
         return 1000.0;
     }
     return textureSampleLevel(depth_map, depth_sampler, uv, 0.0).r * params.depth.x;
+}
+
+// Water height under the ships: inside a hull's footprint the water stays
+// below the hull bottom, so waves never cut through a hull; it rises back to
+// the wave height within a few metres outside.
+fn hull_mask(p: vec3<f32>) -> f32 {
+    var y = p.y;
+    for (var i = 0u; i < 4u; i++) {
+        let s = params.hull_size[i];
+        if s.w < 0.5 {
+            continue;
+        }
+        let h = params.hull_pos[i];
+        let d = p.xz - h.xy;
+        // into the ship's frame: x across, z along (bow +Z)
+        let local = vec2<f32>(d.x * h.z - d.y * h.w, d.x * h.w + d.y * h.z);
+        let q = abs(local) - s.xy;
+        let outside = length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0);
+        let low = min(y, s.z - 0.3);
+        y = mix(low, y, smoothstep(0.0, 3.0, outside));
+    }
+    return y;
 }
 
 struct Wave {
@@ -78,7 +104,8 @@ fn vertex(vertex_in: Vertex) -> VertexOutput {
     let rest = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(v.position, 1.0)).xyz;
     let scale = smoothstep(0.0, params.depth.y, water_depth(rest.xz));
     let w = gerstner(rest.xz, params.misc.x, scale);
-    let p = rest + w.offset;
+    var p = rest + w.offset;
+    p.y = hull_mask(p);
     out.world_position = vec4<f32>(p, 1.0);
     out.position = position_world_to_clip(p);
 @if(UNCLIPPED_DEPTH_ORTHO_EMULATION) {

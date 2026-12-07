@@ -407,7 +407,7 @@ fn start_game(
         .get(&settings.setup)
         .and_then(|s| content.worldgen.get(&s.worldgen))
         .ok_or_else(|| format!("unknown setup {}", o.setup))?;
-    let spacing = i64::from(worldgen.plot_spacing_m);
+    let spacing = style.street_grid_m;
     let ticks_per_second = content
         .balance
         .time

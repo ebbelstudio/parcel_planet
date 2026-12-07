@@ -65,14 +65,14 @@ impl CityCamera {
 
     /// Looking out over the roadstead from the land behind the port.
     pub fn harbour(h: &super::sea::Harbour, frame: WorldFrame) -> Self {
-        let (x, y) = h.offshore(230.0, 0.0);
+        let (x, y) = h.offshore(215.0, 0.0);
         let p = frame.to_scene(x, y, 0.0);
         let (dx, dy) = h.seaward();
         Self {
             focus: Vec2::new(p.x, p.z),
             yaw_deg: (-dx as f32).atan2(dy as f32).to_degrees(),
-            pitch_deg: 26.0,
-            distance_m: 330.0,
+            pitch_deg: 24.0,
+            distance_m: 170.0,
         }
     }
 
