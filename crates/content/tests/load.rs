@@ -37,25 +37,44 @@ fn errors_for(root: &Path) -> Vec<content::ContentError> {
 #[test]
 fn repository_data_is_valid() {
     let loaded = ContentSet::load_repo_default().unwrap_or_else(|e| {
-        panic!("content errors:\n{}", e.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n"))
+        panic!(
+            "content errors:\n{}",
+            e.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        )
     });
     let c = &loaded.content;
     // All values from the design document exist as data.
     assert_eq!(c.parcel_tiers.len(), 6, "letter + 5 parcel tiers");
     assert_eq!(c.add_ons.len(), 4);
     assert_eq!(c.goods.len(), 7);
-    assert!(loaded.warnings.iter().all(|w| w.severity == Severity::Warning));
-    assert_eq!(c.checksum(), ContentSet::load_repo_default().unwrap().content.checksum());
+    assert!(
+        loaded
+            .warnings
+            .iter()
+            .all(|w| w.severity == Severity::Warning)
+    );
+    assert_eq!(
+        c.checksum(),
+        ContentSet::load_repo_default().unwrap().content.checksum()
+    );
 }
 
 #[test]
 fn broken_reference_names_file_line_entry_field() {
     let root = scratch("ref");
     let path = root.join("content/vehicles/postvan.ron");
-    let text = std::fs::read_to_string(&path).unwrap().replace("\"karlsen_motors\"", "\"nobody_motors\"");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("\"karlsen_motors\"", "\"nobody_motors\"");
     std::fs::write(&path, text).unwrap();
     let errors = errors_for(&root);
-    let e = errors.iter().find(|e| e.field.as_deref() == Some("manufacturer")).expect("manufacturer error");
+    let e = errors
+        .iter()
+        .find(|e| e.field.as_deref() == Some("manufacturer"))
+        .expect("manufacturer error");
     assert_eq!(e.file, PathBuf::from("content/vehicles/postvan.ron"));
     assert_eq!(e.entry.as_deref(), Some("postvan_a"));
     assert_eq!(e.line, Some(6));
@@ -66,13 +85,28 @@ fn broken_reference_names_file_line_entry_field() {
 #[test]
 fn syntax_error_and_range_errors_are_reported() {
     let root = scratch("syntax");
-    std::fs::write(root.join("content/manufacturers/broken.ron"), "[ Manufacturer(id: \"x\", name_key: ) ]").unwrap();
+    std::fs::write(
+        root.join("content/manufacturers/broken.ron"),
+        "[ Manufacturer(id: \"x\", name_key: ) ]",
+    )
+    .unwrap();
     let path = root.join("content/parcels/tiers/tiers.ron");
-    let text = std::fs::read_to_string(&path).unwrap().replace("max_weight_g: 3000", "max_weight_g: 0");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("max_weight_g: 3000", "max_weight_g: 0");
     std::fs::write(&path, text).unwrap();
     let errors = errors_for(&root);
-    assert!(errors.iter().any(|e| e.file.ends_with("broken.ron") && e.line == Some(1)), "{errors:?}");
-    assert!(errors.iter().any(|e| e.entry.as_deref() == Some("s") && e.field.as_deref() == Some("max_weight_g")));
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.file.ends_with("broken.ron") && e.line == Some(1)),
+        "{errors:?}"
+    );
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some("s") && e.field.as_deref() == Some("max_weight_g"))
+    );
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -85,11 +119,21 @@ fn duplicate_ids_and_unknown_fields_fail() {
     )
     .unwrap();
     let path = root.join("balance/time.ron");
-    let text = std::fs::read_to_string(&path).unwrap().replace("days_per_week", "days_per_wek");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("days_per_week", "days_per_wek");
     std::fs::write(&path, text).unwrap();
     let errors = errors_for(&root);
-    assert!(errors.iter().any(|e| e.message.contains("duplicate manufacturer")), "{errors:?}");
-    assert!(errors.iter().any(|e| e.file.ends_with("time.ron")), "{errors:?}");
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.message.contains("duplicate manufacturer")),
+        "{errors:?}"
+    );
+    assert!(
+        errors.iter().any(|e| e.file.ends_with("time.ron")),
+        "{errors:?}"
+    );
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -114,14 +158,25 @@ fn new_vehicle_type_needs_no_code() {
     )
     .unwrap();
     let loaded = ContentSet::load(&root, &LoadOptions::default()).expect("valid");
-    assert!(loaded.content.vehicles.keys().any(|k| k.as_str() == "transporter_b"));
+    assert!(
+        loaded
+            .content
+            .vehicles
+            .keys()
+            .any(|k| k.as_str() == "transporter_b")
+    );
     std::fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn strict_assets_turns_missing_models_into_errors() {
     let root = scratch("assets");
-    let errors = match ContentSet::load(&root, &LoadOptions { strict_assets: true }) {
+    let errors = match ContentSet::load(
+        &root,
+        &LoadOptions {
+            strict_assets: true,
+        },
+    ) {
         Ok(_) => Vec::new(),
         Err(e) => e,
     };

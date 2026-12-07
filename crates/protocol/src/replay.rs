@@ -32,7 +32,13 @@ fn default_firms() -> u32 {
 
 impl GameSettings {
     pub fn new(seed: u64, setup: SetupId) -> Self {
-        Self { seed, setup, citizens: None, cities: None, firms: 1 }
+        Self {
+            seed,
+            setup,
+            citizens: None,
+            cities: None,
+            firms: 1,
+        }
     }
 }
 

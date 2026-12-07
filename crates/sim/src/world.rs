@@ -1,0 +1,270 @@
+//! Cities, buildings and world generation.
+
+use crate::citizens::Citizens;
+use crate::rng::Rng;
+use content::{BuildingKind, ContentSet, Setup, WorldGen};
+use protocol::ids::{BuildingTypeId, CityId};
+use serde::{Deserialize, Serialize};
+
+/// Position on the planet: one of the six cube faces plus metres on that face.
+/// The planet thread maps faces to the sphere; the simulation only needs
+/// distances within a city, which share one face.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorldPos {
+    pub face: u8,
+    pub x_m: i32,
+    pub y_m: i32,
+}
+
+impl WorldPos {
+    /// Manhattan distance in metres (same face; cross-face trips come with
+    /// long-distance traffic later).
+    pub fn manhattan_m(self, other: WorldPos) -> u64 {
+        u64::from(self.x_m.abs_diff(other.x_m)) + u64::from(self.y_m.abs_diff(other.y_m))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct City {
+    pub id: CityId,
+    pub name: String,
+    pub center: WorldPos,
+    pub population: u32,
+    /// Trips started today per travel mode (walk, bus, car).
+    pub trips_today: [u32; 3],
+    pub trips_yesterday: [u32; 3],
+    pub shop_visits_today: u32,
+    pub shop_visits_yesterday: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Building {
+    /// Index into the sorted building types of the content set.
+    pub type_index: u16,
+    pub kind: BuildingKind,
+    pub city: CityId,
+    pub pos: WorldPos,
+    pub residents: u32,
+    pub workers: u32,
+    /// Nearest shop in the same city (for errands).
+    pub nearest_shop: u32,
+}
+
+/// Generated world before simulation starts.
+pub struct GeneratedWorld {
+    pub cities: Vec<City>,
+    pub buildings: Vec<Building>,
+    pub citizens: Citizens,
+}
+
+/// Generate a name from language-neutral syllables.
+pub fn generate_name(rng: &mut Rng, wg: &WorldGen) -> String {
+    let n = rng.range_inclusive(
+        u64::from(wg.name_syllables_min),
+        u64::from(wg.name_syllables_max),
+    );
+    let mut name = String::new();
+    for _ in 0..n {
+        name.push_str(&wg.syllables[rng.below(wg.syllables.len() as u64) as usize]);
+    }
+    let mut chars = name.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().chain(chars).collect(),
+        None => name,
+    }
+}
+
+/// Spiral grid coordinates: 0 -> (0,0), then rings around the centre.
+fn spiral(n: u32) -> (i32, i32) {
+    if n == 0 {
+        return (0, 0);
+    }
+    let n = i64::from(n);
+    // Ring k holds 8k cells; ring k ends at index (2k+1)^2 - 1.
+    let mut k = 1i64;
+    while (2 * k + 1) * (2 * k + 1) <= n {
+        k += 1;
+    }
+    let start = (2 * k - 1) * (2 * k - 1);
+    let offset = n - start;
+    let side = 2 * k;
+    let (x, y) = match offset / side {
+        0 => (k, -k + 1 + offset),
+        1 => (k - 1 - (offset - side), k),
+        2 => (-k, k - 1 - (offset - 2 * side)),
+        _ => (-k + 1 + (offset - 3 * side), -k),
+    };
+    (x as i32, y as i32)
+}
+
+pub fn generate(
+    seed: u64,
+    content: &ContentSet,
+    setup: &Setup,
+    cities: u16,
+    population: u32,
+) -> GeneratedWorld {
+    let wg = &content.worldgen[&setup.worldgen];
+    let balance = &content.balance.citizens;
+    let type_ids: Vec<&BuildingTypeId> = content.buildings.keys().collect();
+    let type_index = |id: &BuildingTypeId| {
+        type_ids
+            .iter()
+            .position(|t| *t == id)
+            .expect("validated reference") as u16
+    };
+
+    let mut rng = Rng::stream(seed, 1);
+    let cities = cities.max(1);
+
+    // Distribute population: every city gets a weight 1..=4.
+    let weights: Vec<u64> = (0..cities).map(|_| rng.range_inclusive(1, 4)).collect();
+    let total_w: u64 = weights.iter().sum();
+    let mut pops: Vec<u32> = weights
+        .iter()
+        .map(|w| (u64::from(population) * w / total_w) as u32)
+        .collect();
+    let assigned: u32 = pops.iter().sum();
+    pops[0] += population - assigned;
+
+    let mut out_cities = Vec::with_capacity(cities as usize);
+    let mut buildings: Vec<Building> = Vec::new();
+    let mut citizens = Citizens::with_capacity(population as usize);
+
+    for (ci, &pop) in pops.iter().enumerate() {
+        let id = CityId(ci as u16);
+        let slot = (ci / 6) as i32;
+        let spacing = wg.city_spacing_m as i32;
+        let center = WorldPos {
+            face: (ci % 6) as u8,
+            x_m: (slot % 4) * spacing,
+            y_m: (slot / 4) * spacing,
+        };
+        let name = generate_name(&mut rng, wg);
+
+        // Decide the buildings of this city.
+        let employed = (u64::from(pop) * u64::from(balance.employed_permille) / 1000) as u32;
+        let mut planned: Vec<(u16, BuildingKind, u32, u32)> = Vec::new(); // type, kind, residents cap, jobs cap
+        let mut flats = 0u32;
+        while flats < pop {
+            let (bt, _) = &wg.homes[rng.weighted(&wg.homes)];
+            let b = &content.buildings[bt];
+            flats += b.residents;
+            planned.push((type_index(bt), b.kind, b.residents, 0));
+        }
+        let shops = (pop / wg.citizens_per_shop).max(1);
+        let mut jobs = 0u32;
+        for _ in 0..shops {
+            let (bt, _) = &wg.shops[rng.weighted(&wg.shops)];
+            let b = &content.buildings[bt];
+            jobs += b.jobs;
+            planned.push((type_index(bt), b.kind, 0, b.jobs));
+        }
+        while jobs < employed {
+            let (bt, _) = &wg.workplaces[rng.weighted(&wg.workplaces)];
+            let b = &content.buildings[bt];
+            jobs += b.jobs;
+            planned.push((type_index(bt), b.kind, 0, b.jobs));
+        }
+        rng.shuffle(&mut planned);
+
+        let first = buildings.len() as u32;
+        for (n, (ti, kind, _, _)) in planned.iter().enumerate() {
+            let (gx, gy) = spiral(n as u32);
+            let pos = WorldPos {
+                face: center.face,
+                x_m: center.x_m + gx * wg.plot_spacing_m as i32,
+                y_m: center.y_m + gy * wg.plot_spacing_m as i32,
+            };
+            buildings.push(Building {
+                type_index: *ti,
+                kind: *kind,
+                city: id,
+                pos,
+                residents: 0,
+                workers: 0,
+                nearest_shop: 0,
+            });
+        }
+        let last = buildings.len() as u32;
+
+        // Nearest shop per building.
+        let shop_ids: Vec<u32> = (first..last)
+            .filter(|&b| buildings[b as usize].kind == BuildingKind::Shop)
+            .collect();
+        for b in first..last {
+            let pos = buildings[b as usize].pos;
+            let nearest = shop_ids
+                .iter()
+                .copied()
+                .min_by_key(|&s| (pos.manhattan_m(buildings[s as usize].pos), s))
+                .expect("every city has a shop");
+            buildings[b as usize].nearest_shop = nearest;
+        }
+
+        // Citizens: homes in order, jobs from shuffled slots.
+        let mut home_slots: Vec<u32> = Vec::with_capacity(pop as usize);
+        let mut job_slots: Vec<u32> = Vec::with_capacity(jobs as usize);
+        for (offset, (_, _, res, jb)) in planned.iter().enumerate() {
+            let b = first + offset as u32;
+            home_slots.extend(std::iter::repeat_n(b, *res as usize));
+            job_slots.extend(std::iter::repeat_n(b, *jb as usize));
+        }
+        rng.shuffle(&mut job_slots);
+        let first_citizen = citizens.len() as u32;
+        for i in 0..pop {
+            let class = rng.weighted(&[
+                (0u8, balance.class_share_permille[0]),
+                (1, balance.class_share_permille[1]),
+                (2, balance.class_share_permille[2]),
+            ]) as u8;
+            let home = home_slots[i as usize];
+            buildings[home as usize].residents += 1;
+            citizens.push(
+                home,
+                None,
+                class,
+                balance.start_wealth_cents[class as usize],
+                id,
+            );
+        }
+        // The first `employed` citizens of a shuffled order get a job.
+        let mut order: Vec<u32> = (first_citizen..first_citizen + pop).collect();
+        rng.shuffle(&mut order);
+        for (n, &c) in order.iter().take(employed as usize).enumerate() {
+            let w = job_slots[n];
+            buildings[w as usize].workers += 1;
+            citizens.set_work(c, Some(w));
+        }
+
+        out_cities.push(City {
+            id,
+            name,
+            center,
+            population: pop,
+            trips_today: [0; 3],
+            trips_yesterday: [0; 3],
+            shop_visits_today: 0,
+            shop_visits_yesterday: 0,
+        });
+    }
+
+    GeneratedWorld {
+        cities: out_cities,
+        buildings,
+        citizens,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn spiral_visits_unique_cells_in_rings() {
+        let cells: BTreeSet<(i32, i32)> = (0..81).map(spiral).collect();
+        assert_eq!(cells.len(), 81);
+        assert!(cells.iter().all(|(x, y)| x.abs() <= 4 && y.abs() <= 4));
+    }
+}

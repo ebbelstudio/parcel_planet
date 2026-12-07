@@ -4,7 +4,9 @@
 //! to events only, never to internal state changes.
 
 use crate::command::ServiceRef;
-use crate::ids::{BuildingId, CitizenId, CityId, FirmId, ManufacturerId, PriceTierId, VehicleId, VehicleModelId};
+use crate::ids::{
+    BuildingId, CitizenId, CityId, FirmId, ManufacturerId, PriceTierId, VehicleId, VehicleModelId,
+};
 use crate::units::{Cents, Tick};
 use serde::{Deserialize, Serialize};
 
@@ -97,17 +99,40 @@ pub enum CitizenActivity {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Event {
     #[serde(rename = "game.started")]
-    GameStarted { seed: u64, cities: u16, citizens: u32, firms: u32 },
+    GameStarted {
+        seed: u64,
+        cities: u16,
+        citizens: u32,
+        firms: u32,
+    },
     #[serde(rename = "day.started")]
     DayStarted { day: u32, weekday: u8 },
     #[serde(rename = "firm.founded")]
-    FirmFounded { firm: FirmId, home_city: CityId, name: String },
+    FirmFounded {
+        firm: FirmId,
+        home_city: CityId,
+        name: String,
+    },
     #[serde(rename = "money.transferred")]
-    MoneyTransferred { from: Account, to: Account, amount: Cents, reason: MoneyReason },
+    MoneyTransferred {
+        from: Account,
+        to: Account,
+        amount: Cents,
+        reason: MoneyReason,
+    },
     #[serde(rename = "vehicle.purchased")]
-    VehiclePurchased { firm: FirmId, vehicle: VehicleId, model: VehicleModelId, price: Cents },
+    VehiclePurchased {
+        firm: FirmId,
+        vehicle: VehicleId,
+        model: VehicleModelId,
+        price: Cents,
+    },
     #[serde(rename = "price.tier_changed")]
-    PriceTierChanged { firm: FirmId, service: ServiceRef, tier: PriceTierId },
+    PriceTierChanged {
+        firm: FirmId,
+        service: ServiceRef,
+        tier: PriceTierId,
+    },
     /// Internal citizen event. Only emitted for subscribed citizens.
     #[serde(rename = "citizen.departed")]
     CitizenDeparted {
@@ -120,7 +145,11 @@ pub enum Event {
     },
     /// Internal citizen event. Only emitted for subscribed citizens.
     #[serde(rename = "citizen.arrived")]
-    CitizenArrived { citizen: CitizenId, at: BuildingId, purpose: CitizenActivity },
+    CitizenArrived {
+        citizen: CitizenId,
+        at: BuildingId,
+        purpose: CitizenActivity,
+    },
 }
 
 impl Event {

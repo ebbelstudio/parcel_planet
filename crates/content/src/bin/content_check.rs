@@ -19,7 +19,9 @@ fn main() -> ExitCode {
             "--strict-assets" => options.strict_assets = true,
             "--json" => json = true,
             other => {
-                eprintln!("unknown argument {other}; usage: content-check [--root <dir>] [--strict-assets] [--json]");
+                eprintln!(
+                    "unknown argument {other}; usage: content-check [--root <dir>] [--strict-assets] [--json]"
+                );
                 return ExitCode::from(2);
             }
         }
@@ -27,7 +29,10 @@ fn main() -> ExitCode {
 
     let mut errors: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
-    let mut required: BTreeSet<String> = protocol::RejectCode::ALL.iter().map(|c| c.message_key()).collect();
+    let mut required: BTreeSet<String> = protocol::RejectCode::ALL
+        .iter()
+        .map(|c| c.message_key())
+        .collect();
     required.extend(l10n::code_keys());
 
     let mut checksum = None;
@@ -65,15 +70,30 @@ fn main() -> ExitCode {
         }
         match checksum {
             Some(c) if errors.is_empty() => {
-                println!("content-check: ok, {} warnings, content checksum {c:016x}", warnings.len())
+                println!(
+                    "content-check: ok, {} warnings, content checksum {c:016x}",
+                    warnings.len()
+                )
             }
-            _ => println!("content-check: {} errors, {} warnings", errors.len(), warnings.len()),
+            _ => println!(
+                "content-check: {} errors, {} warnings",
+                errors.len(),
+                warnings.len()
+            ),
         }
     }
-    if errors.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if errors.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }
 
 fn format_l10n(i: &l10n::Issue, severity: &str) -> String {
-    let file = i.file.as_ref().map(|f| f.display().to_string()).unwrap_or_else(|| format!("locales/{}", i.lang));
+    let file = i
+        .file
+        .as_ref()
+        .map(|f| f.display().to_string())
+        .unwrap_or_else(|| format!("locales/{}", i.lang));
     format!("{severity}: {file}: {}", i.message)
 }
