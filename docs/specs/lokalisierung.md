@@ -13,7 +13,7 @@ Alle Texte liegen in Fluent-Dateien, Zahlen, Geld und Datum laufen über zentral
 
 - Zahlen, Geld, Prozent, Datum, Uhrzeit und Dauer über ICU4X je Sprache.
 - Spielzeit hat einen eigenen Formatierer (Wochentag, Tag, Uhrzeit der Spielwelt).
-- Maßeinheiten metrisch in allen Sprachen.
+- Maßeinheiten metrisch in allen Sprachen. Geld in Coins mit Zeichen C: "1.234,56 C" auf Deutsch, "1,234.56 C" auf Englisch.
 
 ## Generierte Namen
 

@@ -6,7 +6,7 @@ Jeder Bau-Thread bekommt diesen Abschnitt plus die Framework-Specs, die er nutzt
 
 - **Ziel:** lauffähiges Gerüst, auf dem alle anderen aufbauen.
 - **Liefert:** Cargo-Workspace mit den Crates `sim`, `protocol`, `grid`, `l10n`, `content`, `server`, `client`, `headless`, `bots`, `tools`; fester Zeitschritt; deterministischer Zufall; Kommandos, Events, Abfragen; Content-Laden mit Prüfung; Lokalisierung; Logs, Absturzberichte, Selbstprüfungen; Build für Windows, macOS und Linux.
-- **Lasttest:** 100.000 Einwohner mit Tagesplan über Ereigniswarteschlange, Messung von Tickdauer und Speicher. Ergebnis entscheidet, ob das Ziel aus dem Design hält.
+- **Lasttest:** 100.000 Einwohner mit Tagesplan über Ereigniswarteschlange, Messung von Tickdauer und Speicher. Ergebnis vom 07.12.2026: 100.000 Einwohner im Mittel unter 0,01 ms pro Tick, Spitze unter 1 ms (Budget 27,8 ms); 1 Million im Mittel 0,06 ms, Spitze 24 ms, 82 MB. Ziel bestätigt. Ein Tick sind 10 Sekunden Spielzeit.
 - **Frameworks:** Kommandos und Events, Content-Daten, Lokalisierung, Testschnittstelle.
 - **Abnahme:** Replay identisch auf zwei Betriebssystemen; Lasttest-Bericht; Claude bedient `pp-headless` selbstständig.
 
