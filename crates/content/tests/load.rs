@@ -115,6 +115,26 @@ fn syntax_error_and_range_errors_are_reported() {
             .iter()
             .any(|e| e.entry.as_deref() == Some("s") && e.field.as_deref() == Some("max_weight_g"))
     );
+    // Wealth: a shop with a wealth level, a home without one; then worldgen
+    // has no wealthy home left.
+    let b = root.join("content/buildings/buildings.ron");
+    let text = std::fs::read_to_string(&b)
+        .unwrap()
+        .replace(
+            "footprint_m: (8, 8), models",
+            "footprint_m: (8, 8), wealth: Some(Mid), models",
+        )
+        .replace("wealth: Some(Rich), ", "");
+    std::fs::write(&b, text).unwrap();
+    let errors = errors_for(&root);
+    let wealth_err = |entry: &str, field: &str| {
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some(entry) && e.field.as_deref() == Some(field))
+    };
+    assert!(wealth_err("shop_corner", "wealth"), "{errors:?}");
+    assert!(wealth_err("home_house_rich", "wealth"), "{errors:?}");
+    assert!(wealth_err("default", "homes"), "{errors:?}");
     // Parcel sizes: a thick letter, an edge off the grid, a broken A-series step.
     let size_errors = |id: &str| {
         errors
@@ -210,7 +230,7 @@ fn strict_assets_turns_missing_models_into_errors() {
     assert!(ContentSet::load(&root, &strict).is_ok());
 
     // One building variant missing: error on the building's models field.
-    let missing = "bld_shop_f";
+    let missing = "bld_market_c";
     for v in ["v01", "v02"] {
         std::fs::remove_file(
             root.join(content::assets::model_dir(missing))

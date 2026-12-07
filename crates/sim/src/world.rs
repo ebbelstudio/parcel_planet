@@ -2,7 +2,7 @@
 
 use crate::citizens::Citizens;
 use crate::rng::Rng;
-use content::{BuildingKind, ContentSet, Setup, WorldGen};
+use content::{BuildingKind, ContentSet, Setup, Wealth, WorldGen};
 use protocol::ids::{BuildingTypeId, CityId};
 use serde::{Deserialize, Serialize};
 
@@ -145,12 +145,25 @@ pub fn generate(
         // Decide the buildings of this city.
         let employed = (u64::from(pop) * u64::from(balance.employed_permille) / 1000) as u32;
         let mut planned: Vec<(u16, BuildingKind, u32, u32)> = Vec::new(); // type, kind, residents cap, jobs cap
-        let mut flats = 0u32;
-        while flats < pop {
-            let (bt, _) = &wg.homes[rng.weighted(&wg.homes)];
-            let b = &content.buildings[bt];
-            flats += b.residents;
-            planned.push((type_index(bt), b.kind, b.residents, 0));
+        // Citizens per wealth level; the rounding rest goes to the poor.
+        let mut per_class: [u32; 3] = std::array::from_fn(|c| {
+            (u64::from(pop) * u64::from(balance.class_share_permille[c]) / 1000) as u32
+        });
+        per_class[0] += pop - per_class.iter().sum::<u32>();
+        for wealth in Wealth::ALL {
+            let homes: Vec<(BuildingTypeId, u32)> = wg
+                .homes
+                .iter()
+                .filter(|(bt, _)| content.buildings[bt].wealth == Some(wealth))
+                .cloned()
+                .collect();
+            let mut flats = 0u32;
+            while flats < per_class[wealth.index()] {
+                let (bt, _) = &homes[rng.weighted(&homes)];
+                let b = &content.buildings[bt];
+                flats += b.residents;
+                planned.push((type_index(bt), b.kind, b.residents, 0));
+            }
         }
         let shops = (pop / wg.citizens_per_shop).max(1);
         let mut jobs = 0u32;
@@ -202,31 +215,30 @@ pub fn generate(
             buildings[b as usize].nearest_shop = nearest;
         }
 
-        // Citizens: homes in order, jobs from shuffled slots.
-        let mut home_slots: Vec<u32> = Vec::with_capacity(pop as usize);
+        // Citizens: homes of their wealth level in order, jobs from shuffled slots.
+        let mut home_slots: [Vec<u32>; 3] = Default::default();
         let mut job_slots: Vec<u32> = Vec::with_capacity(jobs as usize);
-        for (offset, (_, _, res, jb)) in planned.iter().enumerate() {
+        for (offset, (ti, _, res, jb)) in planned.iter().enumerate() {
             let b = first + offset as u32;
-            home_slots.extend(std::iter::repeat_n(b, *res as usize));
+            if let Some(w) = content.buildings[type_ids[*ti as usize]].wealth {
+                home_slots[w.index()].extend(std::iter::repeat_n(b, *res as usize));
+            }
             job_slots.extend(std::iter::repeat_n(b, *jb as usize));
         }
         rng.shuffle(&mut job_slots);
         let first_citizen = citizens.len() as u32;
-        for i in 0..pop {
-            let class = rng.weighted(&[
-                (0u8, balance.class_share_permille[0]),
-                (1, balance.class_share_permille[1]),
-                (2, balance.class_share_permille[2]),
-            ]) as u8;
-            let home = home_slots[i as usize];
-            buildings[home as usize].residents += 1;
-            citizens.push(
-                home,
-                None,
-                class,
-                balance.start_wealth_cents[class as usize],
-                id,
-            );
+        for wealth in Wealth::ALL {
+            let class = wealth.index();
+            for &home in &home_slots[class][..per_class[class] as usize] {
+                buildings[home as usize].residents += 1;
+                citizens.push(
+                    home,
+                    None,
+                    class as u8,
+                    balance.start_wealth_cents[class],
+                    id,
+                );
+            }
         }
         // The first `employed` citizens of a shuffled order get a job.
         let mut order: Vec<u32> = (first_citizen..first_citizen + pop).collect();

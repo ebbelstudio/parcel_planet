@@ -157,6 +157,23 @@ pub enum BuildingKind {
     PickupPoint,
 }
 
+/// Wealth level of citizens and homes: poor, middle, wealthy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Wealth {
+    Poor,
+    Mid,
+    Rich,
+}
+
+impl Wealth {
+    pub const ALL: [Wealth; 3] = [Wealth::Poor, Wealth::Mid, Wealth::Rich];
+
+    /// Index into the per-class balance arrays (0 = poor).
+    pub fn index(self) -> usize {
+        self as usize
+    }
+}
+
 /// Building type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -167,6 +184,10 @@ pub struct Building {
     pub residents: u32,
     pub jobs: u32,
     pub footprint_m: (u32, u32),
+    /// Wealth level of the residents. Required for homes, absent otherwise:
+    /// citizens take the level of the home they live in.
+    #[serde(default)]
+    pub wealth: Option<Wealth>,
     /// Model variants (asset ids); rendering picks `building id % len`.
     pub models: Vec<String>,
 }

@@ -27,6 +27,8 @@ fluent-syntax = "0.12"
 unic-langid = "0.9"
 icu_decimal = "2"
 icu_locale_core = "2"
+# "sync" makes the ICU formatters, and with them l10n::Localizer, Send + Sync.
+icu_provider = { version = "2", features = ["sync"] }
 memory-stats = "1"
 
 [workspace.lints.rust]
