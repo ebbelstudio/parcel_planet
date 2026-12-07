@@ -4,7 +4,8 @@ use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
 use crate::clock::Clock;
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
-use crate::world::{self, Building, City};
+use crate::terrain::Terrain;
+use crate::world::{self, Building, City, Country, River};
 use content::ContentSet;
 use protocol::ids::*;
 use protocol::{
@@ -17,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 1;
+pub const SAVE_FORMAT_VERSION: u16 = 2;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -88,6 +89,8 @@ pub struct State {
     pub world_wealth: u32,
     pub tick: Tick,
     pub next_event_id: u64,
+    pub countries: Vec<Country>,
+    pub rivers: Vec<River>,
     pub cities: Vec<City>,
     pub buildings: Vec<Building>,
     pub citizens: Citizens,
@@ -218,6 +221,8 @@ impl Game {
             world_wealth: setup.world_wealth,
             tick: Tick::ZERO,
             next_event_id: 0,
+            countries: generated.countries,
+            rivers: generated.rivers,
             cities: generated.cities,
             buildings: generated.buildings,
             citizens: generated.citizens,
@@ -357,6 +362,19 @@ impl Game {
     /// Stable checksum over the complete state.
     pub fn checksum(&self) -> u64 {
         protocol::hash::stable_hash(&self.save())
+    }
+
+    /// Terrain lookups (height, ground, scatter) for this world.
+    pub fn terrain(&self) -> Terrain<'_> {
+        let setup = &self.content.setups[&self.state.settings.setup];
+        Terrain {
+            seed: self.state.settings.seed,
+            content: &self.content,
+            params: &self.content.worldgen[&setup.worldgen].terrain,
+            cities: &self.state.cities,
+            countries: &self.state.countries,
+            rivers: &self.state.rivers,
+        }
     }
 
     pub fn tick(&self) -> Tick {

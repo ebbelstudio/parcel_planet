@@ -11,4 +11,22 @@ WorldGen(
     workplaces: [("work_office", 1), ("work_workshop", 2)],
     shops: [("shop_corner", 4), ("shop_market", 1), ("shop_kiosk", 3), ("shop_pharmacy", 1)],
     citizens_per_shop: 150,
+    cities_per_country: 4,
+    biomes: [("temperate", 3), ("boreal", 2), ("arid", 2), ("tropical", 2), ("alpine", 1)],
+    // Gelände: Höhenraster mit Bodentypen, aus dem Startwert berechnet; nur Flüsse werden gespeichert.
+    terrain: (
+        hill_cell_m: 1500,
+        bump_cell_m: 120,
+        bump_amplitude_dm: 30,
+        soil_cell_m: 90,
+        river_width_m: (10, 30),
+        river_length_m: 8000,
+        river_segment_m: 200,
+        river_turn_permille: 300,
+        river_depth_dm: 25,
+        bank_width_m: 8,
+        plot_clearance_m: 15,
+        scatter_cell_m: 10,
+        max_query_area_m2: 16000000,
+    ),
 )

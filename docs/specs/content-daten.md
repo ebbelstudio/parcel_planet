@@ -10,6 +10,7 @@ Format ist RON (Rusts eigenes, gut lesbares Datenformat). Jede Datei beschreibt 
 | --- | --- |
 | `content/goods/` | Warengruppen mit Eigenschaften (zerbrechlich, gekühlt, Wert) |
 | `content/parcels/` | Briefgröße, Paketstufen XS bis XL, Zusatzleistungen |
+| `content/terrain/`, `content/biomes/`, `content/resources/`, `content/industries/` | Bodentypen mit Textur, Biome (Gelände, Streuobjekte, Ressourcen), Ressourcen, Industrien |
 | `content/vehicles/` | Fahrzeugmodelle: Hersteller, Kapazität, Innenraster, Kosten, Verbrauch, Erscheinen |
 | `content/buildings/` | Wohnhäuser, Läden, Firmen, Behörden, Abholpunkte |
 | `content/grid_parts/` | Bauteile für Raster-Editoren: Förderbänder, Weichen, Scanner, Regale, Kühlfächer, Pausenräume |

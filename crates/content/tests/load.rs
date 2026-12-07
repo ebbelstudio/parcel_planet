@@ -220,6 +220,20 @@ fn strict_assets_turns_missing_models_into_errors() {
     for b in content.buildings.values() {
         ids.extend(b.models.iter().cloned());
     }
+    for b in content.biomes.values() {
+        ids.extend(
+            b.scatter
+                .iter()
+                .flat_map(|(_, l)| l.iter().map(|s| s.model.clone())),
+        );
+    }
+    ids.sort();
+    ids.dedup();
+    let textures = root.join("assets/terrain");
+    std::fs::create_dir_all(&textures).unwrap();
+    for g in content.grounds.values() {
+        std::fs::write(textures.join(format!("{}.png", g.texture)), b"").unwrap();
+    }
     // Every model present (some in several versions): strict load passes.
     for id in &ids {
         let dir = root.join(content::assets::model_dir(id));

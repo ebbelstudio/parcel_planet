@@ -1,0 +1,13 @@
+// Industrien verarbeiten Ressourcen. Jeder Staat hat eine Industrie, die dort besonders effizient ist
+// (Bonus in balance/economy.ron); sie wird aus den Industrien gewählt, deren Ressourcen der Staat selbst hat.
+[
+    Industry(id: "sawmill", name_key: "industry-sawmill-name", inputs: ["wood"]),
+    Industry(id: "steelworks", name_key: "industry-steelworks-name", inputs: ["ore"]),
+    Industry(id: "refinery", name_key: "industry-refinery-name", inputs: ["oil"]),
+    Industry(id: "mill", name_key: "industry-mill-name", inputs: ["grain"]),
+    Industry(id: "dairy", name_key: "industry-dairy-name", inputs: ["milk"]),
+    Industry(id: "glassworks", name_key: "industry-glassworks-name", inputs: ["sand"]),
+    Industry(id: "brickworks", name_key: "industry-brickworks-name", inputs: ["clay"]),
+    Industry(id: "stoneworks", name_key: "industry-stoneworks-name", inputs: ["stone"]),
+    Industry(id: "juicery", name_key: "industry-juicery-name", inputs: ["fruit"]),
+]
