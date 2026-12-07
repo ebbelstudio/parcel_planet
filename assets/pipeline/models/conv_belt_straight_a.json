@@ -1,0 +1,13 @@
+{
+  "id": "conv_belt_straight_a",
+  "object": "straight conveyor belt segment, rubber belt on rollers, sturdy metal frame on four short legs, low side rails",
+  "size_m": [
+    1.0,
+    null,
+    1.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 600,
+  "max_axis_stretch": 1.45,
+  "_doc": "Second Meshy try (square footprint prompt) came out with an open belt surface; first try kept, it needs a stretch of 1.41 to fit the 1 m grid."
+}

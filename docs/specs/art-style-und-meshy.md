@@ -84,11 +84,20 @@ Meshy ist als MCP-Server im Asset-Thread eingebunden. Stand der Meshy-API am 07.
 1. **Konzeptbild:** Text to Image mit der festen Prompt-Vorlage unten.
 2. **Stil angleichen:** Image to Image mit dem Konzeptbild und bis zu vier freigegebenen Stilanker-Bildern als Referenz.
 3. **3D-Modell:** Image to 3D mit `ai_model: meshy-t2.5`, `target_polycount` aus dem Polygonbudget, Textur an. Figuren zusätzlich mit `pose_mode: a-pose`.
-4. **Nachbearbeitung (automatisch, Blender ohne Fenster):** auf Zielmaße skalieren, Pivot setzen, nach +Z ausrichten, Normalen flach, Texturfarben auf Palette setzen, Textur auf 512 Pixel, Knoten und Materialien umbenennen, Firmenfarben-Materialien zuweisen, glb exportieren.
+4. **Nachbearbeitung (automatisch, Node-Skript mit gltf-transform, ohne Fenster):** auf Zielmaße skalieren, Pivot setzen, nach +Z ausrichten, Normalen flach, Texturfarben auf Palette setzen, Textur auf 512 Pixel, Knoten und Materialien umbenennen, Firmenfarben-Materialien zuweisen, glb exportieren. Entscheidung 07.12.2026: Node statt Blender, weil Blender nicht installiert ist und das Skript ohne App und schneller läuft. Werkzeug: `tools/asset-pipeline`.
 5. **Prüfung:** automatisch nach den Regeln unten, dann Vorschaubild auf das Kontaktblatt.
 6. **Figuren:** nach der Freigabe Rigging über Meshy; Animationen siehe `animation.md`.
 
 Alle Parameter stehen in einer Vorlagendatei je Kategorie im Repo, nicht im Kopf des Threads. Meshy löscht Tasks nach 3 Tagen, deshalb lädt die Pipeline Ergebnisse sofort herunter.
+
+Umsetzung (Stand 07.12.2026):
+
+- Vorlagen: `assets/pipeline/style.json` (fester Stilteil, Meshy-Parameter, Nachbearbeitung), `assets/pipeline/categories/` (Zusatz, Budget, Pflicht-Knoten, Andockpunkte je Kürzel), `assets/pipeline/models/` (Objektteil, Zielmaße, Polygonziel je Modell), `assets/pipeline/palette.json`.
+- Meshy wird über die REST-API v2 angesprochen. Der Schlüssel liegt nur im macOS-Schlüsselbund (Dienst `meshy-api-key`) und wird zur Laufzeit gelesen.
+- Zielmaße: Achsen ohne Vorgabe bleiben frei. `fit_axis: "box"` bringt jede vorgegebene Achse genau auf ihr Maß (z. B. Grundfläche eines Gebäudes auf das Raster). Die Stauchung zwischen den Achsen ist auf den Faktor `max_axis_stretch` begrenzt.
+- Meshy liefert blassere Farben als das Konzeptbild. Vor der Palettenzuordnung wird die Sättigung deshalb um `chroma_boost` angehoben.
+- Rohdaten von Meshy (Konzeptbild, Roh-glb, Task-Protokoll) liegen lokal unter `assets/raw/` und nicht im Repo.
+- Meshy-Kennzeichnungen in den Dateien bleiben erhalten (Nutzungsbedingungen vom 04.12.2026).
 
 ## Prompt-Vorlage
 

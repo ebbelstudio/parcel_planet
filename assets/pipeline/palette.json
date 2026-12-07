@@ -1,0 +1,29 @@
+{
+  "_doc": "The 24 fixed colours from docs/specs/art-style-und-meshy.md. Order and ids never change; models may only use these.",
+  "colors": [
+    { "id": "meadow",        "hex": "#8DBF5A" },
+    { "id": "foliage_dark",  "hex": "#5E9A47" },
+    { "id": "sand",          "hex": "#E8CF94" },
+    { "id": "soil",          "hex": "#B98A5E" },
+    { "id": "rock",          "hex": "#9C8F86" },
+    { "id": "water_shallow", "hex": "#5EC4C9" },
+    { "id": "water_deep",    "hex": "#2F7FA6" },
+    { "id": "snow",          "hex": "#F4F1EA" },
+    { "id": "plaster_cream", "hex": "#F3E6CF" },
+    { "id": "plaster_peach", "hex": "#F2B98B" },
+    { "id": "brick",         "hex": "#C8664B" },
+    { "id": "roof_terracotta","hex": "#B5523B" },
+    { "id": "roof_slate",    "hex": "#5D6A7A" },
+    { "id": "wood",          "hex": "#A4704A" },
+    { "id": "concrete",      "hex": "#C9C3B8" },
+    { "id": "asphalt",       "hex": "#4A4A52" },
+    { "id": "glass",         "hex": "#9FD3E6" },
+    { "id": "metal",         "hex": "#8C96A0" },
+    { "id": "mustard",       "hex": "#F2B33D" },
+    { "id": "coral",         "hex": "#EE6C4D" },
+    { "id": "mint",          "hex": "#7FD1AE" },
+    { "id": "sky_blue",      "hex": "#6BA8E0" },
+    { "id": "shadow",        "hex": "#3B2F3A" },
+    { "id": "light",         "hex": "#FFF8EC" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "prefix": "prop",
+  "suffix": "small single prop, very simple silhouette",
+  "triangles": [50, 400],
+  "required_nodes": [],
+  "required_materials": [],
+  "sockets": {}
+}

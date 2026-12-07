@@ -1,0 +1,13 @@
+{
+  "prefix": "veh",
+  "suffix": "vehicle side panels plain and empty for a decal, visible separate wheels",
+  "triangles": [800, 2000],
+  "required_nodes": ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"],
+  "required_materials": ["firm_primary", "firm_secondary"],
+  "sockets": {
+    "socket_logo_left":  [-0.5, 0.55, 0.0],
+    "socket_logo_right": [ 0.5, 0.55, 0.0],
+    "socket_driver":     [-0.2, 0.45, 0.3],
+    "socket_cargo":      [ 0.0, 0.40, -0.25]
+  }
+}

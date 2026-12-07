@@ -1,0 +1,31 @@
+---
+name: 3d-assets
+description: Nutzen, wenn 3D-Modelle für Parcel Planet erzeugt, nachbearbeitet, geprüft oder freigegeben werden. Trigger: Meshy, Modell, glb, Stilanker, Kontaktblatt, Palette, Polygonbudget, assets/models.
+---
+
+# 3D-Modelle mit Meshy
+
+Spec: `docs/specs/art-style-und-meshy.md`. Werkzeug: `tools/asset-pipeline` (Node 22).
+
+## Ablauf
+
+```bash
+cd tools/asset-pipeline && npm install     # einmalig
+node src/cli.mjs concept <id>               # Konzeptbild (Text to Image), --refs=a,b für Stilangleich
+node src/cli.mjs model <id>                 # Image to 3D, lädt sofort nach assets/raw/<id>/
+node src/cli.mjs process <id>               # Nachbearbeitung nach assets/models/<kürzel>/
+node src/cli.mjs check [<id>]               # Prüfung, schreibt Ergebnis in .meta.ron
+node src/cli.mjs sheet                      # Kontaktblatt nach assets/contact-sheets/
+npm test                                    # unter 2 Sekunden
+```
+
+Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
+
+## Regeln
+
+- Neues Modell = neue Datei in `assets/pipeline/models/`. Nur der Objektteil des Prompts ändert sich, der Stilteil in `assets/pipeline/style.json` nur mit Keiths Entscheidung. (Test: "model templates are complete…")
+- Kein Modell ins Repo, das die Prüfung nicht besteht. (Test: "committed models pass the acceptance checks")
+- Der Meshy-Schlüssel steht nur im macOS-Schlüsselbund (`meshy-api-key`), nie in Dateien, Logs oder Nachrichten. (nur Absprache)
+- Meshy-Kennzeichnungen in Dateien nicht entfernen (Nutzungsbedingungen). Die Nachbearbeitung übernimmt `asset` und `extras`. (nur Absprache)
+- Rohdaten in `assets/raw/` sind die einzige Kopie, Meshy löscht nach 3 Tagen. Nicht löschen. (nur Absprache)
+- Freigabe steht in `approval` der `.meta.ron`. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)

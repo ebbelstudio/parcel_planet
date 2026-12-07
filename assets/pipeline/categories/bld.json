@@ -1,0 +1,8 @@
+{
+  "prefix": "bld",
+  "suffix": "small footprint building, flat walls with simple windows, clear roof shape, ground floor entrance",
+  "triangles": [500, 2000],
+  "required_nodes": [],
+  "required_materials": [],
+  "sockets": { "socket_sign": [0.0, 0.35, 0.5] }
+}

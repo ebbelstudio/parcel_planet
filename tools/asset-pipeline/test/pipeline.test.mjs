@@ -1,0 +1,88 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { buildPrompt, listModelIds, loadModel, loadStyle } from '../src/config.mjs';
+import { Palette, hexToRgb } from '../src/palette.mjs';
+import { connectedComponents, bbox, trisPoints } from '../src/mesh.mjs';
+import { findWheels, fitScale, outputPath } from '../src/process.mjs';
+import { NAME_RE, checkModel } from '../src/check.mjs';
+
+test('every palette colour maps onto itself', () => {
+  const p = Palette.load();
+  assert.equal(p.colors.length, 24);
+  p.colors.forEach((c, i) => assert.equal(p.nearest(...c.rgb), i, c.id));
+});
+
+test('snapping leaves only exact palette pixels', () => {
+  const p = Palette.load();
+  const px = Buffer.from([10, 200, 30, 255, 250, 250, 250, 255, 120, 60, 200, 0, 0, 0, 0, 255]);
+  p.snapPixels(px, 4);
+  assert.equal(p.exactShare(px, 4), 1);
+  assert.equal(px[11], 255, 'alpha becomes opaque');
+});
+
+test('no pure black or white in the palette', () => {
+  for (const c of Palette.load().colors) {
+    assert.notDeepEqual(hexToRgb(c.hex), [0, 0, 0]);
+    assert.notDeepEqual(hexToRgb(c.hex), [255, 255, 255]);
+  }
+});
+
+test('fitScale: uniform axis fit and box fit', () => {
+  assert.deepEqual(fitScale([1, 2, 1], [null, 1.7, null], 'y'), [0.85, 0.85, 0.85]);
+  const s = fitScale([2, 1, 4], [1, null, 2], 'box');
+  assert.deepEqual([s[0], s[2]], [0.5, 0.5]);
+  assert.ok(Math.abs(s[1] - 0.5) < 1e-12, 'free axis takes the mean scale');
+  assert.throws(() => fitScale([1, 1, 1], [null, null, null], 'box'));
+});
+
+test('naming rule', () => {
+  assert.ok(NAME_RE.test('veh_postvan_a_v01.glb'));
+  assert.ok(!NAME_RE.test('veh_PostVan_a_v01.glb'));
+  assert.ok(!NAME_RE.test('car_postvan_a_v01.glb'));
+  assert.ok(!NAME_RE.test('veh_postvan_a.glb'));
+});
+
+const cube = (cx, cy, cz, r) => {
+  const v = (x, y, z) => [cx + x * r, cy + y * r, cz + z * r];
+  // two triangles per face are enough for connectivity; use 4 faces sharing corners
+  return [
+    { p: [v(-1, -1, -1), v(1, -1, -1), v(1, 1, -1)] },
+    { p: [v(-1, -1, -1), v(1, 1, -1), v(-1, 1, -1)] },
+    { p: [v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1)] },
+    { p: [v(-1, -1, -1), v(-1, -1, 1), v(1, 1, 1)] },
+  ];
+};
+
+test('wheels are found at the four bottom corners, front is +Z, left is +X', () => {
+  const body = cube(0, 1.2, 0, 1);
+  const wheels = [cube(0.8, 0.3, 1.5, 0.3), cube(-0.8, 0.3, 1.5, 0.3), cube(0.8, 0.3, -1.5, 0.3), cube(-0.8, 0.3, -1.5, 0.3)];
+  const tris = [...body, ...wheels.flat()];
+  const comps = connectedComponents(tris);
+  assert.equal(comps.length, 5);
+  const found = findWheels(comps, bbox(trisPoints(tris)));
+  assert.deepEqual(Object.keys(found).sort(), ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']);
+  assert.ok(found.wheel_fl.b.center[0] > 0 && found.wheel_fl.b.center[2] > 0);
+  assert.ok(found.wheel_rr.b.center[0] < 0 && found.wheel_rr.b.center[2] < 0);
+});
+
+test('model templates are complete and prompts keep the fixed style part', () => {
+  const style = loadStyle();
+  for (const id of listModelIds()) {
+    const m = loadModel(id);
+    assert.ok(m.object && !/text|logo|letter/i.test(m.object), `${id}: object part`);
+    assert.ok(buildPrompt(m, style).endsWith(style.style), `${id}: style part`);
+    assert.equal(m.size_m.length, 3, `${id}: size_m`);
+    assert.ok(m.target_polycount >= m.category.triangles[0] && m.target_polycount <= m.category.triangles[1], `${id}: polycount in budget`);
+  }
+  for (const a of style.style_anchors) assert.ok(listModelIds().includes(a), `anchor ${a} has a template`);
+});
+
+// Every model that is in the repo must pass the acceptance checks.
+test('committed models pass the acceptance checks', async () => {
+  const ids = listModelIds().filter((id) => existsSync(outputPath(loadModel(id))));
+  for (const id of ids) {
+    const r = await checkModel(id, { writeMeta: false });
+    assert.ok(r.ok, `${id}: ${r.failures.join('; ')}`);
+  }
+});

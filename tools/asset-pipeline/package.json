@@ -1,0 +1,21 @@
+{
+  "name": "parcel-planet-asset-pipeline",
+  "private": true,
+  "type": "module",
+  "description": "Meshy generation, post-processing, checks and contact sheets for Parcel Planet 3D models",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "pp-assets": "src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test --test-timeout=20000 test/*.test.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "sharp": "0.35.6"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "prop_parcel_a",
+  "object": "plain brown cardboard parcel box in a single sand and wood color, one mustard tape strip across the top, slightly rounded edges",
+  "size_m": [
+    0.4,
+    0.3,
+    0.3
+  ],
+  "fit_axis": "x",
+  "target_polycount": 200
+}

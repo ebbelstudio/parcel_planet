@@ -13,3 +13,7 @@
 *.swp
 .idea/
 .vscode/
+
+# Raw Meshy downloads (kept locally, large)
+/assets/raw/
+/tools/asset-pipeline/node_modules/

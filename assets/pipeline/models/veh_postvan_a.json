@@ -1,0 +1,15 @@
+{
+  "id": "veh_postvan_a",
+  "object": "small boxy delivery van, high roof, sliding side door, short hood",
+  "size_m": [
+    1.9,
+    2.2,
+    4.5
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1600,
+  "firm_colors": {
+    "firm_primary": "plaster_cream",
+    "firm_secondary": "plaster_peach"
+  }
+}

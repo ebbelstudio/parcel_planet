@@ -1,0 +1,49 @@
+{
+  "_doc": "Fixed prompt style part. Never reworded without a decision by Keith; a change applies to all models (docs/specs/art-style-und-meshy.md).",
+  "style": "stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
+  "style_anchors": [
+    "veh_postvan_a",
+    "bld_house_a",
+    "bld_shop_a",
+    "chr_resident_f_a",
+    "chr_resident_m_a",
+    "prop_parcel_a",
+    "conv_belt_straight_a",
+    "nat_tree_a"
+  ],
+  "meshy": {
+    "concept": {
+      "ai_model": "nano-banana-2",
+      "aspect_ratio": "1:1",
+      "background": "transparent"
+    },
+    "restyle": {
+      "ai_model": "nano-banana-2",
+      "aspect_ratio": "1:1",
+      "background": "transparent",
+      "max_references": 4
+    },
+    "model": {
+      "ai_model": "meshy-t2.5",
+      "should_texture": true,
+      "texture_model": "meshy-7",
+      "texture_resolution": "2k",
+      "enable_pbr": false,
+      "image_enhancement": true,
+      "origin_at": "bottom",
+      "target_formats": [
+        "glb"
+      ]
+    }
+  },
+  "post": {
+    "texture_size": 512,
+    "roughness": 0.85,
+    "metallic": 0.0,
+    "palette_min_share": 0.95,
+    "size_tolerance": 0.15,
+    "chroma_boost": 1.4,
+    "max_axis_stretch": 1.4,
+    "_doc": "chroma_boost: Meshy textures come out paler than the concept, so chroma is raised before the nearest palette colour is chosen. max_axis_stretch: largest allowed ratio between per-axis scale factors when fit_axis is 'box'."
+  }
+}
