@@ -2226,6 +2226,7 @@ dependencies = [
  "bevy",
  "content",
  "control",
+ "half",
  "l10n",
  "memory-stats",
  "procgen",

@@ -123,6 +123,7 @@ impl Plugin for WorldPlugin {
         embedded_asset!(app, "terrain.wesl");
         embedded_asset!(app, "water.wesl");
         embedded_asset!(app, "water_prepass.wesl");
+        sea::add_render_systems(app);
         let style = match WorldStyle::builtin() {
             Ok(s) => s,
             Err(err) => {
@@ -778,7 +779,7 @@ pub fn stats(world: &mut World) -> Value {
     let perf = link.session.perf_stats();
     let time = link.query("world.summary", &json!({})).unwrap_or_default();
     let entities = world.entities().count_spawned();
-    let ships = world.query::<&sea::Ship>().iter(world).count();
+    let ships = sea::ship_stats(world);
     let sea_json = world.get_resource::<sea::Sea>().map(|s| sea::stats(s, ships));
     let grid = world.resource::<HeightGrid>();
     let terrain = json!({"step_m": grid.step, "cells_x": grid.cells_x(), "cells_y": grid.cells_y()});

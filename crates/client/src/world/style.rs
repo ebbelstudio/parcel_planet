@@ -75,6 +75,26 @@ pub struct SeaStyle {
     pub shore_foam_m: f32,
     pub sky_reflection: f32,
     pub sky_brightness: f32,
+    /// Deep water turns towards this colour in a storm (share at Bft 12).
+    pub storm_color: String,
+    /// Colour the water mirrors at the horizon (overhead: sky_reflection_color).
+    pub horizon_color: String,
+    /// The long swell lights up this many times stronger than it slopes.
+    pub swell_light: f32,
+    pub storm_tint: f32,
+    /// Light shining through thin wave crests.
+    pub scatter_color: String,
+    pub scatter_strength: f32,
+    /// Fine ripples: the small wave patch again, this many times smaller
+    /// and turned, as surface detail with this strength.
+    pub detail_scale: f32,
+    pub detail_strength: f32,
+    /// White caps: grain of the foam texture (per metre).
+    pub foam_grain: f32,
+    /// Hull outline for keeping the water out: the bow narrows over this
+    /// share of the length to this share of the beam.
+    pub bow_taper: f32,
+    pub bow_tip: f32,
     pub deep_m: f32,
     pub weather_every_s: f32,
     pub quay_m: f32,
@@ -98,17 +118,13 @@ pub struct ShipStyle {
     pub turn_deg: f32,
 }
 
-/// Containers on a ship's deck: a block of `bays` along the ship, `rows`
-/// across and `tiers` high, standing on the deck at `deck_y_m`, centred at
-/// `centre_z_m` (model metres).
+/// Where the containers stand on a ship's deck: on the deck at `deck_y_m`,
+/// centred at `centre_z_m` (model metres), `gap_m` apart. How many there are
+/// is the ship's load in `content/vehicles` (a ship carries exactly what is
+/// visible).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CargoStyle {
-    /// `ft20` or `ft40`.
-    pub size: String,
-    pub bays: usize,
-    pub rows: usize,
-    pub tiers: usize,
     pub gap_m: f32,
     pub deck_y_m: f32,
     pub centre_z_m: f32,
@@ -201,6 +217,9 @@ mod tests {
             &style.sea.deep_color,
             &style.sea.shallow_color,
             &style.sea.foam_color,
+            &style.sea.storm_color,
+            &style.sea.horizon_color,
+            &style.sea.scatter_color,
         ];
         used.extend(style.car_colors.iter());
         for c in used {

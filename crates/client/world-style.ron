@@ -79,25 +79,45 @@ WorldStyle(
         // full height from this depth; width of the surf along the shore.
         deep_color_depth_m: 14.0,
         depth_scale_m: 40.0,
-        full_waves_depth_m: 10.0,
+        full_waves_depth_m: 6.0,
         shore_foam_m: 1.4,
         // Sky in the water at grazing angles (0 none, 1 full), its brightness.
         sky_reflection: 0.6,
         sky_brightness: 1.0,
+        // Storm sea: deep water greys towards storm_color (share at Bft 12);
+        // light through thin crests in scatter_color.
+        storm_color: "roof_slate",
+        // The water mirrors the horizon at grazing angles and the sky
+        // overhead elsewhere; the long swell lights up swell_light times
+        // stronger than it slopes, so it reads from the city camera.
+        horizon_color: "light",
+        swell_light: 3.0,
+        storm_tint: 0.75,
+        scatter_color: "mint",
+        scatter_strength: 0.35,
+        // Fine ripples near the camera (the small wave patch again, smaller).
+        detail_scale: 7.3,
+        detail_strength: 0.35,
+        foam_grain: 0.9,
+        // Water stays out of the hull outline; the bow narrows over this share
+        // of the length to this share of the beam (measured on the models).
+        bow_taper: 0.25,
+        bow_tip: 0.3,
         // Terrain cells deeper than this under the sea are not drawn.
         deep_m: 12.0,
         weather_every_s: 5.0,
         quay_m: 240.0,
         // Ship models from the asset pipeline (main 7b8dad1). Stylised, not
-        // to scale (Keith 07.12.2026): the container ship carries 16
-        // real-size 20 ft containers (2 along x 4 across x 2 high), the
-        // feeder 8. Deck heights and cargo places measured on the models.
+        // to scale (Keith 07.12.2026). How many real-size containers a ship
+        // carries is its load in content/vehicles (container ship 16, feeder
+        // 8); here only where they stand. Deck heights and cargo places
+        // measured on the models.
         ships: [
             (model: "veh_ship_container_a", length_m: 31.3, beam_m: 12.0, draft_m: 1.4,
-             cargo: Some((size: "ft20", bays: 2, rows: 4, tiers: 2, gap_m: 0.05, deck_y_m: 5.5, centre_z_m: -0.9)),
+             cargo: Some((gap_m: 0.05, deck_y_m: 5.5, centre_z_m: -0.9)),
              out_m: 230.0, side_m: -35.0, turn_deg: 25.0),
             (model: "veh_ship_feeder_a", length_m: 19.4, beam_m: 7.5, draft_m: 1.0,
-             cargo: Some((size: "ft20", bays: 2, rows: 2, tiers: 2, gap_m: 0.1, deck_y_m: 4.5, centre_z_m: 2.4)),
+             cargo: Some((gap_m: 0.1, deck_y_m: 4.5, centre_z_m: 2.4)),
              out_m: 205.0, side_m: 30.0, turn_deg: -40.0),
             (model: "veh_ship_tug_a", length_m: 11.8, beam_m: 6.0, draft_m: 0.8, cargo: None,
              out_m: 180.0, side_m: -5.0, turn_deg: 70.0),

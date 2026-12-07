@@ -130,6 +130,32 @@ pub struct Availability {
     pub min_world_wealth: u32,
 }
 
+/// ISO container length.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContainerSize {
+    Ft20,
+    Ft40,
+}
+
+/// Containers a ship carries: exactly the block that stands visibly on its
+/// deck, `bays` along the ship, `rows` across, `tiers` high (Keith
+/// 07.12.2026: a ship carries what one sees).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContainerLoad {
+    pub size: ContainerSize,
+    pub bays: u8,
+    pub rows: u8,
+    pub tiers: u8,
+}
+
+impl ContainerLoad {
+    /// Number of containers.
+    pub fn capacity(&self) -> u32 {
+        u32::from(self.bays) * u32::from(self.rows) * u32::from(self.tiers)
+    }
+}
+
 /// Vehicle model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -146,6 +172,9 @@ pub struct Vehicle {
     pub price_cents: i64,
     pub maintenance_cents_per_day: i64,
     pub available: Availability,
+    /// Ships only: the containers on deck, which are its whole capacity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub containers: Option<ContainerLoad>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

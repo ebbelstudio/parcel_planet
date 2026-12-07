@@ -6,7 +6,7 @@ use procgen::gallery::pieces;
 use procgen::mesh::{dot, sub, Mesh};
 use procgen::nature::{scatter_cover, Ground};
 use procgen::roads::{straight, RoadClass, RoadState};
-use procgen::sea::{wind_vector, Hull, HullResponse, SeaState, ShipMotion};
+use procgen::sea::{wind_vector, Hull, Ocean, ShipBody};
 use procgen::site::{construction, Footprint, SiteStage};
 use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, turn_arrow, Arrow, Bays, Chimney};
 use procgen::water::BridgeKind;
@@ -184,67 +184,174 @@ fn bridge_type_follows_span() {
     assert_eq!(BridgeKind::for_span(kit(), 80.0), BridgeKind::Truss);
 }
 
-#[test]
-fn calm_sea_is_flat_and_storm_waves_stay_bounded() {
-    let calm = SeaState::from_beaufort(kit(), 1, 0, 0.0, 0);
-    assert!(calm.height(10.0, 20.0, 5.0).abs() < 1e-6);
-    let storm = SeaState::from_beaufort(kit(), 1, 10, 0.0, 0);
-    let top = storm.max_height();
-    assert!(top > 2.0, "Bft 10 has real waves");
-    let mut highest = 0.0f32;
-    for i in 0..200 {
-        let h = storm.height(i as f32 * 7.3, i as f32 * 3.1, i as f32 * 0.37);
-        assert!(h.abs() <= top + 1e-3);
-        highest = highest.max(h);
-    }
-    assert!(highest > top * 0.3);
+/// A small ocean (32^2 grid) with the wind already settled.
+fn ocean(seed: u64, bft: u8, wind_dir: f32, t: f32) -> Ocean {
+    let mut o = Ocean::with_size(kit(), seed, 1, 32);
+    o.set_wind(bft, wind_dir, 0.0);
+    o.finish_change();
+    o.update(t);
+    o
+}
+
+/// Heights on a line of points across several wave lengths.
+fn heights(o: &Ocean) -> Vec<f32> {
+    (0..400)
+        .map(|i| o.height(i as f32 * 7.3, i as f32 * 3.1))
+        .collect()
 }
 
 #[test]
-fn weather_wind_from_north_blows_south() {
+fn calm_sea_is_flat_and_storm_waves_match_their_height() {
+    let calm = ocean(1, 0, 0.0, 5.0);
+    assert!(
+        heights(&calm).iter().all(|h| h.abs() < 1e-4),
+        "Bft 0 is flat"
+    );
+    for bft in [4u8, 10] {
+        let storm = ocean(1, bft, 0.0, 5.0);
+        let h = heights(&storm);
+        let mean = h.iter().sum::<f32>() / h.len() as f32;
+        let sd = (h.iter().map(|v| (v - mean).powi(2)).sum::<f32>() / h.len() as f32).sqrt();
+        // significant wave height = 4 standard deviations (one random sea: within 40 %)
+        assert!(
+            (4.0 * sd / storm.hs - 1.0).abs() < 0.4,
+            "Bft {bft}: Hs {} vs {}",
+            4.0 * sd,
+            storm.hs
+        );
+        assert!(
+            h.iter().all(|v| v.abs() < storm.hs * 1.5),
+            "Bft {bft}: no wave far above the spectrum"
+        );
+    }
+    assert!(
+        ocean(1, 10, 0.0, 5.0).hs > 10.0,
+        "Bft 10 is a real storm sea"
+    );
+}
+
+#[test]
+fn waves_are_deterministic_and_move_with_time() {
+    let a = ocean(7, 6, 0.4, 12.5);
+    let b = ocean(7, 6, 0.4, 12.5);
+    assert_eq!(heights(&a), heights(&b), "same seed and time, same sea");
+    assert_ne!(
+        heights(&a),
+        heights(&ocean(8, 6, 0.4, 12.5)),
+        "another seed, another sea"
+    );
+    assert_ne!(
+        heights(&a),
+        heights(&ocean(7, 6, 0.4, 14.0)),
+        "the waves move"
+    );
+}
+
+#[test]
+fn wind_from_north_drives_waves_south() {
     // view frame: north is -Z, so wind from north moves towards +Z
     let v = wind_vector(6, 0);
     assert!(v[1] > 5.0 && v[0].abs() < 1e-3, "{v:?}");
     let e = wind_vector(6, 90);
     assert!(e[0] < -5.0, "wind from east blows west: {e:?}");
-    let sea = SeaState::from_weather(kit(), 1, 6, 0, 0);
-    assert!(sea.waves[0].dir[1] > 0.8, "main wave runs south: {:?}", sea.waves[0].dir);
+    // crests lie across the wind: the surface slopes mostly along z
+    let mut o = Ocean::with_size(kit(), 3, 1, 32);
+    o.set_weather(6, 0, 0.0);
+    o.finish_change();
+    o.update(3.0);
+    let (mut sx, mut sz) = (0.0, 0.0);
+    for c in &o.cascades {
+        for g in &c.grad {
+            sx += g[0] * g[0];
+            sz += g[1] * g[1];
+        }
+    }
+    assert!(sz > 1.5 * sx, "slopes x {sx} z {sz}");
 }
 
+#[test]
+fn a_change_of_wind_builds_up_smoothly() {
+    let mut o = Ocean::with_size(kit(), 2, 1, 32);
+    o.set_wind(8, 0.0, 10.0);
+    let sd = |o: &Ocean| {
+        let h = heights(o);
+        (h.iter().map(|v| v * v).sum::<f32>() / h.len() as f32).sqrt()
+    };
+    o.update(10.0);
+    let start = sd(&o);
+    o.update(10.0 + kit().num("sea.change_s") / 2.0);
+    let half = sd(&o);
+    o.update(10.0 + kit().num("sea.change_s") * 2.0);
+    let full = sd(&o);
+    assert!(
+        start < 1e-3 && half > 0.1 * full && half < full,
+        "{start} {half} {full}"
+    );
+}
+
+const CONTAINER: Hull = Hull {
+    length: 31.3,
+    beam: 12.0,
+    draft: 1.4,
+};
+const BOAT: Hull = Hull {
+    length: 12.0,
+    beam: 4.6,
+    draft: 0.7,
+};
+
+/// Largest heave (m), pitch and roll (degrees) after the ship settled.
 fn ship_ranges(hull: Hull, bft: u8) -> (f32, f32, f32) {
-    let k = kit();
-    let sea = SeaState::from_beaufort(k, 5, bft, 0.5, 1);
-    let resp = HullResponse::new(k, hull);
-    let mut m = ShipMotion::default();
+    let mut o = ocean(5, bft, 0.5, 0.0);
+    let mut ship = ShipBody::new(kit(), hull);
     let (mut h, mut p, mut r) = (0.0f32, 0.0f32, 0.0f32);
-    let dt = 0.1;
-    for i in 1..=900 {
+    let dt = 1.0 / 30.0;
+    for i in 1..=(70 * 30) {
         let t = i as f32 * dt;
-        m.step(k, &sea, hull, &resp, [0.0, 0.0], 0.0, t, dt);
-        assert!(m.heave.is_finite() && m.roll.abs() < 1.0, "motion stays bounded");
-        if t > 30.0 {
+        o.update(t);
+        ship.step(&o, [0.0, 0.0], 0.3, 1.0, dt);
+        let m = ship.motion;
+        assert!(
+            m.heave.is_finite() && m.roll.abs() < 1.0 && m.pitch.abs() < 1.0,
+            "motion stays bounded: {m:?}"
+        );
+        if t > 20.0 {
             h = h.max(m.heave.abs());
             p = p.max(m.pitch.abs());
             r = r.max(m.roll.abs());
         }
     }
-    (h, p, r)
+    (h, p.to_degrees(), r.to_degrees())
 }
 
 #[test]
-fn ships_ride_the_waves_big_ships_move_less() {
-    let boat = Hull { length: 12.0, beam: 4.0, draft: 1.2 };
-    let big = Hull { length: 300.0, beam: 45.0, draft: 14.0 };
-    let (bh, bp, _) = ship_ranges(boat, 0);
-    assert!(bh < 1e-3 && bp < 1e-3, "calm water, calm ship");
-    let (sh, sp, sr) = ship_ranges(boat, 8);
-    let (gh, gp, gr) = ship_ranges(big, 8);
-    assert!(sh > 0.5 && sp > 0.05, "a boat in Bft 8 heaves and pitches: {sh} {sp}");
-    assert!(gh > 0.05, "a big ship still heaves: {gh}");
-    assert!(gp < sp && gr < sr, "the big ship pitches and rolls less: {gp} vs {sp}, {gr} vs {sr}");
-    let (h6, _, _) = ship_ranges(big, 6);
-    let (h10, _, _) = ship_ranges(big, 10);
-    assert!(h10 > h6, "stronger wind, more motion");
+fn ships_float_at_their_draft_in_calm_water() {
+    for hull in [CONTAINER, BOAT] {
+        let (h, p, r) = ship_ranges(hull, 0);
+        assert!(
+            h < 0.02 && p < 0.1 && r < 0.1,
+            "{hull:?}: heave {h} pitch {p} roll {r}"
+        );
+    }
+}
+
+#[test]
+fn small_boats_move_more_than_container_ships() {
+    let (_, bp, br) = ship_ranges(BOAT, 5);
+    let (_, cp, cr) = ship_ranges(CONTAINER, 5);
+    assert!(
+        bp > cp && br > cr,
+        "boat pitch {bp} roll {br}, container ship pitch {cp} roll {cr}"
+    );
+}
+
+#[test]
+fn container_ships_visibly_rock_in_a_storm() {
+    // Keith 07.12.2026: container ships must heave and roll visibly at Bft 10
+    let (h, p, r) = ship_ranges(CONTAINER, 10);
+    assert!(h > 3.0, "heave {h} m");
+    assert!(p > 2.0 && r > 2.0, "pitch {p} deg, roll {r} deg");
+    assert!(r < 30.0, "but it never capsizes: roll {r} deg");
 }
 
 #[test]
@@ -274,26 +381,25 @@ fn glb_files_are_well_formed() {
 }
 
 #[test]
-fn sea_surface_follows_the_waves_and_closes_without_gaps() {
+fn sea_surface_follows_the_waves_and_shows_foam_in_a_storm() {
     let k = kit();
-    let sea = SeaState::from_beaufort(k, 2, 8, 0.3, 0);
-    let mut s = procgen::sea::SeaSurface::new(k, 100.0, 20);
-    s.update(&sea, [50.0, -20.0], 4.0);
-    let top = sea.max_height();
-    assert!(s.mesh.positions.iter().all(|p| p[1].abs() <= top + 1e-3));
-    assert!(s.mesh.positions.iter().any(|p| p[1] > top * 0.3), "waves are visible");
-    assert!(s.mesh.normals.iter().all(|n| n[1] > 0.0), "no face turned upside down by steep crests");
-    assert!(s.mesh.colors.contains(&k.color("sea.foam")), "storm shows foam");
-}
-
-#[test]
-fn container_ships_visibly_rock_in_a_storm() {
-    // Keith 07.12.2026: a 300 m container ship must heave and roll visibly at Bft 10
-    let big = Hull { length: 300.0, beam: 45.0, draft: 14.0 };
-    let (h, p, r) = ship_ranges(big, 10);
-    assert!(h > 3.0, "heave {h} m");
-    assert!(p.to_degrees() > 2.0 && r.to_degrees() > 1.5, "pitch {} deg, roll {} deg", p.to_degrees(), r.to_degrees());
-    assert!(r.to_degrees() < 20.0, "but it never capsizes: roll {} deg", r.to_degrees());
+    let o = ocean(2, 10, 0.3, 4.0);
+    let mut s = procgen::sea::SeaSurface::new(k, 140.0, 40);
+    s.update(&o, [50.0, -20.0]);
+    let top = o.max_height() * 1.5;
+    assert!(s.mesh.positions.iter().all(|p| p[1].abs() <= top));
+    assert!(
+        s.mesh.positions.iter().any(|p| p[1].abs() > o.hs * 0.2),
+        "waves are visible"
+    );
+    assert!(
+        s.mesh.normals.iter().filter(|n| n[1] <= 0.0).count() * 100 < s.mesh.normals.len(),
+        "hardly any face turned over"
+    );
+    assert!(
+        s.mesh.colors.contains(&k.color("sea.foam")),
+        "storm shows foam"
+    );
 }
 
 #[test]
