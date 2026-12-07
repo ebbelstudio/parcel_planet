@@ -14,12 +14,14 @@ Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, 
 
 ## Palette
 
-24 feste Farben. Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
+26 feste Farben (Salbeigrün und Tannengrün am 07.12.2026 von Keith ergänzt). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
 
 | Gruppe | Name | Hex | Verwendung |
 | --- | --- | --- | --- |
 | Natur | Wiese | #8DBF5A | Gras, Parks |
 | Natur | Laub dunkel | #5E9A47 | Bäume, Hecken |
+| Natur | Salbeigrün | #A3B58A | Blätter, Kakteen, ruhige Flächen |
+| Natur | Tannengrün | #3D6B4C | Nadelbäume, Schatten im Laub |
 | Natur | Sand | #E8CF94 | Strand, Wege |
 | Natur | Erde | #B98A5E | Äcker, Baustellen |
 | Natur | Fels | #9C8F86 | Berge, Steine |

@@ -53,7 +53,7 @@ Gebaut wird in drei Wellen. Die Kurz-Specs je Thread stehen in `system-specs.md`
 ## Entscheidungen von Keith (07.12.2026)
 
 1. Figuren-Proportionen: leicht überzeichnet mit großem Kopf.
-2. Palette: die 24 Farben gelten, Nachschärfen nach den Stilankern.
+2. Palette: die 24 Farben gelten (seit 07.12.2026: 26, mit Salbeigrün und Tannengrün), Nachschärfen nach den Stilankern.
 3. Stilanker: Keith gibt die ersten 8 Modelle selbst frei, danach wöchentliches Kontaktblatt.
 4. Meshy-Tarif: Meshy Ultra. Der Asset-Thread prüft die Nutzungsrechte für ein mögliches Open-Source-Spiel vor der Serienproduktion.
 5. Währung: eine fiktive Planetenwährung, Arbeitsname "Coins", intern in ganzen Hundertsteln gespeichert.

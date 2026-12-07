@@ -8,14 +8,10 @@
   ],
   "fit_axis": "y",
   "target_polycount": 400,
-  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Palette has no dark conifer green, so dark needles snapped to asphalt; remapped to foliage_dark.",
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Dark needles use the palette colour conifer (added 07.12.2026).",
   "biomes": [
     "boreal",
     "alpine",
     "temperate"
-  ],
-  "palette_remap": {
-    "asphalt": "foliage_dark",
-    "metal": "foliage_dark"
-  }
+  ]
 }
