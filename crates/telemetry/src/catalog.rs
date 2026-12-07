@@ -74,7 +74,8 @@ impl Catalog {
     }
 }
 
-/// Checks the shape `E-<SYSTEM>-<NUMBER>`: system in upper-case ASCII letters, number with four digits.
+/// Checks the shape `E-<SYSTEM>-<NUMBER>`: system starts with an upper-case ASCII letter and
+/// continues with upper-case letters or digits (`L10N`), number with four digits.
 pub fn is_valid_code(code: &str) -> bool {
     let mut parts = code.split('-');
     let (Some("E"), Some(system), Some(number), None) =
@@ -82,8 +83,13 @@ pub fn is_valid_code(code: &str) -> bool {
     else {
         return false;
     };
-    !system.is_empty()
-        && system.bytes().all(|b| b.is_ascii_uppercase())
+    system
+        .bytes()
+        .next()
+        .is_some_and(|b| b.is_ascii_uppercase())
+        && system
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
         && number.len() == 4
         && number.bytes().all(|b| b.is_ascii_digit())
 }
@@ -102,6 +108,8 @@ mod tests {
     #[test]
     fn code_format() {
         assert!(is_valid_code("E-SIM-0012"));
+        assert!(is_valid_code("E-L10N-0001"));
+        assert!(!is_valid_code("E-1SIM-0001"));
         assert!(!is_valid_code("E-SIM-12"));
         assert!(!is_valid_code("E-sim-0012"));
         assert!(!is_valid_code("W-SIM-0012"));

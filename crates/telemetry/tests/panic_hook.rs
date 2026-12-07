@@ -40,6 +40,12 @@ fn panic_writes_report_with_replay() {
     let tail = std::fs::read_to_string(folder.join(LOG_FILE)).unwrap();
     assert!(tail.contains("before crash") && tail.contains("E-CRASH-0001"));
     assert_eq!(telemetry.errors(&TailQuery::default()).entries.len(), 1);
+
+    // An expected panic is caught without a second report.
+    let caught = crash::catch_expected(|| -> u8 { panic!("expected {}", 1) });
+    assert_eq!(caught.unwrap_err(), "expected 1");
+    assert_eq!(reporter.last_report().as_deref(), Some(folder.as_path()));
+    assert_eq!(telemetry.errors(&TailQuery::default()).entries.len(), 1);
     // The crash entry is flushed to the log file right away.
     let file = std::fs::read_dir(&logs)
         .unwrap()

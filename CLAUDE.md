@@ -56,6 +56,10 @@ Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohn
 | `crates/content/` | Laden und Prüfen von `content/` und `balance/`; Programm `content-check` |
 | `crates/l10n/` | Fluent-Texte aus `locales/`, Zahlen- und Geldformate, Schlüsselprüfung, Pseudo-Sprache `qps` |
 | `crates/guards/` | Wächter-Tests für die Regeln dieser Datei |
+| `crates/telemetry/` | JSON-Logs, Ringpuffer, Fehlercode-Katalog `crates/telemetry/error-codes.ron`, Absturzberichte |
+| `crates/control/` | JSON-RPC 2.0: Router, stdio- und Port-Transport, Event-Abos, Client |
+| `crates/headless/` | `pp-headless`: Spiel ohne Fenster mit allen Spielmethoden |
+| `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
 | `docs/berichte/` | Messberichte, z. B. Lasttest |
 
 Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.
@@ -67,3 +71,4 @@ Prüfen: `cargo test --workspace` (schnell), `cargo clippy --workspace --all-tar
 | Abschlussmeldung einer Aufgabe | `fertigmeldung` |
 | Simulation, Kommandos, Events, Selbstprüfungen | `simulation` |
 | Datendateien, Balancing-Werte, Sprachdateien | `content-daten` |
+| Spiel ohne Fenster bedienen, Logs, Fehlercodes, Abstürze, Replays | `testschnittstelle` |

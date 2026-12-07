@@ -298,10 +298,14 @@ name = "headless"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "content",
  "control",
  "memory-stats",
+ "protocol",
  "serde",
  "serde_json",
+ "server",
+ "sim",
  "telemetry",
  "tempfile",
  "tracing",

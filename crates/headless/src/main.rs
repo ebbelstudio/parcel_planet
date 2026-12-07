@@ -11,7 +11,7 @@ use clap::Parser;
 use control::Inbox;
 use telemetry::{Config, CrashReporter, Level, Telemetry};
 
-use headless::{Host, Options, router};
+use headless::{Host, Options, default_content_root, router};
 
 #[derive(Parser)]
 #[command(name = "pp-headless", version, about)]
@@ -29,6 +29,9 @@ struct Args {
     logs_dir: PathBuf,
     #[arg(long, default_value = "crashes")]
     crashes_dir: PathBuf,
+    /// Folder with content/ and balance/ (default: working folder if it has them, else the repository).
+    #[arg(long)]
+    content_root: Option<PathBuf>,
     /// Least severe level written to the log: trace, debug, info, warn, error.
     #[arg(long, default_value = "debug", value_parser = parse_level)]
     log_level: Level,
@@ -72,7 +75,11 @@ fn main() {
     }
     inbox.seal();
 
-    let mut host = Host::new(Options { dev: args.dev }, telemetry.clone(), reporter);
+    let options = Options {
+        dev: args.dev,
+        content_root: args.content_root.unwrap_or_else(default_content_root),
+    };
+    let mut host = Host::new(options, telemetry.clone(), reporter);
     let router = router(&telemetry);
     tracing::info!(
         system = "headless",

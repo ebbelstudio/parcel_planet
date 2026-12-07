@@ -144,6 +144,9 @@ impl CrashReporter {
         let reporter = Arc::clone(self);
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
+            if EXPECTING_PANIC.get() {
+                return;
+            }
             let cause = CrashCause::from_panic(info);
             match reporter.write(&cause, true) {
                 Ok(dir) => eprintln!("crash report written to {}", dir.display()),
@@ -281,6 +284,25 @@ impl CrashReporter {
         }
         fs::write(dir.join(LOG_FILE), log)
     }
+}
+
+thread_local! {
+    static EXPECTING_PANIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` and turns a panic into `Err(message)` without writing a crash report.
+/// Used to reproduce a known crash (`replay.run` on a crash folder).
+pub fn catch_expected<R>(f: impl FnOnce() -> R) -> Result<R, String> {
+    let before = EXPECTING_PANIC.replace(true);
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    EXPECTING_PANIC.set(before);
+    result.map_err(|payload| {
+        payload
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_owned())
+            .or_else(|| payload.downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "panic with non-text payload".to_owned())
+    })
 }
 
 /// Reads a crash folder back, e.g. for `replay.run`.

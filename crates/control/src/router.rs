@@ -9,7 +9,8 @@ use serde_json::Value;
 
 use crate::rpc::{Incoming, Request, Response, RpcError, parse_line};
 
-type Handler<C> = Box<dyn Fn(&mut C, Value) -> Result<Value, RpcError> + Send>;
+/// Gets the called method name too, so that one handler can serve a whole prefix.
+type Handler<C> = Box<dyn Fn(&mut C, &str, Value) -> Result<Value, RpcError> + Send>;
 
 struct Method<C> {
     summary: &'static str,
@@ -27,15 +28,21 @@ pub struct MethodInfo {
 /// event feed, telemetry); each program builds one router at start.
 pub struct Router<C> {
     methods: BTreeMap<String, Method<C>>,
+    /// Handlers for whole families such as `query.*`, keyed by prefix including the dot.
+    prefixes: BTreeMap<String, Method<C>>,
+    on_call: Option<CallHook<C>>,
     on_panic: Option<PanicHandler<C>>,
 }
 
 type PanicHandler<C> = Box<dyn Fn(&mut C, RpcError) -> RpcError + Send>;
+type CallHook<C> = Box<dyn Fn(&mut C, &str, &Value) + Send>;
 
 impl<C> Default for Router<C> {
     fn default() -> Self {
         Self {
             methods: BTreeMap::new(),
+            prefixes: BTreeMap::new(),
+            on_call: None,
             on_panic: None,
         }
     }
@@ -52,6 +59,31 @@ impl<C> Router<C> {
         self.on_panic = Some(Box::new(handler));
     }
 
+    /// Runs before every handler, e.g. to remember the call for a crash report.
+    pub fn on_call(&mut self, hook: impl Fn(&mut C, &str, &Value) + Send + 'static) {
+        self.on_call = Some(Box::new(hook));
+    }
+
+    /// Serves every method starting with `prefix` (e.g. `query.`) that has no own handler.
+    /// The handler gets the full method name.
+    pub fn prefix(
+        &mut self,
+        prefix: &str,
+        summary: &'static str,
+        handler: impl Fn(&mut C, &str, Value) -> Result<Value, RpcError> + Send + 'static,
+    ) -> &mut Self {
+        assert!(prefix.ends_with('.'), "prefix {prefix} must end with a dot");
+        let previous = self.prefixes.insert(
+            prefix.to_owned(),
+            Method {
+                summary,
+                handler: Box::new(handler),
+            },
+        );
+        assert!(previous.is_none(), "prefix {prefix} registered twice");
+        self
+    }
+
     /// Registers a handler on raw JSON params. Registering a name twice is a programming error.
     pub fn raw(
         &mut self,
@@ -63,7 +95,7 @@ impl<C> Router<C> {
             name.to_owned(),
             Method {
                 summary,
-                handler: Box::new(handler),
+                handler: Box::new(move |ctx: &mut C, _: &str, params| handler(ctx, params)),
             },
         );
         assert!(previous.is_none(), "method {name} registered twice");
@@ -95,7 +127,17 @@ impl<C> Router<C> {
     }
 
     pub fn contains(&self, name: &str) -> bool {
-        self.methods.contains_key(name)
+        self.find(name).is_some()
+    }
+
+    fn find(&self, name: &str) -> Option<&Method<C>> {
+        self.methods.get(name).or_else(|| {
+            self.prefixes
+                .iter()
+                .rev()
+                .find(|(prefix, _)| name.len() > prefix.len() && name.starts_with(prefix.as_str()))
+                .map(|(_, method)| method)
+        })
     }
 
     pub fn methods(&self) -> Vec<MethodInfo> {
@@ -105,6 +147,10 @@ impl<C> Router<C> {
                 name: name.clone(),
                 summary: method.summary.to_owned(),
             })
+            .chain(self.prefixes.iter().map(|(prefix, method)| MethodInfo {
+                name: format!("{prefix}*"),
+                summary: method.summary.to_owned(),
+            }))
             .chain(std::iter::once(MethodInfo {
                 name: "rpc.methods".into(),
                 summary: "List all methods of this program.".into(),
@@ -133,10 +179,13 @@ impl<C> Router<C> {
             return serde_json::to_value(self.methods())
                 .map_err(|err| RpcError::internal(err.to_string()));
         }
-        let Some(entry) = self.methods.get(method) else {
+        let Some(entry) = self.find(method) else {
             return Err(RpcError::method_not_found(method));
         };
-        match catch_unwind(AssertUnwindSafe(|| (entry.handler)(ctx, params))) {
+        if let Some(hook) = &self.on_call {
+            hook(ctx, method, &params);
+        }
+        match catch_unwind(AssertUnwindSafe(|| (entry.handler)(ctx, method, params))) {
             Ok(result) => result,
             Err(_) => {
                 let err =
@@ -285,5 +334,30 @@ mod tests {
             .unwrap_err();
         assert_eq!(total, -1);
         assert_eq!(err.data.unwrap()["report"], "crashes/x");
+    }
+
+    #[test]
+    fn prefix_handlers_and_call_hook() {
+        let mut router = router();
+        router.prefix("query.", "Queries.", |_, method, _| {
+            Ok(serde_json::json!(method))
+        });
+        router.on_call(|total: &mut i64, method, _| {
+            if method.starts_with("query.") {
+                *total += 100;
+            }
+        });
+        let mut total = 0;
+        let result = router.call(&mut total, "query.firm.finances", serde_json::Value::Null);
+        assert_eq!(result.unwrap(), "query.firm.finances");
+        assert_eq!(total, 100);
+        assert!(
+            router
+                .call(&mut total, "query.", serde_json::Value::Null)
+                .is_err()
+        );
+        assert!(router.contains("query.x") && !router.contains("queryx"));
+        let names: Vec<String> = router.methods().into_iter().map(|m| m.name).collect();
+        assert!(names.contains(&"query.*".to_owned()));
     }
 }

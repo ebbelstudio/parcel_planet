@@ -8,6 +8,7 @@
 use std::io::{self, BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -16,13 +17,19 @@ use crate::router::Router;
 /// One line from a caller, with the way back.
 pub struct Message {
     pub line: String,
-    reply: Sender<String>,
+    reply: Arc<Mutex<dyn Write + Send>>,
 }
 
 impl Message {
-    /// Sends the answer line. A caller that already hung up is ignored.
+    /// Writes the answer line right away, on the game thread, so that an answer is on its way
+    /// before the program can exit (e.g. after `program.shutdown`). A caller that already
+    /// hung up is ignored.
     pub fn reply(&self, line: String) {
-        let _ = self.reply.send(line);
+        let mut writer = self.reply.lock().unwrap_or_else(|p| p.into_inner());
+        let _ = writer
+            .write_all(line.as_bytes())
+            .and_then(|()| writer.write_all(b"\n"))
+            .and_then(|()| writer.flush());
     }
 }
 
@@ -146,30 +153,13 @@ fn accept(sender: &Sender<Message>, stream: TcpStream) -> io::Result<()> {
     Ok(())
 }
 
-/// Starts a reader thread (lines in) and a writer thread (answers out) for one connection.
-fn spawn_connection<R, W>(sender: Sender<Message>, reader: R, mut writer: W, kind: &'static str)
+/// Starts a reader thread for one connection; answers are written by [`Message::reply`].
+fn spawn_connection<R, W>(sender: Sender<Message>, reader: R, writer: W, kind: &'static str)
 where
     R: io::Read + Send + 'static,
     W: Write + Send + 'static,
 {
-    let (reply_tx, reply_rx) = mpsc::channel::<String>();
-    let spawned = thread::Builder::new()
-        .name(format!("control-{kind}-write"))
-        .spawn(move || {
-            for line in reply_rx {
-                if writer
-                    .write_all(line.as_bytes())
-                    .and_then(|()| writer.write_all(b"\n"))
-                    .and_then(|()| writer.flush())
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        });
-    if spawned.is_err() {
-        return;
-    }
+    let writer: Arc<Mutex<dyn Write + Send>> = Arc::new(Mutex::new(writer));
     let _ = thread::Builder::new()
         .name(format!("control-{kind}-read"))
         .spawn(move || {
@@ -178,13 +168,11 @@ where
                 if line.trim().is_empty() {
                     continue;
                 }
-                if sender
-                    .send(Message {
-                        line,
-                        reply: reply_tx.clone(),
-                    })
-                    .is_err()
-                {
+                let message = Message {
+                    line,
+                    reply: Arc::clone(&writer),
+                };
+                if sender.send(message).is_err() {
                     break;
                 }
             }
@@ -239,18 +227,6 @@ mod tests {
         let mut count = 0;
         while inbox.wait_one(&router, &mut count, Duration::from_secs(5)) != Err(Closed) {}
         assert_eq!(count, 3);
-        // The writer thread may still be flushing; wait for all three lines.
-        for _ in 0..100 {
-            if String::from_utf8(out.0.lock().unwrap().clone())
-                .unwrap()
-                .lines()
-                .count()
-                == 3
-            {
-                break;
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
         let text = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
         assert_eq!(
             text.lines().last().unwrap(),
