@@ -17,6 +17,7 @@ pub mod camera;
 pub mod frame;
 pub mod models;
 pub mod roads;
+pub mod streets;
 pub mod style;
 pub mod terrain;
 
@@ -82,6 +83,12 @@ pub struct CityView {
     pub name: String,
     pub plots: PlotGrid,
     pub roads: RoadCells,
+    /// Street meshes per terrain chunk, handed to the chunk when it is built.
+    pub streets: HashMap<(usize, usize), Mesh>,
+    /// Sideways offset from the street centre line: walkers on the sidewalk,
+    /// vehicles in their lane (from the street class).
+    pub walk_offset_m: f32,
+    pub drive_offset_m: f32,
     /// Building id -> face position (metres).
     pub buildings: HashMap<u64, (i64, i64)>,
     /// Half the side of the square that holds all buildings, metres.
@@ -324,9 +331,9 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         uv_transform: Affine2::from_scale(Vec2::splat(1.0 / style.terrain_tile_m)),
         ..default()
     });
+    // Street colours come from the mesh's vertex colours (procgen).
     let road = mats.add(StandardMaterial {
-        base_color: palette.get(&style.road_color),
-        perceptual_roughness: 0.9,
+        perceptual_roughness: 0.85,
         ..default()
     });
     world.insert_resource(WorldMaterials {
@@ -423,7 +430,12 @@ fn start_game(
         cells,
         style.terrain_step_m,
     )?;
-    let roads = RoadCells::build(&grid, &plots, style.road_half_width_m);
+    let kit = procgen::Kit::load(&setup.root).map_err(|e| format!("procgen kit: {e}"))?;
+    let class = streets::class_of(&style.road_class)
+        .ok_or_else(|| format!("unknown road class {}", style.road_class))?;
+    let (carriageway, sidewalk) = (class.carriageway(&kit), class.sidewalk(&kit));
+    let half_width = (class.total_width(&kit) / 2.0).ceil() as i64;
+    let roads = RoadCells::build(&grid, &plots, half_width);
 
     // Chunks nearest to the centre first.
     let n = cells / style.chunk_cells;
@@ -434,10 +446,21 @@ fn start_game(
         let d = |c: &(usize, usize)| (c.0 as f32 - mid).hypot(c.1 as f32 - mid);
         d(b).total_cmp(&d(a))
     });
+    let layout = streets::Layout {
+        seed: o.seed,
+        class,
+        spacing: spacing as f64,
+        chunk_cells: style.chunk_cells,
+        lift: style.road_lift_m,
+    };
+    let streets = streets::build(&kit, &layout, &plots.pieces(), &grid, &frame);
     let view = CityView {
         name: info["name"].as_str().unwrap_or_default().to_owned(),
         plots,
         roads,
+        streets,
+        walk_offset_m: (carriageway + sidewalk) / 2.0,
+        drive_offset_m: carriageway / 4.0,
         buildings,
         extent_m: reach as f32,
         chunks_total: chunk_queue.len(),
@@ -589,7 +612,7 @@ fn build_chunks(
             Transform::IDENTITY,
             Name::new(format!("terrain {ci},{cj}")),
         ));
-        if let Some(road) = terrain::road_mesh(&grid, &frame, &view.roads, style.road_lift_m, rect) {
+        if let Some(road) = view.streets.remove(&(ci, cj)) {
             chunk.with_child((
                 Mesh3d(meshes.add(road)),
                 MeshMaterial3d(materials.road.clone()),

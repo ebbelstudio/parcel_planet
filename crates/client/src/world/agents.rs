@@ -213,8 +213,8 @@ pub fn handle_events(
                     continue;
                 }
                 let offset = match mode {
-                    TravelMode::Walk => style.walk_offset_m,
-                    _ => style.drive_offset_m,
+                    TravelMode::Walk => view.walk_offset_m,
+                    _ => view.drive_offset_m,
                 };
                 let path = offset_path(&view.plots.path(a, b), f64::from(offset));
                 let traveller = Traveller {

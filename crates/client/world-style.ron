@@ -33,12 +33,11 @@ WorldStyle(
     water_alpha: 0.82,
     water_flow_m_per_s: 0.6,
 
-    // Streets derived from the 40 m plot grid until the simulation has a road network.
-    road_color: "asphalt",
-    road_half_width_m: 4,
-    road_lift_m: 0.06,
-    walk_offset_m: 3.2,
-    drive_offset_m: 1.6,
+    // Streets on the 40 m plot grid until the simulation has a road network, built
+    // from the procgen street kit; class key of assets/pipeline/procgen.ron
+    // (lane, street, main, avenue). Lift keeps the surface clear of the terrain.
+    road_class: "street",
+    road_lift_m: 0.08,
 
     // Placeholder vehicles until the asset pipeline delivers car and bus models.
     car_colors: ["coral", "sky_blue", "mustard", "mint", "plaster_cream"],

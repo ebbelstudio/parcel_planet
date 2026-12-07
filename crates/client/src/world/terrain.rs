@@ -4,7 +4,6 @@
 //! terrain shader; rivers get their own animated water surface.
 
 use super::frame::WorldFrame;
-use super::roads::RoadCells;
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{ImageAddressMode, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::mesh::{Indices, PrimitiveTopology};
@@ -181,33 +180,6 @@ pub fn terrain_mesh(grid: &HeightGrid, frame: &WorldFrame, i0: usize, j0: usize,
         }
     }
     b.build()
-}
-
-/// Road surface over the road cells of a chunk, following the terrain
-/// triangles exactly, lifted a little.
-pub fn road_mesh(
-    grid: &HeightGrid,
-    frame: &WorldFrame,
-    roads: &RoadCells,
-    lift: f32,
-    (i0, j0, i1, j1): (usize, usize, usize, usize),
-) -> Option<Mesh> {
-    let mut b = MeshBuilder::default();
-    for j in j0..j1 {
-        for i in i0..i1 {
-            if !roads.contains(i, j) {
-                continue;
-            }
-            let corner = |di: usize, dj: usize| {
-                let (ci, cj) = (i + di, j + dj);
-                (frame.grid_point(grid, ci, cj, grid.h(ci, cj) + lift), [0.0; 6])
-            };
-            let (a, bb, c, d) = (corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1));
-            b.triangle([a, bb, d]);
-            b.triangle([a, d, c]);
-        }
-    }
-    (!b.positions.is_empty()).then(|| b.build_plain())
 }
 
 /// Water surface over the cells that touch water: river vertices are lifted

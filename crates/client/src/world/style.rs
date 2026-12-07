@@ -32,11 +32,8 @@ pub struct WorldStyle {
     pub water_fill_m: f32,
     pub water_alpha: f32,
     pub water_flow_m_per_s: f32,
-    pub road_color: String,
-    pub road_half_width_m: i64,
+    pub road_class: String,
     pub road_lift_m: f32,
-    pub walk_offset_m: f32,
-    pub drive_offset_m: f32,
     pub car_colors: Vec<String>,
     pub bus_color: String,
     pub window_color: String,
@@ -128,7 +125,6 @@ mod tests {
             &style.sky_color,
             &style.clear_color,
             &style.fog_color,
-            &style.road_color,
             &style.bus_color,
             &style.window_color,
             &style.tyre_color,
@@ -139,6 +135,6 @@ mod tests {
         }
         assert!(style.camera.min_distance_m < style.camera.max_distance_m);
         assert!(style.terrain_step_m > 0 && 40 % style.terrain_step_m == 0);
-        assert!(style.road_half_width_m % style.terrain_step_m == 0);
+        assert!(super::super::streets::class_of(&style.road_class).is_some());
     }
 }

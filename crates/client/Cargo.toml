@@ -18,6 +18,7 @@ protocol.workspace = true
 control = { path = "../control" }
 memory-stats.workspace = true
 telemetry = { path = "../telemetry" }
+procgen = { path = "../procgen" }
 ui_kit = { workspace = true, features = ["bevy"] }
 l10n.workspace = true
 server.workspace = true

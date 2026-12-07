@@ -40,6 +40,12 @@
         details: "macOS zeichnet ein verstecktes Fenster nicht, das Bild wäre leer. pp-client für Screenshots ohne --hidden starten. Die 3D-Weltansicht fotografiert über eine eigene Kamera und braucht kein sichtbares Fenster.",
     ),
     (
+        code: "E-CLIENT-0007",
+        system: "client",
+        summary: "Screenshot bei gesperrtem Bildschirm.",
+        details: "Solange der Mac gesperrt ist, liefert macOS nur ein leeres Bild. Mac entsperren und erneut versuchen.",
+    ),
+    (
         code: "E-CLIENT-0010",
         system: "client",
         summary: "Unbekannte Farbe in world-style.ron.",
@@ -74,12 +80,6 @@
         system: "client",
         summary: "Selbstprüfung der Simulation in der Weltansicht verletzt.",
         details: "Während die Weltansicht die Zeit vorrückt, hat eine Invariante der Simulation angeschlagen. Mit invariants.check und einem Replay in pp-headless nachstellen.",
-    ),
-    (
-        code: "E-CLIENT-0007",
-        system: "client",
-        summary: "Screenshot bei gesperrtem Bildschirm.",
-        details: "Solange der Mac gesperrt ist, liefert macOS nur ein leeres Bild. Mac entsperren und erneut versuchen.",
     ),
     (
         code: "E-CRASH-0001",

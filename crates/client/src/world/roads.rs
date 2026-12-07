@@ -93,6 +93,44 @@ impl PlotGrid {
     }
 }
 
+/// One piece of the street kit, placed in face metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StreetPiece {
+    /// Straight between two junctions, centred at (x, y); `along_x` when it
+    /// runs east-west.
+    Straight { x: f64, y: f64, along_x: bool },
+    /// Junction at a grid corner. Arms south, west, north, east (the order of
+    /// `procgen::roads::Arms`: +Z, -X, -Z, +X in the scene).
+    Junction { x: i64, y: i64, arms: [bool; 4] },
+}
+
+impl PlotGrid {
+    /// Street kit pieces: a junction at every corner where streets meet and a
+    /// straight on every street segment between them.
+    pub fn pieces(&self) -> Vec<StreetPiece> {
+        let mut arms: std::collections::BTreeMap<(i64, i64), [bool; 4]> = Default::default();
+        let mut out = Vec::new();
+        for (x0, y0, x1, y1) in self.segments() {
+            let along_x = y0 == y1;
+            let (a, b) = ((x0.min(x1), y0.min(y1)), (x0.max(x1), y0.max(y1)));
+            // From a: the arm towards b is east (x) or north (y); from b the opposite.
+            let (from_a, from_b) = if along_x { (3, 1) } else { (2, 0) };
+            arms.entry(a).or_default()[from_a] = true;
+            arms.entry(b).or_default()[from_b] = true;
+            out.push(StreetPiece::Straight {
+                x: (x0 + x1) as f64 / 2.0,
+                y: (y0 + y1) as f64 / 2.0,
+                along_x,
+            });
+        }
+        out.extend(
+            arms.into_iter()
+                .map(|((x, y), arms)| StreetPiece::Junction { x, y, arms }),
+        );
+        out
+    }
+}
+
 /// Terrain cells covered by street surface.
 #[derive(Clone, Debug, Default)]
 pub struct RoadCells {
@@ -173,6 +211,28 @@ mod tests {
         assert_eq!(g.plot_of(1040, 0), (1, 0));
         // Two plots side by side: 4 + 4 edges, one shared.
         assert_eq!(g.segments().len(), 7);
+    }
+
+    #[test]
+    fn pieces_join_at_junctions_with_matching_arms() {
+        let mut g = PlotGrid::new(40, 0, 0);
+        g.add_building(0, 0);
+        g.add_building(40, 0);
+        let pieces = g.pieces();
+        let straights = pieces.iter().filter(|p| matches!(p, StreetPiece::Straight { .. })).count();
+        assert_eq!(straights, 7);
+        let junction = |x, y| {
+            pieces.iter().find_map(|p| match *p {
+                StreetPiece::Junction { x: jx, y: jy, arms } if (jx, jy) == (x, y) => Some(arms),
+                _ => None,
+            })
+        };
+        // Corner south-west of the first plot: streets go north and east.
+        assert_eq!(junction(-20, -20), Some([false, false, true, true]));
+        // Between the two plots on the south side: a T (west, north, east).
+        assert_eq!(junction(20, -20), Some([false, true, true, true]));
+        // Centre line between both plots on the north side: west, east, south.
+        assert_eq!(junction(20, 20), Some([true, true, false, true]));
     }
 
     #[test]
