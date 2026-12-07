@@ -330,13 +330,15 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
     let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
+    let licenses = ctx.read_single::<LicenseBalance>("balance/licenses.ron");
 
     let (
         Some((time, time_src)),
         Some((citizens, cit_src)),
         Some((prices, price_src)),
         Some((economy, _)),
-    ) = (time, citizens, prices, economy)
+        Some((licenses, _)),
+    ) = (time, citizens, prices, economy, licenses)
     else {
         return Err(ctx.issues);
     };
@@ -359,6 +361,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             citizens,
             prices,
             economy,
+            licenses,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -375,6 +378,30 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
 }
 
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
+    let l = &c.balance.licenses;
+    if l.base_price_cents <= 0 || l.fee_cents < 0 {
+        ctx.entry_error(
+            "balance",
+            "licenses",
+            "base_price_cents",
+            "prices must be positive",
+        );
+    }
+    if [
+        l.fee_interval_days,
+        l.missed_fees_to_revoke,
+        l.warnings_to_revoke,
+        l.warning_days,
+    ]
+    .contains(&0)
+    {
+        ctx.entry_error(
+            "balance",
+            "licenses",
+            "fee_interval_days",
+            "intervals, limits and the warning period must be greater than 0",
+        );
+    }
     let key = |ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, k: &str| {
         if !is_valid_text_key(k) {
             ctx.entry_error(
@@ -598,6 +625,15 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if b.models.is_empty() {
             ctx.entry_error("building", id, "models", "needs at least one model");
         }
+        match b.form {
+            BuildingForm::Row | BuildingForm::Corner if b.kind != BuildingKind::Home => {
+                ctx.entry_error("building", id, "form", "row and corner houses are homes")
+            }
+            BuildingForm::Landmark if b.kind == BuildingKind::Home => {
+                ctx.entry_error("building", id, "form", "a landmark is not a home")
+            }
+            _ => {}
+        }
         let mut seen = BTreeSet::new();
         for m in &b.models {
             if !seen.insert(m) {
@@ -665,6 +701,31 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                     id,
                     "homes",
                     format!("needs a home for wealth level {wealth:?}"),
+                );
+            }
+        }
+        for (bt, _) in &w.landmarks {
+            if c.buildings.get(bt).map(|b| b.form) != Some(BuildingForm::Landmark) {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "landmarks",
+                    format!("{bt} is not a building type of form Landmark"),
+                );
+            }
+        }
+        for (bt, _) in w.homes.iter().chain(&w.workplaces).chain(&w.shops) {
+            if c.buildings
+                .get(bt)
+                .is_some_and(|b| b.form != BuildingForm::Detached)
+            {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "homes",
+                    format!(
+                        "{bt} is not detached: row, corner and landmark types are placed by plot"
+                    ),
                 );
             }
         }
@@ -806,6 +867,14 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
         for r in &i.inputs {
             if !c.resources.contains_key(r) {
                 ctx.entry_error("industry", id, "inputs", format!("unknown resource {r}"));
+            }
+        }
+        if i.ships.is_empty() {
+            ctx.entry_error("industry", id, "ships", "needs at least one goods group");
+        }
+        for g in &i.ships {
+            if !c.goods.contains_key(g) {
+                ctx.entry_error("industry", id, "ships", format!("unknown goods group {g}"));
             }
         }
     }
@@ -991,6 +1060,8 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
         st.citizens_per_park,
         st.max_attempts,
         st.max_segments,
+        st.centre.landmark_plot_m.0,
+        st.centre.landmark_plot_m.1,
     ];
     if sizes.contains(&0) {
         bad.push("steps, sizes and limits must be greater than 0");

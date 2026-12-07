@@ -14,7 +14,7 @@ Format ist RON (Rusts eigenes, gut lesbares Datenformat). Jede Datei beschreibt 
 | `content/vehicles/` | Fahrzeugmodelle: Hersteller, Kapazität, Innenraster, Kosten, Verbrauch, Erscheinen |
 | `content/buildings/` | Wohnhäuser, Läden, Firmen, Behörden, Abholpunkte |
 | `content/grid_parts/` | Bauteile für Raster-Editoren: Förderbänder, Weichen, Scanner, Regale, Kühlfächer, Pausenräume |
-| `content/industries/` | Branchen mit Vorprodukten, Produkten, Arbeitsplätzen |
+| `content/industries/` | Branchen mit Standortfaktoren (Ressourcen) und den Warengruppen, die sie als Pakete verschicken; Arbeitsplätze folgen mit der Wirtschaft. Rohstoffe werden nie transportiert, Sendungen sind nur Briefe und Pakete |
 | `content/manufacturers/` | Hersteller in der Welt und ihre Produktlinien |
 | `content/worldgen/` | Parameter der Planeten- und Stadterzeugung |
 | `balance/` | alle Zahlenwerte des Balancings, getrennt von den Inhalten |

@@ -2,5 +2,6 @@
 [
     Setup(id: "standard", name_key: "setup-standard-name", worldgen: "default", cities: 3, citizens: 3000, start_capital_cents: 5_000_000, world_wealth: 0),
     Setup(id: "small_test", name_key: "setup-small-test-name", worldgen: "default", cities: 2, citizens: 300, start_capital_cents: 5_000_000, world_wealth: 0),
+    Setup(id: "markets_test", name_key: "setup-markets-test-name", worldgen: "default", cities: 2, citizens: 300, start_capital_cents: 5_000_000, world_wealth: 0, open_markets: true),
     Setup(id: "load_test", name_key: "setup-load-test-name", worldgen: "default", cities: 20, citizens: 100_000, start_capital_cents: 5_000_000, world_wealth: 0),
 ]

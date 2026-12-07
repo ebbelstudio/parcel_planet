@@ -11,6 +11,7 @@ Diese Regeln gelten für jedes System:
 - **Keine zufälligen Sendungen.** Jede Sendung entsteht aus einem Kauf, einer Bestellung, einem Produktionsbedarf oder einem Behördenvorgang.
 - **Jeder Einwohner ist ein Einzelobjekt.** Er wohnt in einem konkreten Gebäude, arbeitet an einem konkreten Ort und bewegt sich wirklich durch die Welt.
 - **Logistik treibt die Wirtschaft.** Bessere Versorgung lässt Firmen mehr produzieren, mehr Leute einstellen und Wohlstand steigen. Die Welt startet arm.
+- **Nur Briefe und Pakete (Keith, 07.12.2026).** Das Spiel dreht sich um die Zustellung von Briefen und Paketen. Schüttgut, Flüssigkeiten wie Öl, Sand oder Erz, Sperrgut und Container als Sendung gibt es nicht. Container, Paletten und Rollbehälter sind nur Hilfsmittel, um Pakete gebündelt effizienter zu transportieren. Ressourcen bestimmen nur, wo welche Industrie sitzt.
 - **Harter Wettbewerb.** Effizienz erlaubt Preisunterbietung, Pleite ist möglich, eine Partie endet erst, wenn alle Konkurrenten aufgekauft oder liquidiert sind.
 - **Immer etwas zu optimieren.** Eine Partie dauert mehrere Stunden und hat keine zeitliche Grenze. Sie bleibt bis zum Ende fordernd und wird für den Führenden nie zum Selbstläufer.
 - **Vollständig durch Claude bedienbar und testbar.** Jede Aktion ist ohne Grafik auslösbar, Logs und Fehler sind jederzeit auslesbar.
@@ -24,7 +25,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
 
 - **Zoom:** Von weit oben sieht man den Globus mit Wolken, Flugzeugen und Schiffsrouten. Beim Heranzoomen flacht die Ansicht nahtlos ab bis zur schrägen Stadtansicht. Die Krümmung bleibt in der Fernsicht immer spürbar.
 - **Staaten:** Der Planet ist in mehrere Staaten geteilt, die nach Einwohnerzahl, Stadtgröße und Städtezahl ausgeglichen sind. Jeder Staat hat eine eigene Staatspost. Vertrauen wird pro Staat gesammelt. Sendungen über eine Grenze gehen durch den Zoll, der automatisch abgewickelt wird und Zeit und Gebühren kostet.
-- **Biome, Ressourcen und Industrie je Staat (Keith, 07.12.2026):** Jeder Staat hat ein Biom (gemäßigt, nordisch, trocken, tropisch, Gebirge). Das Biom prägt Gelände und Vegetation (Hügelhöhe, Fels und Schnee, Sand oder Gras, Flüsse, Streuobjekte) und legt fest, welche Ressourcen es dort gibt (Holz, Erz, Öl, Getreide, Milch, Sand, Ton, Stein, Obst). Jeder Staat hat außerdem eine Industrie, die dort besonders effizient arbeitet; sie verarbeitet Ressourcen, die der Staat selbst hat. Davon hängt ab, welche Erzeuger und Industrien dort entstehen und welche Warenströme zwischen Staaten laufen.
+- **Biome, Ressourcen und Industrie je Staat (Keith, 07.12.2026):** Jeder Staat hat ein Biom (gemäßigt, nordisch, trocken, tropisch, Gebirge). Das Biom prägt Gelände und Vegetation (Hügelhöhe, Fels und Schnee, Sand oder Gras, Flüsse, Streuobjekte) und legt fest, welche Ressourcen es dort gibt (Holz, Erz, Öl, Getreide, Milch, Sand, Ton, Stein, Obst). Jeder Staat hat außerdem eine Industrie, die dort besonders effizient arbeitet; sie setzt Ressourcen voraus, die der Staat selbst hat. Ressourcen sind nur Standortfaktoren: Sie bestimmen, welche Erzeuger und Industrien wo sitzen, und damit, welche Briefe und Pakete zwischen Staaten laufen. Rohstoffe selbst werden nie transportiert.
 - **Gelände:** Höhenraster mit den Bodentypen Gras, Erde, Sand, Fels, Schnee und Wasser, aus dem Startwert berechnet und nicht gespeichert. Flüsse sind Linienzüge mit Breite, senken das Gelände ab und haben Ufer aus Sand oder Erde. Gebäude halten Abstand zum Wasser. Straßen und Grundstücke legt die Simulation als eigenes Netz an (siehe Stadtbild).
 - **Meer, Küsten und Häfen (07.12.2026):** Jeder Staat ist ein Landstreifen entlang der Linie durch seine Städte, mit Buchten und Landzungen aus dem Startwert; dazwischen und rundherum liegt Meer. Die Staaten einer Würfelseite liegen 60 km auseinander, sodass zwischen ihnen immer See ist. Der Meeresspiegel liegt bei Höhe 0: Land liegt immer darüber und fällt zur Küste hin ab, mit Sandstrand am Ufer, der Meeresboden fällt über einen Schelf von 3 km auf 50 m Tiefe. Gebäude halten Abstand zur Küste. Hat eine Stadt das Meer höchstens 5 km von ihrer Mitte entfernt, bekommt sie einen Hafen am nächsten Ufer; jeder Staat hat mindestens einen Hafen, notfalls an seiner Stadt, die dem Meer am nächsten liegt. Häfen werden im Spielstand gespeichert, weil auf ihnen später Frachtterminals entstehen, Küste und Meer werden berechnet. Sturmzellen entstehen über dem Meer, und auf See weht der Wind eine Stufe stärker. Schiffsrouten folgen mit dem Fernverkehr. Alle Werte stehen in content/worldgen.
 - **Städte:** Jede Stadt besteht aus Vierteln mit Wohnhäusern, Läden, Firmen, Behörden und Grundstücken. Städte wachsen bei guter Versorgung und schrumpfen bei schlechter Versorgung und Lärm (Depots, Nachtverkehr, Flughäfen). Wachstum ist sichtbar: Auf Baustellen entstehen Gebäude und Straßen Schritt für Schritt. Straßen gibt es in mehreren Größen, vom Wohnweg bis zur großen Hauptstraße. Werden in einem Gebiet zu wenige Pakete zugestellt oder finden die Einwohner dort keine Arbeit, verfallen Gebäude und Straßen sichtbar. Sobald das Gebiet wieder beliefert wird und die Einwohner Arbeit finden, werden sie instand gesetzt.
@@ -35,6 +36,13 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
   - Je 6.000 Einwohner kommt ein Park dazu.
   - Die Straßenränder werden in Grundstücke geschnitten. Im Zentrum stehen die Häuser Haus an Haus, mit 6, 8 oder 10 m Breite, 18 m Tiefe, kleinem Hof und Eckhäusern von 12 m an den Kreuzungen. Außerhalb haben die Grundstücke 12 bis 22 m Breite, 30 m Tiefe, Vorgarten und Garten; ein Teil sind Doppelhaushälften.
   - Jedes Gebäude steht auf einem Grundstück. Es bleiben freie Grundstücke als Reserve für Wachstum.
+  - **Reihenhäuser, Eckhäuser und Wahrzeichen (07.12.2026):**
+    - In der Innenstadt stehen Reihenhäuser von 6 oder 8 m Breite mit flachen Brandwänden, passend zum Wohlstand der Bewohner.
+    - Wo eine Straße auf der eigenen Seite einmündet, schließt ein Eckhaus von 12 m die Reihe ab. Endet eine Reihe vorher, wird ihr letztes Grundstück zum Eckhaus, wenn der Platz reicht.
+    - Mündet eine Straße nur von der Gegenseite ein, läuft die Reihe weiter. Häuser einer Reihe kennen ihre Nachbarn links und rechts.
+    - Bleibt eine Seitenwand ohne Nachbarn (`open_left`, `open_right`), schließt die Darstellung sie mit einem Abschluss aus Code, weil die Brandwände über dem Dach zackig sind.
+    - Ab 4.000 Einwohnern stehen Rathaus und Kirche auf großen Grundstücken von 22 × 26 m am Marktplatz, mit der Front zum Platz.
+    - Innenstadtblöcke sind 70 bis 100 m lang, damit lange Häuserzeilen entstehen.
   - Die Stadt wächst in Ringen von 100 m von innen nach außen. Gebaut sind die Hauptstraßen und alles bis zum äußersten bewohnten Ring, der Rest ist geplant und kommt mit dem Wachstum.
   - Alle Werte stehen in content/worldgen. Die Abfragen heißen `city.streets` und `city.plots`.
 - **Stadtbild, Recherche und Vorbilder (07.12.2026):**
@@ -66,7 +74,7 @@ Die Wirtschaft ist ein geschlossener Kreislauf aus Einwohnern, Firmen, Händlern
 ### Firmen, Händler, Behörden
 
 - Firmen haben eine Branche, brauchen Vorprodukte, produzieren Waren und stellen Einwohner ein. Fehlen Vorprodukte, sinkt die Produktion und es wird entlassen.
-- Händler führen Lagerbestand und bestellen bei Großhandel und Herstellern nach. Importware kommt per Container über Hafen oder Flughafen.
+- Händler führen Lagerbestand und bestellen bei Großhandel und Herstellern nach. Importware kommt als Pakete über Hafen oder Flughafen, unterwegs gebündelt im Container.
 - Behörden, Banken und Firmen erzeugen Briefe aus Ereignissen: Rechnungen, Bescheide, Wahlunterlagen, Mahnungen.
 - Firmen vergeben Versandverträge mit Mengen, Laufzeitzielen und Vertragsstrafen. Behörden schreiben öffentlich aus.
 - Warenpreise sind vorerst fest. Mengen schwanken mit Nachfrage und Produktion.
@@ -75,13 +83,13 @@ Die Wirtschaft ist ein geschlossener Kreislauf aus Einwohnern, Firmen, Händlern
 
 Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die ein Paketdienst übernimmt:
 
-1. Rohstoffe und Importware gelangen per Container zu Herstellern und Großhändlern.
+1. Importware und Vorprodukte gelangen als Pakete zu Herstellern und Großhändlern. Rohstoffe selbst reisen nicht, sie bestimmen nur, wo die Hersteller sitzen.
 2. Zulieferer schicken Vorprodukte an Hersteller und Manufakturen.
 3. Hersteller und Manufakturen beliefern die Lager von Onlinehändlern und Läden.
 4. Händler verschicken an Haushalte und Firmen.
 5. Retouren laufen zurück zum Händler.
 
-- Lieferungen zwischen Firmen sind größere Mengen. Sie reisen als Palette oder Container, also als Bündel aus Paketen der fünf Stufen, und werden meist über Verträge vergeben.
+- Lieferungen zwischen Firmen sind größere Mengen. Sie bestehen immer aus Paketen der fünf Stufen, die der Paketdienst für den Transport auf Paletten, in Rollbehältern oder Containern bündelt, und werden meist über Verträge vergeben.
 - Ein Händler kann nur verkaufen, was im Lager liegt. Kommt der Nachschub zu spät, ist die Ware ausverkauft, Haushalte bestellen woanders oder gar nicht, und das Paketaufkommen sinkt.
 - Wer die Belieferung der Händler gut macht, erhöht damit die Zahl der Pakete, die er später an Haushalte zustellen kann.
 - Wo kein Unternehmen liefert, übernimmt die Staatspost langsam und teuer.
@@ -102,7 +110,7 @@ Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die e
 | Glas, Keramik, Möbelteile | Manufakturen, Händler | Haushalte | zerbrechlich |
 | Lebensmittel und Medikamente | Erzeuger, Apotheken, Labore | Haushalte, Praxen | gekühlt, kurze Frist |
 | Ersatzteile und Vorprodukte | Zulieferer | Fabriken, Werkstätten | schwer, zeitkritisch |
-| Importware | Übersee per Container | Großhandel | große Mengen |
+| Importware | Übersee | Großhandel | viele Pakete L und XL |
 
 ### Kreislauf
 
@@ -128,7 +136,7 @@ Es gibt eine Briefgröße und fünf Paketstufen, in denen Größe und Höchstgew
 
 Die Maße folgen dem Prinzip der DIN-A-Blätter (Entscheidung Keith, 07.12.2026): Zwei Pakete einer Stufe ergeben genau die nächste Stufe. Alle Maße liegen auf einem 0,125-m-Raster und füllen das 0,5-m-Innenraster der Fahrzeuge lückenlos. Alle Pakete sind stapelbar. Sie teilen sich Pappe und Klebeband, und jede größere Stufe bekommt ein Detail dazu: XS Klebestreifen, S Etikett, M Klebekreuz und Grifflöcher, L Eckschutz, XL Spanngurte.
 
-Sperrgut gibt es vorerst nicht.
+Es gibt keine weiteren Sendungsarten (Keith, 07.12.2026): kein Sperrgut, kein Schüttgut, keine Flüssigkeiten und keine Container als Sendung. Container, Paletten und Rollbehälter sind nur Hilfsmittel des Paketdienstes, um Pakete gebündelt effizienter zu transportieren. Kein Kunde verschickt oder empfängt einen Container.
 
 ### Zusatzleistungen
 
@@ -147,7 +155,7 @@ Standardsendungen ohne Express kosten bei Verspätung kein Geld, senken aber das
 - Zustellung an die Haustür. Ist der Empfänger nicht zu Hause, folgt ein zweiter Zustellversuch oder die Abholung in Shop oder Packstation.
 - Hausbriefkästen nehmen nur Briefe, nie Pakete (Keith, 07.12.2026). Briefe gehen ohne Anwesenheit des Empfängers in den Briefkasten; Pakete jeder Stufe gehen an die Tür oder an einen Abholpunkt.
 - Retouren vom Haushalt zurück zum Händler.
-- Fernverkehr: Sendungen werden gebündelt und per LKW, Seecontainer oder Flugzeug transportiert. Der Spieler entscheidet je Strecke und Dringlichkeit über das Verkehrsmittel.
+- Fernverkehr: Sendungen werden gebündelt (Rollbehälter, Paletten, Container) und per LKW, Bahn, Schiff oder Flugzeug transportiert. Der Spieler entscheidet je Strecke und Dringlichkeit über das Verkehrsmittel.
 - Der Ort jeder Sendung ist im Spiel immer sichtbar. Sendungsverfolgung ist keine eigene Leistung.
 
 - Sendungen an Orte, die der Spieler nicht selbst bedient, übergibt er über ein Abkommen an die dortige Staatspost oder ein anderes Unternehmen. Das Abkommen legt eine Gebühr pro Sendung fest. Abkommen mit der Staatspost sind teuer und langsam und lohnen sich kaum. Abkommen mit anderen Unternehmen sind deutlich günstiger, was früh im Spiel die Zusammenarbeit zwischen Spielern fördert. Für kleinere Unternehmen ist es wirtschaftlich sinnvoll, die letzte Meile an einen Konkurrenten auszulagern, bis das eigene Liefernetz groß genug ist. Abkommen lassen sich mit Frist kündigen. Liefert ein Partner schlecht, zahlt er Vertragsstrafe.
@@ -204,7 +212,7 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 
 ### Fernverkehr
 
-- Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen als Container per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell).
+- Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen gebündelt in Containern per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell). Der Container ist dabei nur Behälter für Pakete und Briefe des Spielers.
 - Anfangs bucht der Spieler Platz bei öffentlichen Häfen und Flughäfen. Eigene Anlagen sind möglich, aber extrem teuer.
 - **Schiffe tragen, was man sieht (Keith, 07.12.2026):** Schiffe sind stilisiert und deutlich kürzer als echte, die Container darauf behalten ihre echte Größe. Ein Schiff transportiert genau die sichtbare Menge: das Containerschiff 16 Container (2 lang, 4 breit, 2 hoch), der Feeder 8. Die Seefracht-Ökonomie und das Balancing rechnen mit diesen Kapazitäten, nicht mit realen Schiffsgrößen. Die Werte stehen in content/vehicles (`containers`); die Stadtansicht stellt genau diesen Block aufs Deck. Bis der Seeverkehr kommt, sind die Schiffe nicht kaufbar.
 
@@ -272,7 +280,7 @@ Bis zu 12 Firmen treten gegeneinander an, gesteuert von Menschen oder KI. Dazu k
 - Ablauf: Jeder Verstoß bringt zuerst eine Verwarnung mit Frist. Drei Verwarnungen in 90 Spieltagen oder eine Gebühr, die zwei Fälligkeiten in Folge offen bleibt, führen zum Entzug. Verwarnungen verfallen nach 90 Spieltagen.
 - Folgen des Entzugs: Die Firma darf im Land keine neuen Sendungen mehr annehmen, laufende Sendungen werden noch zugestellt, und die Unternehmensteile im Land werden Konkurrenten zum Kauf angeboten. Ein Neukauf ist erst nach einer Sperrfrist möglich und kostet je früherem Entzug in diesem Land einen Aufschlag auf den Grundpreis.
 - Alle Werte (Gebühr, Fristen, Schwellen, Sperrfrist, Aufschlag) stehen in `balance/`.
-- Datenmodell (vorgesehen, gebaut mit dem Vertrauens- und Staatensystem): Zulassung (Firma, Staat, gekauft am, Gebühr, offene Fälligkeiten, Verwarnungen mit Tag und Grund, Zahl früherer Entzüge, gesperrt bis). Kommando `license.buy`; Events `license.bought`, `license.warned` und `license.revoked`, jeweils mit Ursache.
+- Datenmodell (gebaut 07.12.2026): Zulassung (Firma, Staat, aktiv, gekauft am, nächste Fälligkeit, offene Gebühren in Folge, Verwarnungen mit Tag und Grund, Zahl früherer Entzüge, gesperrt bis), dazu die Liste offener Märkte. Kommando `license.buy`; Events `license.bought`, `license.warned` und `license.revoked`, jeweils mit Ursache; Abfrage `firm.licenses`. Preis und Gebühr gehen an die Staatskasse (Konto `country`). Die Gebühr wird nur abgebucht, wenn die Firma sie bezahlen kann, sonst gibt es eine Verwarnung. Startwerte in `balance/licenses.ron`: Grundpreis 25.000 Coins, Aufschlag 50 % je Entzug, Gebühr 500 Coins alle 7 Tage, Sperrfrist 30 Tage. Offen sind Märkte erst nach der Liquidation der Staatspost; das Setup `markets_test` öffnet sie für Tests von Anfang an. Versorgung und Qualität lösen Verwarnungen aus, sobald Sendungen und Vertrauen gebaut sind.
 
 - **Sieg:** Die Partie läuft, bis alle konkurrierenden Unternehmen aufgekauft oder liquidiert und alle Staatsposten ruiniert sind. Im Einzelspiel kann danach endlos weitergespielt werden.
 - **Pleite in Stufen:** Kreditlinie, steigende Zinsen, Insolvenz. Danach folgt ein Kaufangebot der Konkurrenz oder die Liquidation mit Versteigerung von Fahrzeugen, Grundstücken und Standorten. Ein Aktienmarkt ist eine spätere Erweiterung.
@@ -298,7 +306,7 @@ Die Partie beginnt als Aufbauspiel in einem wachsenden Markt und endet als Verdr
 
 - **Dichte:** Mehr Sendungen pro Straße bedeuten mehr Stopps pro Tour und geringere Kosten pro Sendung.
 - **Große Anlagen:** Große Sortierzentren und teure Maschinen senken die Stückkosten, lohnen sich aber erst ab hohem Durchsatz.
-- **Auslastung:** Volle LKW, Container und Flugzeuge sind pro Sendung viel günstiger als halb leere.
+- **Auslastung:** Volle LKW, Container und Flugzeuge sind pro Sendung viel günstiger als halb leere. Ein Container lohnt sich erst, wenn genug Pakete für dieselbe Strecke zusammenkommen.
 - **Einkauf:** Mengenrabatte bei Fahrzeugen, Kraftstoff und Anlagen.
 
 ### Agilität als Gegengewicht
