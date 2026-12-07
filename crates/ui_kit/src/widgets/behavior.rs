@@ -270,19 +270,30 @@ fn handle_input(
         Has<Checkbox>,
         Has<UiRange>,
         Has<InteractionDisabled>,
+        Option<&ComputedNode>,
+        Option<&InheritedVisibility>,
     )>,
     mut forced: ResMut<ForcedHover>,
     mut commands: Commands,
 ) {
     for UiInputMsg(input) in inputs.read() {
         let id = input.id();
-        let Some((entity, _, is_button, is_check, is_range, disabled)) = elements
-            .iter()
-            .find(|(_, el, ..)| el.id.as_ref() == Some(id))
+        let Some((entity, _, is_button, is_check, is_range, disabled, computed, visibility)) =
+            elements
+                .iter()
+                .find(|(_, el, ..)| el.id.as_ref() == Some(id))
         else {
             warn!(code = "E-UI-0021", id = %id, "ui input for unknown id");
             continue;
         };
+        // A hidden control (closed dialog, other tab) cannot be used by a
+        // person, so the test interface cannot use it either.
+        let shown = computed.is_some_and(|c| c.size.x > 0.0 && c.size.y > 0.0)
+            && visibility.is_none_or(|v| v.get());
+        if !shown {
+            warn!(code = "E-UI-0024", id = %id, "ui input on hidden element ignored");
+            continue;
+        }
         if disabled && !matches!(input, UiInput::Hover { .. }) {
             warn!(code = "E-UI-0022", id = %id, "ui input on disabled element ignored");
             continue;

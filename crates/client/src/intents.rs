@@ -37,7 +37,7 @@ fn route_intents(
     mut commands: Commands,
 ) {
     for UiActivatedMsg(a) in activated.read() {
-        info!(code = "I-UI-0001", id = %a.id, intent = ?a.intent, value = ?a.value, "control used");
+        info!(id = %a.id, intent = ?a.intent, value = ?a.value, "control used");
         if let Some(cmd) = a.game_command() {
             outgoing.0.push(cmd);
             continue;

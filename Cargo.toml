@@ -29,7 +29,8 @@ unic-langid = "0.9"
 icu_decimal = "2"
 icu_locale_core = "2"
 memory-stats = "1"
-bevy = { version = "0.20.1", default-features = false }
+# One feature set for every crate, so Cargo builds Bevy only once.
+bevy = { version = "0.20.1", default-features = false, features = ["ui"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -43,17 +44,16 @@ all = { level = "warn", priority = -1 }
 [profile.dev]
 debug = "line-tables-only"
 
+# Dependencies: no debug info (keeps the build folder small) but optimized,
+# because Bevy is very slow in unoptimized builds.
 [profile.dev.package."*"]
 debug = false
+opt-level = 2
 
 # Tests and tools are fast to build; the simulation is always optimized a bit
 # so that debug test runs stay inside the time budget.
 [profile.dev.package.sim]
 opt-level = 1
-
-# Bevy is slow in debug builds; optimize dependencies, keep our own code fast to compile.
-[profile.dev.package."*"]
-opt-level = 2
 
 [profile.release]
 debug = "line-tables-only"

@@ -22,7 +22,7 @@ serde_json.workspace = true
 ron.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-bevy = { workspace = true, optional = true, features = ["ui_api", "bevy_ui_widgets", "picking"] }
+bevy = { workspace = true, optional = true }
 # Makes l10n::Localizer Send + Sync so it can be a Bevy resource. Belongs in
 # l10n itself; kept here until the foundation thread moves it.
 icu_provider = { version = "2", features = ["sync"] }

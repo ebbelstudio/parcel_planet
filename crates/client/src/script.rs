@@ -63,10 +63,12 @@ impl Plugin for ScriptPlugin {
 }
 
 /// Ask the renderer for a PNG of the window. It is written a few frames later.
+// The observer outlives this call, so it needs an owned path.
+#[allow(clippy::unnecessary_to_owned)]
 pub fn request_screenshot(commands: &mut Commands, path: &Path) {
     commands
         .spawn(Screenshot::primary_window())
-        .observe(save_to_disk(path));
+        .observe(save_to_disk(path.to_path_buf()));
 }
 
 fn run_script(world: &mut World) {
@@ -103,7 +105,6 @@ fn run_script(world: &mut World) {
             }
             let issues = tree.issues();
             info!(
-                code = "I-UI-0002",
                 nodes = tree.nodes.len(),
                 issues = issues.len(),
                 coverage = tree.panel_coverage(),
@@ -119,7 +120,6 @@ fn run_script(world: &mut World) {
             let elapsed = world.resource::<Time>().elapsed_secs();
             let script = world.resource::<Script>();
             info!(
-                code = "I-UI-0003",
                 frames = script.frames,
                 avg_frame_ms = elapsed * 1000.0 / script.frames.max(1) as f32,
                 slowest_frame_ms = script.slowest_frame_ms,
