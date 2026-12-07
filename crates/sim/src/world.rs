@@ -3,7 +3,7 @@
 use crate::citizens::Citizens;
 use crate::rng::Rng;
 use crate::terrain::{Coast, DIRS, Terrain};
-use crate::town::{self as streets, CityStreets};
+use crate::town::{self, CityStreets};
 use crate::trig::angle_of;
 use content::{BuildingForm, BuildingKind, ContentSet, Setup, Wealth, WorldGen};
 use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
@@ -251,7 +251,7 @@ fn assign_plots(
         let (fw, fd) = ty(ti).footprint_m;
         // Attached houses fill the plot width so that rows close up.
         let w = if plot.attached { mw } else { fw * 10 };
-        streets::place_house(plot, (w, fd * 10));
+        town::place_house(plot, (w, fd * 10));
         plot.building = Some(first_building + i as u32);
         placed[i] = pi;
         left -= 1;
@@ -281,7 +281,7 @@ fn assign_plots(
                 fw * 10 <= mw && fd * 10 <= md
             })?;
             let plot = &mut layout.plots[pi as usize];
-            streets::place_house(plot, (fw * 10, fd * 10));
+            town::place_house(plot, (fw * 10, fd * 10));
             plot.building = Some(first_building + planned.len() as u32);
             planned.push((h, BuildingKind::Home, ty(h).residents, 0));
             placed.push(pi);
@@ -301,12 +301,12 @@ fn assign_plots(
             continue;
         };
         let plot = &mut layout.plots[pi as usize];
-        streets::place_house(plot, (fw * 10, fd * 10));
+        town::place_house(plot, (fw * 10, fd * 10));
         plot.building = Some(first_building + planned.len() as u32);
         planned.push((ti, t.kind, t.residents, t.jobs));
         placed.push(pi);
     }
-    streets::mark_row_ends(layout);
+    town::mark_row_ends(layout);
     Some((planned, placed))
 }
 
@@ -641,7 +641,7 @@ pub fn generate(
         let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
-                let site = streets::Site {
+                let site = town::Site {
                     city: id,
                     face: center.face,
                     centre_m: (center.x_m, center.y_m),
@@ -650,7 +650,7 @@ pub fn generate(
                     towards: &towards,
                     landmarks: landmarks.len() as u8,
                 };
-                let mut layout = streets::generate(&terrain, st, &mut srng, &site);
+                let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(
                     content,
                     &type_ids,
@@ -669,7 +669,7 @@ pub fn generate(
                 buildings: planned.len(),
             });
         };
-        streets::mark_built(&mut streets);
+        town::mark_built(&mut streets);
 
         for (offset, (ti, kind, _, _)) in planned.iter().enumerate() {
             let plot = placed[offset];

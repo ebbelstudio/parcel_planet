@@ -180,6 +180,23 @@ pub fn build(lines: &[Line], centre: P, half: i64, merge: i64) -> Graph {
         }
     }
 
+    // One net: only what hangs together with the junction nearest the
+    // middle stays. Parts beyond water without a bridge would never see a
+    // postman.
+    let mut part: Vec<u32> = (0..nodes.len() as u32).collect();
+    for e in &edges {
+        let (ra, rb) = (find(&mut part, e.a), find(&mut part, e.b));
+        part[ra.max(rb) as usize] = ra.min(rb);
+    }
+    if let Some(root) = edges
+        .iter()
+        .flat_map(|e| [e.a, e.b])
+        .min_by_key(|&n| (dist2(nodes[n as usize], centre), n))
+    {
+        let root = find(&mut part, root);
+        edges.retain(|e| find(&mut part, e.a) == root);
+    }
+
     // Keep only nodes in use; straighten what is straight.
     let mut remap = vec![u32::MAX; nodes.len()];
     let mut kept: Vec<P> = Vec::new();

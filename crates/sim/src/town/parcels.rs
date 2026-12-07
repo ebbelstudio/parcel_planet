@@ -50,6 +50,8 @@ struct Placer<'i, 's, 't, 'a> {
     roads: Vec<(P, P, i64)>,
     road_grid: Grid,
     near: Vec<u32>,
+    /// Plot widths in dm, sorted, without doubles: outside and centre.
+    widths: [Vec<i64>; 2],
 }
 
 /// One stretch of a block edge between two corners.
@@ -79,13 +81,12 @@ enum Kind {
     Detached { side: i8 },
 }
 
-impl Placer<'_, '_, '_, '_> {
-    fn style(&self, central: bool) -> &PlotStyle {
-        if central {
-            &self.inp.p.centre.plots
-        } else {
-            &self.inp.p.plots
-        }
+impl<'i> Placer<'i, '_, '_, '_> {
+    /// The style lives in the content, not in the placer: callers may
+    /// keep it while they place plots.
+    fn style(&self, central: bool) -> &'i PlotStyle {
+        let p = self.inp.p;
+        if central { &p.centre.plots } else { &p.plots }
     }
 
     fn central(&self, q: P) -> bool {
@@ -228,8 +229,6 @@ impl Placer<'_, '_, '_, '_> {
         // its middle happens to lie on.
         let style = self.style(!matches!(kind, Kind::Detached { .. }));
         let (garden, garage, parking) = style.yard_permille;
-        let style = style.clone();
-        let style = &style;
         let back_min = i64::from(style.back_min_m) * 10;
         // The house is a rectangle on the front edge; it must stay inside
         // the plot, whose sides may close in towards the back.
@@ -297,7 +296,7 @@ impl Placer<'_, '_, '_, '_> {
             Yard::Paved
         };
         self.plots.push(Plot {
-            outline: quad.map(|q| (q.0 as i32, q.1 as i32)),
+            outline: quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16)),
             yard,
             x_dm: c.0 as i32,
             y_dm: c.1 as i32,
@@ -512,11 +511,9 @@ impl Placer<'_, '_, '_, '_> {
         while s < b {
             let (at, _) = along(&ch.pts, s);
             let central = self.central(at);
-            let style = self.style(central).clone();
+            let style = self.style(central);
             let left = b - s;
-            let mut widths: Vec<i64> = style.widths_m.iter().map(|&w| i64::from(w) * 10).collect();
-            widths.sort();
-            widths.dedup();
+            let widths = &self.widths[usize::from(central)];
             let narrow = widths[0];
             if left < narrow {
                 break;
@@ -563,8 +560,8 @@ impl Placer<'_, '_, '_, '_> {
                 continue;
             }
             row.clear();
-            let mut w = style.widths_m[rng.below(style.widths_m.len() as u64) as usize];
-            let mut w = i64::from(std::mem::take(&mut w)) * 10;
+            let mut w =
+                i64::from(style.widths_m[rng.below(style.widths_m.len() as u64) as usize]) * 10;
             if w > left {
                 w = widths
                     .iter()
@@ -677,6 +674,12 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         roads: Vec::new(),
         road_grid: Grid::new(inp.m.0, inp.m.1, half, 300),
         near: Vec::new(),
+        widths: [&inp.p.plots, &inp.p.centre.plots].map(|style| {
+            let mut w: Vec<i64> = style.widths_m.iter().map(|&w| i64::from(w) * 10).collect();
+            w.sort_unstable();
+            w.dedup();
+            w
+        }),
     };
     let g = inp.graph;
     for e in &g.edges {

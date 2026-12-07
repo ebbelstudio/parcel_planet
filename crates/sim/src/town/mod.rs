@@ -81,10 +81,11 @@ pub struct House {
 /// A plot: a four-cornered piece of a block with its front on a road.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plot {
-    /// Corners of the plot, counter-clockwise: both ends of the front on
-    /// the road (the right one first, seen from the road), then the back.
-    /// Sides follow the bend of the road, the back the middle of the block.
-    pub outline: [(i32, i32); 4],
+    /// Corners of the plot relative to (`x_dm`, `y_dm`), counter-clockwise:
+    /// both ends of the front on the road (the right one first, seen from
+    /// the road), then the back. Sides follow the bend of the road, the
+    /// back the middle of the block. Read them with `corners`.
+    pub outline: [(i16, i16); 4],
     /// What lies around the house: not every house has a garden.
     pub yard: Yard,
     /// Rectangle on the front edge that lies inside the outline: its
@@ -127,6 +128,14 @@ pub struct Plot {
     /// Building index (global) once a building stands here.
     pub building: Option<u32>,
     pub house: Option<House>,
+}
+
+impl Plot {
+    /// Corners of the plot in dm on the face (see `outline`).
+    pub fn corners(&self) -> [(i32, i32); 4] {
+        self.outline
+            .map(|(x, y)| (self.x_dm + i32::from(x), self.y_dm + i32::from(y)))
+    }
 }
 
 /// A park, as a circle inside its block (see `Block` for the outline).
@@ -333,6 +342,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             && area_dm2 >= park_area(park_lo)
             && area_dm2 <= park_area(park_hi) * 2
             && dist(c, m) > centre_radius / 2
+            && inside(&outline, c)
         {
             park_candidates.push(blocks.len() as u32);
         }
@@ -511,18 +521,23 @@ pub fn mark_built(layout: &mut CityStreets) {
             }
         }
     }
-    // Main roads lead on to the next town.
-    for s in &mut layout.segments {
-        s.built = s.class == RoadClass::Main;
-    }
-    let with_house: Vec<u32> = layout
+    // Main roads lead on to the next town. Every built stretch is tied to
+    // the middle by its shortest way, so the built net is one piece.
+    let mut wanted: Vec<u32> = layout
         .plots
         .iter()
         .filter(|p| p.building.is_some())
         .map(|p| p.segment)
         .collect();
-    for seg in with_house {
-        layout.segments[seg as usize].built = true;
+    wanted.extend(
+        (0..layout.segments.len() as u32)
+            .filter(|&i| layout.segments[i as usize].class == RoadClass::Main),
+    );
+    let mut reached = vec![false; layout.segments.len()];
+    for seg in wanted {
+        if std::mem::replace(&mut reached[seg as usize], true) {
+            continue;
+        }
         let s = layout.segments[seg as usize];
         let mut k = if best[s.a as usize] <= best[s.b as usize] {
             s.a
@@ -531,12 +546,14 @@ pub fn mark_built(layout: &mut CityStreets) {
         };
         while via[k as usize] != u32::MAX {
             let i = via[k as usize] as usize;
-            if layout.segments[i].built && i != seg as usize {
+            if std::mem::replace(&mut reached[i], true) {
                 break;
             }
-            layout.segments[i].built = true;
             let t = layout.segments[i];
             k = if t.a == k { t.b } else { t.a };
         }
+    }
+    for (s, r) in layout.segments.iter_mut().zip(reached) {
+        s.built = r;
     }
 }
