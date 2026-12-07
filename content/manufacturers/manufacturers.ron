@@ -1,3 +1,4 @@
 [
     Manufacturer(id: "karlsen_motors", name_key: "manufacturer-karlsen-motors-name"),
+    Manufacturer(id: "haverkamp_yard", name_key: "manufacturer-haverkamp-yard-name"),
 ]

@@ -568,6 +568,27 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             );
         }
         check_asset(ctx, "vehicle", id, "model", &v.model);
+        match (v.class, v.containers) {
+            (VehicleClass::Ship, None) => ctx.entry_error(
+                "vehicle",
+                id,
+                "containers",
+                "a ship needs its container load",
+            ),
+            (VehicleClass::Ship, Some(load)) if load.capacity() == 0 => ctx.entry_error(
+                "vehicle",
+                id,
+                "containers",
+                "bays, rows and tiers must be greater than 0",
+            ),
+            (class, Some(_)) if class != VehicleClass::Ship => ctx.entry_error(
+                "vehicle",
+                id,
+                "containers",
+                "only ships carry containers on deck",
+            ),
+            _ => {}
+        }
     }
 
     for b in c.buildings.values() {

@@ -208,6 +208,58 @@ fn new_vehicle_type_needs_no_code() {
 }
 
 #[test]
+fn ships_carry_exactly_their_deck_load() {
+    let root = scratch("ships");
+    let ship = |containers: &str| {
+        format!(
+            r#"Vehicle(
+    id: "ship_test",
+    name_key: "vehicle-ship-container-a-name",
+    manufacturer: "karlsen_motors",
+    model: "veh_ship_container_a",
+    class: Ship,
+    interior_grid: (w: 24, h: 60, levels: 1, cell_mm: 500),
+    speed_kmh: 30,
+    fuel: Diesel(l_per_100km: 1500),
+    price_cents: 100,
+    maintenance_cents_per_day: 0,
+    available: (min_world_wealth: 0),
+    {containers}
+)"#
+        )
+    };
+    let file = root.join("content/vehicles/ship_test.ron");
+    std::fs::write(
+        &file,
+        ship("containers: Some((size: Ft20, bays: 2, rows: 4, tiers: 2)),"),
+    )
+    .unwrap();
+    let loaded = ContentSet::load(&root, &LoadOptions::default()).expect("valid");
+    let v = loaded
+        .content
+        .vehicles
+        .values()
+        .find(|v| v.id.as_str() == "ship_test")
+        .unwrap();
+    assert_eq!(v.containers.unwrap().capacity(), 16);
+    std::fs::write(&file, ship("")).unwrap();
+    assert!(
+        ContentSet::load(&root, &LoadOptions::default()).is_err(),
+        "a ship without a deck load"
+    );
+    std::fs::write(
+        &file,
+        ship("containers: Some((size: Ft20, bays: 0, rows: 4, tiers: 2)),"),
+    )
+    .unwrap();
+    assert!(
+        ContentSet::load(&root, &LoadOptions::default()).is_err(),
+        "an empty deck"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn strict_assets_turns_missing_models_into_errors() {
     let root = scratch("assets");
     let strict = LoadOptions {
