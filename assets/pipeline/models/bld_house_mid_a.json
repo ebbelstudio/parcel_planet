@@ -1,0 +1,13 @@
+{
+  "id": "bld_house_mid_a",
+  "object": "small two-storey family house, steep gable roof, front door with small porch roof, chimney",
+  "size_m": [
+    8.0,
+    null,
+    8.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1500,
+  "_doc": "Renamed from bld_house_a when houses and residents were split by wealth tier.",
+  "wealth": "mid"
+}

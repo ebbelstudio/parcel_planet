@@ -1,0 +1,8 @@
+{
+  "prefix": "conv",
+  "suffix": "modular industrial machine part, square footprint, belt surface on top",
+  "triangles": [100, 800],
+  "required_nodes": [],
+  "required_materials": [],
+  "sockets": { "socket_belt_in": [0.0, 1.0, -0.5], "socket_belt_out": [0.0, 1.0, 0.5] }
+}

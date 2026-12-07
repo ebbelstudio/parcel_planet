@@ -1,0 +1,13 @@
+{
+  "id": "chr_rich_m_h",
+  "object": "stocky man, round belly, short hair with oversized head, head about one fifth of body height, elegant well-fitted clothes, blazer, shoes",
+  "size_m": [
+    null,
+    1.74,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "wealth": "rich",
+  "_doc": "Resident, eight per sex and wealth tier (Keith 07.12.2026)."
+}

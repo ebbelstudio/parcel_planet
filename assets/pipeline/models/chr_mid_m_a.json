@@ -1,0 +1,13 @@
+{
+  "id": "chr_mid_m_a",
+  "object": "middle-aged man resident with oversized head, head about one fifth of body height, short dark brown hair and round brown beard, plain single-color shirt and trousers, sturdy shoes",
+  "size_m": [
+    null,
+    1.7,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "_doc": "Renamed from chr_resident_m_a when houses and residents were split by wealth tier.",
+  "wealth": "mid"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "bld_warehouse_c",
+  "object": "wholesale warehouse, gable roof, side canopy over pallets and crates, loading door, empty sign board, cream walls on every side, closed building with walls all around",
+  "size_m": [
+    24.0,
+    null,
+    17.5
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "firm_colors": {
+    "firm_primary": "mint"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "_doc": "City building style, three per type (Keith 07.12.2026)."
+}

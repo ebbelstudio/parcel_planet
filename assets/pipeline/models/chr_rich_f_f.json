@@ -1,0 +1,13 @@
+{
+  "id": "chr_rich_f_f",
+  "object": "woman about fifty, short wavy hair, glasses with oversized head, head about one fifth of body height, elegant well-fitted clothes, coat and scarf, shoes",
+  "size_m": [
+    null,
+    1.64,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "wealth": "rich",
+  "_doc": "Resident, eight per sex and wealth tier (Keith 07.12.2026)."
+}

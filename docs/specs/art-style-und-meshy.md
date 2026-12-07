@@ -84,11 +84,25 @@ Meshy ist als MCP-Server im Asset-Thread eingebunden. Stand der Meshy-API am 07.
 1. **Konzeptbild:** Text to Image mit der festen Prompt-Vorlage unten.
 2. **Stil angleichen:** Image to Image mit dem Konzeptbild und bis zu vier freigegebenen Stilanker-Bildern als Referenz.
 3. **3D-Modell:** Image to 3D mit `ai_model: meshy-t2.5`, `target_polycount` aus dem Polygonbudget, Textur an. Figuren zusätzlich mit `pose_mode: a-pose`.
-4. **Nachbearbeitung (automatisch, Blender ohne Fenster):** auf Zielmaße skalieren, Pivot setzen, nach +Z ausrichten, Normalen flach, Texturfarben auf Palette setzen, Textur auf 512 Pixel, Knoten und Materialien umbenennen, Firmenfarben-Materialien zuweisen, glb exportieren.
+4. **Nachbearbeitung (automatisch, Node-Skript mit gltf-transform, ohne Fenster):** auf Zielmaße skalieren, Pivot setzen, nach +Z ausrichten, Normalen flach, Texturfarben auf Palette setzen, Textur auf 512 Pixel, Knoten und Materialien umbenennen, Firmenfarben-Materialien zuweisen, glb exportieren. Entscheidung 07.12.2026: Node statt Blender, weil Blender nicht installiert ist und das Skript ohne App und schneller läuft. Werkzeug: `tools/asset-pipeline`.
 5. **Prüfung:** automatisch nach den Regeln unten, dann Vorschaubild auf das Kontaktblatt.
 6. **Figuren:** nach der Freigabe Rigging über Meshy; Animationen siehe `animation.md`.
 
 Alle Parameter stehen in einer Vorlagendatei je Kategorie im Repo, nicht im Kopf des Threads. Meshy löscht Tasks nach 3 Tagen, deshalb lädt die Pipeline Ergebnisse sofort herunter.
+
+Umsetzung (Stand 07.12.2026):
+
+- Vorlagen: `assets/pipeline/style.json` (fester Stilteil, Meshy-Parameter, Nachbearbeitung), `assets/pipeline/categories/` (Zusatz, Budget, Pflicht-Knoten, Andockpunkte je Kürzel), `assets/pipeline/models/` (Objektteil, Zielmaße, Polygonziel je Modell), `assets/pipeline/palette.json`.
+- Meshy wird über die REST-API v2 angesprochen. Der Schlüssel liegt nur im macOS-Schlüsselbund (Dienst `meshy-api-key`) und wird zur Laufzeit gelesen.
+- Zielmaße: Achsen ohne Vorgabe bleiben frei. `fit_axis: "box"` bringt jede vorgegebene Achse genau auf ihr Maß (z. B. Grundfläche eines Gebäudes auf das Raster). Die Stauchung zwischen den Achsen ist auf den Faktor `max_axis_stretch` begrenzt.
+- Meshy liefert blassere Farben als das Konzeptbild. Vor der Palettenzuordnung wird die Sättigung deshalb um `chroma_boost` angehoben.
+- Rohdaten von Meshy (Konzeptbild, Roh-glb, Task-Protokoll) liegen lokal unter `assets/raw/` und nicht im Repo.
+- Meshy-Kennzeichnungen in den Dateien bleiben erhalten (Nutzungsbedingungen vom 04.12.2026).
+- Stapelbare Modelle (`"stackable": true`, alle Pakete) haben nahezu flache Ober- und Unterseiten (höchstens 6 Prozent der Höhe Wölbung über mindestens 70 Prozent der Grundfläche) und genaue Maße auf einem 0,125-m-Raster, damit sie das 0,5-m-Innenraster füllen. Paketstufen nach dem DIN-A-Prinzip (zwei Pakete ergeben die nächste Stufe): XS 0,25 × 0,125 × 0,25 m, S 0,25 × 0,25 × 0,25 m, M 0,5 × 0,25 × 0,25 m, L 0,5 × 0,25 × 0,5 m, XL 0,5 × 0,5 × 0,5 m (Breite × Höhe × Tiefe). Das Kontaktblatt zeigt einen Stapeltest.
+- Aufkleber statt Text im Modell: Pakete haben die Andockpunkte `socket_label_top`, `socket_label_front` und `socket_label_right`. Das Spiel legt dort Aufkleber aus `assets/decals/` an (128 px, nur Palettenfarben, Quellen als SVG in `assets/decals/src/`, erzeugt mit `pp-assets decals`). Oben klebt immer der Versandschein `shipping_label`, vorn und rechts das Zeichen der Zusatzleistung: zerbrechlich `fragile` mit `this_side_up` (Pfeile „oben“), gekühlt `cooled`, Express `express`, Wert `value`. Das Kontaktblatt zeigt eine Reihe je Leistung. Welche Leistung welches Zeichen bekommt, legen die Spieldaten fest.
+- Farbkorrektur je Modell: Färbt Meshy wiederholt eine Fläche falsch (helle Wände als Schiefergrau), tauscht `palette_remap` in der Modellvorlage nach dem Einrasten eine ganze Palettenfarbe gegen eine andere.
+- Partner-Shops: Läden und Kioske haben die Andockpunkte `socket_partner_1` und `socket_partner_2`. Dort hängt das Partnerschild `prop_partner_sign_a` des eingemieteten Paketdienstes in dessen Firmenfarben mit Logo als Aufkleber. Die Markise ist `firm_primary`, damit eine eigene Filiale die Firmenfarbe trägt.
+- Vielfalt: Jedes Gebäude bekommt Varianten (`_a`, `_b`, …), erzeugt in Serie nach der Freigabe der Stilanker.
 
 ## Prompt-Vorlage
 
@@ -125,4 +139,4 @@ Ein Modell wird nur übernommen, wenn alle Punkte erfüllt sind:
 - Pflicht-Knoten und Pflicht-Materialien der Kategorie vorhanden.
 - Name, Ablage und Metadatei korrekt.
 
-Die Pipeline rendert jedes Modell aus der Standardkamera neben die Stilanker auf ein Kontaktblatt. Die ersten 8 Modelle sind die **Stilanker** (Postwagen, Wohnhaus, Laden, Einwohnerin, Einwohner, Paket, Förderband-Kachel, Baum). Keith gibt sie frei. Danach gibt der Asset-Thread neue Modelle selbst frei, solange sie die Prüfung bestehen, und legt Keith pro Woche ein Kontaktblatt vor.
+Die Pipeline rendert jedes Modell aus der Standardkamera neben die Stilanker auf ein Kontaktblatt. Die ersten 8 Modelle sind die **Stilanker** (Postwagen, Wohnhaus, Laden, Einwohnerin, Einwohner, Paket M, Förderband-Kachel, Baum). Keith gibt sie frei. Danach gibt der Asset-Thread neue Modelle selbst frei, solange sie die Prüfung bestehen, und legt Keith pro Woche ein Kontaktblatt vor.

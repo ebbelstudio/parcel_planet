@@ -1,0 +1,8 @@
+{
+  "prefix": "int",
+  "suffix": "small interior furniture piece, boxy, fits on a 0.5 m grid",
+  "triangles": [50, 400],
+  "required_nodes": [],
+  "required_materials": [],
+  "sockets": {}
+}

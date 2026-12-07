@@ -1,0 +1,13 @@
+{
+  "id": "bld_house_poor_d",
+  "object": "narrow two-storey row house segment, plain flat front with three small windows, simple shallow gable roof, peach plaster walls on every side",
+  "size_m": [
+    4.5,
+    null,
+    7.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1300,
+  "wealth": "poor",
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026). Width 4.5 m keeps axis stretch under the limit."
+}

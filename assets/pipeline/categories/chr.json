@@ -1,0 +1,13 @@
+{
+  "prefix": "chr",
+  "suffix": "full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features",
+  "triangles": [
+    800,
+    1500
+  ],
+  "pose_mode": "a-pose",
+  "required_nodes": [],
+  "required_materials": [],
+  "sockets": {},
+  "_doc": "Residents carry no firm colours; worker variants (drivers, staff) get their own category file with firm_primary."
+}

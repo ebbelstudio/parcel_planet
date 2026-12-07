@@ -77,3 +77,4 @@ Prüfen: `cargo test --workspace` (schnell), `cargo clippy --workspace --all-tar
 | Datendateien, Balancing-Werte, Sprachdateien | `content-daten` |
 | Spiel ohne Fenster bedienen, Logs, Fehlercodes, Abstürze, Replays | `testschnittstelle` |
 | Oberfläche, UI-Kit, Tokens, Galerie, Screenshots | `oberflaeche` |
+| 3D-Modelle, Meshy, Asset-Pipeline, Aufkleber | `3d-assets` |

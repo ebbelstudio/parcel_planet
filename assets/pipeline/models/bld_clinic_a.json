@@ -1,0 +1,12 @@
+{
+  "id": "bld_clinic_a",
+  "object": "small doctor practice, two storeys, flat roof, entrance ramp with railing, frosted windows, empty sign board, cream walls on every side, closed building with walls all around",
+  "size_m": [
+    10,
+    null,
+    8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1700,
+  "_doc": "City building style, three per type (Keith 07.12.2026)."
+}

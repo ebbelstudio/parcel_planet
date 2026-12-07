@@ -1,0 +1,51 @@
+// Paths and template loading. All tunable values live in assets/pipeline/, never here.
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const REPO = resolve(here, '../../..');
+export const PIPELINE_DIR = join(REPO, 'assets/pipeline');
+export const MODELS_DIR = join(REPO, 'assets/models');
+// Raw Meshy downloads. Meshy deletes task outputs after 3 days, so this is the only copy.
+export const RAW_DIR = join(REPO, 'assets/raw');
+export const SHEETS_DIR = join(REPO, 'assets/contact-sheets');
+
+const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
+
+export function loadStyle() {
+  return readJson(join(PIPELINE_DIR, 'style.json'));
+}
+
+export function loadCategory(prefix) {
+  const p = join(PIPELINE_DIR, 'categories', `${prefix}.json`);
+  if (!existsSync(p)) throw new Error(`unknown category '${prefix}' (no ${p})`);
+  return readJson(p);
+}
+
+export function listModelIds() {
+  return readdirSync(join(PIPELINE_DIR, 'models'))
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => f.slice(0, -5))
+    .sort();
+}
+
+export function loadModel(id) {
+  const p = join(PIPELINE_DIR, 'models', `${id}.json`);
+  if (!existsSync(p)) throw new Error(`unknown model '${id}' (no ${p})`);
+  const model = readJson(p);
+  if (model.id !== id) throw new Error(`${p}: id '${model.id}' does not match file name`);
+  // A model may add sockets and required materials to those of its category (e.g. shops).
+  const cat = loadCategory(id.split('_')[0]);
+  const category = {
+    ...cat,
+    sockets: { ...cat.sockets, ...model.sockets },
+    required_materials: [...new Set([...cat.required_materials, ...(model.required_materials ?? [])])],
+  };
+  return { ...model, category };
+}
+
+/** Full prompt = object part + category suffix + fixed style part. */
+export function buildPrompt(model, style) {
+  return `${model.object}, ${model.category.suffix}, ${style.style}`;
+}

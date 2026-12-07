@@ -1,0 +1,13 @@
+{
+  "id": "chr_rich_f_a",
+  "object": "girl child about eight years old, two pigtails with oversized head, head about one fifth of body height, elegant well-fitted clothes, coat and scarf, shoes",
+  "size_m": [
+    null,
+    1.25,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "wealth": "rich",
+  "_doc": "Resident, eight per sex and wealth tier (Keith 07.12.2026)."
+}

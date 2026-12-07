@@ -1,0 +1,11 @@
+{
+  "id": "nat_tree_a",
+  "object": "round deciduous tree, chunky brown wood trunk, one blobby faceted crown in two shades of leaf green only",
+  "size_m": [
+    null,
+    6.0,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 500
+}

@@ -1,0 +1,30 @@
+{
+  "id": "bld_pharmacy_a",
+  "object": "small pharmacy, one storey, flat roof, wide shop window with plain shelves, awning over the door, empty sign board with a plain cross shape, cream walls on every side, closed building with walls all around",
+  "size_m": [
+    8,
+    null,
+    8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1600,
+  "firm_colors": {
+    "firm_primary": "mint"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "sockets": {
+    "socket_partner_1": [
+      -0.3,
+      0.45,
+      0.5
+    ],
+    "socket_partner_2": [
+      0.3,
+      0.45,
+      0.5
+    ]
+  },
+  "_doc": "City building style, three per type (Keith 07.12.2026). Partner sockets for rented-in parcel services."
+}

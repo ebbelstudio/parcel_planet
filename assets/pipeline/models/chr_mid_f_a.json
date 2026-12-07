@@ -1,0 +1,13 @@
+{
+  "id": "chr_mid_f_a",
+  "object": "young woman resident with oversized head, head about one fifth of body height, short bob haircut, casual sweater and trousers, sneakers",
+  "size_m": [
+    null,
+    1.7,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "_doc": "Renamed from chr_resident_f_a when houses and residents were split by wealth tier.",
+  "wealth": "mid"
+}

@@ -567,7 +567,20 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                     format!("model {m} is listed twice"),
                 );
             }
-            check_asset(ctx, "building", id, "models", m);
+            // The plot must hold every variant, or neighbours overlap.
+            let size = check_asset(ctx, "building", id, "models", m)
+                .and_then(|f| crate::assets::model_size_m(&f));
+            if let Some((x, _, z)) = size {
+                let (w, d) = b.footprint_m;
+                if f64::from(w) < x || f64::from(d) < z {
+                    ctx.entry_error(
+                        "building",
+                        id,
+                        "footprint_m",
+                        format!("model {m} is {x} × {z} m and does not fit ({w}, {d})"),
+                    );
+                }
+            }
         }
     }
 
@@ -679,7 +692,13 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_balance(ctx, c, balance_src);
 }
 
-fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, model: &str) {
+fn check_asset(
+    ctx: &mut Ctx<'_>,
+    kind: &'static str,
+    id: &str,
+    field: &str,
+    model: &str,
+) -> Option<crate::assets::ModelFile> {
     if !is_valid_content_id(model) {
         ctx.entry_error(
             kind,
@@ -687,9 +706,10 @@ fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, mod
             field,
             format!("asset id {model:?} must use a-z, 0-9 and _ only"),
         );
-        return;
+        return None;
     }
-    if crate::assets::resolve_model(ctx.root, model).is_none() {
+    let found = crate::assets::resolve_model(ctx.root, model);
+    if found.is_none() {
         let dir = crate::assets::model_dir(model);
         let msg = format!("3D model {}/{model}_v*.glb is missing", dir.display());
         if ctx.options.strict_assets {
@@ -698,6 +718,7 @@ fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, mod
             ctx.entry_warning(kind, id, field, msg);
         }
     }
+    found
 }
 
 fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price_src]: [usize; 3]) {

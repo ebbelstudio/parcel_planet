@@ -229,6 +229,24 @@ fn strict_assets_turns_missing_models_into_errors() {
     }
     assert!(ContentSet::load(&root, &strict).is_ok());
 
+    // The plot must hold the measured model size from the pipeline's meta file.
+    let kiosk = root.join(content::assets::model_dir("bld_kiosk_a"));
+    let meta = |x: &str| format!("(id: \"bld_kiosk_a\", check: (ok: true, size_m: ({x}, 3.7, 4)))");
+    std::fs::write(kiosk.join("bld_kiosk_a_v02.meta.ron"), meta("4")).unwrap();
+    assert!(ContentSet::load(&root, &strict).is_ok());
+    std::fs::write(kiosk.join("bld_kiosk_a_v02.meta.ron"), meta("4.5")).unwrap();
+    let Err(errors) = ContentSet::load(&root, &strict) else {
+        panic!("a model larger than its plot must fail");
+    };
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some("shop_kiosk")
+                && e.field.as_deref() == Some("footprint_m")),
+        "{errors:?}"
+    );
+    std::fs::remove_file(kiosk.join("bld_kiosk_a_v02.meta.ron")).unwrap();
+
     // One building variant missing: error on the building's models field.
     let missing = "bld_market_c";
     for v in ["v01", "v02"] {

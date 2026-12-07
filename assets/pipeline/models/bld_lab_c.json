@@ -1,0 +1,12 @@
+{
+  "id": "bld_lab_c",
+  "object": "laboratory with domed roof section, flat main roof, small loading bay, peach walls on every side, closed building with walls all around",
+  "size_m": [
+    12,
+    null,
+    10
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "_doc": "City building style, three per type (Keith 07.12.2026)."
+}

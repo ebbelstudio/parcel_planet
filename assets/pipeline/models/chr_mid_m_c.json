@@ -1,0 +1,13 @@
+{
+  "id": "chr_mid_m_c",
+  "object": "young man, curly hair, headphones around the neck with oversized head, head about one fifth of body height, tidy casual clothes, hoodie, shoes, standing without any ground plate or base",
+  "size_m": [
+    null,
+    1.8,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "wealth": "mid",
+  "_doc": "Resident, eight per sex and wealth tier (Keith 07.12.2026). First try stood on a round base plate."
+}

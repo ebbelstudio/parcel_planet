@@ -1,0 +1,13 @@
+{
+  "id": "bld_house_mid_d",
+  "object": "two-storey family house, hip roof, attached single garage with door, front path with small hedge, peach plaster walls on every side",
+  "size_m": [
+    10,
+    null,
+    8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1600,
+  "wealth": "mid",
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026)."
+}

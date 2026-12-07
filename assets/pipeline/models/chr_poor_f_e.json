@@ -1,0 +1,13 @@
+{
+  "id": "chr_poor_f_e",
+  "object": "woman about forty, hair in a bun with oversized head, head about one fifth of body height, worn simple clothes in muted colors, small patch on the trousers, apron, shoes",
+  "size_m": [
+    null,
+    1.66,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1300,
+  "wealth": "poor",
+  "_doc": "Resident, eight per sex and wealth tier (Keith 07.12.2026)."
+}

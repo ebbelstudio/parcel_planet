@@ -1,0 +1,18 @@
+{
+  "id": "bld_market_c",
+  "object": "covered market hall, arched roof, open front with market stalls under striped awnings, empty sign board, peach walls on every side, closed building with walls all around",
+  "size_m": [
+    16,
+    null,
+    10
+  ],
+  "fit_axis": "box",
+  "target_polycount": 2000,
+  "firm_colors": {
+    "firm_primary": "coral"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "_doc": "City building style, three per type (Keith 07.12.2026)."
+}

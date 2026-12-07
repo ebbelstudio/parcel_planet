@@ -1,0 +1,13 @@
+{
+  "id": "bld_house_rich_f",
+  "object": "stylish wooden lake house, two storeys, large windows, wide wooden deck around the house, gently sloped roof, cream walls on every side",
+  "size_m": [
+    12,
+    null,
+    10
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "wealth": "rich",
+  "_doc": "House variant, six per wealth tier (Keith 07.12.2026)."
+}
