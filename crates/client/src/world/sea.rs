@@ -1,10 +1,11 @@
 //! The sea in the city view.
 //!
-//! - A flat sea plane at sea level under the whole terrain: land lies above
-//!   it, the sea floor below (worldgen: `terrain.patch` `sea_level_dm`).
-//! - A moving wave patch (`procgen::sea`) off the city's harbour, waves from
-//!   the game's weather at the port (`weather.at`), asked again every few
-//!   seconds.
+//! - One sea surface at sea level (worldgen: `terrain.patch` `sea_level_dm`;
+//!   land lies above it, the sea floor below): a grid around the camera,
+//!   fine near the focus and coarser outwards, moved on the GPU by the same
+//!   Gerstner waves as `procgen::sea` (`water.wesl`). Waves come from the
+//!   game's weather at the port (`weather.at`), asked again every few seconds,
+//!   and calm down in shallow water (depth map from the terrain).
 //! - A quay at the port and container ships at anchor in the roadstead that
 //!   heave, pitch and roll with the water under their hull. The hulls are
 //!   placeholders until the ship models exist (asset pipeline).
@@ -13,12 +14,17 @@ use super::frame::WorldFrame;
 use super::style::WorldStyle;
 use super::GameLink;
 use bevy::asset::RenderAssetUsages;
-use bevy::mesh::PrimitiveTopology;
+use super::terrain::HeightGrid;
+use bevy::image::ImageSampler;
+use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::pbr::{ExtendedMaterial, MaterialExtension};
 use bevy::prelude::*;
+use bevy::render::render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat};
+use bevy::shader::ShaderRef;
 use procgen::cargo::{container, ContainerSize};
-use procgen::mesh::{Mesh as PgMesh, Place, V3};
+use procgen::mesh::{Mesh as PgMesh, Place};
 use procgen::rng::Rng;
-use procgen::sea::{heading_from_course, Hull, HullResponse, SeaState, SeaSurface, ShipMotion};
+use procgen::sea::{heading_from_course, Hull, HullResponse, SeaState, ShipMotion};
 use procgen::Kit;
 use serde_json::{json, Value};
 
@@ -60,7 +66,7 @@ impl Harbour {
     }
 }
 
-/// Sea state of the view and its wave patch.
+/// Sea state of the view and its water material.
 #[derive(Resource)]
 pub struct Sea {
     kit: Kit,
@@ -70,11 +76,14 @@ pub struct Sea {
     pub wind_from_deg: u16,
     /// Wind force set by the test interface (`world.sea`), instead of the weather.
     pub forced_bft: Option<u8>,
-    surface: SeaSurface,
-    /// Scene x, z of the wave patch centre.
-    centre: Vec2,
-    patch: Handle<Mesh>,
+    material: Handle<WaterMaterial>,
     since_weather_s: f32,
+}
+
+/// The sea grid; it moves with the camera focus in whole steps.
+#[derive(Component)]
+pub struct SeaGrid {
+    snap_m: f32,
 }
 
 /// A ship at anchor: rests at `base` and moves with the waves.
@@ -98,56 +107,48 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
     let s = &style.sea;
 
     let state = SeaState::from_weather(&kit, seed, 0, 0, 0);
-    let mut surface = SeaSurface::new(&kit, s.patch_m, s.patch_cells);
-    let centre = harbour
-        .map(|h| {
-            let (x, y) = h.offshore(f64::from(s.patch_m) / 2.0, 0.0);
-            let p = frame.to_scene(x, y, 0.0);
-            Vec2::new(p.x, p.z)
-        })
-        .unwrap_or(Vec2::ZERO);
-    surface.update(&state, centre.into(), 0.0);
-    let patch = world.resource_mut::<Assets<Mesh>>().add(patch_to_bevy(&surface.mesh, &kit));
-    let mut mats = world.resource_mut::<Assets<StandardMaterial>>();
-    let sea_color = palette.get(&s.color);
-    let blend = if s.alpha < 1.0 { AlphaMode::Blend } else { AlphaMode::Opaque };
-    let plane_mat = mats.add(StandardMaterial {
-        base_color: sea_color.with_alpha(s.alpha),
-        perceptual_roughness: 0.25,
-        alpha_mode: blend,
-        ..default()
-    });
-    let wave_mat = mats.add(StandardMaterial {
-        base_color: Color::WHITE.with_alpha(s.alpha),
-        perceptual_roughness: 0.25,
-        alpha_mode: blend,
-        ..default()
-    });
-    let solid = mats.add(StandardMaterial { perceptual_roughness: 0.8, ..default() });
-
-    // Flat sea out to the fog around the whole area, with a hole where the
-    // wave patch lies, so no two water layers blend over each other.
+    let depth_map = {
+        let grid = world.resource::<HeightGrid>();
+        depth_image(grid, s.depth_scale_m)
+    };
+    let depth_map = world.resource_mut::<Assets<Image>>().add(depth_map);
     let (min, max) = area;
-    let reach = Vec2::splat(style.fog_end_m);
-    let hole = harbour.map(|_| (centre - Vec2::splat(s.patch_m / 2.0), centre + Vec2::splat(s.patch_m / 2.0)));
-    let plane = plane_mesh(min - reach, max + reach, hole, -s.plane_below_m);
-    let plane_mesh = world.resource_mut::<Assets<Mesh>>().add(plane);
+    let lin = |id: &str| -> Vec4 { palette.get(id).to_linear().to_vec4() };
+    let ext = WaterExtension {
+        params: WaterParams {
+            waves_a: [Vec4::ZERO; MAX_WAVES],
+            waves_b: [Vec4::ZERO; MAX_WAVES],
+            misc: Vec4::ZERO,
+            detail: Vec4::new(0.0, 0.0, 1.0, s.sky_reflection),
+            area: Vec4::new(min.x, min.y, max.x - min.x, max.y - min.y),
+            depth: Vec4::new(s.depth_scale_m, s.full_waves_depth_m, s.shore_foam_m, s.deep_color_depth_m),
+            deep: lin(&s.deep_color),
+            shallow: lin(&s.shallow_color),
+            foam: lin(&s.foam_color),
+            sky: lin(&style.sky_reflection_color).truncate().extend(s.sky_brightness),
+            extra: Vec4::ZERO,
+        },
+        depth_map,
+    };
+    let material = world.resource_mut::<Assets<WaterMaterial>>().add(WaterMaterial {
+        base: StandardMaterial { perceptual_roughness: 0.08, reflectance: 0.6, ..default() },
+        extension: ext,
+    });
+    let grid_mesh = world
+        .resource_mut::<Assets<Mesh>>()
+        .add(sea_grid(s.grid_steps, s.inner_step_m, s.reach_m));
     world.spawn((
-        Mesh3d(plane_mesh),
-        MeshMaterial3d(plane_mat),
+        Mesh3d(grid_mesh),
+        MeshMaterial3d(material.clone()),
         Transform::IDENTITY,
         bevy::light::NotShadowCaster,
-        Name::new("sea plane"),
+        bevy::camera::visibility::NoFrustumCulling,
+        SeaGrid { snap_m: s.inner_step_m * 8.0 },
+        Name::new("sea"),
     ));
-    if harbour.is_some() {
-        world.spawn((
-            Mesh3d(patch.clone()),
-            MeshMaterial3d(wave_mat),
-            Transform::from_xyz(centre.x, 0.0, centre.y),
-            bevy::light::NotShadowCaster,
-            Name::new("sea waves"),
-        ));
-    }
+    let solid = world
+        .resource_mut::<Assets<StandardMaterial>>()
+        .add(StandardMaterial { perceptual_roughness: 0.8, ..default() });
 
     if let Some(h) = harbour {
         // Quay along the shore, water side towards the sea.
@@ -176,7 +177,7 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
             let course = (h.sea_dir_deg + spec.turn_deg).rem_euclid(360.0);
             let a = course.to_radians();
             let yaw = Quat::from_rotation_y(f32::atan2(a.sin(), a.cos()) + std::f32::consts::PI);
-            let mesh = ship_mesh(&kit, &palette_indices(&kit, &style), seed, i as u64, hull);
+            let mesh = ship_mesh(&kit, &palette_indices(&kit, &style), seed, i as u64, hull, spec.tiers);
             let handle = world.resource_mut::<Assets<Mesh>>().add(to_bevy(&mesh, &kit));
             world.spawn((
                 Mesh3d(handle),
@@ -195,18 +196,19 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
         }
     }
 
-    world.insert_resource(Sea {
+    let mut sea = Sea {
         kit,
         seed,
         harbour,
         state,
         wind_from_deg: 0,
         forced_bft: None,
-        surface,
-        centre,
-        patch,
+        material,
         since_weather_s: f32::INFINITY,
-    });
+    };
+    // calm until the first weather report
+    sea.state = SeaState::from_weather(&sea.kit, seed, 0, 0, sea.harbour.map_or(0, |h| h.port));
+    world.insert_resource(sea);
 }
 
 /// Palette indices of the placeholder hull: (hull, bottom, deck, house, windows).
@@ -216,23 +218,18 @@ fn palette_indices(kit: &Kit, style: &WorldStyle) -> [u8; 5] {
         .map(|id| kit.palette.index(id).unwrap_or(0))
 }
 
-/// Placeholder container ship, bow at +Z, waterline at y = 0: a hull with a
-/// pointed bow, deck house at the stern and stacks of procgen containers.
-fn ship_mesh(kit: &Kit, colors: &[u8; 5], seed: u64, key: u64, hull: Hull) -> PgMesh {
+/// Placeholder container ship, bow at +Z, waterline at y = 0, in the game's
+/// stylised scale (Keith 07.12.2026): a short hull with a pointed bow, a
+/// deck house at the stern and neat full stacks of real-size 40 ft
+/// containers, `tiers` high, as many bays and rows as the hull holds.
+fn ship_mesh(kit: &Kit, colors: &[u8; 5], seed: u64, key: u64, hull: Hull, tiers: usize) -> PgMesh {
     let [hull_c, bottom_c, deck_c, house_c, window_c] = *colors;
     let mut m = PgMesh::new();
     let (hl, hb) = (hull.length / 2.0, hull.beam / 2.0);
-    let freeboard = (hull.draft * 0.8).max(2.0);
-    let bow = hl - hull.length * 0.14;
+    let freeboard = (hull.draft * 0.7).max(1.6);
+    let bow = hl - hull.length * 0.18;
     // plan outline, counter-clockwise seen from above
-    let outline: [[f32; 2]; 6] = [
-        [-hb, -hl],
-        [hb, -hl],
-        [hb, bow],
-        [0.0, hl],
-        [-hb, bow],
-        [-hb, -hl],
-    ];
+    let outline: [[f32; 2]; 6] = [[-hb, -hl], [hb, -hl], [hb, bow], [0.0, hl], [-hb, bow], [-hb, -hl]];
     let band = |m: &mut PgMesh, y0: f32, y1: f32, c: u8| {
         for w in outline.windows(2) {
             let (a, b) = (w[0], w[1]);
@@ -244,74 +241,56 @@ fn ship_mesh(kit: &Kit, colors: &[u8; 5], seed: u64, key: u64, hull: Hull) -> Pg
     m.quad([-hb, freeboard, -hl], [hb, freeboard, -hl], [hb, freeboard, bow], [-hb, freeboard, bow], deck_c);
     m.tri([-hb, freeboard, bow], [hb, freeboard, bow], [0.0, freeboard, hl], deck_c);
 
-    // deck house at the stern
-    let house_l = hull.length * 0.08;
-    let house_h = (hull.length * 0.07).max(6.0);
-    let z0 = -hl + hull.length * 0.04;
-    m.cuboid([-hb * 0.8, freeboard, z0], [hb * 0.8, freeboard + house_h, z0 + house_l], house_c, false);
+    // deck house at the stern: block with a window band and a funnel
+    let house_l = (hull.length * 0.12).max(5.0);
+    let house_h = 6.5;
+    let z0 = -hl + 1.0;
+    m.cuboid([-hb * 0.85, freeboard, z0], [hb * 0.85, freeboard + house_h, z0 + house_l], house_c, false);
     m.cuboid(
-        [-hb * 0.82, freeboard + house_h - 2.2, z0 - 0.05],
-        [hb * 0.82, freeboard + house_h - 1.0, z0 + house_l + 0.05],
+        [-hb * 0.87, freeboard + house_h - 2.0, z0 + house_l - 0.4],
+        [hb * 0.87, freeboard + house_h - 0.8, z0 + house_l + 0.05],
         window_c,
         false,
     );
+    m.cuboid([-0.8, freeboard + house_h, z0 + 0.8], [0.8, freeboard + house_h + 2.2, z0 + 2.6], hull_c, false);
 
-    // container stacks between the deck house and the bow
+    // container stacks between the deck house and the bow, full and even
     let [cw, ch, cl] = ContainerSize::Ft40.size(kit);
-    let rows = ((hull.beam * 0.9) / (cw + 0.1)).floor().max(1.0) as usize;
-    let start = z0 + house_l + 2.0;
-    let bays = ((bow - 2.0 - start) / (cl + 0.6)).floor().max(0.0) as usize;
+    let gap = 0.3;
+    let rows = (((hull.beam - 1.0) + gap) / (cw + gap)).floor().max(1.0) as usize;
+    let start = z0 + house_l + 1.0;
+    let bays = ((bow - 0.5 - start + gap) / (cl + gap)).floor().max(0.0) as usize;
     let mut rng = Rng::for_object(seed, "ship.stacks", &[key]);
-    let max_tiers = (hull.draft / 3.0).round().clamp(2.0, 6.0) as usize;
-    let boxes: Vec<PgMesh> = (0..4).map(|v| container(kit, seed, ContainerSize::Ft40, None, key * 8 + v)).collect();
+    let colours = kit.colors("container.paint");
     for bay in 0..bays {
-        let z = start + bay as f32 * (cl + 0.6) + cl / 2.0;
+        let z = start + bay as f32 * (cl + gap) + cl / 2.0;
         for row in 0..rows {
-            let x = (row as f32 - (rows as f32 - 1.0) / 2.0) * (cw + 0.1);
-            let tiers = 1 + rng.below(max_tiers);
+            let x = (row as f32 - (rows as f32 - 1.0) / 2.0) * (cw + gap);
             for tier in 0..tiers {
-                let b = &boxes[rng.below(boxes.len())];
-                let at: V3 = [x, freeboard + tier as f32 * ch, z];
-                m.extend_placed(b, &Place::at(at));
+                let paint = *rng.pick(colours);
+                let b = container(kit, seed, ContainerSize::Ft40, Some(paint), key * 64 + (bay * 8 + row * 2 + tier) as u64);
+                m.extend_placed(&b, &Place::at([x, freeboard + tier as f32 * ch, z]));
             }
         }
     }
     m
 }
 
-/// Flat rectangle `min`..`max` (scene x, z) at height `y`, without `hole`.
-fn plane_mesh(min: Vec2, max: Vec2, hole: Option<(Vec2, Vec2)>, y: f32) -> Mesh {
-    let mut rects = Vec::new();
-    match hole {
-        Some((a, b)) => {
-            let (a, b) = (a.clamp(min, max), b.clamp(min, max));
-            rects.push((min, Vec2::new(max.x, a.y)));
-            rects.push((Vec2::new(min.x, b.y), max));
-            rects.push((Vec2::new(min.x, a.y), Vec2::new(a.x, b.y)));
-            rects.push((Vec2::new(b.x, a.y), Vec2::new(max.x, b.y)));
-        }
-        None => rects.push((min, max)),
-    }
-    let mut positions = Vec::new();
-    for (a, b) in rects {
-        let (p00, p10, p01, p11) = ([a.x, y, a.y], [b.x, y, a.y], [a.x, y, b.y], [b.x, y, b.y]);
-        positions.extend([p00, p01, p11, p00, p11, p10]);
-    }
-    let n = positions.len();
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; n])
+/// Containers a placeholder ship of this hull carries.
+#[cfg(test)]
+fn ship_capacity(kit: &Kit, hull: Hull, tiers: usize) -> usize {
+    let [cw, _, cl] = ContainerSize::Ft40.size(kit);
+    let gap = 0.3;
+    let rows = (((hull.beam - 1.0) + gap) / (cw + gap)).floor().max(1.0) as usize;
+    let hl = hull.length / 2.0;
+    let start = -hl + 1.0 + (hull.length * 0.12).max(5.0) + 1.0;
+    let bow = hl - hull.length * 0.18;
+    let bays = ((bow - 0.5 - start + gap) / (cl + gap)).floor().max(0.0) as usize;
+    bays * rows * tiers
 }
 
 fn to_bevy(mesh: &PgMesh, kit: &Kit) -> Mesh {
     super::streets::to_bevy(mesh, kit)
-}
-
-fn patch_to_bevy(mesh: &PgMesh, kit: &Kit) -> Mesh {
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, mesh.positions.clone())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, mesh.normals.clone())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, mesh.linear_colors(&kit.palette))
 }
 
 /// Asks the weather at the port every few seconds and rebuilds the waves
@@ -337,7 +316,7 @@ pub fn follow_weather(
             let Some(link) = link else {
                 return;
             };
-            let (x, y) = h.offshore(f64::from(style.sea.patch_m) / 2.0, 0.0);
+            let (x, y) = h.offshore(f64::from(style.sea.roadstead_m) / 2.0, 0.0);
             let w = link.query(
                 "weather.at",
                 &json!({"face": frame.face, "x": x.round() as i64, "y": y.round() as i64}),
@@ -365,25 +344,29 @@ fn set_wind(sea: &mut Sea, bft: u8, from_deg: u16) {
     sea.state = SeaState::from_weather(&sea.kit, sea.seed, bft, from_deg, sea.harbour.map_or(0, |h| h.port));
 }
 
-/// Moves the wave patch and the ships.
+/// Hands time and waves to the water shader and moves the ships.
 pub fn animate(
     time: Res<Time>,
-    mut sea: ResMut<Sea>,
-    mut meshes: ResMut<Assets<Mesh>>,
+    sea: Res<Sea>,
+    mut materials: ResMut<Assets<WaterMaterial>>,
     mut ships: Query<(&mut Ship, &mut Transform)>,
 ) {
     let t = time.elapsed_secs();
     let dt = time.delta_secs().min(0.25);
-    let sea = &mut *sea;
-    if sea.harbour.is_none() {
-        return;
-    }
-    sea.surface.update(&sea.state, sea.centre.into(), t);
-    if let Some(mut mesh) = meshes.get_mut(&sea.patch) {
-        let m = &sea.surface.mesh;
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, m.positions.clone());
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, m.normals.clone());
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, m.linear_colors(&sea.kit.palette));
+    if let Some(mut m) = materials.get_mut(&sea.material) {
+        let p = &mut m.extension.params;
+        let state = &sea.state;
+        for (i, w) in state.waves.iter().take(MAX_WAVES).enumerate() {
+            p.waves_a[i] = Vec4::new(w.dir[0], w.dir[1], w.k, w.omega);
+            p.waves_b[i] = Vec4::new(w.amp, w.q, w.phase, 0.0);
+        }
+        let count = state.waves.len().min(MAX_WAVES);
+        p.misc = Vec4::new(t, count as f32, state.max_height(), sea.kit.num("sea.foam_level"));
+        let wind = Vec2::new(state.wind_dir.sin(), state.wind_dir.cos());
+        let ripple = 0.25 + 0.12 * f32::from(state.beaufort);
+        p.detail = Vec4::new(ripple, wind.x, wind.y, p.detail.w);
+        // crest foam from fresh breeze on (Beaufort 5), full in a gale
+        p.extra.x = ((f32::from(state.beaufort) - 4.0) / 4.0).clamp(0.0, 1.0);
     }
     for (mut ship, mut transform) in &mut ships {
         let ship = &mut *ship;
@@ -394,6 +377,23 @@ pub fn animate(
         transform.rotation = ship.yaw
             * Quat::from_rotation_x(-ship.motion.pitch)
             * Quat::from_rotation_z(ship.motion.roll);
+    }
+}
+
+/// Keeps the sea grid under the camera focus, moved in whole steps so the
+/// fine middle does not swim.
+pub fn follow_camera(
+    cams: Query<&super::camera::CityCamera>,
+    mut grids: Query<(&SeaGrid, &mut Transform)>,
+) {
+    let Ok(cam) = cams.single() else {
+        return;
+    };
+    for (grid, mut transform) in &mut grids {
+        let snapped = (cam.focus / grid.snap_m).round() * grid.snap_m;
+        if transform.translation.xz() != snapped {
+            transform.translation = Vec3::new(snapped.x, 0.0, snapped.y);
+        }
     }
 }
 
@@ -424,6 +424,127 @@ pub fn stats(sea: &Sea, ships: usize) -> Value {
     })
 }
 
+/// Waves the shader takes (procgen uses `sea.wave_count`, at most this many).
+pub const MAX_WAVES: usize = 8;
+
+#[derive(Clone, Copy, Debug, ShaderType)]
+pub struct WaterParams {
+    pub waves_a: [Vec4; MAX_WAVES],
+    pub waves_b: [Vec4; MAX_WAVES],
+    pub misc: Vec4,
+    pub detail: Vec4,
+    pub area: Vec4,
+    pub depth: Vec4,
+    pub deep: Vec4,
+    pub shallow: Vec4,
+    pub foam: Vec4,
+    pub sky: Vec4,
+    pub extra: Vec4,
+}
+
+/// Wave motion, depth colours, foam and sky reflection of the sea (`water.wesl`).
+#[derive(Asset, AsBindGroup, TypePath, Debug, Clone)]
+pub struct WaterExtension {
+    #[uniform(100)]
+    pub params: WaterParams,
+    /// Water depth below sea level, red channel, `depth_scale_m` per unit.
+    #[texture(101)]
+    #[sampler(102)]
+    pub depth_map: Handle<Image>,
+}
+
+pub type WaterMaterial = ExtendedMaterial<StandardMaterial, WaterExtension>;
+
+impl MaterialExtension for WaterExtension {
+    fn vertex_shader() -> ShaderRef {
+        "embedded://pp_client/world/water.wesl".into()
+    }
+    fn fragment_shader() -> ShaderRef {
+        "embedded://pp_client/world/water.wesl".into()
+    }
+    fn prepass_vertex_shader() -> ShaderRef {
+        "embedded://pp_client/world/water_prepass.wesl".into()
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+}
+
+/// Grid centred on the origin, `steps` cells from the middle to each side:
+/// `inner` metres wide in the middle, growing evenly so the last line lies
+/// `reach` metres out.
+pub fn sea_grid(steps: usize, inner: f32, reach: f32) -> Mesh {
+    let lines = grid_lines(steps, inner, reach);
+    let n = lines.len();
+    let mut positions = Vec::with_capacity(n * n);
+    for &z in &lines {
+        for &x in &lines {
+            positions.push([x, 0.0, z]);
+        }
+    }
+    let mut indices = Vec::with_capacity((n - 1) * (n - 1) * 6);
+    for j in 0..n - 1 {
+        for i in 0..n - 1 {
+            let a = (j * n + i) as u32;
+            let (b, c, d) = (a + 1, a + n as u32, a + n as u32 + 1);
+            // counter-clockwise seen from above (+Y)
+            indices.extend([a, c, d, a, d, b]);
+        }
+    }
+    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; n * n])
+        .with_inserted_indices(Indices::U32(indices))
+}
+
+/// Line positions from -reach to +reach: cell widths grow by a constant
+/// factor from `inner` in the middle.
+fn grid_lines(steps: usize, inner: f32, reach: f32) -> Vec<f32> {
+    let steps = steps.max(1);
+    // find the growth factor r with inner * (r^steps - 1) / (r - 1) = reach
+    let total = |r: f32| if (r - 1.0).abs() < 1e-6 { inner * steps as f32 } else { inner * (r.powi(steps as i32) - 1.0) / (r - 1.0) };
+    let (mut lo, mut hi) = (1.0f32, 2.0f32);
+    for _ in 0..60 {
+        let mid = (lo + hi) / 2.0;
+        if total(mid) < reach { lo = mid } else { hi = mid }
+    }
+    let r = (lo + hi) / 2.0;
+    let mut half = vec![0.0f32];
+    let mut w = inner;
+    for _ in 0..steps {
+        let next = half[half.len() - 1] + w;
+        half.push(next);
+        w *= r;
+    }
+    let mut lines: Vec<f32> = half.iter().rev().map(|v| -v).collect();
+    lines.extend(half.iter().skip(1));
+    lines
+}
+
+/// Water depth below sea level per terrain sample as an image in scene
+/// orientation (+x right, +z down the rows), 0 on land.
+fn depth_image(grid: &HeightGrid, scale_m: f32) -> Image {
+    let (nx, ny) = (grid.cells_x() + 1, grid.cells_y() + 1);
+    let mut data = vec![0u8; nx * ny];
+    for row in 0..ny {
+        // scene +z is face -y: the first row is the northern edge
+        let j = ny - 1 - row;
+        for i in 0..nx {
+            let depth = (-grid.h(i, j)).max(0.0);
+            data[row * nx + i] = ((depth / scale_m).clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+    }
+    let mut image = Image::new(
+        Extent3d { width: nx as u32, height: ny as u32, depth_or_array_layers: 1 },
+        TextureDimension::D2,
+        data,
+        TextureFormat::R8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = ImageSampler::linear();
+    image
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -443,14 +564,31 @@ mod tests {
     }
 
     #[test]
-    fn placeholder_ship_carries_containers_and_floats_at_its_draft() {
+    fn sea_grid_is_fine_in_the_middle_and_reaches_out() {
+        let lines = grid_lines(100, 1.0, 6000.0);
+        assert_eq!(lines.len(), 201);
+        assert!((lines[100]).abs() < 1e-6);
+        assert!((lines[101] - 1.0).abs() < 1e-4);
+        assert!((lines[200] - 6000.0).abs() < 1.0, "{}", lines[200]);
+        assert!((lines[0] + 6000.0).abs() < 1.0);
+        assert!(lines.windows(2).all(|w| w[1] > w[0]));
+    }
+
+    #[test]
+    fn placeholder_ships_carry_about_sixteen_containers() {
         let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
-        let hull = Hull { length: 140.0, beam: 22.0, draft: 8.0 };
-        let m = ship_mesh(&kit, &[0, 1, 2, 3, 4], 1, 0, hull);
+        let style = WorldStyle::builtin().unwrap();
+        let big = &style.sea.ships[0];
+        let hull = Hull { length: big.length_m, beam: big.beam_m, draft: big.draft_m };
+        assert_eq!(ship_capacity(&kit, hull, big.tiers), 16, "Keith 07.12.2026: about 16 containers");
+        for spec in &style.sea.ships {
+            let hull = Hull { length: spec.length_m, beam: spec.beam_m, draft: spec.draft_m };
+            assert!(ship_capacity(&kit, hull, spec.tiers) >= 4);
+        }
+        let m = ship_mesh(&kit, &[0, 1, 2, 3, 4], 1, 0, hull, big.tiers);
         let min_y = m.positions.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
         let max_z = m.positions.iter().map(|p| p[2]).fold(f32::MIN, f32::max);
-        assert!((min_y + 8.0).abs() < 1e-3);
-        assert!((max_z - 70.0).abs() < 1e-3);
-        assert!(m.triangle_count() > 10_000, "containers on deck: {}", m.triangle_count());
+        assert!((min_y + big.draft_m).abs() < 1e-3);
+        assert!((max_z - big.length_m / 2.0).abs() < 1e-3);
     }
 }

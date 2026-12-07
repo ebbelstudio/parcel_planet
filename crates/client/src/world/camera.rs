@@ -65,14 +65,14 @@ impl CityCamera {
 
     /// Looking out over the roadstead from the land behind the port.
     pub fn harbour(h: &super::sea::Harbour, frame: WorldFrame) -> Self {
-        let (x, y) = h.offshore(420.0, 0.0);
+        let (x, y) = h.offshore(230.0, 0.0);
         let p = frame.to_scene(x, y, 0.0);
         let (dx, dy) = h.seaward();
         Self {
             focus: Vec2::new(p.x, p.z),
             yaw_deg: (-dx as f32).atan2(dy as f32).to_degrees(),
-            pitch_deg: 22.0,
-            distance_m: 520.0,
+            pitch_deg: 26.0,
+            distance_m: 330.0,
         }
     }
 
@@ -278,6 +278,29 @@ pub fn set_preset(world: &mut World, name: &str) -> Option<Value> {
     let mut cam = q.single_mut(world).ok()?;
     *cam = preset;
     Some(cam.to_json())
+}
+
+
+/// Keeps the depth of field focused on the camera's focus point, for the
+/// city camera and the photo camera that rides along with it.
+pub fn focus_blur(
+    style: Res<WorldStyle>,
+    cams: Query<&CityCamera, Changed<CityCamera>>,
+    mut lenses: Query<&mut bevy::post_process::dof::DepthOfField>,
+) {
+    let Ok(cam) = cams.single() else {
+        return;
+    };
+    for mut dof in &mut lenses {
+        aim(&mut dof, &style, cam.distance_m);
+    }
+}
+
+/// Focus at `distance` with the aperture for that distance.
+pub fn aim(dof: &mut bevy::post_process::dof::DepthOfField, style: &WorldStyle, distance: f32) {
+    dof.focal_distance = distance;
+    dof.aperture_f_stops = style.depth_of_field.aperture_f_stops
+        * (style.camera.start_distance_m / distance.max(1.0)).max(1.0);
 }
 
 #[cfg(test)]

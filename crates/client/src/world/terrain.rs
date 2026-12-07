@@ -115,7 +115,7 @@ impl HeightGrid {
         self.ny - 1
     }
 
-    fn h(&self, i: usize, j: usize) -> f32 {
+    pub fn h(&self, i: usize, j: usize) -> f32 {
         self.height_m[j * self.nx + i]
     }
 

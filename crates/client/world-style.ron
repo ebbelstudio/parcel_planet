@@ -1,13 +1,16 @@
 // Look of the 3D world view (pp-client). Colours are palette ids from
 // assets/pipeline/palette.json (art style spec); no colour values in code.
 WorldStyle(
-    // Warm afternoon sun, cool sky light, soft shadows (art style spec "Licht macht die Stimmung").
-    sun_color: "light",
-    sun_illuminance: 9000.0,
-    sun_elevation_deg: 40.0,
+    // Warm late-afternoon sun with long shadows and warm fill light, as in
+    // Keith's reference pictures (07.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
+    sun_color: "plaster_cream",
+    sun_illuminance: 10000.0,
+    sun_elevation_deg: 32.0,
     sun_azimuth_deg: 220.0,
-    sky_color: "sky_blue",
-    ambient_brightness: 400.0,
+    sky_color: "plaster_cream",
+    // Colour of the sky the water reflects.
+    sky_reflection_color: "sky_blue",
+    ambient_brightness: 550.0,
     shadow_distance_m: 900.0,
     clear_color: "glass",
     fog_color: "glass",
@@ -61,15 +64,27 @@ WorldStyle(
     sea: (
         harbour_margin_m: 900,
         max_terrain_cells: 200000,
-        color: "water_deep",
-        // 1.0 draws the sea opaque: plane and wave patch then look the same
-        // whatever lies under them.
-        alpha: 1.0,
-        plane_below_m: 0.3,
+        // Ships ride at anchor within this distance off the port.
+        roadstead_m: 1200.0,
+        // Sea grid around the camera focus: steps cells from the middle to each
+        // side, inner_step_m wide in the middle, the last line reach_m out.
+        grid_steps: 140,
+        inner_step_m: 1.5,
+        reach_m: 7000.0,
+        deep_color: "water_deep",
+        shallow_color: "water_shallow",
+        foam_color: "light",
+        // Full deep colour from this depth on; depth map unit; waves reach
+        // full height from this depth; width of the surf along the shore.
+        deep_color_depth_m: 14.0,
+        depth_scale_m: 40.0,
+        full_waves_depth_m: 10.0,
+        shore_foam_m: 1.4,
+        // Sky in the water at grazing angles (0 none, 1 full), its brightness.
+        sky_reflection: 0.6,
+        sky_brightness: 1.0,
         // Terrain cells deeper than this under the sea are not drawn.
         deep_m: 12.0,
-        patch_m: 1200.0,
-        patch_cells: 120,
         weather_every_s: 5.0,
         quay_m: 240.0,
         // Placeholder hulls until the ship models exist.
@@ -78,12 +93,20 @@ WorldStyle(
         deck_color: "concrete",
         house_color: "light",
         window_color: "glass",
+        // Stylised, not to scale (Keith 07.12.2026): short hulls with about
+        // 16 real-size 40 ft containers on the biggest; the motion follows
+        // the hull size (procgen sea: smaller hulls rock more).
         ships: [
-            (length_m: 220.0, beam_m: 32.0, draft_m: 12.0, out_m: 520.0, side_m: -180.0, turn_deg: 25.0),
-            (length_m: 140.0, beam_m: 22.0, draft_m: 8.0, out_m: 330.0, side_m: 220.0, turn_deg: -40.0),
-            (length_m: 90.0, beam_m: 16.0, draft_m: 6.0, out_m: 800.0, side_m: 60.0, turn_deg: 70.0),
+            (length_m: 78.0, beam_m: 7.0, draft_m: 3.5, tiers: 2, out_m: 230.0, side_m: -70.0, turn_deg: 25.0),
+            (length_m: 60.0, beam_m: 7.0, draft_m: 3.0, tiers: 2, out_m: 170.0, side_m: 90.0, turn_deg: -40.0),
+            (length_m: 46.0, beam_m: 7.0, draft_m: 2.6, tiers: 1, out_m: 330.0, side_m: 40.0, turn_deg: 70.0),
         ],
     ),
+
+    // Diorama look (tilt-shift) as in Keith's reference pictures: the focus
+    // follows the camera distance; the aperture is set for start_distance_m and
+    // closes when the camera comes nearer, so close-ups do not drown in blur.
+    depth_of_field: (aperture_f_stops: 0.004, max_blur_px: 24.0),
 
     camera: (
         pitch_deg: 50.0,

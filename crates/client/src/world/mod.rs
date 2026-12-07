@@ -121,6 +121,8 @@ struct WorldMaterials {
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "terrain.wesl");
+        embedded_asset!(app, "water.wesl");
+        embedded_asset!(app, "water_prepass.wesl");
         let style = match WorldStyle::builtin() {
             Ok(s) => s,
             Err(err) => {
@@ -132,7 +134,10 @@ impl Plugin for WorldPlugin {
             error!(system = "client", code = "E-CLIENT-0013", error = %err, "palette missing");
             Palette::default()
         });
-        app.add_plugins(MaterialPlugin::<TerrainMaterial>::default())
+        app.add_plugins((
+            MaterialPlugin::<TerrainMaterial>::default(),
+            MaterialPlugin::<sea::WaterMaterial>::default(),
+        ))
             .insert_resource(style)
             .insert_resource(palette)
             .insert_resource(ModelLibrary::new(&self.root))
@@ -160,11 +165,11 @@ impl Plugin for WorldPlugin {
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
                     camera::control,
-                    (camera::keep_following.after(agents::move_travellers), camera::place).chain(),
+                    (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
-                    (sea::follow_weather, sea::animate).chain().run_if(resource_exists::<sea::Sea>),
+                    (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
                 ),
             );
     }
@@ -234,6 +239,7 @@ fn lens(
     ScreenSpaceAmbientOcclusion,
     bevy::anti_alias::smaa::Smaa,
     DistanceFog,
+    bevy::post_process::dof::DepthOfField,
 ) {
     (
         Camera3d::default(),
@@ -254,6 +260,16 @@ fn lens(
             },
             ..default()
         },
+        // Diorama look: sharp at the focus, soft before and behind it;
+        // the focus follows the camera distance (`camera::focus_blur`).
+        bevy::post_process::dof::DepthOfField {
+            mode: bevy::post_process::dof::DepthOfFieldMode::Gaussian,
+            focal_distance: style.camera.start_distance_m,
+            aperture_f_stops: style.depth_of_field.aperture_f_stops,
+            max_circle_of_confusion_diameter: style.depth_of_field.max_blur_px,
+            max_depth: style.fog_end_m,
+            ..default()
+        },
     )
 }
 
@@ -267,8 +283,8 @@ pub fn photo_camera(world: &mut World) -> Option<(Entity, Handle<Image>)> {
     use bevy::window::PrimaryWindow;
     let style = world.get_resource::<WorldStyle>()?.clone();
     let palette = world.get_resource::<Palette>()?.clone();
-    let mut cams = world.query_filtered::<Entity, With<camera::CityCamera>>();
-    let parent = cams.single(world).ok()?;
+    let mut cams = world.query::<(Entity, &camera::CityCamera)>();
+    let (parent, distance) = cams.single(world).map(|(e, c)| (e, c.distance_m)).ok()?;
     let mut windows = world.query_filtered::<&Window, With<PrimaryWindow>>();
     let size = windows.single(world).ok()?.physical_size();
     let mut image = Image::new_target_texture(
@@ -279,9 +295,11 @@ pub fn photo_camera(world: &mut World) -> Option<(Entity, Handle<Image>)> {
     );
     image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
     let handle = world.resource_mut::<Assets<Image>>().add(image);
+    let mut photo_lens = lens(&style, &palette);
+    camera::aim(&mut photo_lens.6, &style, distance);
     let photo = world
         .spawn((
-            lens(&style, &palette),
+            photo_lens,
             Camera {
                 order: 1,
                 ..default()
@@ -445,7 +463,7 @@ fn start_game(
     let (mut x0, mut y0, mut x1, mut y1) = (cx - half, cy - half, cx + half, cy + half);
     if let Some(h) = harbour {
         let m = style.sea.harbour_margin_m as f64;
-        let out = f64::from(style.sea.patch_m);
+        let out = f64::from(style.sea.roadstead_m);
         for (px, py) in [h.shore, h.offshore(out, 0.0)] {
             x0 = x0.min((px - m) as i64);
             y0 = y0.min((py - m) as i64);

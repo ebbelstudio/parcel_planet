@@ -14,6 +14,7 @@ pub struct WorldStyle {
     pub sun_elevation_deg: f32,
     pub sun_azimuth_deg: f32,
     pub sky_color: String,
+    pub sky_reflection_color: String,
     pub ambient_brightness: f32,
     pub shadow_distance_m: f32,
     pub clear_color: String,
@@ -41,7 +42,16 @@ pub struct WorldStyle {
     pub start_hour: u64,
     pub max_travellers: usize,
     pub sea: SeaStyle,
+    pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
+}
+
+/// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DepthOfFieldStyle {
+    pub aperture_f_stops: f32,
+    pub max_blur_px: f32,
 }
 
 /// Sea, harbour and ships at anchor (`world::sea`).
@@ -50,12 +60,20 @@ pub struct WorldStyle {
 pub struct SeaStyle {
     pub harbour_margin_m: i64,
     pub max_terrain_cells: usize,
-    pub color: String,
-    pub alpha: f32,
-    pub plane_below_m: f32,
+    pub roadstead_m: f32,
+    pub grid_steps: usize,
+    pub inner_step_m: f32,
+    pub reach_m: f32,
+    pub deep_color: String,
+    pub shallow_color: String,
+    pub foam_color: String,
+    pub deep_color_depth_m: f32,
+    pub depth_scale_m: f32,
+    pub full_waves_depth_m: f32,
+    pub shore_foam_m: f32,
+    pub sky_reflection: f32,
+    pub sky_brightness: f32,
     pub deep_m: f32,
-    pub patch_m: f32,
-    pub patch_cells: usize,
     pub weather_every_s: f32,
     pub quay_m: f32,
     pub hull_color: String,
@@ -66,7 +84,7 @@ pub struct SeaStyle {
     pub ships: Vec<ShipStyle>,
 }
 
-/// One ship at anchor: hull size and place off the port (metres seaward,
+/// One ship at anchor: hull size, container tiers and place off the port (metres seaward,
 /// metres to the right seen from land, bow turned from the seaward direction).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -74,6 +92,8 @@ pub struct ShipStyle {
     pub length_m: f32,
     pub beam_m: f32,
     pub draft_m: f32,
+    /// Container tiers on deck.
+    pub tiers: usize,
     pub out_m: f32,
     pub side_m: f32,
     pub turn_deg: f32,
@@ -162,7 +182,10 @@ mod tests {
             &style.clear_color,
             &style.fog_color,
             &style.bus_color,
-            &style.sea.color,
+            &style.sky_reflection_color,
+            &style.sea.deep_color,
+            &style.sea.shallow_color,
+            &style.sea.foam_color,
             &style.sea.hull_color,
             &style.sea.bottom_color,
             &style.sea.deck_color,
