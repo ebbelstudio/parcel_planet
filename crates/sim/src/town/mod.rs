@@ -262,7 +262,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         .collect();
     let near = Terrain {
         rivers: &near_rivers,
-        coast: t.coast.clone(),
+        coast: t.coast,
         ..*t
     };
     let half = radius * 3 / 2 + 1000;

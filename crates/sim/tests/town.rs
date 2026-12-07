@@ -135,7 +135,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
 #[ignore = "writes SVG plans of cities to PP_SVG_DIR for a look by eye"]
 fn dump_city_plans() {
     let dir = std::env::var("PP_SVG_DIR").expect("set PP_SVG_DIR");
-    let g = game(5, 12, 60_000);
+    let g = game(5, 4, 60_000);
     let sg = &g.worldgen().streets;
     let widths =
         [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|c| CityStreets::width_dm(sg, c));
@@ -195,7 +195,7 @@ fn house_corners(p: &sim::town::Plot) -> Vec<(f64, f64)> {
 
 #[test]
 fn cities_get_streets_blocks_plots_and_houses() {
-    let g = game(7, 6, 30_000);
+    let g = game(7, 4, 30_000);
     let st = g.state();
     let sg = &g.worldgen().streets;
     assert_eq!(st.streets.len(), st.cities.len());
@@ -421,9 +421,9 @@ fn cities_get_streets_blocks_plots_and_houses() {
 
 #[test]
 fn street_layouts_are_deterministic_and_queryable() {
-    let (a, b) = (game(3, 6, 12_000), game(3, 6, 12_000));
+    let (a, b) = (game(3, 4, 12_000), game(3, 4, 12_000));
     assert_eq!(a.state().streets, b.state().streets);
-    let c = game(4, 6, 12_000);
+    let c = game(4, 4, 12_000);
     assert_ne!(a.state().streets[0].segments, c.state().streets[0].segments);
     let streets = a
         .query("city.streets", &serde_json::json!({"city": 0}))
@@ -572,7 +572,7 @@ fn fullness(st: &CityStreets, misses: &mut Vec<(f64, f64)>) -> (i64, i64, i64) {
 /// streets. The land of a built block belongs to its plots.
 #[test]
 fn built_blocks_are_full_of_plots() {
-    let g = game(5, 12, 60_000);
+    let g = game(5, 4, 60_000);
     for (i, st) in g.state().streets.iter().enumerate() {
         let (inner, edge, open) = fullness(st, &mut Vec::new());
         assert!(
@@ -590,7 +590,7 @@ fn built_blocks_are_full_of_plots() {
 #[test]
 #[ignore = "prints how full the blocks of some cities are"]
 fn dump_fullness() {
-    let g = game(5, 12, 60_000);
+    let g = game(5, 4, 60_000);
     for (i, st) in g.state().streets.iter().enumerate() {
         println!("city {i}: {:?}", fullness(st, &mut Vec::new()));
     }

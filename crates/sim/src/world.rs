@@ -1,17 +1,19 @@
 //! Cities, buildings and world generation.
 
 use crate::citizens::Citizens;
+use crate::land::{Land, biome_id};
 use crate::rng::Rng;
 use crate::terrain::{Coast, DIRS, Terrain};
 use crate::town::{self, CityStreets, RoadClass};
-use crate::trig::angle_of;
 use content::{BuildingForm, BuildingKind, ContentSet, Setup, Wealth, WorldGen};
 use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
-/// Position on the planet: one of the six cube faces plus metres on that face.
-/// The planet thread maps faces to the sphere; the simulation only needs
-/// distances within a city, which share one face.
+/// Position on the planet: the flat chart of a city (`face` is the index of
+/// the city) plus metres east and north of the city's anchor. The planet
+/// maps charts to the sphere (`crate::land`); the simulation only needs
+/// distances within a city.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorldPos {
     pub face: u8,
@@ -20,8 +22,8 @@ pub struct WorldPos {
 }
 
 impl WorldPos {
-    /// Manhattan distance in metres (same face; cross-face trips come with
-    /// long-distance traffic later).
+    /// Manhattan distance in metres (same chart; trips between cities come
+    /// with long-distance traffic later).
     pub fn manhattan_m(self, other: WorldPos) -> u64 {
         u64::from(self.x_m.abs_diff(other.x_m)) + u64::from(self.y_m.abs_diff(other.y_m))
     }
@@ -57,8 +59,8 @@ pub struct Building {
     pub nearest_shop: u32,
 }
 
-/// A country (Staat): neighbouring cities on one cube face with a shared
-/// biome, its resources and one industry that works there with a bonus.
+/// A country (Staat) of the planet with the biome around its capital, its
+/// resources and one industry that works there with a bonus.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Country {
     pub id: CountryId,
@@ -67,7 +69,8 @@ pub struct Country {
     pub favoured_industry: IndustryId,
 }
 
-/// A river near a city: a line of points (metres, on the city's face).
+/// A piece of a river near a city: a line of points (metres, on the city's
+/// chart) from one coarse cell of the planet to the next downstream.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct River {
     pub city: CityId,
@@ -101,39 +104,15 @@ pub struct GeneratedWorld {
     pub cities: Vec<City>,
     pub buildings: Vec<Building>,
     pub citizens: Citizens,
+    pub land: Arc<Land>,
 }
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum WorldError {
     #[error("city {city} needs {buildings} buildings and found no room for them")]
     CityTooLarge { city: CityId, buildings: usize },
-}
-
-/// Compass headings from a city to its country's neighbouring cities and
-/// out to sea from its port: the main roads go there first.
-fn main_road_targets(
-    ci: usize,
-    centres: &[WorldPos],
-    country: &[CountryId],
-    ports: &[Port],
-) -> Vec<i64> {
-    let c = centres[ci];
-    let mut out: Vec<(i64, i64)> = centres
-        .iter()
-        .enumerate()
-        .filter(|&(j, o)| j != ci && country[j] == country[ci] && o.face == c.face)
-        .map(|(_, o)| {
-            let (dx, dy) = (i64::from(o.x_m - c.x_m), i64::from(o.y_m - c.y_m));
-            (dx * dx + dy * dy, angle_of(dx, dy))
-        })
-        .collect();
-    out.sort();
-    out.truncate(2);
-    let mut headings: Vec<i64> = out.into_iter().map(|(_, h)| h).collect();
-    if let Some(p) = ports.iter().find(|p| p.city.index() == ci) {
-        headings.push(i64::from(p.sea_dir_deg));
-    }
-    headings
+    #[error("the setup wants {wanted} cities, the planet has {found} towns")]
+    TooFewTowns { wanted: u16, found: u16 },
 }
 
 /// A planned building: type index, kind, residents cap, jobs cap.
@@ -365,73 +344,55 @@ pub fn generate_name(rng: &mut Rng, wg: &WorldGen) -> String {
     }
 }
 
-/// A river that crosses the city area in a wandering line.
-fn generate_river(rng: &mut Rng, wg: &WorldGen, city: CityId, center: WorldPos) -> River {
-    let t = &wg.terrain;
-    let base = rng.below(16) as usize;
-    let len = i64::from(t.river_length_m);
-    let (dx, dy) = DIRS[base];
-    let (px, py) = DIRS[(base + 4) % 16];
-    // Shift sideways so that not every river runs through the centre.
-    let offset = rng.range_inclusive(0, (len / 2) as u64) as i64 - len / 4;
-    let mut x = i64::from(center.x_m) - dx * len / 2000 + px * offset / 1000;
-    let mut y = i64::from(center.y_m) - dy * len / 2000 + py * offset / 1000;
-    let mut dir = base as i64;
-    let mut points = vec![(x as i32, y as i32)];
-    let seg = i64::from(t.river_segment_m);
-    for _ in 0..(len / seg.max(1)) {
-        if rng.below(1000) < u64::from(t.river_turn_permille) {
-            // Turn by one step, but never more than two steps off course.
-            let turn = if rng.below(2) == 0 { -1 } else { 1 };
-            if (dir + turn - base as i64).abs() <= 2 {
-                dir += turn;
+/// River pieces of a city's chart as the game keeps them.
+fn rivers_of(land: &Land, city: CityId) -> Vec<River> {
+    land.charts[city.index()]
+        .rivers()
+        .iter()
+        .filter(|c| c.line.len() >= 2)
+        .map(|c| {
+            let points: Vec<(i32, i32)> = c
+                .line
+                .iter()
+                .map(|p| (p.x_dm.div_euclid(10), p.y_dm.div_euclid(10)))
+                .collect();
+            let bbox = points.iter().fold(
+                (i32::MAX, i32::MAX, i32::MIN, i32::MIN),
+                |(a, b, c, d), &(x, y)| (a.min(x), b.min(y), c.max(x), d.max(y)),
+            );
+            River {
+                city,
+                face: city.0 as u8,
+                width_m: (u32::from(*c.width_dm.iter().max().expect("points")) / 10).max(1),
+                points,
+                bbox,
             }
-        }
-        let (sx, sy) = DIRS[dir.rem_euclid(16) as usize];
-        x += sx * seg / 1000;
-        y += sy * seg / 1000;
-        points.push((x as i32, y as i32));
-    }
-    let width_m =
-        rng.range_inclusive(u64::from(t.river_width_m.0), u64::from(t.river_width_m.1)) as u32;
-    let bbox = points.iter().fold(
-        (i32::MAX, i32::MAX, i32::MIN, i32::MIN),
-        |(a, b, c, d), &(x, y)| (a.min(x), b.min(y), c.max(x), d.max(y)),
-    );
-    River {
-        city,
-        face: center.face,
-        width_m,
-        points,
-        bbox,
-    }
+        })
+        .collect()
 }
 
 /// Ports: every city with the sea within `port_max_coast_m` of its centre
 /// gets one on the nearest shore; a country without such a city gets one at
-/// its city nearest the sea.
-fn place_ports(coast: &Coast<'_>, city_country: &[CountryId], centres: &[WorldPos]) -> Vec<Port> {
-    let o = coast.params;
+/// its city nearest the sea, if any of its cities sees the sea at all.
+fn place_ports(land: &Land, o: &content::OceanGen, city_country: &[CountryId]) -> Vec<Port> {
     let step = i64::from(o.port_step_m);
-    // The shore is never farther from a city than the widest coast.
-    let limit = i64::from(o.coast_m + o.coast_noise_m) + step;
-    let shores: Vec<Option<(i64, usize, WorldPos)>> = centres
-        .iter()
-        .map(|c| {
-            let (cx, cy) = (i64::from(c.x_m), i64::from(c.y_m));
+    let shores: Vec<Option<(i64, usize, WorldPos)>> = (0..city_country.len())
+        .map(|ci| {
+            let face = ci as u8;
+            let limit = land.half_m(face);
             (0..DIRS.len())
                 .filter_map(|d| {
                     let (dx, dy) = DIRS[d];
-                    let at = |k: i64| (cx + dx * k * step / 1000, cy + dy * k * step / 1000);
+                    let at = |k: i64| (dx * k * step / 1000, dy * k * step / 1000);
                     (1..=limit / step)
                         .find(|&k| {
                             let (x, y) = at(k);
-                            coast.is_sea(c.face, x, y)
+                            land.is_sea(face, x, y)
                         })
                         .map(|k| {
                             let (x, y) = at(k - 1);
                             let pos = WorldPos {
-                                face: c.face,
+                                face,
                                 x_m: x as i32,
                                 y_m: y as i32,
                             };
@@ -464,7 +425,7 @@ fn place_ports(coast: &Coast<'_>, city_country: &[CountryId], centres: &[WorldPo
     countries.sort();
     countries.dedup();
     for country in countries.into_iter().filter(|c| !served.contains(c)) {
-        let best = (0..centres.len())
+        let best = (0..city_country.len())
             .filter(|&ci| city_country[ci] == country)
             .filter_map(|ci| shores[ci].map(|s| (s.0, ci, s)))
             .min_by_key(|&(dist, ci, _)| (dist, ci));
@@ -499,8 +460,21 @@ pub fn generate(
     let mut rng = Rng::stream(seed, 1);
     let cities = cities.max(1);
 
-    // Distribute population: every city gets a weight 1..=4.
-    let weights: Vec<u64> = (0..cities).map(|_| rng.range_inclusive(1, 4)).collect();
+    let land = Arc::new(Land::build(
+        seed,
+        content,
+        &setup.worldgen,
+        &setup.planet,
+        cities,
+    )?);
+    let planet = &land.world;
+
+    // Distribute population by the weight the planet gives each town.
+    let weights: Vec<u64> = land
+        .towns
+        .iter()
+        .map(|&t| u64::from(planet.cities[t as usize].share_permille.max(1)))
+        .collect();
     let total_w: u64 = weights.iter().sum();
     let mut pops: Vec<u32> = weights
         .iter()
@@ -509,26 +483,30 @@ pub fn generate(
     let assigned: u32 = pops.iter().sum();
     pops[0] += population - assigned;
 
-    // Countries: neighbouring city slots on the same face form a country.
-    let cpc = wg.cities_per_country.max(1) as usize;
-    let mut country_keys: Vec<(u8, usize)> = Vec::new();
-    let city_country: Vec<CountryId> = (0..cities as usize)
-        .map(|ci| {
-            let key = ((ci % 6) as u8, (ci / 6) / cpc);
-            let idx = country_keys
+    // Countries of the planet that have a city in this game, in the order
+    // their first city appears.
+    let mut planet_countries: Vec<u8> = Vec::new();
+    let city_country: Vec<CountryId> = land
+        .towns
+        .iter()
+        .map(|&t| {
+            let pc = planet.cities[t as usize].country;
+            let idx = planet_countries
                 .iter()
-                .position(|k| *k == key)
+                .position(|c| *c == pc)
                 .unwrap_or_else(|| {
-                    country_keys.push(key);
-                    country_keys.len() - 1
+                    planet_countries.push(pc);
+                    planet_countries.len() - 1
                 });
             CountryId(idx as u16)
         })
         .collect();
-    let countries: Vec<Country> = (0..country_keys.len())
-        .map(|i| {
-            let (biome, _) = &wg.biomes[rng.weighted(&wg.biomes)];
-            let resources = &content.biomes[biome].resources;
+    let countries: Vec<Country> = planet_countries
+        .iter()
+        .enumerate()
+        .map(|(i, &pc)| {
+            let biome: BiomeId = biome_id(planet.lead_biome[usize::from(pc)]);
+            let resources = &content.biomes[&biome].resources;
             let workable: Vec<&IndustryId> = content
                 .industries
                 .values()
@@ -539,48 +517,32 @@ pub fn generate(
             Country {
                 id: CountryId(i as u16),
                 name: generate_name(&mut rng, wg),
-                biome: biome.clone(),
+                biome,
                 favoured_industry: favoured,
             }
         })
         .collect();
-    // City centres: a country's cities in a row, countries in rows apart.
-    let centres: Vec<WorldPos> = (0..cities as usize)
-        .map(|ci| {
-            let slot = (ci / 6) as i32;
-            let cpc = cpc as i32;
-            WorldPos {
-                face: (ci % 6) as u8,
-                x_m: (slot % cpc) * wg.city_spacing_m as i32,
-                y_m: (slot / cpc) * wg.country_spacing_m as i32,
-            }
+    // Every city is the anchor of its own chart.
+    let centres: Vec<WorldPos> = (0..cities)
+        .map(|ci| WorldPos {
+            face: ci as u8,
+            x_m: 0,
+            y_m: 0,
         })
         .collect();
-    let coast = Coast::new(
-        seed,
-        &wg.ocean,
-        city_country.iter().copied().zip(centres.iter().copied()),
-    );
-    let ports = place_ports(&coast, &city_country, &centres);
+    let ports = place_ports(&land, &wg.ocean, &city_country);
     let mut rivers: Vec<River> = Vec::new();
 
     // Names and rivers first: the streets need the terrain of all cities.
     let mut out_cities: Vec<City> = Vec::with_capacity(cities as usize);
     for (ci, &pop) in pops.iter().enumerate() {
         let id = CityId(ci as u16);
-        let center = centres[ci];
-        let name = generate_name(&mut rng, wg);
-        let country = city_country[ci];
-        let biome = &content.biomes[&countries[country.index()].biome];
-        let (rmin, rmax) = biome.rivers_per_city;
-        for _ in 0..rng.range_inclusive(u64::from(rmin), u64::from(rmax)) {
-            rivers.push(generate_river(&mut rng, wg, id, center));
-        }
+        rivers.extend(rivers_of(&land, id));
         out_cities.push(City {
             id,
-            country,
-            name,
-            center,
+            country: city_country[ci],
+            name: generate_name(&mut rng, wg),
+            center: centres[ci],
             population: pop,
             trips_today: [0; 3],
             trips_yesterday: [0; 3],
@@ -593,14 +555,11 @@ pub fn generate(
         content,
         params: &wg.terrain,
         weather: &wg.weather,
-        coast: Coast::new(
-            seed,
-            &wg.ocean,
-            city_country.iter().copied().zip(centres.iter().copied()),
-        ),
+        coast: Coast::new(&land, &wg.ocean),
         cities: &out_cities,
         countries: &countries,
         rivers: &rivers,
+        land: &land,
     };
 
     let mut buildings: Vec<Building> = Vec::new();
@@ -661,7 +620,12 @@ pub fn generate(
         rng.shuffle(&mut planned);
 
         // Streets and plots, laid out again larger until every building fits.
-        let towards = main_road_targets(ci, &centres, &city_country, &ports);
+        // The first main roads follow the long-distance roads and lead to the port.
+        let mut towards = land.road_headings(ci);
+        towards.truncate(2);
+        if let Some(p) = ports.iter().find(|p| p.city.index() == ci) {
+            towards.push(i64::from(p.sea_dir_deg));
+        }
         let st = &wg.streets;
         let need = planned.len() as u64 * u64::from(st.area_per_building_m2);
         let mut radius =
@@ -781,7 +745,6 @@ pub fn generate(
         }
     }
 
-    drop(terrain);
     Ok(GeneratedWorld {
         countries,
         rivers,
@@ -790,5 +753,6 @@ pub fn generate(
         cities: out_cities,
         buildings,
         citizens,
+        land,
     })
 }
