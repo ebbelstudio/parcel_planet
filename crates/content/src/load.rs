@@ -777,6 +777,10 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
         }
     }
 
+    for r in c.resources.values() {
+        check_asset(ctx, "resource", r.id.as_str(), "model", &r.model);
+    }
+
     for i in c.industries.values() {
         let id = i.id.as_str();
         if i.inputs.is_empty() {
