@@ -402,6 +402,68 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if !orders.insert(t.order) {
             ctx.entry_error("parcel_tier", t.id.as_str(), "order", "order is used twice");
         }
+        let size = t.size_mm;
+        let flat_ok = size.w > 0 && size.h > 0 && size.d == 0;
+        let solid_ok = size.dims().iter().all(|&d| d > 0);
+        match t.kind {
+            ShipmentKind::Letter if !flat_ok => ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "size_mm",
+                "a letter is flat: w and h greater than 0, d = 0",
+            ),
+            ShipmentKind::Parcel if !solid_ok => ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "size_mm",
+                "all sizes must be greater than 0",
+            ),
+            _ => {}
+        }
+    }
+
+    // Parcels stack without gaps: every edge divides each vehicle's grid
+    // cell, and two parcels of one tier make the next (A-series rule).
+    let mut parcels: Vec<&ParcelTier> = c
+        .parcel_tiers
+        .values()
+        .filter(|t| t.kind == ShipmentKind::Parcel)
+        .collect();
+    parcels.sort_by_key(|t| t.order);
+    for t in &parcels {
+        for v in c.vehicles.values() {
+            let cell = v.interior_grid.cell_mm;
+            if cell > 0
+                && t.size_mm
+                    .dims()
+                    .iter()
+                    .any(|&d| d > cell || d == 0 || cell % d != 0)
+            {
+                ctx.entry_error(
+                    "parcel_tier",
+                    t.id.as_str(),
+                    "size_mm",
+                    format!(
+                        "every edge must divide the {cell} mm grid cell of vehicle {}",
+                        v.id.as_str()
+                    ),
+                );
+            }
+        }
+    }
+    for pair in parcels.windows(2) {
+        let (small, big) = (pair[0], pair[1]);
+        if small.size_mm.volume_mm3() * 2 != big.size_mm.volume_mm3() {
+            ctx.entry_error(
+                "parcel_tier",
+                big.id.as_str(),
+                "size_mm",
+                format!(
+                    "must hold exactly two parcels of tier {} (A-series rule)",
+                    small.id.as_str()
+                ),
+            );
+        }
     }
 
     for a in c.add_ons.values() {
@@ -458,7 +520,7 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "all sizes must be greater than 0",
             );
         }
-        check_asset(ctx, "vehicle", id, &v.model);
+        check_asset(ctx, "vehicle", id, "model", &v.model);
     }
 
     for b in c.buildings.values() {
@@ -483,7 +545,21 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 {
             ctx.entry_error("building", id, "footprint_m", "must be greater than 0");
         }
-        check_asset(ctx, "building", id, &b.model);
+        if b.models.is_empty() {
+            ctx.entry_error("building", id, "models", "needs at least one model");
+        }
+        let mut seen = BTreeSet::new();
+        for m in &b.models {
+            if !seen.insert(m) {
+                ctx.entry_error(
+                    "building",
+                    id,
+                    "models",
+                    format!("model {m} is listed twice"),
+                );
+            }
+            check_asset(ctx, "building", id, "models", m);
+        }
     }
 
     for w in c.worldgen.values() {
@@ -576,23 +652,23 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_balance(ctx, c, balance_src);
 }
 
-fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, model: &str) {
+fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, model: &str) {
     if !is_valid_content_id(model) {
         ctx.entry_error(
             kind,
             id,
-            "model",
+            field,
             format!("asset id {model:?} must use a-z, 0-9 and _ only"),
         );
         return;
     }
-    let path = ctx.root.join("assets/models").join(format!("{model}.glb"));
-    if !path.exists() {
-        let msg = format!("3D model assets/models/{model}.glb is missing");
+    if crate::assets::resolve_model(ctx.root, model).is_none() {
+        let dir = crate::assets::model_dir(model);
+        let msg = format!("3D model {}/{model}_v*.glb is missing", dir.display());
         if ctx.options.strict_assets {
-            ctx.entry_error(kind, id, "model", msg);
+            ctx.entry_error(kind, id, field, msg);
         } else {
-            ctx.entry_warning(kind, id, "model", msg);
+            ctx.entry_warning(kind, id, field, msg);
         }
     }
 }

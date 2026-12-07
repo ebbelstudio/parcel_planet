@@ -23,6 +23,9 @@ Format ist RON (Rusts eigenes, gut lesbares Datenformat). Jede Datei beschreibt 
 - Jeder Eintrag hat eine `id` aus Kleinbuchstaben und Unterstrich, eindeutig je Typ, nie umbenannt. Gelöschte IDs bleiben als Verweis auf einen Nachfolger stehen, damit alte Spielstände laden.
 - Texte stehen nie in Datendateien, nur Text-Schlüssel (`name_key`, `desc_key`).
 - Modelle werden über die Asset-ID verknüpft (`model: "veh_postvan_a"`), Icons über Icon-Namen aus dem UI-Kit.
+  Die Datei liegt nach Art-Style-Spec unter assets/models/<Präfix>/<ID>_v<NN>.glb (Präfix = Teil der ID vor dem
+  ersten Unterstrich); die höchste Version gilt. Gebäudetypen haben eine Variantenliste (`models: [...]`),
+  die Darstellung wählt je Gebäude fest eine Variante (Gebäude-ID modulo Anzahl), die Simulation speichert dafür nichts. Fehlende Modelle sind Warnungen, mit `strict_assets` Fehler.
 - Daten enthalten keine Kommazahlen, Bruchteile werden in kleineren Einheiten angegeben (`cell_mm: 500` statt 0,5 m). Zahlen haben Einheiten im Feldnamen: `capacity_l`, `speed_kmh`, `price_cents`, `weight_kg`, `duration_ticks`.
 - Geld ist die fiktive Planetenwährung Coins und wird als ganze Zahl in Hundertsteln gespeichert, nie als Kommazahl (Determinismus). Feldnamen behalten das Suffix `_cents`.
 - Bauteile beschreiben Grundfläche, Ebenen, Anschlüsse und Eigenschaften für den Raster-Editor (siehe `raster-editor.md`).
@@ -63,3 +66,4 @@ Vehicle(
 - Das Spiel startet nur mit fehlerfreien Daten. `content-check` meldet absichtlich kaputte Testdateien korrekt.
 - Ein neuer Fahrzeugtyp lässt sich ohne Code-Änderung hinzufügen und erscheint im Kaufmenü.
 - Alle Werte aus dem Design-Dokument (Paketstufen, Zusatzleistungen, Warengruppen) liegen als Daten vor.
+- Paketmaße (`size_mm`, B × H × T in mm) folgen dem DIN-A-Prinzip: zwei Pakete einer Stufe ergeben die nächste, jede Kante teilt das Rasterfeld jedes Fahrzeugs, Briefe sind flach (T = 0). `content-check` lehnt Abweichungen ab (Test: `syntax_error_and_range_errors_are_reported`).

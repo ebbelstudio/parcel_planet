@@ -93,7 +93,15 @@ fn syntax_error_and_range_errors_are_reported() {
     let path = root.join("content/parcels/tiers/tiers.ron");
     let text = std::fs::read_to_string(&path)
         .unwrap()
-        .replace("max_weight_g: 3000", "max_weight_g: 0");
+        .replace("max_weight_g: 3000", "max_weight_g: 0")
+        .replace(
+            "size_mm: (w: 500, h: 250, d: 500)",
+            "size_mm: (w: 500, h: 300, d: 500)",
+        )
+        .replace(
+            "size_mm: (w: 250, h: 125, d: 0)",
+            "size_mm: (w: 250, h: 125, d: 5)",
+        );
     std::fs::write(&path, text).unwrap();
     let errors = errors_for(&root);
     assert!(
@@ -107,6 +115,17 @@ fn syntax_error_and_range_errors_are_reported() {
             .iter()
             .any(|e| e.entry.as_deref() == Some("s") && e.field.as_deref() == Some("max_weight_g"))
     );
+    // Parcel sizes: a thick letter, an edge off the grid, a broken A-series step.
+    let size_errors = |id: &str| {
+        errors
+            .iter()
+            .filter(|e| e.entry.as_deref() == Some(id) && e.field.as_deref() == Some("size_mm"))
+            .count()
+    };
+    assert_eq!(size_errors("letter"), 1, "{errors:?}");
+    assert!(size_errors("l") >= 2, "{errors:?}"); // off grid and not 2 × m
+    assert_eq!(size_errors("xl"), 1, "{errors:?}"); // not 2 × l
+    assert_eq!(size_errors("m"), 0, "{errors:?}");
     std::fs::remove_dir_all(root).unwrap();
 }
 
@@ -171,18 +190,44 @@ fn new_vehicle_type_needs_no_code() {
 #[test]
 fn strict_assets_turns_missing_models_into_errors() {
     let root = scratch("assets");
-    let errors = match ContentSet::load(
-        &root,
-        &LoadOptions {
-            strict_assets: true,
-        },
-    ) {
-        Ok(_) => Vec::new(),
-        Err(e) => e,
+    let strict = LoadOptions {
+        strict_assets: true,
     };
-    if root.join("assets/models").exists() {
-        return;
+    let content = ContentSet::load(&root, &LoadOptions::default())
+        .expect("valid")
+        .content;
+    let mut ids: Vec<String> = content.vehicles.values().map(|v| v.model.clone()).collect();
+    for b in content.buildings.values() {
+        ids.extend(b.models.iter().cloned());
     }
-    assert!(errors.iter().any(|e| e.field.as_deref() == Some("model")));
+    // Every model present (some in several versions): strict load passes.
+    for id in &ids {
+        let dir = root.join(content::assets::model_dir(id));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{id}_v01.glb")), b"").unwrap();
+        std::fs::write(dir.join(format!("{id}_v02.glb")), b"").unwrap();
+    }
+    assert!(ContentSet::load(&root, &strict).is_ok());
+
+    // One building variant missing: error on the building's models field.
+    let missing = "bld_shop_f";
+    for v in ["v01", "v02"] {
+        std::fs::remove_file(
+            root.join(content::assets::model_dir(missing))
+                .join(format!("{missing}_{v}.glb")),
+        )
+        .unwrap();
+    }
+    let Err(errors) = ContentSet::load(&root, &strict) else {
+        panic!("missing model must fail in strict mode");
+    };
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some("shop_market")
+                && e.field.as_deref() == Some("models")
+                && e.message.contains(missing)),
+        "{errors:?}"
+    );
     std::fs::remove_dir_all(root).unwrap();
 }

@@ -37,8 +37,31 @@ pub struct ParcelTier {
     pub example_key: String,
     pub kind: ShipmentKind,
     pub max_weight_g: u32,
+    /// Outer size in millimetres. Letters are flat (`d` = 0); parcels follow
+    /// the A-series rule: two parcels of one tier make the next tier.
+    pub size_mm: SizeMm,
     /// Sort order from smallest to largest.
     pub order: u8,
+}
+
+/// Width × height × depth in whole millimetres.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SizeMm {
+    pub w: u32,
+    pub h: u32,
+    pub d: u32,
+}
+
+impl SizeMm {
+    /// Volume in cubic millimetres.
+    pub fn volume_mm3(self) -> u64 {
+        u64::from(self.w) * u64::from(self.h) * u64::from(self.d)
+    }
+
+    pub fn dims(self) -> [u32; 3] {
+        [self.w, self.h, self.d]
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -144,7 +167,8 @@ pub struct Building {
     pub residents: u32,
     pub jobs: u32,
     pub footprint_m: (u32, u32),
-    pub model: String,
+    /// Model variants (asset ids); rendering picks `building id % len`.
+    pub models: Vec<String>,
 }
 
 /// Parameters of world and city generation.
