@@ -1,13 +1,31 @@
 {
   "id": "prop_parcel_m_a",
-  "object": "medium cardboard moving box, brown soil colored, mustard tape cross over the top, hand-hole cutouts on two sides, blank label patch, crisp box shape with perfectly flat top and flat bottom so it stacks, nothing sticking out above or below",
+  "object": "long box, twice as long as it is wide and high, brown corrugated cardboard shipping box in soil brown, mustard yellow packing tape, the same brown cardboard on all sides, nothing attached to the box, tape cross over the top, small blank white label patch, two hand-hole cutouts, crisp box shape with flat top and flat bottom so it stacks, nothing sticking out, part of one consistent parcel family where every bigger size adds one detail",
   "size_m": [
     0.5,
-    0.375,
-    0.5
+    0.25,
+    0.25
   ],
   "fit_axis": "box",
   "stackable": true,
   "target_polycount": 250,
-  "_doc": "Parcel tier sizes on a 0.125 m grid so they tile the 0.5 m vehicle interior grid and stack (docs/design-dokument.md, Paketstufen)."
+  "_doc": "Parcel family like DIN A paper: two parcels of one tier make exactly the next tier (XS 0.25x0.125x0.25, S 0.25 cube, M 0.5x0.25x0.25, L 0.5x0.25x0.5, XL 0.5 cube; W x H x D in m). Same cardboard and tape everywhere; each bigger tier adds one detail. Concepts restyled against the M concept. Sockets: socket_label_* carry the shipping label and service symbols (decals in assets/decals/) at runtime.",
+  "version": 2,
+  "sockets": {
+    "socket_label_top": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "socket_label_front": [
+      0.0,
+      0.5,
+      0.5
+    ],
+    "socket_label_right": [
+      0.5,
+      0.5,
+      0.0
+    ]
+  }
 }

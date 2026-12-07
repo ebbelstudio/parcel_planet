@@ -1,0 +1,12 @@
+{
+  "id": "bld_house_b",
+  "object": "narrow three-storey townhouse, tall gable facing the street, small balcony on the second floor, front door with two steps",
+  "size_m": [
+    4.0,
+    null,
+    6.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1600,
+  "_doc": "House variant for city variety (series after style anchors). Footprint 4 x 6 m: Meshy made it less deep than 8 m."
+}

@@ -86,3 +86,28 @@ test('committed models pass the acceptance checks', async () => {
     assert.ok(r.ok, `${id}: ${r.failures.join('; ')}`);
   }
 });
+
+test('decal sources use palette colours only and every decal is rendered', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { DECALS_DIR, listDecals, svgColors } = await import('../src/decals.mjs');
+  const { Palette } = await import('../src/palette.mjs');
+  const hexes = new Set(Palette.load().colors.map((c) => c.hex.toUpperCase()));
+  const names = listDecals();
+  assert.ok(names.includes('fragile') && names.includes('shipping_label'));
+  for (const name of names) {
+    for (const hex of svgColors(readFileSync(join(DECALS_DIR, 'src', `${name}.svg`), 'utf8')))
+      assert.ok(hexes.has(hex), `${name}.svg uses ${hex}, not a palette colour`);
+    assert.ok(existsSync(join(DECALS_DIR, `${name}.png`)), `${name}.png missing, run pp-assets decals`);
+  }
+});
+
+test('palette_remap swaps one exact palette colour and leaves the others', async () => {
+  const { remapColors } = await import('../src/process.mjs');
+  const palette = Palette.load();
+  const rgb = (id) => palette.colors[palette.byId.get(id)].rgb;
+  const data = Buffer.from([...rgb('roof_slate'), ...rgb('mint')]);
+  remapColors(data, 3, palette, { roof_slate: 'plaster_cream' });
+  assert.deepEqual([...data], [...rgb('plaster_cream'), ...rgb('mint')]);
+  assert.throws(() => remapColors(data, 3, palette, { nope: 'mint' }), /unknown colour/);
+});

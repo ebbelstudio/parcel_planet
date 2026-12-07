@@ -4,7 +4,8 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { RAW_DIR, SHEETS_DIR, loadModel } from './config.mjs';
-import { bbox, collectTriangles, faceColor, io, sampleTexture } from './mesh.mjs';
+import { bbox, collectTriangles, faceColor, io, sampleAlpha, sampleTexture, trisPoints } from './mesh.mjs';
+import { DECALS_DIR } from './decals.mjs';
 import { Palette, hexToRgb } from './palette.mjs';
 import { outputPath } from './process.mjs';
 
@@ -17,15 +18,58 @@ export async function renderModel(path, view = {}) {
   return renderTris(tris, textures, view);
 }
 
-/** Several glbs placed at offsets [x,y,z] in one scene (used for the stacking test). */
+/**
+ * Several glbs placed at offsets [x,y,z] in one scene (stacking test, service demo).
+ * `decals` puts decal PNGs flat on the box faces, as the engine does at the socket_label_* nodes.
+ */
 export async function renderScene(items, view = {}) {
   const tris = [], textures = new Map();
-  for (const { path, at } of items) {
+  for (const { path, at, decals = [] } of items) {
     const r = await collectTriangles(await io().read(path));
     r.textures.forEach((v, k) => textures.set(k, v));
-    for (const t of r.tris) tris.push({ ...t, p: t.p.map((p) => [p[0] + at[0], p[1] + at[1], p[2] + at[2]]) });
+    const moved = r.tris.map((t) => ({ ...t, p: t.p.map((p) => [p[0] + at[0], p[1] + at[1], p[2] + at[2]]) }));
+    tris.push(...moved);
+    const box = bbox(trisPoints(moved));
+    for (const d of decals) tris.push(...(await decalQuad(box, d, textures)));
   }
   return renderTris(tris, textures, view);
+}
+
+// Face frames: normal axis, outward sign, image-right axis and image-down axis (world unit vectors).
+const FACES = {
+  top: { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1] },
+  front: { n: [0, 0, 1], u: [1, 0, 0], v: [0, -1, 0] },
+  right: { n: [1, 0, 0], u: [0, 0, -1], v: [0, -1, 0] },
+};
+
+/** Two textured triangles for one decal, centred on a box face, `size` in metres. */
+async function decalQuad(box, { face, name, size }, textures) {
+  const f = FACES[face];
+  const lift = 0.002; // 2 mm above the face so it wins the depth test
+  const c = [0, 1, 2].map((k) => box.center[k] + f.n[k] * (box.size[k] / 2 + lift));
+  const h = size / 2;
+  const corner = (su, sv) => [0, 1, 2].map((k) => c[k] + f.u[k] * su * h + f.v[k] * sv * h);
+  const key = { getName: () => `decal_${name}` };
+  textures.set(key, await decalImage(name));
+  const p = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+  const uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  return [[0, 1, 2], [0, 2, 3]].map((ix) => {
+    const t = { p: ix.map((i) => p[i]), uv: ix.map((i) => uv[i]), material: key };
+    // keep the winding outward so the face is lit like the box face below it
+    const [a, b, cc] = t.p;
+    const n = [0, 1, 2].map((k) => ((b[(k + 1) % 3] - a[(k + 1) % 3]) * (cc[(k + 2) % 3] - a[(k + 2) % 3]) - (b[(k + 2) % 3] - a[(k + 2) % 3]) * (cc[(k + 1) % 3] - a[(k + 1) % 3])));
+    if (n[0] * f.n[0] + n[1] * f.n[1] + n[2] * f.n[2] < 0) [t.p[1], t.p[2], t.uv[1], t.uv[2]] = [t.p[2], t.p[1], t.uv[2], t.uv[1]];
+    return t;
+  });
+}
+
+const decalCache = new Map();
+async function decalImage(name) {
+  if (!decalCache.has(name)) {
+    const { data, info } = await sharp(join(DECALS_DIR, `${name}.png`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    decalCache.set(name, { data, width: info.width, height: info.height, channels: info.channels });
+  }
+  return decalCache.get(name);
 }
 
 async function renderTris(tris, textures, { yawDeg = 35, pitchDeg = 35, tint = null } = {}) {
@@ -81,12 +125,16 @@ async function renderTris(tris, textures, { yawDeg = 35, pitchDeg = 35, tint = n
         const z = w0 * s[0][2] + w1 * s[1][2] + w2 * s[2][2];
         const i = y * W + x;
         if (z <= zbuf[i]) continue;
-        zbuf[i] = z;
         if (tex && t.uv) {
           const u = w0 * t.uv[0][0] + w1 * t.uv[1][0] + w2 * t.uv[2][0];
           const v = w0 * t.uv[0][1] + w1 * t.uv[1][1] + w2 * t.uv[2][1];
+          if (sampleAlpha(tex, u, v) < 128) continue; // cut-out decal edge
+          zbuf[i] = z;
           img.set(shade(sampleTexture(tex, u, v)), i * 3);
-        } else img.set(col, i * 3);
+        } else {
+          zbuf[i] = z;
+          img.set(col, i * 3);
+        }
       }
     }
   });
@@ -120,24 +168,51 @@ export async function renderSheet(ids, out) {
     }
     composites.push({ input: label(`${id}  (concept | front | back${model.firm_colors ? ' | firm colours demo' : ''})`, cell), left, top });
   }
-  // Stacking test: all parcel tiers stacked on the 0.5 m grid (positions are pivots, bottom centre).
-  const stackPlan = {
-    prop_parcel_xl_a: [0, 0, 0],
-    prop_parcel_m_a: [-0.25, 0.25, -0.5],
-    prop_parcel_s_a: [0.25, 0.25, -0.625],
-    prop_parcel_xs_a: [-0.375, 0.625, -0.625],
-    prop_parcel_l_a: [0.25, 0.25, 0.5],
-  };
-  const stack = Object.entries(stackPlan)
+  // Stacking test like DIN A sheets: one parcel next to two of the tier below, which fill
+  // exactly the same box (positions are pivots, bottom centre).
+  const stackPlan = [
+    ['prop_parcel_xl_a', [0, 0, 0]],
+    ['prop_parcel_l_a', [0.625, 0, 0]],
+    ['prop_parcel_l_a', [0.625, 0.25, 0]],
+    ['prop_parcel_m_a', [1.25, 0, -0.125]],
+    ['prop_parcel_m_a', [1.25, 0, 0.125]],
+    ['prop_parcel_s_a', [1.75, 0, 0]],
+    ['prop_parcel_s_a', [2.0, 0, 0]],
+    ['prop_parcel_xs_a', [2.5, 0, 0]],
+    ['prop_parcel_xs_a', [2.5, 0.125, 0]],
+  ];
+  const stack = stackPlan
     .map(([id, at]) => ({ path: outputPath(loadModel(id)), at }))
     .filter((s) => existsSync(s.path));
   let extraRows = 0;
   if (stack.length > 1) {
     const top = rows * rowH;
-    composites.push({ input: label('stacking test: XL, L, M, S, XS on the 0.5 m grid', cell), left: 0, top });
+    composites.push({ input: label('stacking test: XL = 2 L, L = 2 M, M = 2 S, S = 2 XS', cell), left: 0, top });
     composites.push({ input: await renderScene(stack, { yawDeg: 35 }), left: 0, top: top + 34 });
     composites.push({ input: await renderScene(stack, { yawDeg: 215 }), left: TILE, top: top + 34 });
     extraRows = 1;
+  }
+  // Service demo: the M parcel with the shipping label on top and the service symbol on the
+  // sides. Which symbol belongs to which service is game data; this only shows the look.
+  const mPath = outputPath(loadModel('prop_parcel_m_a'));
+  if (existsSync(mPath) && existsSync(join(DECALS_DIR, 'shipping_label.png'))) {
+    const services = [[], ['fragile', 'this_side_up'], ['cooled', 'cooled'], ['express', 'express'], ['value', 'value']];
+    const items = services.map(([front, right], i) => ({
+      path: mPath,
+      at: [i * 0.8, 0, 0],
+      decals: [
+        { face: 'top', name: 'shipping_label', size: 0.18 },
+        ...(front ? [{ face: 'front', name: front, size: 0.17 }, { face: 'right', name: right, size: 0.17 }] : []),
+      ],
+    }));
+    const top = (rows + extraRows) * rowH;
+    composites.push({ input: label('services: standard, fragile, cooled, express, value (decals on socket_label_*)', cell), left: 0, top });
+    const groups = [items.slice(0, 2), items.slice(2, 4), items.slice(4)];
+    for (const [g, group] of groups.entries()) {
+      const placed = group.map((it, k) => ({ ...it, at: [k * 0.8, 0, 0] }));
+      composites.push({ input: await renderScene(placed, { yawDeg: 35 }), left: g * TILE, top: top + 34 });
+    }
+    extraRows++;
   }
   mkdirSync(SHEETS_DIR, { recursive: true });
   const file = out ?? join(SHEETS_DIR, `sheet_${new Date().toISOString().slice(0, 10)}.png`);

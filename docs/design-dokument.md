@@ -97,14 +97,16 @@ Der Kreislauf läuft auch rückwärts. Die langsame, teure Staatspost hält die 
 
 Es gibt eine Briefgröße und fünf Paketstufen, in denen Größe und Höchstgewicht zusammengefasst sind. Die Werte sind Startwerte für das Balancing.
 
-| Stufe | Beispiel | Höchstgewicht |
-| --- | --- | --- |
-| Brief | Dokument | 0,5 kg |
-| XS | Buch | 1 kg |
-| S | Schuhkarton | 3 kg |
-| M | Kleidungspaket | 8 kg |
-| L | Monitor | 20 kg |
-| XL | Möbelteil | 31 kg |
+| Stufe | Beispiel | Höchstgewicht | Maße B × H × T |
+| --- | --- | --- | --- |
+| Brief | Dokument | 0,5 kg | flach, 0,25 × 0,125 m |
+| XS | Buch | 1 kg | 0,25 × 0,125 × 0,25 m |
+| S | Schuhkarton | 3 kg | 0,25 × 0,25 × 0,25 m |
+| M | Kleidungspaket | 8 kg | 0,5 × 0,25 × 0,25 m |
+| L | Monitor | 20 kg | 0,5 × 0,25 × 0,5 m |
+| XL | Möbelteil | 31 kg | 0,5 × 0,5 × 0,5 m |
+
+Die Maße folgen dem Prinzip der DIN-A-Blätter (Entscheidung Keith, 07.12.2026): Zwei Pakete einer Stufe ergeben genau die nächste Stufe. Alle Maße liegen auf einem 0,125-m-Raster und füllen das 0,5-m-Innenraster der Fahrzeuge lückenlos. Alle Pakete sind stapelbar. Sie teilen sich Pappe und Klebeband, und jede größere Stufe bekommt ein Detail dazu: XS Klebestreifen, S Etikett, M Klebekreuz und Grifflöcher, L Eckschutz, XL Spanngurte.
 
 Sperrgut gibt es vorerst nicht.
 

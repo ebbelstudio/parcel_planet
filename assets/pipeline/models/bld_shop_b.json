@@ -1,0 +1,33 @@
+{
+  "id": "bld_shop_b",
+  "object": "small bakery, one storey with gable roof facing the street, mint striped awning, display window with round loaves shapes, empty sign board, plain wall areas on both sides of the entrance, cream plaster walls on every side, closed building with walls all around",
+  "size_m": [
+    8.0,
+    null,
+    8.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1700,
+  "firm_colors": {
+    "firm_primary": "mint"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "sockets": {
+    "socket_partner_1": [
+      -0.3,
+      0.45,
+      0.5
+    ],
+    "socket_partner_2": [
+      0.3,
+      0.45,
+      0.5
+    ]
+  },
+  "_doc": "Shop variant; awning is firm_primary, socket_partner_N for rented-in parcel services (see bld_shop_a). First tries had white walls that Meshy textured dark grey on the hidden sides; walls named explicitly. Three Meshy runs still textured the cream walls slate grey, so palette_remap turns roof_slate into plaster_cream.",
+  "palette_remap": {
+    "roof_slate": "plaster_cream"
+  }
+}

@@ -5,7 +5,7 @@
 //   process   post-process raw glb -> assets/models/<prefix>/<id>_vNN.glb + meta
 //   check     run the acceptance checks and print the report
 //   sheet     render the contact sheet
-//   all       process + check + sheet
+//   decals    render assets/decals/src/*.svg to palette PNGs
 import { listModelIds } from './config.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -56,12 +56,17 @@ switch (cmd) {
     }
     break;
   }
+  case 'decals': {
+    const { listDecals, renderDecal } = await import('./decals.mjs');
+    for (const name of ids.length ? ids : listDecals()) console.log(await renderDecal(name));
+    break;
+  }
   case 'sheet': {
     const { renderSheet } = await import('./sheet.mjs');
     console.log(await renderSheet(targets, flags.out));
     break;
   }
   default:
-    console.error('usage: pp-assets concept|model|process|check|sheet [ids...] [--refs=a,b] [--rotate=deg]');
+    console.error('usage: pp-assets concept|model|process|check|decals|sheet [ids...] [--refs=a,b] [--rotate=deg]');
     process.exitCode = 2;
 }

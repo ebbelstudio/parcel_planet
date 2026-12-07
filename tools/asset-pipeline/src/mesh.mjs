@@ -76,6 +76,14 @@ export function bbox(points) {
 export const trisPoints = (tris) => tris.flatMap((t) => t.p);
 
 /** Face colour: texture at the UV centroid, else material base colour factor (sRGB 0-255). */
+/** Alpha at (u,v), 255 for textures without an alpha channel. */
+export function sampleAlpha(img, u, v) {
+  if (img.channels < 4) return 255;
+  const x = Math.min(img.width - 1, Math.max(0, Math.floor((u - Math.floor(u)) * img.width)));
+  const y = Math.min(img.height - 1, Math.max(0, Math.floor((v - Math.floor(v)) * img.height)));
+  return img.data[(y * img.width + x) * img.channels + 3];
+}
+
 export function faceColor(tri, textures) {
   const img = textures.get(tri.material);
   if (img && tri.uv) {

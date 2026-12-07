@@ -93,46 +93,6 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   pts = pts.map((tri) => tri.map((p) => [(p[0] - box.center[0]) * s[0], (p[1] - box.min[1]) * s[1], (p[2] - box.center[2]) * s[2]]));
   box = bbox(pts.flat());
 
-  // Stackable items get exactly flat caps: vertices close to the top or bottom are pressed
-  // onto it, so rounded Meshy edges do not leave gaps or bumps in a stack.
-  if (model.stackable) {
-    const band = style.post.stack_cap_band * box.size[1];
-    const ny = (tri) => {
-      const [a, b, c] = tri;
-      const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-      const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-      return n[1] / (Math.hypot(...n) || 1);
-    };
-    // UV centroids of the faces that already looked up or down before flattening
-    const caps = pts
-      .map((tri, i) => ({ i, ny: ny(tri), cx: (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz: (tri[0][2] + tri[1][2] + tri[2][2]) / 3 }))
-      .filter((c) => Math.abs(c.ny) > 0.9 && tris[c.i].uv);
-    const wasCap = new Set(caps.map((c) => c.i));
-    pts.forEach((tri, i) => {
-      for (const p of tri) {
-        if (p[1] > box.max[1] - band) p[1] = box.max[1];
-        else if (p[1] < box.min[1] + band) p[1] = box.min[1];
-      }
-      // A former bevel triangle now lies in the cap; give it one flat colour (its UV centroid)
-      // instead of a stretched band of the side texture.
-      const inCap = tri.every((p) => p[1] === box.max[1]) || tri.every((p) => p[1] === box.min[1]);
-      if (inCap && tris[i].uv && !wasCap.has(i)) {
-        // take the colour of the nearest face that was already part of the cap
-        const up = tri[0][1] === box.max[1];
-        const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
-        let best = null, bd = Infinity;
-        for (const c of caps) {
-          if ((c.ny > 0) !== up) continue;
-          const d = (c.cx - cx) ** 2 + (c.cz - cz) ** 2;
-          if (d < bd) (bd = d), (best = c);
-        }
-        const src = tris[best ? best.i : i].uv;
-        const uv = [0, 1].map((k) => (src[0][k] + src[1][k] + src[2][k]) / 3);
-        tris[i].uv = [uv, uv.slice(), uv.slice()];
-      }
-    });
-  }
-
   // --- texture: resize to 512 px and snap to palette ---------------------------
   const srcMat = tris.find((t) => textures.get(t.material))?.material;
   const srcImg = srcMat ? textures.get(srcMat) : null;
@@ -145,6 +105,7 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
       .raw()
       .toBuffer({ resolveWithObject: true });
     palette.snapPixels(data, info.channels);
+    remapColors(data, info.channels, palette, model.palette_remap);
     snapped = { data, width: info.width, height: info.height, channels: info.channels };
     png = await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }).png({ palette: false }).toBuffer();
   }
@@ -251,4 +212,28 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   writeMeta(model, { rotate_y_deg: rot, scale: s });
   console.log(`[${id}] wrote ${out.slice(MODELS_DIR.length - 'assets/models'.length)} (${faces.length} triangles, ${parts.size} parts)`);
   return out;
+}
+
+/**
+ * Per-model fix for colours Meshy keeps getting wrong (e.g. white walls textured slate grey):
+ * `palette_remap: { "roof_slate": "plaster_cream" }` swaps whole palette colours after snapping.
+ */
+export function remapColors(data, channels, palette, remap = {}) {
+  const pairs = Object.entries(remap).map(([from, to]) => {
+    const [a, b] = [from, to].map((id) => {
+      const i = palette.byId.get(id);
+      if (i === undefined) throw new Error(`palette_remap: unknown colour '${id}'`);
+      return palette.colors[i].rgb;
+    });
+    return [a, b];
+  });
+  if (!pairs.length) return;
+  for (let p = 0; p < data.length; p += channels) {
+    for (const [a, b] of pairs) {
+      if (data[p] === a[0] && data[p + 1] === a[1] && data[p + 2] === a[2]) {
+        data[p] = b[0], data[p + 1] = b[1], data[p + 2] = b[2];
+        break;
+      }
+    }
+  }
 }

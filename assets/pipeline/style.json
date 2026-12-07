@@ -44,8 +44,8 @@
     "size_tolerance": 0.15,
     "chroma_boost": 1.4,
     "max_axis_stretch": 1.4,
-    "_doc": "chroma_boost: Meshy textures come out paler than the concept, so chroma is raised before the nearest palette colour is chosen. max_axis_stretch: largest allowed ratio between per-axis scale factors when fit_axis is 'box'. Stackable models (\"stackable\": true): vertices within stack_cap_band of the height are pressed flat onto top/bottom; size must match within stack_size_tolerance; flat caps must cover stack_min_cap_share of the footprint. Plain boxes may be squeezed more (stack_max_axis_stretch), they keep their look.",
-    "stack_cap_band": 0.08,
+    "_doc": "chroma_boost: Meshy textures come out paler than the concept, so chroma is raised before the nearest palette colour is chosen. max_axis_stretch: largest allowed ratio between per-axis scale factors when fit_axis is 'box'. Stackable models (\"stackable\": true): top and bottom faces within stack_cap_band of the height must cover stack_min_cap_share of the footprint (vertices are not moved: flattening distorted the texture); size must match within stack_size_tolerance. Plain boxes may be squeezed more (stack_max_axis_stretch), they keep their look.",
+    "stack_cap_band": 0.06,
     "stack_size_tolerance": 0.02,
     "stack_min_cap_share": 0.7,
     "stack_max_axis_stretch": 2.0

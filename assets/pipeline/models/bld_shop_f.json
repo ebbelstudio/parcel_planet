@@ -1,0 +1,30 @@
+{
+  "id": "bld_shop_f",
+  "object": "hardware store, wide one-storey building with flat roof, slate grey awning, stacked wooden pallets and a ladder by the entrance, empty sign board, plain wall areas on both sides of the entrance",
+  "size_m": [
+    12.0,
+    null,
+    8.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 2000,
+  "firm_colors": {
+    "firm_primary": "roof_slate"
+  },
+  "required_materials": [
+    "firm_primary"
+  ],
+  "sockets": {
+    "socket_partner_1": [
+      -0.3,
+      0.45,
+      0.5
+    ],
+    "socket_partner_2": [
+      0.3,
+      0.45,
+      0.5
+    ]
+  },
+  "_doc": "Shop variant; awning is firm_primary, socket_partner_N for rented-in parcel services (see bld_shop_a)."
+}
