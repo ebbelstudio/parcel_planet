@@ -3,6 +3,7 @@
 
 use crate::citizens::{NextKind, State as CitizenState, purpose_from_u8};
 use crate::game::Game;
+use crate::streets::{CityStreets, RoadClass};
 use content::BuildingKind;
 use protocol::{Account, Cents, FirmId};
 use serde_json::{Value, json};
@@ -107,6 +108,38 @@ impl Game {
                             "city": r.city, "face": r.face, "width_m": r.width_m, "points": r.points,
                         }))
                         .collect::<Vec<_>>()
+                }))
+            }
+            "city.streets" => {
+                let city = self.city_arg(args)?;
+                let st = &self.state.streets[city as usize];
+                let sg = &self.worldgen().streets;
+                let widths: Vec<u32> = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
+                    .iter()
+                    .map(|&c| CityStreets::width_dm(sg, c))
+                    .collect();
+                Ok(json!({
+                    "city": city,
+                    "face": st.face,
+                    "square": st.square,
+                    "centre_radius_dm": st.centre_radius_dm,
+                    "parks": st.parks,
+                    "width_dm": {"lane": widths[0], "street": widths[1], "main": widths[2]},
+                    "nodes": st.nodes.iter().map(|n| [n.x_dm, n.y_dm]).collect::<Vec<_>>(),
+                    "segments": st.segments,
+                }))
+            }
+            "city.plots" => {
+                let city = self.city_arg(args)?;
+                let st = &self.state.streets[city as usize];
+                Ok(json!({
+                    "city": city,
+                    "face": st.face,
+                    "plots": st.plots.iter().enumerate().map(|(i, p)| {
+                        let mut v = json!(p);
+                        v["id"] = json!(i);
+                        v
+                    }).collect::<Vec<_>>(),
                 }))
             }
             "port.list" => Ok(json!({ "ports": self.state.ports })),

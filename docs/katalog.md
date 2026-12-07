@@ -254,6 +254,22 @@ Rivers as point lines with width, optionally of one city.
 {"city": 0}
 ```
 
+### `query.city.streets`
+
+Street network of a city: nodes (dm), segments with class (lane, street, main), bridge, growth stage and whether built; square, parks and road widths.
+
+```json
+{"city": 0}
+```
+
+### `query.city.plots`
+
+Plots of a city: centre and size (dm), direction the front faces, front garden, house area and the house standing there, building, growth stage.
+
+```json
+{"city": 0}
+```
+
 ### `query.port.list`
 
 Sea ports: city, country, shore position, direction out to sea and distance from the city centre.

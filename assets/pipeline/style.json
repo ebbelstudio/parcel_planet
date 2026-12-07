@@ -48,6 +48,7 @@
     "stack_cap_band": 0.06,
     "stack_size_tolerance": 0.02,
     "stack_min_cap_share": 0.7,
-    "stack_max_axis_stretch": 2.0
+    "stack_max_axis_stretch": 2.0,
+    "terraced_min_side_share": 0.45
   }
 }

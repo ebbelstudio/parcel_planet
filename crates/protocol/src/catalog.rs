@@ -72,6 +72,16 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "city.streets",
+        description: "Street network of a city: nodes (dm), segments with class (lane, street, main), bridge, growth stage and whether built; square, parks and road widths.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "city.plots",
+        description: "Plots of a city: centre and size (dm), direction the front faces, front garden, house area and the house standing there, building, growth stage.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
         name: "port.list",
         description: "Sea ports: city, country, shore position, direction out to sea and distance from the city centre.",
         example_args: r#"{}"#,

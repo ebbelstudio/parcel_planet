@@ -43,6 +43,8 @@ export function loadModel(id) {
     ...cat,
     triangles: model.triangles ?? cat.triangles,
     required_nodes: model.required_nodes ?? cat.required_nodes,
+    // ships must not inherit "visible separate wheels" from the vehicle suffix
+    suffix: model.suffix ?? cat.suffix,
     sockets: { ...cat.sockets, ...model.sockets },
     required_materials: [...new Set([...cat.required_materials, ...(model.required_materials ?? [])])],
   };

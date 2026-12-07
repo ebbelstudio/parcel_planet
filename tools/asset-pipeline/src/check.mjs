@@ -60,6 +60,21 @@ export async function checkModel(id, { writeMeta = true } = {}) {
     }
   }
 
+  // terraced houses stand wall to wall: both side walls must be flat over most of their
+  // area, with nothing (roof overhang, balconies) sticking out sideways (Keith 07.12.2026)
+  if (model.terraced) {
+    const band = 0.02 * b.size[0];
+    const sideArea = (x) => tris.reduce((a, t) => {
+      if (!t.p.every((p) => Math.abs(p[0] - x) <= band)) return a;
+      const [p0, p1, p2] = t.p;
+      return a + Math.abs((p1[1] - p0[1]) * (p2[2] - p0[2]) - (p2[1] - p0[1]) * (p1[2] - p0[2])) / 2;
+    }, 0);
+    for (const [name, x] of [['left', b.max[0]], ['right', b.min[0]]]) {
+      const share = sideArea(x) / (b.size[1] * b.size[2]);
+      if (share < style.post.terraced_min_side_share) fail(`flat ${name} side wall covers only ${(share * 100).toFixed(0)}% of the side`);
+    }
+  }
+
   // non-uniform squeeze stays moderate, otherwise the model loses its shape
   const scaleMatch = existsSync(metaPath(model)) && readFileSync(metaPath(model), 'utf8').match(/scale: \(([^)]*)\)/);
   if (scaleMatch) {

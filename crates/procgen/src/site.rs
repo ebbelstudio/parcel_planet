@@ -227,7 +227,7 @@ fn materials(kit: &Kit, m: &mut Mesh, x: f32, hd: f32, rng: &mut Rng) {
     // pallet of bricks
     let z2 = z + 2.2;
     m.cuboid([x, 0.0, z2], [x + 1.0, 0.12, z2 + 1.0], wood, false);
-    m.cuboid([x + 0.05, 0.12, z2 + 0.05], [x + 0.95, 0.75, z2 + 0.95], brick, false);
+    m.bevel_box([x + 0.05, 0.12, z2 + 0.05], [x + 0.95, 0.75, z2 + 0.95], kit.num("bevel.wall"), brick, false);
     // sand heap
     let r = 0.9;
     m.blob([x + 0.5, 0.0, z - 2.6], [r, r * 0.55, r], rng, 0.15, kit.color("site.sand"));
@@ -235,7 +235,7 @@ fn materials(kit: &Kit, m: &mut Mesh, x: f32, hd: f32, rng: &mut Rng) {
 
 fn hut(kit: &Kit, m: &mut Mesh, at: V3) {
     let c = kit.color("site.hut");
-    m.cuboid(add(at, [-1.2, 0.0, -3.0]), add(at, [1.2, 2.5, 3.0]), c, false);
+    m.bevel_box(add(at, [-1.2, 0.0, -3.0]), add(at, [1.2, 2.5, 3.0]), kit.num("bevel.wall"), c, false);
     m.cuboid(add(at, [1.2, 0.8, -1.0]), add(at, [1.23, 1.7, 1.0]), kit.color("site.window"), false);
     m.cuboid(add(at, [-1.25, 2.5, -3.05]), add(at, [1.25, 2.6, 3.05]), kit.color("site.frame"), false);
 }
@@ -246,7 +246,7 @@ fn crane(kit: &Kit, m: &mut Mesh, fp: Footprint, rng: &mut Rng) {
     let h = fp.h + kit.num("site.crane_overtop");
     let base = [fp.w / 2.0 + 3.0, 0.0, -fp.d / 2.0 - 3.0];
     let s = 0.8;
-    m.cuboid(add(base, [-1.5, 0.0, -1.5]), add(base, [1.5, 0.6, 1.5]), kit.color("site.concrete"), false);
+    m.bevel_box(add(base, [-1.5, 0.0, -1.5]), add(base, [1.5, 0.6, 1.5]), kit.num("bevel.wall"), kit.color("site.concrete"), false);
     let corners = [[-s, -s], [s, -s], [s, s], [-s, s]];
     for k in corners {
         m.beam(add(base, [k[0], 0.6, k[1]]), add(base, [k[0], h, k[1]]), 0.15, c);

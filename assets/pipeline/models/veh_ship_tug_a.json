@@ -1,10 +1,10 @@
 {
   "id": "veh_ship_tug_a",
-  "object": "harbour tugboat, short wide hull with thick rubber fenders around it, tall wheelhouse with windows all around, towing hook on the back deck, hull painted in one main color with a contrasting lower band",
+  "object": "very simple stylized toy-like harbour tugboat, short round chunky hull with a thick fender band, one boxy wheelhouse, short funnel, smooth clean shapes, hull painted in one main color with a contrasting lower band",
   "size_m": [
-    10,
+    6,
     null,
-    30
+    14
   ],
   "fit_axis": "within",
   "target_polycount": 3500,
@@ -17,5 +17,6 @@
     "firm_primary": "coral",
     "firm_secondary": "rock"
   },
-  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it."
+  "_doc": "Ships, Keith 07.12.2026: simple toy style, shortened scale (not 1:1). Containers keep real size; the container ship carries 16 forty-foot containers (2 long x 4 wide x 2 high), the feeder 8 (2 x 2 x 2). First try stood on wheels (vehicle suffix), ships now have their own suffix.",
+  "suffix": "ship floating on its waterline, flat bottom at the waterline, no wheels, no water, no base"
 }

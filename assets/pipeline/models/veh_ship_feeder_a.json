@@ -1,10 +1,10 @@
 {
   "id": "veh_ship_feeder_a",
-  "object": "small feeder container ship, short hull with a flat open deck and no containers on it, two deck cranes on the side, bridge superstructure at the stern, hull painted in one main color with a contrasting lower band",
+  "object": "very simple stylized toy-like small cargo ship, short chunky hull with a flat empty cargo deck for two rows of containers, small boxy bridge house at the stern, no containers on deck, smooth clean shapes, hull painted in one main color with a contrasting lower band",
   "size_m": [
-    22,
+    7.5,
     null,
-    140
+    34
   ],
   "fit_axis": "within",
   "target_polycount": 4500,
@@ -17,5 +17,6 @@
     "firm_primary": "coral",
     "firm_secondary": "rock"
   },
-  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it."
+  "_doc": "Ships, Keith 07.12.2026: simple toy style, shortened scale (not 1:1). Containers keep real size; the container ship carries 16 forty-foot containers (2 long x 4 wide x 2 high), the feeder 8 (2 x 2 x 2). First try stood on wheels (vehicle suffix), ships now have their own suffix.",
+  "suffix": "ship floating on its waterline, flat bottom at the waterline, no wheels, no water, no base"
 }

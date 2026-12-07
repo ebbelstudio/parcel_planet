@@ -139,6 +139,12 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
     return { p: pts[i], uv: t.uv, slot };
   });
 
+  // --- terraced houses: flat party walls on both sides -------------------------
+  // Meshy never makes the side walls truly flat, so a row would show gaps. The side
+  // silhouette is sampled in height bands and closed with flat quads at x = ±width/2,
+  // coloured like the wall faces nearest to that side (Keith 07.12.2026: wall to wall).
+  if (model.terraced) faces.push(...partyWalls(faces, box, snapped, palette, model));
+
   // --- movable parts -----------------------------------------------------------
   const parts = new Map([['body', faces]]);
   const pivots = new Map([['body', [0, 0, 0]]]);
@@ -178,6 +184,14 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   for (const [slot, colorId] of Object.entries(model.firm_colors ?? {})) {
     const [r, g, b] = palette.colors[palette.byId.get(colorId)].rgb;
     materials[slot] = doc.createMaterial(slot)
+      .setBaseColorFactor([srgbToLinear(r), srgbToLinear(g), srgbToLinear(b), 1])
+      .setRoughnessFactor(style.post.roughness)
+      .setMetallicFactor(style.post.metallic);
+  }
+  for (const f of faces) {
+    if (!f.color || materials[f.slot]) continue;
+    const [r, g, b] = palette.colors[palette.byId.get(f.color)].rgb;
+    materials[f.slot] = doc.createMaterial(f.slot)
       .setBaseColorFactor([srgbToLinear(r), srgbToLinear(g), srgbToLinear(b), 1])
       .setRoughnessFactor(style.post.roughness)
       .setMetallicFactor(style.post.metallic);
@@ -253,4 +267,43 @@ export function remapColors(data, channels, palette, remap = {}) {
       }
     }
   }
+}
+
+/**
+ * Flat party walls for terraced houses: for each of `bands` height bands, a quad from the
+ * front-most to the back-most geometry in that band, on both side planes. Colour: the most
+ * common palette colour of faces within 15 % of the width from that side.
+ */
+export function partyWalls(faces, box, snapped, palette, model, bands = 24) {
+  const half = model.size_m[0] / 2;
+  const out = [];
+  for (const side of [1, -1]) {
+    const x = side * half;
+    const votes = new Map();
+    for (const f of faces) {
+      const cx = (f.p[0][0] + f.p[1][0] + f.p[2][0]) / 3;
+      if (side * cx < half * 0.7 || !snapped || !f.uv) continue;
+      const u = (f.uv[0][0] + f.uv[1][0] + f.uv[2][0]) / 3, v = (f.uv[0][1] + f.uv[1][1] + f.uv[2][1]) / 3;
+      const k = palette.nearest(...sampleTexture(snapped, u, v));
+      votes.set(k, (votes.get(k) ?? 0) + 1);
+    }
+    const best = [...votes].sort((a, b) => b[1] - a[1])[0];
+    const color = best ? palette.colors[best[0]].id : 'plaster_cream';
+    const slot = `party_wall_${side > 0 ? 'left' : 'right'}`;
+    const h = box.size[1] / bands;
+    for (let i = 0; i < bands; i++) {
+      const y0 = box.min[1] + i * h, y1 = y0 + h;
+      // triangles overlapping the band (large wall triangles often have no vertex inside it)
+      const zs = faces
+        .filter((f) => Math.min(...f.p.map((p) => p[1])) <= y1 && Math.max(...f.p.map((p) => p[1])) >= y0)
+        .flatMap((f) => f.p.map((p) => p[2]));
+      if (!zs.length) continue;
+      const z0 = Math.min(...zs), z1 = Math.max(...zs);
+      const a = [x, y0, z0], b = [x, y0, z1], c = [x, y1, z1], d = [x, y1, z0];
+      // wind so the normal points away from the house (+x on the left side)
+      const quad = side > 0 ? [[a, d, c], [a, c, b]] : [[a, b, c], [a, c, d]];
+      for (const p of quad) out.push({ p, uv: null, slot, color });
+    }
+  }
+  return out;
 }

@@ -201,8 +201,6 @@ pub struct WorldGen {
     pub syllables: Vec<String>,
     pub name_syllables_min: u8,
     pub name_syllables_max: u8,
-    /// Distance between neighbouring building plots in a city.
-    pub plot_spacing_m: u32,
     /// Distance between neighbouring city centres of one country.
     pub city_spacing_m: u32,
     /// Distance between the rows of cities of neighbouring countries on a
@@ -220,8 +218,100 @@ pub struct WorldGen {
     /// Biomes countries are drawn from, with weights.
     pub biomes: Vec<(BiomeId, u32)>,
     pub terrain: TerrainGen,
+    pub streets: StreetGen,
     pub ocean: OceanGen,
     pub weather: WeatherGen,
+}
+
+/// Streets and plots of a city: roads grow from the centre, follow the
+/// terrain and join where they meet; their frontage is cut into plots.
+/// Width-like triples are (lane, street, main road).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StreetGen {
+    /// Length of one growth step of a road.
+    pub step_m: u32,
+    /// A road ending this close to another one joins it.
+    pub snap_m: u32,
+    /// Junctions closer than this to an existing one merge with it.
+    pub junction_min_m: u32,
+    /// Longest bridge over a river.
+    pub bridge_max_m: u32,
+    /// Road width including pavements.
+    pub width_m: (u32, u32, u32),
+    /// Largest turn per step and random cost added per step.
+    pub turn_deg: (u32, u32, u32),
+    pub jitter: (u32, u32, u32),
+    /// Cost per degree away from the road's first heading: keeps roads
+    /// going somewhere instead of curling up.
+    pub heading_cost: (u32, u32, u32),
+    /// Cost per decimetre of height change and per degree of turn.
+    pub slope_cost: u32,
+    pub turn_cost: u32,
+    /// Main roads leaving the centre (towards neighbours, port, elsewhere).
+    pub main_roads: (u32, u32),
+    /// Side roads leave at 90 degrees plus or minus this.
+    pub branch_swing_deg: u32,
+    pub street_length_m: (u32, u32),
+    pub lane_length_m: (u32, u32),
+    /// Lanes may branch off lanes this many times.
+    pub max_depth: u32,
+    /// Safety limit per city.
+    pub max_segments: u32,
+    /// First guess of land per building (plot plus share of the street),
+    /// for the starting radius.
+    pub area_per_building_m2: u32,
+    /// The network is laid out this much larger (per mille of the needed
+    /// radius) as room to grow into.
+    pub reserve_permille: u32,
+    /// If the plots do not suffice, the radius grows by this and the city
+    /// is laid out again, at most `max_attempts` times.
+    pub grow_permille: u32,
+    pub max_attempts: u32,
+    /// Width of a growth stage (distance band from the centre).
+    pub stage_m: u32,
+    /// One park per this many citizens (the remainder by chance).
+    pub citizens_per_park: u32,
+    pub park_radius_m: (u32, u32),
+    /// Dense centre of larger cities.
+    pub centre: CentreGen,
+    /// Plots outside the centre (and in towns without one).
+    pub plots: PlotStyle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CentreGen {
+    /// Cities from this many citizens get a centre with a market square.
+    pub min_population: u32,
+    /// Radius of the centre, per mille of the city radius.
+    pub radius_permille: u32,
+    pub square_radius_m: u32,
+    pub plots: PlotStyle,
+}
+
+/// How frontage is cut into plots.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlotStyle {
+    /// Distance between side roads along a road (block length).
+    pub block_m: (u32, u32),
+    /// Plot widths along the road, picked at random.
+    pub widths_m: Vec<u32>,
+    /// Width of corner plots at junctions; 0 for none.
+    pub corner_m: u32,
+    /// Depth from the road.
+    pub depth_m: u32,
+    /// Front garden depth.
+    pub front_m: (u32, u32),
+    /// Least yard or garden behind the house.
+    pub back_min_m: u32,
+    /// Least garden beside a detached house.
+    pub side_min_m: u32,
+    /// Houses wall to wall.
+    pub attached: bool,
+    /// Share of semi-detached pairs among detached houses.
+    pub pair_permille: u32,
 }
 
 /// Sea and coasts: every country is a land strip along the line through its

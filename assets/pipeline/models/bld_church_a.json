@@ -1,0 +1,12 @@
+{
+  "id": "bld_church_a",
+  "object": "European town church with a tall pointed bell tower at the front, long nave with tall arched windows, tiled roof",
+  "size_m": [
+    14,
+    null,
+    28
+  ],
+  "fit_axis": "within",
+  "target_polycount": 2000,
+  "_doc": "Keith 07.12.2026: European town centre with market square."
+}

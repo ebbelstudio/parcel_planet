@@ -1,0 +1,12 @@
+{
+  "id": "prop_trash_container_a",
+  "object": "large metal trash container with two lids on wheels",
+  "size_m": [
+    1.8,
+    null,
+    1.2
+  ],
+  "fit_axis": "box",
+  "target_polycount": 200,
+  "_doc": "Keith 07.12.2026: small details like on the reference pictures (roof units, bins, garden furniture, street furniture)."
+}

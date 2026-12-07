@@ -80,6 +80,7 @@ pub struct Terrain<'a> {
 /// Coast lines: how far a point lies inland (positive) or out at sea
 /// (negative). Built from the city centres, so world generation can use it
 /// before the cities exist in full.
+#[derive(Clone)]
 pub struct Coast<'a> {
     seed: u64,
     pub params: &'a OceanGen,
