@@ -228,6 +228,20 @@ fn assign_plots(
                     .find(|&&h| ty(h).wealth == t.wealth && !queues[h as usize].is_empty())
                     .map(|&h| (h, ti))
             });
+            // A corner plot too small or too skewed for a corner house
+            // takes a row house instead.
+            let found = found.or_else(|| {
+                rows.iter().filter(|_| plot.corner).find_map(|&ti| {
+                    let t = ty(ti);
+                    if !fits(ti, false) {
+                        return None;
+                    }
+                    small_homes
+                        .iter()
+                        .find(|&&h| ty(h).wealth == t.wealth && !queues[h as usize].is_empty())
+                        .map(|&h| (h, ti))
+                })
+            });
             // Shops and workshops stand in the row as well: first choice
             // on main roads and around the market, elsewhere where no
             // home is left for the plot.

@@ -35,10 +35,13 @@ pub struct Input<'i> {
 /// Overlap between plots and with roads that still counts as touching.
 const TOL_DM: i64 = 5;
 /// Tangent of the largest bend a frontage runs through without a break,
-/// per mille.
-const STRAIGHT_PERMILLE: i64 = 466;
+/// per mille (50 degrees): plots fan out round gentler bends.
+const STRAIGHT_PERMILLE: i64 = 1192;
 /// The direction of a street at a point is taken over this far each way.
 const TANGENT_DM: i64 = 20;
+/// Corners between 50 and 130 degrees get a corner plot: the cosine of
+/// the sharpest, per mille.
+const CORNER_COS_PERMILLE: i64 = 643;
 
 struct Placer<'i, 's, 't, 'a> {
     inp: &'i Input<'i>,
@@ -50,6 +53,8 @@ struct Placer<'i, 's, 't, 'a> {
     roads: Vec<(P, P, i64)>,
     road_grid: Grid,
     near: Vec<u32>,
+    /// A plot that is being reshaped and may overlap its old self.
+    skip: Option<u32>,
     /// Plot widths in dm, sorted, without doubles: outside and centre.
     widths: [Vec<i64>; 2],
 }
@@ -77,8 +82,12 @@ struct Side {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Row,
+    /// Two fronts where a block turns from one street into the next.
+    Corner,
     Landmark,
-    Detached { side: i8 },
+    Detached {
+        side: i8,
+    },
 }
 
 impl<'i> Placer<'i, '_, '_, '_> {
@@ -103,8 +112,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
             i64::from(style.depth_m) * 10,
             i64::from(style.depth_max_m) * 10,
         );
+        // Plots reach the middle of the block: blocks deeper than this
+        // were split when the streets were laid out.
+        let deep = max.max(2 * min + 100);
         let from = step(f, back_deg, TOL_DM);
-        let to = step(f, back_deg, 2 * max + 300);
+        let to = step(f, back_deg, 2 * deep + 300);
         let ray = dir(back_deg);
         self.road_grid.query(from, to, &mut self.near);
         let hit = self
@@ -133,22 +145,28 @@ impl<'i> Placer<'i, '_, '_, '_> {
         // the line as far from one street as from the other.
         let shared = free * square / (1024 + square);
         if shared >= min {
-            Some(shared.min(max))
-        } else if square > 900 && free - 2 * TOL_DM >= min {
+            Some(shared.min(deep))
+        } else if free - 2 * TOL_DM >= min {
             // A shallow block holds one row only.
-            Some((free - 2 * TOL_DM).min(max))
+            Some((free - 2 * TOL_DM).min(deep))
         } else {
             None
         }
     }
 
-    fn side(&mut self, ch: &Chain, s: i64, want: Option<i64>) -> Option<Side> {
+    /// The frontage at arc length `s` of a chain: the point on the edge of
+    /// the street and the compass direction square into the block.
+    fn edge(&self, ch: &Chain, s: i64) -> (P, i64) {
         let (a, _) = along(&ch.pts, (s - TANGENT_DM).max(0));
         let (b, _) = along(&ch.pts, (s + TANGENT_DM).min(ch.total));
         let (at, _) = along(&ch.pts, s);
         // The block lies left of the walking direction.
         let back_deg = (angle_of(b.0 - a.0, b.1 - a.1) - 90).rem_euclid(360);
-        let f = step(at, back_deg, ch.half);
+        (step(at, back_deg, ch.half), back_deg)
+    }
+
+    fn side(&mut self, ch: &Chain, s: i64, want: Option<i64>) -> Option<Side> {
+        let (f, back_deg) = self.edge(ch, s);
         let depth = self.depth(f, back_deg, want)?;
         Some(Side { f, back_deg, depth })
     }
@@ -156,14 +174,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
     /// The plot is within reach and clear of other plots, of roads and of
     /// water.
     fn fits(&mut self, quad: &[P; 4]) -> bool {
-        let lo = (
-            quad.iter().map(|q| q.0).min().unwrap_or(0),
-            quad.iter().map(|q| q.1).min().unwrap_or(0),
-        );
-        let hi = (
-            quad.iter().map(|q| q.0).max().unwrap_or(0),
-            quad.iter().map(|q| q.1).max().unwrap_or(0),
-        );
+        let (lo, hi) = bounds(quad);
         let reach = self.inp.radius * 5 / 4;
         if dist2(quad[0], self.inp.m) > reach * reach {
             return false;
@@ -172,7 +183,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         if self
             .near
             .iter()
-            .any(|&i| convex_overlap(&self.quads[i as usize], quad, TOL_DM))
+            .any(|&i| Some(i) != self.skip && convex_overlap(&self.quads[i as usize], quad, TOL_DM))
         {
             return false;
         }
@@ -240,6 +251,19 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 let half = (chord / 2 - l).min(h - chord / 2);
                 (back_min, (2 * half).min(house_w) - 2 * back_min, max_d, 0)
             }
+            Kind::Corner => {
+                // The corner house stands on the front of the street that
+                // leaves, as wide as the plot is at its depth.
+                let d = i64::from(style.corner_m) * 10;
+                let (l, h, chord, _) = room(&quad, 0, d);
+                let half = (chord / 2 - l).min(h - chord / 2);
+                (
+                    0,
+                    (2 * half + 2 * TOL_DM).min(chord).min(house_w),
+                    d.min(deepest + TOL_DM),
+                    0,
+                )
+            }
             Kind::Row => {
                 // Deeper houses only where the row width holds that far.
                 let short = i64::from(style.depth_min_m - style.back_min_m) * 10;
@@ -272,19 +296,10 @@ impl<'i> Placer<'i, '_, '_, '_> {
             }
         };
         let id = self.plots.len() as u32;
-        self.grid.insert(
-            id,
-            (
-                quad.iter().map(|q| q.0).min().unwrap_or(0),
-                quad.iter().map(|q| q.1).min().unwrap_or(0),
-            ),
-            (
-                quad.iter().map(|q| q.0).max().unwrap_or(0),
-                quad.iter().map(|q| q.1).max().unwrap_or(0),
-            ),
-        );
+        let (lo, hi) = bounds(&quad);
+        self.grid.insert(id, lo, hi);
         self.quads.push(quad);
-        let attached = kind == Kind::Row;
+        let attached = matches!(kind, Kind::Row | Kind::Corner);
         let band = i64::from(p.stage_m.max(1)) * 10;
         let roll = rng.below(1000) as u32;
         let yard = if kind == Kind::Landmark || roll < garden {
@@ -405,8 +420,20 @@ impl<'i> Placer<'i, '_, '_, '_> {
             s1 = self.side(ch, s + w, fixed)?;
         }
         // Sides that cross before the back make no plot.
-        if dist2(quad[2], quad[3]) < 30 * 30 || !convex(&quad) || !self.fits(&quad) {
-            return None;
+        let sound = |q: &[P; 4]| dist2(q[2], q[3]) >= 30 * 30 && convex(q);
+        if !sound(&quad) || !self.fits(&quad) {
+            // Where the plots of another street are in the way, a plot of
+            // the least depth may still fit; it grows later if it can.
+            let least = i64::from(style.depth_min_m) * 10;
+            if fixed.is_some() || d0.max(d1) <= least {
+                return None;
+            }
+            (d0, d1) = (d0.min(least), d1.min(least));
+            quad[2] = step(s1.f, s1.back_deg, d1);
+            quad[3] = step(s0.f, s0.back_deg, d0);
+            if !sound(&quad) || !self.fits(&quad) {
+                return None;
+            }
         }
         let (_, im) = along(&ch.pts, s + w / 2);
         let segment = ch.segs[im.min(ch.segs.len() - 1)];
@@ -429,49 +456,175 @@ impl<'i> Placer<'i, '_, '_, '_> {
         Some((id, w))
     }
 
-    /// Corner plot where the block turns from one street into the next,
-    /// at the start of the frontage of the street that leaves.
+    /// Corner plot where the block turns from one street into the next:
+    /// `take` of the frontage of both. `from` is where the frontage of the
+    /// street that arrives ends for the corner, with its direction into
+    /// the block; the last plot of that street ends on the same line.
     fn place_corner(
         &mut self,
         rng: &mut Rng,
         ch: &Chain,
         block: Option<u32>,
         s: i64,
-        width: i64,
-        depth: i64,
+        take: i64,
+        from: (P, i64),
     ) -> Option<u32> {
-        let s0 = self.side(ch, s, None)?;
-        let s1 = self.side(ch, s + width, None)?;
-        if s0.depth < depth || s1.depth < depth {
+        let (f0, _) = self.edge(ch, s);
+        let (f1, back1) = self.edge(ch, s + take);
+        let (p3, back3) = from;
+        // Square into the block from both ends: the lines meet inside.
+        let (na, nb) = (dir(back3), dir(back1));
+        let den = na.0 * nb.1 - na.1 * nb.0;
+        if den == 0 {
             return None;
         }
-        // A true rectangle on the front of the street that leaves, so the
-        // corner house fits whatever the angle of the corner; where the
-        // corner is sharper than square it would reach into the street
-        // that arrives, and `fits` turns it down.
-        let back = (angle_of(s1.f.0 - s0.f.0, s1.f.1 - s0.f.1) - 90).rem_euclid(360);
-        let (p3, inner) = (step(s0.f, back, depth), step(s1.f, back, depth));
-        let quad = [s0.f, s1.f, inner, p3];
-        if !convex(&quad) || !self.fits(&quad) {
+        let d = (f1.0 - p3.0, f1.1 - p3.1);
+        let num = d.0 * nb.1 - d.1 * nb.0;
+        let inner = (p3.0 + na.0 * num / den, p3.1 + na.1 * num / den);
+        let quad = [f0, f1, inner, p3];
+        let far = 3 * take;
+        if dist2(inner, f1) > far * far
+            || dist2(inner, p3) > far * far
+            || !convex(&quad)
+            || !self.fits(&quad)
+        {
             return None;
         }
-        let (_, im) = along(&ch.pts, s + width / 2);
+        let (_, im) = along(&ch.pts, s + take / 2);
         let segment = ch.segs[im.min(ch.segs.len() - 1)];
+        let depth = dist(f0, p3).min(dist(f1, inner));
         Some(self.push(
             rng,
             quad,
             block,
             segment,
             depth,
-            width,
-            Kind::Row,
+            take,
+            Kind::Corner,
             true,
             None,
         ))
     }
 
-    /// Fill the arc length range `a..b` of a chain with plots. With `corner`
-    /// a corner plot opens the stretch.
+    /// Move one side of a plot along the frontage to arc length `to`, so
+    /// that no strip too narrow for a plot of its own stays empty: the
+    /// side at the end of its front, or the one at the start.
+    fn extend(&mut self, id: u32, ch: &Chain, to: i64, end: bool) -> bool {
+        let (f, back_deg) = self.edge(ch, to);
+        let q = self.quads[id as usize];
+        let old = if end {
+            dist(q[1], q[2])
+        } else {
+            dist(q[0], q[3])
+        };
+        // As deep as the block allows there, else a shallower strip.
+        let mut d = self
+            .depth(f, back_deg, None)
+            .map_or(old, |d| d.min(old * 3 / 2));
+        while d >= 60 {
+            let back = step(f, back_deg, d);
+            let quad = if end {
+                [q[0], f, back, q[3]]
+            } else {
+                [f, q[1], q[2], back]
+            };
+            // The house stays where it is: the plot only gains land.
+            let keeps = if end { [q[1], q[2]] } else { [q[0], q[3]] }
+                .iter()
+                .all(|&c| holds(&quad, c));
+            if keeps && convex(&quad) && self.fits_as(id, &quad) {
+                self.reshape(id, quad);
+                return true;
+            }
+            d /= 2;
+        }
+        false
+    }
+
+    /// Whether a plot holds the point.
+    fn owned(&mut self, q: P) -> bool {
+        self.grid.query(q, q, &mut self.near);
+        self.near.iter().any(|&i| holds(&self.quads[i as usize], q))
+    }
+
+    /// Whether the plot may take the outline `quad` instead of its own.
+    fn fits_as(&mut self, id: u32, quad: &[P; 4]) -> bool {
+        self.skip = Some(id);
+        let ok = self.fits(quad);
+        self.skip = None;
+        ok
+    }
+
+    /// Give a plot a new outline. The house keeps its place: the middle
+    /// and the depth of the plot stay as they were cut.
+    fn reshape(&mut self, id: u32, quad: [P; 4]) {
+        let before = bounds(&self.quads[id as usize]);
+        self.quads[id as usize] = quad;
+        let (lo, hi) = bounds(&quad);
+        // The plot only grows: its old cells still hold it.
+        if !self.grid.same_cells(before, (lo, hi)) {
+            self.grid.insert(id, lo, hi);
+        }
+        let plot = &mut self.plots[id as usize];
+        let c = (i64::from(plot.x_dm), i64::from(plot.y_dm));
+        plot.outline = quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16));
+    }
+
+    /// Let the plots grow backwards into what is left of their blocks, a
+    /// step each in turn, so that plots back to back meet in the middle
+    /// and no land stays without an owner behind them.
+    fn grow(&mut self) {
+        const STEP_DM: i64 = 30;
+        let mut active: Vec<u32> = (0..self.plots.len() as u32)
+            .filter(|&i| {
+                let p = &self.plots[i as usize];
+                !p.corner && !p.landmark && p.block.is_some()
+            })
+            .collect();
+        while !active.is_empty() {
+            let mut next = Vec::with_capacity(active.len());
+            for &id in &active {
+                let q = self.quads[id as usize];
+                let reach = i64::from(self.style(self.plots[id as usize].attached).reach_m) * 10;
+                let longer = |f: P, b: P| {
+                    let len = dist(f, b).max(1);
+                    (len + STEP_DM <= reach).then(|| {
+                        (
+                            b.0 + (b.0 - f.0) * STEP_DM / len,
+                            b.1 + (b.1 - f.1) * STEP_DM / len,
+                        )
+                    })
+                };
+                // Both back corners if they can, else the one that can:
+                // a back that lies askew to the street behind fills up.
+                let (b1, b0) = (longer(q[1], q[2]), longer(q[0], q[3]));
+                let tries = [(b1, b0), (b1, Some(q[3])), (Some(q[2]), b0)];
+                for (i, (b1, b0)) in tries.into_iter().enumerate() {
+                    let (Some(b1), Some(b0)) = (b1, b0) else {
+                        continue;
+                    };
+                    let quad = [q[0], q[1], b1, b0];
+                    // One side may not run away from the other.
+                    let (d1, d0) = (dist(q[1], b1), dist(q[0], b0));
+                    if (i > 0 && d1.max(d0) > 2 * d1.min(d0))
+                        || dist2(b0, b1) < 30 * 30
+                        || !convex(&quad)
+                        || !self.fits_as(id, &quad)
+                    {
+                        continue;
+                    }
+                    self.reshape(id, quad);
+                    next.push(id);
+                    break;
+                }
+            }
+            active = next;
+        }
+    }
+
+    /// Fill the arc length range `a..b` of a chain with plots. `start` is
+    /// the corner plot the stretch begins at, `end` the one it runs up to.
+    #[allow(clippy::too_many_arguments)]
     fn fill(
         &mut self,
         rng: &mut Rng,
@@ -479,37 +632,43 @@ impl<'i> Placer<'i, '_, '_, '_> {
         block: Option<u32>,
         a: i64,
         b: i64,
-        corner: bool,
+        start: Option<u32>,
+        end: Option<u32>,
     ) {
         let mut s = a;
-        let mut prev: Option<u32> = None;
-        if corner {
-            let (at, _) = along(&ch.pts, s);
-            let style = self.style(self.central(at));
-            let (cw, cd) = (
-                i64::from(style.corner_m) * 10,
-                i64::from(style.corner_m + style.back_min_m) * 10,
-            );
-            if cw > 0 && s + cw <= b {
-                prev = self.place_corner(rng, ch, block, s, cw, cd);
-                if prev.is_some() {
-                    s += cw;
-                }
-            }
-        }
+        let mut prev = start;
+        // The last plot with nothing but its own land up to `s`.
+        let mut last: Option<u32> = None;
+        // Where frontage without a plot began.
+        let mut gap: Option<i64> = None;
+        let mut misses = 0u32;
         let mut pair_next = false;
         // Widths of a row ahead, so that it ends without a rest.
         let mut row: Vec<i64> = Vec::new();
         while s < b {
+            let from = s;
             let (at, _) = along(&ch.pts, s);
             let central = self.central(at);
             let style = self.style(central);
             let left = b - s;
-            let widths = &self.widths[usize::from(central)];
-            let narrow = widths[0];
+            let narrow = self.widths[usize::from(central)][0];
             if left < narrow {
                 break;
             }
+            // Land that the plots of another street hold already, as
+            // behind a corner, needs no second look.
+            let (f, back_deg) = self.edge(ch, s + narrow / 2);
+            if self.owned(step(f, back_deg, 50)) {
+                if pair_next {
+                    self.unpair(prev);
+                    pair_next = false;
+                }
+                (prev, last) = (None, None);
+                row.clear();
+                s += 20;
+                continue;
+            }
+            let widths = &self.widths[usize::from(central)];
             if style.attached {
                 if row.is_empty() {
                     // Widths at random, then widened step by step until
@@ -534,19 +693,28 @@ impl<'i> Placer<'i, '_, '_, '_> {
                         break;
                     }
                     row.reverse();
-                    if prev.is_none() {
-                        s += rest / 2;
-                    }
                 }
                 let w = row.pop().unwrap_or(narrow);
                 match self.place(rng, ch, block, s, w, b, Kind::Row, prev) {
                     Some((id, took)) => {
                         prev = Some(id);
+                        last = prev;
+                        misses = 0;
+                        if let Some(g) = gap.take() {
+                            self.extend(id, ch, g, false);
+                        }
                         s += took;
+                        // A plot that took more on a bend upsets the plan.
+                        if took != w {
+                            row.clear();
+                        }
                     }
                     None => {
                         prev = None;
-                        s += w;
+                        s = (s + w).min(b);
+                        last = last.filter(|&l| self.extend(l, ch, s, true));
+                        gap = gap.or(last.is_none().then_some(from));
+                        row.clear();
                     }
                 }
                 continue;
@@ -578,6 +746,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
             match self.place(rng, ch, block, s, w, b, Kind::Detached { side }, prev) {
                 Some((id, took)) => {
                     prev = Some(id);
+                    last = prev;
+                    misses = 0;
+                    if let Some(g) = gap.take() {
+                        self.extend(id, ch, g, false);
+                    }
                     s += took;
                 }
                 None => {
@@ -586,12 +759,28 @@ impl<'i> Placer<'i, '_, '_, '_> {
                         self.unpair(prev);
                     }
                     prev = None;
-                    s += 40;
+                    // Step on faster where nothing fits for long.
+                    s = (s + (20 << misses.min(3))).min(b);
+                    misses += 1;
+                    // No room for a house: the garden before takes it.
+                    last = last.filter(|&l| self.extend(l, ch, s, true));
+                    gap = gap.or(last.is_none().then_some(from));
                 }
             }
         }
         if pair_next {
             self.unpair(prev);
+        }
+        // What is left is too narrow for a plot: the last one takes it.
+        if s < b {
+            last = last.filter(|&l| self.extend(l, ch, b, true));
+        }
+        // A row that reaches the corner plot stands wall to wall with it.
+        if let (Some(last), Some(e)) = (prev.filter(|_| prev == last), end)
+            && self.plots[last as usize].attached
+        {
+            self.plots[last as usize].right = Some(e);
+            self.plots[e as usize].left = Some(last);
         }
     }
 
@@ -605,6 +794,28 @@ impl<'i> Placer<'i, '_, '_, '_> {
         p.house_side = 0;
         p.house_max_dm.0 = p.house_max_dm.0.saturating_sub(gap);
     }
+}
+
+/// The corners of the box around a plot.
+fn bounds(quad: &[P; 4]) -> (P, P) {
+    (
+        (
+            quad.iter().map(|q| q.0).min().unwrap_or(0),
+            quad.iter().map(|q| q.1).min().unwrap_or(0),
+        ),
+        (
+            quad.iter().map(|q| q.0).max().unwrap_or(0),
+            quad.iter().map(|q| q.1).max().unwrap_or(0),
+        ),
+    )
+}
+
+/// The point lies in the plot or within the tolerance of its edge.
+fn holds(quad: &[P; 4], q: P) -> bool {
+    (0..4).all(|i| {
+        let (a, b) = (quad[i], quad[(i + 1) % 4]);
+        cross(a, b, q) >= -TOL_DM * dist(a, b)
+    })
 }
 
 /// Four corners counter-clockwise without a dent or a fold.
@@ -640,19 +851,31 @@ fn room(quad: &[P; 4], v0: i64, v1: i64) -> (i64, i64, i64, i64) {
 }
 
 /// How far the frontage of two streets meeting at a corner stays back from
-/// the junction: (on the street arriving, on the street leaving), and
-/// whether the block turns a corner there fit for a corner plot.
-fn corner(a: P, b: P, ha: i64, hb: i64) -> (i64, i64, bool) {
+/// the junction: (on the street arriving, on the street leaving), then how
+/// far the corner is from square (the cosine of its angle, per mille) if
+/// the block turns a corner there fit for a corner plot.
+fn corner(a: P, b: P, ha: i64, hb: i64) -> (i64, i64, Option<i64>) {
     let cr = a.0 * b.1 - a.1 * b.0;
     let dot = a.0 * b.0 + a.1 * b.1;
     let norm = (a.0 * a.0 + a.1 * a.1).isqrt() * (b.0 * b.0 + b.1 * b.1).isqrt();
     if cr <= 0 || (dot > 0 && cr * 1000 < STRAIGHT_PERMILLE * dot) || norm == 0 {
-        return (0, 0, false);
+        return (0, 0, None);
     }
     let on_a = ((hb * norm - ha * dot) / cr).clamp(0, 400);
     let on_b = ((ha * norm - hb * dot) / cr).clamp(0, 400);
-    // Within about 15 degrees of a right angle.
-    (on_a, on_b, 4 * dot.abs() <= norm)
+    // Between 50 and 130 degrees.
+    let cos = dot.abs() * 1000 / norm;
+    (on_a, on_b, (cos <= CORNER_COS_PERMILLE).then_some(cos))
+}
+
+/// One frontage of a block with what its ends are like.
+struct Stretch {
+    ch: Chain,
+    /// Arc length range clear of the streets at both ends.
+    a: i64,
+    b: i64,
+    /// Cosine per mille of the corner the stretch starts at, if it is one.
+    corner: Option<i64>,
 }
 
 pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plot> {
@@ -666,6 +889,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         roads: Vec::new(),
         road_grid: Grid::new(inp.m.0, inp.m.1, half, 300),
         near: Vec::new(),
+        skip: None,
         widths: [&inp.p.plots, &inp.p.centre.plots].map(|style| {
             let mut w: Vec<i64> = style.widths_m.iter().map(|&w| i64::from(w) * 10).collect();
             w.sort_unstable();
@@ -726,6 +950,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
             class(prev) != class(i) || dot <= 0 || cr.abs() * 1000 >= STRAIGHT_PERMILLE * dot
         };
         let first = (0..n).find(|&i| breaks(i)).unwrap_or(0);
+        let mut stretches: Vec<Stretch> = Vec::new();
         let mut i = 0;
         while i < n {
             // Edges first+i ..= first+j form one chain.
@@ -761,32 +986,57 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
             ch.total = length(&ch.pts);
             let (k0, k1) = (ids[0], ids[ids.len() - 1]);
             let (before, after) = ((k0 + n - 1) % n, (k1 + 1) % n);
-            let arriving = dir_out(before);
-            let (_, set_start, corner_start) =
-                corner(arriving, dir_in(k0), half_of(f.edges[before]), ch.half);
-            let (set_end, _, corner_end) =
+            let (_, set_start, corner_start) = corner(
+                dir_out(before),
+                dir_in(k0),
+                half_of(f.edges[before]),
+                ch.half,
+            );
+            let (set_end, _, _) =
                 corner(dir_out(k1), dir_in(after), ch.half, half_of(f.edges[after]));
-            let corner_depth = |pl: &Placer<'_, '_, '_, '_>, at: P| {
-                let style = pl.style(pl.central(at));
-                if style.attached && style.corner_m > 0 {
-                    i64::from(style.corner_m + style.back_min_m) * 10
-                } else {
-                    0
-                }
+            stretches.push(Stretch {
+                a: set_start,
+                b: ch.total - set_end,
+                corner: corner_start,
+                ch,
+            });
+        }
+        // Corner plots first: each takes the end of the frontage before
+        // the corner and the start of the one after it.
+        let m = stretches.len();
+        let mut corners: Vec<Option<(u32, i64)>> = vec![None; m];
+        for c in 0..m {
+            let before = (c + m - 1) % m;
+            let (here, there) = (&stretches[c], &stretches[before]);
+            let style = pl.style(pl.central(here.ch.pts[0]));
+            let Some(cos) = here.corner.filter(|_| before != c && style.attached) else {
+                continue;
             };
-            let a = set_start;
-            // The corner plot of the next stretch takes the end of this one.
-            let b = ch.total
-                - set_end
-                - if corner_end {
-                    corner_depth(&pl, ch.pts[ch.pts.len() - 1])
-                } else {
-                    0
-                };
+            if style.corner_m == 0 {
+                continue;
+            }
+            // More of both streets the further the corner is from square,
+            // so that the corner house still fits.
+            let take = i64::from(style.corner_m + style.back_min_m) * (10_000 + 6 * cos) / 1000;
+            if here.a + take > here.b || there.b - take < there.a {
+                continue;
+            }
+            let from = pl.edge(&there.ch, there.b - take);
+            if let Some(id) = pl.place_corner(rng, &here.ch, block, here.a, take, from) {
+                corners[c] = Some((id, take));
+            }
+        }
+        for c in 0..m {
+            let st = &stretches[c];
+            let ch = &st.ch;
+            let start = corners[c];
+            let end = corners[(c + 1) % m].filter(|_| m > 1);
+            let a = st.a + start.map_or(0, |(_, take)| take);
+            let b = st.b - end.map_or(0, |(_, take)| take);
             if b <= a {
                 continue;
             }
-            let with_corner = corner_start && corner_depth(&pl, ch.pts[0]) > 0;
+            let (start, end) = (start.map(|(id, _)| id), end.map(|(id, _)| id));
             // A town hall or church in the middle of a side of the market.
             let lw = i64::from(inp.p.centre.landmark_plot_m.0) * 10;
             if let Some((ma, mb)) = ch.market
@@ -796,18 +1046,19 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
                 if mb - ma >= lw {
                     let s = (ma + mb - lw) / 2;
                     if pl
-                        .place(rng, &ch, block, s, lw, b, Kind::Landmark, None)
+                        .place(rng, ch, block, s, lw, b, Kind::Landmark, None)
                         .is_some()
                     {
                         landmarks_left -= 1;
-                        pl.fill(rng, &ch, block, a, s, with_corner);
-                        pl.fill(rng, &ch, block, s + lw, b, false);
+                        pl.fill(rng, ch, block, a, s, start, None);
+                        pl.fill(rng, ch, block, s + lw, b, None, end);
                         continue;
                     }
                 }
             }
-            pl.fill(rng, &ch, block, a, b, with_corner);
+            pl.fill(rng, ch, block, a, b, start, end);
         }
     }
+    pl.grow();
     pl.plots
 }
