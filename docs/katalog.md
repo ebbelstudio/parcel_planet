@@ -264,7 +264,15 @@ Street network of a city: nodes (dm), segments with class (lane, street, main), 
 
 ### `query.city.plots`
 
-Plots of a city: centre and size (dm), direction the front faces, front garden, house area and the house standing there, building, growth stage.
+Plots of a city: outline as four corners along the street (dm; front start, front end, back end, back start), block, yard (garden, garage, parking, paved), centre and size of the rectangle on the front, direction the front faces, front garden, house area and the house standing there, building, growth stage.
+
+```json
+{"city": 0}
+```
+
+### `query.city.blocks`
+
+Blocks of a city, the areas enclosed by streets: kind (housing, market, park, green), whether central, area and outline (dm).
 
 ```json
 {"city": 0}

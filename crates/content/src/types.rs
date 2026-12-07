@@ -243,41 +243,49 @@ pub struct WorldGen {
     pub weather: WeatherGen,
 }
 
-/// Streets and plots of a city: roads grow from the centre, follow the
-/// terrain and join where they meet; their frontage is cut into plots.
-/// Width-like triples are (lane, street, main road).
+/// Streets, blocks and plots of a city: main roads search their way over
+/// the terrain, side streets follow a direction field (main roads, shores,
+/// contour lines, the market), the faces of the network are the blocks and
+/// plots line their edges. Width-like triples are (lane, street, main road).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StreetGen {
-    /// Length of one growth step of a road.
+    /// Raster of the site map (height, water, direction field).
+    pub cell_m: u32,
+    /// Raster of the path search for main roads.
+    pub skeleton_cell_m: u32,
+    /// Length of one step of a side street following the direction field.
     pub step_m: u32,
-    /// A road ending this close to another one joins it.
-    pub snap_m: u32,
-    /// Junctions closer than this to an existing one merge with it.
+    /// Junctions closer than this merge into one.
     pub junction_min_m: u32,
-    /// Longest bridge over a river.
+    /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.
     pub width_m: (u32, u32, u32),
-    /// Largest turn per step and random cost added per step.
-    pub turn_deg: (u32, u32, u32),
-    pub jitter: (u32, u32, u32),
-    /// Cost per degree away from the road's first heading: keeps roads
-    /// going somewhere instead of curling up.
-    pub heading_cost: (u32, u32, u32),
-    /// Cost per decimetre of height change and per degree of turn.
+    /// Path cost of main roads: extra per mille of length for each per
+    /// mille of slope squared (divided by 1000), factor for bridge
+    /// metres, per mille of the cost on cells another main road uses.
     pub slope_cost: u32,
-    pub turn_cost: u32,
+    pub bridge_cost: u32,
+    pub reuse_permille: u32,
+    /// Side streets end where the ground is steeper than this.
+    pub max_slope_permille: u32,
     /// Main roads leaving the centre (towards neighbours, port, elsewhere).
     pub main_roads: (u32, u32),
-    /// Side roads leave at 90 degrees plus or minus this.
-    pub branch_swing_deg: u32,
+    /// Length of a side street in each direction from where it starts.
     pub street_length_m: (u32, u32),
-    pub lane_length_m: (u32, u32),
-    /// Lanes may branch off lanes this many times.
-    pub max_depth: u32,
-    /// Safety limit per city.
-    pub max_segments: u32,
+    /// A cross street ends at the first to n-th street it meets.
+    pub cross_stops: (u32, u32),
+    /// Share of side streets that end at a main road instead of crossing.
+    pub main_stop_permille: u32,
+    /// Cities from this many citizens get a ring road, at this share of
+    /// the city radius.
+    pub ring_min_population: u32,
+    pub ring_radius_permille: u32,
+    /// The town edge swings in and out by up to this share of the radius.
+    pub edge_noise_permille: u32,
+    /// Weights of the direction field.
+    pub field: FieldGen,
     /// First guess of land per building (plot plus share of the street),
     /// for the starting radius.
     pub area_per_building_m2: u32,
@@ -297,6 +305,24 @@ pub struct StreetGen {
     pub centre: CentreGen,
     /// Plots outside the centre (and in towns without one).
     pub plots: PlotStyle,
+}
+
+/// Direction field of the side streets: each source pulls the street
+/// direction towards its own with a weight that fades with distance
+/// (half at `reach_m`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FieldGen {
+    /// Constant direction of the town, so the field is never empty.
+    pub base: u32,
+    /// Along main roads, quays and the ring: (weight, reach).
+    pub main: (u32, u32),
+    /// Along river banks and the coast.
+    pub shore: (u32, u32),
+    /// Rings around the market square.
+    pub market: (u32, u32),
+    /// Along contour lines: weight per per mille of slope, and its cap.
+    pub contour: (u32, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -322,8 +348,11 @@ pub struct PlotStyle {
     pub widths_m: Vec<u32>,
     /// Width of corner plots at junctions; 0 for none.
     pub corner_m: u32,
-    /// Depth from the road.
+    /// Usual depth from the road; streets lie two of these apart.
     pub depth_m: u32,
+    /// Plots reach to the middle of their block, within these limits.
+    pub depth_min_m: u32,
+    pub depth_max_m: u32,
     /// Front garden depth.
     pub front_m: (u32, u32),
     /// Least yard or garden behind the house.
@@ -334,6 +363,9 @@ pub struct PlotStyle {
     pub attached: bool,
     /// Share of semi-detached pairs among detached houses.
     pub pair_permille: u32,
+    /// What lies behind and beside the house, per mille of the plots:
+    /// (garden, garage, parking spaces). The rest is a paved yard.
+    pub yard_permille: (u32, u32, u32),
 }
 
 /// Sea and coasts: every country is a land strip along the line through its
