@@ -16,4 +16,4 @@
 
 # Raw Meshy downloads (kept locally, large)
 /assets/raw/
-/tools/asset-pipeline/node_modules/
+/tools/asset-pipeline/node_modules
