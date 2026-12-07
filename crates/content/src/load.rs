@@ -1546,6 +1546,14 @@ fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price
     if t.day_start_hour >= 24 {
         err(ctx, time_src, "day_start_hour", "must be below 24".into());
     }
+    if t.time_zone_step_minutes == 0 || 1440 % t.time_zone_step_minutes != 0 {
+        err(
+            ctx,
+            time_src,
+            "time_zone_step_minutes",
+            "must divide a day (1440 minutes)".into(),
+        );
+    }
 
     let b = &c.balance.citizens;
     if b.class_share_permille.iter().sum::<u32>() != 1000 {

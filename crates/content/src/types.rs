@@ -856,6 +856,9 @@ pub struct TimeBalance {
     pub speeds_ticks_per_second: Vec<u32>,
     /// Hour at which a new day starts (day.started event, daily costs).
     pub day_start_hour: u8,
+    /// Width of a time zone in minutes of local time: every city runs on
+    /// the sun's time rounded to this step (60 = whole hours).
+    pub time_zone_step_minutes: u32,
 }
 
 /// Per social class values. Index 0 = poor, 1 = middle, 2 = wealthy.

@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "85991e17e1be498c";
+const GOLDEN: &str = "bb701ff3a1f326e0";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -731,4 +731,72 @@ fn balance_sheet_and_ranking() {
         "no viewer sees everything"
     );
     assert_eq!(r["own"], json!(null));
+}
+
+/// The sun travels round the planet (Keith, 07.12.2026): every city lives
+/// on its own local time, and citizens go to work by it.
+#[test]
+fn citizens_keep_the_local_time_of_their_city() {
+    // Find a small world whose two cities lie in different time zones.
+    let (mut g, offsets) = (1..40)
+        .map(|seed| {
+            let g = new_game(seed);
+            let list = g.query("city.list", &json!({})).unwrap();
+            let offsets: Vec<i64> = list["cities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c["utc_offset_minutes"].as_i64().unwrap())
+                .collect();
+            (g, offsets)
+        })
+        .find(|(_, o)| o.iter().any(|&m| m != o[0]))
+        .expect("some seed spreads the cities over time zones");
+    assert_eq!(offsets[0], 0, "world time is the time of the first city");
+    assert!(offsets.iter().all(|m| m % 60 == 0 && m.abs() <= 720));
+    let clock = g.clock().clone();
+    // Local clock in city.list follows the offset.
+    let list = g.query("city.list", &json!({})).unwrap();
+    for (c, off) in list["cities"].as_array().unwrap().iter().zip(&offsets) {
+        let local =
+            c["local"]["hour"].as_i64().unwrap() * 60 + c["local"]["minute"].as_i64().unwrap();
+        assert_eq!(local, off.rem_euclid(1440), "{c}");
+    }
+    g.watch_all_citizens(true);
+    let city_of: Vec<i64> = (0..g.state().citizens.len() as u64)
+        .map(|c| {
+            g.query("citizen.get", &json!({"citizen": c})).unwrap()["city"]
+                .as_i64()
+                .unwrap()
+        })
+        .collect();
+    let earliest = 360;
+    let latest = earliest + 180;
+    let mut checked = [0u32; 2];
+    // Day 0 is cut short in cities ahead of world time; look from day 1 on.
+    let ticks = 3 * day(&g);
+    for env in run(&mut g, ticks) {
+        let Event::CitizenArrived {
+            citizen,
+            purpose: CitizenActivity::Work,
+            ..
+        } = env.event
+        else {
+            continue;
+        };
+        let city = city_of[citizen.0 as usize] as usize;
+        let minute = env.tick.0 * clock.seconds_per_tick / 60;
+        let local_minute = (minute as i64 + offsets[city]).rem_euclid(1440);
+        let local_day = (minute as i64 + offsets[city]).div_euclid(1440);
+        if local_day < 1 {
+            continue;
+        }
+        assert!(
+            (earliest..=latest).contains(&local_minute),
+            "citizen {} in city {city} arrived at work at local minute {local_minute}",
+            citizen.0
+        );
+        checked[usize::from(offsets[city] != offsets[0])] += 1;
+    }
+    assert!(checked.iter().all(|&n| n > 0), "{checked:?}");
 }

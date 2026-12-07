@@ -5,5 +5,9 @@ TimeBalance(
     days_per_week: 7,
     workdays: [0, 1, 2, 3, 4],
     speeds_ticks_per_second: [12, 24, 36],
+    // Weltzeit: Beginn des Spieltags (Tageskosten, Gebühren). Gilt am Nullmeridian durch die erste Stadt.
     day_start_hour: 0,
+    // Zeitzonen: Jede Stadt läuft nach Sonnenzeit ihres Längengrads, gerundet auf diese Stufe
+    // (60 = volle Stunden, Keith 07.12.2026: die Sonne wandert über den Planeten).
+    time_zone_step_minutes: 60,
 )
