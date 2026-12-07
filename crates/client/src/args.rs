@@ -72,6 +72,10 @@ impl Args {
                 other => return Err(format!("unknown option {other}")),
             }
         }
+        if a.hidden && a.screenshot.is_some() {
+            // macOS does not draw a hidden window, the PNG would be black.
+            return Err("E-CLIENT-0006: --screenshot needs a visible window, drop --hidden".into());
+        }
         Ok(a)
     }
 }
@@ -79,6 +83,18 @@ impl Args {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_screenshot_of_hidden_window() {
+        let err = Args::parse(
+            ["--hidden", "--screenshot", "x.png"]
+                .into_iter()
+                .map(String::from),
+        )
+        .unwrap_err();
+        assert!(err.starts_with("E-CLIENT-0006"), "{err}");
+        assert!(Args::parse(["--hidden", "--exit"].into_iter().map(String::from)).is_ok());
+    }
 
     #[test]
     fn parses_script_options() {

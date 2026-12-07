@@ -24,6 +24,8 @@ Spec: `docs/specs/ui-designsystem.md`. Code: `crates/ui_kit/` (Kit), `crates/cli
 cargo run -p client -- --lang qps --input '{"action":"click","id":"gallery.buttons.primary"}' --ui-tree /tmp/tree.json --screenshot /tmp/g.png --exit
 ```
 
+Screenshots nur mit sichtbarem Fenster: `--hidden` zusammen mit `--screenshot` lehnt der Client mit E-CLIENT-0006 ab, weil macOS ein verstecktes Fenster nicht zeichnet. (Test: `rejects_screenshot_of_hidden_window`)
+
 - `--input` nimmt ein `UiInput` als JSON (`click`, `hover`, `type`, `set_value`), mehrfach erlaubt.
 - `--ui-tree` schreibt den UI-Baum (ID, Komponente, Text-Schlüssel, Text, sichtbar, aktiv, Wert, Position, abgeschnitten).
 - Das Log nennt je Bedienung das Intent und am Ende mittlere und langsamste Bildzeit.
