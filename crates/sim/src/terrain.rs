@@ -1,12 +1,18 @@
 //! Terrain: height, ground kind and scatter objects at any point.
 //!
-//! The ground is a pure function of the seed, the content and the rivers, so
-//! it is never stored: the client and headless tools compute the same values
-//! on demand. Integer arithmetic only, like the rest of the simulation.
+//! The ground is a pure function of the seed, the content, the cities and the
+//! rivers, so it is never stored: the client and headless tools compute the
+//! same values on demand. Integer arithmetic only, like the rest of the
+//! simulation.
+//!
+//! Sea level is height 0. Land is always at least 1 dm above it; the sea
+//! floor lies below it. Every country is a land strip along the line through
+//! its cities; everything farther away is sea.
 
 use crate::rng::roll;
-use crate::world::{City, Country, River};
-use content::{Biome, ContentSet, Ground, TerrainGen, WeatherGen};
+use crate::world::{City, Country, River, WorldPos};
+use content::{Biome, ContentSet, Ground, OceanGen, TerrainGen, WeatherGen};
+use protocol::ids::CountryId;
 use serde::{Deserialize, Serialize};
 
 /// Fixed-point scale of the noise functions (1.0 = 1024).
@@ -38,6 +44,10 @@ const SALT_BUMP: u64 = 2;
 const SALT_SOIL: u64 = 3;
 const SALT_BANK: u64 = 4;
 const SALT_SCATTER: u64 = 5;
+const SALT_COAST: u64 = 6;
+
+/// Height of the sea surface.
+pub const SEA_LEVEL_DM: i32 = 0;
 
 /// Terrain at one point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,9 +71,93 @@ pub struct Terrain<'a> {
     pub content: &'a ContentSet,
     pub params: &'a TerrainGen,
     pub weather: &'a WeatherGen,
+    pub coast: Coast<'a>,
     pub cities: &'a [City],
     pub countries: &'a [Country],
     pub rivers: &'a [River],
+}
+
+/// Coast lines: how far a point lies inland (positive) or out at sea
+/// (negative). Built from the city centres, so world generation can use it
+/// before the cities exist in full.
+pub struct Coast<'a> {
+    seed: u64,
+    pub params: &'a OceanGen,
+    spines: Vec<Spine>,
+}
+
+/// Piece of a country's city line: face and segment end points in metres.
+type Spine = (u8, (i32, i32), (i32, i32));
+
+impl<'a> Coast<'a> {
+    /// Cities as (country, centre) in id order; each joins the previous city
+    /// of its country on the same face.
+    pub fn new(
+        seed: u64,
+        params: &'a OceanGen,
+        cities: impl IntoIterator<Item = (CountryId, WorldPos)>,
+    ) -> Self {
+        let mut last: Vec<(CountryId, WorldPos)> = Vec::new();
+        let mut spines = Vec::new();
+        for (country, p) in cities {
+            let here = (p.x_m, p.y_m);
+            match last
+                .iter_mut()
+                .find(|(c, q)| *c == country && q.face == p.face)
+            {
+                Some((_, prev)) => {
+                    spines.push((p.face, (prev.x_m, prev.y_m), here));
+                    *prev = p;
+                }
+                None => {
+                    spines.push((p.face, here, here));
+                    last.push((country, p));
+                }
+            }
+        }
+        Coast {
+            seed,
+            params,
+            spines,
+        }
+    }
+
+    /// Metres from the shore: positive on land, zero or negative at sea.
+    pub fn inland_m(&self, face: u8, x: i64, y: i64) -> i64 {
+        let Some(d2) = self
+            .spines
+            .iter()
+            .filter(|s| s.0 == face)
+            .map(|&(_, a, b)| segment_dist2(a, b, x, y))
+            .min()
+        else {
+            return -i64::from(u32::MAX);
+        };
+        let o = self.params;
+        let swing = value_noise(self.seed, SALT_COAST, face, x, y, o.coast_cell_m)
+            * i64::from(o.coast_noise_m)
+            / ONE;
+        i64::from(o.coast_m) + swing - d2.isqrt() as i64
+    }
+
+    pub fn is_sea(&self, face: u8, x: i64, y: i64) -> bool {
+        self.inland_m(face, x, y) <= 0
+    }
+
+    /// Bounding box (min x, min y, max x, max y) of the city lines on a face.
+    pub fn face_bbox(&self, face: u8) -> Option<(i64, i64, i64, i64)> {
+        self.spines
+            .iter()
+            .filter(|s| s.0 == face)
+            .flat_map(|&(_, a, b)| [a, b])
+            .fold(None, |acc, (x, y)| {
+                let (x, y) = (i64::from(x), i64::from(y));
+                Some(match acc {
+                    None => (x, y, x, y),
+                    Some((x0, y0, x1, y1)) => (x0.min(x), y0.min(y), x1.max(x), y1.max(y)),
+                })
+            })
+    }
 }
 
 impl Terrain<'_> {
@@ -86,12 +180,37 @@ impl Terrain<'_> {
 
     /// Height and ground kind at a point in metres.
     pub fn sample(&self, face: u8, x: i64, y: i64) -> Sample {
-        let biome = self.biome_at(face, x, y);
         let g = self.params;
-        let hill = value_noise(self.seed, SALT_HILL, face, x, y, g.hill_cell_m);
+        let o = self.coast.params;
         let bump = value_noise(self.seed, SALT_BUMP, face, x, y, g.bump_cell_m);
-        let mut height = hill * i64::from(biome.hill_amplitude_dm) / ONE
+        let inland = self.coast.inland_m(face, x, y);
+        if inland <= 0 {
+            // The sea floor falls over the shelf to its full depth.
+            let out = (-inland).min(i64::from(o.shelf_m));
+            let depth = 1
+                + i64::from(o.depth_dm) * out / i64::from(o.shelf_m)
+                + (bump + ONE) * i64::from(g.bump_amplitude_dm) / (2 * ONE);
+            return Sample {
+                height_dm: clamp_i32(i64::from(SEA_LEVEL_DM) - depth),
+                ground: Ground::Water,
+            };
+        }
+
+        let biome = self.biome_at(face, x, y);
+        let hill = value_noise(self.seed, SALT_HILL, face, x, y, g.hill_cell_m);
+        // Relief around zero decides rock and snow; the land itself is
+        // lifted above the sea and slopes down to the shore.
+        let relief = hill * i64::from(biome.hill_amplitude_dm) / ONE
             + bump * i64::from(g.bump_amplitude_dm) / ONE;
+        let mut height = relief
+            + i64::from(biome.hill_amplitude_dm)
+            + i64::from(g.bump_amplitude_dm)
+            + i64::from(SEA_LEVEL_DM)
+            + 1;
+        let ramp = i64::from(o.shore_ramp_m);
+        if inland < ramp {
+            height = 1 + (height - 1) * inland / ramp;
+        }
 
         if let Some((dist, river)) = nearest_river(self.rivers, face, x, y) {
             let half = u64::from(river.width_m / 2);
@@ -106,7 +225,7 @@ impl Terrain<'_> {
             if dist <= half + bank {
                 // The bank slopes down to the water.
                 let into = (half + bank - dist) as i64;
-                height -= depth * into / bank.max(1) as i64;
+                height = (height - depth * into / bank.max(1) as i64).max(1);
                 let sand = permille(self.seed, SALT_BANK, face, x, y, g.soil_cell_m)
                     < biome.bank_sand_permille;
                 return Sample {
@@ -116,9 +235,11 @@ impl Terrain<'_> {
             }
         }
 
-        let ground = if biome.snow_above_dm.is_some_and(|s| height > i64::from(s)) {
+        let ground = if inland <= i64::from(o.beach_m) {
+            Ground::Sand
+        } else if biome.snow_above_dm.is_some_and(|s| relief > i64::from(s)) {
             Ground::Snow
-        } else if height > i64::from(biome.rock_above_dm) {
+        } else if relief > i64::from(biome.rock_above_dm) {
             Ground::Rock
         } else if permille(self.seed, SALT_SOIL, face, x, y, g.soil_cell_m) < biome.soil_permille {
             Ground::Soil
@@ -209,7 +330,7 @@ pub fn nearest_river(rivers: &[River], face: u8, x: i64, y: i64) -> Option<(u64,
 }
 
 /// Squared distance from point `p` to segment `a`–`b`.
-fn segment_dist2(a: (i32, i32), b: (i32, i32), px: i64, py: i64) -> u64 {
+pub(crate) fn segment_dist2(a: (i32, i32), b: (i32, i32), px: i64, py: i64) -> u64 {
     let (ax, ay) = (i64::from(a.0), i64::from(a.1));
     let (dx, dy) = (i64::from(b.0) - ax, i64::from(b.1) - ay);
     let len2 = dx * dx + dy * dy;

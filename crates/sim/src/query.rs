@@ -84,10 +84,13 @@ impl Game {
                 let (face, x, y) = self.point_args(args)?;
                 let terrain = self.terrain();
                 let s = terrain.sample(face, x, y);
+                let inland = terrain.coast.inland_m(face, x, y);
                 Ok(json!({
                     "height_dm": s.height_dm,
                     "ground": s.ground.as_str(),
                     "biome": terrain.biome_at(face, x, y).id,
+                    "sea": inland <= 0,
+                    "inland_m": inland.clamp(-1_000_000, 1_000_000),
                 }))
             }
             "terrain.patch" => self.q_terrain_patch(args),
@@ -106,6 +109,7 @@ impl Game {
                         .collect::<Vec<_>>()
                 }))
             }
+            "port.list" => Ok(json!({ "ports": self.state.ports })),
             "weather.at" => {
                 let (face, x, y) = self.point_args(args)?;
                 Ok(json!(self.terrain().weather_at(
@@ -247,6 +251,7 @@ impl Game {
                 .collect::<std::collections::BTreeMap<_, _>>(),
             "rows": rows,
             "height_dm": heights,
+            "sea_level_dm": crate::terrain::SEA_LEVEL_DM,
         }))
     }
 

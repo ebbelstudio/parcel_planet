@@ -922,6 +922,28 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "sizes and ranges must be greater than 0 and rising, storm_bft at most 12",
             );
         }
+        let o = &w.ocean;
+        if o.coast_noise_m >= o.coast_m
+            || [o.coast_cell_m, o.shore_ramp_m, o.shelf_m, o.port_step_m].contains(&0)
+        {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "ocean",
+                "coast_noise_m must stay below coast_m, cells, ramps and steps must be greater than 0",
+            );
+        }
+        if u64::from(w.country_spacing_m) <= 2 * u64::from(o.coast_m + o.coast_noise_m) {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "country_spacing_m",
+                "must exceed twice the widest coast (coast_m + coast_noise_m) so that sea lies between countries",
+            );
+        }
+        if wt.storm_bft.saturating_add(wt.sea_wind_bonus_bft) > 12 || wt.sea_wind_bonus_bft > 3 {
+            ctx.entry_error("worldgen", id, "weather", "sea_wind_bonus_bft is at most 3");
+        }
         if t.river_turn_permille > 1000 {
             ctx.entry_error(
                 "worldgen",

@@ -3,8 +3,9 @@
 //! A pure function of seed, place and game time, like the terrain: nothing
 //! is stored, so every client and tool computes the same weather. Weather
 //! regions are cells of `region_cell_m`; values change every
-//! `change_minutes` and are blended in between. Storm cells move in straight
-//! lines across a cube face and raise wind and rain inside their radius.
+//! `change_minutes` and are blended in between; over the sea the wind is a
+//! little stronger. Storm cells are born over the sea, move in straight lines
+//! across a cube face and raise wind and rain inside their radius.
 
 use crate::rng::roll;
 use crate::terrain::{Terrain, value_noise};
@@ -64,6 +65,9 @@ impl Terrain<'_> {
         };
         let (lo, hi) = biome.wind_bft;
         let mut wind = lo + (blend(SALT_WIND) * u32::from(hi - lo + 1) / 1001) as u8;
+        if self.coast.is_sea(face, x, y) {
+            wind += w.sea_wind_bonus_bft;
+        }
         let mut dir = (blend(SALT_DIR) * 360 / 1001) as u16;
         let rain = blend(SALT_RAIN);
         let mut precipitation = if rain >= biome.rain_permille {
@@ -120,9 +124,18 @@ impl Terrain<'_> {
                 if second < start || second >= start + hours * 3600 {
                     continue;
                 }
+                // Storms are born over the sea around the countries of the face.
                 let area = i64::from(w.storm_area_m);
-                let x0 = (r(2) % (2 * area as u64 + 1)) as i64 - area;
-                let y0 = (r(3) % (2 * area as u64 + 1)) as i64 - area;
+                let (bx0, by0, bx1, by1) = self.coast.face_bbox(face).unwrap_or((0, 0, 0, 0));
+                let span = |lo: i64, hi: i64, v: u64| {
+                    lo - area + (v % (hi - lo + 2 * area + 1) as u64) as i64
+                };
+                let start_at =
+                    |t: u64| (span(bx0, bx1, r(16 + 2 * t)), span(by0, by1, r(17 + 2 * t)));
+                let (x0, y0) = (0..8)
+                    .map(start_at)
+                    .find(|&(x, y)| self.coast.is_sea(face, x, y))
+                    .unwrap_or_else(|| start_at(0));
                 let dir = (r(4) % 16) as usize;
                 let speed = pick(5, w.storm_speed_kmh);
                 let radius = pick(6, w.storm_radius_m) as u32;
