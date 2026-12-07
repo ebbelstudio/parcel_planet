@@ -1,0 +1,15 @@
+# Build output
+/target/
+**/target/
+# Local worktrees of parallel threads
+/.worktrees/
+# Runtime output of the game and tools
+/logs/
+/crashes/
+/saves/
+/reports/tmp/
+# OS and editor clutter
+.DS_Store
+*.swp
+.idea/
+.vscode/
