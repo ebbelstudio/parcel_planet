@@ -64,6 +64,12 @@ impl Inbox {
         handled
     }
 
+    /// The next waiting message without handling it, for hosts that answer some methods
+    /// later (the client answers `screenshot` once the image is on disk).
+    pub fn try_next(&self) -> Option<Message> {
+        self.receiver.try_recv().ok()
+    }
+
     /// Waits up to `timeout` for one message and handles it. Returns `false` on timeout.
     /// Fails when every transport has closed (stdin at end of input, no port open).
     pub fn wait_one<C>(

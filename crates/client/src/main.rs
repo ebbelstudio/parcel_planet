@@ -1,17 +1,22 @@
 //! Bevy client. Rendering, camera, UI, audio. Sends commands only.
 //!
-//! Dev options (until the control port of the test interface is mounted):
-//! `--lang de|en|qps`, `--scale 1.25`, `--input <json>` (a `UiInput`, may
-//! repeat), `--ui-tree <file>`, `--screenshot <file>`, `--exit`.
+//! Dev options: `--lang de|en|qps`, `--scale 1.25`, `--input <json>` (a `UiInput`, may
+//! repeat), `--ui-tree <file>`, `--screenshot <file>`, `--exit`, `--hidden`,
+//! `--control-port <port>` (JSON-RPC test interface on 127.0.0.1, see `control.rs`),
+//! `--logs-dir`, `--crashes-dir`.
 
 mod args;
+mod control;
 mod gallery;
 mod intents;
 mod script;
 
+use bevy::log::{BoxedLayer, LogPlugin};
 use bevy::prelude::*;
 use bevy::window::WindowResolution;
 use std::path::PathBuf;
+use std::sync::OnceLock;
+use telemetry::{Config, CrashReporter, Level, Telemetry};
 use ui_kit::tokens::ColorToken;
 use ui_kit::widgets::{UiKitPlugin, UiSettings, theme::color};
 
@@ -23,48 +28,82 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
+    let telemetry = Telemetry::new(Config {
+        logs_dir: Some(args.logs_dir.clone()),
+        min_level: Level::Info,
+        ..Config::new("pp-client")
+    });
+    let _ = TELEMETRY.set(telemetry.clone());
+    let reporter = CrashReporter::new(
+        args.crashes_dir.clone(),
+        env!("CARGO_PKG_VERSION"),
+        telemetry.clone(),
+    );
+    reporter.install_panic_hook();
     let root = project_root();
     let tokens = ui_kit::Tokens::builtin();
     let clear = color(tokens.color(ColorToken::SurfaceBase));
 
-    App::new()
-        .add_plugins(
-            DefaultPlugins
-                .set(AssetPlugin {
-                    file_path: root.join("assets").display().to_string(),
-                    ..default()
-                })
-                .set(WindowPlugin {
-                    primary_window: Some(Window {
-                        // Window title is the product name, not a translatable text.
-                        title: env!("CARGO_PKG_NAME").to_string(),
-                        resolution: WindowResolution::new(args.width, args.height),
-                        visible: !args.hidden,
-                        ..default()
-                    }),
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(LogPlugin {
+                custom_layer: telemetry_layer,
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: root.join("assets").display().to_string(),
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    // Window title is the product name, not a translatable text.
+                    title: env!("CARGO_PKG_NAME").to_string(),
+                    resolution: WindowResolution::new(args.width, args.height),
+                    visible: !args.hidden,
                     ..default()
                 }),
-        )
-        .insert_resource(ClearColor(clear))
-        .add_plugins(UiKitPlugin {
-            locales_dir: root.join("locales"),
-            assets_dir: root.join("assets"),
-            tokens: Some(tokens),
-            settings: UiSettings {
-                language: args.language.clone(),
-                scale: args.scale,
-                dev_mode: true,
-            },
-        })
-        .add_plugins((
-            intents::IntentsPlugin,
-            gallery::GalleryPlugin,
-            script::ScriptPlugin::new(&args),
-        ))
-        .add_systems(Startup, |mut commands: Commands| {
-            commands.spawn(Camera2d);
-        })
-        .run()
+                ..default()
+            }),
+    )
+    .insert_resource(ClearColor(clear))
+    .add_plugins(UiKitPlugin {
+        locales_dir: root.join("locales"),
+        assets_dir: root.join("assets"),
+        tokens: Some(tokens),
+        settings: UiSettings {
+            language: args.language.clone(),
+            scale: args.scale,
+            dev_mode: true,
+        },
+    })
+    .add_plugins((
+        intents::IntentsPlugin,
+        gallery::GalleryPlugin,
+        script::ScriptPlugin::new(&args),
+    ))
+    .add_systems(Startup, |mut commands: Commands| {
+        commands.spawn(Camera2d);
+    });
+    if let Some(port) = args.control_port {
+        app.add_plugins(control::ControlPlugin {
+            port,
+            telemetry: telemetry.clone(),
+            reporter,
+        });
+    }
+    let exit = app.run();
+    telemetry.flush();
+    exit
+}
+
+/// The telemetry of this process, for the log layer that Bevy's `LogPlugin` installs.
+static TELEMETRY: OnceLock<Telemetry> = OnceLock::new();
+
+/// Sends every log line also to `logs/pp-client-<date>.jsonl` and the in-memory log
+/// (`log.tail`, `errors.list`).
+fn telemetry_layer(_: &mut App) -> Option<BoxedLayer> {
+    TELEMETRY.get().map(|t| Box::new(t.layer()) as BoxedLayer)
 }
 
 /// The repository root: `PP_ROOT`, else the workspace this binary was built in.

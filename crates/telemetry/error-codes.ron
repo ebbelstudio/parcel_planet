@@ -4,6 +4,42 @@
 // Fields: code, system (the logging system), summary (one line), details (what it means, what to do).
 [
     (
+        code: "E-CLIENT-0001",
+        system: "client",
+        summary: "Unbekannte UI-ID.",
+        details: "Kein Element mit dieser ID im UI-Baum. IDs über ui.tree nachsehen.",
+    ),
+    (
+        code: "E-CLIENT-0002",
+        system: "client",
+        summary: "UI-Element nicht bedienbar.",
+        details: "Das Element ist unsichtbar oder deaktiviert. Zustand über ui.tree prüfen.",
+    ),
+    (
+        code: "E-CLIENT-0003",
+        system: "client",
+        summary: "Kamera-Voreinstellung nicht vorhanden.",
+        details: "Benannte Kameras (globe, city_overview, street, sorting_center, vehicle_interior, ui_gallery) entstehen mit der Planetendarstellung; bis dahin gibt es nur ui_gallery.",
+    ),
+    (
+        code: "E-CLIENT-0004",
+        system: "client",
+        summary: "Screenshot fehlgeschlagen.",
+        details: "Bild konnte nicht erzeugt oder geschrieben werden. Pfad und Endung (.png) prüfen.",
+    ),
+    (
+        code: "E-CLIENT-0005",
+        system: "client",
+        summary: "Methode nicht in einem Stapel erlaubt.",
+        details: "ui.click, ui.hover, ui.type, ui.set_value, frames.wait und screenshot antworten erst nach einigen Bildern und gehen nur als einzelne Anfrage.",
+    ),
+    (
+        code: "E-CLIENT-0006",
+        system: "client",
+        summary: "Screenshot bei verstecktem Fenster.",
+        details: "macOS zeichnet ein verstecktes Fenster nicht, das Bild wäre leer. pp-client für Screenshots ohne --hidden starten.",
+    ),
+    (
         code: "E-CRASH-0001",
         system: "crash",
         summary: "Panic: das Programm ist abgestürzt.",

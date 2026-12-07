@@ -1,0 +1,468 @@
+//! Control port of `pp-client` (developer mode, localhost only): the same JSON-RPC interface
+//! as `pp-headless`, plus the methods that need a window: `ui.tree`, `ui.click`, `ui.hover`,
+//! `ui.type`, `ui.set_value`, `camera.set`, `screenshot`, `frames.wait`.
+//!
+//! Requests are handled once per frame on the main thread, with full access to the `World`.
+//! UI inputs and screenshots take effect a few frames later; their answer is sent only then,
+//! so that the next request already sees the result.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use bevy::prelude::*;
+use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
+use bevy::window::PrimaryWindow;
+use control::methods::{Empty, mount_telemetry};
+use control::rpc::{Incoming, Response, parse_line};
+use control::transport::Message;
+use control::{Inbox, Request, Router, RpcError};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use telemetry::{CrashReporter, Telemetry};
+use ui_kit::UiInput;
+use ui_kit::widgets::UiInputMsg;
+use ui_kit::widgets::tree::ui_tree;
+
+/// Frames an input needs until its effect shows in the UI tree.
+const INPUT_SETTLE_FRAMES: u32 = 3;
+/// Frames before a screenshot by default, so that layout and fonts have settled.
+const SCREENSHOT_SETTLE_FRAMES: u32 = 2;
+/// A screenshot that has not arrived after this many frames is reported as failed.
+const SCREENSHOT_TIMEOUT_FRAMES: u32 = 600;
+/// Frames used for the frame time statistics in `perf.stats`.
+const FRAME_WINDOW: usize = 600;
+const MAX_WAIT_FRAMES: u32 = 10_000;
+
+/// Methods answered only after some frames. They work only as single requests.
+const DEFERRED: [&str; 6] = [
+    "ui.click",
+    "ui.hover",
+    "ui.type",
+    "ui.set_value",
+    "frames.wait",
+    "screenshot",
+];
+/// Camera presets of the spec. Only `ui_gallery` exists until the planet view is built.
+const CAMERA_PRESETS: [&str; 6] = [
+    "globe",
+    "city_overview",
+    "street",
+    "sorting_center",
+    "vehicle_interior",
+    "ui_gallery",
+];
+
+pub struct ControlPlugin {
+    pub port: u16,
+    pub telemetry: Telemetry,
+    pub reporter: Arc<CrashReporter>,
+}
+
+impl Plugin for ControlPlugin {
+    fn build(&self, app: &mut App) {
+        let mut inbox = Inbox::new();
+        match inbox.listen(self.port) {
+            Ok(addr) => eprintln!("pp-client control port {addr}"),
+            Err(err) => {
+                error!(system = "rpc", code = "E-RPC-0007", port = self.port, error = %err, "control port failed");
+                return;
+            }
+        }
+        inbox.seal();
+        let state = ControlState {
+            inbox,
+            router: router(&self.telemetry, Arc::clone(&self.reporter)),
+            pending: Vec::new(),
+        };
+        app.insert_non_send(state)
+            .insert_resource(FrameStats::default())
+            .add_systems(Last, run_control);
+    }
+}
+
+struct ControlState {
+    inbox: Inbox,
+    router: Router<World>,
+    pending: Vec<Pending>,
+}
+
+struct Pending {
+    message: Message,
+    id: Option<Value>,
+    frames_left: u32,
+    job: Job,
+}
+
+enum Job {
+    /// Answer with this result once the frames have passed.
+    Reply(Value),
+    /// Take the screenshot once the frames have passed, then wait for the file.
+    Screenshot {
+        path: PathBuf,
+        done: Option<ScreenshotSlot>,
+        waited: u32,
+    },
+}
+
+type ScreenshotSlot = Arc<Mutex<Option<Result<u64, String>>>>;
+
+/// Frame times for `perf.stats`.
+#[derive(Resource, Default)]
+struct FrameStats {
+    frames: u64,
+    recent_ms: std::collections::VecDeque<f32>,
+}
+
+fn run_control(world: &mut World) {
+    let frame_ms = world.resource::<Time>().delta_secs() * 1000.0;
+    {
+        let mut stats = world.resource_mut::<FrameStats>();
+        stats.frames += 1;
+        if stats.recent_ms.len() == FRAME_WINDOW {
+            stats.recent_ms.pop_front();
+        }
+        stats.recent_ms.push_back(frame_ms);
+    }
+    let Some(mut state) = world.remove_non_send::<ControlState>() else {
+        return;
+    };
+    advance_pending(world, &mut state.pending);
+    while let Some(message) = state.inbox.try_next() {
+        match parse_line(message.line.trim()) {
+            Incoming::Single(Ok(request)) if DEFERRED.contains(&request.method.as_str()) => {
+                start_deferred(world, &mut state.pending, message, request);
+            }
+            _ => {
+                if let Some(answer) = state.router.handle_line(world, &message.line) {
+                    message.reply(answer);
+                }
+            }
+        }
+    }
+    world.insert_non_send(state);
+}
+
+fn answer(message: &Message, id: Option<Value>, result: Result<Value, RpcError>) {
+    let Some(id) = id else { return };
+    let response = match result {
+        Ok(value) => Response::ok(id, value),
+        Err(err) => Response::err(id, err),
+    };
+    if let Ok(line) = serde_json::to_string(&response) {
+        message.reply(line);
+    }
+}
+
+fn start_deferred(
+    world: &mut World,
+    pending: &mut Vec<Pending>,
+    message: Message,
+    request: Request,
+) {
+    let id = request.id.clone();
+    match deferred_job(world, &request.method, request.params) {
+        Ok((frames_left, job)) => pending.push(Pending {
+            message,
+            id,
+            frames_left,
+            job,
+        }),
+        Err(err) => answer(&message, id, Err(err)),
+    }
+}
+
+/// Checks the request and starts its effect. Returns the frames to wait and what follows.
+fn deferred_job(world: &mut World, method: &str, params: Value) -> Result<(u32, Job), RpcError> {
+    let params = if params.is_null() { json!({}) } else { params };
+    match method {
+        "frames.wait" => {
+            let p: WaitParams = typed(params)?;
+            if p.frames > MAX_WAIT_FRAMES {
+                return Err(RpcError::invalid_params(format!(
+                    "at most {MAX_WAIT_FRAMES} frames"
+                )));
+            }
+            Ok((p.frames, Job::Reply(json!({"frames": p.frames}))))
+        }
+        "screenshot" => {
+            let p: ScreenshotParams = typed(params)?;
+            if p.hide_ui {
+                return Err(RpcError::invalid_params(
+                    "hide_ui is not supported yet: there is no world view to show without UI",
+                ));
+            }
+            if p.path.extension().and_then(|e| e.to_str()) != Some("png") {
+                return Err(RpcError::invalid_params("path must end with .png"));
+            }
+            // A hidden window is not presented (at least on macOS): the image would be blank.
+            let hidden = world
+                .query_filtered::<&Window, With<PrimaryWindow>>()
+                .iter(world)
+                .next()
+                .is_some_and(|w| !w.visible);
+            if hidden {
+                return Err(RpcError::game(
+                    "E-CLIENT-0006",
+                    "the window is hidden, the screenshot would be blank; start pp-client without --hidden",
+                ));
+            }
+            let frames = p.settle_frames.unwrap_or(SCREENSHOT_SETTLE_FRAMES);
+            Ok((
+                frames,
+                Job::Screenshot {
+                    path: p.path,
+                    done: None,
+                    waited: 0,
+                },
+            ))
+        }
+        _ => {
+            // ui.click -> {"action": "click", ...}
+            let action = method.trim_start_matches("ui.");
+            let mut object = match params {
+                Value::Object(map) => map,
+                _ => return Err(RpcError::invalid_params("params must be an object")),
+            };
+            object.insert("action".into(), Value::String(action.to_owned()));
+            let input: UiInput = serde_json::from_value(Value::Object(object.clone()))
+                .map_err(|err| RpcError::invalid_params(err.to_string()))?;
+            let id = object
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let tree = ui_tree(world);
+            let node = tree
+                .find(&id)
+                .ok_or_else(|| RpcError::game("E-CLIENT-0001", format!("no UI element {id}")))?;
+            if !node.visible || !node.enabled {
+                return Err(RpcError::game(
+                    "E-CLIENT-0002",
+                    format!(
+                        "{id} is not usable (visible: {}, enabled: {})",
+                        node.visible, node.enabled
+                    ),
+                ));
+            }
+            world.write_message(UiInputMsg(input));
+            Ok((
+                INPUT_SETTLE_FRAMES,
+                Job::Reply(json!({"id": id, "action": action})),
+            ))
+        }
+    }
+}
+
+fn advance_pending(world: &mut World, pending: &mut Vec<Pending>) {
+    let mut finished = Vec::new();
+    for (index, item) in pending.iter_mut().enumerate() {
+        if item.frames_left > 0 {
+            item.frames_left -= 1;
+            continue;
+        }
+        match &mut item.job {
+            Job::Reply(value) => {
+                answer(&item.message, item.id.take(), Ok(std::mem::take(value)));
+                finished.push(index);
+            }
+            Job::Screenshot { path, done, waited } => match done {
+                None => *done = Some(take_screenshot(world, path.clone())),
+                Some(slot) => {
+                    *waited += 1;
+                    let result = slot.lock().unwrap_or_else(|p| p.into_inner()).take();
+                    let result = match result {
+                        Some(Ok(bytes)) => Some(Ok(json!({"path": path, "bytes": bytes}))),
+                        Some(Err(err)) => Some(Err(err)),
+                        None if *waited > SCREENSHOT_TIMEOUT_FRAMES => {
+                            Some(Err("no image from the renderer".to_owned()))
+                        }
+                        None => None,
+                    };
+                    if let Some(result) = result {
+                        let result = result.map_err(|err| {
+                            error!(system = "client", code = "E-CLIENT-0004", path = %path.display(), "screenshot failed: {err}");
+                            RpcError::game("E-CLIENT-0004", err)
+                        });
+                        answer(&item.message, item.id.take(), result);
+                        finished.push(index);
+                    }
+                }
+            },
+        }
+    }
+    for index in finished.into_iter().rev() {
+        pending.swap_remove(index);
+    }
+}
+
+/// Asks the renderer for an image of the window and writes it as PNG when it arrives.
+fn take_screenshot(world: &mut World, path: PathBuf) -> ScreenshotSlot {
+    let slot: ScreenshotSlot = Arc::new(Mutex::new(None));
+    let result_slot = Arc::clone(&slot);
+    world
+        .spawn(Screenshot::primary_window())
+        .observe(move |captured: On<ScreenshotCaptured>| {
+            let result = write_png(&captured.image, &path);
+            *result_slot.lock().unwrap_or_else(|p| p.into_inner()) = Some(result);
+        });
+    slot
+}
+
+fn write_png(image: &Image, path: &std::path::Path) -> Result<u64, String> {
+    let dynamic = image
+        .clone()
+        .try_into_dynamic()
+        .map_err(|err| err.to_string())?;
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
+    }
+    dynamic
+        .to_rgba8()
+        .save(path)
+        .map_err(|err| format!("{}: {err}", path.display()))?;
+    std::fs::metadata(path)
+        .map(|m| m.len())
+        .map_err(|err| err.to_string())
+}
+
+fn typed<P: serde::de::DeserializeOwned>(params: Value) -> Result<P, RpcError> {
+    serde_json::from_value(params).map_err(|err| RpcError::invalid_params(err.to_string()))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WaitParams {
+    frames: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScreenshotParams {
+    path: PathBuf,
+    #[serde(default)]
+    settle_frames: Option<u32>,
+    #[serde(default)]
+    hide_ui: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CameraParams {
+    preset: String,
+}
+
+#[derive(Serialize)]
+struct ClientPerf {
+    uptime_ms: u64,
+    frames: u64,
+    frame_ms_last: f32,
+    frame_ms_mean: f32,
+    frame_ms_max: f32,
+    fps_mean: f32,
+    memory_rss_bytes: Option<u64>,
+    log: telemetry::StoreStats,
+}
+
+fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> {
+    let mut router: Router<World> = Router::new();
+    mount_telemetry(&mut router, telemetry);
+    router.on_panic(move |_, err| match reporter.last_report() {
+        Some(dir) => err.with("report", dir.display().to_string()),
+        None => err,
+    });
+    for method in DEFERRED {
+        router.raw(method, deferred_summary(method), |_: &mut World, _| {
+            Err(RpcError::game(
+                "E-CLIENT-0005",
+                "send this method as a single request, not in a batch",
+            ))
+        });
+    }
+    let started = Instant::now();
+    let t = telemetry.clone();
+    router
+        .typed(
+            "ui.tree",
+            "The whole UI: ids, components, texts, visibility, values, positions, issues.",
+            |world: &mut World, _: Empty| {
+                let tree = ui_tree(world);
+                let issues = tree.issues();
+                let mut value = serde_json::to_value(&tree)
+                    .map_err(|err| RpcError::internal(err.to_string()))?;
+                value["issues"] = serde_json::to_value(issues).unwrap_or_default();
+                Ok(value)
+            },
+        )
+        .typed(
+            "camera.set",
+            "Move the camera to a named preset.",
+            |_: &mut World, p: CameraParams| {
+                if !CAMERA_PRESETS.contains(&p.preset.as_str()) {
+                    return Err(RpcError::invalid_params(format!(
+                        "unknown preset {}; known: {}",
+                        p.preset,
+                        CAMERA_PRESETS.join(", ")
+                    )));
+                }
+                if p.preset != "ui_gallery" {
+                    return Err(RpcError::game(
+                        "E-CLIENT-0003",
+                        format!("camera preset {} comes with the planet view", p.preset),
+                    ));
+                }
+                Ok(json!({"preset": p.preset}))
+            },
+        )
+        .typed(
+            "program.info",
+            "Program name, version, platform.",
+            |_: &mut World, _: Empty| {
+                Ok(json!({
+                    "program": "pp-client",
+                    "version": env!("CARGO_PKG_VERSION"),
+                    "os": std::env::consts::OS,
+                    "arch": std::env::consts::ARCH,
+                }))
+            },
+        )
+        .typed(
+            "program.shutdown",
+            "Close the client after answering.",
+            |world: &mut World, _: Empty| {
+                world.write_message(AppExit::Success);
+                Ok(true)
+            },
+        )
+        .typed(
+            "perf.stats",
+            "Frame times over the last 600 frames, memory and log counters.",
+            move |world: &mut World, _: Empty| {
+                let stats = world.resource::<FrameStats>();
+                let n = stats.recent_ms.len().max(1) as f32;
+                let mean = stats.recent_ms.iter().sum::<f32>() / n;
+                Ok(ClientPerf {
+                    uptime_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+                    frames: stats.frames,
+                    frame_ms_last: stats.recent_ms.back().copied().unwrap_or_default(),
+                    frame_ms_mean: mean,
+                    frame_ms_max: stats.recent_ms.iter().copied().fold(0.0, f32::max),
+                    fps_mean: if mean > 0.0 { 1000.0 / mean } else { 0.0 },
+                    memory_rss_bytes: memory_stats::memory_stats().map(|m| m.physical_mem as u64),
+                    log: t.store().stats(),
+                })
+            },
+        );
+    router
+}
+
+fn deferred_summary(method: &str) -> &'static str {
+    match method {
+        "ui.click" => "Click a control by UiId: {id}. Answers once the click has taken effect.",
+        "ui.hover" => "Hover a control by UiId: {id}.",
+        "ui.type" => "Type text into a field: {id, text}.",
+        "ui.set_value" => "Set a slider, number or toggle: {id, value}.",
+        "frames.wait" => "Answer after the given number of frames: {frames}.",
+        _ => "Save a PNG of the window: {path, settle_frames?}. Answers once the file is written.",
+    }
+}

@@ -71,3 +71,6 @@ Zusätzlich zur eigenen Schnittstelle kann im Entwicklermodus das Bevy Remote Pr
 - `time.advance` nimmt `ticks`, `hours`, `days` oder `until` (Event-Name oder `bereich.*`) mit `max_ticks`, höchstens 10.000.000 Ticks je Aufruf.
 - Zusätzliche Methoden: `program.info`, `program.shutdown`, `log.stats`, `errors.explain`, `events.unsubscribe`, `game.replay`, `rpc.methods`, im Entwicklermodus `debug.crash` und `debug.log`.
 - `pp-cli script` führt viele Aufrufe in einer Partie aus, eine Zeile je Aufruf.
+- Der Client `pp-client` öffnet mit `--control-port` denselben Steuerport. `ui.click`, `ui.hover`, `ui.type`, `ui.set_value`, `frames.wait` und `screenshot` antworten erst nach einigen Bildern, wenn die Wirkung eingetreten bzw. die Datei geschrieben ist. Deshalb gehen sie nur als einzelne Anfrage, nicht im Stapel.
+- Screenshots brauchen ein sichtbares Fenster. macOS zeichnet ein mit `--hidden` verstecktes Fenster nicht, das Bild wäre leer. `screenshot` lehnt dann mit `E-CLIENT-0006` ab. `ui.tree` und Eingaben funktionieren auch versteckt.
+- `camera.set` kennt vorerst nur `ui_gallery`, solange es keine Spielwelt gibt.

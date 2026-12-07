@@ -14,6 +14,10 @@ pub struct Args {
     pub ui_tree: Option<PathBuf>,
     pub screenshot: Option<PathBuf>,
     pub exit: bool,
+    /// Open the control port of the test interface on 127.0.0.1 (0 = free port).
+    pub control_port: Option<u16>,
+    pub logs_dir: PathBuf,
+    pub crashes_dir: PathBuf,
 }
 
 impl Default for Args {
@@ -28,6 +32,9 @@ impl Default for Args {
             ui_tree: None,
             screenshot: None,
             exit: false,
+            control_port: None,
+            logs_dir: "logs".into(),
+            crashes_dir: "crashes".into(),
         }
     }
 }
@@ -53,6 +60,15 @@ impl Args {
                 "--ui-tree" => a.ui_tree = Some(value()?.into()),
                 "--screenshot" => a.screenshot = Some(value()?.into()),
                 "--exit" => a.exit = true,
+                "--control-port" => {
+                    a.control_port = Some(
+                        value()?
+                            .parse()
+                            .map_err(|e| format!("--control-port: {e}"))?,
+                    )
+                }
+                "--logs-dir" => a.logs_dir = value()?.into(),
+                "--crashes-dir" => a.crashes_dir = value()?.into(),
                 other => return Err(format!("unknown option {other}")),
             }
         }
@@ -75,6 +91,8 @@ mod tests {
                 "--size",
                 "1280x720",
                 "--exit",
+                "--control-port",
+                "7878",
             ]
             .into_iter()
             .map(String::from),
@@ -84,6 +102,7 @@ mod tests {
         assert_eq!(a.inputs.len(), 1);
         assert_eq!((a.width, a.height), (1280, 720));
         assert!(a.exit);
+        assert_eq!(a.control_port, Some(7878));
         assert!(Args::parse(["--bogus".to_string()].into_iter()).is_err());
         assert!(Args::parse(["--input".to_string(), "{}".to_string()].into_iter()).is_err());
     }
