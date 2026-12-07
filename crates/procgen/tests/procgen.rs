@@ -2,6 +2,7 @@
 //! shapes keep their sizes, output is deterministic, sea and ships behave.
 
 use procgen::cargo::{container, parcel, ContainerSize, ParcelTier};
+use procgen::conveyor;
 use procgen::gallery::pieces;
 use procgen::mesh::{dot, sub, Mesh};
 use procgen::nature::{scatter_cover, Ground};
@@ -359,4 +360,124 @@ fn chimney_cap_overhangs_the_stack() {
         let b = m.bounds().unwrap();
         assert!(b.size()[0] > kit().num("roof.chimney_w") * 0.9 + 2.0 * kit().num("roof.chimney_overhang") - 1e-4);
     }
+}
+
+fn near(a: [f32; 3], b: [f32; 3]) -> bool {
+    (0..3).all(|k| (a[k] - b[k]).abs() < 1e-3)
+}
+
+fn conveyor_parts() -> Vec<(&'static str, conveyor::Part)> {
+    let k = kit();
+    vec![
+        ("straight", conveyor::straight(k, 3, 0)),
+        ("slope", conveyor::slope(k, conveyor::slope_min_cells(k, 1), 0, 1)),
+        ("curve_left", conveyor::curve(k, 0, true)),
+        ("curve_right", conveyor::curve(k, 1, false)),
+        ("diverter", conveyor::diverter(k, 0, true)),
+        ("sorter", conveyor::sorter(k, 6, 1, false)),
+        ("spiral", conveyor::spiral(k, 2, 0)),
+        ("telescope", conveyor::telescope(k)),
+        ("walkway", conveyor::walkway(k, 4, 1)),
+        ("stairs", conveyor::stairs(k, 1)),
+    ]
+}
+
+#[test]
+fn conveyor_belts_meet_at_cell_edges_on_the_level_height() {
+    let k = kit();
+    let (y0, y1) = (conveyor::belt_height(k, 0), conveyor::belt_height(k, 1));
+    let ends = |p: &conveyor::Part, i: usize| {
+        let r = &p.runs[i];
+        (r.point_at(0.0), r.point_at(r.length()))
+    };
+    let ((a, _), (b, db)) = ends(&conveyor::straight(k, 3, 0), 0);
+    assert!(near(a, [0.0, y0, -1.5]) && near(b, [0.0, y0, 1.5]) && near(db, [0.0, 0.0, 1.0]));
+    for (left, sx) in [(true, 1.0), (false, -1.0)] {
+        let ((a, da), (b, db)) = ends(&conveyor::curve(k, 0, left), 0);
+        assert!(near(a, [0.0, y0, -0.5]) && near(b, [sx * 0.5, y0, 0.0]), "curve left={left}: {a:?} {b:?}");
+        assert!(da[2] > 0.95 && (db[0] - sx).abs() < 0.15, "curve left={left} leaves sideways: {db:?}");
+        let (_, (b, _)) = ends(&conveyor::diverter(k, 0, left), 1);
+        assert!(near(b, [sx * 0.5, y0, 0.0]), "diverter branch ends on the side edge: {b:?}");
+    }
+    let ((a, _), (b, _)) = ends(&conveyor::slope(k, 7, 0, 1), 0);
+    assert!((a[1] - y0).abs() < 1e-3 && (b[1] - y1).abs() < 1e-3);
+    let ((a, da), (b, db)) = ends(&conveyor::spiral(k, 2, 0), 0);
+    assert!((a[1] - conveyor::belt_height(k, 2)).abs() < 1e-3 && (b[1] - y0).abs() < 1e-3);
+    assert!(near([a[0], 0.0, a[2]], [b[0], 0.0, b[2]]) && da[2] < -0.9 && db[2] < -0.9, "spiral in and out line up, both heading -Z");
+}
+
+#[test]
+fn conveyor_slopes_never_get_steeper_than_allowed() {
+    let k = kit();
+    for levels in 1..=3 {
+        let cells = conveyor::slope_min_cells(k, levels);
+        let r = &conveyor::slope(k, cells, 0, levels).runs[0];
+        let (a, b) = (r.points[0], r.points[1]);
+        assert!((b[1] - a[1]) / (b[2] - a[2]) <= k.num("conv.max_slope") + 1e-4, "{levels} levels over {cells} cells");
+    }
+}
+
+#[test]
+fn conveyor_parts_stay_inside_their_cells_and_budget() {
+    for (name, p) in conveyor_parts() {
+        let m = p.assembled();
+        let b = m.bounds().expect("not empty");
+        for (axis, cells) in [(0, p.cells[0]), (2, p.cells[1])] {
+            let half = cells as f32 / 2.0 + 0.1;
+            assert!(b.min[axis] >= -half && b.max[axis] <= half, "{name}: axis {axis} {:?}..{:?} outside {cells} cells", b.min, b.max);
+        }
+        assert!(b.min[1] >= -1e-4, "{name} reaches below the floor");
+        let cells = (p.cells[0] * p.cells[1]) as usize;
+        assert!(m.triangle_count() <= 800.max(250 * cells), "{name}: {} triangles on {cells} cells", m.triangle_count());
+    }
+}
+
+#[test]
+fn belt_cleats_move_with_time_and_repeat_after_one_pitch() {
+    let k = kit();
+    let run = &conveyor::straight(k, 4, 0).runs[0];
+    let (pitch, speed) = (k.num("conv.cleat_pitch"), 0.5);
+    let a = run.cleats(k, 0.0, speed);
+    let b = run.cleats(k, pitch / speed, speed);
+    let c = run.cleats(k, 0.1, speed);
+    assert_eq!(a.len(), (4.0 / pitch) as usize);
+    assert!(a.iter().zip(&b).all(|(p, q)| near(p.0, q.0)), "cleats are periodic in pitch / speed");
+    assert!(!near(a[0].0, c[0].0), "cleats move");
+    assert!(c.iter().all(|(p, _)| p[2] >= -2.0 && p[2] <= 2.0 && (p[1] - conveyor::belt_height(k, 0)).abs() < 1e-4));
+}
+
+#[test]
+fn telescope_slides_out_to_its_reach_and_back_inside() {
+    let k = kit();
+    let p = conveyor::telescope(k);
+    let n = k.num("conv.telescope_sections") as usize;
+    assert_eq!(p.moving.len(), n);
+    assert!(conveyor::telescope_offsets(k, 0.0).iter().all(|&o| o == 0.0));
+    let full = conveyor::telescope_offsets(k, 1.0);
+    assert!(full.windows(2).all(|w| w[1] > w[0]));
+    let reach = n as f32 * (k.num("conv.telescope_section_length") - k.num("conv.telescope_overlap"));
+    assert!((full[n - 1] - reach).abs() < 1e-4);
+    let grow = conveyor::telescope_run(k, 1.0).length() - conveyor::telescope_run(k, 0.0).length();
+    assert!((grow - reach).abs() < 0.05, "run grows with the reach: {grow}");
+    let base = k.num("conv.telescope_base_cells") / 2.0;
+    for s in &p.moving {
+        let b = s.mesh.bounds().expect("section");
+        assert!(b.max[2] <= base + 1e-4 && b.min[2] >= -base, "{} sticks out of the base at rest", s.name);
+    }
+    assert!(p.moving[n - 1].mesh.sockets.iter().any(|s| s.name == "socket_tip"));
+}
+
+#[test]
+fn sorter_chutes_drop_to_the_floor_beside_the_belt() {
+    let k = kit();
+    let p = conveyor::sorter(k, 6, 1, true);
+    assert_eq!(p.runs.len(), 7, "belt plus one run per chute");
+    assert_eq!(p.mesh.sockets.iter().filter(|s| s.name.starts_with("socket_chute_")).count(), 6);
+    let (_, end) = conveyor::chute_reach(k, 1);
+    for r in &p.runs[1..] {
+        let e = *r.points.last().unwrap();
+        assert!(e[0] > 0.5 && e[1] < end + 0.1, "chute ends low on the +X side: {e:?}");
+    }
+    let d = conveyor::diverter(k, 0, false);
+    assert!(d.moving.iter().any(|m| m.name == "pusher") && d.mesh.sockets.iter().any(|s| s.name == "socket_out_right"));
 }
