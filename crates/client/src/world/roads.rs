@@ -29,6 +29,9 @@ pub struct StreetNet {
     pub segments: Vec<Segment>,
     /// Per node: (segment, other node).
     links: Vec<Vec<(usize, usize)>>,
+    /// The market square: centre and the radius left free inside the
+    /// streets around it.
+    pub square: Option<((f64, f64), f64)>,
 }
 
 impl StreetNet {
@@ -59,7 +62,18 @@ impl StreetNet {
                 })
             })
             .collect();
-        Self::new(nodes, segments)
+        let mut net = Self::new(nodes, segments);
+        let sq = &v["square"];
+        if let Some(r) = sq["radius_dm"].as_f64() {
+            let c = (dm(&sq["x_dm"]), dm(&sq["y_dm"]));
+            let free = net
+                .segments
+                .iter()
+                .map(|s| distance_to_segment(c, net.nodes[s.a], net.nodes[s.b]) - s.width / 2.0)
+                .fold(r / 10.0, f64::min);
+            net.square = (free > 2.0).then_some((c, free));
+        }
+        net
     }
 
     pub fn new(nodes: Vec<(f64, f64)>, segments: Vec<Segment>) -> Self {
@@ -68,7 +82,7 @@ impl StreetNet {
             links[s.a].push((i, s.b));
             links[s.b].push((i, s.a));
         }
-        Self { nodes, segments, links }
+        Self { nodes, segments, links, square: None }
     }
 
     /// Node with at least one street nearest to (x, y).
@@ -182,6 +196,16 @@ impl RoadCells {
                 }
             }
         }
+        if let Some((c, r)) = net.square {
+            for j in 0..ny {
+                for i in 0..nx {
+                    let p = (grid.x0 as f64 + (i as f64 + 0.5) * step, grid.y0 as f64 + (j as f64 + 0.5) * step);
+                    if (p.0 - c.0).hypot(p.1 - c.1) < r {
+                        cells[j * nx + i] = true;
+                    }
+                }
+            }
+        }
         Self { nx, cells }
     }
 
@@ -242,6 +266,7 @@ mod tests {
     fn sample() -> StreetNet {
         StreetNet::from_query(&json!({
             "width_dm": {"lane": 60, "street": 90, "main": 140},
+            "square": {"x_dm": 150, "y_dm": 150, "radius_dm": 220},
             "nodes": [[0, 0], [300, 0], [300, 300], [0, 300], [600, 0]],
             "segments": [
                 {"a": 0, "b": 1, "class": "main", "bridge": false, "built": true},
@@ -262,6 +287,11 @@ mod tests {
         assert_eq!(net.segments[2].class, RoadClass::Lane);
         assert!(net.links[4].is_empty());
         assert_eq!(net.nearest(59.0, 1.0), Some(1), "node 4 has no built street");
+        // the square stays inside the streets around it: 15 m to every
+        // centre line, minus half the 14 m main road
+        let (c, r) = net.square.unwrap();
+        assert_eq!(c, (15.0, 15.0));
+        assert!((r - 8.0).abs() < 1e-9, "{r}");
     }
 
     #[test]
