@@ -2,7 +2,7 @@
 (
     id: "nat_hedge_b",
     version: 1,
-    prompt: "straight hedge segment with rounded top, all leaves in one single leaf green color, no flowers in other colors, no pot, stylized nature element, faceted shapes, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
+    prompt: "straight hedge segment with rounded top, all leaves in one single leaf green color, no flowers in other colors, no pot, stylized nature element, faceted shapes, natural colors only: rock in plain grey, plants in leaf green, wood and bark in brown, no rainbow or patchwork colors, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
     meshy_tasks: [(stage: "concept", task_id: "01a251aa-400b-7357-8d33-77e6bd47ebfd", credits: 6), (stage: "model", task_id: "01a251aa-a083-76c4-a956-96a1d1c8233b", credits: 15)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",

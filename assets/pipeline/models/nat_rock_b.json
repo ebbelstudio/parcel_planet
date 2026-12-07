@@ -8,11 +8,17 @@
   ],
   "fit_axis": "y",
   "target_polycount": 300,
-  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour.",
+  "_doc": "Nature for the world (Keith 07.12.2026). Concept without references, since references made greenery multicolour. Meshy painted it in patchwork colours; remapped to greys.",
   "biomes": [
     "temperate",
     "boreal",
     "arid",
     "alpine"
-  ]
+  ],
+  "palette_remap": {
+    "coral": "rock",
+    "mustard": "concrete",
+    "mint": "rock",
+    "meadow": "rock"
+  }
 }
