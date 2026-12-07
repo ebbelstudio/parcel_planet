@@ -1,0 +1,17 @@
+{
+  "id": "veh_bus_a",
+  "object": "city bus, long low-floor body with large side windows and two wide doors, flat front with big windscreen, plain roof, body painted in one main color with a contrasting lower band",
+  "size_m": [
+    2.5,
+    3.0,
+    12.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1800,
+  "firm_colors": {
+    "firm_primary": "plaster_cream",
+    "firm_secondary": "roof_terracotta"
+  },
+  "wealth": "mid",
+  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours)."
+}

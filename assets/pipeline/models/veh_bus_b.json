@@ -1,0 +1,17 @@
+{
+  "id": "veh_bus_b",
+  "object": "short midibus for small towns, rounded front, large side windows, one wide door, body painted in one main color with a contrasting lower band",
+  "size_m": [
+    2.3,
+    2.9,
+    8.0
+  ],
+  "fit_axis": "within",
+  "target_polycount": 1600,
+  "firm_colors": {
+    "firm_primary": "mustard",
+    "firm_secondary": "coral"
+  },
+  "wealth": "mid",
+  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours)."
+}

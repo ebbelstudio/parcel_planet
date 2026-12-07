@@ -37,8 +37,12 @@ export function loadModel(id) {
   if (model.id !== id) throw new Error(`${p}: id '${model.id}' does not match file name`);
   // A model may add sockets and required materials to those of its category (e.g. shops).
   const cat = loadCategory(id.split('_')[0]);
+  // Large vehicles (ships, planes, trains) keep the prefix but bring their own budget and
+  // moving parts instead of four wheels (spec "Polygonbudget").
   const category = {
     ...cat,
+    triangles: model.triangles ?? cat.triangles,
+    required_nodes: model.required_nodes ?? cat.required_nodes,
     sockets: { ...cat.sockets, ...model.sockets },
     required_materials: [...new Set([...cat.required_materials, ...(model.required_materials ?? [])])],
   };

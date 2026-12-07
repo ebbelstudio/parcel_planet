@@ -1,0 +1,21 @@
+{
+  "id": "veh_ship_feeder_a",
+  "object": "small feeder container ship, short hull with a flat open deck and no containers on it, two deck cranes on the side, bridge superstructure at the stern, hull painted in one main color with a contrasting lower band",
+  "size_m": [
+    22,
+    null,
+    140
+  ],
+  "fit_axis": "within",
+  "target_polycount": 4500,
+  "triangles": [
+    3000,
+    6000
+  ],
+  "required_nodes": [],
+  "firm_colors": {
+    "firm_primary": "coral",
+    "firm_secondary": "rock"
+  },
+  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it."
+}

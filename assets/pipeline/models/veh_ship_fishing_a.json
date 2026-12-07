@@ -1,0 +1,21 @@
+{
+  "id": "veh_ship_fishing_a",
+  "object": "small fishing trawler, raised bow, wheelhouse in the middle, net drum and A-frame gantry at the stern, nets and buoys, hull painted in one main color with a contrasting lower band",
+  "size_m": [
+    7,
+    null,
+    25
+  ],
+  "fit_axis": "within",
+  "target_polycount": 3500,
+  "triangles": [
+    3000,
+    6000
+  ],
+  "required_nodes": [],
+  "firm_colors": {
+    "firm_primary": "coral",
+    "firm_secondary": "rock"
+  },
+  "_doc": "Ships for the world thread (07.12.2026). Large vehicle: budget 3000-6000, no wheels. The deck stays empty; procgen places containers on it."
+}
