@@ -105,6 +105,7 @@ fn main() -> AppExit {
                     setup: args.setup.clone(),
                     seed: args.seed,
                     city: args.city,
+                    citizens: args.citizens,
                 },
             });
         }

@@ -325,6 +325,8 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let resources = ctx.index("resource", resources, |r| r.id.clone());
     let industries = ctx.read_entries::<Industry>("content/industries");
     let industries = ctx.index("industry", industries, |i| i.id.clone());
+    let grid_parts = ctx.read_entries::<GridPart>("content/grid_parts");
+    let grid_parts = ctx.index("grid_part", grid_parts, |p| p.id.clone());
 
     let time = ctx.read_single::<TimeBalance>("balance/time.ron");
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
@@ -356,6 +358,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         biomes,
         resources,
         industries,
+        grid_parts,
         balance: Balance {
             time,
             citizens,
@@ -378,6 +381,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
 }
 
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
+    validate_grid_parts(ctx, c);
     let l = &c.balance.licenses;
     if l.base_price_cents <= 0 || l.fee_cents < 0 {
         ctx.entry_error(
@@ -789,6 +793,94 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
 
     validate_terrain(ctx, c);
     validate_balance(ctx, c, balance_src);
+}
+
+/// Grid editor parts: roles, sizes, staff and scanner read values.
+fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
+    for p in c.grid_parts.values() {
+        let id = p.id.as_str();
+        for (field, k) in [("name_key", &p.name_key), ("desc_key", &p.desc_key)] {
+            if !is_valid_text_key(k) {
+                ctx.entry_error(
+                    "grid_part",
+                    id,
+                    field,
+                    format!("text key {k:?} must use a-z, 0-9 and - only"),
+                );
+            }
+        }
+        if p.sites.is_empty() {
+            ctx.entry_error("grid_part", id, "sites", "needs at least one site");
+        }
+        if p.size_cells.0 == 0 || p.size_cells.1 == 0 || p.levels == 0 {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "size_cells",
+                "size and levels must be at least 1",
+            );
+        }
+        if p.throughput_per_hour == 0 {
+            ctx.entry_error("grid_part", id, "throughput_per_hour", "must be at least 1");
+        }
+        if p.price_cents < 0 || p.upkeep_cents_per_day < 0 {
+            ctx.entry_error("grid_part", id, "price_cents", "costs must not be negative");
+        }
+        let needs_staff = matches!(p.role, GridRole::Unload | GridRole::ManualCheck);
+        if needs_staff && p.staff == 0 {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "staff",
+                "unloading and manual checks need staff",
+            );
+        }
+        if (p.role == GridRole::ChuteSorter) != (p.chutes > 0) {
+            ctx.entry_error(
+                "grid_part",
+                id,
+                "chutes",
+                "only chute sorters have chutes, and at least one",
+            );
+        }
+        match (&p.scanner, p.role == GridRole::Scanner) {
+            (None, true) => ctx.entry_error(
+                "grid_part",
+                id,
+                "scanner",
+                "a scanner needs its read values",
+            ),
+            (Some(_), false) => {
+                ctx.entry_error("grid_part", id, "scanner", "only scanners have read values")
+            }
+            (Some(s), true) => {
+                let all = [
+                    s.fail_printed_permille,
+                    s.fail_handwritten_permille,
+                    s.fail_damaged_permille,
+                ];
+                if all.iter().any(|&v| v > 1000) {
+                    ctx.entry_error(
+                        "grid_part",
+                        id,
+                        "scanner",
+                        "failure rates are permille, at most 1000",
+                    );
+                }
+                if s.fail_printed_permille > s.fail_handwritten_permille
+                    || s.fail_handwritten_permille > s.fail_damaged_permille
+                {
+                    ctx.entry_error(
+                        "grid_part",
+                        id,
+                        "scanner",
+                        "printed labels must read best, damaged labels worst",
+                    );
+                }
+            }
+            (None, false) => {}
+        }
+    }
 }
 
 fn check_asset(

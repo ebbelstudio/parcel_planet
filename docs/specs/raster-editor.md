@@ -6,7 +6,7 @@ Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster ba
 
 | Einsatz | Zelle | Ebenen | Besonderheit |
 | --- | --- | --- | --- |
-| Sortierzentrum | 1 m | bis 4 | Förderbänder, Ladezonen, Straßenelemente, Gleisanschluss |
+| Sortierzentrum | 1 m | bis 4, je 2,5 m hoch | Förderbänder, Ladezonen, Straßenelemente, Gleisanschluss |
 | Filiale, Abholpunkt | 1 m | 1 | Schalter, Regale, Packstation-Fächer |
 | Fahrzeug-Innenraum | 0,5 m | 1 bis 2 | Regale, Paletten, Kühlfächer, gesicherte Fächer |
 | Waggon | 0,5 m | 1 bis 2 | zusätzlich Sortierplätze für Bahnpost |
@@ -20,6 +20,25 @@ Jedes Bauteil kommt aus `content/grid_parts/` und beschreibt:
 - Anschlüsse mit Richtung und Art: Band rein, Band raus, Laderampe, Gleis, Tür.
 - Eigenschaften als Markierungen: `cooling`, `secure`, `fragile_safe`, `noise:3`, `comfort:2`.
 - Durchsatz, Geschwindigkeit, Strombedarf, Personalbedarf, Kosten.
+
+### Anlagen im Sortierzentrum (Keith, 07.12.2026)
+
+Grundausstattung in `content/grid_parts/sort_centre.ron`. Jedes Bauteil hat eine Aufgabe (`role`), Größe, Durchsatz je Stunde bei vollem Personal, Personal, Kaufpreis und Unterhalt pro Tag.
+
+| Aufgabe | Bauteile | Besonderheit |
+| --- | --- | --- |
+| `Unload` | Teleskopband | am Tor, Personal legt Pakete aus LKW oder Container aufs Band |
+| `Belt` | Förderband | trägt Pakete weiter |
+| `Scanner` | Etikettenscanner, Lesetunnel | liest das Ziel; Fehlerquote je Etikettart (gedruckt, handschriftlich, beschädigt) in Promille |
+| `Diverter` | Weiche | teilt nach Scan-Ergebnis, nicht erkannte Pakete auf ein eigenes Band |
+| `ManualCheck` | Nachkontrolle | Personal liest nicht erkannte Pakete von Hand, Durchsatz je Person |
+| `ChuteSorter` | Hochband mit Rutschen | eine Rutsche je Ziel (`chutes`), zwei Ebenen hoch |
+| `Spiral` | Wendelförderer | verbindet Ebenen |
+
+- Ob ein Scanner ein Paket erkennt, folgt aus der Fehlerquote zur Etikettart des Pakets und einem deterministischen Wurf über die Paketnummer. Gedruckte Etiketten kommen von Firmen, handschriftliche von Haushalten, beschädigte aus grober Behandlung.
+- Nicht erkannte Pakete ohne erreichbare Nachkontrolle sind ein Prüfungsfehler im Editor („Abweisband ohne Ziel“).
+- Fehlt Personal, sinkt der Durchsatz anteilig.
+- Maße im Sortierzentrum (07.12.2026, wie `crates/procgen/src/conveyor.rs` und `assets/pipeline/procgen.ron`): Zelle 1 m, Ebene 2,5 m, Bandoberkante auf Ebene n bei n × 2,5 m + 0,55 m. Das Hochband hat eine Rutsche je Zelle Länge, der Wendelförderer belegt 3 × 3 Zellen, das Teleskopband einen Sockel von 4 Zellen.
 
 ## Bedienung
 
@@ -51,3 +70,4 @@ Jedes Bauteil kommt aus `content/grid_parts/` und beschreibt:
 - Ein Testzentrum mit 200 Bauteilen wird per Kommandos gebaut, geprüft und als Vorlage gespeichert und geladen.
 - Derselbe Editor baut einen Postwagen-Innenraum ohne eigenen Sondercode.
 - Durchsatz eines Testzentrums ist bei gleichem Startwert in jedem Lauf identisch.
+- Ein Testzentrum mit Teleskopband, Etikettenscanner, Weiche, Nachkontrolle und Hochband mit Rutschen sortiert eine Testmenge mit festem Anteil handschriftlicher Etiketten. Die Zahl der Pakete in der Nachkontrolle entspricht der Fehlerquote, und alle Pakete landen am Ende in der richtigen Rutsche.

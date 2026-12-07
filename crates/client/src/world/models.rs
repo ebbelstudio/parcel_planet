@@ -82,6 +82,16 @@ impl ModelLibrary {
         }
     }
 
+    /// Size (width, height, length) of a model from its pipeline check
+    /// (`size_m` in the model's meta file).
+    pub fn size(&self, id: &str) -> Option<[f32; 3]> {
+        let file = content::assets::resolve_model(&self.root, id)?;
+        let meta = std::fs::read_to_string(file.path.with_extension("meta.ron")).ok()?;
+        let rest = &meta[meta.find("size_m: (")? + 9..];
+        let v: Vec<f32> = rest[..rest.find(')')?].split(',').filter_map(|v| v.trim().parse().ok()).collect();
+        (v.len() == 3).then(|| [v[0], v[1], v[2]])
+    }
+
     /// Start loading a model (no-op when already known).
     pub fn request(&mut self, id: &str, assets: &AssetServer) {
         if self.slots.contains_key(id) {

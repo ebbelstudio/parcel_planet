@@ -137,7 +137,7 @@ pub fn handle_events(
                     TravelMode::Walk => view.walk_offset_m,
                     _ => view.drive_offset_m,
                 };
-                let path = offset_path(&view.plots.path(a, b), f64::from(offset));
+                let path = offset_path(&view.net.path((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64)), f64::from(offset));
                 let traveller = Traveller {
                     citizen,
                     path,

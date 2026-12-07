@@ -23,6 +23,8 @@ pub struct Args {
     pub seed: u64,
     pub setup: String,
     pub city: Option<u64>,
+    /// Citizens of the new game instead of the setup's number (bigger cities get a centre).
+    pub citizens: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +52,7 @@ impl Default for Args {
             seed: 1,
             setup: "standard".into(),
             city: None,
+            citizens: None,
         }
     }
 }
@@ -95,6 +98,9 @@ impl Args {
                 "--setup" => a.setup = value()?,
                 "--city" => {
                     a.city = Some(value()?.parse().map_err(|e| format!("--city: {e}"))?)
+                }
+                "--citizens" => {
+                    a.citizens = Some(value()?.parse().map_err(|e| format!("--citizens: {e}"))?)
                 }
                 other => return Err(format!("unknown option {other}")),
             }
@@ -142,12 +148,15 @@ mod tests {
                 "9",
                 "--city",
                 "2",
+                "--citizens",
+                "20000",
             ]
             .into_iter()
             .map(String::from),
         )
         .unwrap();
         assert_eq!(a.language, "en");
+        assert_eq!(a.citizens, Some(20000));
         assert_eq!(a.inputs.len(), 1);
         assert_eq!((a.width, a.height), (1280, 720));
         assert!(a.exit);

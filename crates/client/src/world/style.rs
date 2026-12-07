@@ -25,11 +25,10 @@ pub struct WorldStyle {
     pub terrain_step_m: i64,
     pub chunk_cells: usize,
     pub view_margin_m: i64,
-    /// Street grid spacing until the view draws the streets of `city.streets`.
-    pub street_grid_m: i64,
     pub view_max_m: i64,
     pub chunks_per_frame: usize,
     pub scatter_radius_m: f32,
+    pub plots: PlotStyle,
     pub scatter_small: Vec<String>,
     pub scatter_small_radius_m: f32,
     pub cover_radius_m: f64,
@@ -130,6 +129,20 @@ pub struct CargoStyle {
     pub centre_z_m: f32,
 }
 
+/// What the view builds on plots: firewalls at open row ends (thickness,
+/// eave height as a share of the model height, facade colours picked per
+/// house), park trees and the height of gardens above the terrain.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlotStyle {
+    pub end_wall_m: f32,
+    pub end_wall_eave: f32,
+    pub end_wall_colors: Vec<String>,
+    pub park_trees: Vec<String>,
+    pub park_props: Vec<String>,
+    pub garden_lift_m: f32,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CameraStyle {
@@ -222,6 +235,7 @@ mod tests {
             &style.sea.scatter_color,
         ];
         used.extend(style.car_colors.iter());
+        used.extend(style.plots.end_wall_colors.iter());
         for c in used {
             assert!(ids.contains(&c.as_str()), "{c} is not a palette colour");
         }
