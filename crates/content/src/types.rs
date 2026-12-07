@@ -167,7 +167,8 @@ pub struct Building {
     pub residents: u32,
     pub jobs: u32,
     pub footprint_m: (u32, u32),
-    pub model: String,
+    /// Model variants (asset ids); rendering picks `building id % len`.
+    pub models: Vec<String>,
 }
 
 /// Parameters of world and city generation.

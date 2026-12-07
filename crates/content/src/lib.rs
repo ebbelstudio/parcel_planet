@@ -8,6 +8,7 @@
 //! Spec: `docs/specs/content-daten.md`.
 #![deny(clippy::float_arithmetic)]
 
+pub mod assets;
 mod load;
 pub mod types;
 

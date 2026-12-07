@@ -520,7 +520,7 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "all sizes must be greater than 0",
             );
         }
-        check_asset(ctx, "vehicle", id, &v.model);
+        check_asset(ctx, "vehicle", id, "model", &v.model);
     }
 
     for b in c.buildings.values() {
@@ -545,7 +545,21 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 {
             ctx.entry_error("building", id, "footprint_m", "must be greater than 0");
         }
-        check_asset(ctx, "building", id, &b.model);
+        if b.models.is_empty() {
+            ctx.entry_error("building", id, "models", "needs at least one model");
+        }
+        let mut seen = BTreeSet::new();
+        for m in &b.models {
+            if !seen.insert(m) {
+                ctx.entry_error(
+                    "building",
+                    id,
+                    "models",
+                    format!("model {m} is listed twice"),
+                );
+            }
+            check_asset(ctx, "building", id, "models", m);
+        }
     }
 
     for w in c.worldgen.values() {
@@ -638,23 +652,23 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_balance(ctx, c, balance_src);
 }
 
-fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, model: &str) {
+fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, model: &str) {
     if !is_valid_content_id(model) {
         ctx.entry_error(
             kind,
             id,
-            "model",
+            field,
             format!("asset id {model:?} must use a-z, 0-9 and _ only"),
         );
         return;
     }
-    let path = ctx.root.join("assets/models").join(format!("{model}.glb"));
-    if !path.exists() {
-        let msg = format!("3D model assets/models/{model}.glb is missing");
+    if crate::assets::resolve_model(ctx.root, model).is_none() {
+        let dir = crate::assets::model_dir(model);
+        let msg = format!("3D model {}/{model}_v*.glb is missing", dir.display());
         if ctx.options.strict_assets {
-            ctx.entry_error(kind, id, "model", msg);
+            ctx.entry_error(kind, id, field, msg);
         } else {
-            ctx.entry_warning(kind, id, "model", msg);
+            ctx.entry_warning(kind, id, field, msg);
         }
     }
 }

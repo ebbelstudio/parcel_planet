@@ -190,18 +190,44 @@ fn new_vehicle_type_needs_no_code() {
 #[test]
 fn strict_assets_turns_missing_models_into_errors() {
     let root = scratch("assets");
-    let errors = match ContentSet::load(
-        &root,
-        &LoadOptions {
-            strict_assets: true,
-        },
-    ) {
-        Ok(_) => Vec::new(),
-        Err(e) => e,
+    let strict = LoadOptions {
+        strict_assets: true,
     };
-    if root.join("assets/models").exists() {
-        return;
+    let content = ContentSet::load(&root, &LoadOptions::default())
+        .expect("valid")
+        .content;
+    let mut ids: Vec<String> = content.vehicles.values().map(|v| v.model.clone()).collect();
+    for b in content.buildings.values() {
+        ids.extend(b.models.iter().cloned());
     }
-    assert!(errors.iter().any(|e| e.field.as_deref() == Some("model")));
+    // Every model present (some in several versions): strict load passes.
+    for id in &ids {
+        let dir = root.join(content::assets::model_dir(id));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{id}_v01.glb")), b"").unwrap();
+        std::fs::write(dir.join(format!("{id}_v02.glb")), b"").unwrap();
+    }
+    assert!(ContentSet::load(&root, &strict).is_ok());
+
+    // One building variant missing: error on the building's models field.
+    let missing = "bld_shop_f";
+    for v in ["v01", "v02"] {
+        std::fs::remove_file(
+            root.join(content::assets::model_dir(missing))
+                .join(format!("{missing}_{v}.glb")),
+        )
+        .unwrap();
+    }
+    let Err(errors) = ContentSet::load(&root, &strict) else {
+        panic!("missing model must fail in strict mode");
+    };
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some("shop_market")
+                && e.field.as_deref() == Some("models")
+                && e.message.contains(missing)),
+        "{errors:?}"
+    );
     std::fs::remove_dir_all(root).unwrap();
 }
