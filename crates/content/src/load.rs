@@ -1,0 +1,866 @@
+//! Reading and validating the RON files.
+
+use crate::types::*;
+use crate::{ContentSet, Loaded};
+use protocol::ids::is_valid_content_id;
+use serde::de::DeserializeOwned;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+/// Options for loading.
+#[derive(Clone, Debug, Default)]
+pub struct LoadOptions {
+    /// Treat a missing 3D model file as an error instead of a warning.
+    /// Off until the asset pipeline delivers models.
+    pub strict_assets: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Severity {
+    Error,
+    Warning,
+}
+
+/// One problem in the data, with file, line, entry and field.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContentError {
+    pub severity: Severity,
+    /// Path relative to the data root, e.g. `content/vehicles/postvan.ron`.
+    pub file: PathBuf,
+    pub line: Option<usize>,
+    pub entry: Option<String>,
+    pub field: Option<String>,
+    pub message: String,
+}
+
+impl fmt::Display for ContentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sev = match self.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        write!(f, "{sev}: {}", self.file.display())?;
+        if let Some(line) = self.line {
+            write!(f, ":{line}")?;
+        }
+        match (&self.entry, &self.field) {
+            (Some(e), Some(fl)) => write!(f, ": entry {e}, field {fl}")?,
+            (Some(e), None) => write!(f, ": entry {e}")?,
+            (None, Some(fl)) => write!(f, ": field {fl}")?,
+            (None, None) => {}
+        }
+        write!(f, ": {}", self.message)
+    }
+}
+
+struct Source {
+    rel: PathBuf,
+    text: String,
+}
+
+struct Ctx<'a> {
+    root: &'a Path,
+    options: &'a LoadOptions,
+    sources: Vec<Source>,
+    issues: Vec<ContentError>,
+    /// (kind, id) -> source index.
+    origin: BTreeMap<(&'static str, String), usize>,
+}
+
+impl Ctx<'_> {
+    fn issue(
+        &mut self,
+        severity: Severity,
+        src: Option<usize>,
+        entry: Option<&str>,
+        field: Option<&str>,
+        message: String,
+    ) {
+        let (file, line) = match src {
+            Some(i) => {
+                let s = &self.sources[i];
+                (s.rel.clone(), locate(&s.text, entry, field))
+            }
+            None => (PathBuf::new(), None),
+        };
+        self.issues.push(ContentError {
+            severity,
+            file,
+            line,
+            entry: entry.map(str::to_string),
+            field: field.map(str::to_string),
+            message,
+        });
+    }
+
+    /// Report an error for an entry of `kind`.
+    fn entry_error(
+        &mut self,
+        kind: &'static str,
+        id: &str,
+        field: &str,
+        message: impl Into<String>,
+    ) {
+        let src = self.origin.get(&(kind, id.to_string())).copied();
+        self.issue(Severity::Error, src, Some(id), Some(field), message.into());
+    }
+
+    fn entry_warning(
+        &mut self,
+        kind: &'static str,
+        id: &str,
+        field: &str,
+        message: impl Into<String>,
+    ) {
+        let src = self.origin.get(&(kind, id.to_string())).copied();
+        self.issue(
+            Severity::Warning,
+            src,
+            Some(id),
+            Some(field),
+            message.into(),
+        );
+    }
+
+    fn add_source(&mut self, path: &Path) -> Option<usize> {
+        let rel = path.strip_prefix(self.root).unwrap_or(path).to_path_buf();
+        match std::fs::read_to_string(path) {
+            Ok(text) => {
+                self.sources.push(Source { rel, text });
+                Some(self.sources.len() - 1)
+            }
+            Err(e) => {
+                self.issues.push(ContentError {
+                    severity: Severity::Error,
+                    file: rel,
+                    line: None,
+                    entry: None,
+                    field: None,
+                    message: format!("cannot read file: {e}"),
+                });
+                None
+            }
+        }
+    }
+
+    /// Parse every `.ron` file in `dir` as a list of entries or a single entry.
+    fn read_entries<T: DeserializeOwned>(&mut self, dir: &str) -> Vec<(T, usize)> {
+        let mut out = Vec::new();
+        let full = self.root.join(dir);
+        let Ok(read) = std::fs::read_dir(&full) else {
+            self.issues.push(ContentError {
+                severity: Severity::Error,
+                file: PathBuf::from(dir),
+                line: None,
+                entry: None,
+                field: None,
+                message: "folder is missing".into(),
+            });
+            return out;
+        };
+        let mut paths: Vec<PathBuf> = read
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e == "ron"))
+            .collect();
+        paths.sort();
+        for path in paths {
+            let Some(src) = self.add_source(&path) else {
+                continue;
+            };
+            let text = &self.sources[src].text;
+            match ron::from_str::<Vec<T>>(text) {
+                Ok(list) => out.extend(list.into_iter().map(|t| (t, src))),
+                Err(list_err) => match ron::from_str::<T>(text) {
+                    Ok(single) => out.push((single, src)),
+                    Err(single_err) => {
+                        // Report the error of the form the file most likely uses.
+                        let err = if text.trim_start().starts_with('[') {
+                            list_err
+                        } else {
+                            single_err
+                        };
+                        let rel = self.sources[src].rel.clone();
+                        self.issues.push(ContentError {
+                            severity: Severity::Error,
+                            file: rel,
+                            line: Some(err.span.start.line),
+                            entry: None,
+                            field: None,
+                            message: err.code.to_string(),
+                        });
+                    }
+                },
+            }
+        }
+        out
+    }
+
+    fn read_single<T: DeserializeOwned>(&mut self, file: &str) -> Option<(T, usize)> {
+        let src = self.add_source(&self.root.join(file))?;
+        match ron::from_str::<T>(&self.sources[src].text) {
+            Ok(v) => Some((v, src)),
+            Err(err) => {
+                let rel = self.sources[src].rel.clone();
+                self.issues.push(ContentError {
+                    severity: Severity::Error,
+                    file: rel,
+                    line: Some(err.span.start.line),
+                    entry: None,
+                    field: None,
+                    message: err.code.to_string(),
+                });
+                None
+            }
+        }
+    }
+
+    /// Build a map by id, checking the id rule and uniqueness.
+    fn index<K: Ord + Clone + fmt::Display, T>(
+        &mut self,
+        kind: &'static str,
+        entries: Vec<(T, usize)>,
+        key: impl Fn(&T) -> K,
+    ) -> BTreeMap<K, T> {
+        let mut map = BTreeMap::new();
+        for (entry, src) in entries {
+            let k = key(&entry);
+            let id = k.to_string();
+            if !is_valid_content_id(&id) {
+                self.issue(
+                    Severity::Error,
+                    Some(src),
+                    Some(&id),
+                    Some("id"),
+                    "id must use a-z, 0-9 and _ only".into(),
+                );
+            }
+            if map.contains_key(&k) {
+                self.issue(
+                    Severity::Error,
+                    Some(src),
+                    Some(&id),
+                    Some("id"),
+                    format!("duplicate {kind} id"),
+                );
+                continue;
+            }
+            self.origin.insert((kind, id), src);
+            map.insert(k, entry);
+        }
+        map
+    }
+}
+
+/// Find the line of an entry (`id: "<entry>"`) and, after it, of a field.
+fn locate(text: &str, entry: Option<&str>, field: Option<&str>) -> Option<usize> {
+    let lines: Vec<&str> = text.lines().collect();
+    let start = match entry {
+        Some(id) => {
+            let needle = format!("\"{id}\"");
+            lines
+                .iter()
+                .position(|l| l.contains("id:") && l.contains(&needle))?
+        }
+        None => 0,
+    };
+    if let Some(field) = field.filter(|f| *f != "id") {
+        let needle = format!("{field}:");
+        for (i, line) in lines.iter().enumerate().skip(start) {
+            if i > start && entry.is_some() && line.trim_start().starts_with("id:") {
+                break;
+            }
+            if line.trim_start().starts_with(&needle) {
+                return Some(i + 1);
+            }
+        }
+    }
+    Some(start + 1)
+}
+
+fn is_valid_text_key(key: &str) -> bool {
+    let mut chars = key.chars();
+    matches!(chars.next(), Some(c) if c.is_ascii_lowercase())
+        && key
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        && !key.ends_with('-')
+        && !key.contains("--")
+}
+
+pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<ContentError>> {
+    let mut ctx = Ctx {
+        root,
+        options,
+        sources: Vec::new(),
+        issues: Vec::new(),
+        origin: BTreeMap::new(),
+    };
+
+    let goods = ctx.read_entries::<GoodsGroup>("content/goods");
+    let goods = ctx.index("goods", goods, |g| g.id.clone());
+    let tiers = ctx.read_entries::<ParcelTier>("content/parcels/tiers");
+    let parcel_tiers = ctx.index("parcel_tier", tiers, |t| t.id.clone());
+    let add_ons = ctx.read_entries::<AddOn>("content/parcels/add_ons");
+    let add_ons = ctx.index("add_on", add_ons, |a| a.id.clone());
+    let price_tiers = ctx.read_entries::<PriceTier>("content/parcels/price_tiers");
+    let price_tiers = ctx.index("price_tier", price_tiers, |t| t.id.clone());
+    let manufacturers = ctx.read_entries::<Manufacturer>("content/manufacturers");
+    let manufacturers = ctx.index("manufacturer", manufacturers, |m| m.id.clone());
+    let vehicles = ctx.read_entries::<Vehicle>("content/vehicles");
+    let vehicles = ctx.index("vehicle", vehicles, |v| v.id.clone());
+    let buildings = ctx.read_entries::<Building>("content/buildings");
+    let buildings = ctx.index("building", buildings, |b| b.id.clone());
+    let worldgen = ctx.read_entries::<WorldGen>("content/worldgen");
+    let worldgen = ctx.index("worldgen", worldgen, |w| w.id.clone());
+    let setups = ctx.read_entries::<Setup>("content/setups");
+    let setups = ctx.index("setup", setups, |s| s.id.clone());
+
+    let time = ctx.read_single::<TimeBalance>("balance/time.ron");
+    let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
+    let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
+
+    let (Some((time, time_src)), Some((citizens, cit_src)), Some((prices, price_src))) =
+        (time, citizens, prices)
+    else {
+        return Err(ctx.issues);
+    };
+    let content = ContentSet {
+        goods,
+        parcel_tiers,
+        add_ons,
+        price_tiers,
+        manufacturers,
+        vehicles,
+        buildings,
+        worldgen,
+        setups,
+        balance: Balance {
+            time,
+            citizens,
+            prices,
+        },
+    };
+    validate(&mut ctx, &content, [time_src, cit_src, price_src]);
+
+    let (errors, warnings): (Vec<_>, Vec<_>) = ctx
+        .issues
+        .into_iter()
+        .partition(|i| i.severity == Severity::Error);
+    if errors.is_empty() {
+        Ok(Loaded { content, warnings })
+    } else {
+        Err(errors)
+    }
+}
+
+fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
+    let key = |ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, k: &str| {
+        if !is_valid_text_key(k) {
+            ctx.entry_error(
+                kind,
+                id,
+                field,
+                format!("text key {k:?} must use a-z, 0-9 and - only"),
+            );
+        }
+    };
+
+    for g in c.goods.values() {
+        key(ctx, "goods", g.id.as_str(), "name_key", &g.name_key);
+        key(ctx, "goods", g.id.as_str(), "desc_key", &g.desc_key);
+        for t in &g.typical_tiers {
+            if !c.parcel_tiers.contains_key(t) {
+                ctx.entry_error(
+                    "goods",
+                    g.id.as_str(),
+                    "typical_tiers",
+                    format!("unknown parcel tier {t}"),
+                );
+            }
+        }
+    }
+
+    let mut orders = BTreeSet::new();
+    for t in c.parcel_tiers.values() {
+        key(ctx, "parcel_tier", t.id.as_str(), "name_key", &t.name_key);
+        key(
+            ctx,
+            "parcel_tier",
+            t.id.as_str(),
+            "example_key",
+            &t.example_key,
+        );
+        if t.max_weight_g == 0 {
+            ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "max_weight_g",
+                "must be greater than 0",
+            );
+        }
+        if !orders.insert(t.order) {
+            ctx.entry_error("parcel_tier", t.id.as_str(), "order", "order is used twice");
+        }
+        let size = t.size_mm;
+        let flat_ok = size.w > 0 && size.h > 0 && size.d == 0;
+        let solid_ok = size.dims().iter().all(|&d| d > 0);
+        match t.kind {
+            ShipmentKind::Letter if !flat_ok => ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "size_mm",
+                "a letter is flat: w and h greater than 0, d = 0",
+            ),
+            ShipmentKind::Parcel if !solid_ok => ctx.entry_error(
+                "parcel_tier",
+                t.id.as_str(),
+                "size_mm",
+                "all sizes must be greater than 0",
+            ),
+            _ => {}
+        }
+    }
+
+    // Parcels stack without gaps: every edge divides each vehicle's grid
+    // cell, and two parcels of one tier make the next (A-series rule).
+    let mut parcels: Vec<&ParcelTier> = c
+        .parcel_tiers
+        .values()
+        .filter(|t| t.kind == ShipmentKind::Parcel)
+        .collect();
+    parcels.sort_by_key(|t| t.order);
+    for t in &parcels {
+        for v in c.vehicles.values() {
+            let cell = v.interior_grid.cell_mm;
+            if cell > 0
+                && t.size_mm
+                    .dims()
+                    .iter()
+                    .any(|&d| d > cell || d == 0 || cell % d != 0)
+            {
+                ctx.entry_error(
+                    "parcel_tier",
+                    t.id.as_str(),
+                    "size_mm",
+                    format!(
+                        "every edge must divide the {cell} mm grid cell of vehicle {}",
+                        v.id.as_str()
+                    ),
+                );
+            }
+        }
+    }
+    for pair in parcels.windows(2) {
+        let (small, big) = (pair[0], pair[1]);
+        if small.size_mm.volume_mm3() * 2 != big.size_mm.volume_mm3() {
+            ctx.entry_error(
+                "parcel_tier",
+                big.id.as_str(),
+                "size_mm",
+                format!(
+                    "must hold exactly two parcels of tier {} (A-series rule)",
+                    small.id.as_str()
+                ),
+            );
+        }
+    }
+
+    for a in c.add_ons.values() {
+        key(ctx, "add_on", a.id.as_str(), "name_key", &a.name_key);
+        key(ctx, "add_on", a.id.as_str(), "desc_key", &a.desc_key);
+        if a.applies_to.is_empty() {
+            ctx.entry_error(
+                "add_on",
+                a.id.as_str(),
+                "applies_to",
+                "must name at least one shipment kind",
+            );
+        }
+    }
+
+    for t in c.price_tiers.values() {
+        key(ctx, "price_tier", t.id.as_str(), "name_key", &t.name_key);
+    }
+    for m in c.manufacturers.values() {
+        key(ctx, "manufacturer", m.id.as_str(), "name_key", &m.name_key);
+    }
+
+    for v in c.vehicles.values() {
+        let id = v.id.as_str();
+        key(ctx, "vehicle", id, "name_key", &v.name_key);
+        if !c.manufacturers.contains_key(&v.manufacturer) {
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "manufacturer",
+                format!("unknown manufacturer {}", v.manufacturer),
+            );
+        }
+        if v.price_cents <= 0 {
+            ctx.entry_error("vehicle", id, "price_cents", "must be greater than 0");
+        }
+        if v.maintenance_cents_per_day < 0 {
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "maintenance_cents_per_day",
+                "must not be negative",
+            );
+        }
+        if v.speed_kmh == 0 {
+            ctx.entry_error("vehicle", id, "speed_kmh", "must be greater than 0");
+        }
+        let g = v.interior_grid;
+        if g.w == 0 || g.h == 0 || g.levels == 0 || g.cell_mm == 0 {
+            ctx.entry_error(
+                "vehicle",
+                id,
+                "interior_grid",
+                "all sizes must be greater than 0",
+            );
+        }
+        check_asset(ctx, "vehicle", id, "model", &v.model);
+    }
+
+    for b in c.buildings.values() {
+        let id = b.id.as_str();
+        key(ctx, "building", id, "name_key", &b.name_key);
+        if b.kind == BuildingKind::Home && b.residents == 0 {
+            ctx.entry_error(
+                "building",
+                id,
+                "residents",
+                "a home needs at least 1 resident",
+            );
+        }
+        if matches!(b.kind, BuildingKind::Workplace | BuildingKind::Shop) && b.jobs == 0 {
+            ctx.entry_error(
+                "building",
+                id,
+                "jobs",
+                "a workplace or shop needs at least 1 job",
+            );
+        }
+        if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 {
+            ctx.entry_error("building", id, "footprint_m", "must be greater than 0");
+        }
+        match (b.kind, b.wealth) {
+            (BuildingKind::Home, None) => {
+                ctx.entry_error("building", id, "wealth", "a home needs a wealth level")
+            }
+            (kind, Some(_)) if kind != BuildingKind::Home => {
+                ctx.entry_error("building", id, "wealth", "only homes have a wealth level")
+            }
+            _ => {}
+        }
+        if b.models.is_empty() {
+            ctx.entry_error("building", id, "models", "needs at least one model");
+        }
+        let mut seen = BTreeSet::new();
+        for m in &b.models {
+            if !seen.insert(m) {
+                ctx.entry_error(
+                    "building",
+                    id,
+                    "models",
+                    format!("model {m} is listed twice"),
+                );
+            }
+            check_asset(ctx, "building", id, "models", m);
+        }
+    }
+
+    for w in c.worldgen.values() {
+        let id = w.id.as_str();
+        if w.syllables.len() < 4 {
+            ctx.entry_error("worldgen", id, "syllables", "needs at least 4 syllables");
+        }
+        if w.name_syllables_min == 0 || w.name_syllables_min > w.name_syllables_max {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "name_syllables_min",
+                "must be at least 1 and not above name_syllables_max",
+            );
+        }
+        if w.plot_spacing_m == 0 || w.city_spacing_m == 0 {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "plot_spacing_m",
+                "spacings must be greater than 0",
+            );
+        }
+        if w.citizens_per_shop == 0 {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "citizens_per_shop",
+                "must be greater than 0",
+            );
+        }
+        // Citizens live in homes of their own wealth level, so every level
+        // with a share needs at least one home type.
+        let shares = c.balance.citizens.class_share_permille;
+        for wealth in Wealth::ALL {
+            let has_home = w.homes.iter().any(|(bt, _)| {
+                c.buildings
+                    .get(bt)
+                    .is_some_and(|b| b.wealth == Some(wealth))
+            });
+            if shares[wealth.index()] > 0 && !has_home {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "homes",
+                    format!("needs a home for wealth level {wealth:?}"),
+                );
+            }
+        }
+        for (field, list, kind) in [
+            ("homes", &w.homes, BuildingKind::Home),
+            ("workplaces", &w.workplaces, BuildingKind::Workplace),
+            ("shops", &w.shops, BuildingKind::Shop),
+        ] {
+            if list.is_empty() {
+                ctx.entry_error("worldgen", id, field, "needs at least one building type");
+            }
+            for (bt, weight) in list {
+                match c.buildings.get(bt) {
+                    None => ctx.entry_error(
+                        "worldgen",
+                        id,
+                        field,
+                        format!("unknown building type {bt}"),
+                    ),
+                    Some(b) if b.kind != kind => ctx.entry_error(
+                        "worldgen",
+                        id,
+                        field,
+                        format!("building type {bt} is a {:?}, not a {kind:?}", b.kind),
+                    ),
+                    _ => {}
+                }
+                if *weight == 0 {
+                    ctx.entry_error(
+                        "worldgen",
+                        id,
+                        field,
+                        format!("weight of {bt} must be greater than 0"),
+                    );
+                }
+            }
+        }
+    }
+
+    for s in c.setups.values() {
+        let id = s.id.as_str();
+        key(ctx, "setup", id, "name_key", &s.name_key);
+        if !c.worldgen.contains_key(&s.worldgen) {
+            ctx.entry_error(
+                "setup",
+                id,
+                "worldgen",
+                format!("unknown worldgen {}", s.worldgen),
+            );
+        }
+        if s.cities == 0 {
+            ctx.entry_error("setup", id, "cities", "must be at least 1");
+        }
+        if s.citizens == 0 {
+            ctx.entry_error("setup", id, "citizens", "must be at least 1");
+        }
+        if s.start_capital_cents < 0 {
+            ctx.entry_error("setup", id, "start_capital_cents", "must not be negative");
+        }
+    }
+
+    validate_balance(ctx, c, balance_src);
+}
+
+fn check_asset(ctx: &mut Ctx<'_>, kind: &'static str, id: &str, field: &str, model: &str) {
+    if !is_valid_content_id(model) {
+        ctx.entry_error(
+            kind,
+            id,
+            field,
+            format!("asset id {model:?} must use a-z, 0-9 and _ only"),
+        );
+        return;
+    }
+    if crate::assets::resolve_model(ctx.root, model).is_none() {
+        let dir = crate::assets::model_dir(model);
+        let msg = format!("3D model {}/{model}_v*.glb is missing", dir.display());
+        if ctx.options.strict_assets {
+            ctx.entry_error(kind, id, field, msg);
+        } else {
+            ctx.entry_warning(kind, id, field, msg);
+        }
+    }
+}
+
+fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price_src]: [usize; 3]) {
+    let err = |ctx: &mut Ctx<'_>, src: usize, field: &str, msg: String| {
+        ctx.issue(Severity::Error, Some(src), None, Some(field), msg);
+    };
+    let t = &c.balance.time;
+    if t.seconds_per_tick == 0 || 86_400 % t.seconds_per_tick != 0 {
+        err(
+            ctx,
+            time_src,
+            "seconds_per_tick",
+            "must divide 86400 (one day) without remainder".into(),
+        );
+    }
+    if t.days_per_week == 0 {
+        err(ctx, time_src, "days_per_week", "must be at least 1".into());
+    }
+    if t.workdays.iter().any(|d| *d >= t.days_per_week) {
+        err(
+            ctx,
+            time_src,
+            "workdays",
+            "every workday must be below days_per_week".into(),
+        );
+    }
+    if t.speeds_ticks_per_second.len() != 3
+        || t.speeds_ticks_per_second.windows(2).any(|w| w[0] >= w[1])
+    {
+        err(
+            ctx,
+            time_src,
+            "speeds_ticks_per_second",
+            "needs exactly 3 rising values".into(),
+        );
+    }
+    if t.day_start_hour >= 24 {
+        err(ctx, time_src, "day_start_hour", "must be below 24".into());
+    }
+
+    let b = &c.balance.citizens;
+    if b.class_share_permille.iter().sum::<u32>() != 1000 {
+        err(
+            ctx,
+            cit_src,
+            "class_share_permille",
+            "shares must add up to 1000".into(),
+        );
+    }
+    for (field, v) in [
+        ("employed_permille", b.employed_permille),
+        (
+            "shopping_permille",
+            *b.shopping_permille.iter().max().unwrap_or(&0),
+        ),
+    ] {
+        if v > 1000 {
+            err(ctx, cit_src, field, "must not exceed 1000".into());
+        }
+    }
+    if b.travel_mode.iter().any(|m| *m > 2) {
+        err(
+            ctx,
+            cit_src,
+            "travel_mode",
+            "use 0 (walk), 1 (bus) or 2 (car)".into(),
+        );
+    }
+    if b.walk_speed_kmh == 0 || b.bus_speed_kmh == 0 || b.car_speed_kmh == 0 {
+        err(
+            ctx,
+            cit_src,
+            "walk_speed_kmh",
+            "speeds must be greater than 0".into(),
+        );
+    }
+    if b.work_start_earliest_minute + b.work_start_spread_minutes + b.shift_minutes >= 24 * 60 {
+        err(
+            ctx,
+            cit_src,
+            "shift_minutes",
+            "work must end before midnight".into(),
+        );
+    }
+    if b.errand_earliest_minute + b.errand_spread_minutes >= 24 * 60 {
+        err(
+            ctx,
+            cit_src,
+            "errand_spread_minutes",
+            "errands must start before midnight".into(),
+        );
+    }
+    if b.start_wealth_cents.iter().any(|w| *w < 0) {
+        err(
+            ctx,
+            cit_src,
+            "start_wealth_cents",
+            "must not be negative".into(),
+        );
+    }
+
+    let p = &c.balance.prices;
+    if !c.price_tiers.contains_key(&p.default_tier) {
+        err(
+            ctx,
+            price_src,
+            "default_tier",
+            format!("unknown price tier {}", p.default_tier),
+        );
+    }
+    for tier in c.price_tiers.keys() {
+        if !p.tier_factor_permille.iter().any(|(t, _)| t == tier) {
+            err(
+                ctx,
+                price_src,
+                "tier_factor_permille",
+                format!("price tier {tier} has no factor"),
+            );
+        }
+    }
+    for tier in c.parcel_tiers.keys() {
+        if !p.base_price_cents.iter().any(|(t, v)| t == tier && *v > 0) {
+            err(
+                ctx,
+                price_src,
+                "base_price_cents",
+                format!("parcel tier {tier} has no positive base price"),
+            );
+        }
+    }
+    for addon in c.add_ons.keys() {
+        if !p
+            .addon_surcharge_cents
+            .iter()
+            .any(|(a, v)| a == addon && *v >= 0)
+        {
+            err(
+                ctx,
+                price_src,
+                "addon_surcharge_cents",
+                format!("add-on {addon} has no surcharge"),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locate_finds_entry_and_field() {
+        let text = "[\n  Vehicle(\n    id: \"a\",\n    price_cents: 1,\n  ),\n  Vehicle(\n    id: \"b\",\n    price_cents: 0,\n  ),\n]";
+        assert_eq!(locate(text, Some("b"), Some("price_cents")), Some(8));
+        assert_eq!(locate(text, Some("a"), None), Some(3));
+        assert_eq!(locate(text, None, Some("price_cents")), Some(4));
+    }
+
+    #[test]
+    fn text_key_rule() {
+        assert!(is_valid_text_key("vehicle-postvan-a-name"));
+        assert!(!is_valid_text_key("Vehicle-name"));
+        assert!(!is_valid_text_key("vehicle_name"));
+        assert!(!is_valid_text_key("vehicle--name"));
+    }
+}

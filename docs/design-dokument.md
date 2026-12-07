@@ -27,7 +27,7 @@ Die Welt ist ein kleiner, stilisierter Planet mit 15 bis 25 Städten auf mehrere
 - **Städte:** Jede Stadt besteht aus Vierteln mit Wohnhäusern, Läden, Firmen, Behörden und Grundstücken. Städte wachsen bei guter Versorgung und schrumpfen bei schlechter Versorgung und Lärm (Depots, Nachtverkehr, Flughäfen). Wachstum ist sichtbar: Auf Baustellen entstehen Gebäude und Straßen Schritt für Schritt. Straßen gibt es in mehreren Größen, vom Wohnweg bis zur großen Hauptstraße. Werden in einem Gebiet zu wenige Pakete zugestellt oder finden die Einwohner dort keine Arbeit, verfallen Gebäude und Straßen sichtbar. Sobald das Gebiet wieder beliefert wird und die Einwohner Arbeit finden, werden sie instand gesetzt.
 - **Infrastruktur:** Straßen, Schienen, Bahnhöfe, Häfen und Flughäfen sind vorhanden und öffentlich. Spieler können eigene Straßen, Häfen und Flughäfen bauen. Das ist extrem teuer und ein Ziel für das späte Spiel. Eigene Straßen entlasten den Verkehr.
 - **Heimatgebiet:** Jeder Spieler startet in einer eigenen Stadt, in der die Einwohner ihm gegenüber eine Start-Markentreue haben.
-- **Zeit:** Ein Spieltag dauert rund 12 Minuten bei Normaltempo. Es gibt drei Geschwindigkeiten, Tag und Nacht, Wochentage und Saisonspitzen wie Weihnachten.
+- **Zeit:** Ein Spieltag dauert rund 12 Minuten bei Normaltempo. Ein Simulationstick entspricht 10 Sekunden Spielzeit, also 8.640 Ticks pro Spieltag; die drei Tempi laufen mit 12, 24 und 36 Ticks pro Sekunde (Wert in balance/time.ron). Es gibt drei Geschwindigkeiten, Tag und Nacht, Wochentage und Saisonspitzen wie Weihnachten.
 - **Ereignisse:** Wetter beeinflusst Verkehr, See- und Luftfracht. Streiks entstehen aus schlechten Arbeitsbedingungen und nie zufällig.
 
 ## Wirtschaftssimulation
@@ -217,7 +217,7 @@ Fahrzeuge sind dauerhafte Objekte der Welt. Sie werden neu gekauft, geleast oder
 ### Finanzen
 
 - Der ganze Planet nutzt eine fiktive Währung, Arbeitsname Coins. Einnahmen aus Porto, Zuschlägen und Verträgen. Ausgaben für Löhne, Fahrzeuge, Mieten, Pacht, Provisionen, Kraftstoff, Wartung, Strafen und Zinsen.
-- Banken geben Kredite. Mit steigender Verschuldung steigen die Zinsen.
+- Banken geben Kredite. Mit steigender Verschuldung steigen die Zinsen. Bis Kredite und Pleite gebaut sind, dürfen Firmen durch laufende Kosten ins Minus rutschen. Geldbeträge werden als "1.234,56 C" (Deutsch) und "1,234.56 C" (Englisch) angezeigt.
 - Der Spieler wählt pro Staat für jede Paketstufe und jeden Zuschlag eine von mehreren festen Preisstufen (etwa günstig, normal, teuer) und kann so die Konkurrenz unterbieten, solange seine Kosten es tragen. Mit Firmen handelt er zusätzlich Verträge aus.
 
 ### Markentreue und Werbung
@@ -304,8 +304,8 @@ Das Spiel wird in Rust gebaut, mit einer gemeinsamen Simulations-Bibliothek für
 
 - **Determinismus:** Gleicher Startwert und gleiche Kommandos ergeben denselben Verlauf. Feste Zeitschritte, keine Gleitkomma-Abhängigkeit von der Plattform in der Spiellogik, eigener Zufallsgenerator.
 - **Kommandos:** Jede Spieleraktion ist ein Kommando. Die Oberfläche hat keinen anderen Weg in die Simulation.
-- **Einwohner in großer Zahl:** Ereigniswarteschlange statt Berechnung pro Schritt, kompakte Datenhaltung, Ziel über 100.000 Einwohner. Ein Lasttest dazu gehört in den ersten Bauabschnitt.
-- **Planet:** Kugel aus sechs gewölbten Rasterflächen. Straßen, See- und Luftwege sind ein Netz auf der Kugel. Jedes Grundstück hat ein eigenes flaches Bauraster. Kugelkoordinaten gelten von Anfang an.
+- **Einwohner in großer Zahl:** Ereigniswarteschlange statt Berechnung pro Schritt, kompakte Datenhaltung, Ziel über 100.000 Einwohner. Der Lasttest des Fundaments bestätigt das: 100.000 Einwohner brauchen im Mittel unter 0,01 ms und höchstens 1 ms pro Tick bei einem Budget von 27,8 ms; 1 Million Einwohner brauchen im Mittel 0,06 ms, höchstens 24 ms und 82 MB (Bericht im Repo unter docs/berichte/lasttest-100k.md).
+- **Planet:** Kugel aus sechs gewölbten Rasterflächen. Straßen, See- und Luftwege sind ein Netz auf der Kugel. Jedes Grundstück hat ein eigenes flaches Bauraster. Kugelkoordinaten gelten von Anfang an. Positionen werden als Würfelfläche plus ganze Meter auf dieser Fläche gespeichert. Wege innerhalb einer Stadt werden nach Manhattan-Abstand berechnet.
 - **Netzwerk:** Clients erhalten nur, was sie sehen und was ihre Firma betrifft. Speichern und Laden über Zustandsabbilder plus Kommandoverlauf.
 - **Übersetzung:** Alle Texte liegen in Sprachdateien (Fluent). Zahlen, Währung und Datum werden je Sprache formatiert.
 - **3D-Modelle:** Low-Poly-Modelle werden mit Meshy erzeugt und als glTF eingebunden.
@@ -376,7 +376,7 @@ Diese Punkte sind Vorschläge von Claude und von Keith noch nicht ausdrücklich 
 - [ ] Bei Abwesenheit des Empfängers nur zweiter Versuch oder Abholung, keine Abgabe beim Nachbarn.
 - [ ] Lagerhaltung und Versand für Händler als spätere Erweiterung.
 - [ ] Schmuggler als eigene Akteure in der Welt, entdeckte Pakete bringen Vertrauen.
-- [ ] Die Zahl von über 100.000 einzeln simulierten Einwohnern ist eine Schätzung und wird im ersten Bauabschnitt gemessen.
+- [x] Erledigt: Über 100.000 einzeln simulierte Einwohner sind durch den Lasttest vom 07.12.2026 bestätigt.
 - [ ] Ob Staaten über Staatspost, Vertrauen und Zoll hinaus weitere Wirkungen haben, etwa Steuern oder Gesetze.
 
 - [ ] Die genaue Kurve, wie stark die Versorgungserwartung des Staates mit dem Marktanteil steigt (Balancing).

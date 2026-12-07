@@ -11,16 +11,40 @@ publish = false
 [workspace.dependencies]
 sim = { path = "crates/sim" }
 protocol = { path = "crates/protocol" }
-grid = { path = "crates/grid" }
 l10n = { path = "crates/l10n" }
 content = { path = "crates/content" }
 server = { path = "crates/server" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+postcard = { version = "1.1", features = ["use-std"] }
+ron = "0.12"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+thiserror = "2"
+tracing = "0.1"
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+unic-langid = "0.9"
+icu_decimal = "2"
+icu_locale_core = "2"
+# "sync" makes the ICU formatters, and with them l10n::Localizer, Send + Sync.
+icu_provider = { version = "2", features = ["sync"] }
+memory-stats = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Keep build output small: full debug info for Bevy and other dependencies
+# made one worktree's target folder grow to 18 GB. Our own code keeps line
+# tables, so backtraces still show file and line.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
 
 # Tests and tools are fast to build; the simulation is always optimized a bit
 # so that debug test runs stay inside the time budget.

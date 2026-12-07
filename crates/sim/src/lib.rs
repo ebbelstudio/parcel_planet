@@ -1,1 +1,23 @@
-//! Crate `sim`. See docs/specs/README.md for its role.
+//! Deterministic simulation of Parcel Planet.
+//!
+//! - Fixed time step (`balance/time.ron`), integer arithmetic only.
+//! - Own random generator; citizen decisions use stateless rolls, so the
+//!   order of processing never changes the result.
+//! - Changes only through commands (`Game::apply`), consequences as events.
+//! - Citizens in column storage, driven by an event queue (calendar wheel).
+//!
+//! No dependency on Bevy, graphics or network.
+#![deny(clippy::float_arithmetic)]
+
+pub mod citizens;
+pub mod clock;
+mod game;
+pub mod invariants;
+mod query;
+mod queue;
+pub mod rng;
+pub mod world;
+
+pub use game::{Firm, Game, GameError, Ledger, SAVE_FORMAT_VERSION, State, VehicleRecord};
+pub use invariants::{InvariantViolation, RULES};
+pub use query::QueryError;

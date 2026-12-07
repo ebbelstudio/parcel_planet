@@ -1,1 +1,3 @@
-//! Developer tools (content-check, load test).
+//! Developer tools. `pp-cli` turns command-line arguments into control-interface calls.
+
+pub mod cli;

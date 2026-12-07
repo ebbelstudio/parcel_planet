@@ -1,0 +1,253 @@
+//! Loading the real data and deliberately broken copies of it.
+
+use content::{ContentSet, LoadOptions, Severity};
+use std::path::{Path, PathBuf};
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// A private copy of content/, balance/ and locales/ to break on purpose.
+fn scratch(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("pp-content-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let repo = content::repo_root();
+    for dir in ["content", "balance", "locales"] {
+        copy_dir(&repo.join(dir), &root.join(dir));
+    }
+    root
+}
+
+fn errors_for(root: &Path) -> Vec<content::ContentError> {
+    match ContentSet::load(root, &LoadOptions::default()) {
+        Ok(_) => Vec::new(),
+        Err(e) => e,
+    }
+}
+
+#[test]
+fn repository_data_is_valid() {
+    let loaded = ContentSet::load_repo_default().unwrap_or_else(|e| {
+        panic!(
+            "content errors:\n{}",
+            e.iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\n")
+        )
+    });
+    let c = &loaded.content;
+    // All values from the design document exist as data.
+    assert_eq!(c.parcel_tiers.len(), 6, "letter + 5 parcel tiers");
+    assert_eq!(c.add_ons.len(), 4);
+    assert_eq!(c.goods.len(), 7);
+    assert!(
+        loaded
+            .warnings
+            .iter()
+            .all(|w| w.severity == Severity::Warning)
+    );
+    assert_eq!(
+        c.checksum(),
+        ContentSet::load_repo_default().unwrap().content.checksum()
+    );
+}
+
+#[test]
+fn broken_reference_names_file_line_entry_field() {
+    let root = scratch("ref");
+    let path = root.join("content/vehicles/postvan.ron");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("\"karlsen_motors\"", "\"nobody_motors\"");
+    std::fs::write(&path, text).unwrap();
+    let errors = errors_for(&root);
+    let e = errors
+        .iter()
+        .find(|e| e.field.as_deref() == Some("manufacturer"))
+        .expect("manufacturer error");
+    assert_eq!(e.file, PathBuf::from("content/vehicles/postvan.ron"));
+    assert_eq!(e.entry.as_deref(), Some("postvan_a"));
+    assert_eq!(e.line, Some(6));
+    assert!(e.message.contains("nobody_motors"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn syntax_error_and_range_errors_are_reported() {
+    let root = scratch("syntax");
+    std::fs::write(
+        root.join("content/manufacturers/broken.ron"),
+        "[ Manufacturer(id: \"x\", name_key: ) ]",
+    )
+    .unwrap();
+    let path = root.join("content/parcels/tiers/tiers.ron");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("max_weight_g: 3000", "max_weight_g: 0")
+        .replace(
+            "size_mm: (w: 500, h: 250, d: 500)",
+            "size_mm: (w: 500, h: 300, d: 500)",
+        )
+        .replace(
+            "size_mm: (w: 250, h: 125, d: 0)",
+            "size_mm: (w: 250, h: 125, d: 5)",
+        );
+    std::fs::write(&path, text).unwrap();
+    let errors = errors_for(&root);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.file.ends_with("broken.ron") && e.line == Some(1)),
+        "{errors:?}"
+    );
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some("s") && e.field.as_deref() == Some("max_weight_g"))
+    );
+    // Wealth: a shop with a wealth level, a home without one; then worldgen
+    // has no wealthy home left.
+    let b = root.join("content/buildings/buildings.ron");
+    let text = std::fs::read_to_string(&b)
+        .unwrap()
+        .replace(
+            "footprint_m: (8, 8), models",
+            "footprint_m: (8, 8), wealth: Some(Mid), models",
+        )
+        .replace("wealth: Some(Rich), ", "");
+    std::fs::write(&b, text).unwrap();
+    let errors = errors_for(&root);
+    let wealth_err = |entry: &str, field: &str| {
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some(entry) && e.field.as_deref() == Some(field))
+    };
+    assert!(wealth_err("shop_corner", "wealth"), "{errors:?}");
+    assert!(wealth_err("home_house_rich", "wealth"), "{errors:?}");
+    assert!(wealth_err("default", "homes"), "{errors:?}");
+    // Parcel sizes: a thick letter, an edge off the grid, a broken A-series step.
+    let size_errors = |id: &str| {
+        errors
+            .iter()
+            .filter(|e| e.entry.as_deref() == Some(id) && e.field.as_deref() == Some("size_mm"))
+            .count()
+    };
+    assert_eq!(size_errors("letter"), 1, "{errors:?}");
+    assert!(size_errors("l") >= 2, "{errors:?}"); // off grid and not 2 × m
+    assert_eq!(size_errors("xl"), 1, "{errors:?}"); // not 2 × l
+    assert_eq!(size_errors("m"), 0, "{errors:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn duplicate_ids_and_unknown_fields_fail() {
+    let root = scratch("dup");
+    std::fs::write(
+        root.join("content/manufacturers/dup.ron"),
+        "Manufacturer(id: \"karlsen_motors\", name_key: \"manufacturer-karlsen-motors-name\")",
+    )
+    .unwrap();
+    let path = root.join("balance/time.ron");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("days_per_week", "days_per_wek");
+    std::fs::write(&path, text).unwrap();
+    let errors = errors_for(&root);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.message.contains("duplicate manufacturer")),
+        "{errors:?}"
+    );
+    assert!(
+        errors.iter().any(|e| e.file.ends_with("time.ron")),
+        "{errors:?}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn new_vehicle_type_needs_no_code() {
+    let root = scratch("newveh");
+    std::fs::write(
+        root.join("content/vehicles/transporter.ron"),
+        r#"Vehicle(
+    id: "transporter_b",
+    name_key: "vehicle-transporter-b-name",
+    manufacturer: "karlsen_motors",
+    model: "veh_transporter_b",
+    class: Transporter,
+    interior_grid: (w: 8, h: 4, levels: 1, cell_mm: 500),
+    speed_kmh: 80,
+    fuel: Electric(kwh_per_100km: 30),
+    price_cents: 3_200_000,
+    maintenance_cents_per_day: 3_000,
+    available: (min_world_wealth: 0),
+)"#,
+    )
+    .unwrap();
+    let loaded = ContentSet::load(&root, &LoadOptions::default()).expect("valid");
+    assert!(
+        loaded
+            .content
+            .vehicles
+            .keys()
+            .any(|k| k.as_str() == "transporter_b")
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn strict_assets_turns_missing_models_into_errors() {
+    let root = scratch("assets");
+    let strict = LoadOptions {
+        strict_assets: true,
+    };
+    let content = ContentSet::load(&root, &LoadOptions::default())
+        .expect("valid")
+        .content;
+    let mut ids: Vec<String> = content.vehicles.values().map(|v| v.model.clone()).collect();
+    for b in content.buildings.values() {
+        ids.extend(b.models.iter().cloned());
+    }
+    // Every model present (some in several versions): strict load passes.
+    for id in &ids {
+        let dir = root.join(content::assets::model_dir(id));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{id}_v01.glb")), b"").unwrap();
+        std::fs::write(dir.join(format!("{id}_v02.glb")), b"").unwrap();
+    }
+    assert!(ContentSet::load(&root, &strict).is_ok());
+
+    // One building variant missing: error on the building's models field.
+    let missing = "bld_market_c";
+    for v in ["v01", "v02"] {
+        std::fs::remove_file(
+            root.join(content::assets::model_dir(missing))
+                .join(format!("{missing}_{v}.glb")),
+        )
+        .unwrap();
+    }
+    let Err(errors) = ContentSet::load(&root, &strict) else {
+        panic!("missing model must fail in strict mode");
+    };
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.entry.as_deref() == Some("shop_market")
+                && e.field.as_deref() == Some("models")
+                && e.message.contains(missing)),
+        "{errors:?}"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}

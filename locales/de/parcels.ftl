@@ -1,0 +1,24 @@
+# Sendungsstufen, Zusatzleistungen, Preisstufen. Namen max. 16 Zeichen.
+parcel-letter-name = Brief
+parcel-letter-example = Dokument
+parcel-xs-name = Paket XS
+parcel-xs-example = Buch
+parcel-s-name = Paket S
+parcel-s-example = Schuhkarton
+parcel-m-name = Paket M
+parcel-m-example = Kleidungspaket
+parcel-l-name = Paket L
+parcel-l-example = Monitor
+parcel-xl-name = Paket XL
+parcel-xl-example = Möbelteil
+addon-express-name = Express
+addon-express-desc = Garantierte Laufzeit. Geldstrafe bei deutlicher Verspätung.
+addon-fragile-name = Zerbrechlich
+addon-fragile-desc = Schonende Behandlung nötig.
+addon-chilled-name = Gekühlt
+addon-chilled-desc = Kühlkette nötig.
+addon-valuable-name = Wertsendung
+addon-valuable-desc = Versichert, nur in gesicherten Bereichen.
+price-tier-cheap-name = Günstig
+price-tier-normal-name = Normal
+price-tier-expensive-name = Teuer

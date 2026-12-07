@@ -1,5 +1,6 @@
 [package]
 name = "headless"
+description = "pp-headless: the game without a window, controlled over JSON-RPC (stdin/stdout or localhost port)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,3 +14,17 @@ name = "pp-headless"
 path = "src/main.rs"
 
 [dependencies]
+clap = { version = "4", features = ["derive"] }
+content.workspace = true
+control = { path = "../control" }
+memory-stats.workspace = true
+protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+server.workspace = true
+sim.workspace = true
+telemetry = { path = "../telemetry" }
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

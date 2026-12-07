@@ -1,0 +1,13 @@
+manufacturer-karlsen-motors-name = Karlsen Motors
+vehicle-postvan-a-name = Post van A
+building-home-house-poor-name = Small house
+building-home-house-mid-name = House
+building-home-house-rich-name = Villa
+building-home-apartment-name = Apartment block
+building-work-office-name = Office building
+building-work-workshop-name = Workshop
+building-shop-corner-name = Corner shop
+building-shop-market-name = Market hall
+setup-standard-name = Standard
+setup-small-test-name = Small test world
+setup-load-test-name = Load test

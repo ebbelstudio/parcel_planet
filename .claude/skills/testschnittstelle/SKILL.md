@@ -1,0 +1,39 @@
+---
+name: testschnittstelle
+description: Nutzen, wenn das Spiel ohne Fenster bedient, geprüft oder untersucht wird oder wenn an Logs, Fehlercodes, Absturzberichten, Replays, pp-headless, pp-cli oder der Steuerschnittstelle gearbeitet wird. Trigger: pp-headless, pp-cli, JSON-RPC, log.tail, errors.list, Fehlercode, Absturz, crashes, Replay, Steuerport, Testschnittstelle, perf.stats.
+---
+
+# Testschnittstelle
+
+Spec: `docs/specs/testschnittstelle-und-logs.md`. Code: `crates/telemetry` (Logs, Fehlerkatalog, Absturzberichte), `crates/control` (JSON-RPC, Router, Transporte, Events, Client), `crates/headless` (pp-headless), `crates/tools` (pp-cli).
+
+## Spiel bedienen
+
+```
+cargo build -p headless -p tools
+target/debug/pp-cli --compact script sitzung.txt     # eine Partie, ein Aufruf je Zeile
+target/debug/pp-cli call log.tail min_level=warn limit=20
+target/debug/pp-cli explain E-SIM-0001               # ohne laufendes Spiel
+```
+
+Eine Skriptzeile ist `methode`, `methode key=value ...` oder `methode {json}`. Typischer Ablauf:
+`game.new {"seed": 7}`, `cmd.send {"firm": 0, "command": {"vehicle.buy": {"model": "postvan_a"}}}`,
+`time.advance days=1` (oder `ticks`, `hours`, `until=day.started`), `query.firm.finances {"firm": 0}`,
+`invariants.check`, `errors.list`. Alle Methoden: `rpc.methods`; Abfragen und Kommandos: `docs/katalog.md`.
+
+pp-headless direkt: eine JSON-RPC-2.0-Nachricht je Zeile auf stdin, Antworten auf stdout.
+`--control-port 0` öffnet zusätzlich einen Port nur auf 127.0.0.1, `--dev` erlaubt `debug.*` und prüft nach jedem Tick.
+
+## Regeln
+
+- stdout von pp-headless trägt nur JSON-RPC, Logs gehen in den Ordner logs und ab Warnung nach stderr. (Test: `crates/headless/tests/headless.rs`)
+- Loggen nur über `tracing` mit Feld `system`; Fehler zusätzlich mit `code`. (nur Absprache)
+- Jeder Fehlercode `E-<SYSTEM>-<NUMMER>` steht in `crates/telemetry/error-codes.ron`, sortiert, mit Erklärung auf Deutsch. (Test: `catalog_is_valid`, `sim_rule_codes_are_in_the_catalog`; unbekannte Codes zählt `log.stats` als `unknown_codes_total`)
+- Fehlerantworten tragen ihren Code in `error.data.code`; Ablehnungen von Kommandos sind normale Ergebnisse, keine Fehler. (Test: `crates/headless/tests/game.rs`)
+- Eine abgestürzte Methode beendet pp-headless nicht: Antwort `E-RPC-0005` mit `data.report`, danach lehnen Spielmethoden mit `E-HEADLESS-0006` ab, bis `game.new` oder `game.load`. (Test: `intentional_crash_is_reproduced_from_its_report`)
+- Neue Methoden, die den Spielzustand ändern, kommen in `rerun_game_method` in `crates/headless/src/game.rs`, damit `replay.run` einen Absturz in ihnen nachstellen kann. (nur Absprache)
+
+## Absturz untersuchen
+
+`crashes/<zeit>/` enthält `report.json` (Meldung, Ort, Tick, Startwert, laufender Aufruf), `backtrace.txt`, `replay.json` und `log-tail.jsonl`.
+`pp-cli --dev call replay.run path=crashes/<zeit>` spielt das Replay mit Prüfsummen ab und führt den abgestürzten Aufruf erneut aus; `crash.reproduced` sagt, ob derselbe Absturz wieder auftritt.
