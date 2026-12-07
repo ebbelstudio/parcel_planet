@@ -89,6 +89,15 @@ pub struct City {
     pub share_permille: u32,
 }
 
+/// A long-distance road between two towns.
+#[derive(Clone, Debug)]
+pub struct Link {
+    pub from: u16,
+    pub to: u16,
+    /// Cells from `from` to `to`, both ends included.
+    pub path: Vec<u32>,
+}
+
 /// Result of the validity checks of one attempt.
 #[derive(Clone, Debug, Default)]
 pub struct Checks {
@@ -135,6 +144,8 @@ pub struct World {
     /// Connected land mass of a land cell, `NONE` for water.
     pub landmass: Vec<u32>,
     pub road: Vec<bool>,
+    /// Roads between towns: indices into `cities` and the cells on the way.
+    pub links: Vec<Link>,
     pub cities: Vec<City>,
     pub lead_biome: Vec<Biome>,
     /// Biome each country was founded for, if any.
@@ -1100,6 +1111,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
         i
     }
     let mut net: Vec<Vec<(usize, i64)>> = vec![Vec::new(); cities.len()];
+    let mut links: Vec<Link> = Vec::new();
     for &(d, a, b) in &pairs {
         let (ra, rb) = (find(&mut group, a), find(&mut group, b));
         let build = if ra != rb {
@@ -1112,7 +1124,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
         if build {
             net[a].push((b, d));
             net[b].push((a, d));
-            trace_road(
+            let path = trace_road(
                 &grid,
                 &surface,
                 &is_land,
@@ -1121,6 +1133,13 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
                 cities[a].cell,
                 cities[b].cell,
             );
+            if !path.is_empty() {
+                links.push(Link {
+                    from: a as u16,
+                    to: b as u16,
+                    path,
+                });
+            }
         }
     }
 
@@ -1202,6 +1221,7 @@ pub fn attempt_world(seed: u64, attempt: u32, p: &Params) -> World {
         country,
         landmass,
         road,
+        links,
         cities,
         lead_biome,
         wanted_biome: want,
@@ -1378,7 +1398,7 @@ fn trace_road(
     road: &mut [bool],
     from: u32,
     to: u32,
-) {
+) -> Vec<u32> {
     let cells = grid.cells();
     let mut cost = vec![u32::MAX; cells];
     let mut prev = vec![NONE; cells];
@@ -1418,11 +1438,15 @@ fn trace_road(
             }
         }
     }
+    let mut path = Vec::new();
     let mut c = to;
     while c != NONE && cost[to as usize] != u32::MAX {
         road[c as usize] = true;
+        path.push(c);
         c = prev[c as usize];
     }
+    path.reverse();
+    path
 }
 
 #[cfg(test)]
