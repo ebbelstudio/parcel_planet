@@ -102,10 +102,7 @@ impl Palette {
     pub fn get(&self, id: &str) -> Color {
         self.0.get(id).copied().unwrap_or_else(|| {
             error!(system = "client", code = "E-CLIENT-0010", id, "unknown palette colour");
-            self.0
-                .get("shadow")
-                .copied()
-                .unwrap_or(Color::srgb(0.23, 0.18, 0.23))
+            self.0.get("shadow").copied().unwrap_or(Color::BLACK)
         })
     }
 

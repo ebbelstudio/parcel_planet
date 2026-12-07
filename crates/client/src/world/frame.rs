@@ -18,11 +18,11 @@ pub struct WorldFrame {
 }
 
 impl WorldFrame {
-    pub fn to_scene(&self, x: f64, y: f64, height: f32) -> Vec3 {
+    pub fn to_scene(self, x: f64, y: f64, height: f32) -> Vec3 {
         Vec3::new((x - self.cx as f64) as f32, height, -((y - self.cy as f64) as f32))
     }
 
-    pub fn to_face(&self, p: Vec3) -> (f64, f64) {
+    pub fn to_face(self, p: Vec3) -> (f64, f64) {
         (f64::from(p.x) + self.cx as f64, -f64::from(p.z) + self.cy as f64)
     }
 

@@ -132,7 +132,7 @@ impl VehicleKit {
 /// Model id of a citizen: `chr_<wealth>_<f|m>_<a–h>`, fixed by the citizen id.
 pub fn citizen_model(citizen: u64, class: u8) -> String {
     let wealth = ["poor", "mid", "rich"][usize::from(class.min(2))];
-    let sex = if citizen % 2 == 0 { "f" } else { "m" };
+    let sex = if citizen.is_multiple_of(2) { "f" } else { "m" };
     let variant = char::from(b'a' + ((citizen / 2) % 8) as u8);
     format!("chr_{wealth}_{sex}_{variant}")
 }
