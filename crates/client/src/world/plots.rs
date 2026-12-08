@@ -362,6 +362,8 @@ pub struct YardParts {
     pub cars: Vec<([f32; 2], f32)>,
     /// Garden props: index into `garden_props`, place and turn in the plot frame.
     pub props: Vec<(usize, [f32; 2], f32)>,
+    /// Trees on the back lawn: place in the plot frame and a pick.
+    pub trees: Vec<([f32; 2], usize)>,
 }
 
 /// The yard of a plot in the plot frame, from the outline and the house:
@@ -412,6 +414,9 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
                 garage(kit, plot, style, (h0, h1), lane, &mut out);
             }
             garden_props(plot, style, (h0, h1), &mut out, &mut rng);
+            if kind == Yard::Garden {
+                lawn_trees(&poly::below(&outline, h0[1] - style.yard_tree_from_house_m), style, &mut out, &mut rng);
+            }
         }
         Yard::Parking => {
             // asphalt in front of the house and `parking_back_m` behind it
@@ -422,6 +427,7 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
             let behind = poly::below(&outline, back);
             if behind.len() >= 3 {
                 poly::fill(&mut out.mesh, &behind, lawn_y * 0.5, kit.color("garden.lawn"));
+                lawn_trees(&behind, style, &mut out, &mut rng);
             }
             let (bay_w, bay_d) = (kit.num("town.bay_w"), kit.num("town.bay_depth"));
             let back_room = h0[1] - back;
@@ -471,6 +477,7 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
             let behind = poly::below(&outline, edge);
             if behind.len() >= 3 {
                 poly::fill(&mut out.mesh, &behind, y, kit.color("garden.lawn"));
+                lawn_trees(&behind, style, &mut out, &mut rng);
             }
             let deep = hd - edge;
             let joints = procgen::town::paving_joints(kit, plot.width - 0.2, deep - 0.2, y + kit.num("road.paint_lift"));
@@ -510,6 +517,33 @@ fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out
         if x.abs() < hw - m {
             out.props.push((style.front_prop % n, [x, h1[1] + front / 2.0], 0.0));
         }
+    }
+}
+
+/// Trees on the lawn `area` of a deep yard, as in the inside of a block:
+/// on a grid `inside_tree_spacing_m` apart, `inside_tree_percent` of the
+/// places, each `inside_tree_clear_m` clear of the edges (fences, house).
+fn lawn_trees(area: &[[f32; 2]], style: &PlotStyle, out: &mut YardParts, rng: &mut SmallRng) {
+    if area.len() < 3 {
+        return;
+    }
+    let (spacing, clear) = (style.inside_tree_spacing_m, style.inside_tree_clear_m);
+    let (min, max) = area.iter().fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| {
+        ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])])
+    });
+    let free = |p: [f32; 2]| [[0.0, 0.0], [clear, 0.0], [-clear, 0.0], [0.0, clear], [0.0, -clear]].iter().all(|d| poly::contains(area, [p[0] + d[0], p[1] + d[1]]));
+    let mut z = min[1] + spacing / 2.0;
+    while z < max[1] {
+        let mut x = min[0] + spacing / 2.0;
+        while x < max[0] {
+            let jitter = |r: u32| (r as f32 / 1000.0 - 0.5) * spacing * 0.6;
+            let p = [x + jitter(rng.permille()), z + jitter(rng.permille())];
+            if rng.permille() < u32::from(style.inside_tree_percent) * 10 && free(p) {
+                out.trees.push((p, rng.permille() as usize));
+            }
+            x += spacing;
+        }
+        z += spacing;
     }
 }
 

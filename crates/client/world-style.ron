@@ -67,6 +67,8 @@ WorldStyle(
         paved_back_m: 7.0,
         // asphalt behind the house on parking plots: a row of bays and its aisle
         parking_back_m: 11.0,
+        // trees on deep back lawns, like the inside of a block, this far behind the house
+        yard_tree_from_house_m: 6.0,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,

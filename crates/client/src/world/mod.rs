@@ -754,18 +754,25 @@ fn start_game(
     Ok((link, view, frame, grid))
 }
 
+/// Whether a building stands wall to wall with its neighbours: a row or
+/// corner type, or a home of another form (blocks of flats) on a row plot.
+fn joined(ty: &content::Building, attached: bool) -> bool {
+    matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner) || (attached && ty.kind == content::BuildingKind::Home)
+}
+
 /// The lot for the building kit if building `id` (type `ty`) on plot `p`
 /// is one of the row and corner homes the kit builds: `percent` of them,
-/// picked by building id. None for every other building.
+/// picked by building id, and every block of flats in a row (its Meshy
+/// models stand free and would leave gaps). None for every other building.
 fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::CodeHouses) -> Option<procgen::building::Lot> {
     use procgen::building::{Lot, Use};
-    let row = matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner);
+    let row_type = matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner);
     let ((_, _), w, d) = p.house?;
     // a row end is always built by the kit: it dresses the open side with
     // windows instead of the blank firewall a Meshy row model needs there
     let end = p.attached && (p.open_left || p.open_right);
-    let picked = end || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
-    if !(row && ty.kind == content::BuildingKind::Home && picked) {
+    let picked = end || !row_type || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
+    if !(joined(ty, p.attached) && ty.kind == content::BuildingKind::Home && picked) {
         return None;
     }
     let wealth = match ty.wealth {
@@ -806,15 +813,17 @@ fn populate(
         .unwrap_or_default();
     let style = world.resource::<WorldStyle>().clone();
     let mut plot_list = plots::Plot::list(&link.query("city.plots", &json!({"city": link.city})).unwrap_or_default());
-    // buildings that stand wall to wall: row and corner houses
+    // buildings that stand wall to wall: row and corner houses, flats in rows
+    let attached: HashSet<u64> = plot_list.iter().filter(|p| p.attached).filter_map(|p| p.building).collect();
     let row_houses: HashSet<u64> = list["buildings"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|b| {
-            b["type"].as_str().and_then(|t| protocol::BuildingTypeId::new(t).ok()).and_then(|t| content.buildings.get(&t)).is_some_and(|t| matches!(t.form, content::BuildingForm::Row | content::BuildingForm::Corner))
+        .filter_map(|b| {
+            let id = b["building"].as_u64()?;
+            let ty = b["type"].as_str().and_then(|t| protocol::BuildingTypeId::new(t).ok()).and_then(|t| content.buildings.get(&t))?;
+            joined(ty, attached.contains(&id)).then_some(id)
         })
-        .filter_map(|b| b["building"].as_u64())
         .collect();
     plots::open_beside_detached(&mut plot_list, |b| row_houses.contains(&b));
     view.plot_access = (
@@ -965,6 +974,10 @@ fn populate(
         }
         for (i, at, turn) in parts.props {
             yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
+        }
+        for (at, i) in parts.trees {
+            let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
+            yard_models.push((model.clone(), p.face(at), i as f32 * 1.3));
         }
         if !p.yard.green() {
             keepout.add_polygon(&p.outline);
@@ -1419,5 +1432,10 @@ mod tests {
         assert!(code_lot(&row_type(), &p, 7, &none).is_some());
         p.open_right = false;
         assert!(code_lot(&row_type(), &p, 7, &none).is_none());
+        // a block of flats in a row is always the kit's; standing free it stays Meshy
+        let flats: content::Building = ron::from_str(r#"Building(id: "home_apartment", name_key: "x", kind: Home, residents: 24, jobs: 0, footprint_m: (12, 12), wealth: Some(Poor), models: ["m"])"#).unwrap();
+        assert!(code_lot(&flats, &p, 7, &none).is_some());
+        p.attached = false;
+        assert!(code_lot(&flats, &p, 7, &all).is_none());
     }
 }
