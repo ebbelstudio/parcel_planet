@@ -235,6 +235,10 @@ WorldStyle(
         billboard_sidewalk_m: 1.45,
         billboard_back_m: 0.35,
         billboard_clear_m: 3.0,
+        cabinet_from_end_m: 7.0,
+        cabinet_percent: 60,
+        cabinet_sidewalk_m: 1.6,
+        cabinet_back_m: 0.45,
     ),
     minimap: (
         size_px: 240.0,

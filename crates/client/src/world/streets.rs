@@ -415,6 +415,10 @@ pub fn build(
                     put(item.at, &rack, Place::at([item.at.x, walk_y, item.at.y]).yaw(item.yaw));
                 }
                 furniture::Piece::Column | furniture::Piece::Billboard => adverts.push((item, at)),
+                furniture::Piece::Cabinet(green) => {
+                    let cabinet = procgen::town::utility_box(kit, *green);
+                    put(item.at, &cabinet, Place::at([item.at.x, walk_y, item.at.y]).yaw(item.yaw));
+                }
             }
         }
     }

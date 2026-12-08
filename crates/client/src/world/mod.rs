@@ -120,6 +120,8 @@ pub struct CityView {
     pub lamps_dropped: Vec<[f32; 2]>,
     /// Ends of blind streets (scene x, z).
     pub dead_ends: Vec<[f32; 2]>,
+    /// Trees and garden pieces left out because they stood on a street.
+    pub scatter_on_road: usize,
     /// Places where two streets run into each other away from a junction.
     pub street_overlaps: Vec<[f32; 2]>,
     /// Junctions with arms meeting at a sharp angle: x, z, degrees.
@@ -730,6 +732,7 @@ fn start_game(
         adverts: streets.adverts,
         lamps_dropped: streets.lamps_dropped,
         dead_ends: streets.dead_ends,
+        scatter_on_road: 0,
         street_overlaps: streets.overlaps,
         sharp_junctions: streets.sharp,
         code_houses: 0,
@@ -1132,6 +1135,13 @@ fn populate(
         ));
     }
     for (model, (x, y), rot) in park_trees.into_iter().chain(yard_models) {
+        // nothing grows or stands on a street, even where a block corner
+        // reaches into a junction
+        let s = frame.to_scene(x, y, 0.0);
+        if view.asphalt.off([s.x, s.z]) < SCATTER_CLEAR_OF_ROAD_M {
+            view.scatter_on_road += 1;
+            continue;
+        }
         scatter.by_model.entry(model).or_default().push(
             Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y)))
                 .with_rotation(Quat::from_rotation_y(rot)),
@@ -1310,6 +1320,7 @@ pub fn stats(world: &mut World) -> Value {
         "outbuildings": view.outbuildings,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
+        "scatter_on_road": view.scatter_on_road,
         "street_overlaps": view.street_overlaps,
         "sharp_junctions": view.sharp_junctions,
         "cover_pieces": view.cover_pieces,
@@ -1363,6 +1374,9 @@ pub fn stats(world: &mut World) -> Value {
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,
     })
 }
+
+/// Least distance (m) of a tree or garden piece from the carriageway.
+const SCATTER_CLEAR_OF_ROAD_M: f32 = 2.0;
 
 /// Longest side (m) of a block outline before it is fitted to the streets.
 const BLOCK_EDGE_STEP_M: f64 = 2.0;

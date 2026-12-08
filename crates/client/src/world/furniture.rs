@@ -18,6 +18,8 @@ pub enum Piece {
     Rack,
     Column,
     Billboard,
+    /// Utility cabinet, grey or green (`true`).
+    Cabinet(bool),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +92,19 @@ pub fn along(style: &FurnitureStyle, seed: u64, side: &Side) -> Vec<Item> {
             i += 1;
         }
     }
+    // utility cabinets near the corners, at the back of the sidewalk
+    if walk >= style.cabinet_sidewalk_m && total > 2.0 * style.cabinet_from_end_m {
+        for (n, (d, s)) in [(style.cabinet_from_end_m, 1.0f32), (total - style.cabinet_from_end_m, -1.0)].into_iter().enumerate() {
+            let h = hash(seed, side.key, 3000 + n as u64);
+            if (h >> 8) % 100 < u64::from(style.cabinet_percent) && clear(d, style.lamp_clear_m) {
+                let (p, _, right) = frame_at(side.line, d);
+                let facing = -right * s;
+                let at = p + right * s * (side.half_width - style.cabinet_back_m);
+                out.push(Item { piece: Piece::Cabinet(h.is_multiple_of(2)), at, yaw: facing.x.atan2(facing.y), pick: h >> 16 });
+            }
+        }
+    }
+    let cabinets: Vec<Vec2> = out.iter().filter(|i| matches!(i.piece, Piece::Cabinet(_))).map(|i| i.at).collect();
     if weights == 0 {
         return out;
     }
@@ -97,7 +112,8 @@ pub fn along(style: &FurnitureStyle, seed: u64, side: &Side) -> Vec<Item> {
     let mut i = 0u64;
     while d < total - style.end_clear_m {
         let h = hash(seed, side.key, i);
-        let free = clear(d, style.lamp_clear_m) && boards.iter().all(|b| (b - d).abs() > style.billboard_clear_m);
+        let near_cabinet = cabinets.iter().any(|c| c.distance(frame_at(side.line, d).0) < style.lamp_clear_m + side.half_width);
+        let free = clear(d, style.lamp_clear_m) && boards.iter().all(|b| (b - d).abs() > style.billboard_clear_m) && !near_cabinet;
         if d > style.end_clear_m && free && (h >> 40) % 100 < u64::from(style.fill_percent) {
             let mut pick = h % weights;
             let name = style

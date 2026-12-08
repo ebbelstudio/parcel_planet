@@ -288,6 +288,24 @@ pub fn billboard(kit: &Kit, poster: u8) -> Mesh {
     m
 }
 
+/// Street utility cabinet (power, telecom), front +Z, standing on y = 0:
+/// a box on a plinth with two doors and a sloped cap, grey or green.
+pub fn utility_box(kit: &Kit, green: bool) -> Mesh {
+    let mut m = Mesh::new();
+    let (w, h, d) = (kit.num("street.cabinet_width") / 2.0, kit.num("street.cabinet_height"), kit.num("street.cabinet_depth") / 2.0);
+    let body = kit.color(if green { "street.cabinet_green" } else { "street.cabinet_grey" });
+    let dark = kit.color("street.frame");
+    m.bevel_box([-w + 0.03, 0.0, -d + 0.03], [w - 0.03, 0.08, d - 0.03], 0.01, dark, false);
+    m.bevel_box([-w, 0.08, -d], [w, h, d], 0.025, body, false);
+    m.bevel_box([-w - 0.02, h, -d - 0.03], [w + 0.02, h + 0.04, d + 0.03], 0.012, body, false);
+    // door seam and handles on the front
+    m.cuboid([-0.01, 0.14, d], [0.01, h - 0.06, d + 0.006], dark, false);
+    for x in [-0.07f32, 0.05] {
+        m.cuboid([x, h * 0.55, d], [x + 0.02, h * 0.55 + 0.1, d + 0.02], dark, false);
+    }
+    m
+}
+
 /// Bike rack: a row of `slots` bent steel hoops along X, centred.
 pub fn bike_rack(kit: &Kit, slots: usize) -> Mesh {
     let mut m = Mesh::new();

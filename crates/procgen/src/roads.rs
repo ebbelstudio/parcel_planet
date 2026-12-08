@@ -353,6 +353,48 @@ fn sidewalk_joints(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section)
     }
 }
 
+/// Street drainage: a gully grate in the gutter on both sides every
+/// `road.drain_spacing`, and a round manhole cover in the middle of the
+/// right-hand lane every `road.manhole_spacing`.
+fn drains(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section) {
+    let len = path.last().map_or(0.0, |p| p.dist);
+    let cw = sec.carriageway / 2.0;
+    let y = kit.num("road.surface_height") + kit.num("road.paint_lift");
+    let (gl, gw) = (kit.num("road.grate_length"), kit.num("road.grate_width"));
+    let grate = kit.color("road.grate");
+    let frame = kit.color("road.grate_frame");
+    let at = |d: f32| {
+        let i = path.partition_point(|p| p.dist <= d).clamp(1, path.len() - 1);
+        let (a, b) = (path[i - 1], path[i]);
+        let t = if b.dist > a.dist { (d - a.dist) / (b.dist - a.dist) } else { 0.0 };
+        (lerp(a.pos, b.pos, t), norm(lerp(a.right, b.right, t)), norm(sub(b.pos, a.pos)))
+    };
+    let spacing = kit.num("road.drain_spacing");
+    let mut d = spacing / 2.0;
+    while d < len - gl {
+        let (p, right, fwd) = at(d);
+        for side in [-1.0f32, 1.0] {
+            let c = add(add(p, scale(right, side * (cw - gw / 2.0 - 0.05))), [0.0, y, 0.0]);
+            let (u, v) = (scale(fwd, gl / 2.0), scale(right, gw / 2.0));
+            let corner = |su: f32, sv: f32, k: f32| add(add(c, scale(u, su * k)), scale(v, sv * k));
+            // frame, then the darker grate a little inside and above it
+            mesh.quad(corner(-1.0, -1.0, 1.0), corner(-1.0, 1.0, 1.0), corner(1.0, 1.0, 1.0), corner(1.0, -1.0, 1.0), frame);
+            let lift = |q: V3| add(q, [0.0, 0.003, 0.0]);
+            mesh.quad(lift(corner(-1.0, -1.0, 0.8)), lift(corner(-1.0, 1.0, 0.8)), lift(corner(1.0, 1.0, 0.8)), lift(corner(1.0, -1.0, 0.8)), grate);
+        }
+        d += spacing;
+    }
+    let spacing = kit.num("road.manhole_spacing");
+    let r = kit.num("road.manhole_radius");
+    let mut d = spacing / 2.0 + spacing / 4.0;
+    while d < len - r {
+        let (p, right, _) = at(d);
+        let c = add(add(p, scale(right, cw / 2.0)), [0.0, y - 0.004, 0.0]);
+        mesh.cylinder(c, r, r, 0.008, 12, kit.color("road.manhole"), true);
+        d += spacing;
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: RoadState, path: &[PathPoint], width_at: &dyn Fn(f32) -> f32, keys: &[u64]) -> Mesh {
     let mut mesh = Mesh::new();
@@ -362,6 +404,7 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: Road
         RoadState::Construction => construction_props(kit, &mut mesh, path, sec, &mut rng),
         _ => {
             markings(kit, &mut mesh, path, class, sec, &mut rng, state.wear());
+            drains(kit, &mut mesh, path, sec);
             if (width_at(0.0) - width_at(1.0)).abs() < 1e-4 {
                 sidewalk_joints(kit, &mut mesh, path, sec);
             }

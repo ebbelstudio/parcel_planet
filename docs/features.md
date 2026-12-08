@@ -114,7 +114,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/procgen/`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: alle Galerie-Teile sind gültige Meshes im Budget, Ausgabe deterministisch, Pakete in DIN-Größen, Container in ISO-Größen, Bänder und Laternen entlang von Linien mit doppelten Punkten liegen flach und stehen seitlich.
-- Wächter: `every_gallery_piece_is_valid_mesh_data`, `output_is_deterministic_per_seed`, `roads_lie_flat_over_repeated_points`, `narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks`, `lamps_stand_beside_a_line_with_repeated_points`, `parcels_have_exact_din_sizes_and_label_sockets`, `containers_have_iso_sizes`
+- Wächter: `every_gallery_piece_is_valid_mesh_data`, `output_is_deterministic_per_seed`, `roads_lie_flat_over_repeated_points`, `narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks`, `streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane`, `lamps_stand_beside_a_line_with_repeated_points`, `parcels_have_exact_din_sizes_and_label_sockets`, `containers_have_iso_sizes`
 
 ## Gebäudebaukasten
 - Thread: Gebäudebaukasten
