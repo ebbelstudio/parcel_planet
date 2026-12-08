@@ -807,3 +807,36 @@ fn roads_lie_flat_over_repeated_points() {
     let top = m.positions.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
     assert!(top < 0.5, "highest point {top} m");
 }
+
+/// Sizes measured in real towns (docs/berichte/stadtmuster-ganze-staedte.md): row houses 11 to 14 m
+/// wide and 12 m deep, big-city blocks 20 by 23 m, detached houses 12 by 12 m, semi-detached 9 to 11 m.
+#[test]
+fn houses_work_at_the_sizes_measured_in_real_towns() {
+    let sizes: [(f32, f32, bool, bool); 8] = [
+        (11.0, 12.0, false, false),
+        (14.0, 12.0, false, false),
+        (20.0, 23.0, false, false),
+        (12.0, 12.0, true, true),
+        (9.0, 12.0, true, false),
+        (11.0, 12.0, false, true),
+        (14.0, 14.0, true, false),
+        (20.0, 23.0, true, false),
+    ];
+    for (i, (w, d, open_left, open_right)) in sizes.into_iter().enumerate() {
+        for k in 0..40u64 {
+            let usage = [Use::Home, Use::HomeShop, Use::Shop][(k % 3) as usize];
+            let lot = Lot { open_left, open_right, ..Lot::new(w, d, usage, (k / 3 % 3) as u8, 1000 * i as u64 + k) };
+            let design = Design::roll(kit(), 7, &lot);
+            let m = building::build(kit(), 7, &design);
+            let b = m.bounds().expect("not empty");
+            assert!(m.triangle_count() <= if w > 14.0 { 5200 } else { 4000 }, "{w} x {d} m, key {}: {} triangles", lot.key, m.triangle_count());
+            assert!(b.max[2] <= d / 2.0 + 1.6 && b.min[2] >= -d / 2.0 - 1.6, "{w} x {d} m: depth {} to {}", b.min[2], b.max[2]);
+            if !open_left {
+                assert!((b.max[0] - w / 2.0).abs() < 1e-4);
+            }
+            if !open_right {
+                assert!((b.min[0] + w / 2.0).abs() < 1e-4);
+            }
+        }
+    }
+}
