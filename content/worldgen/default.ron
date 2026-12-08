@@ -193,7 +193,7 @@ WorldGen(
         park_radius_m: (18, 80),
         centre: (
             min_population: 400,
-            radius_permille: 900,
+            radius_permille: 700,
             // Der Rand des Kerns ist kein Kreis.
             edge_swing_permille: 200,
             square_radius_m: 22,

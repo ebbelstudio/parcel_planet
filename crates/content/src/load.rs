@@ -1115,13 +1115,22 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     let mut err = |field: &str, msg: &str| ctx.entry_error("balance", "traffic", field, msg);
     let (l, s, m) = t.speed_kmh;
     if l == 0 || l > s || s > m || m > 200 {
-        err("speed_kmh", "speeds must be positive, rise with the road class and stay below 200");
+        err(
+            "speed_kmh",
+            "speeds must be positive, rise with the road class and stay below 200",
+        );
     }
     if t.junction_speed_kmh == 0 || t.junction_speed_kmh > l {
-        err("junction_speed_kmh", "must be positive and at most the speed on a lane");
+        err(
+            "junction_speed_kmh",
+            "must be positive and at most the speed on a lane",
+        );
     }
     if t.car_length_dm < 20 || t.gap_dm == 0 {
-        err("car_length_dm", "a car is at least 2 m long and keeps a gap");
+        err(
+            "car_length_dm",
+            "a car is at least 2 m long and keeps a gap",
+        );
     }
 }
 
