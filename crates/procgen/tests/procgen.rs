@@ -77,10 +77,11 @@ fn output_is_deterministic_per_seed() {
 }
 
 #[test]
-fn road_widths_fill_whole_plot_cells_and_tops_face_up() {
+fn road_widths_fill_whole_grid_modules_and_tops_face_up() {
     for class in RoadClass::ALL {
         let w = class.total_width(kit());
-        assert!((w / 4.0).fract().abs() < 1e-4, "{class:?} is {w} m wide, not a multiple of the 4 m plot grid");
+        // the building grid's 2 m module (docs/konzepte/bauraster.md)
+        assert!((w / 2.0).fract().abs() < 1e-4, "{class:?} is {w} m wide, not a multiple of the 2 m module");
         let m = straight(kit(), 1, class, RoadState::Finished, 16.0, 0);
         let s = size(&m);
         assert!((s[0] - w).abs() < 1e-3 && (s[2] - 16.0).abs() < 1e-3, "{class:?}: {s:?}");
@@ -827,6 +828,8 @@ fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
         }
         // a street as wide as its class keeps the kit's section
         assert_eq!(Section::fit(k, class, class.total_width(k)), Section::of(k, class));
+        // a street much narrower than its class has no parking strips
+        assert_eq!(Section::fit(k, class, class.total_width(k) * 0.6).parking, 0.0);
     }
     // the drawn road is as wide as its section
     let line = [[0.0, 0.0], [0.0, 20.0]];
@@ -838,6 +841,7 @@ fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
 
 #[test]
 fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
+    // the gutter is at the curb, behind the parking strip
     use procgen::roads::Section;
     let k = kit();
     let line = [[0.0, 0.0], [0.0, 100.0]];
@@ -848,7 +852,7 @@ fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
     let manhole = k.color("road.manhole");
     let near = |c: u8, x: f32, tol: f32| m.positions.iter().zip(&m.colors).filter(|(p, col)| **col == c && (p[0] - x).abs() < tol).count();
     let gw = k.num("road.grate_width");
-    let edge = cw - gw / 2.0 - 0.05;
+    let edge = sec.curb() - gw / 2.0 - 0.05;
     assert!(near(grate, edge, gw) > 0 && near(grate, -edge, gw) > 0, "grates on both sides");
     assert!(near(manhole, cw / 2.0, 0.5) + near(manhole, -cw / 2.0, 0.5) > 0, "manhole in a lane");
     assert_eq!(near(manhole, 0.0, 0.5), 0, "not on the centre line");
