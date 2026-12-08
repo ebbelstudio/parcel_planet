@@ -1161,3 +1161,18 @@ fn parking_bays_lie_between_the_painted_lines_also_in_bends() {
     // no strip, no bays
     assert!(parking_bays(k, Section::of(k, RoadClass::Lane), &[[0.0, 0.0], [0.0, 30.0]]).is_empty());
 }
+
+#[test]
+fn kit_plans_name_every_delivered_module_and_every_colour_role() {
+    for lot in kit_lots().into_iter().step_by(7) {
+        let h = modkit::plan(kit(), 7, &lot);
+        let j = modkit::plan_json(kit(), &h);
+        let placed = j["placements"].as_array().expect("placements");
+        assert_eq!(placed.len(), h.placements.iter().filter(|p| p.module.template().is_some()).count(), "key {}", lot.key);
+        assert!(placed.iter().all(|p| p["module"].as_str().is_some_and(|id| id.starts_with("bld_kit_"))), "key {}", lot.key);
+        assert_eq!(j["tint"].as_object().expect("tint").len(), 8, "key {}", lot.key);
+        // modules and code parts together are the whole house
+        let code = modkit::code_parts(kit(), &h).triangle_count();
+        assert!(code > 0 && code < modkit::assemble(kit(), &h).triangle_count(), "key {}", lot.key);
+    }
+}

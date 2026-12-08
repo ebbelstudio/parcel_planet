@@ -2,6 +2,8 @@
 //!
 //! - `gallery <dir> [--seed=N] [--filter=text]` writes every gallery piece as
 //!   `<id>.glb` plus `report.json` (triangles, size, generation time).
+//! - `kit-plans <dir> [--seed=N]` writes sample rows of the modular house kit:
+//!   per row the code-built parts as glb and a plan (module, place, colours).
 //! - `bench [--seed=N]` prints generation times of all pieces, slowest first.
 //! - `ships [--seed=N]` prints heave, pitch and roll ranges of three hulls in
 //!   calm, rough and storm seas (one simulated minute each).
@@ -47,6 +49,40 @@ fn main() {
             let out = json!({"seed": seed, "pieces": report, "generation_ms_total": gen_ms});
             std::fs::write(format!("{dir}/report.json"), serde_json::to_string_pretty(&out).unwrap_or_default()).expect("write report");
             println!("{} pieces in {dir} ({gen_ms:.1} ms)", list.len());
+        }
+        Some("kit-plans") => {
+            // sample rows of the modular house kit for tools/procgen-sheet/kit-house.mjs
+            use procgen::mesh::{Mesh, Place};
+            use procgen::modkit::{code_parts, plan, plan_json, GroundUse, KitLot};
+            let Some(dir) = args.get(1).filter(|a| !a.starts_with("--")) else {
+                eprintln!("usage: pp-procgen kit-plans <dir> [--seed=N]");
+                std::process::exit(2);
+            };
+            std::fs::create_dir_all(dir).expect("create output folder");
+            let uses = [GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop];
+            // four rows of three houses, then one house per ground-floor use
+            for row in 0..8u64 {
+                let lots: Vec<KitLot> = if row < 4 {
+                    (0..3u64).map(|i| KitLot::new(6.0 + 2.0 * ((row + i) % 3) as f32, 10.0, 2 + ((row + 2 * i) % 3) as u8, uses[((row + i) % 4) as usize], 900 + row * 10 + i)).collect()
+                } else {
+                    vec![KitLot::new(8.0, 9.0, 2 + (row % 2) as u8, uses[(row - 4) as usize], 950 + row)]
+                };
+                let total: f32 = lots.iter().map(|l| l.w).sum();
+                let (mut x, mut houses, mut code) = (total / 2.0, Vec::new(), Mesh::new());
+                for (i, lot) in lots.iter().enumerate() {
+                    let h = plan(&kit, seed, &lot.open(i == 0, i + 1 == lots.len()));
+                    let at = [x - lot.w / 2.0, 0.0, 0.0];
+                    code.extend_placed(&code_parts(&kit, &h), &Place::at(at));
+                    let mut j = plan_json(&kit, &h);
+                    j["offset"] = json!(at);
+                    houses.push(j);
+                    x -= lot.w;
+                }
+                let id = if row < 4 { format!("kitrow_{row}") } else { format!("kithouse_{}", ["home", "shop", "kiosk", "workshop"][(row - 4) as usize]) };
+                std::fs::write(format!("{dir}/{id}.code.glb"), procgen::glb::to_glb(&code, &kit.palette, &id)).expect("write glb");
+                std::fs::write(format!("{dir}/{id}.plan.json"), serde_json::to_string_pretty(&json!({"id": id, "code": format!("{id}.code.glb"), "houses": houses})).unwrap_or_default()).expect("write plan");
+            }
+            println!("4 rows and 4 houses in {dir}");
         }
         Some("bench") => {
             let mut times: Vec<(String, f64, usize)> = Vec::new();
