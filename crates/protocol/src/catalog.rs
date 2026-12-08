@@ -182,6 +182,26 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "city.route",
+        description: "Fastest road route by car between two buildings of one city: lanes, waypoints in dm on the right-hand lane, length and free-flow time.",
+        example_args: r#"{"from": 0, "to": 1}"#,
+    },
+    QueryInfo {
+        name: "car.trip",
+        description: "Planned trip of a car on the road: drive out and in, and per cell or junction its waypoints, speed and the game milliseconds its front enters and leaves it.",
+        example_args: r#"{"car": 0}"#,
+    },
+    QueryInfo {
+        name: "city.traffic",
+        description: "Every car on the roads of a city now: position in dm, heading, on a lane or in a junction.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "city.lanes",
+        description: "Road net of a city: ways with their drawn centre line, right-hand lanes with cell boundaries, junctions and turning circles.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
         name: "money.supply",
         description: "Money created so far and its distribution over account kinds.",
         example_args: r#"{}"#,

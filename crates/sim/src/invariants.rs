@@ -27,6 +27,8 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0004", "citizen.has_one_pending_event"),
     ("E-SIM-0005", "building.capacity_respected"),
     ("E-SIM-0006", "car.with_its_owner"),
+    ("E-SIM-0007", "traffic.on_road"),
+    ("E-SIM-0008", "traffic.no_overlap"),
 ];
 
 impl Game {
@@ -39,6 +41,7 @@ impl Game {
         self.check_schedule(&mut out);
         self.check_capacity(&mut out);
         self.check_cars(&mut out);
+        self.check_traffic(&mut out);
         for v in &out {
             tracing::error!(
                 system = "sim",
@@ -226,6 +229,94 @@ impl Game {
                 "E-SIM-0006",
                 "car.with_its_owner",
                 format!("{bad} cars are not with their owner, first: {first}"),
+            );
+        }
+    }
+
+    /// Cars on the road stay on the asphalt, on lanes right of the centre
+    /// line (E-SIM-0007), and never come closer than one car length to
+    /// the one ahead; no two of them hold the same element at once
+    /// (E-SIM-0008).
+    fn check_traffic(&self, out: &mut Vec<InvariantViolation>) {
+        use crate::roads::Elem;
+        use crate::traffic::{hop_elem, locate};
+        let now = self.now_ms();
+        let car_len = i64::from(self.content.balance.traffic.car_length_dm);
+        let (mut off, mut first_off) = (0, String::new());
+        let (mut close, mut first_close) = (0, String::new());
+        for city in 0..self.roads.len() {
+            let net = &self.roads[city];
+            for (e, a, b) in self.occupancy[city].collisions() {
+                close += 1;
+                if first_close.is_empty() {
+                    first_close = format!(
+                        "city {city} element {e}: cars {} and {} at once",
+                        a.car, b.car
+                    );
+                }
+            }
+            let mut on_lanes: Vec<(u32, i64, u32)> = Vec::new();
+            for (&car, trip) in self
+                .state
+                .cars
+                .trips
+                .iter()
+                .filter(|t| usize::from(t.1.city) == city)
+            {
+                let Some(at) = locate(net, trip, now) else {
+                    continue;
+                };
+                let e = hop_elem(net, trip, at.hop.unwrap_or(0));
+                let ok = match e {
+                    Elem::Cell { dir, k } => {
+                        let (d, side) = net.lane_check(dir, at.at);
+                        let hr = net.ways[net.dirs[dir as usize].way as usize].half_road_dm;
+                        on_lanes.push((
+                            dir,
+                            net.dirs[dir as usize].bounds[k as usize] + at.along_dm,
+                            car,
+                        ));
+                        side == 1 && d <= hr
+                    }
+                    Elem::Junction { j, .. } => net.on_junction(j, at.at),
+                };
+                if !ok {
+                    off += 1;
+                    if first_off.is_empty() {
+                        first_off = format!("car {car} in city {city} at {:?} on {e:?}", at.at);
+                    }
+                }
+            }
+            on_lanes.sort_unstable();
+            for w in on_lanes.windows(2) {
+                if w[0].0 == w[1].0 && w[1].1 - w[0].1 < car_len {
+                    close += 1;
+                    if first_close.is_empty() {
+                        first_close = format!(
+                            "cars {} and {} in city {city} only {} dm apart on lane {}",
+                            w[0].2,
+                            w[1].2,
+                            w[1].1 - w[0].1,
+                            w[0].0
+                        );
+                    }
+                }
+            }
+        }
+        if off > 0 {
+            self.violation(
+                out,
+                "E-SIM-0007",
+                "traffic.on_road",
+                format!("{off} cars off their lane, first: {first_off}"),
+            );
+        }
+        if close > 0 {
+            self.violation(
+                out,
+                "E-SIM-0008",
+                "traffic.no_overlap",
+                format!("{close} pairs of cars too close, first: {first_close}"),
             );
         }
     }

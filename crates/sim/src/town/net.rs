@@ -41,8 +41,8 @@ const SPACING_CELL_M: u32 = 180;
 const OVERSHOOT_DM: i64 = 6;
 const MAX_LINES: usize = 6000;
 /// A street that meets another at less than JOIN_SQUARE_DEG turns square
-/// to it over its last JOIN_TURN_DM; below JOIN_MIN_DEG it is dropped if
-/// it cannot. Measured: half of all T-junctions are within 5 degrees of
+/// to it over its last JOIN_TURN_DM; below JOIN_MIN_DEG it is dropped.
+/// Measured: half of all T-junctions are within 5 degrees of
 /// square, one in ten is below 60.
 const JOIN_SQUARE_DEG: i64 = 68;
 const JOIN_MIN_DEG: i64 = 50;
@@ -71,6 +71,8 @@ pub struct Net<'s, 't, 'a> {
     phase: (i64, i64),
     /// Headings of the main roads: the town reaches out along them.
     lobes: Vec<i64>,
+    /// Points where a street starts or ends on another.
+    joints: Vec<P>,
     step: i64,
     buf: Vec<u32>,
     /// Streets that split a block ignore the spacing to their neighbours.
@@ -99,6 +101,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             square: None,
             phase: (0, 0),
             lobes: Vec::new(),
+            joints: Vec::new(),
             step: i64::from(p.step_m) * 10,
             buf: Vec::new(),
             free: false,
@@ -194,11 +197,23 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         hit.map(|(_, x, l, i)| (x, l, i))
     }
 
+    /// A street already starts or ends within reach of the junction
+    /// distance of `q`.
+    fn joint_near(&self, q: P) -> bool {
+        let r = i64::from(self.p.junction_min_m) * 15;
+        self.joints.iter().any(|&j| dist2(j, q) < r * r)
+    }
+
     /// End a street on the street it meets at `x`. Streets meet about
     /// square in real towns: one that comes in at a flat angle turns
     /// towards the other over its last metres. False if that fails and
     /// the angle is too flat to keep.
     fn end_square(&mut self, pts: &mut Vec<P>, x: P, a: i64, at: (u32, u32), parent: Option<u32>) -> bool {
+        // Two streets that end close to each other on a street would be
+        // merged into one crossing: real towns stagger them.
+        if self.joint_near(x) {
+            return false;
+        }
         let lp = &self.lines[at.0 as usize].pts;
         let (s0, s1) = (lp[at.1 as usize], lp[at.1 as usize + 1]);
         let d = angle_of(s1.0 - s0.0, s1.1 - s0.1);
@@ -206,7 +221,13 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let open = flat.min(180 - flat);
         if open >= JOIN_SQUARE_DEG {
             pts.push(step(x, a, OVERSHOOT_DM));
+            self.joints.push(x);
             return true;
+        }
+        // A street that runs almost along the other would need a hook to
+        // meet it square: real streets do not end like that.
+        if open < JOIN_MIN_DEG {
+            return false;
         }
         let perp = if angle_diff(d + 90, a) <= 90 { d + 90 } else { d - 90 };
         let mut k = pts.len() - 1;
@@ -216,17 +237,69 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let base = pts[k];
         let far = step(base, perp, dist(base, x) * 2 + 100);
         match self.first_crossing(base, far, parent.filter(|_| k < 3)) {
-            Some((y, l, _)) if l == at.0 => {
+            Some((y, l, _)) if l == at.0 && !self.joint_near(y) => {
                 pts.truncate(k + 1);
                 pts.push(step(y, perp, OVERSHOOT_DM));
-                true
+                self.joints.push(y);
             }
-            _ if open >= JOIN_MIN_DEG => {
+            _ => {
                 pts.push(step(x, a, OVERSHOOT_DM));
-                true
+                self.joints.push(x);
             }
-            _ => false,
         }
+        true
+    }
+
+    /// A street that ends in the open goes on to the next street if one
+    /// lies close ahead: its end would be cut off as a dead end otherwise
+    /// and leave a bend where its last cross street leaves it.
+    fn close_end(&mut self, pts: &mut Vec<P>) -> bool {
+        let n = pts.len();
+        if n < 2 {
+            return false;
+        }
+        let (o, p) = (pts[n - 2], pts[n - 1]);
+        let a = angle_of(p.0 - o.0, p.1 - o.1);
+        let far = step(p, a, self.sep(p) * 2);
+        let Some((x, l, seg)) = self.first_crossing(p, far, None) else {
+            return false;
+        };
+        let mid = ((p.0 + x.0) / 2, (p.1 + x.1) / 2);
+        self.site.kind(mid) == DRY
+            && self.site.kind(x) < RIVER
+            && self.end_square(pts, x, a, (l, seg), None)
+    }
+
+    /// One cross street from `q` on the line `id`, heading `deg`.
+    fn cross_street(&mut self, rng: &mut Rng, id: u32, q: P, deg: i64, stops: (u32, u32)) {
+        let (lo, _) = self.block(q);
+        let probe = step(q, deg, self.sep(q) / 3);
+        if self.joint_near(q)
+            || !self.inside(probe)
+            || self.site.kind(probe) != DRY
+            || self.near_parallel(1, probe, deg, lo * 6 / 10)
+        {
+            return;
+        }
+        let stops = rng.range_inclusive(u64::from(stops.0), u64::from(stops.1)) as u32;
+        let from = step(q, deg, -OVERSHOOT_DM);
+        let max_len = self.sep(q) * 6;
+        let (line, ended, _) = self.trace(rng, from, deg, 1, max_len, stops, Some(id), &[]);
+        if !ended || line.len() < 3 {
+            return;
+        }
+        let lane = self.central(q) && rng.below(3) == 0;
+        self.joints.push(q);
+        self.add_line(Line {
+            pts: line,
+            class: if lane {
+                RoadClass::Lane
+            } else {
+                RoadClass::Street
+            },
+            fam: 1,
+            market: false,
+        });
     }
 
     /// A street of the family runs roughly the same way within `r`.
@@ -262,9 +335,17 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let mut last_cross: Option<(usize, P, i64, (u32, u32))> = None;
         let max_slope = i64::from(self.p.max_slope_permille);
         let net = &self.p.net;
-        let kink = (u64::from(net.kink_every_m.0), u64::from(net.kink_every_m.1));
         let (kink_max, kink_min) = (i64::from(net.kink_max_deg), i64::from(net.kink_min_deg));
-        let kink_jitter = u64::from(net.kink_jitter_deg);
+        let turn_max = i64::from(net.turn_max_deg);
+        // Old centres are more crooked than the streets around them.
+        let (kink, kink_jitter) = if self.central(start) {
+            (net.kink_every_m.0, net.kink_jitter_deg.0)
+        } else {
+            (net.kink_every_m.1, net.kink_jitter_deg.1)
+        };
+        let (kink, kink_jitter) = ((u64::from(kink.0), u64::from(kink.1)), u64::from(kink_jitter));
+        // Turned so far, away from the heading the street set out with.
+        let mut turned = 0i64;
         // Streets along the field start on it; cross streets leave their
         // street square and find the field at the first kink.
         let mut next_kink = rng.range_inclusive(kink.0, kink.1) as i64 * 10;
@@ -277,8 +358,10 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 let a = if angle_diff(f, h) <= 90 { f } else { f + 180 };
                 let jitter = rng.range_inclusive(0, 2 * kink_jitter) as i64 - kink_jitter as i64;
                 let turn = ((a - h + 180).rem_euclid(360) - 180).clamp(-kink_max, kink_max) + jitter;
+                let turn = (turned + turn).clamp(-turn_max, turn_max) - turned;
                 if turn.abs() >= kink_min {
                     h = (h + turn).rem_euclid(360);
+                    turned += turn;
                 }
                 next_kink = len + rng.range_inclusive(kink.0, kink.1) as i64 * 10;
             }
@@ -776,6 +859,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         // Streets along the field, evenly spaced, growing out from the
         // skeleton.
         let mut queue = VecDeque::new();
+        // Streets with an end in the open: (line, at its start, at its end).
+        let mut open_ends: Vec<(u32, bool, bool)> = Vec::new();
         for id in 0..self.lines.len() as u32 {
             self.seeds_beside(id, &mut queue);
         }
@@ -800,9 +885,11 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let len = reach(rng);
             // Straight streets are not parallel for long: they end on the
             // first street they meet instead of crossing it.
-            let (ahead, _, _) = self.trace(rng, seed, f, 0, len, 1, None, &[]);
+            let (mut ahead, end_a, _) = self.trace(rng, seed, f, 0, len, 1, None, &[]);
             let len = reach(rng);
-            let (back, _, _) = self.trace(rng, seed, f + 180, 0, len, 1, None, &ahead);
+            let (mut back, end_b, _) = self.trace(rng, seed, f + 180, 0, len, 1, None, &ahead);
+            let open_a = !end_a && !self.close_end(&mut ahead);
+            let open_b = !end_b && !self.close_end(&mut back);
             let mut pts: Vec<P> = back.into_iter().rev().collect();
             pts.extend_from_slice(&ahead[1..]);
             if pts.len() < 5 {
@@ -814,13 +901,16 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 fam: 0,
                 market: false,
             });
+            open_ends.push((id, open_b, open_a));
             self.seeds_beside(id, &mut queue);
         }
+
+        let stops = self.p.cross_stops;
+        let blind = i64::from(self.p.dead_end_min_m) * 12;
 
         // Cross streets: they start on one street and end on another, each
         // side of a street with its own rhythm, so most junctions are
         // T-junctions.
-        let (stop_lo, stop_hi) = self.p.cross_stops;
         for id in 0..self.lines.len() as u32 {
             if self.lines.len() >= MAX_LINES {
                 break;
@@ -830,40 +920,24 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             }
             let pts = self.lines[id as usize].pts.clone();
             let total = length(&pts);
+            // The last cross street stays clear of an end in the open:
+            // what lies beyond it is then long enough to stay as a dead
+            // end, and the street does not just turn the corner there.
+            let (clear_start, clear_end) = open_ends
+                .binary_search_by_key(&id, |e| e.0)
+                .map_or((0, 0), |k| {
+                    let (_, a, b) = open_ends[k];
+                    (i64::from(a) * blind, i64::from(b) * blind)
+                });
             for side in [90, -90] {
                 let (first, _) = self.block(pts[0]);
-                let mut s = rng.below(first as u64) as i64;
-                while s < total {
+                let mut s = clear_start + rng.below(first as u64) as i64;
+                while s < total - clear_end {
                     let (q, i) = along(&pts, s);
                     let (lo, hi) = self.block(q);
                     s += lo + rng.below((hi - lo) as u64 + 1) as i64;
                     let deg = angle_of(pts[i + 1].0 - pts[i].0, pts[i + 1].1 - pts[i].1) + side;
-                    let probe = step(q, deg, self.sep(q) / 3);
-                    if !self.inside(probe)
-                        || self.site.kind(probe) != DRY
-                        || self.near_parallel(1, probe, deg, lo * 6 / 10)
-                    {
-                        continue;
-                    }
-                    let stops = rng.range_inclusive(u64::from(stop_lo), u64::from(stop_hi)) as u32;
-                    let from = step(q, deg, -OVERSHOOT_DM);
-                    let max_len = self.sep(q) * 6;
-                    let (line, ended, _) =
-                        self.trace(rng, from, deg, 1, max_len, stops, Some(id), &[]);
-                    if !ended || line.len() < 3 {
-                        continue;
-                    }
-                    let lane = self.central(q) && rng.below(3) == 0;
-                    self.add_line(Line {
-                        pts: line,
-                        class: if lane {
-                            RoadClass::Lane
-                        } else {
-                            RoadClass::Street
-                        },
-                        fam: 1,
-                        market: false,
-                    });
+                    self.cross_street(rng, id, q, deg, stops);
                 }
             }
         }

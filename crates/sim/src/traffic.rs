@@ -1,0 +1,283 @@
+//! Road traffic (Keith, 08.12.2026): vehicles drive their route on the
+//! right-hand lane, keep their distance and never drive through each other.
+//!
+//! Every cell of a lane and every junction holds at most one vehicle at a
+//! time. A vehicle *occupies* an element from the moment its front enters
+//! until `headway` after its front leaves, the time it needs to clear one
+//! car length plus the gap at junction speed. Cells are at least that long,
+//! so two vehicles are always at least one car plus the gap apart, also
+//! where lanes merge and when a car pulls out of a drive (it also holds the
+//! element behind its start for one headway).
+//!
+//! When a car sets off, its whole trip is planned at once: for each element
+//! of the route the earliest free time window, waiting at the end of a
+//! cell where the next one is taken (a jam). Junctions and cells too short
+//! to wait in are passed without stopping; if the next element is not free
+//! then, the vehicle waits further back. The trip's arrival follows from the
+//! plan, so traffic costs nothing per tick.
+//!
+//! Inside an element the front moves at the element's speed and waits at
+//! its end until it leaves: position = min(v · (t − in), length).
+
+use crate::roads::{Elem, NONE, P, RoadNet, Route, covered_dm, dist};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// One element of a trip: when the car's front enters and leaves it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Hop {
+    pub elem: u32,
+    pub in_ms: u64,
+    pub out_ms: u64,
+}
+
+/// A car on the road.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trip {
+    pub city: u16,
+    /// Buildings of departure and destination.
+    pub from: u32,
+    pub to: u32,
+    /// Leaves the parking space, gets off the road at the destination drive.
+    pub depart_ms: u64,
+    pub arrive_ms: u64,
+    /// Element behind the start, held for one headway while pulling out.
+    pub behind: u32,
+    pub hops: Vec<Hop>,
+}
+
+/// A time window in which an element is taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Slot {
+    pub in_ms: u64,
+    pub until_ms: u64,
+    pub car: u32,
+}
+
+/// Time windows per element of one city, sorted and disjoint; only taken
+/// elements are listed. Derived from the trips, never saved.
+#[derive(Clone, Debug, Default)]
+pub struct Occupancy {
+    pub slots: BTreeMap<u32, Vec<Slot>>,
+}
+
+impl Occupancy {
+    /// If `[from, to)` collides with a window of `elem`: the end of that
+    /// window.
+    fn conflict(&self, elem: u32, from: u64, to: u64) -> Option<u64> {
+        let s = self.slots.get(&elem)?;
+        let i = s.partition_point(|x| x.until_ms <= from);
+        s.get(i).filter(|x| x.in_ms < to).map(|x| x.until_ms)
+    }
+
+    fn insert(&mut self, elem: u32, slot: Slot) {
+        let s = self.slots.entry(elem).or_default();
+        let i = s.partition_point(|x| x.in_ms < slot.in_ms);
+        s.insert(i, slot);
+    }
+
+    fn remove(&mut self, elem: u32, in_ms: u64, car: u32) {
+        if let Some(s) = self.slots.get_mut(&elem) {
+            if let Some(i) = s.iter().position(|x| x.in_ms == in_ms && x.car == car) {
+                s.remove(i);
+            }
+            if s.is_empty() {
+                self.slots.remove(&elem);
+            }
+        }
+    }
+
+    /// Take the windows of a trip.
+    pub fn add(&mut self, trip: &Trip, car: u32, headway: u64) {
+        if let Some(first) = trip.hops.first()
+            && trip.behind != NONE
+        {
+            self.insert(
+                trip.behind,
+                Slot {
+                    in_ms: first.in_ms,
+                    until_ms: first.in_ms + headway,
+                    car,
+                },
+            );
+        }
+        for h in &trip.hops {
+            self.insert(
+                h.elem,
+                Slot {
+                    in_ms: h.in_ms,
+                    until_ms: h.out_ms + headway,
+                    car,
+                },
+            );
+        }
+    }
+
+    /// Free the windows of a trip.
+    pub fn release(&mut self, trip: &Trip, car: u32) {
+        if let Some(first) = trip.hops.first()
+            && trip.behind != NONE
+        {
+            self.remove(trip.behind, first.in_ms, car);
+        }
+        for h in &trip.hops {
+            self.remove(h.elem, h.in_ms, car);
+        }
+    }
+
+    /// Windows that overlap or are out of order: must be none.
+    pub fn collisions(&self) -> Vec<(u32, Slot, Slot)> {
+        let mut out = Vec::new();
+        for (&e, s) in &self.slots {
+            for w in s.windows(2) {
+                if w[1].in_ms < w[0].until_ms {
+                    out.push((e, w[0], w[1]));
+                }
+            }
+        }
+        out
+    }
+
+    pub fn memory_bytes(&self) -> usize {
+        self.slots
+            .values()
+            .map(|s| 48 + s.capacity() * std::mem::size_of::<Slot>())
+            .sum::<usize>()
+    }
+}
+
+/// Plan the hops of a route entered at `start_ms`: for every element the
+/// earliest free window. Returns the element behind the start and the hops.
+pub fn plan(
+    net: &RoadNet,
+    occ: &Occupancy,
+    route: &Route,
+    start_ms: u64,
+    headway: u64,
+) -> (u32, Vec<Hop>) {
+    let els = net.elems(route);
+    let idx: Vec<u32> = els.iter().map(|e| net.elem_index(e.0)).collect();
+    let behind = net.behind(route.dirs[0], route.from_bound);
+    let n = els.len();
+    let mut hops: Vec<Hop> = Vec::with_capacity(n);
+    let mut out_min = vec![0u64; n];
+    let mut k = 0;
+    while k < n {
+        hops.truncate(k);
+        let (_, free, hold) = els[k];
+        let base = if k == 0 { start_ms } else { hops[k - 1].out_ms };
+        let mut t = base;
+        let end = loop {
+            let end = if hold {
+                (t + free).max(out_min[k])
+            } else {
+                if t + free < out_min[k] {
+                    t = out_min[k] - free;
+                }
+                t + free
+            };
+            let mut clash = occ.conflict(idx[k], t, end + headway);
+            // the same element earlier in this trip (a loop)
+            for (h, _) in hops.iter().zip(0..).filter(|(h, _)| h.elem == idx[k]) {
+                if h.in_ms < end + headway && t < h.out_ms + headway {
+                    clash = Some(clash.map_or(h.out_ms + headway, |c| c.max(h.out_ms + headway)));
+                }
+            }
+            if k == 0 && clash.is_none() && behind != NONE {
+                clash = occ.conflict(behind, t, t + headway);
+            }
+            match clash {
+                Some(u) => t = u.max(t + 1),
+                None => break end,
+            }
+        };
+        if k > 0 && t > base {
+            // the vehicle waits in the element before
+            out_min[k - 1] = out_min[k - 1].max(t);
+            k -= 1;
+            continue;
+        }
+        hops.push(Hop {
+            elem: idx[k],
+            in_ms: t,
+            out_ms: end,
+        });
+        k += 1;
+    }
+    (behind, hops)
+}
+
+/// Where a car is on its trip: on a hop (index) or on a drive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Located {
+    pub hop: Option<usize>,
+    pub at: P,
+    /// Unit direction × 1024 of travel.
+    pub heading: P,
+    /// Arc length of the front within the hop.
+    pub along_dm: i64,
+}
+
+/// The element a hop of a trip stands for, with the lanes of junctions
+/// taken from the neighbouring cells.
+pub fn hop_elem(net: &RoadNet, trip: &Trip, i: usize) -> Elem {
+    let e = trip.hops[i].elem;
+    let cells = net.cells() as u32;
+    if e < cells {
+        let dir = net.cell_dir[e as usize];
+        Elem::Cell {
+            dir,
+            k: e - net.dirs[dir as usize].first_cell,
+        }
+    } else {
+        let from = net.cell_dir[trip.hops[i - 1].elem as usize];
+        let to = net.cell_dir[trip.hops[i + 1].elem as usize];
+        Elem::Junction {
+            j: e - cells,
+            from,
+            to,
+        }
+    }
+}
+
+/// Speed of a hop.
+pub fn hop_kmh(net: &RoadNet, e: Elem) -> u32 {
+    match e {
+        Elem::Cell { dir, .. } => net.dirs[dir as usize].speed_kmh,
+        Elem::Junction { .. } => net.junction_kmh,
+    }
+}
+
+/// Position of a car on the road at `t` (None before it is on the road or
+/// after it left it).
+pub fn locate(net: &RoadNet, trip: &Trip, t: u64) -> Option<Located> {
+    let i = trip
+        .hops
+        .iter()
+        .position(|h| h.in_ms <= t && t < h.out_ms)?;
+    let h = trip.hops[i];
+    let e = hop_elem(net, trip, i);
+    let pts = net.elem_points(e);
+    let mut cum = vec![0i64];
+    for w in pts.windows(2) {
+        cum.push(cum.last().copied().unwrap_or(0) + dist(w[0], w[1]));
+    }
+    let len = *cum.last().unwrap_or(&0);
+    let s = covered_dm(t - h.in_ms, hop_kmh(net, e)).min(len);
+    let k = cum
+        .partition_point(|&c| c <= s)
+        .clamp(1, pts.len().max(2) - 1);
+    let (a, b) = (pts[k - 1], pts[(k).min(pts.len() - 1)]);
+    let l = (cum[k] - cum[k - 1]).max(1);
+    let at = (
+        a.0 + (b.0 - a.0) * (s - cum[k - 1]) / l,
+        a.1 + (b.1 - a.1) * (s - cum[k - 1]) / l,
+    );
+    let d = dist(a, b).max(1);
+    Some(Located {
+        hop: Some(i),
+        at,
+        heading: ((b.0 - a.0) * 1024 / d, (b.1 - a.1) * 1024 / d),
+        along_dm: s,
+    })
+}

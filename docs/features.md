@@ -78,8 +78,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: HUD
 - Spec: `docs/specs/ui-designsystem.md`
 - Dateien: `crates/client/src/hud.rs`, `crates/sim/src/score.rs`, `balance/ranking.ron`
-- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt.
-- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`
+- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt; die Uhr zeigt die Ortszeit der gezeigten Stadt mit Zeitzone, darunter die Weltzeit.
+- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`, `the_clock_shows_the_local_time_of_the_shown_city`
 
 ## Minimap als politische Karte
 - Thread: Staaten
@@ -164,3 +164,31 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `scripts/merge-to-main.sh`, `scripts/merge_check.py`, `scripts/githooks/`, `scripts/clean-targets.sh`, `docs/features.md`
 - Darf nicht kaputtgehen: main bewegt sich nur über das Tor; das Register bleibt gültig; Aufräumen löscht keine ignorierten Dateien ohne Sicherung.
 - Wächter: `features_register_is_valid`, `merge_gate_is_wired`
+
+## Straßenverkehr: Spuren, Routen, kein Durchfahren
+- Thread: Fundament
+- Spec: `docs/specs/strassenverkehr.md`
+- Dateien: `crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`, `crates/sim/src/query_roads.rs`, `balance/traffic.ron`
+- Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter.
+- Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`
+
+## Ortszeit und wandernde Sonne
+- Thread: Fundament
+- Spec: `docs/specs/ortszeit.md`
+- Dateien: `crates/sim/src/localtime.rs`, `balance/time.ron`
+- Darf nicht kaputtgehen: jede Stadt lebt nach ihrer Ortszeit in vollen Stunden zur Weltzeit; Einwohner kommen nach Ortszeit ihrer Stadt zur Arbeit; die erste Stadt hat den Abstand 0.
+- Wächter: `citizens_keep_the_local_time_of_their_city`
+
+## Autos mit Besitzer
+- Thread: Fundament
+- Spec: `docs/design-dokument.md`
+- Dateien: `crates/sim/src/cars.rs`, `balance/citizens.ron`
+- Darf nicht kaputtgehen: jedes Auto gehört genau einem Einwohner, steht, wo sein Besitzer ist, und fährt mit ihm; es gibt keine Autos ohne Besitzer.
+- Wächter: `cars_belong_to_citizens_and_go_with_them`
+
+## Tanken und Wartung der Flotte (Daten)
+- Thread: Fundament
+- Spec: `docs/specs/fuhrpark.md`
+- Dateien: `balance/fleet.ron`, `content/grid_parts/fleet.ron`
+- Darf nicht kaputtgehen: Verbrauch, Tank, Reichweite, Wartungsintervall und Preise der Fahrzeuge passen zusammen; eigene Tankstellen und Werkstätten sind günstiger als öffentliche.
+- Wächter: `fuel_and_service_values_must_be_consistent`
