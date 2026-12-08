@@ -119,7 +119,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Übersetzungen
 - Thread: Fundament
 - Spec: `docs/specs/lokalisierung.md`
-- Dateien: `crates/l10n/`, `locales/`
+- Dateien: `engine/l10n/`, `locales/`
 - Darf nicht kaputtgehen: jeder Text in Deutsch und Englisch; Sprache wechselt ohne Neustart; fehlende Schlüssel sind sichtbar statt tödlich.
 - Wächter: `missing_english_key_fails`, `switches_language_without_restart`, `every_ui_text_has_both_languages`, `used_text_keys_exist_in_all_languages`
 
@@ -133,9 +133,16 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Testschnittstelle ohne Fenster
 - Thread: Testschnittstelle
 - Spec: `docs/specs/testschnittstelle-und-logs.md`
-- Dateien: `crates/control/`, `crates/headless/`, `crates/tools/`, `crates/telemetry/`, `crates/client/src/control.rs`
+- Dateien: `engine/control/`, `crates/headless/`, `crates/tools/`, `engine/telemetry/`, `crates/protocol/error-codes.ron`, `crates/client/src/control.rs`
 - Darf nicht kaputtgehen: ein Spieltag ohne Fenster spielbar; Abstürze schreiben einen Bericht mit Replay; jeder Fehlercode steht im Katalog; der Client ist über den Steuerport bedienbar.
-- Wächter: `play_a_day_without_help`, `intentional_crash_is_reproduced_from_its_report`, `panic_writes_report_with_replay`, `all_rpc_error_codes_are_in_the_catalog`, `finance_panel_opens_by_click_over_the_control_port`
+- Wächter: `play_a_day_without_help`, `intentional_crash_is_reproduced_from_its_report`, `panic_writes_report_with_replay`, `all_rpc_error_codes_are_in_the_catalog`, `game_catalog_is_valid`, `finance_panel_opens_by_click_over_the_control_port`
+
+## Wiederverwendbare Engine-Crates
+- Thread: Engine
+- Spec: `.claude/skills/engine-crates/SKILL.md`
+- Dateien: `engine/`, `crates/guards/tests/workspace.rs`
+- Darf nicht kaputtgehen: Crates unter `engine/` hängen an keiner Spiel-Crate; Zufallsfolgen bleiben bitgleich; Spiel-Fehlercodes kommen über `Catalog::add_codes` herein.
+- Wächter: `engine_crates_do_not_depend_on_game_crates`, `sequences_never_change`, `reference_values_never_change`, `merge_sorts_and_rejects_codes_in_two_lists`
 
 ## Merge-Tor und Aufräumen
 - Thread: Schutz gegen zurückgedrehte Features
