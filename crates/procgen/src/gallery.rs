@@ -229,7 +229,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                 let lots: Vec<Lot> = (0..8u64)
                     .map(|i| {
                         let k = 1000 + r * 100 + i;
-                        let usage = if crate::rng::mix(seed ^ k) % 3 == 0 { Use::HomeShop } else { Use::Home };
+                        let usage = if crate::rng::mix(seed ^ k).is_multiple_of(3) { Use::HomeShop } else { Use::Home };
                         Lot::new(6.0 + (crate::rng::mix(k) % 4) as f32 * 1.5, 12.0, usage, wealth, k)
                     })
                     .collect();
