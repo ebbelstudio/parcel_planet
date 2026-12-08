@@ -7,8 +7,6 @@ use content::ContentSet;
 /// This list only gets shorter: a fixed measure must leave it, and no new
 /// measure may join it.
 const KNOWN_OFF: &[&str] = &[
-    // Stadtmuster: lane road space becomes 10 m (Keith 08.12.2026).
-    "streets.width_m.lane",
     // Stadtgenerierung: plot depths in the core move to 14 or 16 and 26 or 28 m.
     "streets.centre.plots.depth_min_m",
     "streets.centre.plots.depth_max_m",
