@@ -1519,3 +1519,15 @@ fn estates_have_larger_blocks() {
     assert!(estate >= 18_000, "estate blocks of {estate} m2");
     assert!(estate * 2 >= core * 3, "estate {estate} m2, core {core} m2");
 }
+
+/// A block that is open to the country let its plots grow without end
+/// until the geometry overflowed (seed 6, 08.12.2026).
+#[test]
+fn plots_stay_inside_their_block() {
+    let g = game(6, 4, 60_000);
+    for st in &g.state().streets {
+        for p in &st.plots {
+            assert!(p.depth_dm < 5_000, "plot {} dm deep", p.depth_dm);
+        }
+    }
+}
