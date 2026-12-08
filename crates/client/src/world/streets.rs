@@ -20,7 +20,7 @@ use bevy::mesh::PrimitiveTopology;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use procgen::mesh::{Place, V3};
-use procgen::roads::{RoadClass, RoadState};
+use procgen::roads::{RoadClass, RoadState, Section};
 use procgen::Kit;
 
 /// How the streets of a city are drawn.
@@ -61,9 +61,12 @@ struct Arm {
     half_width: f32,
 }
 
-/// Sideways scale that narrows the kit's cross-section to the game's width.
-fn squeeze(kit: &Kit, class: RoadClass, width: f64) -> f32 {
-    (width as f32 / class.total_width(kit)).clamp(0.3, 1.5)
+/// Least distance (m) of a lamp post from the carriageway edge.
+const LAMP_BEHIND_CURB_M: f32 = 0.35;
+
+/// Cross-section of a street the game makes `width` metres wide.
+fn section(kit: &Kit, class: RoadClass, width: f64) -> Section {
+    Section::fit(kit, class, width as f32)
 }
 
 /// How far the street bands stay back from a node so that neighbouring arms
@@ -236,8 +239,7 @@ pub fn build(
     // Arms of every node.
     let mut arms: Vec<Vec<(usize, Arm)>> = vec![Vec::new(); net.nodes.len()];
     for (si, s) in net.segments.iter().enumerate() {
-        let k = squeeze(kit, s.class, s.width);
-        let half_road = s.class.carriageway(kit) / 2.0 * k;
+        let half_road = section(kit, s.class, s.width).carriageway / 2.0;
         let half_width = s.width as f32 / 2.0;
         let d = (scene(s.b) - scene(s.a)).normalize_or_zero();
         arms[s.a].push((si, Arm { dir: d, half_road, half_width }));
@@ -360,12 +362,12 @@ pub fn build(
             continue;
         }
         let centre = Vec2::from(pts[pts.len() / 2]);
-        let k = squeeze(kit, s.class, s.width);
+        let sec = section(kit, s.class, s.width);
         let road_at = roads.len();
         let key = chain.segments[0] as u64;
-        let mesh = procgen::roads::along(kit, seed, s.class, RoadState::Finished, &pts, k, key);
+        let mesh = procgen::roads::along_section(kit, seed, s.class, sec, RoadState::Finished, &pts, key);
         put(centre, &mesh, Place::default());
-        roads.push((bounds(&pts), pts.clone(), s.class.carriageway(kit) / 2.0 * k));
+        roads.push((bounds(&pts), pts.clone(), sec.carriageway / 2.0));
         road_widths.push(s.width as f32 / 2.0);
         // lamps on one side of lanes and streets, on both sides of main roads
         // lamps start clear of the zebra crossings
@@ -373,7 +375,8 @@ pub fn build(
         let lit_len = super::poly::length(&lit);
         let mut lamp_at: Vec<f32> = Vec::new();
         if lit_len > 2.0 {
-            let offset = s.width as f32 / 2.0 - 0.6;
+            // behind the curb, also on a narrow sidewalk
+            let offset = (s.width as f32 / 2.0 - 0.6).max(sec.carriageway / 2.0 + LAMP_BEHIND_CURB_M);
             let mut sides = vec![lit.clone()];
             if !matches!(s.class, RoadClass::Lane | RoadClass::Street) {
                 sides.push(lit.iter().rev().copied().collect());
@@ -395,7 +398,7 @@ pub fn build(
         }
         let side = furniture::Side {
             line: &pts,
-            half_road: s.class.carriageway(kit) / 2.0 * k,
+            half_road: sec.carriageway / 2.0,
             half_width: s.width as f32 / 2.0,
             main: matches!(s.class, RoadClass::Main | RoadClass::Avenue),
             lamps: &lamp_at,

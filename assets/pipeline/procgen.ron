@@ -270,6 +270,12 @@
         "road.avenue.carriageway": 18.0,
         "road.avenue.sidewalk": 3.0,
         "road.avenue.median": 3.0,
+        // a street narrower than its class keeps a carriageway with room for a
+        // car (1.8 m) on each side; its sidewalks give way, down to a narrow walk
+        // (Keith, 08.12.2026: "mindestens so breit, dass ein Auto auf
+        // mindestens einer Spur fahren kann")
+        "road.min_carriageway": 4.0,
+        "road.min_sidewalk": 0.5,
         "road.curb_width": 0.2,
         "road.surface_height": 0.03,
         "road.curb_height": 0.15,

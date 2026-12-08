@@ -765,3 +765,31 @@ fn roads_lie_flat_over_repeated_points() {
     let top = m.positions.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
     assert!(top < 0.5, "highest point {top} m");
 }
+
+#[test]
+fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
+    use procgen::roads::Section;
+    let k = kit();
+    let min_cw = k.num("road.min_carriageway");
+    let min_sw = k.num("road.min_sidewalk");
+    assert!(min_cw >= 2.0 * 1.8, "a car (1.8 m) on each side of the centre line");
+    for class in RoadClass::ALL {
+        for tenth in 30..=300 {
+            let width = tenth as f32 / 10.0;
+            let sec = Section::fit(k, class, width);
+            assert!(sec.carriageway >= min_cw, "{class:?} {width} m: carriageway {}", sec.carriageway);
+            assert!(sec.sidewalk >= min_sw, "{class:?} {width} m: sidewalk {}", sec.sidewalk);
+            if width >= min_cw + 2.0 * min_sw {
+                assert!((sec.total() - width).abs() < 1e-3, "{class:?} {width} m: drawn {} m", sec.total());
+            }
+        }
+        // a street as wide as its class keeps the kit's section
+        assert_eq!(Section::fit(k, class, class.total_width(k)), Section::of(k, class));
+    }
+    // the drawn road is as wide as its section
+    let line = [[0.0, 0.0], [0.0, 20.0]];
+    let sec = Section::fit(k, RoadClass::Lane, 5.0);
+    let m = procgen::roads::along_section(k, 1, RoadClass::Lane, sec, RoadState::Finished, &line, 7);
+    let (lo, hi) = m.positions.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[0]), hi.max(p[0])));
+    assert!((hi - lo - 5.0).abs() < 0.05, "drawn {} m", hi - lo);
+}
