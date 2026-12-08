@@ -322,6 +322,7 @@ pub struct Unskinned {
 /// A figure model spawned as a plain model part (not as a [`Figure`]) keeps
 /// the skin weights of its mesh, which the renderer cannot draw without a
 /// skeleton. Such parts get a copy without them, in the rest pose.
+#[allow(clippy::type_complexity)]
 pub fn unskin_plain_parts(
     mut state: ResMut<Unskinned>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -341,7 +342,8 @@ pub fn unskin_plain_parts(
             state.waiting.push(entity);
             continue;
         };
-        if mesh.attribute(Mesh::ATTRIBUTE_JOINT_INDEX).is_none() {
+        // meshes kept only for the renderer (built by code) have no skin
+        if !mesh.asset_usage.contains(RenderAssetUsages::MAIN_WORLD) || mesh.attribute(Mesh::ATTRIBUTE_JOINT_INDEX).is_none() {
             continue;
         }
         let mut plain = mesh.clone();
@@ -460,6 +462,33 @@ impl PoseBank {
 
 /// Frames a baker with nothing to do stays before it is removed.
 const BAKER_IDLE_FRAMES: u32 = 120;
+
+/// Figures by detail level, for `world.stats`.
+pub fn stats(world: &mut World) -> serde_json::Value {
+    let mut q = world.query_filtered::<(&FigureLod, Option<&FigureRig>), Without<Baker>>();
+    let (mut skinned, mut playing, mut posed, mut still) = (0, 0, 0, 0);
+    for (lod, rig) in q.iter(world) {
+        match lod {
+            FigureLod::Skinned { .. } => {
+                skinned += 1;
+                playing += usize::from(rig.is_some_and(|r| r.player.is_some()));
+            }
+            FigureLod::Posed { still: s } => {
+                posed += 1;
+                still += usize::from(*s);
+            }
+        }
+    }
+    let bank = world.get_resource::<PoseBank>();
+    serde_json::json!({
+        "skinned": skinned,
+        "playing": playing,
+        "posed": posed,
+        "still": still,
+        "poses_baked": bank.map_or(0, PoseBank::baked),
+        "poses_pending": bank.map_or(0, |b| b.queued.len()),
+    })
+}
 
 /// A hidden figure that poses for the [`PoseBank`].
 #[derive(Component)]
@@ -643,6 +672,9 @@ pub fn bake_poses(
 /// A skinned mesh as a plain mesh in the pose of `joints` (one matrix per
 /// joint: figure space from bind space).
 pub fn pose_mesh(src: &Mesh, joints: &[Mat4]) -> Option<Mesh> {
+    if !src.asset_usage.contains(RenderAssetUsages::MAIN_WORLD) {
+        return None;
+    }
     let VertexAttributeValues::Float32x3(pos) = src.attribute(Mesh::ATTRIBUTE_POSITION)? else { return None };
     let VertexAttributeValues::Float32x4(weights) = src.attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT)? else { return None };
     let index: Vec<[u16; 4]> = match src.attribute(Mesh::ATTRIBUTE_JOINT_INDEX)? {

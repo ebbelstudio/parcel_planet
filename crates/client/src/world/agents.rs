@@ -2,7 +2,10 @@
 //! puts a figure (on foot) or a vehicle (car, bus) on the streets, which
 //! moves between the departure tick and the arrival tick and disappears with
 //! `citizen.arrived`. The simulation decides; the view only interpolates.
+//! Figures on foot are skinned ([`anim::Figure`]): they walk with the walking
+//! clip, run by the distance they cover, and stand once they have arrived.
 
+use super::anim::{self, Figure, FigureLibrary, Motion};
 use super::frame::WorldFrame;
 use super::models::{Tint, WantsModel, Wheel};
 use super::style::Palette;
@@ -166,12 +169,12 @@ pub fn handle_events(
                         style.car_colors.get(citizen as usize % style.car_colors.len().max(1)),
                     ),
                 };
-                let mut e = commands.spawn((
-                    traveller,
-                    Transform::default(),
-                    Visibility::default(),
-                    WantsModel { id: model },
-                ));
+                let mut e = commands.spawn((traveller, Transform::default(), Visibility::default()));
+                if *mode == TravelMode::Walk {
+                    e.insert((Figure { model }, Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 }));
+                } else {
+                    e.insert(WantsModel { id: model });
+                }
                 if let Some(paint) = paint {
                     e.insert(Tint {
                         material: PAINT,
@@ -195,28 +198,36 @@ pub fn move_travellers(
     link: Res<GameLink>,
     grid: Res<HeightGrid>,
     frame: Res<WorldFrame>,
-    time: Res<Time>,
-    mut travellers: Query<(&Traveller, &mut Transform, Option<&Children>)>,
+    library: Option<Res<FigureLibrary>>,
+    mut travellers: Query<(&Traveller, &mut Transform, Option<&Children>, Option<&mut Motion>)>,
     mut wheels: Query<(&Wheel, &mut Transform), Without<Traveller>>,
 ) {
     let now = link.now();
-    let bob_phase = time.elapsed_secs() * 9.0;
     let now_ms = now * f64::from(link.seconds_per_tick) * 1000.0;
-    for (t, mut transform, children) in &mut travellers {
+    for (t, mut transform, children, motion) in &mut travellers {
         let f = (now - t.depart) / (t.arrival - t.depart);
         let ((x, y), (dx, dy)) = match &t.trip {
             Some(trip) => trip.at(now_ms),
             None => along(&t.path, f),
         };
-        let mut h = grid.height_at(x, y);
-        if t.mode == TravelMode::Walk && f < 1.0 {
-            // A light step bounce (animation spec: slightly exaggerated, readable).
-            h += (bob_phase + t.citizen as f32).sin().abs() * 0.06;
-        }
+        let h = grid.height_at(x, y);
         let before = transform.translation;
         transform.translation = frame.to_scene(x, y, h);
         transform.rotation = WorldFrame::facing(dx as f32, dy as f32);
         let moved = before.distance(transform.translation);
+        // walkers step by the distance they cover, so feet do not slide; a
+        // jump (first placement, skipped ticks) is no step
+        if let Some(mut m) = motion {
+            if f >= 1.0 {
+                if m.clip != anim::IDLE {
+                    *m = Motion { clip: anim::IDLE, time: 0.0 };
+                }
+            } else if moved < 5.0 {
+                let step = library.as_ref().map_or(moved, |l| l.walk_time(anim::WALK, moved));
+                *m = Motion { clip: anim::WALK, time: m.time + step };
+            }
+            continue;
+        }
         let Some(children) = children else { continue };
         if t.mode != TravelMode::Walk && moved > 0.0 && moved < 50.0 {
             for child in children.iter() {
