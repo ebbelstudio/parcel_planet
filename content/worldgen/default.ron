@@ -174,10 +174,13 @@ WorldGen(
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),
             // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
-            kink_every_m: (40, 110),
+            // Im Kern öfter und unruhiger als außen.
+            kink_every_m: ((25, 60), (40, 110)),
             kink_max_deg: 15,
             kink_min_deg: 2,
-            kink_jitter_deg: 4,
+            kink_jitter_deg: (8, 4),
+            // Weiter dreht sich keine Straße von ihrer Anfangsrichtung weg.
+            turn_max_deg: 50,
             // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
             lobe_permille: 300,
         ),

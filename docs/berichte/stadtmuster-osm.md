@@ -67,20 +67,20 @@ Vergleichswerte sind echte Klein- und Mittelstädte. Abstände 0–150, 150–30
 
 | Kennzahl | echt (Klein- / Mittelstadt) | Generator vorher | Generator nachher |
 | --- | --- | --- | --- |
-| Straße km je km² | 6,6 / 9,4 | 15,1 | 10,2 |
-| Blockfläche Median m² | 7.040–12.270 / 5.580–12.540 | 3.810 / 4.930 / 5.240 | 5.350 / 9.480 / 14.120 |
-| Blocktiefe Median m | 75–94 / 66–99 | 53 / 63 / 67 | 76 / 90 / 110 |
-| Blocklänge Median m | 114–173 / 110–168 | 92 / 100 / 107 | 112 / 156 / 166 |
-| Vierarmige Knoten % | 7–9 / 12–14 | 22 / 19 / 17 | 17 / 12 / 7 |
-| Krümmung °/100 m, Median | 10 / 11–16 | 0 / 7 / 11 | 0 / 9 / 9 |
-| Krümmung °/100 m, p90 | 65–76 / 70–89 | 111 / 109 / 110 | 78 / 65 / 63 |
-| Weglänge zu Luftlinie, p90 | 1,04–1,09 / 1,05–1,06 | 1,14 / 1,22 / 1,33 | 1,10 / 1,09 / 1,17 |
-| Abschnitt p90 m | 135–209 / 126–191 | 103 / 124 / 136 | 124 / 167 / 186 |
-| Dreieckige Blöcke % | 17–25 / 14–18 | 33 / 26 / 37 | 40 / 35 / 32 |
-| Blockecken unter 60° % | 2–3 / 2 | 5 / 3 / 2 | 7 / 7 / 4 |
-| Blockfläche ohne Gebäude % | 0–1 / 1 | 6 / 2 / 7 | 10 / 2 / 9 |
-| Geschlossene Blöcke bis 150 m % | 47 / 83 | 22 | 29 |
-| Offene Blöcke 300–500 m % | 47 / 28 | 86 | 73 |
+| Straße km je km² | 6,6 / 9,4 | 15,1 | 9,7 |
+| Blockfläche Median m² | 7.040–12.270 / 5.580–12.540 | 3.810 / 4.930 / 5.240 | 4.900 / 9.290 / 14.080 |
+| Blocktiefe Median m | 75–94 / 66–99 | 53 / 63 / 67 | 65 / 92 / 111 |
+| Blocklänge Median m | 114–173 / 110–168 | 92 / 100 / 107 | 109 / 135 / 166 |
+| Vierarmige Knoten % | 7–9 / 12–14 | 22 / 19 / 17 | 19 / 7 / 0 |
+| Krümmung °/100 m, Median | 10 / 11–16 | 0 / 7 / 11 | 0 / 7 / 5 |
+| Krümmung °/100 m, p90 | 65–76 / 70–89 | 111 / 109 / 110 | 49 / 52 / 46 |
+| Weglänge zu Luftlinie, p90 | 1,04–1,09 / 1,05–1,06 | 1,14 / 1,22 / 1,33 | 1,04 / 1,03 / 1,05 |
+| Abschnitt p90 m | 135–209 / 126–191 | 103 / 124 / 136 | 114 / 150 / 174 |
+| Dreieckige Blöcke % | 17–25 / 14–18 | 33 / 26 / 37 | 27 / 29 / 32 |
+| Blockecken unter 60° % | 2–3 / 2 | 5 / 3 / 2 | 5 / 3 / 2 |
+| Blockfläche ohne Gebäude % | 0–1 / 1 | 6 / 2 / 7 | 6 / 9 / 5 |
+| Geschlossene Blöcke bis 150 m % | 47 / 83 | 22 | 20 |
+| Offene Blöcke 300–500 m % | 47 / 28 | 86 | 71 |
 
 **Was sich am Netz geändert hat** (`crates/sim/src/town/net.rs`, Werte in `content/worldgen/default.ron`, Abschnitt `net`):
 
@@ -88,6 +88,9 @@ Vergleichswerte sind echte Klein- und Mittelstädte. Abstände 0–150, 150–30
 - Straßen laufen gerade und knicken alle 40 bis 110 m um höchstens 15 Grad zum Richtungsfeld hin. Die Zwiebelringe um die Hauptstraßen sind weg.
 - Eine Straße endet an der ersten Straße, die sie trifft. Trifft sie flacher als 68 Grad auf, schwenkt sie auf den letzten 28 m rechtwinklig ein. Unter 50 Grad entfällt sie.
 - Der Ortsrand reicht an den Ausfallstraßen weiter hinaus und bleibt dazwischen zurück.
+- Unter 50 Grad endet keine Straße mehr mit einem Haken auf einer anderen, sie entfällt. Eine Straße dreht sich höchstens 50 Grad von ihrer Anfangsrichtung weg und rollt sich nicht mehr ein.
+- Eine Straße, die im Freien endet, läuft bis zur nächsten Straße weiter, wenn eine in Reichweite liegt. Querstraßen halten 48 m Abstand von einem offenen Ende, damit dort eine Sackgasse bleibt und kein Knick ohne Kreuzung.
+- Zwei Straßen münden nie näher als 24 m nebeneinander ein, sonst würden sie zu einer Kreuzung verschmelzen.
 - Blöcke werden erst geteilt, wenn ihre Mitte 50 m (Kern) oder 60 m (außen) von jeder Straße entfernt ist.
 
 **Offen, nach Wichtigkeit:**
@@ -95,8 +98,8 @@ Vergleichswerte sind echte Klein- und Mittelstädte. Abstände 0–150, 150–30
 1. **Leere Blöcke und Blockinneres** (Grundstücke, Thread Stadtgenerierung): Die tieferen Blöcke werden noch nicht gefüllt. Grundstücke außen müssen bis 50 m tief werden dürfen (`plots.reach_m`), der Kern braucht geschlossene Zeilen auf allen Seiten. Das ist die größte sichtbare Abweichung.
 2. **Zone mit Zeilen** zwischen Kern und Vorstadt fehlt als eigener Stil: Reihenhäuser mit 4 bis 5 m Vorgarten.
 3. **Häuser:** Breite, Tiefe und Zeilenlänge streuen (Regeln 21 bis 23), Schuppen, Garagen und Hinterhäuser ergänzen (Regel 24).
-4. **Dreieckige Blöcke:** 34 bis 38 % statt 14 bis 25 %. Sie sind nicht spitz (kleinster Winkel im Median 75 Grad), aber zu häufig. Ursache sind Querstraßen, die an gekrümmten Hauptstraßen und am Ring zusammenlaufen.
-5. **Kern zu gerade:** bis 150 m Median 0 Grad je 100 m statt 10 bis 16.
+4. **Dreieckige Blöcke:** 26 % aller Blöcke statt 18 bis 19 %. Der Rest entsteht dort, wo ein Arm einer Einmündung noch unbebaut ist und die Straße deshalb nur um die Ecke führt, und am Ring, wo Hauptstraßen spitz zusammenlaufen.
+5. **Kern und Netz zu gerade:** Median 0 bis 7 Grad je 100 m statt 10 bis 16. Vierarmige Kreuzungen fehlen außen ganz (0 % statt 7 bis 14 %), im Kern sind es noch zu viele (19 %).
 6. **Sackgassen:** echte Orte haben 13 bis 18 %. Sinnvoll erst, wenn Grundstücke das Ende einer Sackgasse umschließen.
 7. **Straßendichte** liegt mit 11 km je km² noch über dem Wert echter Mittelstädte (9,4). Sie sinkt, sobald die Blöcke gefüllt sind und die Stadt für dieselbe Einwohnerzahl weniger Fläche auslegt.
 
