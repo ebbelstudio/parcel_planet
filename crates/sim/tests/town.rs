@@ -729,6 +729,15 @@ fn cities_get_streets_blocks_plots_and_houses() {
         }
     }
     assert!(st.streets.iter().any(|l| !l.parks.is_empty()));
+    // Parks in the dense centre as well, not only at the edge of town.
+    let core_parks = st
+        .streets
+        .iter()
+        .flat_map(|l| &l.blocks)
+        .filter(|b| b.kind == BlockKind::Park && b.central)
+        .count();
+    println!("{core_parks} parks in a dense centre");
+    assert!(core_parks > 0, "no park in a dense centre");
     assert!(
         st.streets.iter().any(|l| l.square.is_some()),
         "no city with a centre"
@@ -1098,7 +1107,10 @@ fn zones_keep_homes_and_industry_apart() {
                     if t.zone == Some(Zone::Industry) {
                         assert!(zone >= Zone::Trade, "{} outside the estates", t.id);
                     }
-                    if estates && t.zone.is_some() {
+                    // (A workshop in a row of the town, or under flats,
+                    // is at home there: only what stands free counts.)
+                    let free = !plot.attached && plot.ground_building != Some(b);
+                    if estates && t.zone.is_some() && free {
                         zoned += 1;
                         home += usize::from(zone >= Zone::Trade);
                     }

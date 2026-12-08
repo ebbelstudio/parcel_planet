@@ -132,12 +132,10 @@ pub struct CityView {
     pub junction_stubs: Vec<[f32; 3]>,
     /// Traffic lights as drawn, until their lamps are lit (`signals`).
     pub signal_heads: Vec<streets::SignalHead>,
-    /// Parking bays of the streets, until the parked cars take them.
-    pub bays: Vec<procgen::roads::ParkingBay>,
-    /// Self-check of the kerb parking: cars put in bays, houses that found
-    /// no free bay, pairs of taken bays closer than a car's length (two cars
-    /// would overlap) and taken bays off the asphalt.
-    pub kerb_parking: [usize; 4],
+    /// Street bays of the game that no street paints (`parking_check`).
+    pub unpainted_stands: usize,
+    /// Self-check of the game's parking stands as drawn (`parking_check`).
+    pub parking: Value,
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
     /// Sheds and rear houses at the back of the yards.
@@ -718,7 +716,16 @@ fn start_game(
         bend_radius: style.bend_radius_m,
         turning_extra: style.turning_extra_m,
     };
-    let streets = streets::build(&kit, &layout, &net, &grid, &frame, &style.furniture);
+    // the game's bays in the parking strips, where the street paints its lines
+    let street_bays: Vec<[f32; 2]> = parked::stands(&q("city.parking", &json!({"city": city})).unwrap_or_default())
+        .iter()
+        .filter(|s| s.kind == "street_bay")
+        .map(|s| {
+            let p = frame.to_scene(s.at.0, s.at.1, 0.0);
+            [p.x, p.z]
+        })
+        .collect();
+    let streets = streets::build(&kit, &layout, &net, &grid, &frame, &style.furniture, &street_bays);
     let cover_started = std::time::Instant::now();
     // no grass tufts or pebbles on paving: central courtyards, paved and
     // parking yards
@@ -770,8 +777,8 @@ fn start_game(
         sharp_junctions: streets.sharp,
         junction_stubs: streets.stubs,
         signal_heads: streets.signal_heads,
-        bays: streets.bays,
-        kerb_parking: [0; 4],
+        unpainted_stands: streets.unpainted_stands,
+        parking: Value::Null,
         code_houses: 0,
         outbuildings: 0,
         ground_trades: 0,
@@ -865,6 +872,34 @@ fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::Cod
 
 /// Buildings and scatter objects as model instances. Returns the number of
 /// scatter objects.
+/// Self-check of the drawn parking stands: how many of each kind, street
+/// bays that no street paints, street bays off the asphalt, car park stands
+/// of the game more than a metre from any place the yards draw (`yard`, scene
+/// x, z), and pairs of drawn stands where two cars (length, width) would
+/// overlap.
+fn parking_check(stands: &[parked::GameStand], drawn: &HashMap<u64, Transform>, unpainted: usize, asphalt: &streets::Asphalt, yard: &[[f32; 2]], frame: WorldFrame, car: [f32; 2]) -> Value {
+    let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
+    for s in stands {
+        *kinds.entry(s.kind.as_str()).or_default() += 1;
+    }
+    let street: Vec<[f32; 2]> = stands.iter().filter(|s| s.kind == "street_bay").filter_map(|s| drawn.get(&s.id)).map(|t| [t.translation.x, t.translation.z]).collect();
+    let lots: Vec<[f32; 2]> = stands.iter().filter(|s| s.kind == "lot").map(|s| {
+        let p = frame.to_scene(s.at.0, s.at.1, 0.0);
+        [p.x, p.z]
+    }).collect();
+    let off_yard: Vec<[f32; 2]> = lots.iter().filter(|p| yard.iter().all(|q| (q[0] - p[0]).hypot(q[1] - p[1]) > 1.0)).copied().collect();
+    let all: Vec<([f32; 2], f32)> = drawn.values().map(|t| ([t.translation.x, t.translation.z], t.rotation.to_euler(EulerRot::YXZ).0)).collect();
+    json!({
+        "kinds": kinds,
+        "drawn": drawn.len(),
+        "street_bays_unpainted": unpainted,
+        "lots_off_drawn_places": off_yard.len(),
+        "lots_off_drawn_places_at": off_yard.iter().take(5).collect::<Vec<_>>(),
+        "street_bays_off_asphalt": street.iter().filter(|p| asphalt.off(**p) > 0.05).count(),
+        "overlapping": parked::crowded_pairs(&all, car[0], car[1]),
+    })
+}
+
 fn populate(
     world: &mut World,
     link: &mut GameLink,
@@ -1098,9 +1133,8 @@ fn populate(
     // cars and garden props of the yards, for the scatter
     let mut yard_models: Vec<(String, (f64, f64), f32)> = Vec::new();
     let housed: Vec<&plots::Plot> = plot_list.iter().filter(|p| p.house.is_some()).collect();
-    // where the cars of each house park: on its plot, then at the kerb
+    // where the cars of a house without a stand of the game park: on its plot
     let mut car_places = parked::Places::default();
-    let mut kerb_wanted: Vec<(u64, [f32; 2], usize)> = Vec::new();
     for p in housed.iter() {
         let parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
         view.forecourts += parts.car_parks;
@@ -1114,9 +1148,6 @@ fn populate(
                 Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y))).with_rotation(Quat::from_rotation_y(p.yaw() + turn))
             });
             car_places.by_building.insert(building, places.collect());
-            let (fx, fy) = p.face([0.0, p.depth / 2.0]);
-            let front = frame.to_scene(fx, fy, 0.0);
-            kerb_wanted.push((building, [front.x, front.z], plots::kerb_cars(p, style.plots.kerb_spacing_m, style.plots.kerb_cars_max)));
         }
         for (i, at, turn) in parts.props {
             yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
@@ -1132,28 +1163,20 @@ fn populate(
             keepout.add_polygon(&p.outline);
         }
     }
-    // then in the bays of the street in front, one car per bay, along the kerb
-    let bays = std::mem::take(&mut view.bays);
-    let at: Vec<[f32; 2]> = bays.iter().map(|b| b.at).collect();
-    let wants: Vec<([f32; 2], usize)> = kerb_wanted.iter().map(|w| (w.1, w.2)).collect();
-    let got = parked::assign_bays(&at, &wants, style.plots.kerb_bay_reach_m);
-    for ((building, _, _), mine) in kerb_wanted.iter().zip(&got) {
-        let places = car_places.by_building.entry(*building).or_default();
-        for &i in mine {
-            let b = bays[i];
-            let (x, y) = frame.to_face(Vec3::new(b.at[0], 0.0, b.at[1]));
-            let lift = style.road_lift_m + kit.num("road.surface_height");
-            places.push(Transform::from_translation(Vec3::new(b.at[0], grid.height_at(x, y) + lift, b.at[1])).with_rotation(Quat::from_rotation_y(b.dir[0].atan2(b.dir[1]))));
-        }
+    // the parking stands of the game: in the street's bays, car parks, garages
+    let game_stands = parked::stands(&link.query("city.parking", &json!({"city": link.city})).unwrap_or_default());
+    let road_lift = style.road_lift_m + kit.num("road.surface_height");
+    let mut stand_at: HashMap<u64, Transform> = HashMap::new();
+    // cars in the street's bays stand where the game says; on car parks
+    // they keep the places the yards draw until those follow the game's stalls
+    for s in game_stands.iter().filter(|s| parked::DRAWN_KINDS.contains(&s.kind.as_str())) {
+        let at = frame.to_scene(s.at.0, s.at.1, grid.height_at(s.at.0, s.at.1) + road_lift);
+        stand_at.insert(s.id, Transform::from_translation(at).with_rotation(Quat::from_rotation_y(parked::stand_yaw(s.heading_deg))));
     }
-    let used: Vec<[f32; 2]> = got.iter().flatten().map(|&i| at[i]).collect();
-    view.kerb_parking = [
-        used.len(),
-        got.iter().filter(|g| g.is_empty()).count(),
-        parked::crowded_pairs(&used, style.plots.kerb_car_length_m),
-        used.iter().filter(|p| view.asphalt.off(**p) > 0.05).count(),
-    ];
-    world.insert_resource(parked::ParkedCars::new(car_places));
+    let car_length = content.balance.traffic.car_length_dm as f32 / 10.0;
+    let yard_places: Vec<[f32; 2]> = car_places.by_building.values().flatten().map(|t| [t.translation.x, t.translation.z]).collect();
+    view.parking = parking_check(&game_stands, &stand_at, view.unpainted_stands, &view.asphalt, &yard_places, frame, [car_length, 2.0 * style.car_half_width_m]);
+    world.insert_resource(parked::ParkedCars::new(car_places, stand_at));
     for (i, mesh) in plots::fences(&kit, seed, &housed, style.plots.hedge_percent) {
         drape.put(grid, &frame, style.chunk_cells, housed[i].centre, &mesh, housed[i].yaw());
     }
@@ -1465,12 +1488,7 @@ pub fn stats(world: &mut World) -> Value {
         "street_overlaps": view.street_overlaps,
         "sharp_junctions": view.sharp_junctions,
         "junction_stubs": view.junction_stubs,
-        "kerb_bays": {
-            "cars": view.kerb_parking[0],
-            "houses_without_bay": view.kerb_parking[1],
-            "overlapping": view.kerb_parking[2],
-            "off_asphalt": view.kerb_parking[3],
-        },
+        "parking": view.parking,
         "signals": world.get_resource::<signals::SignalStats>().map(|s| json!({"drawn": s.drawn, "following": s.following, "junctions": s.junctions})),
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
@@ -1495,7 +1513,7 @@ pub fn stats(world: &mut World) -> Value {
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
     let link = world.resource::<GameLink>();
     let local_time = json!({"utc_offset_minutes": link.utc_offset_minutes, "hour": link.hour()});
-    let parked_cars = world.get_resource::<parked::ParkedCars>().map(|p| json!({"parked": p.parked(), "without_place": p.unplaced}));
+    let parked_cars = world.get_resource::<parked::ParkedCars>().map(|p| json!({"parked": p.parked(), "on_stands": p.on_stands, "in_garages": p.in_garages, "without_place": p.unplaced}));
     let perf = link.session.perf_stats();
     let time = link.query("world.summary", &json!({})).unwrap_or_default();
     let entities = world.entities().count_spawned();
