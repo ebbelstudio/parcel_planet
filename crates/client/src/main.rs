@@ -39,6 +39,9 @@ fn main() -> AppExit {
         );
         return AppExit::error();
     }
+    if let Err(err) = telemetry::Catalog::add_codes(protocol::ERROR_CODES) {
+        eprintln!("telemetry: {err}");
+    }
     let telemetry = Telemetry::new(Config {
         logs_dir: Some(args.logs_dir.clone()),
         min_level: Level::Info,

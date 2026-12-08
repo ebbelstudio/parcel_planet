@@ -1,0 +1,13 @@
+[package]
+name = "det"
+description = "Deterministic building blocks for games: hashes, random streams and integer compass trigonometry. Identical results on every platform, no floating point, no game knowledge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true

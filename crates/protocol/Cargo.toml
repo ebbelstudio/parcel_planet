@@ -14,3 +14,6 @@ serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
 xxhash-rust.workspace = true
+
+[dev-dependencies]
+telemetry.workspace = true

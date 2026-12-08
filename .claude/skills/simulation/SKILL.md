@@ -10,7 +10,7 @@ description: Nutzen bei Arbeit an crates/sim, crates/server oder crates/protocol
 - Zustand nur über `Game::apply` (Kommando) und `Game::step` (Tick) ändern. Neue Spieleraktion = neues Kommando in `crates/protocol/src/command.rs`, Beispiel in `crates/protocol/src/catalog.rs`, Katalog neu erzeugen mit `UPDATE_CATALOG=1 cargo test -p protocol catalog`. (Wächter: Test `catalog_file_is_current`)
 - Jede Ablehnung hat einen `RejectCode` mit Text-Schlüssel in `locales/de/reject.ftl` und `locales/en/reject.ftl`. (Wächter: `content-check`)
 - Jedes Event trägt eine `Cause`. Einwohner-Events nur für beobachtete Einwohner (`watch_citizens`). (nur Absprache)
-- Zufall nur über `crates/sim/src/rng.rs`; Entscheidungen einzelner Einwohner über `roll`, damit die Reihenfolge egal ist. Keine `HashMap` im Zustand, nur `BTreeMap` und `Vec`. (Test: `golden_checksum`)
+- Zufall nur über `crates/sim/src/rng.rs` (reicht die Engine-Crate `engine/det` weiter, deren Referenzwerte nie ändern); Entscheidungen einzelner Einwohner über `roll`, damit die Reihenfolge egal ist. Keine `HashMap` im Zustand, nur `BTreeMap` und `Vec`. (Test: `golden_checksum`)
 - Ändert sich der Ablauf gewollt, ändert sich die Referenz-Prüfsumme in `crates/sim/tests/game.rs` (`GOLDEN`). Nur bewusst anpassen und im Commit begründen. (Test: `golden_checksum`)
 - Neue Felder im Zustand (`State`) gehen automatisch in Spielstand und Prüfsumme ein. Format ändern heißt `SAVE_FORMAT_VERSION` erhöhen. (nur Absprache)
 - Selbstprüfungen stehen in `crates/sim/src/invariants.rs` mit festem Code `E-SIM-xxxx` in `RULES`; jeder Code gehört in den Fehlerkatalog der Testschnittstelle. (nur Absprache)

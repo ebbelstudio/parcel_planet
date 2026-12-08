@@ -632,7 +632,17 @@ impl<'i> Placer<'i, '_, '_, '_> {
             let mut next = Vec::with_capacity(active.len());
             for &id in &active {
                 let q = self.quads[id as usize];
-                let reach = i64::from(self.style(self.plots[id as usize].attached).reach_m) * 10;
+                // Every plot has its own depth: a mix of the plot's number
+                // sets how much of the reach it takes.
+                let style = self.style(self.plots[id as usize].attached);
+                let mix = i64::from(id.wrapping_mul(2_654_435_761) >> 22);
+                // Without a least share all plots take the whole reach.
+                let least = match style.reach_min_permille {
+                    0 => 1000,
+                    n => i64::from(n.min(1000)),
+                };
+                let reach =
+                    i64::from(style.reach_m) * 10 * (least + (1000 - least) * mix / 1023) / 1000;
                 let longer = |f: P, b: P| {
                     let len = dist(f, b).max(1);
                     (len + STEP_DM <= reach).then(|| {
@@ -785,6 +795,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     .filter(|&w| w <= left)
                     .max()
                     .unwrap_or(narrow);
+            }
+            if rng.below(1000) < u64::from(style.wide_permille) {
+                let wide = w * (130 + rng.below(71) as i64) / 100;
+                if left - wide >= narrow {
+                    w = wide;
+                }
             }
             // The last garden plot of a stretch takes what is left.
             if left - w < narrow {
