@@ -369,7 +369,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         if kind == BlockKind::Housing
             && area_dm2 >= park_area(park_lo)
             && area_dm2 <= park_area(park_hi) * 2
-            && dist(c, m) > centre_radius / 2
+            && dist(c, m) > centre_radius / 4
             && inside(&outline, c)
         {
             park_candidates.push(blocks.len() as u32);

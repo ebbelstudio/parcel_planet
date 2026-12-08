@@ -77,6 +77,8 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Blockinneres:** Land eines bewohnten Blocks, das keinem Grundstück gehört, ist sein gemeinsames Inneres: im Kern gepflasterter Hof, außerhalb Wiese mit Bäumen. Gärten wachsen bis `reach_m` (70 m) in den Block. Grundstücke ohne Haus jenseits der bebauten Fläche sind Reserve und sehen aus wie das umliegende Land.
 
 - **Verästelte Außenbezirke (Keith, 08.12.2026):** Außerhalb des Kerns dürfen Straßen ab `dead_end_min_m` Länge blind enden. Die Außenbezirke sind damit kein geschlossenes Netz mehr, sondern haben Stichstraßen und Sackgassen und fransen nach außen aus. Im Kern bleibt jede Straße an beiden Enden angeschlossen.
+- **Parks (Keith, 08.12.2026):** Auf 2500 Einwohner kommt ein Park (`citizens_per_park`). Parks dürfen klein sein (ab 18 m Radius, `park_radius_m`) und auch im Kern liegen, nur nicht direkt am Markt (außerhalb eines Viertels des Kernradius).
+- **Ungleiche Grundstücke (Keith, 08.12.2026):** Grundstücke sind nicht alle gleich groß und nicht immer rechteckig. Etwa jedes fünfte Gartengrundstück nimmt 1,3 bis 2 mal so viel Straßenfront wie nötig (`wide_permille`), und jedes Grundstück reicht unterschiedlich tief in den Block, zwischen `reach_min_permille` und der ganzen Tiefe `reach_m`. Die Rückseiten der Gärten bilden so eine unregelmäßige Linie.
 
 ## Schnittstellen
 
