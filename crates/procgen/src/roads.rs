@@ -294,7 +294,8 @@ fn centre_line(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], w: f32, y: f32, c
     }
 }
 
-fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, sec: Section, rng: &mut Rng, wear: u8) {
+#[allow(clippy::too_many_arguments)]
+fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, sec: Section, rng: &mut Rng, wear: u8, bays: Option<&[BayMark]>) {
     let y = kit.num("road.surface_height") + kit.num("road.paint_lift");
     let w = kit.num("road.marking_width");
     let dash = Some((kit.num("road.dash_length"), kit.num("road.dash_gap")));
@@ -328,7 +329,20 @@ fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, se
         let bay = kit.num("road.bay_length");
         for side in [-1.0f32, 1.0] {
             paint(mesh, path, side * (cw + w / 2.0), w, y, color, None, &mut keep);
-            paint(mesh, path, side * (cw + sec.parking / 2.0), sec.parking - w, y, color, Some((w, bay - w)), &mut keep);
+            match bays {
+                // every bay_length along the strip
+                None => paint(mesh, path, side * (cw + sec.parking / 2.0), sec.parking - w, y, color, Some((w, bay - w)), &mut keep),
+                // a line at both ends of each given bay on this side
+                Some(bays) => {
+                    let len = path.last().map_or(0.0, |p| p.dist);
+                    let mut lines: Vec<f32> = bays.iter().filter(|b| b.side == side).flat_map(|b| [b.dist - b.length / 2.0 - w, b.dist + b.length / 2.0]).collect();
+                    lines.sort_by(f32::total_cmp);
+                    lines.dedup_by(|a, b| (*a - *b).abs() < w);
+                    for d in lines.into_iter().filter(|d| *d >= 0.0 && d + w <= len) {
+                        paint(mesh, &sub_path(path, d, d + w), side * (cw + sec.parking / 2.0), sec.parking - w, y, color, None, &mut keep);
+                    }
+                }
+            }
         }
     }
 }
@@ -571,14 +585,14 @@ fn drains(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: RoadState, path: &[PathPoint], width_at: &dyn Fn(f32) -> f32, keys: &[u64]) -> Mesh {
+fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: RoadState, path: &[PathPoint], width_at: &dyn Fn(f32) -> f32, keys: &[u64], bays: Option<&[BayMark]>) -> Mesh {
     let mut mesh = Mesh::new();
     let mut rng = Rng::for_object(seed, "road", keys);
     extrude(&mut mesh, path, &profile(kit, class, sec, state), width_at);
     match state {
         RoadState::Construction => construction_props(kit, &mut mesh, path, sec, &mut rng),
         _ => {
-            markings(kit, &mut mesh, path, class, sec, &mut rng, state.wear());
+            markings(kit, &mut mesh, path, class, sec, &mut rng, state.wear(), bays);
             drains(kit, &mut mesh, path, sec);
             if (width_at(0.0) - width_at(1.0)).abs() < 1e-4 {
                 sidewalk_joints(kit, &mut mesh, path, sec);
@@ -594,7 +608,7 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: Road
 pub fn straight(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, len: f32, key: u64) -> Mesh {
     let steps = (len / kit.num("road.segment_length")).ceil().max(1.0) as usize;
     let pts: Vec<[f32; 2]> = (0..=steps).map(|i| [0.0, -len / 2.0 + len * i as f32 / steps as f32]).collect();
-    build_along(kit, seed, class, Section::of(kit, class), state, &sample_path(&pts), &|_| 1.0, &[0, key])
+    build_along(kit, seed, class, Section::of(kit, class), state, &sample_path(&pts), &|_| 1.0, &[0, key], None)
 }
 
 /// Road along a ground polyline, corners mitred so that every band keeps its
@@ -608,7 +622,7 @@ pub fn along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, points: &
     for p in &mut path {
         p.right = scale(p.right, squeeze);
     }
-    build_along(kit, seed, class, Section::of(kit, class), state, &path, &|_| 1.0, &[3, key])
+    build_along(kit, seed, class, Section::of(kit, class), state, &path, &|_| 1.0, &[3, key], None)
 }
 
 /// Road along a ground polyline like [`along`], with its own cross-section
@@ -617,7 +631,28 @@ pub fn along_section(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state
     if points.len() < 2 {
         return Mesh::new();
     }
-    build_along(kit, seed, class, sec, state, &sample_path(points), &|_| 1.0, &[3, key])
+    build_along(kit, seed, class, sec, state, &sample_path(points), &|_| 1.0, &[3, key], None)
+}
+
+/// A parking bay to paint in the parking strip: its middle at `dist` along
+/// the centre line, on the `side` (1.0 right of the direction of the points,
+/// -1.0 left) and its `length` between the two lines.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BayMark {
+    pub dist: f32,
+    pub side: f32,
+    pub length: f32,
+}
+
+/// Like [`along_section`], with the lines of the parking strip only at the
+/// ends of the given bays (where the cars of the game stand), not every
+/// `road.bay_length`.
+#[allow(clippy::too_many_arguments)]
+pub fn along_section_bays(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: RoadState, points: &[[f32; 2]], key: u64, bays: &[BayMark]) -> Mesh {
+    if points.len() < 2 {
+        return Mesh::new();
+    }
+    build_along(kit, seed, class, sec, state, &sample_path(points), &|_| 1.0, &[3, key], Some(bays))
 }
 
 /// Quarter curve turning towards +X with centre-line radius `radius`. Starts
@@ -630,7 +665,7 @@ pub fn curve(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, radius: f
             [radius - radius * a.cos(), radius * a.sin()]
         })
         .collect();
-    build_along(kit, seed, class, Section::of(kit, class), state, &sample_path(&pts), &|_| 1.0, &[1, key])
+    build_along(kit, seed, class, Section::of(kit, class), state, &sample_path(&pts), &|_| 1.0, &[1, key], None)
 }
 
 /// Width transition from `from` (at -len/2) to the wider or narrower `to`
@@ -646,7 +681,7 @@ pub fn transition(kit: &Kit, seed: u64, from: RoadClass, to: RoadClass, state: R
         let s = t * t * (3.0 - 2.0 * t);
         (wf + (wt - wf) * s) / wmax
     };
-    build_along(kit, seed, wide, Section::of(kit, wide), state, &sample_path(&pts), &smooth, &[2, key])
+    build_along(kit, seed, wide, Section::of(kit, wide), state, &sample_path(&pts), &smooth, &[2, key], None)
 }
 
 /// Square junction piece of side `total_width`, centred on the origin. One

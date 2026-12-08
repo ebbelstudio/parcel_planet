@@ -1,11 +1,11 @@
 //! Parked cars of the shown city: the game says which car stands at which
-//! building (`city.cars` parked_at); the view puts it on a place of that
-//! building's plot (garage drive, parking bay) or at the kerb in front.
+//! building (`city.cars` parked_at) and on which parking stand
+//! (`city.parking`: bays in the parking strip, car parks, garages). A car in
+//! a street bay is drawn there, a car in a garage is not drawn, and any other
+//! car takes a place of its building's plot (garage drive, car park, yard).
 //! A car keeps its place while it stands there; when its owner drives off it
 //! disappears here and drives as a traveller (`agents`), with the same model
 //! and paint (`agents::car_model`). Display only.
-//! At the kerb a car stands in a painted parking bay, one car per bay
-//! ([`assign_bays`]); a street without a parking strip has no kerb places.
 
 use super::agents::{car_model, PAINT};
 use super::models::{Tint, WantsModel};
@@ -21,57 +21,76 @@ pub struct Places {
     pub by_building: HashMap<u64, Vec<Transform>>,
 }
 
-/// Gives each house its kerb bays: for every house (in order) the nearest
-/// free bays within `reach` of its front, at most `count` of them. A bay
-/// goes to one house only. `bays` and fronts in the same plane (scene x, z).
-pub fn assign_bays(bays: &[[f32; 2]], houses: &[([f32; 2], usize)], reach: f32) -> Vec<Vec<usize>> {
-    let cell = reach.max(1.0);
-    let key = |p: [f32; 2]| ((p[0] / cell).floor() as i32, (p[1] / cell).floor() as i32);
-    let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::default();
-    for (i, b) in bays.iter().enumerate() {
-        grid.entry(key(*b)).or_default().push(i);
-    }
-    let mut taken = vec![false; bays.len()];
-    houses
-        .iter()
-        .map(|&(front, count)| {
-            let (cx, cz) = key(front);
-            let mut near: Vec<(f32, usize)> = (-1..=1)
-                .flat_map(|dx| (-1..=1).map(move |dz| (cx + dx, cz + dz)))
-                .filter_map(|k| grid.get(&k))
-                .flatten()
-                .filter(|&&i| !taken[i])
-                .map(|&i| ((bays[i][0] - front[0]).hypot(bays[i][1] - front[1]), i))
-                .filter(|(d, _)| *d <= reach)
-                .collect();
-            near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            near.truncate(count);
-            near.into_iter()
-                .map(|(_, i)| {
-                    taken[i] = true;
-                    i
-                })
-                .collect()
+/// A parking stand of the game: id, kind, middle of the car (face metres)
+/// and heading (compass degrees), and the car standing there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GameStand {
+    pub id: u64,
+    pub kind: String,
+    pub at: (f64, f64),
+    pub heading_deg: f64,
+    pub car: Option<u64>,
+}
+
+/// Reads a `city.parking` answer.
+pub fn stands(v: &Value) -> Vec<GameStand> {
+    v["stands"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|s| {
+            Some(GameStand {
+                id: s["id"].as_u64()?,
+                kind: s["kind"].as_str()?.to_string(),
+                at: (s["x_dm"].as_f64()? / 10.0, s["y_dm"].as_f64()? / 10.0),
+                heading_deg: s["heading_deg"].as_f64()?,
+                car: s["car"].as_u64(),
+            })
         })
         .collect()
 }
 
-/// Pairs of points closer than `length` to each other (cars that would
-/// overlap there).
-pub fn crowded_pairs(points: &[[f32; 2]], length: f32) -> usize {
+/// Kinds of stands whose cars are not seen: inside a garage.
+pub const HIDDEN_KINDS: [&str; 1] = ["garage"];
+
+/// Kinds of stands whose cars the view puts where the game says. Cars on
+/// car parks (`lot`) take the places the yards draw for now.
+pub const DRAWN_KINDS: [&str; 2] = ["street_bay", "bus_bay"];
+
+/// Bevy yaw (model +Z forward) of a compass heading (0 = north = face +y =
+/// scene -z, 90 = east = scene +x).
+pub fn stand_yaw(heading_deg: f64) -> f32 {
+    let h = heading_deg.to_radians();
+    h.sin().atan2(-h.cos()) as f32
+}
+
+/// Pairs of cars that overlap: each a middle (scene x, z) and a yaw, all of
+/// the same length and width (separating axes of the two rectangles).
+pub fn crowded_pairs(cars: &[([f32; 2], f32)], length: f32, width: f32) -> usize {
     let cell = length.max(0.1);
     let key = |p: [f32; 2]| ((p[0] / cell).floor() as i32, (p[1] / cell).floor() as i32);
     let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::default();
-    for (i, p) in points.iter().enumerate() {
-        grid.entry(key(*p)).or_default().push(i);
+    for (i, c) in cars.iter().enumerate() {
+        grid.entry(key(c.0)).or_default().push(i);
     }
+    // forward and side of a yaw (model +Z forward) in the x, z plane
+    let axes = |yaw: f32| [Vec2::new(yaw.sin(), yaw.cos()), Vec2::new(yaw.cos(), -yaw.sin())];
+    let half = [length / 2.0, width / 2.0];
+    let overlap = |a: &([f32; 2], f32), b: &([f32; 2], f32)| {
+        let (ea, eb) = (axes(a.1), axes(b.1));
+        let d = Vec2::from(b.0) - Vec2::from(a.0);
+        ea.iter().chain(eb.iter()).all(|n| {
+            let r = |e: [Vec2; 2]| half[0] * e[0].dot(*n).abs() + half[1] * e[1].dot(*n).abs();
+            d.dot(*n).abs() < r(ea) + r(eb) - 1e-3
+        })
+    };
     let mut n = 0;
-    for (i, p) in points.iter().enumerate() {
-        let (cx, cz) = key(*p);
+    for (i, c) in cars.iter().enumerate() {
+        let (cx, cz) = key(c.0);
         for dx in -1..=1 {
             for dz in -1..=1 {
                 for &j in grid.get(&(cx + dx, cz + dz)).into_iter().flatten() {
-                    if j > i && (points[j][0] - p[0]).hypot(points[j][1] - p[1]) < length {
+                    if j > i && overlap(c, &cars[j]) {
                         n += 1;
                     }
                 }
@@ -81,29 +100,42 @@ pub fn crowded_pairs(points: &[[f32; 2]], length: f32) -> usize {
     n
 }
 
-/// One car standing at a building.
+/// Where a parked car is drawn: on a stand of the game, hidden in a garage,
+/// or on a place of its building's plot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Spot {
+    Stand(u64),
+    Hidden(u64),
+    Yard(u64, usize),
+}
+
+/// One car standing.
 struct Standing {
-    entity: Entity,
-    building: u64,
-    place: usize,
+    entity: Option<Entity>,
+    spot: Spot,
 }
 
 #[derive(Resource)]
 pub struct ParkedCars {
     places: Places,
+    /// Drawn stands of the game by id (garages excluded).
+    stands: HashMap<u64, Transform>,
     /// Taken places per building.
     taken: HashMap<u64, Vec<bool>>,
     by_car: HashMap<u64, Standing>,
     /// Cars whose building has no free place (or no plot) at the last reading.
     pub unplaced: usize,
+    /// Cars on a drawn stand and cars in a garage at the last reading.
+    pub on_stands: usize,
+    pub in_garages: usize,
     /// Car of each owner (a car keeps its owner), from every reading.
     pub car_of: HashMap<u64, u64>,
     since: f32,
 }
 
 impl ParkedCars {
-    pub fn new(places: Places) -> Self {
-        Self { places, taken: HashMap::default(), by_car: HashMap::default(), unplaced: 0, car_of: HashMap::default(), since: f32::MAX }
+    pub fn new(places: Places, stands: HashMap<u64, Transform>) -> Self {
+        Self { places, stands, taken: HashMap::default(), by_car: HashMap::default(), unplaced: 0, on_stands: 0, in_garages: 0, car_of: HashMap::default(), since: f32::MAX }
     }
 
     pub fn parked(&self) -> usize {
@@ -113,10 +145,12 @@ impl ParkedCars {
     /// Frees the place of `car` and gives back its entity.
     fn leave(&mut self, car: u64) -> Option<Entity> {
         let s = self.by_car.remove(&car)?;
-        if let Some(t) = self.taken.get_mut(&s.building).and_then(|t| t.get_mut(s.place)) {
+        if let Spot::Yard(building, place) = s.spot
+            && let Some(t) = self.taken.get_mut(&building).and_then(|t| t.get_mut(place))
+        {
             *t = false;
         }
-        Some(s.entity)
+        s.entity
     }
 
     /// The first free place at `building`, taken.
@@ -180,12 +214,33 @@ pub fn follow(
             parked.car_of.insert(owner, car);
         }
     }
+    let on_stand: HashMap<u64, (u64, bool)> = link
+        .query("city.parking", &json!({"city": link.city}))
+        .map(|v| stands(&v))
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|s| Some((s.car?, (s.id, HIDDEN_KINDS.contains(&s.kind.as_str())))))
+        .collect();
     let now: HashMap<u64, (u64, u8, u64)> = standing(&answer).into_iter().map(|(car, owner, class, at)| (car, (owner, class, at))).collect();
-    // gone or moved
+    // the stand of a car, if the view draws it or hides it
+    let stand_spot = |parked: &ParkedCars, car: u64| {
+        on_stand.get(&car).and_then(|&(id, hidden)| {
+            if hidden {
+                Some(Spot::Hidden(id))
+            } else {
+                parked.stands.contains_key(&id).then_some(Spot::Stand(id))
+            }
+        })
+    };
+    // gone, moved to another building, or onto or off a stand
     let stale: Vec<u64> = parked
         .by_car
         .iter()
-        .filter(|(car, s)| now.get(*car).is_none_or(|n| n.2 != s.building))
+        .filter(|(car, s)| match (now.get(*car), s.spot) {
+            (None, _) => true,
+            (Some(n), Spot::Yard(building, _)) => n.2 != building || stand_spot(&parked, **car).is_some(),
+            (Some(_), spot) => stand_spot(&parked, **car) != Some(spot),
+        })
         .map(|(car, _)| *car)
         .collect();
     for car in stale {
@@ -197,19 +252,31 @@ pub fn follow(
     let mut arriving: Vec<_> = now.iter().filter(|(car, _)| !parked.by_car.contains_key(*car)).collect();
     arriving.sort_by_key(|(car, _)| **car);
     for (&car, &(owner, class, building)) in arriving {
-        let Some((place, at)) = parked.take(building) else {
-            unplaced += 1;
-            continue;
+        let (spot, at) = match stand_spot(&parked, car) {
+            Some(Spot::Hidden(id)) => {
+                parked.by_car.insert(car, Standing { entity: None, spot: Spot::Hidden(id) });
+                continue;
+            }
+            Some(Spot::Stand(id)) => (Spot::Stand(id), parked.stands[&id]),
+            _ => match parked.take(building) {
+                Some((place, at)) => (Spot::Yard(building, place), at),
+                None => {
+                    unplaced += 1;
+                    continue;
+                }
+            },
         };
         let paint = style.car_colors.get(owner as usize % style.car_colors.len().max(1));
         let mut e = commands.spawn((at, Visibility::default(), WantsModel { id: car_model(owner, class) }, ParkedCar));
         if let Some(paint) = paint {
             e.insert(Tint { material: PAINT, color: palette.get(paint) });
         }
-        let entity = e.id();
-        parked.by_car.insert(car, Standing { entity, building, place });
+        let entity = Some(e.id());
+        parked.by_car.insert(car, Standing { entity, spot });
     }
     parked.unplaced = unplaced;
+    parked.on_stands = parked.by_car.values().filter(|s| matches!(s.spot, Spot::Stand(_))).count();
+    parked.in_garages = parked.by_car.values().filter(|s| matches!(s.spot, Spot::Hidden(_))).count();
 }
 
 #[cfg(test)]
@@ -220,31 +287,40 @@ mod tests {
     fn cars_take_free_places_and_give_them_back() {
         let mut places = Places::default();
         places.by_building.insert(7, vec![Transform::from_xyz(1.0, 0.0, 0.0), Transform::from_xyz(2.0, 0.0, 0.0)]);
-        let mut p = ParkedCars::new(places);
+        let mut p = ParkedCars::new(places, HashMap::default());
         assert_eq!(p.take(7).map(|t| t.0), Some(0));
         assert_eq!(p.take(7).map(|t| t.0), Some(1));
         assert!(p.take(7).is_none(), "two places only");
         assert!(p.take(8).is_none(), "no plot, no place");
-        p.by_car.insert(3, Standing { entity: Entity::PLACEHOLDER, building: 7, place: 0 });
+        p.by_car.insert(3, Standing { entity: Some(Entity::PLACEHOLDER), spot: Spot::Yard(7, 0) });
         assert!(p.leave(3).is_some());
         assert_eq!(p.take(7).map(|t| t.0), Some(0), "the freed place is taken again");
     }
 
     #[test]
-    fn every_kerb_car_gets_a_bay_of_its_own_near_its_house() {
-        let bays: Vec<[f32; 2]> = (0..10).map(|i| [i as f32 * 6.0, 0.0]).collect();
-        // two houses want three bays each near x = 12 and x = 15; one far away
-        let got = assign_bays(&bays, &[([12.0, 5.0], 3), ([15.0, 5.0], 3), ([500.0, 0.0], 2)], 20.0);
-        assert_eq!(got[0], vec![2, 1, 3], "the nearest bays, nearest first");
-        assert_eq!(got[1], vec![4, 0, 5], "the next free ones, no bay twice");
-        assert!(got[2].is_empty(), "no bay within reach");
-        let mut all: Vec<usize> = got.concat();
-        all.sort_unstable();
-        all.dedup();
-        assert_eq!(all.len(), 6);
-        // bays 6 m apart hold 4.5 m cars without overlap; two at 3 m do not
-        assert_eq!(crowded_pairs(&bays, 4.5), 0);
-        assert_eq!(crowded_pairs(&[[0.0, 0.0], [3.0, 0.0], [20.0, 0.0]], 4.5), 1);
+    fn parked_cars_stand_on_the_stands_of_the_game_facing_their_heading() {
+        let v = json!({"stands": [
+            {"id": 4, "kind": "street_bay", "x_dm": 120, "y_dm": -35, "heading_deg": 90, "car": 7},
+            {"id": 5, "kind": "garage", "x_dm": 0, "y_dm": 0, "heading_deg": 0, "car": null},
+        ]});
+        let s = stands(&v);
+        assert_eq!(s[0], GameStand { id: 4, kind: "street_bay".into(), at: (12.0, -3.5), heading_deg: 90.0, car: Some(7) });
+        assert_eq!(s[1].car, None);
+        // a car heading east (+x) faces scene +x, north faces scene -z
+        let fwd = |h: f64| Quat::from_rotation_y(stand_yaw(h)) * Vec3::Z;
+        assert!(fwd(90.0).distance(Vec3::X) < 1e-5);
+        assert!(fwd(0.0).distance(-Vec3::Z) < 1e-5);
+        assert!(fwd(180.0).distance(Vec3::Z) < 1e-5);
+        // in a row 6 m apart 4.5 m cars do not overlap, at 3 m they do;
+        // side by side 2.5 m apart they do not
+        let east = stand_yaw(90.0);
+        let row: Vec<([f32; 2], f32)> = (0..10).map(|i| ([i as f32 * 6.0, 0.0], east)).collect();
+        assert_eq!(crowded_pairs(&row, 4.5, 1.8), 0);
+        assert_eq!(crowded_pairs(&[([0.0, 0.0], east), ([3.0, 0.0], east), ([20.0, 0.0], east)], 4.5, 1.8), 1);
+        let side: Vec<([f32; 2], f32)> = (0..5).map(|i| ([0.0, i as f32 * 2.5], east)).collect();
+        assert_eq!(crowded_pairs(&side, 4.5, 1.8), 0);
+        // one turned across the other's nose
+        assert_eq!(crowded_pairs(&[([0.0, 0.0], east), ([3.0, 0.0], stand_yaw(0.0))], 4.5, 1.8), 1);
     }
 
     #[test]

@@ -332,14 +332,6 @@ pub struct PlotStyle {
     pub garden_lift_m: f32,
     /// Garage: width, depth, height (metres).
     pub garage_m: [f32; 3],
-    /// Cars of a house without room on its plot park in the street's bays:
-    /// within this reach of the plot front, one per `kerb_spacing_m` of plot
-    /// width, at most `kerb_cars_max`.
-    pub kerb_bay_reach_m: f32,
-    /// Length of a car, for the self-check that no two kerb cars overlap.
-    pub kerb_car_length_m: f32,
-    pub kerb_spacing_m: f32,
-    pub kerb_cars_max: usize,
     /// Models that furnish green yards; `front_prop` (an index) goes into
     /// deep front gardens.
     pub garden_props: Vec<String>,
