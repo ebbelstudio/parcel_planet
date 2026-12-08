@@ -33,7 +33,12 @@ pub enum LegKind {
     /// Waits at the kerb for a gap or for green.
     Wait { at: P, junction: u32, signal: bool },
     /// Crosses a street.
-    Cross { edge: u32, from_s: i64, to_s: i64, junction: u32 },
+    Cross {
+        edge: u32,
+        from_s: i64,
+        to_s: i64,
+        junction: u32,
+    },
     /// Gets into the car on the driver's side.
     Board { car: u32 },
     /// Drives (the car's trip shows the way).

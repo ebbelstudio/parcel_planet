@@ -368,16 +368,17 @@ impl Game {
                             EdgeKind::Crossing => true,
                             EdgeKind::Corner => false,
                             EdgeKind::Sidewalk
-                                if net.ways[e.way as usize].squeezed
-                                    [usize::from(net.walk.side_edge[e.way as usize][1] == edge)] =>
+                                if net.ways[e.way as usize].squeezed[usize::from(
+                                    net.walk.side_edge[e.way as usize][1] == edge,
+                                )] =>
                             {
                                 false
                             }
                             EdgeKind::Sidewalk => {
                                 let way = &net.ways[e.way as usize];
                                 let d = (l.out_ms - l.in_ms).max(1);
-                                let s = from_s
-                                    + (to_s - from_s) * (now - l.in_ms) as i64 / d as i64;
+                                let s =
+                                    from_s + (to_s - from_s) * (now - l.in_ms) as i64 / d as i64;
                                 // half a metre of play: where a way ends in a
                                 // short hook the sidewalk line cuts the bend
                                 let (off, _) = lateral(&way.centre, e.point(s));

@@ -109,7 +109,10 @@ impl Game {
             Some((net.bound_point(dir, k + u32::from(end)), u))
         };
         let lane_start = trip.hops.first().and_then(|_| on_lane(0, false));
-        let lane_end = trip.hops.last().and_then(|_| on_lane(trip.hops.len() - 1, true));
+        let lane_end = trip
+            .hops
+            .last()
+            .and_then(|_| on_lane(trip.hops.len() - 1, true));
         // from the stand (or the house) to the lane in a curve, never with
         // a corner: a street stand pulls out in an S, a car on a plot rolls
         // to the plot front and turns into the lane
@@ -130,7 +133,8 @@ impl Game {
                 // the house): straight from the lane in a curve
                 Some(st)
                     if st.way != crate::roads::NONE
-                        || self.state.streets[usize::from(trip.city)].plots[st.plot as usize].access
+                        || self.state.streets[usize::from(trip.city)].plots[st.plot as usize]
+                            .access
                             == crate::town::Access::None =>
                 {
                     let (sn, cs) = crate::trig::dir(st.heading_deg);
@@ -154,7 +158,12 @@ impl Game {
                 }
                 found => {
                     // without a stand the car stands at the plot front
-                    let front = net.access.get(plot as usize).copied().flatten().map(|a| a.front);
+                    let front = net
+                        .access
+                        .get(plot as usize)
+                        .copied()
+                        .flatten()
+                        .map(|a| a.front);
                     let park = found
                         .map(|st| st.at)
                         .or(front)
@@ -162,9 +171,13 @@ impl Game {
                     let mut v = vec![park];
                     if let Some(a) = net.access.get(plot as usize).copied().flatten() {
                         match lane {
-                            Some((l, ul)) if out => {
-                                v.extend(smooth(a.front, toward(park, a.front, l), l, ul, DRIVE_STEPS))
-                            }
+                            Some((l, ul)) if out => v.extend(smooth(
+                                a.front,
+                                toward(park, a.front, l),
+                                l,
+                                ul,
+                                DRIVE_STEPS,
+                            )),
                             Some((l, ul)) => {
                                 let back = toward(park, a.front, l);
                                 let mut c = smooth(l, ul, a.front, (-back.0, -back.1), DRIVE_STEPS);

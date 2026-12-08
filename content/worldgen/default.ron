@@ -18,7 +18,7 @@ WorldGen(
     // "test" eine kleine Kugel für schnelle Tests (zwei Staaten mit je zwei Städten, ohne die Prüfungen der großen Welt).
     planets: {
         "standard": (
-            radius_m: 350000,
+            radius_m: 350141,
             cells: 256,
             land_permille: 320,
             plates: 14,
@@ -53,6 +53,19 @@ WorldGen(
             erosion_rounds: 8,
             attempts: 16,
             strict: true,
+            // Bauraster wie Dyson Sphere Program (docs/konzepte/bauraster.md, Keith 08.12.2026): Zeilen überall genau 2 m,
+            // Breitenbänder mit fester Spaltenzahl, Zellbreite je Band 2,10 bis 1,90 m (±5 %), 14 Nähte je Halbkugel.
+            // Der Radius 350.141 m gibt genau 275.000 Zeilen je Viertelmeridian. 24 Meridiane auf Zellkanten = Zeitzonen.
+            // Ab Zeile 231.344 (75,7°) Eiskappe, unbebaubar.
+            grid: (
+                rows_per_quarter: 275000,
+                module_m: 2,
+                tolerance_permille: 50,
+                col_multiple: 384,
+                meridians: 24,
+                seam_rows: 16,
+                ice_row: 231344,
+            ),
         ),
         "test": (
             radius_m: 25000,
@@ -90,6 +103,16 @@ WorldGen(
             erosion_rounds: 8,
             attempts: 8,
             strict: false,
+            // Dasselbe Raster auf der kleinen Kugel: Nähte liegen dicht, Nahttests laufen schnell.
+            grid: (
+                rows_per_quarter: 19635,
+                module_m: 2,
+                tolerance_permille: 50,
+                col_multiple: 384,
+                meridians: 24,
+                seam_rows: 16,
+                ice_row: 16464,
+            ),
         ),
     },
     // Gelände: Höhen und Bodentypen, aus dem Planeten und dem Startwert berechnet.

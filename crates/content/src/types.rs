@@ -773,6 +773,47 @@ pub struct PlanetGen {
     /// Countries must pass the checks of the full planet (continents,
     /// borders, island country, five lead biomes). Off for test planets.
     pub strict: bool,
+    /// Building grid over the whole sphere (docs/konzepte/bauraster.md).
+    pub grid: PlanetGridGen,
+}
+
+/// Global building grid after Dyson Sphere Program: rows of one module,
+/// latitude bands with a fixed column count, seams between them, meridians
+/// on cell edges, ice caps. The radius is the planet's `radius_m`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanetGridGen {
+    /// Rows from the equator to a pole: a quarter meridian in modules.
+    pub rows_per_quarter: u32,
+    /// Row height and nominal cell width; equals `build_grid.module_m`.
+    pub module_m: u32,
+    /// Greatest stretch or squeeze of a cell's width within a band.
+    pub tolerance_permille: u32,
+    /// Column counts are multiples of this (24 meridians × 16 cells of the 32-m lines).
+    pub col_multiple: u32,
+    /// Meridians on cell edges in every band; they are the time zone borders.
+    pub meridians: u32,
+    /// Seams lie on multiples of this many rows (the 32-m lines).
+    pub seam_rows: u32,
+    /// First row of the ice caps, which are never built on.
+    pub ice_row: u32,
+}
+
+impl PlanetGen {
+    /// The numbers of the planet grid crate.
+    pub fn grid_params(&self) -> grid::Params {
+        let g = self.grid;
+        grid::Params {
+            radius_m: self.radius_m,
+            rows_per_quarter: g.rows_per_quarter,
+            module_m: g.module_m,
+            tolerance_permille: g.tolerance_permille,
+            col_multiple: g.col_multiple,
+            meridians: g.meridians,
+            seam_rows: g.seam_rows,
+            ice_row: g.ice_row,
+        }
+    }
 }
 
 /// Fine ground around a town: shore, lakes and river beds between the

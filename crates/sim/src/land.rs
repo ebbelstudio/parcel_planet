@@ -18,6 +18,8 @@ pub struct Land {
     pub towns: Vec<u16>,
     /// Fine ground per city; the city's `face` is its index here.
     pub charts: Vec<Fine>,
+    /// Global building grid of the planet (docs/konzepte/bauraster.md).
+    pub grid: grid::PlanetGrid,
     net_params: NetParams,
     /// The long-distance network, built when it is first asked for.
     net: OnceLock<Network>,
@@ -198,6 +200,7 @@ impl Land {
             world,
             towns,
             charts,
+            grid: grid::PlanetGrid::new(gen_params.grid_params()),
             net_params: net_params(n),
             net: OnceLock::new(),
         })

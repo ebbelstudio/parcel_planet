@@ -247,7 +247,12 @@ pub fn plan(
             let until = if entry { t } else { end } + headway;
             let mut clash = occ.conflict(key, t, until);
             // the same element earlier in this trip (a loop)
-            for h in hops.iter().zip(&keys).filter(|(_, x)| **x == keys[k]).map(|x| x.0) {
+            for h in hops
+                .iter()
+                .zip(&keys)
+                .filter(|(_, x)| **x == keys[k])
+                .map(|x| x.0)
+            {
                 let h_until = if entry { h.in_ms } else { h.out_ms } + headway;
                 if h.in_ms < until && t < h_until {
                     clash = Some(clash.map_or(h_until, |c| c.max(h_until)));

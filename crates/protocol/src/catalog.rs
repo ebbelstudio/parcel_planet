@@ -87,6 +87,16 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"n": 32}"#,
     },
     QueryInfo {
+        name: "grid.info",
+        description: "The global building grid of the planet (docs/konzepte/bauraster.md): radius, rows per quarter meridian, module, tolerance, column multiple, meridians, seam rows, first ice row, snapping steps in grid decimetres, seam rows south to north and every band (0 at the equator, positive north) with its rows, latitudes in millionths of a degree, columns, cell width at its first and last row per million of the module and whether it is ice.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "grid.cell",
+        description: "One position on the building grid, given as x_dm/y_dm (grid decimetres), row/col, lat_udeg/lon_udeg or point_mm (a point in space, millimetres from the planet centre): position, row, column, band, its columns, whether it can be built on, cell width per million of the module, real cell size in mm, rows to the seam south and north, latitude and longitude in millionths of a degree, time zone, the meridian it lies on, the point on the sphere in mm and the position snapped to the fine, cell, block and large steps; with w_dm and h_dm also whether that rectangle can be built on (rect: null, \"size\", \"ice\", \"off_planet\" or the seam row).",
+        example_args: r#"{"lat_udeg": 48000000, "lon_udeg": 11000000, "w_dm": 640, "h_dm": 320}"#,
+    },
+    QueryInfo {
         name: "world.countries",
         description: "Countries for maps: name, three-letter code, colour index (0 to colours-1, dealt from the seed), lead biome, capital city, neighbours with a land border, number of land masses, area, population and cities with the digit of their postal district.",
         example_args: r#"{}"#,

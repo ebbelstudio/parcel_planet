@@ -262,3 +262,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/house_doors.rs`, `crates/client/src/world/walk.rs`
 - Darf nicht kaputtgehen: jedes Code-Haus, das ein Gebäude der Simulation ist, hat ein eigenes Haupttürblatt; es sitzt geschlossen genau dort, wo es im zusammengeführten Haus säße, und schwingt um sein Scharnier, wenn ein Einwohner aus- oder eintritt; nur die Haupttür öffnet sich.
 - Wächter: `only_the_main_door_of_a_game_building_opens`, `an_open_door_turns_about_its_hinge_in_the_house_frame`, `figures_follow_their_legs_and_wait_facing_the_crossing`
+
+## Globales Bauraster (nach Dyson Sphere Program)
+- Thread: Bauraster
+- Spec: `docs/konzepte/bauraster.md`
+- Dateien: `crates/grid/`, `crates/sim/src/query_grid.rs`, `crates/sim/src/land.rs`, `content/worldgen/default.ron`, `crates/content/src/types.rs`
+- Darf nicht kaputtgehen: 2-m-Zeilen, 14 Bänder je Halbkugel bis zur Eiskante bei 75,7° mit höchstens ±5 % Stauchung, Spaltenzahlen durch 384 teilbar, 24 Meridiane auf Zellkanten; Kugelpunkt und Rasterposition rechnen ganzzahlig hin und zurück; kein Rechteck über eine Naht oder auf Eis.
+- Wächter: `planet_grid_keeps_its_promises`, `standard_bands_match_the_plan`, `locate_inverts_point_everywhere`, `rectangles_stay_in_one_band_and_off_the_ice`, `snapping_and_crossing_seams`

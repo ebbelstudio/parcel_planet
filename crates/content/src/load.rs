@@ -1179,7 +1179,10 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
         err("bay_dm", "a bay is longer than a car");
     }
     if t.bus_bay_dm == 0 || t.bus_bay_min_way_dm < 2 * t.bus_bay_dm {
-        err("bus_bay_min_way_dm", "a main road with a bus bay is at least twice as long as the bay");
+        err(
+            "bus_bay_min_way_dm",
+            "a main road with a bus bay is at least twice as long as the bay",
+        );
     }
     let s = t.sidewalk_dm;
     if s.0 == 0 || s.1 == 0 || s.2 == 0 {
@@ -1418,6 +1421,22 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                     format!(
                         "planet {name}: network speeds greater than 0, airport ring rising, lane reuse 1 to 1000, shallow cost at least 1000"
                     ),
+                );
+            }
+            for problem in pl.grid_params().problems() {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "planets",
+                    format!("planet {name}: grid: {problem}"),
+                );
+            }
+            if pl.grid.module_m != w.build_grid.module_m {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "planets",
+                    format!("planet {name}: grid.module_m must equal build_grid.module_m"),
                 );
             }
             let towns = u64::from(pl.countries) * u64::from(pl.cities_per_country);

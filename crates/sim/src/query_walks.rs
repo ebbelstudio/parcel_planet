@@ -69,10 +69,7 @@ impl Game {
                     }
                     LegKind::Cross { junction, edge, .. } => {
                         o.insert("junction".into(), json!(junction));
-                        o.insert(
-                            "zebra".into(),
-                            json!(net.walk.edges[edge as usize].zebra),
-                        );
+                        o.insert("zebra".into(), json!(net.walk.edges[edge as usize].zebra));
                     }
                     LegKind::Walk { edge, .. } => {
                         o.insert(

@@ -69,8 +69,15 @@ fn sidewalks_run_on_both_sides_of_every_street() {
         // only a few sidewalks leave their band, where a way turns tighter
         // than the sidewalk allows
         let sides = net.ways.len() * 2;
-        let tight: usize = net.ways.iter().map(|w| w.squeezed.iter().filter(|&&s| s).count()).sum();
-        assert!(tight * 20 <= sides, "city {city}: {tight} of {sides} sidewalks squeezed");
+        let tight: usize = net
+            .ways
+            .iter()
+            .map(|w| w.squeezed.iter().filter(|&&s| s).count())
+            .sum();
+        assert!(
+            tight * 20 <= sides,
+            "city {city}: {tight} of {sides} sidewalks squeezed"
+        );
         // crossings only at junctions of three or more arms, zebras not
         // on lanes, one per arm
         for e in &w.edges {
@@ -161,7 +168,11 @@ fn drivers_walk_to_their_car_get_in_and_out() {
     let (&c, w) = g
         .walks()
         .iter()
-        .find(|(_, w)| w.legs.iter().any(|l| matches!(l.kind, LegKind::Drive { .. })))
+        .find(|(_, w)| {
+            w.legs
+                .iter()
+                .any(|l| matches!(l.kind, LegKind::Drive { .. }))
+        })
         .expect("a driver on the way");
     let kinds: Vec<&str> = w
         .legs
@@ -184,7 +195,10 @@ fn drivers_walk_to_their_car_get_in_and_out() {
         unreachable!()
     };
     let trip = &g.trips()[&car];
-    assert_eq!((drive.in_ms, drive.out_ms), (trip.depart_ms, trip.arrive_ms));
+    assert_eq!(
+        (drive.in_ms, drive.out_ms),
+        (trip.depart_ms, trip.arrive_ms)
+    );
     let v = g.query("citizen.walk", &json!({"citizen": c})).unwrap();
     assert_eq!(v["on_the_way"], true);
     let legs = v["walk"]["legs"].as_array().unwrap();
@@ -227,7 +241,11 @@ fn walk_queries_show_people_and_sidewalks() {
     assert!(!people["people"].as_array().unwrap().is_empty());
     let sw = g.query("city.sidewalks", &json!({"city": 0})).unwrap();
     let edges = sw["edges"].as_array().unwrap();
-    assert!(edges.iter().any(|e| e["kind"] == "crossing" && e["zebra"] == true));
+    assert!(
+        edges
+            .iter()
+            .any(|e| e["kind"] == "crossing" && e["zebra"] == true)
+    );
     assert!(edges.iter().any(|e| e["kind"] == "corner"));
     assert!(!sw["fronts"].as_array().unwrap().is_empty());
 }
