@@ -10,7 +10,11 @@ CitizenBalance(
     shopping_stay_minutes: 25,
     errand_earliest_minute: 540,
     errand_spread_minutes: 480,
-    travel_mode: (0, 1, 2),
+    // Verkehrsmittel ohne eigenes Auto: 0 = zu Fuß, 1 = Bus.
+    travel_mode: (0, 1, 1),
+    // Anteil mit eigenem Auto je Wohlstandsstufe (Keith, 08.12.2026): Jedes Auto gehört einem
+    // Einwohner, steht dort, wo er gerade ist, und fährt nur mit ihm.
+    car_owner_permille: (80, 450, 900),
     walk_speed_kmh: 5,
     bus_speed_kmh: 20,
     car_speed_kmh: 35,

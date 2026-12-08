@@ -8,6 +8,11 @@
 #   1. Removes a worktree (with its target/) when its branch is merged into
 #      main, it has no uncommitted or untracked changes, nothing in it was
 #      touched for IDLE_HOURS and no process works inside it. The branch stays.
+#      Files git ignores (logs, crash reports, assets/raw, ...) would go with
+#      the worktree: they are first copied to .worktree-archive/<name>-<time>/
+#      in the main checkout, and assets/raw also into the main assets/raw
+#      (nothing there is overwritten). Only target/, node_modules/ and
+#      .DS_Store are dropped. If a copy fails, the worktree stays.
 #   2. Only when less than MIN_FREE_GB are free: removes the target/ of idle
 #      worktrees and the main checkout, then target/debug/incremental of the
 #      busy-free rest.
@@ -75,6 +80,32 @@ idle() {
     [ $(( $(date +%s) - $(last_touch "$1") )) -ge $(( IDLE_HOURS * 3600 )) ]
 }
 
+ARCHIVE="$root/.worktree-archive"
+
+# Copies what git ignores in worktree $1 (except build output) out of it.
+# Fails when a copy fails, so that the worktree is kept.
+save_ignored() {
+    w=$1
+    list=$(git -C "$w" status --porcelain --ignored=matching | sed -n 's/^!! //p' \
+        | grep -Ev '(^|/)target/$|(^|/)node_modules/$|(^|/)\.DS_Store$' || true)
+    [ -n "$list" ] || return 0
+    dest="$ARCHIVE/$(basename "$w")-$(date '+%Y%m%d-%H%M%S')"
+    if [ -n "$dry" ]; then
+        log "would save ignored files of $w to $dest: $(echo "$list" | tr '\n' ' ')"
+        return 0
+    fi
+    echo "$list" | while IFS= read -r p; do
+        p=${p%/}
+        mkdir -p "$dest/$(dirname "$p")" || return 1
+        cp -Rp "$w/$p" "$dest/$(dirname "$p")/" || return 1
+        if [ "$p" = "assets/raw" ] || [ "${p#assets/raw/}" != "$p" ]; then
+            mkdir -p "$root/assets/raw" || return 1
+            cp -Rpn "$w/$p" "$root/$(dirname "$p")/" || return 1
+        fi
+    done || return 1
+    log "saved ignored files of $w to $dest: $(echo "$list" | tr '\n' ' ')"
+}
+
 remove() {
     if [ -n "$dry" ]; then
         log "would remove $1 ($(du -sh "$1" | cut -f1))"
@@ -116,6 +147,7 @@ for w in "$root"/.worktrees/*; do
     [ -z "$(git -C "$w" status --porcelain)" ] || { log "keeping $w: uncommitted changes"; continue; }
     in_use "$w" "$busy" && { log "keeping $w: in use"; continue; }
     idle "$w" || continue
+    save_ignored "$w" || { log "keeping $w: could not save its ignored files"; continue; }
     if [ -n "$dry" ]; then
         log "would remove worktree $w (branch $branch merged, $(du -sh "$w" | cut -f1))"
     else

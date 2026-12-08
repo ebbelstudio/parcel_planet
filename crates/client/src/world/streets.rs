@@ -46,6 +46,10 @@ pub fn class_of(key: &str) -> Option<RoadClass> {
 /// behind the zebra crossing (`town.crosswalk_depth` after half a metre).
 const LAMP_START_M: f32 = 5.0;
 
+/// A street band leaves a junction straight along its arm for this long
+/// before it follows its curve, so that its end meets the plate square.
+const CLIP_LEAD_M: f32 = 0.6;
+
 /// One arm of a junction in the scene plane: unit direction away from the
 /// node, half carriageway and half full width (both as drawn).
 #[derive(Clone, Copy, Debug)]
@@ -222,11 +226,36 @@ pub fn build(
         p.class == q.class && (p.width - q.width).abs() < 0.05
     };
     let bend: Vec<bool> = arms.iter().map(|a| a.len() == 2 && same(a[0].0, a[1].0)).collect();
-    let trims: Vec<f32> = arms
-        .iter()
-        .enumerate()
-        .map(|(n, a)| if bend[n] { 0.0 } else { trim(&a.iter().map(|x| x.1).collect::<Vec<_>>(), curb_radius) })
-        .collect();
+    let chain_list = chains(net, &arms, &bend);
+    // Streets come in as polylines that curve right up to a junction. Each
+    // arm points where its street crosses the circle the junction plate
+    // takes (not along its first short segment), and each street band ends
+    // on that circle, so plate and band meet edge to edge without a gap.
+    let mut outward: HashMap<(usize, usize), Vec<Vec2>> = HashMap::default();
+    for chain in &chain_list {
+        let line: Vec<Vec2> = chain.nodes.iter().map(|&n| scene(n)).collect();
+        outward.insert((chain.nodes[0], chain.segments[0]), line.clone());
+        outward.insert((*chain.nodes.last().unwrap(), *chain.segments.last().unwrap()), line.into_iter().rev().collect());
+    }
+    let mut trims = vec![0.0f32; net.nodes.len()];
+    for (node, list) in arms.iter_mut().enumerate() {
+        if bend[node] || list.len() < 2 {
+            continue;
+        }
+        let mut t = 0.0;
+        for round in 0..3 {
+            t = trim(&list.iter().map(|x| x.1).collect::<Vec<_>>(), curb_radius);
+            for (si, arm) in list.iter_mut() {
+                if let Some(d) = outward.get(&(node, *si)).and_then(|l| super::poly::heading_at(l, t.max(0.5))) {
+                    arm.dir = d;
+                }
+            }
+            if round < 2 {
+                list.sort_by(|x, y| x.1.dir.y.atan2(x.1.dir.x).total_cmp(&y.1.dir.y.atan2(y.1.dir.x)));
+            }
+        }
+        trims[node] = t;
+    }
 
     let chunk_of = |p: Vec2| {
         let (fx, fy) = frame.to_face(Vec3::new(p.x, 0.0, p.y));
@@ -262,7 +291,7 @@ pub fn build(
     };
     let mut props: Vec<(String, Transform)> = Vec::new();
     let mut adverts: Vec<(furniture::Item, Vec3)> = Vec::new();
-    for chain in chains(net, &arms, &bend) {
+    for chain in chain_list {
         let s = &net.segments[chain.segments[0]];
         let line: Vec<[f32; 2]> = chain.nodes.iter().map(|&n| scene(n).to_array()).collect();
         let total = super::poly::length(&line);
@@ -270,12 +299,19 @@ pub fn build(
             continue;
         }
         let (mut ta, mut tb) = (trims[chain.nodes[0]], trims[*chain.nodes.last().unwrap()]);
-        if ta + tb > total - 0.5 {
-            let f = (total - 0.5).max(0.0) / (ta + tb);
-            ta *= f;
-            tb *= f;
-        }
-        let pts = super::poly::fillet(&super::poly::cut(&line, ta, tb), bend_radius, 10.0, 6.0);
+        // ends on the junction circles, leaving straight along the arm
+        let clipped = super::poly::clip_circles(&line, ta, tb, CLIP_LEAD_M);
+        let cut = if clipped.len() >= 2 {
+            clipped
+        } else {
+            if ta + tb > total - 0.5 {
+                let f = (total - 0.5).max(0.0) / (ta + tb);
+                ta *= f;
+                tb *= f;
+            }
+            super::poly::cut(&line, ta, tb)
+        };
+        let pts = super::poly::fillet(&cut, bend_radius, 10.0, 6.0);
         if pts.len() < 2 {
             continue;
         }

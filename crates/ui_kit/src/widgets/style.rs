@@ -93,6 +93,9 @@ pub enum Styled {
     HudBadge(ColorToken),
     /// Round menu button of the HUD.
     HudButton,
+    /// Rounded pill on a HUD plate for a key figure that is also a button
+    /// (the balance): accent fill, dark text, darker when hovered or pressed.
+    HudPill,
     /// Thin line of the HUD timeline, and its filled part.
     HudTrack,
     HudTrackFill,
@@ -501,6 +504,14 @@ fn apply(
                 ColorToken::SurfaceRaised
             }));
             border_color = Some(color(t.color(ColorToken::TextPrimary)));
+        }
+        Styled::HudPill => {
+            node.min_height = px(t.hud.button - size.focus_ring * 2);
+            node.padding = UiRect::axes(sp(Space::S3), sp(Space::S1));
+            node.column_gap = sp(Space::S2);
+            node.border_radius = BorderRadius::MAX;
+            node.align_items = AlignItems::Center;
+            background = Some(fill(ColorToken::AccentSecondary));
         }
         Styled::HudTrack => {
             node.height = px(size.focus_ring * 2);

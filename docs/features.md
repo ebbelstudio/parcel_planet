@@ -1,0 +1,145 @@
+# Feature-Register
+
+Jedes fertige Feature steht hier mit den Dateien, die es trägt, dem, was nicht kaputtgehen darf, und den Tests, die das bewachen. Das Merge-Tor (`scripts/merge-to-main.sh`) nennt bei jedem Merge die Features, deren Dateien sich ändern. Wer ein Feature fertig baut, trägt es hier ein (Skill `zusammenfuehren`).
+
+Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- Spec:`, `- Dateien:` (Pfade in Backticks, Ordner enden mit `/`), `- Darf nicht kaputtgehen:` und `- Wächter:` (Testnamen in Backticks). Ein Feature ohne Wächter-Test gibt es nicht: fehlt er, wird er geschrieben. (Wächter: `features_register_is_valid`)
+
+## Deterministische Simulation und Prüfsumme
+- Thread: Fundament
+- Spec: `docs/specs/kommandos-und-events.md`
+- Dateien: `crates/sim/src/game.rs`, `crates/sim/src/rng.rs`, `crates/sim/src/queue.rs`, `crates/protocol/src/hash.rs`, `engine/det/`
+- Darf nicht kaputtgehen: gleicher Startwert ergibt dieselbe Welt und denselben Ablauf; Spielstände laden und laufen identisch weiter; die Prüfsumme ändert sich nur bewusst.
+- Wächter: `same_seed_same_world_different_seed_different_world`, `golden_checksum`, `save_and_load_continue_identically`, `hash_is_stable_across_builds`, `sequences_never_change`
+
+## Kommandos, Replays und Spielstände
+- Thread: Fundament
+- Spec: `docs/specs/kommandos-und-events.md`
+- Dateien: `crates/server/`, `crates/protocol/src/command.rs`, `crates/protocol/src/replay.rs`
+- Darf nicht kaputtgehen: Kommandos laufen in fester Reihenfolge; ein Replay reproduziert jeden Prüfpunkt; manipulierte Replays fallen auf.
+- Wächter: `commands_run_in_tick_firm_arrival_order`, `replay_reproduces_every_checkpoint`, `tampered_replay_is_detected`, `saved_session_continues_like_the_original`, `command_binary_roundtrip`
+
+## Einwohner mit Tagesplan
+- Thread: Fundament
+- Spec: `docs/specs/system-specs.md`
+- Dateien: `crates/sim/src/citizens.rs`
+- Darf nicht kaputtgehen: Einwohner folgen ihrem Tagesplan und wohnen in Häusern ihres Wohlstands; unbeobachtete Einwohner erzeugen keine Events.
+- Wächter: `citizens_follow_their_daily_plan`, `citizens_live_in_homes_of_their_wealth_level`, `unwatched_citizens_emit_no_events`
+
+## Geld, Fahrzeugkauf und Wartung
+- Thread: Fundament
+- Spec: `docs/specs/fuhrpark.md`
+- Dateien: `crates/sim/src/game.rs`, `balance/`
+- Darf nicht kaputtgehen: Geld entsteht und verschwindet nicht aus dem Nichts; Kauf ohne Geld wird abgelehnt.
+- Wächter: `buying_vehicles_moves_money_and_rejects_when_broke`, `daily_maintenance_is_charged_and_money_is_conserved`, `price_tiers_and_bad_commands`
+
+## Weltkugel und Gelände
+- Thread: Weltkonzept
+- Spec: `docs/specs/weltkugel.md`
+- Dateien: `crates/planet/`, `crates/sim/src/land.rs`, `crates/sim/src/terrain.rs`, `content/worldgen/`
+- Darf nicht kaputtgehen: gleicher Startwert ergibt denselben Planeten; Städte stehen auf trockenem Land; Wasser fließt bergab; ein Spielstand bringt seinen Planeten zurück.
+- Wächter: `same_seed_same_world`, `towns_stand_on_dry_land_of_their_country`, `water_lies_below_its_banks_and_runs_downhill`, `a_save_game_brings_its_planet_back`, `terrain_is_deterministic_and_varied`, `towns_stand_on_land_and_the_sea_lies_below_it`
+
+## Staaten, Grenzen und Verkehrsnetz
+- Thread: Staaten
+- Spec: `docs/specs/weltkugel.md`
+- Dateien: `crates/planet/src/borders.rs`, `crates/planet/src/network.rs`
+- Darf nicht kaputtgehen: Staaten ohne Exklaven; Straßen überqueren Grenzen nur an Übergängen; das Netz ist zusammenhängend; jeder Staat hat einen Hafen.
+- Wächter: `countries_have_no_exclaves_and_every_cell_a_district`, `roads_cross_borders_only_at_crossings`, `network_is_whole_and_routes_add_up`, `every_country_has_a_port_on_its_shore`, `network_routes_and_facilities_can_be_asked`
+
+## Zoll und Postzulassungen
+- Thread: Staaten
+- Spec: `docs/specs/system-specs.md`
+- Dateien: `crates/sim/src/customs.rs`, `crates/sim/src/license.rs`, `balance/licenses.ron`
+- Darf nicht kaputtgehen: Zoll wird je Sendung einmal fällig; Inland zahlt nie; Zulassungen gibt es nur im Ausland; unbezahlte Gebühren entziehen die Zulassung.
+- Wächter: `a_shipment_through_a_third_country_pays_once`, `domestic_shipments_never_pay_even_across_a_neighbour`, `licences_are_sold_only_abroad_in_open_markets`, `unpaid_fees_revoke_the_licence_and_rebuying_costs_more`, `customs_clears_once_and_rights_follow_the_licence`
+
+## Stadtgenerierung
+- Thread: Stadtgenerierung
+- Spec: `docs/specs/stadtgenerierung.md`
+- Dateien: `crates/sim/src/town/`, `crates/sim/src/world.rs`, `crates/sim/src/trig.rs`
+- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; Stadtpläne sind deterministisch; bebaute Blöcke sind voll.
+- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`
+
+## Wetter
+- Thread: Weltkonzept
+- Spec: `docs/specs/weltkugel.md`
+- Dateien: `crates/sim/src/weather.rs`
+- Darf nicht kaputtgehen: Wetter ist eine reine Funktion von Startwert, Ort und Zeit; Stürme ziehen; Wechsel werden gemeldet.
+- Wächter: `weather_is_deterministic_bounded_and_follows_the_biome`, `storms_move_and_raise_the_wind`, `weather_changes_are_reported_and_queryable`
+
+## HUD und Rangliste
+- Thread: HUD
+- Spec: `docs/specs/ui-designsystem.md`
+- Dateien: `crates/client/src/hud.rs`, `crates/sim/src/score.rs`, `balance/ranking.ron`
+- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt.
+- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`
+
+## Minimap als politische Karte
+- Thread: Staaten
+- Spec: `docs/specs/weltkugel.md`
+- Dateien: `crates/client/src/world/minimap.rs`
+- Darf nicht kaputtgehen: Staaten färben ihr Land, Grenzen als Bänder, Norden oben, Klicks treffen die nächste Stadt.
+- Wächter: `countries_tint_their_land_and_borders_become_ribbons_facing_outwards`, `face_centres_are_the_axes_and_north_is_up`, `clicks_hit_the_globe_and_pick_the_nearest_city`
+
+## Stadtansicht: Straßen, Grundstücke, Blöcke
+- Thread: Welt
+- Spec: `docs/specs/stadtgenerierung.md`
+- Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`
+- Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
+- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
+
+## Meer, Seegang und Schiffe
+- Thread: Wasser
+- Spec: `docs/specs/art-style-und-meshy.md`
+- Dateien: `crates/procgen/src/sea.rs`, `crates/client/src/world/sea.rs`, `crates/client/src/world/water.wesl`, `crates/client/src/world/water_prepass.wesl`
+- Darf nicht kaputtgehen: Wellen deterministisch, Schiffe schwimmen auf ihrem Tiefgang, Containerschiffe tragen genau ihre sichtbare Ladung, beide Shader nutzen denselben Wellencode.
+- Wächter: `fft_matches_a_direct_sum`, `ships_float_at_their_draft_in_calm_water`, `ships_carry_exactly_their_deck_load`, `ships_match_their_models_and_the_container_ship_carries_sixteen`, `shared_wave_code_is_identical_in_both_shaders`
+
+## Prozedurale Welt-Elemente
+- Thread: Procgen
+- Spec: `docs/specs/art-style-und-meshy.md`
+- Dateien: `crates/procgen/`, `assets/pipeline/procgen.ron`
+- Darf nicht kaputtgehen: alle Galerie-Teile sind gültige Meshes im Budget, Ausgabe deterministisch, Pakete in DIN-Größen, Container in ISO-Größen.
+- Wächter: `every_gallery_piece_is_valid_mesh_data`, `output_is_deterministic_per_seed`, `parcels_have_exact_din_sizes_and_label_sockets`, `containers_have_iso_sizes`
+
+## 3D-Modelle und Asset-Versionen
+- Thread: 3D-Assets
+- Spec: `docs/specs/art-style-und-meshy.md`
+- Dateien: `assets/models/`, `crates/content/src/assets.rs`, `crates/client/src/world/models.rs`, `tools/asset-pipeline/`
+- Darf nicht kaputtgehen: die höchste Modellversion gewinnt; Modellnamen folgen dem Schema; fehlende Modelle sind im strengen Modus Fehler.
+- Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_follow_the_naming_scheme`
+
+## Datendateien und Inhaltsprüfung
+- Thread: Fundament
+- Spec: `docs/specs/content-daten.md`
+- Dateien: `crates/content/`, `content/`, `balance/`
+- Darf nicht kaputtgehen: die Daten im Repo sind gültig; Fehler nennen Datei, Zeile und Feld; neue Fahrzeugtypen brauchen keinen Code.
+- Wächter: `repository_data_is_valid`, `broken_reference_names_file_line_entry_field`, `new_vehicle_type_needs_no_code`, `fuel_and_service_values_must_be_consistent`
+
+## Übersetzungen
+- Thread: Fundament
+- Spec: `docs/specs/lokalisierung.md`
+- Dateien: `crates/l10n/`, `locales/`
+- Darf nicht kaputtgehen: jeder Text in Deutsch und Englisch; Sprache wechselt ohne Neustart; fehlende Schlüssel sind sichtbar statt tödlich.
+- Wächter: `missing_english_key_fails`, `switches_language_without_restart`, `every_ui_text_has_both_languages`, `used_text_keys_exist_in_all_languages`
+
+## UI-Kit und Tokens
+- Thread: UI-Kit
+- Spec: `docs/specs/ui-designsystem.md`
+- Dateien: `crates/ui_kit/`, `crates/ui_kit/tokens.ron`
+- Darf nicht kaputtgehen: keine festen Farben oder Texte im Code; Tokens gültig und lesbar; UI-IDs eindeutig.
+- Wächter: `no_hard_coded_colors_or_texts`, `builtin_tokens_are_valid`, `body_text_is_readable`, `tree_reports_missing_and_duplicate_ids`
+
+## Testschnittstelle ohne Fenster
+- Thread: Testschnittstelle
+- Spec: `docs/specs/testschnittstelle-und-logs.md`
+- Dateien: `crates/control/`, `crates/headless/`, `crates/tools/`, `crates/telemetry/`, `crates/client/src/control.rs`
+- Darf nicht kaputtgehen: ein Spieltag ohne Fenster spielbar; Abstürze schreiben einen Bericht mit Replay; jeder Fehlercode steht im Katalog; der Client ist über den Steuerport bedienbar.
+- Wächter: `play_a_day_without_help`, `intentional_crash_is_reproduced_from_its_report`, `panic_writes_report_with_replay`, `all_rpc_error_codes_are_in_the_catalog`, `finance_panel_opens_by_click_over_the_control_port`
+
+## Merge-Tor und Aufräumen
+- Thread: Schutz gegen zurückgedrehte Features
+- Spec: `CLAUDE.md`
+- Dateien: `scripts/merge-to-main.sh`, `scripts/merge_check.py`, `scripts/githooks/`, `scripts/clean-targets.sh`, `docs/features.md`
+- Darf nicht kaputtgehen: main bewegt sich nur über das Tor; das Register bleibt gültig; Aufräumen löscht keine ignorierten Dateien ohne Sicherung.
+- Wächter: `features_register_is_valid`, `merge_gate_is_wired`

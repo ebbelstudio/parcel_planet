@@ -9,6 +9,10 @@ use std::path::Path;
 #[derive(Resource, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldStyle {
+    /// Building models the view leaves out of a type's choice (a model with
+    /// a fault waiting for a replacement); the type's other models stand in.
+    #[serde(default)]
+    pub hidden_models: Vec<String>,
     pub sun_color: String,
     pub sun_illuminance: f32,
     pub sun_elevation_deg: f32,
@@ -123,7 +127,11 @@ pub struct MinimapStyle {
     pub pick_deg: f32,
     /// Height of the highest land above the sea, globe radii.
     pub relief: f32,
-    pub light_lux: f32,
+    /// The night side: a shade of this colour and strength over the map,
+    /// this much larger than the globe.
+    pub night: String,
+    pub night_alpha: f32,
+    pub night_scale: f32,
     /// Biome key to palette id.
     pub biomes: std::collections::BTreeMap<String, String>,
     /// Letter of `world.globe` rows to biome key.
@@ -142,8 +150,15 @@ pub struct MinimapStyle {
     /// The six country colours by colour index of `world.countries`, the
     /// same palette ids as the set `country.main` of the flags.
     pub countries: Vec<String>,
-    /// Share of the country colour in the land colour of its cells.
-    pub country_mix: f32,
+    /// The political map: countries are pastel areas (this share of
+    /// `map_light` mixed into the country colour), land without a country
+    /// is `map_land`, sea and lakes are `map_sea`.
+    pub country_pastel: f32,
+    /// The same for the sea.
+    pub sea_pastel: f32,
+    pub map_light: String,
+    pub map_land: String,
+    pub map_sea: String,
     /// Border lines between countries: colour, width in globe radii, how
     /// far they float above the relief, and the level asked of
     /// `world.borders` (each level keeps every second point).
@@ -151,6 +166,14 @@ pub struct MinimapStyle {
     pub border_width: f32,
     pub border_lift: f32,
     pub border_level: u64,
+    /// Coast line of the political map.
+    pub coast: String,
+    pub coast_width: f32,
+    /// Sea routes of the network, always shown as dashes: colour and the
+    /// width, and the length of a dash and of a gap in degrees on the globe.
+    pub sea_route: String,
+    pub sea_width: f32,
+    pub sea_dash_deg: f32,
     /// Long-distance network, switched on with the network button: colour
     /// per mode of `world.network` (modes without a colour are not drawn),
     /// line width, and the dots of the border crossings.
@@ -254,6 +277,10 @@ pub struct CargoStyle {
 pub struct PlotStyle {
     pub end_wall_m: f32,
     pub end_wall_eave: f32,
+    /// Firewalls follow the model's side: points this close to the side
+    /// plane count, the highest per piece of depth this long.
+    pub end_wall_tolerance_m: f32,
+    pub end_wall_step_m: f32,
     pub end_wall_colors: Vec<String>,
     pub park_trees: Vec<String>,
     pub park_props: Vec<String>,
@@ -267,6 +294,16 @@ pub struct PlotStyle {
     /// Models that furnish green yards; `front_prop` (an index) goes into
     /// deep front gardens.
     pub garden_props: Vec<String>,
+    /// Drive and gateway width, how far the drive reaches past the back of
+    /// the house, gateway height.
+    pub drive_m: f32,
+    /// Trees on the common inside of housing blocks outside the town centre:
+    /// grid spacing, share of grid points with a tree, distance from plots.
+    pub inside_tree_spacing_m: f32,
+    pub inside_tree_percent: u8,
+    pub inside_tree_clear_m: f32,
+    pub drive_past_m: f32,
+    pub passage_height_m: f32,
     pub garden_props_max: usize,
     pub garden_prop_margin_m: f32,
     pub front_prop: usize,
@@ -387,11 +424,15 @@ mod tests {
             assert!(id == "bike_rack" || id == "ad_column" || exists(id), "{id}");
         }
         assert!(style.plots.front_prop < style.plots.garden_props.len());
+        // hidden building models are real building models
+        for id in &style.hidden_models {
+            assert!(root.join("assets/models/bld").read_dir().unwrap().any(|f| f.unwrap().file_name().to_string_lossy().starts_with(&format!("{id}_v"))), "{id}");
+        }
         used.extend(style.car_colors.iter());
         used.extend(style.plots.end_wall_colors.iter());
         let m = &style.minimap;
         used.extend(m.biomes.values());
-        used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere]);
+        used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere, &m.night]);
         for biome in m.letters.values() {
             assert!(m.biomes.contains_key(biome), "letter for unknown biome {biome}");
         }

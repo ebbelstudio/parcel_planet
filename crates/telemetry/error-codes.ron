@@ -250,6 +250,12 @@
         details: "Belegung eines Gebäudes stimmt nicht oder überschreitet die Kapazität.",
     ),
     (
+        code: "E-SIM-0006",
+        system: "sim",
+        summary: "Auto nicht bei seinem Besitzer (car.with_its_owner).",
+        details: "Jedes Auto gehört genau einem Einwohner und steht dort, wo er ist, oder fährt mit ihm. Ein Auto ohne Besitzer, an einem anderen Ort oder doppelt vergeben ist ein Fehler.",
+    ),
+    (
         code: "E-TEL-0001",
         system: "telemetry",
         summary: "Logdatei konnte nicht geschrieben werden.",
