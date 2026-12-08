@@ -1,0 +1,23 @@
+{
+  "id": "bld_kit_shop_door",
+  "object": "tall ground floor wall segment with a glazed shop door, glass transom above the door, one stone step, empty plain sign board above, cream plaster wall, white stone trim, light blue glass",
+  "suffix": "single modular facade piece for a building kit, seen from the front, flat back, straight left and right edges, no ground, no roof, nothing else around it",
+  "size_m": [
+    2.0,
+    4.0,
+    null
+  ],
+  "fit_axis": "box",
+  "target_polycount": 200,
+  "triangles": [
+    40,
+    400
+  ],
+  "kit": {
+    "kind": "wall",
+    "cells": 1,
+    "height_m": 4.0
+  },
+  "_doc": "Module of the modular house kit (stage 1). After the pipeline, tools/asset-pipeline/blender/kit_fit.py fits it to the grid of assets/pipeline/kit.json and writes assets/models/kit/. The stand-in until then: procgen::modkit::placeholder.",
+  "version": 1
+}

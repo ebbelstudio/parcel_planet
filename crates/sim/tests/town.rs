@@ -621,6 +621,37 @@ fn cities_get_streets_blocks_plots_and_houses() {
     );
     // Blocks of flats stand in rows; the edge of town is for
     // single-family houses (Keith 08.12.2026).
+    // Building grid (docs/konzepte/bauraster.md): plot fronts and depths
+    // in whole modules.
+    let module = i64::from(
+        g.content()
+            .worldgen
+            .values()
+            .next()
+            .unwrap()
+            .build_grid
+            .module_m,
+    ) * 10;
+    let all = st
+        .streets
+        .iter()
+        .flat_map(|l| &l.plots)
+        .filter(|p| !p.landmark);
+    let (mut n, mut on_w, mut on_d) = (0, 0, 0);
+    for p in all {
+        n += 1;
+        // (The front is measured as a chord: 3 dm off on bends count.)
+        on_w += i64::from((i64::from(p.width_dm) + 3) % module <= 6);
+        on_d += i64::from(i64::from(p.depth_dm) % module == 0);
+    }
+    let (on_w, on_d) = (on_w * 1000 / n, on_d * 1000 / n);
+    println!("grid: fronts {on_w} depths {on_d} per mille in whole modules");
+    // Plots on bends and plots that took a rest of the front are off;
+    // stationing along the street axis is the next stage.
+    assert!(
+        on_w >= 600 && on_d >= 900,
+        "fronts {on_w} depths {on_d} per mille on the building grid"
+    );
     println!("flats {} of them free-standing {}", flats.0, flats.1);
     assert!(
         flats.0 > 0 && flats.1 * 10 <= flats.0,
@@ -846,6 +877,69 @@ fn density(st: &CityStreets) -> (i64, i64) {
         len as i64 / houses.max(1),
         empty * 1000 / (inner.len() as i64).max(1),
     )
+}
+
+/// Keith, 08.12.2026: the ground floor of a house with flats above can
+/// hold a kiosk, a shop or a small workshop. Every house has its storeys.
+#[test]
+fn shops_move_into_ground_floors_and_houses_have_storeys() {
+    let mut c = (*content()).clone();
+    for w in c.worldgen.values_mut() {
+        w.streets.ground_trade_busy_permille = 600;
+        w.streets.ground_trade_permille = 60;
+    }
+    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+    s.cities = Some(2);
+    s.citizens = Some(30_000);
+    let g = Game::new(s, Arc::new(c)).expect("game starts").0;
+    let st = g.state();
+    let types: Vec<&content::Building> = g.content().buildings.values().collect();
+    let mut seen = vec![0u32; st.buildings.len()];
+    let (mut tenants, mut uses) = (0, std::collections::BTreeSet::new());
+    for layout in &st.streets {
+        for (pi, plot) in layout.plots.iter().enumerate() {
+            let Some(b) = plot.building else {
+                assert_eq!((plot.storeys, plot.ground_building), (0, None), "{plot:?}");
+                continue;
+            };
+            seen[b as usize] += 1;
+            let t = types[st.buildings[b as usize].type_index as usize];
+            assert!(
+                plot.storeys >= t.storeys.0 && plot.storeys <= t.storeys.1.max(2),
+                "{} {plot:?}",
+                t.id
+            );
+            let Some(gb) = plot.ground_building else {
+                continue;
+            };
+            seen[gb as usize] += 1;
+            tenants += 1;
+            uses.insert(plot.ground_use);
+            let tenant = &st.buildings[gb as usize];
+            let tt = types[tenant.type_index as usize];
+            // Flats above, the business below, both on this plot.
+            assert_eq!(t.kind, content::BuildingKind::Home, "{} {plot:?}", t.id);
+            assert!(
+                plot.attached && !plot.corner && plot.storeys >= 2,
+                "{plot:?}"
+            );
+            assert_ne!(plot.ground_use, content::GroundUse::Home);
+            assert_ne!(tt.kind, content::BuildingKind::Home, "{}", tt.id);
+            assert_eq!(tenant.plot as usize, pi);
+            assert!(
+                tt.footprint_m.0 * 10 <= plot.house.unwrap().width_dm,
+                "{} {plot:?}",
+                tt.id
+            );
+        }
+    }
+    // Every building stands on exactly one plot, alone or as a ground floor.
+    assert!(seen.iter().all(|&n| n == 1));
+    println!("ground floors with a business: {tenants}, uses {uses:?}");
+    assert!(
+        tenants >= 20 && uses.len() >= 2,
+        "{tenants} ground floors, uses {uses:?}"
+    );
 }
 
 /// Keith, 07.12.2026: no empty land in closed blocks, no gaps along the

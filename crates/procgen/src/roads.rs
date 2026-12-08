@@ -38,6 +38,11 @@ impl RoadClass {
         kit.num(&format!("road.{}.carriageway", self.key()))
     }
 
+    /// Parking strip on each side between carriageway and curb (0: none).
+    pub fn parking(self, kit: &Kit) -> f32 {
+        kit.num(&format!("road.{}.parking", self.key()))
+    }
+
     pub fn sidewalk(self, kit: &Kit) -> f32 {
         kit.num(&format!("road.{}.sidewalk", self.key()))
     }
@@ -48,7 +53,58 @@ impl RoadClass {
 
     /// Full width from house line to house line.
     pub fn total_width(self, kit: &Kit) -> f32 {
-        self.carriageway(kit) + 2.0 * self.sidewalk(kit)
+        self.carriageway(kit) + 2.0 * (self.parking(kit) + self.sidewalk(kit))
+    }
+}
+
+/// Cross-section of a street in metres: carriageway (curb to curb) and
+/// each sidewalk (curb included).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Section {
+    pub carriageway: f32,
+    /// Parking strip on each side, at road level between carriageway and
+    /// curb (0: none).
+    pub parking: f32,
+    pub sidewalk: f32,
+}
+
+impl Section {
+    /// The kit's section of `class`.
+    pub fn of(kit: &Kit, class: RoadClass) -> Self {
+        Self { carriageway: class.carriageway(kit), parking: class.parking(kit), sidewalk: class.sidewalk(kit) }
+    }
+
+    /// The section of a `class` street `width` metres wide from house line
+    /// to house line: the kit's section scaled to the width, but the
+    /// carriageway never narrower than `road.min_carriageway` (a car on each
+    /// side). A street clearly narrower than its class loses its parking
+    /// strips first; the sidewalks give way next, down to a narrow walk
+    /// behind the curb (`road.min_sidewalk`).
+    pub fn fit(kit: &Kit, class: RoadClass, width: f32) -> Self {
+        let kit_section = Self::of(kit, class);
+        let total = class.total_width(kit);
+        let k = width / total;
+        let min_cw = kit.num("road.min_carriageway");
+        if k >= kit.num("road.parking_keep_share") && kit_section.parking > 0.0 {
+            let carriageway = (kit_section.carriageway * k).max(min_cw);
+            let parking = kit_section.parking * k.min(1.0);
+            let sidewalk = ((width - carriageway) / 2.0 - parking).max(kit.num("road.min_sidewalk"));
+            return Self { carriageway, parking, sidewalk };
+        }
+        let share = kit_section.carriageway / (kit_section.carriageway + 2.0 * kit_section.sidewalk);
+        let carriageway = (width * share).max(min_cw);
+        let sidewalk = ((width - carriageway) / 2.0).max(kit.num("road.min_sidewalk"));
+        Self { carriageway, parking: 0.0, sidewalk }
+    }
+
+    /// From the centre line to the curb: half the carriageway and a
+    /// parking strip.
+    pub fn curb(self) -> f32 {
+        self.carriageway / 2.0 + self.parking
+    }
+
+    pub fn total(self) -> f32 {
+        self.carriageway + 2.0 * (self.parking + self.sidewalk)
     }
 }
 
@@ -73,9 +129,10 @@ impl RoadState {
 pub type Arms = [bool; 4];
 
 /// Cross-section from left (negative) to right (positive offsets).
-fn profile(kit: &Kit, class: RoadClass, state: RoadState) -> Vec<Band> {
-    let cw = class.carriageway(kit) / 2.0;
-    let sw = class.sidewalk(kit);
+fn profile(kit: &Kit, class: RoadClass, sec: Section, state: RoadState) -> Vec<Band> {
+    let cw = sec.carriageway / 2.0;
+    let sw = sec.sidewalk;
+    let kc = sec.curb();
     let curb_w = kit.num("road.curb_width");
     let (surface, curb_h) = (kit.num("road.surface_height"), kit.num("road.curb_height"));
     let construction = state == RoadState::Construction;
@@ -91,10 +148,14 @@ fn profile(kit: &Kit, class: RoadClass, state: RoadState) -> Vec<Band> {
         )
     };
     let walk_h = if construction { surface } else { curb_h };
+    let park_c = if construction { road_c } else { kit.darker(kit.color("road.parking"), state.wear().min(1)) };
     let mut bands = vec![
-        Band { x0: -cw - sw, x1: -cw - curb_w, y: walk_h, color: walk_c },
-        Band { x0: -cw - curb_w, x1: -cw, y: walk_h, color: curb_c },
+        Band { x0: -kc - sw, x1: -kc - curb_w, y: walk_h, color: walk_c },
+        Band { x0: -kc - curb_w, x1: -kc, y: walk_h, color: curb_c },
     ];
+    if sec.parking > 0.0 {
+        bands.push(Band { x0: -kc, x1: -cw, y: surface, color: park_c });
+    }
     let m = class.median(kit) / 2.0;
     if m > 0.0 {
         bands.push(Band { x0: -cw, x1: -m, y: surface, color: road_c });
@@ -106,8 +167,11 @@ fn profile(kit: &Kit, class: RoadClass, state: RoadState) -> Vec<Band> {
     } else {
         bands.push(Band { x0: -cw, x1: cw, y: surface, color: road_c });
     }
-    bands.push(Band { x0: cw, x1: cw + curb_w, y: walk_h, color: curb_c });
-    bands.push(Band { x0: cw + curb_w, x1: cw + sw, y: walk_h, color: walk_c });
+    if sec.parking > 0.0 {
+        bands.push(Band { x0: cw, x1: kc, y: surface, color: park_c });
+    }
+    bands.push(Band { x0: kc, x1: kc + curb_w, y: walk_h, color: curb_c });
+    bands.push(Band { x0: kc + curb_w, x1: kc + sw, y: walk_h, color: walk_c });
     bands
 }
 
@@ -150,28 +214,40 @@ fn paint(mesh: &mut Mesh, path: &[PathPoint], x: f32, w: f32, y: f32, color: u8,
     }
 }
 
-fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, rng: &mut Rng, wear: u8) {
+fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, sec: Section, rng: &mut Rng, wear: u8) {
     let y = kit.num("road.surface_height") + kit.num("road.paint_lift");
     let w = kit.num("road.marking_width");
     let dash = Some((kit.num("road.dash_length"), kit.num("road.dash_gap")));
     let color = kit.color("road.marking");
     let fade = kit.num("road.wear_fade") * f32::from(wear);
     let mut keep = || !rng.chance(fade);
-    let cw = class.carriageway(kit) / 2.0;
+    let cw = sec.carriageway / 2.0;
     match class {
         RoadClass::Lane => {}
         RoadClass::Street => paint(mesh, path, 0.0, w, y, color, dash, &mut keep),
         RoadClass::Main => {
             paint(mesh, path, -w, w, y, color, None, &mut keep);
             paint(mesh, path, w, w, y, color, None, &mut keep);
-            paint(mesh, path, -cw / 2.0, w, y, color, dash, &mut keep);
-            paint(mesh, path, cw / 2.0, w, y, color, dash, &mut keep);
+            // two lanes each way only where the carriageway is wide enough
+            if sec.carriageway >= kit.num("road.two_lane_carriageway") {
+                paint(mesh, path, -cw / 2.0, w, y, color, dash, &mut keep);
+                paint(mesh, path, cw / 2.0, w, y, color, dash, &mut keep);
+            }
         }
         RoadClass::Avenue => {
             let m = class.median(kit) / 2.0;
             let mid = m + (cw - m) / 2.0;
             paint(mesh, path, -mid, w, y, color, dash, &mut keep);
             paint(mesh, path, mid, w, y, color, dash, &mut keep);
+        }
+    }
+    // parking strips: an edge line along the carriageway and short lines
+    // between the bays
+    if sec.parking > 0.0 {
+        let bay = kit.num("road.bay_length");
+        for side in [-1.0f32, 1.0] {
+            paint(mesh, path, side * (cw + w / 2.0), w, y, color, None, &mut keep);
+            paint(mesh, path, side * (cw + sec.parking / 2.0), sec.parking - w, y, color, Some((w, bay - w)), &mut keep);
         }
     }
 }
@@ -193,12 +269,12 @@ fn blotch(mesh: &mut Mesh, c: V3, r: f32, rng: &mut Rng, color: u8) {
 }
 
 /// Patches, potholes, cracks and weeds for a worn road.
-fn wear_details(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, rng: &mut Rng, wear: u8) {
+fn wear_details(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section, rng: &mut Rng, wear: u8) {
     if wear == 0 {
         return;
     }
     let len = path.last().map_or(0.0, |p| p.dist);
-    let cw = class.carriageway(kit) / 2.0;
+    let cw = sec.carriageway / 2.0;
     let y = kit.num("road.surface_height") + kit.num("road.paint_lift") * 0.5;
     let area = len * cw * 2.0;
     let per_100 = kit.num(&format!("road.wear{wear}.defects_per_100m2"));
@@ -234,20 +310,20 @@ fn wear_details(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass
     }
     if wear >= 2 {
         // weeds in the sidewalk joints
-        let sw = class.sidewalk(kit);
+        let sw = sec.sidewalk;
         let walk_y = kit.num("road.curb_height");
         for _ in 0..(len / kit.num("road.weed_spacing")) as usize {
             let (p, right, _) = sample(rng);
             let side = if rng.chance(0.5) { 1.0 } else { -1.0 };
-            let x = side * (cw + rng.range(0.3, sw - 0.1));
+            let x = side * (sec.curb() + rng.range(0.3, sw - 0.1));
             let c = add(add(p, scale(right, x)), [0.0, walk_y, 0.0]);
             crate::nature::tuft(mesh, c, rng.range(0.2, 0.35), rng, kit.color("nature.weed"));
         }
     }
 }
 
-fn construction_props(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, rng: &mut Rng) {
-    let cw = class.carriageway(kit) / 2.0;
+fn construction_props(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section, rng: &mut Rng) {
+    let cw = sec.carriageway / 2.0;
     let y = kit.num("road.surface_height");
     let spacing = kit.num("road.cone_spacing");
     let len = path.last().map_or(0.0, |p| p.dist);
@@ -303,9 +379,9 @@ pub fn barrier(kit: &Kit, mesh: &mut Mesh, p: V3, right: V3, w: f32) {
 }
 
 /// Joint grid of the sidewalk slabs (`town.slab`) on both sidewalks.
-fn sidewalk_joints(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass) {
-    let cw = class.carriageway(kit) / 2.0;
-    let (x0, x1) = (cw + kit.num("road.curb_width"), cw + class.sidewalk(kit));
+fn sidewalk_joints(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section) {
+    let kc = sec.curb();
+    let (x0, x1) = (kc + kit.num("road.curb_width"), kc + sec.sidewalk);
     let y = kit.num("road.curb_height") + kit.num("road.paint_lift");
     let slab = kit.num("town.slab");
     let j = kit.num("town.joint");
@@ -321,18 +397,62 @@ fn sidewalk_joints(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadCl
     }
 }
 
-fn build_along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, path: &[PathPoint], width_at: &dyn Fn(f32) -> f32, keys: &[u64]) -> Mesh {
+/// Street drainage: a gully grate in the gutter on both sides every
+/// `road.drain_spacing`, and a round manhole cover in the middle of the
+/// right-hand lane every `road.manhole_spacing`.
+fn drains(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section) {
+    let len = path.last().map_or(0.0, |p| p.dist);
+    let cw = sec.carriageway / 2.0;
+    let y = kit.num("road.surface_height") + kit.num("road.paint_lift");
+    let (gl, gw) = (kit.num("road.grate_length"), kit.num("road.grate_width"));
+    let grate = kit.color("road.grate");
+    let frame = kit.color("road.grate_frame");
+    let at = |d: f32| {
+        let i = path.partition_point(|p| p.dist <= d).clamp(1, path.len() - 1);
+        let (a, b) = (path[i - 1], path[i]);
+        let t = if b.dist > a.dist { (d - a.dist) / (b.dist - a.dist) } else { 0.0 };
+        (lerp(a.pos, b.pos, t), norm(lerp(a.right, b.right, t)), norm(sub(b.pos, a.pos)))
+    };
+    let spacing = kit.num("road.drain_spacing");
+    let mut d = spacing / 2.0;
+    while d < len - gl {
+        let (p, right, fwd) = at(d);
+        for side in [-1.0f32, 1.0] {
+            let c = add(add(p, scale(right, side * (sec.curb() - gw / 2.0 - 0.05))), [0.0, y, 0.0]);
+            let (u, v) = (scale(fwd, gl / 2.0), scale(right, gw / 2.0));
+            let corner = |su: f32, sv: f32, k: f32| add(add(c, scale(u, su * k)), scale(v, sv * k));
+            // frame, then the darker grate a little inside and above it
+            mesh.quad(corner(-1.0, -1.0, 1.0), corner(-1.0, 1.0, 1.0), corner(1.0, 1.0, 1.0), corner(1.0, -1.0, 1.0), frame);
+            let lift = |q: V3| add(q, [0.0, 0.003, 0.0]);
+            mesh.quad(lift(corner(-1.0, -1.0, 0.8)), lift(corner(-1.0, 1.0, 0.8)), lift(corner(1.0, 1.0, 0.8)), lift(corner(1.0, -1.0, 0.8)), grate);
+        }
+        d += spacing;
+    }
+    let spacing = kit.num("road.manhole_spacing");
+    let r = kit.num("road.manhole_radius");
+    let mut d = spacing / 2.0 + spacing / 4.0;
+    while d < len - r {
+        let (p, right, _) = at(d);
+        let c = add(add(p, scale(right, cw / 2.0)), [0.0, y - 0.004, 0.0]);
+        mesh.cylinder(c, r, r, 0.008, 12, kit.color("road.manhole"), true);
+        d += spacing;
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: RoadState, path: &[PathPoint], width_at: &dyn Fn(f32) -> f32, keys: &[u64]) -> Mesh {
     let mut mesh = Mesh::new();
     let mut rng = Rng::for_object(seed, "road", keys);
-    extrude(&mut mesh, path, &profile(kit, class, state), width_at);
+    extrude(&mut mesh, path, &profile(kit, class, sec, state), width_at);
     match state {
-        RoadState::Construction => construction_props(kit, &mut mesh, path, class, &mut rng),
+        RoadState::Construction => construction_props(kit, &mut mesh, path, sec, &mut rng),
         _ => {
-            markings(kit, &mut mesh, path, class, &mut rng, state.wear());
+            markings(kit, &mut mesh, path, class, sec, &mut rng, state.wear());
+            drains(kit, &mut mesh, path, sec);
             if (width_at(0.0) - width_at(1.0)).abs() < 1e-4 {
-                sidewalk_joints(kit, &mut mesh, path, class);
+                sidewalk_joints(kit, &mut mesh, path, sec);
             }
-            wear_details(kit, &mut mesh, path, class, &mut rng, state.wear());
+            wear_details(kit, &mut mesh, path, sec, &mut rng, state.wear());
         }
     }
     mesh
@@ -343,7 +463,7 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, path: &
 pub fn straight(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, len: f32, key: u64) -> Mesh {
     let steps = (len / kit.num("road.segment_length")).ceil().max(1.0) as usize;
     let pts: Vec<[f32; 2]> = (0..=steps).map(|i| [0.0, -len / 2.0 + len * i as f32 / steps as f32]).collect();
-    build_along(kit, seed, class, state, &sample_path(&pts), &|_| 1.0, &[0, key])
+    build_along(kit, seed, class, Section::of(kit, class), state, &sample_path(&pts), &|_| 1.0, &[0, key])
 }
 
 /// Road along a ground polyline, corners mitred so that every band keeps its
@@ -357,7 +477,16 @@ pub fn along(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, points: &
     for p in &mut path {
         p.right = scale(p.right, squeeze);
     }
-    build_along(kit, seed, class, state, &path, &|_| 1.0, &[3, key])
+    build_along(kit, seed, class, Section::of(kit, class), state, &path, &|_| 1.0, &[3, key])
+}
+
+/// Road along a ground polyline like [`along`], with its own cross-section
+/// (see [`Section::fit`]) instead of a sideways squeeze.
+pub fn along_section(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: RoadState, points: &[[f32; 2]], key: u64) -> Mesh {
+    if points.len() < 2 {
+        return Mesh::new();
+    }
+    build_along(kit, seed, class, sec, state, &sample_path(points), &|_| 1.0, &[3, key])
 }
 
 /// Quarter curve turning towards +X with centre-line radius `radius`. Starts
@@ -370,7 +499,7 @@ pub fn curve(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, radius: f
             [radius - radius * a.cos(), radius * a.sin()]
         })
         .collect();
-    build_along(kit, seed, class, state, &sample_path(&pts), &|_| 1.0, &[1, key])
+    build_along(kit, seed, class, Section::of(kit, class), state, &sample_path(&pts), &|_| 1.0, &[1, key])
 }
 
 /// Width transition from `from` (at -len/2) to the wider or narrower `to`
@@ -386,7 +515,7 @@ pub fn transition(kit: &Kit, seed: u64, from: RoadClass, to: RoadClass, state: R
         let s = t * t * (3.0 - 2.0 * t);
         (wf + (wt - wf) * s) / wmax
     };
-    build_along(kit, seed, wide, state, &sample_path(&pts), &smooth, &[2, key])
+    build_along(kit, seed, wide, Section::of(kit, wide), state, &sample_path(&pts), &smooth, &[2, key])
 }
 
 /// Square junction piece of side `total_width`, centred on the origin. One
@@ -397,7 +526,7 @@ pub fn junction(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, arms: 
     let mut rng = Rng::for_object(seed, "road", &[3, key]);
     let half = class.total_width(kit) / 2.0;
     let cw = class.carriageway(kit) / 2.0;
-    let bands = profile(kit, class, state);
+    let bands = profile(kit, class, Section::of(kit, class), state);
     let walk = bands[0];
     let road = bands.iter().find(|b| b.y < walk.y || state == RoadState::Construction).copied().unwrap_or(walk);
     let road_c = if state == RoadState::Construction { kit.color("road.gravel") } else { kit.color("road.asphalt") };
@@ -450,7 +579,7 @@ pub fn junction(kit: &Kit, seed: u64, class: RoadClass, state: RoadState, arms: 
     }
     if state.wear() > 0 {
         let path = sample_path(&[[0.0, -half], [0.0, half]]);
-        wear_details(kit, &mut mesh, &path, class, &mut rng, state.wear());
+        wear_details(kit, &mut mesh, &path, Section::of(kit, class), &mut rng, state.wear());
     }
     mesh
 }

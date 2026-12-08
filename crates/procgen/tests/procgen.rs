@@ -77,10 +77,11 @@ fn output_is_deterministic_per_seed() {
 }
 
 #[test]
-fn road_widths_fill_whole_plot_cells_and_tops_face_up() {
+fn road_widths_fill_whole_grid_modules_and_tops_face_up() {
     for class in RoadClass::ALL {
         let w = class.total_width(kit());
-        assert!((w / 4.0).fract().abs() < 1e-4, "{class:?} is {w} m wide, not a multiple of the 4 m plot grid");
+        // the building grid's 2 m module (docs/konzepte/bauraster.md)
+        assert!((w / 2.0).fract().abs() < 1e-4, "{class:?} is {w} m wide, not a multiple of the 2 m module");
         let m = straight(kit(), 1, class, RoadState::Finished, 16.0, 0);
         let s = size(&m);
         assert!((s[0] - w).abs() < 1e-3 && (s[2] - 16.0).abs() < 1e-3, "{class:?}: {s:?}");
@@ -808,6 +809,55 @@ fn roads_lie_flat_over_repeated_points() {
     assert!(top < 0.5, "highest point {top} m");
 }
 
+#[test]
+fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
+    use procgen::roads::Section;
+    let k = kit();
+    let min_cw = k.num("road.min_carriageway");
+    let min_sw = k.num("road.min_sidewalk");
+    assert!(min_cw >= 2.0 * 1.8, "a car (1.8 m) on each side of the centre line");
+    for class in RoadClass::ALL {
+        for tenth in 30..=300 {
+            let width = tenth as f32 / 10.0;
+            let sec = Section::fit(k, class, width);
+            assert!(sec.carriageway >= min_cw, "{class:?} {width} m: carriageway {}", sec.carriageway);
+            assert!(sec.sidewalk >= min_sw, "{class:?} {width} m: sidewalk {}", sec.sidewalk);
+            if width >= min_cw + 2.0 * min_sw {
+                assert!((sec.total() - width).abs() < 1e-3, "{class:?} {width} m: drawn {} m", sec.total());
+            }
+        }
+        // a street as wide as its class keeps the kit's section
+        assert_eq!(Section::fit(k, class, class.total_width(k)), Section::of(k, class));
+        // a street much narrower than its class has no parking strips
+        assert_eq!(Section::fit(k, class, class.total_width(k) * 0.6).parking, 0.0);
+    }
+    // the drawn road is as wide as its section
+    let line = [[0.0, 0.0], [0.0, 20.0]];
+    let sec = Section::fit(k, RoadClass::Lane, 5.0);
+    let m = procgen::roads::along_section(k, 1, RoadClass::Lane, sec, RoadState::Finished, &line, 7);
+    let (lo, hi) = m.positions.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[0]), hi.max(p[0])));
+    assert!((hi - lo - 5.0).abs() < 0.05, "drawn {} m", hi - lo);
+}
+
+#[test]
+fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
+    // the gutter is at the curb, behind the parking strip
+    use procgen::roads::Section;
+    let k = kit();
+    let line = [[0.0, 0.0], [0.0, 100.0]];
+    let sec = Section::of(k, RoadClass::Street);
+    let m = procgen::roads::along_section(k, 1, RoadClass::Street, sec, RoadState::Finished, &line, 7);
+    let cw = sec.carriageway / 2.0;
+    let grate = k.color("road.grate");
+    let manhole = k.color("road.manhole");
+    let near = |c: u8, x: f32, tol: f32| m.positions.iter().zip(&m.colors).filter(|(p, col)| **col == c && (p[0] - x).abs() < tol).count();
+    let gw = k.num("road.grate_width");
+    let edge = sec.curb() - gw / 2.0 - 0.05;
+    assert!(near(grate, edge, gw) > 0 && near(grate, -edge, gw) > 0, "grates on both sides");
+    assert!(near(manhole, cw / 2.0, 0.5) + near(manhole, -cw / 2.0, 0.5) > 0, "manhole in a lane");
+    assert_eq!(near(manhole, 0.0, 0.5), 0, "not on the centre line");
+}
+
 /// Sizes measured in real towns (docs/berichte/stadtmuster-ganze-staedte.md): row houses 11 to 14 m
 /// wide and 12 m deep, big-city blocks 20 by 23 m, detached houses 12 by 12 m, semi-detached 9 to 11 m.
 #[test]
@@ -928,4 +978,126 @@ fn halls_have_door_sign_and_places_for_trucks() {
         assert!(b.size()[0] <= 1.2 + 1e-4 && b.size()[2] <= 0.8 + 1e-4, "pallets are 1.2 by 0.8 m");
     }
     assert!(industry::trolley_shelter(kit()).triangle_count() <= 400);
+}
+
+// ---------------------------------------------------------------- modular house kit
+
+use procgen::modkit::{self, GroundUse, KitLot, Module};
+
+fn kit_lots() -> Vec<KitLot> {
+    let uses = [GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop];
+    let mut lots = Vec::new();
+    let mut key = 0;
+    // the widths the town generator hands out: 6 to 14 m, corners up to 20 m
+    for w in [6.0, 8.0, 10.0, 12.0, 14.0, 20.0] {
+        for storeys in 1..=5u8 {
+            for ground in uses {
+                key += 1;
+                lots.push(KitLot::new(w, 8.0 + (key % 4) as f32 * 2.0, storeys, ground, key));
+            }
+        }
+    }
+    lots
+}
+
+#[test]
+fn kit_modules_fill_their_grid_cell_and_stay_inside_the_budget() {
+    let tint = modkit::plan(kit(), 7, &KitLot::new(8.0, 10.0, 2, GroundUse::Home, 1)).tint;
+    for module in Module::ALL {
+        let m = modkit::placeholder(kit(), module, &tint);
+        let b = m.bounds().expect("not empty");
+        let hw = kit().num("kit.grid") * module.cells() as f32 / 2.0;
+        let h = module.height(kit());
+        assert!(b.min[0] >= -hw - 1e-4 && b.max[0] <= hw + 1e-4, "{module:?} leaves its cell sideways");
+        assert!(m.triangle_count() <= module.budget(), "{module:?}: {} triangles", m.triangle_count());
+        if module.is_wall() {
+            // the wall fills the cell exactly and nothing lies behind it
+            assert!((b.min[0] + hw).abs() < 1e-4 && (b.max[0] - hw).abs() < 1e-4, "{module:?} does not span its cell");
+            assert!(b.min[1].abs() < 1e-4 && (b.max[1] - h).abs() < 1e-4, "{module:?} is not {h} m high");
+            assert!(b.min[2] >= -1e-4, "{module:?} reaches behind the wall");
+        } else {
+            assert!(b.max[1] <= h + 0.06, "{module:?} is higher than {h} m");
+        }
+    }
+}
+
+#[test]
+fn kit_houses_cover_every_cell_of_the_front_exactly_once() {
+    let g = kit().num("kit.grid");
+    for lot in kit_lots() {
+        let h = modkit::plan(kit(), 7, &lot);
+        assert_eq!(h.cells as f32 * g, lot.w, "key {}", lot.key);
+        // wall height covered per cell column, front and back
+        for (z, name) in [(lot.d / 2.0, "front"), (-lot.d / 2.0, "back")] {
+            let mut covered = vec![0.0_f32; h.cells];
+            for p in h.placements.iter().filter(|p| p.module.is_wall() && (p.at[2] - z).abs() < 1e-4) {
+                let first = ((p.at[0] + lot.w / 2.0) / g - p.module.cells() as f32 / 2.0).round() as usize;
+                for c in covered.iter_mut().skip(first).take(p.module.cells()) {
+                    // modules stack without a gap: each starts where the column ends
+                    assert!((*c - p.at[1]).abs() < 1e-4, "key {} {name}: {:?} at {} on a column {} high", lot.key, p.module, p.at[1], *c);
+                    *c += p.module.height(kit());
+                }
+            }
+            assert!(covered.iter().all(|c| (c - h.wall_h).abs() < 1e-4), "key {} {name}: columns {covered:?}, walls {}", lot.key, h.wall_h);
+        }
+    }
+}
+
+#[test]
+fn kit_ground_floors_hold_a_door_and_their_trade() {
+    for lot in kit_lots() {
+        let h = modkit::plan(kit(), 7, &lot);
+        let has = |m: Module| h.placements.iter().any(|p| p.module == m && p.at[1] == 0.0 && p.at[2] > 0.0);
+        assert!(has(Module::DoorA) || has(Module::DoorB) || has(Module::ShopDoor), "key {}: no door", lot.key);
+        match lot.ground {
+            GroundUse::Home => assert!(!has(Module::ShopWindow) && !has(Module::KioskWindow) && !has(Module::WorkshopGate), "key {}", lot.key),
+            GroundUse::Shop => assert!(has(Module::ShopDoor) && has(Module::ShopWindow), "key {}", lot.key),
+            GroundUse::Kiosk => assert!(has(Module::KioskWindow) && (has(Module::DoorA) || has(Module::DoorB)), "key {}", lot.key),
+            GroundUse::Workshop => assert!(has(Module::WorkshopGate) && (has(Module::DoorA) || has(Module::DoorB)), "key {}", lot.key),
+        }
+        let m = modkit::assemble(kit(), &h);
+        assert!(m.socket_named("socket_door").is_some() && m.socket_named("socket_mailbox").is_some(), "key {}", lot.key);
+        assert_eq!(m.socket_named("socket_sign").is_some(), lot.ground != GroundUse::Home, "key {}", lot.key);
+    }
+}
+
+#[test]
+fn kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget() {
+    let mut plans = std::collections::HashSet::new();
+    for lot in kit_lots() {
+        let h = modkit::plan(kit(), 7, &lot);
+        assert_eq!(h, modkit::plan(kit(), 7, &lot), "key {}", lot.key);
+        let m = modkit::assemble(kit(), &h);
+        let b = m.bounds().expect("not empty");
+        assert!(b.min[1] >= -1e-4 && b.max[0] <= lot.w / 2.0 + 1e-3 && b.min[0] >= -lot.w / 2.0 - 1e-3, "key {} leaves its plot", lot.key);
+        let limit = if lot.w <= 14.0 { 4000 } else { 5600 };
+        assert!(m.triangle_count() <= limit, "key {} {} m, {} storeys: {} triangles", lot.key, lot.w, lot.storeys, m.triangle_count());
+        // same plot, other houses: the look changes
+        for key in 1000..1006 {
+            let other = modkit::plan(kit(), 7, &KitLot { key, ..lot });
+            plans.insert(format!("{:?}{:?}", other.tint, other.placements.iter().map(|p| p.module).collect::<Vec<_>>()));
+        }
+    }
+    assert!(plans.len() > kit_lots().len() * 4, "only {} different houses", plans.len());
+}
+
+#[test]
+fn kit_templates_match_the_grid() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/pipeline");
+    let read = |p: std::path::PathBuf| -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))).expect("json") };
+    let data = read(root.join("kit.json"));
+    for (name, key) in [("grid_m", "kit.grid"), ("storey_h_m", "kit.storey_h"), ("shop_h_m", "kit.shop_h")] {
+        assert_eq!(data[name].as_f64().expect("number") as f32, kit().num(key), "{name}");
+    }
+    for role in data["roles"].as_object().expect("roles").values() {
+        assert!(kit().palette.index(role.as_str().expect("id")).is_some(), "role colour {role}");
+    }
+    for module in Module::ALL {
+        let Some(id) = module.template() else { continue };
+        let t = read(root.join("models").join(format!("{id}.json")));
+        assert_eq!(t["kit"]["cells"].as_u64().expect("cells") as usize, module.cells(), "{id}");
+        assert_eq!(t["kit"]["height_m"].as_f64().expect("height") as f32, module.height(kit()), "{id}");
+        assert_eq!(t["kit"]["kind"] == "wall", module.is_wall(), "{id}");
+        assert!(t["triangles"][1].as_u64().expect("budget") as usize <= 400 && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
+    }
 }

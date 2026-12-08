@@ -1497,7 +1497,12 @@ impl RoadNet {
         if !d.forward {
             c.reverse();
         }
-        lateral(&c, p)
+        match lateral(&c, p) {
+            // a way of no length (two arms meeting at one point): on it
+            // where it is, the right side has no meaning
+            (i64::MAX, _) => (c.first().map_or(i64::MAX, |&q| dist(p, q)), 1),
+            found => found,
+        }
     }
 
     /// Is `p` on the asphalt of junction `j` (its plate, turning circle or

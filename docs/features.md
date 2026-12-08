@@ -93,7 +93,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/stadtgenerierung.md`
 - Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`, `crates/client/src/world/parked.rs`, `crates/client/src/world/trip.rs`
 - Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes; fahrende Autos folgen `car.trip`; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
-- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
+- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `corners_a_street_bends_round_are_brought_back_inside_the_curve`, `unfolding_drops_spikes_and_crowded_points`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
@@ -114,7 +114,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/procgen/`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: alle Galerie-Teile sind gültige Meshes im Budget, Ausgabe deterministisch, Pakete in DIN-Größen, Container in ISO-Größen, Bänder und Laternen entlang von Linien mit doppelten Punkten liegen flach und stehen seitlich.
-- Wächter: `every_gallery_piece_is_valid_mesh_data`, `output_is_deterministic_per_seed`, `roads_lie_flat_over_repeated_points`, `lamps_stand_beside_a_line_with_repeated_points`, `parcels_have_exact_din_sizes_and_label_sockets`, `containers_have_iso_sizes`
+- Wächter: `every_gallery_piece_is_valid_mesh_data`, `output_is_deterministic_per_seed`, `roads_lie_flat_over_repeated_points`, `narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks`, `streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane`, `lamps_stand_beside_a_line_with_repeated_points`, `parcels_have_exact_din_sizes_and_label_sockets`, `containers_have_iso_sizes`
 
 ## Gebäudebaukasten
 - Thread: Gebäudebaukasten
@@ -129,6 +129,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/industry.rs`
 - Darf nicht kaputtgehen: Werkstätten, Lagerhallen, Fabriken und Supermärkte entstehen in jeder Breite und Tiefe aus Grundfläche und Startwert immer gleich, füllen ihre Grundfläche, bleiben im Dreiecksbudget und haben Andockpunkte für Tür, Firmenschild, Ladetore und Schornsteinrauch.
 - Wächter: `halls_differ_by_key_and_repeat_by_seed`, `halls_fill_their_footprint_and_stay_inside_the_budget`, `halls_have_door_sign_and_places_for_trucks`
+
+## Modularer Hausbaukasten: Zusammenbau und Platzhalter
+- Thread: Gebäudebaukasten
+- Spec: `docs/specs/art-style-und-meshy.md`
+- Dateien: `crates/procgen/src/modkit.rs`, `assets/pipeline/kit.json`, `tools/asset-pipeline/blender/kit_fit.py`, `assets/pipeline/models/bld_kit_window_plain.json` und elf weitere Vorlagen dieser Art
+- Darf nicht kaputtgehen: Ein Haus ist eine Liste von Modulen auf dem Raster (2 m breit, 3 m je Geschoss, 4 m im Erdgeschoss mit Gewerbe). Jede Zelle der Fassade ist genau einmal belegt, jedes Haus hat eine Tür, Laden, Kiosk und Werkstatt bekommen ihre Module und ein Schild. Platzhalter und Vorlagen haben dieselben Maße wie das Raster.
+- Wächter: `kit_modules_fill_their_grid_cell_and_stay_inside_the_budget`, `kit_houses_cover_every_cell_of_the_front_exactly_once`, `kit_ground_floors_hold_a_door_and_their_trade`, `kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget`, `kit_templates_match_the_grid`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets

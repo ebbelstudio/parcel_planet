@@ -716,6 +716,12 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 {
             ctx.entry_error("building", id, "footprint_m", "must be greater than 0");
         }
+        if b.storeys.0 == 0 || b.storeys.0 > b.storeys.1 {
+            ctx.entry_error("building", id, "storeys", "needs 1 <= fewest <= most");
+        }
+        if b.ground.is_some() && b.kind == BuildingKind::Home {
+            ctx.entry_error("building", id, "ground", "is for shops and workplaces only");
+        }
         match (b.kind, b.wealth) {
             (BuildingKind::Home, None) => {
                 ctx.entry_error("building", id, "wealth", "a home needs a wealth level")

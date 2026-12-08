@@ -309,7 +309,10 @@ fn traffic_lanes_match_the_drawn_streets() {
     for (i, class) in ["lane", "street", "main"].iter().enumerate() {
         let c = ron_number(&kit, &format!("road.{class}.carriageway\""));
         let w = ron_number(&kit, &format!("road.{class}.sidewalk\""));
-        let want = (c / (c + 2.0 * w) * 1000.0).round();
+        let p = ron_number(&kit, &format!("road.{class}.parking\""));
+        // the carriageway cars drive on, as a share of the whole width
+        // (parking strips and sidewalks on both sides)
+        let want = (c / (c + 2.0 * (p + w)) * 1000.0).round();
         assert!(
             (shares[i] - want).abs() <= 1.0,
             "{class}: {} permille, the kit draws {want}",
