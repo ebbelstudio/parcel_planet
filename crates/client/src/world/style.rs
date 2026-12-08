@@ -70,6 +70,24 @@ pub struct WorldStyle {
     pub minimap: MinimapStyle,
     pub daylight: DaylightStyle,
     pub furniture: FurnitureStyle,
+    pub signals: SignalStyle,
+}
+
+/// Lamps of the traffic lights (`world::signals`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalStyle {
+    /// Palette ids of the red, amber and green lamp.
+    pub colors: [String; 3],
+    /// Emissive strength of a lit lamp.
+    pub glow: f32,
+    pub lamp_radius_m: f32,
+    /// Share of the green time at its end that shows amber.
+    pub amber_share: f32,
+    /// How far (m) the game's junction may lie from the drawn one, and how
+    /// far (degrees) its arm from the drawn arm, for a light to follow it.
+    pub match_m: f32,
+    pub match_deg: f32,
 }
 
 /// Street furniture (`world::furniture`): distances in metres.
@@ -307,9 +325,12 @@ pub struct PlotStyle {
     pub garden_lift_m: f32,
     /// Garage: width, depth, height (metres).
     pub garage_m: [f32; 3],
-    /// Cars of a house without room on its plot park at the kerb: distance
-    /// of the car's middle in front of the plot, spacing, at most so many.
-    pub kerb_park_m: f32,
+    /// Cars of a house without room on its plot park in the street's bays:
+    /// within this reach of the plot front, one per `kerb_spacing_m` of plot
+    /// width, at most `kerb_cars_max`.
+    pub kerb_bay_reach_m: f32,
+    /// Length of a car, for the self-check that no two kerb cars overlap.
+    pub kerb_car_length_m: f32,
     pub kerb_spacing_m: f32,
     pub kerb_cars_max: usize,
     /// Models that furnish green yards; `front_prop` (an index) goes into

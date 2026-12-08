@@ -167,8 +167,6 @@ pub fn length(pts: &[[f32; 2]]) -> f32 {
     pts.windows(2).map(|w| dist(w[0], w[1])).sum()
 }
 
-/// The polyline without its first `from_start` and last `from_end` metres
-/// (arc length). Empty when nothing is left.
 /// Shortest distance from `p` to the polyline `pts`.
 pub fn distance_to(pts: &[[f32; 2]], p: [f32; 2]) -> f32 {
     closest_on(pts, p).map_or(f32::INFINITY, |(c, _)| Vec2::from(c).distance(Vec2::from(p)))
@@ -188,6 +186,27 @@ pub fn closest_on(pts: &[[f32; 2]], p: [f32; 2]) -> Option<([f32; 2], [f32; 2])>
         })
         .min_by(|x, y| x.0.distance_squared(q).total_cmp(&y.0.distance_squared(q)))
         .map(|(c, d)| (c.to_array(), d.to_array()))
+}
+
+/// Arc length along the polyline `pts` to its point closest to `p`.
+pub fn distance_along(pts: &[[f32; 2]], p: [f32; 2]) -> f32 {
+    let q = Vec2::from(p);
+    let mut start = 0.0;
+    let mut best = (f32::INFINITY, 0.0);
+    for w in pts.windows(2) {
+        let (a, b) = (Vec2::from(w[0]), Vec2::from(w[1]));
+        let ab = b - a;
+        let l = ab.length();
+        if l > 1e-6 {
+            let t = ((q - a).dot(ab) / (l * l)).clamp(0.0, 1.0);
+            let d = (a + ab * t).distance_squared(q);
+            if d < best.0 {
+                best = (d, start + l * t);
+            }
+        }
+        start += l;
+    }
+    best.1
 }
 
 /// The closed outline `pts` without folds: drops points closer than
@@ -231,6 +250,8 @@ pub fn densify_ring(pts: &[(f64, f64)], step: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// The polyline without its first `from_start` and last `from_end` metres
+/// (arc length). Empty when nothing is left.
 pub fn cut(pts: &[[f32; 2]], from_start: f32, from_end: f32) -> Vec<[f32; 2]> {
     let total = length(pts);
     let (a, b) = (from_start.max(0.0), total - from_end.max(0.0));
