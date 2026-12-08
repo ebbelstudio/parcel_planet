@@ -325,6 +325,11 @@ pub struct Building {
     /// Towns with fewer inhabitants get no building of this type.
     #[serde(default)]
     pub min_population: u32,
+    /// Parking spaces for customers on the plot of a business that
+    /// stands on its own; spaces for the staff follow from the jobs
+    /// (`staff_stall_permille`).
+    #[serde(default)]
+    pub customer_stalls: u32,
 }
 
 /// What a hall is used for; the look follows from it.
@@ -481,6 +486,14 @@ pub struct StreetGen {
     /// down to this share of its width and depth.
     #[serde(default)]
     pub hall_min_permille: u32,
+    /// Parking spaces for the staff on the plot of a business, per
+    /// thousand jobs.
+    #[serde(default)]
+    pub staff_stall_permille: u32,
+    /// Yard a parking space takes with its share of the lane; a plot
+    /// holds no more spaces than its yard has room for.
+    #[serde(default)]
+    pub stall_m2: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.

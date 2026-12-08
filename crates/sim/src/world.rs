@@ -148,6 +148,23 @@ fn ground_use(t: &content::Building) -> content::GroundUse {
     })
 }
 
+/// Parking spaces in the yard of a business: those its customers and
+/// staff need, as far as the yard beside the house has room.
+fn stalls(plot: &town::Plot, t: &content::Building, p: &content::StreetGen, drive: bool) -> u16 {
+    let Some(house) = plot.house else {
+        return 0;
+    };
+    let room_dm2 = if drive {
+        (plot.width_dm * plot.depth_dm).saturating_sub(house.width_dm * house.depth_dm)
+    } else {
+        plot.width_dm * plot.front_dm
+    };
+    let wanted = t.customer_stalls + t.jobs * p.staff_stall_permille / 1000;
+    wanted
+        .min(room_dm2 / 100 / p.stall_m2.max(1))
+        .min(u32::from(u16::MAX)) as u16
+}
+
 /// Which building types are blocks of flats: homes of detached form with
 /// more residents than the smallest such home of their wealth.
 fn flat_types(content: &ContentSet, type_ids: &[&BuildingTypeId]) -> Vec<bool> {
@@ -499,9 +516,23 @@ fn assign_plots(
         } else {
             town::place_house(plot, (w, fd * 10));
             town::settle_yard(plot, streets);
-            // A yard to work in, not a garden, in an estate.
-            if zone >= content::Zone::Trade && plot.yard == town::Yard::Garden {
+            // A yard to work in, not a garden, in an estate and around
+            // a workshop anywhere.
+            let works = ty(ti).ground == Some(content::GroundUse::Workshop);
+            if (zone >= content::Zone::Trade || works) && plot.yard == town::Yard::Garden {
                 plot.yard = town::Yard::Paved;
+            }
+        }
+        // A business on a plot of its own lets staff and customers park
+        // in its yard; without a drive past the house only before it.
+        let parks = plot.yard != town::Yard::Garden || ty(ti).customer_stalls > 0;
+        if !plot.attached && ty(ti).kind != BuildingKind::Home && parks {
+            let hall = plot.hall_yard.is_some();
+            let drive = hall || town::drive_fits(plot, streets);
+            plot.stalls = stalls(plot, ty(ti), streets, drive);
+            if plot.stalls > 0 && drive && !hall {
+                plot.yard = town::Yard::Parking;
+                plot.access = town::Access::Drive;
             }
         }
         plot.building = Some(first_building + i as u32);
