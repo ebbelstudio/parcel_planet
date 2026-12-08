@@ -9,7 +9,9 @@
 
 use crate::citizens::{Citizens, NO_BUILDING};
 use crate::rng::roll_below;
+use crate::traffic::Trip;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// No car.
 pub const NO_CAR: u32 = u32::MAX;
@@ -27,6 +29,9 @@ pub struct Cars {
     /// While driven: where the trip began and when.
     pub from: Vec<u32>,
     pub depart_tick: Vec<u64>,
+    /// Cars on the road with their planned trip (`traffic`); cars on a
+    /// trip without a road route are not in here.
+    pub trips: BTreeMap<u32, Trip>,
 }
 
 impl Cars {
@@ -78,5 +83,10 @@ impl Cars {
             + self.parked_at.capacity() * 4
             + self.from.capacity() * 4
             + self.depart_tick.capacity() * 8
+            + self
+                .trips
+                .values()
+                .map(|t| 64 + t.hops.capacity() * std::mem::size_of::<crate::traffic::Hop>())
+                .sum::<usize>()
     }
 }

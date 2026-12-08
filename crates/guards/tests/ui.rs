@@ -11,7 +11,7 @@ fn root() -> PathBuf {
 /// Rust files of the kit's widgets and the client.
 fn ui_sources() -> Vec<(PathBuf, String)> {
     let mut out = Vec::new();
-    for dir in ["crates/ui_kit/src/widgets", "crates/client/src"] {
+    for dir in ["engine/ui_kit/src/widgets", "crates/client/src"] {
         collect(&root().join(dir), &mut out);
     }
     assert!(!out.is_empty(), "no ui sources found");
@@ -36,8 +36,9 @@ fn is_hex_color(s: &str) -> bool {
 
 #[test]
 fn no_hard_coded_colors_or_texts() {
-    // Raw colors are only allowed where tokens are converted to Bevy colors.
-    let color_ok = ["theme.rs"];
+    // Raw colors are only allowed where tokens are converted to Bevy colors
+    // and in the client's token tests, which compare the file with the spec.
+    let color_ok = ["theme.rs", "tokens.rs"];
     let mut problems = Vec::new();
     for (path, src) in ui_sources() {
         let name = path.file_name().unwrap().to_string_lossy().to_string();

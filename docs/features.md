@@ -78,8 +78,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: HUD
 - Spec: `docs/specs/ui-designsystem.md`
 - Dateien: `crates/client/src/hud.rs`, `crates/sim/src/score.rs`, `balance/ranking.ron`
-- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt.
-- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`
+- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt; die Uhr zeigt die Ortszeit der gezeigten Stadt mit Zeitzone, darunter die Weltzeit.
+- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`, `the_clock_shows_the_local_time_of_the_shown_city`
 
 ## Minimap als politische Karte
 - Thread: Staaten
@@ -91,9 +91,9 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Stadtansicht: Straßen, Grundstücke, Blöcke
 - Thread: Welt
 - Spec: `docs/specs/stadtgenerierung.md`
-- Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`, `crates/client/src/world/parked.rs`
-- Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
-- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
+- Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`, `crates/client/src/world/parked.rs`, `crates/client/src/world/trip.rs`
+- Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes; fahrende Autos folgen `car.trip`; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
+- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
@@ -121,7 +121,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/procgen/src/building.rs`, `tools/procgen-sheet/street.mjs`
 - Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild.
-- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`
+- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets
@@ -147,7 +147,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## UI-Kit und Tokens
 - Thread: UI-Kit
 - Spec: `docs/specs/ui-designsystem.md`
-- Dateien: `crates/ui_kit/`, `crates/ui_kit/tokens.ron`
+- Dateien: `engine/ui_kit/`, `crates/client/tokens.ron`, `crates/client/src/tokens.rs`, `crates/guards/tests/ui.rs`
 - Darf nicht kaputtgehen: keine festen Farben oder Texte im Code; Tokens gültig und lesbar; UI-IDs eindeutig.
 - Wächter: `no_hard_coded_colors_or_texts`, `builtin_tokens_are_valid`, `body_text_is_readable`, `tree_reports_missing_and_duplicate_ids`
 
@@ -171,3 +171,31 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `scripts/merge-to-main.sh`, `scripts/merge_check.py`, `scripts/githooks/`, `scripts/clean-targets.sh`, `docs/features.md`
 - Darf nicht kaputtgehen: main bewegt sich nur über das Tor; das Register bleibt gültig; Aufräumen löscht keine ignorierten Dateien ohne Sicherung.
 - Wächter: `features_register_is_valid`, `merge_gate_is_wired`
+
+## Straßenverkehr: Spuren, Routen, kein Durchfahren
+- Thread: Fundament
+- Spec: `docs/specs/strassenverkehr.md`
+- Dateien: `crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`, `crates/sim/src/query_roads.rs`, `balance/traffic.ron`
+- Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter.
+- Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`
+
+## Ortszeit und wandernde Sonne
+- Thread: Fundament
+- Spec: `docs/specs/ortszeit.md`
+- Dateien: `crates/sim/src/localtime.rs`, `balance/time.ron`
+- Darf nicht kaputtgehen: jede Stadt lebt nach ihrer Ortszeit in vollen Stunden zur Weltzeit; Einwohner kommen nach Ortszeit ihrer Stadt zur Arbeit; die erste Stadt hat den Abstand 0.
+- Wächter: `citizens_keep_the_local_time_of_their_city`
+
+## Autos mit Besitzer
+- Thread: Fundament
+- Spec: `docs/design-dokument.md`
+- Dateien: `crates/sim/src/cars.rs`, `balance/citizens.ron`
+- Darf nicht kaputtgehen: jedes Auto gehört genau einem Einwohner, steht, wo sein Besitzer ist, und fährt mit ihm; es gibt keine Autos ohne Besitzer.
+- Wächter: `cars_belong_to_citizens_and_go_with_them`
+
+## Tanken und Wartung der Flotte (Daten)
+- Thread: Fundament
+- Spec: `docs/specs/fuhrpark.md`
+- Dateien: `balance/fleet.ron`, `content/grid_parts/fleet.ron`
+- Darf nicht kaputtgehen: Verbrauch, Tank, Reichweite, Wartungsintervall und Preise der Fahrzeuge passen zusammen; eigene Tankstellen und Werkstätten sind günstiger als öffentliche.
+- Wächter: `fuel_and_service_values_must_be_consistent`

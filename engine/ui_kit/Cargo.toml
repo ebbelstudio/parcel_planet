@@ -1,6 +1,6 @@
 [package]
 name = "ui_kit"
-description = "UI kit of Parcel Planet: design tokens, components with fixed ids, UI tree for the test interface."
+description = "UI kit for Bevy games: design tokens, components with fixed ids, UI tree for the test interface. No game knowledge."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

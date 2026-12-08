@@ -78,6 +78,27 @@ pub struct House {
     pub depth_dm: u32,
 }
 
+/// What an outbuilding is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OutbuildingKind {
+    /// A shed or workshop at the back of the yard.
+    Shed,
+    /// A second house at the back of a deep plot.
+    RearHouse,
+}
+
+/// A small building behind the house, at the back of the plot. It faces
+/// the same way as the house (`Plot::front_deg`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outbuilding {
+    pub kind: OutbuildingKind,
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub width_dm: u32,
+    pub depth_dm: u32,
+}
+
 /// A plot: a four-cornered piece of a block with its front on a road.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Plot {
@@ -130,6 +151,9 @@ pub struct Plot {
     /// Building index (global) once a building stands here.
     pub building: Option<u32>,
     pub house: Option<House>,
+    /// A shed or rear house behind the house (set with the house).
+    #[serde(default)]
+    pub outbuilding: Option<Outbuilding>,
 }
 
 impl Plot {
@@ -509,6 +533,7 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
     let Some(house) = plot.house else {
         return;
     };
+    plot.outbuilding = outbuilding(plot, &house, p);
     if !matches!(plot.yard, Yard::Garage | Yard::Parking) {
         return;
     }
@@ -531,6 +556,71 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
         } else {
             Yard::Garden
         };
+    }
+}
+
+/// Some yards have a shed at the back, deep plots now and then a second
+/// house (measured on real towns, 08.12.2026). Which plot gets one follows
+/// from where it lies, so that the same town comes out the same.
+fn outbuilding(plot: &Plot, house: &House, p: &StreetGen) -> Option<Outbuilding> {
+    if plot.landmark {
+        return None;
+    }
+    let style = if plot.attached {
+        &p.centre.plots
+    } else {
+        &p.plots
+    };
+    let mix = (plot.x_dm as u32)
+        .wrapping_mul(2_654_435_761)
+        .wrapping_add((plot.y_dm as u32).wrapping_mul(40_503))
+        .wrapping_mul(2_246_822_519);
+    let (roll, corner) = ((mix >> 10) % 1000, mix & 1 == 0);
+    let c = plot.corners().map(|q| (i64::from(q.0), i64::from(q.1)));
+    let back = ((c[2].0 + c[3].0) / 2, (c[2].1 + c[3].1) / 2);
+    let front_deg = i64::from(plot.front_deg);
+    let fits = |kind: OutbuildingKind, (w, d): (u32, u32), gap: i64| {
+        let (w, d) = (i64::from(w) * 10, i64::from(d) * 10);
+        if w == 0 || d == 0 {
+            return None;
+        }
+        // In a back corner of the yard, or in the middle of its back.
+        let slide = if corner {
+            (dist(c[2], c[3]) - w) / 2 - 10
+        } else {
+            0
+        };
+        let m = geom::step(
+            geom::step(back, front_deg, d / 2 + 10),
+            front_deg + 90,
+            slide.max(0),
+        );
+        let corners = [(1, 1), (1, -1), (-1, -1), (-1, 1)].map(|(a, b)| {
+            geom::step(
+                geom::step(m, front_deg + 90, a * w / 2),
+                front_deg,
+                b * d / 2,
+            )
+        });
+        let f = dir(front_deg);
+        let h = (i64::from(house.x_dm), i64::from(house.y_dm));
+        // Distance behind the back wall of the house.
+        let behind =
+            ((h.0 - m.0) * f.0 + (h.1 - m.1) * f.1) / 1024 - i64::from(house.depth_dm) / 2 - d / 2;
+        (behind >= gap && corners.iter().all(|&q| inside(&c, q))).then_some(Outbuilding {
+            kind,
+            x_dm: m.0 as i32,
+            y_dm: m.1 as i32,
+            width_dm: w as u32,
+            depth_dm: d as u32,
+        })
+    };
+    if roll < style.rear_house_permille {
+        fits(OutbuildingKind::RearHouse, style.rear_house_m, 40)
+    } else if roll < style.rear_house_permille + style.shed_permille {
+        fits(OutbuildingKind::Shed, style.shed_m, 20)
+    } else {
+        None
     }
 }
 

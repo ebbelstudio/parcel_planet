@@ -174,14 +174,17 @@ WorldGen(
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),
             // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
-            kink_every_m: (40, 110),
+            // Im Kern öfter und unruhiger als außen.
+            kink_every_m: ((25, 60), (40, 110)),
             kink_max_deg: 15,
             kink_min_deg: 2,
-            kink_jitter_deg: 4,
+            kink_jitter_deg: (8, 4),
+            // Weiter dreht sich keine Straße von ihrer Anfangsrichtung weg.
+            turn_max_deg: 50,
             // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
             lobe_permille: 300,
         ),
-        area_per_building_m2: 720,
+        area_per_building_m2: 300,
         reserve_permille: 1050,
         grow_permille: 1120,
         max_attempts: 10,
@@ -190,7 +193,7 @@ WorldGen(
         park_radius_m: (18, 80),
         centre: (
             min_population: 400,
-            radius_permille: 450,
+            radius_permille: 900,
             // Der Rand des Kerns ist kein Kreis.
             edge_swing_permille: 200,
             square_radius_m: 22,
@@ -199,16 +202,21 @@ WorldGen(
             // Innenstadt: schmale Parzellen, Häuser Wand an Wand, kleiner Hinterhof.
             plots: (
                 block_m: (70, 100),
-                widths_m: [6, 8, 8],
+                widths_m: [6, 8, 8, 10, 12, 12, 14],
                 corner_m: 12,
                 depth_m: 18,
                 depth_min_m: 15,
                 depth_max_m: 27,
                 // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
-                reach_m: 60,
-                reach_min_permille: 300,
+                reach_m: 110,
+                reach_min_permille: 700,
                 // Schmale Streifen zwischen zwei Straßen bekommen Häuser, die von Straße zu Straße reichen.
                 strip_min_m: 9,
+                // Hinten im Hof: Schuppen oder Werkstatt, auf tiefen Grundstücken ab und zu ein Hinterhaus.
+                shed_permille: 220,
+                shed_m: (4, 3),
+                rear_house_permille: 220,
+                rear_house_m: (6, 7),
                 front_m: (0, 0),
                 back_min_m: 3,
                 side_min_m: 0,
@@ -233,6 +241,11 @@ WorldGen(
             // Gärten wachsen in das, was in der Blockmitte übrig bleibt.
             reach_m: 70,
             // Grundstücke sind nicht alle gleich: manche doppelt so breit, jedes mit eigener Tiefe.
+            // Hinten im Garten: Schuppen, selten ein zweites Haus.
+            shed_permille: 300,
+            shed_m: (4, 3),
+            rear_house_permille: 140,
+            rear_house_m: (7, 7),
             wide_permille: 220,
             reach_min_permille: 350,
             front_m: (2, 4),

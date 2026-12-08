@@ -63,6 +63,9 @@ struct Placer<'i, 's, 't, 'a> {
     skip: Option<u32>,
     /// Plot widths in dm, sorted, without doubles: outside and centre.
     widths: [Vec<i64>; 2],
+    /// Row widths of the centre in dm as listed: a width named twice
+    /// is drawn twice as often.
+    row_picks: Vec<i64>,
 }
 
 /// One stretch of a block edge between two corners.
@@ -377,6 +380,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
             stage: (dist(c, self.inp.m) / band).min(i64::from(u16::MAX)) as u16,
             building: None,
             house: None,
+            outbuilding: None,
         });
         if attached && let Some(l) = prev.filter(|&l| self.plots[l as usize].attached) {
             self.plots[l as usize].right = Some(id);
@@ -753,8 +757,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     // less than one step is left over.
                     let mut rest = left;
                     while rest >= narrow {
+                        let picks = if central { &self.row_picks } else { widths };
                         let fitting: Vec<i64> =
-                            widths.iter().copied().filter(|&w| w <= rest).collect();
+                            picks.iter().copied().filter(|&w| w <= rest).collect();
                         let w = fitting[rng.below(fitting.len() as u64) as usize];
                         row.push(w);
                         rest -= w;
@@ -984,6 +989,14 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         near: Vec::new(),
         fixed: Vec::new(),
         skip: None,
+        row_picks: inp
+            .p
+            .centre
+            .plots
+            .widths_m
+            .iter()
+            .map(|&w| i64::from(w) * 10)
+            .collect(),
         widths: [
             if inp.fronts_m.is_empty() {
                 &inp.p.plots.widths_m[..]

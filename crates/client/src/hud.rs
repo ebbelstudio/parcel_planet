@@ -12,6 +12,7 @@
 //! nothing itself. Refreshed twice a second of real time.
 
 use crate::world::GameLink;
+use crate::world::style::WorldStyle;
 use bevy::prelude::*;
 use bevy::ui::{Checked, InteractionDisabled};
 use serde_json::{Value, json};
@@ -22,7 +23,7 @@ use ui_kit::widgets::build::*;
 use ui_kit::widgets::theme::color;
 use ui_kit::widgets::{
     Explain, HudTone, SlantSide, Styled, Theme, UiActivatedMsg, UiElement,
-    UiText,
+    UiIcon, UiText,
 };
 use ui_kit::{UiId, t, ui_id};
 
@@ -37,6 +38,9 @@ const PLACE: &str = "hud.company.place";
 const PLACE_PROGRESS: &str = "hud.company.place_progress";
 const CLOCK_TIME: &str = "hud.clock.time";
 const CLOCK_DAY: &str = "hud.clock.day";
+const CLOCK_ZONE: &str = "hud.clock.zone";
+const CLOCK_WORLD: &str = "hud.clock.world";
+const CLOCK_SKY: &str = "hud.clock.sky";
 const TIMELINE: &str = "hud.timeline.track";
 pub const SHEET_PANEL: &str = "hud.balance_sheet.panel";
 const WORLD_PANEL: &str = "hud.world.panel";
@@ -311,7 +315,7 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                 });
             // Spawned last so it is drawn over the plates.
             block
-                .spawn(hud_badge("package", ColorToken::Firm(PLAYER_FIRM as u8)))
+                .spawn(hud_badge("package", ColorToken::Team(PLAYER_FIRM as u8)))
                 .entry::<Node>()
                 .and_modify(|mut n| {
                     n.position_type = PositionType::Absolute;
@@ -402,13 +406,38 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                             FontSize::Xxl,
                             FontWeight::Bold,
                         ));
-                        r.spawn(hud_text(
-                            Some(id(CLOCK_DAY)),
-                            HudTone::Accent,
-                            Label::Name(String::new()),
-                            FontSize::M,
-                            FontWeight::Bold,
-                        ));
+                        // Local day, city with its time zone and sun or moon,
+                        // world time small below (spec ortszeit.md).
+                        r.spawn(Node {
+                            flex_direction: FlexDirection::Column,
+                            ..default()
+                        })
+                        .with_children(|c| {
+                            c.spawn(hud_text(
+                                Some(id(CLOCK_DAY)),
+                                HudTone::Accent,
+                                Label::Name(String::new()),
+                                FontSize::M,
+                                FontWeight::Bold,
+                            ));
+                            c.spawn(row()).with_children(|z| {
+                                z.spawn((UiElement::new(id(CLOCK_SKY), K::Label), icon("sun", ColorToken::TextPrimary)));
+                                z.spawn(hud_text(
+                                    Some(id(CLOCK_ZONE)),
+                                    HudTone::Accent,
+                                    Label::Name(String::new()),
+                                    FontSize::S,
+                                    FontWeight::SemiBold,
+                                ));
+                            });
+                            c.spawn(hud_text(
+                                Some(id(CLOCK_WORLD)),
+                                HudTone::Accent,
+                                Label::Name(String::new()),
+                                FontSize::Xs,
+                                FontWeight::Regular,
+                            ));
+                        });
                     });
                     clock.spawn(row()).with_children(|r| {
                         for (step, (bid, icon_name, key)) in SPEEDS.iter().enumerate() {
@@ -698,6 +727,8 @@ struct HudData {
     place_permille: u32,
     /// Position in the week, permille.
     week_permille: u32,
+    /// Night in the shown city: the clock shows a moon.
+    night: bool,
     speeds: Vec<f32>,
 }
 
@@ -707,12 +738,43 @@ struct RowData {
     own: bool,
 }
 
-fn read_hud(link: &GameLink) -> Result<HudData, String> {
+fn read_hud(link: &GameLink, day: DayHours) -> Result<HudData, String> {
     let firm = PLAYER_FIRM;
     let sheet = link.query("firm.balance_sheet", &json!({"firm": firm, "viewer": firm}))?;
     let ranking = link.query("firm.ranking", &json!({"viewer": firm, "top": 3}))?;
     let summary = link.query("world.summary", &json!({}))?;
-    Ok(hud_data(&sheet, &ranking, &summary))
+    let cities = link.query("city.list", &json!({}))?;
+    let city = cities["cities"]
+        .as_array()
+        .and_then(|a| a.iter().find(|c| c["city"].as_u64() == Some(link.city)))
+        .cloned()
+        .unwrap_or(Value::Null);
+    Ok(hud_data(&sheet, &ranking, &summary, &city, day))
+}
+
+/// Daylight hours of the city view (world style), for sun or moon at the clock.
+#[derive(Clone, Copy, Debug)]
+struct DayHours {
+    sunrise: f32,
+    sunset: f32,
+}
+
+impl DayHours {
+    fn is_night(&self, hour: i64, minute: i64) -> bool {
+        let h = hour as f32 + minute as f32 / 60.0;
+        !(self.sunrise..self.sunset).contains(&h)
+    }
+}
+
+/// Time zone as written after "UTC": +3, -2, +5:30, +0.
+fn utc_offset(minutes: i64) -> String {
+    let sign = if minutes < 0 { '-' } else { '+' };
+    let (h, m) = (minutes.abs() / 60, minutes.abs() % 60);
+    if m == 0 {
+        format!("{sign}{h}")
+    } else {
+        format!("{sign}{h}:{m:02}")
+    }
 }
 
 fn int(v: &Value) -> i64 {
@@ -735,10 +797,14 @@ fn progress_to_next(own: i64, above: Option<i64>) -> u32 {
 }
 
 /// Pure mapping from query results to texts and rows (tested without Bevy).
-fn hud_data(sheet: &Value, ranking: &Value, summary: &Value) -> HudData {
-    let hour = int(&summary["hour"]);
-    let minute = int(&summary["minute"]);
-    let weekday = int(&summary["weekday"]);
+fn hud_data(sheet: &Value, ranking: &Value, summary: &Value, city: &Value, day_hours: DayHours) -> HudData {
+    // The clock, the day and the week follow the local time of the shown
+    // city; without one they fall back to the world time.
+    let local = if city["local"].is_object() { &city["local"] } else { summary };
+    let hour = int(&local["hour"]);
+    let minute = int(&local["minute"]);
+    let weekday = int(&local["weekday"]);
+    let world_time = format!("{:02}:{:02}", int(&summary["hour"]), int(&summary["minute"]));
     let mut texts = vec![
         (
             id(FIRM_NAME),
@@ -751,8 +817,19 @@ fn hud_data(sheet: &Value, ranking: &Value, summary: &Value) -> HudData {
             id(CLOCK_DAY),
             TextRef::key("ui-hud-day")
                 .arg("weekday", TextArg::Key(WEEKDAYS[weekday.rem_euclid(7) as usize].to_owned()))
-                .arg("day", TextArg::Int(int(&summary["day"])))
+                .arg("day", TextArg::Int(int(&local["day"])))
                 .into(),
+        ),
+        (
+            id(CLOCK_ZONE),
+            TextRef::key("ui-hud-zone")
+                .arg("city", TextArg::Name(city["name"].as_str().unwrap_or_default().to_string()))
+                .arg("offset", TextArg::Name(utc_offset(int(&city["utc_offset_minutes"]))))
+                .into(),
+        ),
+        (
+            id(CLOCK_WORLD),
+            TextRef::key("ui-hud-world-time").arg("time", TextArg::Name(world_time)).into(),
         ),
     ];
     for (part, _, field) in SHEET_LINES {
@@ -862,6 +939,7 @@ fn hud_data(sheet: &Value, ranking: &Value, summary: &Value) -> HudData {
         rows,
         place_permille,
         week_permille,
+        night: day_hours.is_night(hour, minute),
         speeds,
     }
 }
@@ -873,7 +951,9 @@ fn refresh(
     link: Res<GameLink>,
     theme: Res<Theme>,
     mut speeds: ResMut<Speeds>,
+    style: Res<WorldStyle>,
     mut texts: Query<(&UiElement, &mut UiText)>,
+    mut icons: Query<(&UiElement, &mut UiIcon)>,
     mut parts: ParamSet<(
         Query<(&UiElement, &mut Node)>,
         Query<(&RankDot, &mut BackgroundColor)>,
@@ -889,7 +969,11 @@ fn refresh(
     if !(due || std::mem::take(&mut timer.now) || link.is_added()) {
         return;
     }
-    let data = match read_hud(&link) {
+    let day = DayHours {
+        sunrise: style.daylight.sunrise_hour,
+        sunset: style.daylight.sunset_hour,
+    };
+    let data = match read_hud(&link, day) {
         Ok(d) => d,
         Err(e) => {
             if last_error.as_ref() != Some(&e) {
@@ -921,6 +1005,13 @@ fn refresh(
             }
         }
     }
+    let sky = if data.night { "moon" } else { "sun" };
+    let sky_id = id(CLOCK_SKY);
+    for (el, mut icon) in &mut icons {
+        if el.id.as_ref() == Some(&sky_id) && icon.name != sky {
+            icon.name = sky.to_string();
+        }
+    }
     let gap_shown = data.rows[3].is_some();
     for (el, mut node) in &mut parts.p0() {
         let Some(el_id) = el.id.as_ref() else { continue };
@@ -938,7 +1029,7 @@ fn refresh(
     }
     for (dot, mut bg) in &mut parts.p1() {
         if let Some(row) = &data.rows[dot.0] {
-            let c = color(theme.tokens.color(ColorToken::Firm(row.firm as u8)));
+            let c = color(theme.tokens.color(ColorToken::Team(row.firm as u8)));
             if bg.0 != c {
                 bg.0 = c;
             }
@@ -1033,6 +1124,9 @@ mod tests {
             PLACE_PROGRESS,
             CLOCK_TIME,
             CLOCK_DAY,
+            CLOCK_ZONE,
+            CLOCK_WORLD,
+            CLOCK_SKY,
             TIMELINE,
             SHEET_PANEL,
             WORLD_PANEL,
@@ -1052,7 +1146,7 @@ mod tests {
         let r = ranking(own, vec![entry(1, 3, 90), entry(2, 1, 50), entry(3, 2, 40)]);
         let summary = json!({"hour": 7, "minute": 5, "weekday": 1, "day": 8, "days_per_week": 7,
                              "speeds_ticks_per_second": [12, 24, 36]});
-        let d = hud_data(&json!({"name": "Mine", "cash_cents": 1234}), &r, &summary);
+        let d = hud_data(&json!({"name": "Mine", "cash_cents": 1234}), &r, &summary, &Value::Null, DAY);
         assert!(d.rows.iter().all(Option::is_some));
         assert!(d.rows[3].as_ref().unwrap().own);
         assert!(!d.rows[0].as_ref().unwrap().own);
@@ -1074,10 +1168,49 @@ mod tests {
         assert_eq!(d.speeds, vec![12.0, 24.0, 36.0]);
     }
 
+    const DAY: DayHours = DayHours {
+        sunrise: 6.0,
+        sunset: 20.0,
+    };
+
+    #[test]
+    fn the_clock_shows_the_local_time_of_the_shown_city() {
+        let r = ranking(entry(1, 0, 10), vec![entry(1, 0, 10)]);
+        // World: Monday 22:30; the city is 5 hours ahead: Tuesday 03:30.
+        let summary = json!({"hour": 22, "minute": 30, "weekday": 0, "day": 0, "days_per_week": 7});
+        let city = json!({"name": "Sami", "utc_offset_minutes": 300,
+                          "local": {"day": 1, "weekday": 1, "hour": 3, "minute": 30}});
+        let d = hud_data(&json!({}), &r, &summary, &city, DAY);
+        assert_eq!(label(&d, CLOCK_TIME), &Label::Name("03:30".into()));
+        assert_eq!(
+            label(&d, CLOCK_DAY),
+            &Label::from(
+                TextRef::key("ui-hud-day")
+                    .arg("weekday", TextArg::Key("time-weekday-short-1".into()))
+                    .arg("day", TextArg::Int(1))
+            )
+        );
+        assert_eq!(
+            label(&d, CLOCK_ZONE),
+            &Label::from(
+                TextRef::key("ui-hud-zone")
+                    .arg("city", TextArg::Name("Sami".into()))
+                    .arg("offset", TextArg::Name("+5".into()))
+            )
+        );
+        assert_eq!(
+            label(&d, CLOCK_WORLD),
+            &Label::from(TextRef::key("ui-hud-world-time").arg("time", TextArg::Name("22:30".into())))
+        );
+        assert!(d.night);
+        assert_eq!(d.week_permille, (1440 + 210) * 1000 / (7 * 1440));
+        assert_eq!((utc_offset(-120), utc_offset(330), utc_offset(0)), ("-2".into(), "+5:30".into(), "+0".into()));
+    }
+
     #[test]
     fn own_place_in_the_top_three_is_not_repeated() {
         let r = ranking(entry(2, 0, 50), vec![entry(1, 3, 90), entry(2, 0, 50), entry(3, 2, 40)]);
-        let d = hud_data(&json!({}), &r, &json!({}));
+        let d = hud_data(&json!({}), &r, &json!({}), &Value::Null, DAY);
         assert!(d.rows[3].is_none());
         assert!(d.rows[1].as_ref().unwrap().own);
     }
@@ -1085,7 +1218,7 @@ mod tests {
     #[test]
     fn fewer_firms_than_places() {
         let r = ranking(entry(1, 0, 50), vec![entry(1, 0, 50)]);
-        let d = hud_data(&json!({}), &r, &json!({}));
+        let d = hud_data(&json!({}), &r, &json!({}), &Value::Null, DAY);
         assert!(d.rows[0].is_some() && d.rows[1].is_none() && d.rows[3].is_none());
         assert_eq!(d.place_permille, 1000, "the leader has nobody to catch up with");
     }
