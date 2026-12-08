@@ -389,11 +389,15 @@ pub struct NetGen {
     pub split_room_m: (u32, u32),
     /// Streets run straight and turn only at kinks this far apart, by at
     /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
-    pub kink_every_m: (u32, u32),
+    /// The distance is a range for the centre and one for the outside.
+    pub kink_every_m: ((u32, u32), (u32, u32)),
     pub kink_max_deg: u32,
     pub kink_min_deg: u32,
-    /// Every kink also turns by up to this much by chance.
-    pub kink_jitter_deg: u32,
+    /// Every kink also turns by up to this much by chance: (centre, outside).
+    pub kink_jitter_deg: (u32, u32),
+    /// A street never turns further than this from the way it set out,
+    /// so it does not curl up.
+    pub turn_max_deg: u32,
     /// The town reaches out along its main roads and falls back between
     /// them, by this share of the radius in all.
     pub lobe_permille: u32,
