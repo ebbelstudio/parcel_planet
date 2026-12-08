@@ -392,6 +392,18 @@ pub struct YardParts {
     pub trees: Vec<([f32; 2], usize)>,
     /// Car parks drawn on a hall's plot.
     pub car_parks: usize,
+    /// Models of the back yard's everyday things (bins, log pile): model,
+    /// place and turn in the plot frame.
+    pub models: Vec<(String, [f32; 2], f32)>,
+    /// Ground taken by beds, line and the like (min x, min z, max x, max z),
+    /// kept free of trees and garden props.
+    pub taken: Vec<[f32; 4]>,
+}
+
+impl YardParts {
+    fn free(&self, p: [f32; 2], r: f32) -> bool {
+        self.taken.iter().all(|t| p[0] + r < t[0] || p[0] - r > t[2] || p[1] + r < t[1] || p[1] - r > t[3])
+    }
 }
 
 /// The yard of a plot in the plot frame, from the outline and the house:
@@ -445,6 +457,7 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
             if kind == Yard::Garage {
                 garage(kit, plot, style, (h0, h1), lane, &mut out);
             }
+            yard_life(kit, seed, plot, style, (h0, h1), h0[1], &mut out, &mut rng);
             garden_props(plot, style, (h0, h1), &mut out, &mut rng);
             if kind == Yard::Garden {
                 lawn_trees(&poly::below(&outline, h0[1] - style.yard_tree_from_house_m), plot, style, &mut out, &mut rng);
@@ -509,6 +522,7 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
             let behind = poly::below(&outline, edge);
             if behind.len() >= 3 {
                 poly::fill(&mut out.mesh, &behind, y, kit.color("garden.lawn"));
+                yard_life(kit, seed, plot, style, (h0, h1), edge, &mut out, &mut rng);
                 lawn_trees(&behind, plot, style, &mut out, &mut rng);
             }
             let deep = hd - edge;
@@ -582,6 +596,88 @@ fn hall_yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, house: ([f32;
     }
 }
 
+/// Everyday things in the back yard behind a house, as in a lived-in
+/// town (Keith's reference, 08.12.2026): bins at the back door, a washing
+/// line, vegetable beds in a deep garden and a log pile at the back fence.
+/// Each clear of the edges and the shed; what they take is kept free of
+/// trees and props.
+#[allow(clippy::too_many_arguments)]
+fn yard_life(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), lawn_from: f32, out: &mut YardParts, rng: &mut SmallRng) {
+    let (h0, h1) = house;
+    let m = style.garden_prop_margin_m;
+    // the yard reaches back to the plot's back edge, often far behind the
+    // front rectangle: the long narrow garden of a town plot
+    let [x_lo, z_lo, x_hi] = back_area(plot);
+    let hw = (x_hi - x_lo) / 2.0;
+    let mid = (x_lo + x_hi) / 2.0;
+    let back = h0[1] - z_lo;
+    if back < 2.0 + m || hw < 1.0 {
+        return;
+    }
+    let shed = plot.outbuilding.map(|(_, c, w, d)| {
+        let c = plot.local(c);
+        [c[0] - w / 2.0 - 0.5, c[1] - d / 2.0 - 0.5, c[0] + w / 2.0 + 0.5, c[1] + d / 2.0 + 0.5]
+    });
+    out.taken.extend(shed);
+    let inside = |r: &[f32; 4]| r[0] >= x_lo + 0.4 && r[2] <= x_hi - 0.4 && r[1] >= z_lo + 0.4 && r[3] <= h0[1] - 0.3;
+    let fits = |out: &YardParts, r: [f32; 4]| inside(&r) && out.taken.iter().all(|t| r[2] < t[0] || r[0] > t[2] || r[3] < t[1] || r[1] > t[3]);
+    let chance = |rng: &mut SmallRng, percent: u8| rng.permille() < u32::from(percent) * 10;
+    let key = plot.id;
+    // bins beside the back door, at the corner of the house
+    let x = if rng.permille().is_multiple_of(2) { h0[0] + 0.6 } else { h1[0] - 1.3 };
+    let bins = [x - 0.1, h0[1] - 1.1, x + 0.8, h0[1] - 0.3];
+    if fits(out, bins) {
+        for k in 0..2 {
+            out.models.push((style.bin_model.clone(), [x + 0.35 * k as f32 * 2.0, h0[1] - 0.7], std::f32::consts::PI));
+        }
+        out.taken.push(bins);
+    }
+    // washing line across the lawn behind the house
+    let len = (2.0 * (hw - m)).min(style.washing_line_m);
+    let z = lawn_from.min(h0[1]) - style.washing_line_from_house_m;
+    let line = [mid - len / 2.0, z - 0.6, mid + len / 2.0, z + 0.6];
+    if len >= 2.5 && chance(rng, style.washing_line_percent) && fits(out, line) {
+        out.mesh.extend_placed(&procgen::town::washing_line(kit, seed, len, key), &Place::at([mid, 0.0, z]));
+        out.taken.push(line);
+    }
+    // vegetable beds in rows in a deep garden
+    let bed_w = (2.0 * (hw - m)).min(style.bed_size_m.0);
+    if back >= style.beds_from_depth_m && bed_w >= 1.5 && chance(rng, style.beds_percent) {
+        let d = style.bed_size_m.1;
+        let mut z = lawn_from.min(h0[1]) - style.washing_line_from_house_m - 2.0;
+        let mut n = 0;
+        while n < style.beds_max && z - d > z_lo + m {
+            let r = [mid - bed_w / 2.0, z - d, mid + bed_w / 2.0, z];
+            if fits(out, r) {
+                out.mesh.extend_placed(&procgen::town::veg_bed(kit, seed, bed_w, d, key * 8 + n as u64), &Place::at([mid, 0.0, z - d / 2.0]));
+                out.taken.push(r);
+                n += 1;
+            }
+            z -= d + style.bed_gap_m;
+        }
+    }
+    // a log pile at the back fence
+    let x = mid + (rng.permille() as f32 / 1000.0 - 0.5) * (2.0 * (hw - m) - 2.0).max(0.0);
+    let logs = [x - 1.0, z_lo + 0.5, x + 1.0, z_lo + 1.6];
+    if chance(rng, style.log_pile_percent) && fits(out, logs) {
+        out.models.push((style.logs_model.clone(), [x, z_lo + 1.05], 0.0));
+        out.taken.push(logs);
+    }
+}
+
+/// The back of a plot as a rectangle inside its outline, in the plot
+/// frame: left x, back z, right x. The outline often reaches far behind
+/// the front rectangle (`depth`) and may taper; this is the part every
+/// corner covers.
+fn back_area(plot: &Plot) -> [f32; 3] {
+    let o = plot.outline_local();
+    let hd = plot.depth / 2.0;
+    let x_lo = o[0][0].max(o[3][0]).max(-plot.width / 2.0);
+    let x_hi = o[1][0].min(o[2][0]).min(plot.width / 2.0);
+    let z_lo = o[2][1].max(o[3][1]).min(-hd);
+    [x_lo, z_lo, x_hi]
+}
+
 /// Furniture of a green yard so that no lawn stays empty: behind the house
 /// up to `garden_props_max` pieces (seating, a flower bed, a shed, ...), in
 /// a deep front garden a bed or a bush beside the path.
@@ -592,17 +688,20 @@ fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out
     }
     let (h0, h1) = house;
     let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
-    let back = h0[1] + hd;
+    let [x_lo, z_lo, x_hi] = back_area(plot);
+    let back = h0[1] - z_lo;
     let m = style.garden_prop_margin_m;
-    if back >= 2.0 * m + 1.0 && hw > m {
+    if back >= 2.0 * m + 1.0 && x_hi - x_lo > 2.0 * m {
         let count = 1 + rng.permille() as usize % style.garden_props_max.max(1);
         for k in 0..count {
             // spread across the width, at a random depth behind the house
             let slot = (k as f32 + 0.5) / count as f32;
-            let x = -hw + m + (2.0 * (hw - m)) * slot;
-            let z = -hd + m + (back - 2.0 * m) * (rng.permille() as f32 / 1000.0);
+            let x = x_lo + m + (x_hi - x_lo - 2.0 * m) * slot;
+            let z = z_lo + m + (back - 2.0 * m) * (rng.permille() as f32 / 1000.0);
             let turn = std::f32::consts::FRAC_PI_2 * (rng.permille() % 4) as f32;
-            out.props.push((rng.permille() as usize % n, [x, z], turn));
+            if out.free([x, z], style.garden_prop_margin_m) {
+                out.props.push((rng.permille() as usize % n, [x, z], turn));
+            }
         }
     }
     let front = hd - h1[1];
@@ -639,7 +738,7 @@ fn lawn_trees(area: &[[f32; 2]], plot: &Plot, style: &PlotStyle, out: &mut YardP
         for c in 0..cols as usize {
             let jitter = |r: u32, step: f32| (r as f32 / 1000.0 - 0.5) * step * 0.5;
             let p = [min[0] + sx * (c as f32 + 0.5) + jitter(rng.permille(), sx), min[1] + sz * (r as f32 + 0.5) + jitter(rng.permille(), sz)];
-            if rng.permille() < u32::from(style.yard_tree_percent) * 10 && free(p) {
+            if rng.permille() < u32::from(style.yard_tree_percent) * 10 && free(p) && out.free(p, clear) {
                 out.trees.push((p, rng.permille() as usize));
             }
         }
@@ -1017,9 +1116,11 @@ mod tests {
             assert!(y.mesh.triangle_count() > 10, "{kind:?}");
         }
         // without a way in from the street there is no garage and no parking
+        // (no washing line either, so that nothing stands high)
+        let bare = PlotStyle { washing_line_percent: 0, ..style.clone() };
         p.yard = Yard::Garage;
         p.access = Access::None;
-        let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
+        let g = yard(&kit, 1, &p, &bare).mesh.bounds().unwrap();
         assert!(g.max[1] < 0.5, "no garage without a drive");
         p.yard = Yard::Parking;
         assert!(yard(&kit, 5, &p, &style).cars.is_empty(), "no parking without a drive");
@@ -1040,6 +1141,31 @@ mod tests {
         // a row in front; behind the house the drive takes part of the width
         assert!(cars.len() > 5 && cars.len() <= 10, "{}", cars.len());
         assert!(cars.iter().all(|(c, _)| c[0].abs() < 7.0 && c[1].abs() < 15.0), "cars stand on the plot");
+    }
+
+    #[test]
+    fn long_back_gardens_get_bins_a_washing_line_and_beds_inside_the_plot() {
+        let (kit, style) = (kit(), style());
+        let all = PlotStyle { washing_line_percent: 100, beds_percent: 100, log_pile_percent: 100, ..style.clone() };
+        for kind in [Yard::Garden, Yard::Paved] {
+            // a town plot: the front rectangle 16 m deep, the garden behind it to 40 m
+            let mut p = Plot { width: 10.0, depth: 16.0, yard: kind, front_deg: 30.0, ..Default::default() };
+            p.house = Some((p.face([0.0, 2.0]), 8.0, 10.0));
+            p.outline = [[-5.0, 8.0], [5.0, 8.0], [5.0, -32.0], [-5.0, -32.0]].map(|c| p.face(c));
+            let y = yard_with(&kit, 1, &p, &all, None);
+            let t = &y.taken;
+            assert!(t.len() >= 4, "{kind:?}: bins, line, beds and logs, got {t:?}");
+            for r in t {
+                assert!(r[0] >= -5.0 && r[2] <= 5.0 && r[1] >= -32.0 && r[3] <= -3.0, "{kind:?}: {r:?} inside the garden behind the house");
+            }
+            assert!(t.iter().any(|r| r[1] < -8.0), "{kind:?}: things reach the back part beyond the front rectangle");
+            for (i, a) in t.iter().enumerate() {
+                for b in &t[i + 1..] {
+                    assert!(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3], "{kind:?}: {a:?} overlaps {b:?}");
+                }
+            }
+            assert!(y.models.iter().any(|m| m.0 == all.bin_model) && y.models.iter().any(|m| m.0 == all.logs_model), "{kind:?}");
+        }
     }
 
     #[test]

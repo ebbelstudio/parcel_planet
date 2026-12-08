@@ -1109,6 +1109,9 @@ fn populate(
         for (i, at, turn) in parts.props {
             yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
         }
+        for (model, at, turn) in parts.models {
+            yard_models.push((model, p.face(at), p.yaw() + turn));
+        }
         for (at, i) in parts.trees {
             let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
             yard_models.push((model.clone(), p.face(at), i as f32 * 1.3));
