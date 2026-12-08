@@ -22,3 +22,4 @@
 /data/city-samples/
 # Ignored files saved from removed worktrees (scripts/clean-targets.sh)
 /.worktree-archive/
+__pycache__/

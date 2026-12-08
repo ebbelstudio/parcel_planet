@@ -66,6 +66,11 @@ fn sidewalks_run_on_both_sides_of_every_street() {
                 }
             }
         }
+        // only a few sidewalks leave their band, where a way turns tighter
+        // than the sidewalk allows
+        let sides = net.ways.len() * 2;
+        let tight: usize = net.ways.iter().map(|w| w.squeezed.iter().filter(|&&s| s).count()).sum();
+        assert!(tight * 20 <= sides, "city {city}: {tight} of {sides} sidewalks squeezed");
         // crossings only at junctions of three or more arms, zebras not
         // on lanes, one per arm
         for e in &w.edges {

@@ -368,16 +368,109 @@ fn offset_right(pts: &[P], off: i64) -> Vec<P> {
         .collect()
 }
 
-/// Drop the inner points of an offset line that came closer than `min` dm
-/// to the centre line: on the inside of a bend tighter than the offset the
-/// line folds back over the road.
-fn clear_of(centre: &[P], line: Vec<P>, min: i64) -> Vec<P> {
-    let n = line.len();
-    line.into_iter()
+/// Keep an offset line (one point for each centre point, as
+/// `offset_right` makes it) in the sidewalk band `lo..=hi` dm from the
+/// centre line, sampled about every metre. A point that left the band is
+/// moved to `off` from its nearest centre point when that lies near its
+/// own centre point (around the outside of a sharp bend, at a short hook);
+/// else it is dropped (on the inside of a bend tighter than the offset,
+/// where the plain offset line folds back over the road).
+fn band_line(centre: &[P], line: Vec<P>, off: i64, (lo, hi): (i64, i64)) -> Vec<P> {
+    const STEP: i64 = 10;
+    let to_off = |q: P, p: P| {
+        let d = dist(p, q).max(1);
+        (q.0 + (p.0 - q.0) * off / d, q.1 + (p.1 - q.1) * off / d)
+    };
+    let mut samples: Vec<(P, P)> = Vec::new();
+    for i in 1..line.len().min(centre.len()) {
+        let (a, b) = (line[i - 1], line[i]);
+        let (ca, cb) = (centre[i - 1], centre[i]);
+        let m = (dist(a, b).max(dist(ca, cb)) / STEP).max(1);
+        for j in 0..m {
+            let lerp = |x: P, y: P| (x.0 + (y.0 - x.0) * j / m, x.1 + (y.1 - x.1) * j / m);
+            samples.push((lerp(a, b), lerp(ca, cb)));
+        }
+    }
+    if let (Some(&p), Some(&c)) = (line.last(), centre.last()) {
+        samples.push((p, c));
+    }
+    let n = samples.len();
+    let mut out: Vec<P> = samples
+        .into_iter()
         .enumerate()
-        .filter(|&(i, p)| i == 0 || i + 1 == n || lateral(centre, p).0 >= min)
-        .map(|(_, p)| p)
-        .collect()
+        .filter_map(|(k, (p, c))| {
+            if (lo..=hi).contains(&lateral(centre, p).0) {
+                return Some(p);
+            }
+            if k == 0 || k + 1 == n {
+                return Some(to_off(c, p));
+            }
+            let q = nearest_on(centre, p);
+            (dist(q, c) <= off).then(|| to_off(q, p))
+        })
+        .collect();
+    out.dedup();
+    straighten(&thin(&out, 2), 1)
+}
+
+/// Does a sidewalk line leave the band anywhere (checked every metre)?
+/// Then the way is too tight for a sidewalk there, as on the inside of a
+/// hairpin, and the line cuts across.
+fn squeezed(centre: &[P], line: &[P], (lo, hi): (i64, i64)) -> bool {
+    let cum = cumulative(line);
+    let len = cum.last().copied().unwrap_or(0);
+    (0..=len / 10).any(|k| {
+        let d = lateral(centre, point_at(line, &cum, (k * 10).min(len))).0;
+        !(lo..=hi).contains(&d)
+    })
+}
+
+/// Drop points that lie within `tol` dm of the straight line between their
+/// kept neighbours.
+fn straighten(pts: &[P], tol: i64) -> Vec<P> {
+    if pts.len() < 3 {
+        return pts.to_vec();
+    }
+    let mut out = vec![pts[0]];
+    let mut i = 0;
+    while i + 1 < pts.len() {
+        // reach as far as every point in between stays close to the chord
+        let mut j = i + 1;
+        while j + 1 < pts.len() {
+            let (a, c) = (pts[i], pts[j + 1]);
+            let l = dist(a, c).max(1);
+            let ok = pts[i + 1..=j]
+                .iter()
+                .all(|&b| crs((c.0 - a.0, c.1 - a.1), (b.0 - a.0, b.1 - a.1)).abs() <= tol * l);
+            if !ok {
+                break;
+            }
+            j += 1;
+        }
+        out.push(pts[j]);
+        i = j;
+    }
+    out
+}
+
+/// Nearest point to `p` on the polyline `pts`.
+fn nearest_on(pts: &[P], p: P) -> P {
+    let mut best = (i64::MAX, pts.first().copied().unwrap_or(p));
+    for w in pts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l2 = dx * dx + dy * dy;
+        if l2 == 0 {
+            continue;
+        }
+        let t = ((p.0 - a.0) * dx + (p.1 - a.1) * dy).clamp(0, l2);
+        let q = (a.0 + dx * t / l2, a.1 + dy * t / l2);
+        let d = dist(p, q);
+        if d < best.0 {
+            best = (d, q);
+        }
+    }
+    best.1
 }
 
 /// Least distance in dm over which the direction at a lane end is taken.
@@ -416,6 +509,11 @@ pub struct Dir {
     pub to_arm: u32,
     pub lane: Vec<P>,
     pub cum: Vec<i64>,
+    /// The lane cut off before the start and after the end for the stop
+    /// lines (from the edge of the junction plate; empty where not cut).
+    /// Cars cover them as part of the junction.
+    pub head: Vec<P>,
+    pub tail: Vec<P>,
     /// Cell boundaries as arc lengths: first 0, last the lane length.
     pub bounds: Vec<i64>,
     /// Index of the first cell; cell k lies between bounds k and k+1.
@@ -473,6 +571,9 @@ pub struct Way {
     /// Middle of the sidewalk on the right and on the left of the forward
     /// direction, both from the first node.
     pub sidewalk: [Vec<P>; 2],
+    /// A sidewalk that leaves its band somewhere because the way is too
+    /// tight there (right, left).
+    pub squeezed: [bool; 2],
 }
 
 /// A way that meets a junction.
@@ -817,10 +918,13 @@ impl RoadNet {
                 } else {
                     (stop_b, stop_a)
                 };
-                let lane = if s0 + s1 > 0 {
-                    slice(&full, &fc, s0, (fl - s1).max(s0 + 1))
+                let (lane, head, tail) = if s0 + s1 > 0 {
+                    let (l0, l1) = (s0, (fl - s1).max(s0 + 1));
+                    let head = if s0 > 0 { slice(&full, &fc, 0, l0) } else { Vec::new() };
+                    let tail = if s1 > 0 { slice(&full, &fc, l1, fl) } else { Vec::new() };
+                    (slice(&full, &fc, l0, l1), head, tail)
                 } else {
-                    full
+                    (full, Vec::new(), Vec::new())
                 };
                 let cum = cumulative(&lane);
                 let (fj, tj) = if forward {
@@ -840,6 +944,8 @@ impl RoadNet {
                     to_arm: 0,
                     lane,
                     cum,
+                    head,
+                    tail,
                     bounds: Vec::new(),
                     first_cell: 0,
                 });
@@ -848,11 +954,15 @@ impl RoadNet {
             let f = make(true);
             let r = make(false);
             let off = (hr + hw) / 2;
-            let keep = off - (off - hr) / 2;
-            let right_side = clear_of(&centre, offset_right(&centre, off), keep);
+            let band = (off - (off - hr) / 2, off + (hw - off) / 2);
+            let right_side = band_line(&centre, offset_right(&centre, off), off, band);
             let rev: Vec<P> = centre.iter().rev().copied().collect();
-            let mut left_side = clear_of(&centre, offset_right(&rev, off), keep);
+            let mut left_side = band_line(&centre, offset_right(&rev, off), off, band);
             left_side.reverse();
+            let tight = [
+                squeezed(&centre, &right_side, (hr, hw)),
+                squeezed(&centre, &left_side, (hr, hw)),
+            ];
             ways.push(Way {
                 class,
                 segments: segs.clone(),
@@ -860,6 +970,7 @@ impl RoadNet {
                 half_road_dm: hr,
                 half_width_dm: hw,
                 dirs: [f, r],
+                squeezed: tight,
                 sidewalk: [right_side, left_side],
             });
         }
@@ -1146,19 +1257,30 @@ impl RoadNet {
             out.dedup();
             return out;
         }
-        // lanes cut back to a stop line run straight on to the edge of the
-        // plate first, so that the curve stays on the carriageway
-        let (ue, us) = (da.end_dir(), db.start_dir());
-        let p2 = along(p, ue, (dist(p, jn.at) - jn.trim_dm).max(0));
-        let q2 = along(q, us, -(dist(q, jn.at) - jn.trim_dm).max(0));
+        // lanes cut back to a stop line follow their cut-off piece to the
+        // edge of the plate first, so that the curve stays on the carriageway
+        let (p2, ue) = match da.tail.as_slice() {
+            [.., x, y] if x != y => (*y, unit(reach(da.tail.iter().rev().copied(), *y), *y)),
+            _ => (p, da.end_dir()),
+        };
+        let (q2, us) = match db.head.as_slice() {
+            [x, y, ..] if x != y => (*x, unit(*x, reach(db.head.iter().copied(), *x))),
+            _ => (q, db.start_dir()),
+        };
         let ctrl = match crossing(p2, ue, q2, us) {
             // the lanes must meet ahead of the end and behind the start
             Some((x, s, u)) if s > 0 && u < 0 && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) + 100 => x,
             _ => ((p2.0 + q2.0) / 2, (p2.1 + q2.1) / 2),
         };
-        let mut out = vec![p];
+        let mut out = da.tail.clone();
         out.extend(bezier(p2, ctrl, q2, CURVE_STEPS));
-        out.push(q);
+        out.extend(db.head.iter().copied());
+        if out.first() != Some(&p) {
+            out.insert(0, p);
+        }
+        if out.last() != Some(&q) {
+            out.push(q);
+        }
         out.dedup();
         out
     }

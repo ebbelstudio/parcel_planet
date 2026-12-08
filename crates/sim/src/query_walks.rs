@@ -213,6 +213,8 @@ impl Game {
                 "way": (e.way != crate::roads::NONE).then_some(e.way),
                 "junction": (e.junction != crate::roads::NONE).then_some(e.junction),
                 "zebra": e.zebra,
+                "squeezed": e.kind == crate::walkways::EdgeKind::Sidewalk
+                    && net.ways[e.way as usize].squeezed[usize::from(w.side_edge[e.way as usize][1] == i as u32)],
                 "signal": e.junction != crate::roads::NONE && net.junctions[e.junction as usize].signal,
                 "points": pts(&e.pts),
             })).collect::<Vec<_>>(),

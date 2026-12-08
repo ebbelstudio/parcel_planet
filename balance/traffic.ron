@@ -33,8 +33,9 @@ TrafficBalance(
     // Straßenzeit (Keith, 08.12.2026, Weg 1): Bewegungen in der Stadt laufen langsamer als die Uhr.
     // Bei Normaltempo vergehen 120 Spielsekunden je echter Sekunde (balance/time.ron); alle Zeiten
     // auf der Straße (Fahren, Gehen, Ampelphasen, Ein- und Aussteigen) zählen in Spielzeit so viel
-    // mal länger. 60 heißt: Autos und Fußgänger bewegen sich sichtbar in doppelter Echtgeschwindigkeit;
-    // 1 km Stadtfahrt mit 50 km/h dauert dann 72 s Straßenzeit, also 72 Spielminuten. Alle Zeiten
-    // oben (Ampel, Tür, Einsteigen) sind Straßenzeit.
-    street_slowdown: 60,
+    // mal länger. 30 heißt: Autos und Fußgänger bewegen sich sichtbar in vierfacher Echtgeschwindigkeit;
+    // 1 km Stadtfahrt mit 50 km/h dauert dann 36 Spielminuten. Alle Zeiten oben (Ampel, Tür,
+    // Einsteigen) sind Straßenzeit. Achtung: Eine Spur trägt je Spielstunde nur 1/Faktor so viele
+    // Autos wie in Echtzeit; bei 60 staute sich der Berufsverkehr der Testwelt bis zu 9 Stunden.
+    street_slowdown: 30,
 )

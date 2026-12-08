@@ -10,8 +10,9 @@ Zuständig ist das Fundament (`crates/sim/src/walkways.rs`, `crates/sim/src/pede
 ## Straßenzeit
 
 - Bei Normaltempo vergehen 120 Spielsekunden je echter Sekunde (12 Ticks zu 10 s).
-- Alle Bewegungen und Abläufe auf der Straße zählen in Straßenzeit: `street_slowdown` (zunächst 60) mal länger auf der Spieluhr. Das gilt für Fahren, Gehen, Ampelphasen, Nachlaufzeit, Türen, Ein- und Aussteigen.
-- Bei 60 bewegen sich Autos und Fußgänger sichtbar in doppelter Echtgeschwindigkeit. 1 km Stadtfahrt mit 40 km/h dauert dann 1,5 Spielstunden, 300 m zu Fuß 3,6 Spielstunden. Den endgültigen Faktor wählt Keith.
+- Alle Bewegungen und Abläufe auf der Straße zählen in Straßenzeit: `street_slowdown` (zunächst 30) mal länger auf der Spieluhr. Das gilt für Fahren, Gehen, Ampelphasen, Nachlaufzeit, Türen, Ein- und Aussteigen.
+- Bei 30 bewegen sich Autos und Fußgänger sichtbar in vierfacher Echtgeschwindigkeit. 1 km Stadtfahrt mit 40 km/h dauert dann 45 Spielminuten, 300 m zu Fuß 1,8 Spielstunden.
+- Eine Spur trägt je Spielstunde nur 1/Faktor so viele Autos wie in Echtzeit. Bei 60 staute sich der Berufsverkehr der Testwelt bis zu 9 Stunden, deshalb vorerst 30. Den endgültigen Faktor wählt Keith.
 - Einwohner brechen zur Arbeit um die geschätzte Wegzeit früher auf (Entfernung, Tempo, Straßenzeit, Türen und Einsteigen).
 - Kein Weg dauert länger als einen halben Tag; ein solcher Weg nimmt die einfache Reisezeit ohne Plan.
 - `car.trip` meldet `speed_kmh` auf der Spieluhr (Straßentempo geteilt durch den Faktor) und `street_kmh` als sichtbares Tempo, dazu `slowdown`.
@@ -23,6 +24,7 @@ Abgeleitet aus dem Spurnetz, nie gespeichert. Es folgt den Gehwegen, wie der Cli
 - **Gehweg:** Jeder Weg hat auf beiden Seiten einen Gehweg. Die Gehlinie liegt in der Mitte des gezeichneten Gehwegs: (halbe Fahrbahn + halbe Straßenbreite) / 2 von der Mittellinie. Die Breiten sind die gestauchten, wie gezeichnet (auf schmalen Straßen gut 1 m).
 - **Querung:** An Kreuzungen mit drei oder mehr Armen quert man jeden Arm, 2 m hinter dem Rand der Kreuzungsfläche (`crossing_dm`). Auf Straßen und Hauptstraßen ist es ein Zebrastreifen, auf Wohnwegen eine Querung ohne Markierung. Anderswo wird nicht gequert.
 - **Haltelinie:** Dort enden die Spuren der Autos, 4 m hinter dem Rand der Kreuzungsfläche (`stop_line_dm`). Damit liegt jede Querung innerhalb der Kreuzung, die ein Auto durchfährt.
+- **Enge Kehren:** Wo ein Weg enger dreht, als der Gehweg Platz hat (Haarnadel, kurzer Haken am Ende), lässt die Gehlinie die Punkte aus, die über die Fahrbahn zurückfalten, und schneidet die Kehre. Solche Gehwege heißen `squeezed` (in `city.sidewalks`); dort prüft `walk.safe` das Band nicht. Höchstens jeder zwanzigste Gehweg darf so sein (Test).
 - **Ecke:** Die Gehwege benachbarter Arme sind um die Kreuzungsfläche verbunden (Bézierkurve). An Sackgassen läuft der Gehweg um den Wendekreis.
 - **Grundstück:** Jedes Grundstück an einer gebauten Straße trifft den Gehweg auf seiner Straßenseite. Die Haustür liegt mitten an der Straßenseite des Hauses.
 - **Wegsuche:** A* über das Gehwegnetz nach Länge.

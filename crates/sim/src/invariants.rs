@@ -353,6 +353,12 @@ impl Game {
                         match e.kind {
                             EdgeKind::Crossing => true,
                             EdgeKind::Corner => false,
+                            EdgeKind::Sidewalk
+                                if net.ways[e.way as usize].squeezed
+                                    [usize::from(net.walk.side_edge[e.way as usize][1] == edge)] =>
+                            {
+                                false
+                            }
                             EdgeKind::Sidewalk => {
                                 let way = &net.ways[e.way as usize];
                                 let d = (l.out_ms - l.in_ms).max(1);
