@@ -64,6 +64,10 @@ pub struct WorldStyle {
     pub bus_color: String,
     pub start_hour: u64,
     pub max_travellers: usize,
+    /// Radius (m) of the curve through which travellers without a planned
+    /// drive turn at a corner of their path (buses, walkers without a walk).
+    pub vehicle_turn_radius_m: f32,
+    pub walker_turn_radius_m: f32,
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
@@ -350,6 +354,19 @@ pub struct PlotStyle {
     pub drive_past_m: f32,
     pub passage_height_m: f32,
     pub garden_props_max: usize,
+    /// Everyday things in the back yard (`plots::yard_life`): bin and log
+    /// pile models, washing line, vegetable beds (width, depth).
+    pub bin_model: String,
+    pub logs_model: String,
+    pub log_pile_percent: u8,
+    pub washing_line_m: f32,
+    pub washing_line_from_house_m: f32,
+    pub washing_line_percent: u8,
+    pub beds_from_depth_m: f32,
+    pub beds_percent: u8,
+    pub beds_max: usize,
+    pub bed_size_m: (f32, f32),
+    pub bed_gap_m: f32,
     pub garden_prop_margin_m: f32,
     /// A paved yard reaches this far behind the house; the rest of a deep
     /// plot is lawn.

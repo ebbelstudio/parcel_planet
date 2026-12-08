@@ -451,7 +451,8 @@ fn cities_get_streets_blocks_plots_and_houses() {
             // (Town houses take no more land than they stand on.)
             let town = p.attached && p.yard == sim::town::Yard::Paved;
             assert!(p.depth_dm >= lo || p.corner || town, "{p:?}");
-            assert!(p.depth_dm <= hi, "{p:?}");
+            // (Inside a block a plot reaches the middle, however deep.)
+            assert!(p.depth_dm <= hi || p.block.is_some(), "{p:?}");
             assert!(p.front_dm >= style.front_m.0 * 10 && p.front_dm <= style.front_m.1 * 10);
         }
         // No two plots share ground: the middles of their houses and of
@@ -902,6 +903,9 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
     let types: Vec<&content::Building> = g.content().buildings.values().collect();
     let mut seen = vec![0u32; st.buildings.len()];
     let (mut tenants, mut uses) = (0, std::collections::BTreeSet::new());
+    let sg = &g.worldgen().streets;
+    // Storeys of row houses: in the middle, in between, beyond the centre.
+    let mut heights = [(0u32, 0u32); 3];
     for layout in &st.streets {
         for (pi, plot) in layout.plots.iter().enumerate() {
             let Some(b) = plot.building else {
@@ -910,11 +914,29 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
             };
             seen[b as usize] += 1;
             let t = types[st.buildings[b as usize].type_index as usize];
+            // Rows are higher towards the middle of the town.
+            let m = layout.nodes[0];
+            let far = f64::from(plot.x_dm - m.x_dm).hypot(f64::from(plot.y_dm - m.y_dm))
+                / f64::from(layout.centre_radius_dm.max(1));
+            let rings = &sg.centre.storey_rings;
+            let top = rings.iter().map(|r| r.1).max().unwrap_or(0);
+            let extra = if plot.attached { top } else { 0 };
             assert!(
-                plot.storeys >= t.storeys.0 && plot.storeys <= t.storeys.1.max(2),
+                plot.storeys >= t.storeys.0 && plot.storeys <= t.storeys.1.max(2) + extra,
                 "{} {plot:?}",
                 t.id
             );
+            if plot.attached && !plot.landmark && plot.storeys >= 2 {
+                let ring = if far <= 0.3 {
+                    0
+                } else if far >= 1.05 {
+                    2
+                } else {
+                    1
+                };
+                heights[ring].0 += u32::from(plot.storeys);
+                heights[ring].1 += 1;
+            }
             let Some(gb) = plot.ground_building else {
                 continue;
             };
@@ -942,6 +964,18 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
     // Every building stands on exactly one plot, alone or as a ground floor.
     assert!(seen.iter().all(|&n| n == 1));
     println!("ground floors with a business: {tenants}, uses {uses:?}");
+    // Higher in the middle than at the edge of the centre (Keith, 08.12.2026).
+    let mean = heights.map(|(sum, n)| sum * 10 / n.max(1));
+    println!(
+        "storeys of row houses x10: middle {} between {} beyond {}",
+        mean[0], mean[1], mean[2]
+    );
+    assert!(
+        heights[0].1 > 0 && mean[0] >= 40 && mean[0] > mean[1],
+        "row houses in the middle have {} tenths of a storey, further out {}",
+        mean[0],
+        mean[1]
+    );
     assert!(
         tenants >= 20 && uses.len() >= 2,
         "{tenants} ground floors, uses {uses:?}"
@@ -1114,7 +1148,7 @@ fn built_blocks_are_full_of_plots() {
     for (i, st) in g.state().streets.iter().enumerate() {
         let (inner, edge, open) = fullness(st, &mut Vec::new());
         assert!(
-            inner >= 780,
+            inner >= 880,
             "city {i}: middle of the blocks {inner} per mille"
         );
         assert!(edge >= 690, "city {i}: along the streets {edge} per mille");

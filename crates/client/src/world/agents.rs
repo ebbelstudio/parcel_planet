@@ -126,6 +126,17 @@ fn offset_path(path: &[(f64, f64)], offset: f64) -> Vec<(f64, f64)> {
     out
 }
 
+/// The path with its corners rounded by arcs of `radius` metres, so a
+/// vehicle turns through a curve instead of swinging round on the spot.
+fn round_corners(path: &[(f64, f64)], radius: f32) -> Vec<(f64, f64)> {
+    let pts: Vec<[f32; 2]> = path.iter().map(|p| [p.0 as f32, p.1 as f32]).collect();
+    super::poly::fillet(&pts, radius, TURN_MIN_DEG, TURN_STEP_DEG).into_iter().map(|p| (f64::from(p[0]), f64::from(p[1]))).collect()
+}
+
+/// Corners below this turn stay as they are; arcs are sampled this finely.
+const TURN_MIN_DEG: f32 = 5.0;
+const TURN_STEP_DEG: f32 = 5.0;
+
 pub fn handle_events(
     mut commands: Commands,
     events: Res<SimEvents>,
@@ -164,7 +175,11 @@ pub fn handle_events(
                     TravelMode::Walk => view.walk_offset_m,
                     _ => view.drive_offset_m,
                 };
-                let path = offset_path(&view.net.path((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64)), f64::from(offset));
+                let radius = match mode {
+                    TravelMode::Walk => style.walker_turn_radius_m,
+                    _ => style.vehicle_turn_radius_m,
+                };
+                let path = round_corners(&offset_path(&view.net.path((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64)), f64::from(offset)), radius);
                 // a car drives the plan of the game: out of the plot, along
                 // the lanes, through the junctions and into the plot
                 let trip = (*mode == TravelMode::Car)
@@ -389,5 +404,21 @@ mod tests {
         assert_eq!(p[0], (0.0, -2.0));
         assert_eq!(p[1], (12.0, -2.0));
         assert_eq!(p[2], (12.0, 10.0));
+    }
+
+    #[test]
+    fn vehicles_turn_through_a_curve_not_on_the_spot() {
+        let path = [(0.0, 0.0), (30.0, 0.0), (30.0, 30.0)];
+        let round = round_corners(&path, 7.0);
+        assert!(round.len() > 10, "the corner became an arc");
+        // the heading never jumps by more than the sampling step
+        let heading: Vec<f64> = round.windows(2).map(|w| (w[1].1 - w[0].1).atan2(w[1].0 - w[0].0)).collect();
+        for h in heading.windows(2) {
+            assert!((h[1] - h[0]).abs().to_degrees() <= f64::from(TURN_STEP_DEG) + 0.01, "{h:?}");
+        }
+        // the arc starts 7 m before the corner and keeps the ends
+        assert_eq!(round[0], (0.0, 0.0));
+        assert_eq!(*round.last().unwrap(), (30.0, 30.0));
+        assert!(round.iter().any(|p| (p.0 - 23.0).abs() < 1e-3 && p.1.abs() < 1e-3));
     }
 }
