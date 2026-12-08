@@ -60,6 +60,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; Stadtpläne sind deterministisch; bebaute Blöcke sind voll.
 - Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`
 
+## Straßennetz nach Stadtmustern
+- Thread: Stadtmuster
+- Spec: `docs/specs/stadtgenerierung.md`, Bericht `docs/berichte/stadtmuster-osm.md`
+- Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt streets.net), `tools/city-samples/`
+- Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; Blockmaße kommen aus streets.net; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
+- Wächter: `streets_meet_in_junctions_close_to_square`
+
 ## Wetter
 - Thread: Weltkonzept
 - Spec: `docs/specs/weltkugel.md`
