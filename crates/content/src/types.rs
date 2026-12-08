@@ -452,6 +452,32 @@ pub struct OceanGen {
     pub port_step_m: u32,
 }
 
+/// The public long-distance network of a planet: rail, airports, sea
+/// lanes and the speeds that give the travel times of `world.route`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkGen {
+    /// Steepest rail line.
+    pub rail_max_rise_permille: u32,
+    /// The trunk line takes a town along for at most this much detour.
+    pub rail_detour_percent: u32,
+    /// Stations a country gets, if it has that many towns.
+    pub rail_stations: u32,
+    /// An airport lies this far outside its town (least, most).
+    pub airport_ring_m: (u32, u32),
+    /// A town further than this by road from its capital gets the second
+    /// airport of its country.
+    pub second_airport_road_m: u32,
+    /// Cost of sea that already carries a lane, and of sea next to land.
+    pub lane_reuse_permille: u32,
+    pub shallow_cost_permille: u32,
+    /// Speeds on the public network.
+    pub road_kmh: u32,
+    pub rail_kmh: u32,
+    pub sea_kmh: u32,
+    pub air_kmh: u32,
+}
+
 /// One planet: size, grid and the rules for land, countries and towns
 /// (`docs/specs/weltkugel.md`). The planet is computed from the seed and
 /// never stored.
@@ -477,6 +503,12 @@ pub struct PlanetGen {
     pub shortcut_m: u32,
     /// A town keeps this distance from the border to another country.
     pub border_clearance_m: u32,
+    /// One road crossing per this length of a land border, at least one
+    /// and at most `crossings_max`, `crossing_spacing_m` apart.
+    pub crossing_per_border_m: u32,
+    pub crossings_max: u32,
+    pub crossing_spacing_m: u32,
+    pub network: NetworkGen,
     pub country_area_km2: u32,
     pub lead_biome_km2: u32,
     /// Height of the highest peak.

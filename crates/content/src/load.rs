@@ -1233,6 +1233,22 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
             ctx.entry_error("worldgen", id, "planets", "needs at least one planet");
         }
         for (name, pl) in &w.planets {
+            let n = &pl.network;
+            if [n.road_kmh, n.rail_kmh, n.sea_kmh, n.air_kmh].contains(&0)
+                || n.airport_ring_m.0 > n.airport_ring_m.1
+                || n.lane_reuse_permille == 0
+                || n.lane_reuse_permille > 1000
+                || n.shallow_cost_permille < 1000
+            {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "planets",
+                    format!(
+                        "planet {name}: network speeds greater than 0, airport ring rising, lane reuse 1 to 1000, shallow cost at least 1000"
+                    ),
+                );
+            }
             let towns = u64::from(pl.countries) * u64::from(pl.cities_per_country);
             if pl.radius_m < 1000
                 || pl.cells < 4

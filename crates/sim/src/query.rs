@@ -6,7 +6,7 @@ use crate::game::{Game, VehicleRecord};
 use crate::score::{self, Score, WindowStats};
 use crate::town::{CityStreets, RoadClass};
 use content::BuildingKind;
-use protocol::{Account, Cents, CountryId, FirmId};
+use protocol::{Account, Cents, CityId, CountryId, FirmId};
 use serde_json::{Value, json};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -114,6 +114,9 @@ impl Game {
             "world.globe" => self.q_globe(args),
             "world.countries" => Ok(self.q_world_countries()),
             "world.borders" => self.q_borders(args),
+            "world.network" => self.q_network(args),
+            "world.route" => self.q_route(args),
+            "world.facilities" => self.q_facilities(args),
             "terrain.patch" => self.q_terrain_patch(args),
             "terrain.scatter" => self.q_terrain_scatter(args),
             "terrain.rivers" => {
@@ -442,6 +445,244 @@ impl Game {
                 })
                 .collect();
         Ok(json!({"radius_m": self.land.world.grid.radius_m, "level": level, "lines": lines}))
+    }
+
+    fn mode_arg(args: &Value) -> Result<Option<planet::network::Mode>, QueryError> {
+        match args.get("mode") {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => v
+                .as_str()
+                .and_then(planet::network::Mode::parse)
+                .map(Some)
+                .ok_or(QueryError::InvalidArgument {
+                    name: "mode".into(),
+                    message: "road, rail, sea or air".into(),
+                }),
+        }
+    }
+
+    /// A country of the planet as the game names it.
+    fn net_country(&self, map: &[Option<CountryId>], pc: u8) -> Value {
+        if pc == planet::generate::NO_COUNTRY {
+            json!("wilderness")
+        } else {
+            json!(map[usize::from(pc)])
+        }
+    }
+
+    /// City of the game per town of the planet.
+    fn town_cities(&self) -> Vec<Option<CityId>> {
+        let mut map = vec![None; self.land.world.cities.len()];
+        for c in &self.state.cities {
+            map[usize::from(self.land.towns[c.id.index()])] = Some(c.id);
+        }
+        map
+    }
+
+    fn net_node(&self, id: usize, map: &[Option<CountryId>], cities: &[Option<CityId>]) -> Value {
+        use planet::network::NodeKind;
+        let world = &self.land.world;
+        let node = &self.land.network().nodes[id];
+        let millionths = |v: i64| v * 1_000_000 / planet::UNIT;
+        let d = world.grid.dirs[node.cell as usize];
+        let (town, crossing) = match node.kind {
+            NodeKind::Town(t) | NodeKind::Airport(t) => (Some(t), None),
+            NodeKind::Crossing(x) => (None, Some(x)),
+            NodeKind::Junction => (None, None),
+        };
+        json!({
+            "id": id,
+            "kind": node.kind.name(),
+            "city": town.and_then(|t| cities[usize::from(t)]),
+            "crossing": crossing,
+            "country": self.net_country(map, node.country),
+            "other": crossing.map(|x| {
+                let pair = world.crossings[usize::from(x)].countries;
+                self.net_country(map, if pair.0 == node.country { pair.1 } else { pair.0 })
+            }),
+            "wilderness": crossing.map(|x| world.crossings[usize::from(x)].wild),
+            "dir": [millionths(d[0]), millionths(d[1]), millionths(d[2])],
+        })
+    }
+
+    /// The public long-distance network: nodes and edges of all modes.
+    fn q_network(&self, args: &Value) -> Result<Value, QueryError> {
+        let mode = Self::mode_arg(args)?;
+        let only = match args.get("country") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let id = arg_u64(args, "country")?;
+                if id >= self.state.countries.len() as u64 {
+                    return Err(QueryError::NotFound {
+                        kind: "country",
+                        id,
+                    });
+                }
+                Some(CountryId(id as u16))
+            }
+        };
+        let with_points = args.get("points").and_then(Value::as_bool).unwrap_or(true);
+        let world = &self.land.world;
+        let net = self.land.network();
+        let map = self.planet_countries();
+        let cities = self.town_cities();
+        let game = |pc: u8| map.get(usize::from(pc)).copied().flatten();
+        let millionths = |v: i64| v * 1_000_000 / planet::UNIT;
+        let mut used = vec![false; net.nodes.len()];
+        let edges: Vec<Value> = net
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| mode.is_none_or(|m| m == e.mode))
+            .filter(|(_, e)| only.is_none_or(|c| e.countries.iter().any(|&pc| game(pc) == Some(c))))
+            .map(|(i, e)| {
+                used[usize::from(e.from)] = true;
+                used[usize::from(e.to)] = true;
+                let class = (e.mode == planet::network::Mode::Road).then_some(if e.expressway {
+                    "expressway"
+                } else {
+                    "highway"
+                });
+                let mut edge = json!({
+                    "id": i,
+                    "mode": e.mode.name(),
+                    "class": class,
+                    "from": e.from,
+                    "to": e.to,
+                    "length_m": e.length_m,
+                    "minutes": (net.seconds(e) + 59) / 60,
+                    "crosses_border": e.countries.len() > 1,
+                    "countries": e.countries.iter()
+                        .map(|&pc| self.net_country(&map, pc)).collect::<Vec<_>>(),
+                });
+                if with_points {
+                    edge["points"] = e
+                        .path
+                        .iter()
+                        .map(|&c| {
+                            let d = world.grid.dirs[c as usize];
+                            json!([millionths(d[0]), millionths(d[1]), millionths(d[2])])
+                        })
+                        .collect();
+                }
+                edge
+            })
+            .collect();
+        let nodes: Vec<Value> = (0..net.nodes.len())
+            .filter(|&i| used[i])
+            .map(|i| self.net_node(i, &map, &cities))
+            .collect();
+        let checks: serde_json::Map<String, Value> = net
+            .checks
+            .list()
+            .into_iter()
+            .map(|(name, ok)| (name.to_string(), json!(ok)))
+            .collect();
+        Ok(json!({
+            "radius_m": world.grid.radius_m,
+            "nodes": nodes,
+            "edges": edges,
+            "promises": checks,
+        }))
+    }
+
+    /// Fastest route between two cities over the public network.
+    fn q_route(&self, args: &Value) -> Result<Value, QueryError> {
+        let mode = Self::mode_arg(args)?;
+        let mut ends = [0u16; 2];
+        for (end, name) in ends.iter_mut().zip(["from", "to"]) {
+            let id = arg_u64(args, name)?;
+            if id >= self.state.cities.len() as u64 {
+                return Err(QueryError::NotFound { kind: "city", id });
+            }
+            *end = self.land.towns[id as usize];
+        }
+        let world = &self.land.world;
+        let net = self.land.network();
+        let Some(route) = net.route(world, ends[0], ends[1], mode) else {
+            return Ok(json!({"found": false}));
+        };
+        let map = self.planet_countries();
+        let cities = self.town_cities();
+        let legs: Vec<Value> = route
+            .legs
+            .iter()
+            .map(|&(ei, forward)| {
+                let e = &net.edges[ei as usize];
+                let (from, to) = if forward {
+                    (e.from, e.to)
+                } else {
+                    (e.to, e.from)
+                };
+                json!({
+                    "edge": ei,
+                    "mode": e.mode.name(),
+                    "from": from,
+                    "to": to,
+                    "length_m": e.length_m,
+                    "minutes": (net.seconds(e) + 59) / 60,
+                })
+            })
+            .collect();
+        let borders: Vec<Value> = route
+            .borders
+            .iter()
+            .map(|b| {
+                json!({
+                    "from": self.net_country(&map, b.from),
+                    "to": self.net_country(&map, b.to),
+                    "at": self.net_node(usize::from(b.node), &map, &cities),
+                    "customs": b.customs,
+                })
+            })
+            .collect();
+        let customs = route
+            .borders
+            .iter()
+            .find(|b| b.customs)
+            .map(|b| self.net_node(usize::from(b.node), &map, &cities));
+        Ok(json!({
+            "found": true,
+            "length_m": route.length_m,
+            "minutes": route.minutes,
+            "transfers": route.transfers,
+            "legs": legs,
+            "borders": borders,
+            "customs_at": customs,
+        }))
+    }
+
+    /// Harbours, stations, airports and border crossings of the planet.
+    fn q_facilities(&self, args: &Value) -> Result<Value, QueryError> {
+        let kinds = ["port", "station", "airport", "crossing", "rail_crossing"];
+        let kind = match args.get("kind") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(v.as_str().filter(|k| kinds.contains(k)).ok_or(
+                QueryError::InvalidArgument {
+                    name: "kind".into(),
+                    message: kinds.join(", "),
+                },
+            )?),
+        };
+        let net = self.land.network();
+        let map = self.planet_countries();
+        let cities = self.town_cities();
+        let list: Vec<Value> = net
+            .facilities
+            .iter()
+            .filter(|f| kind.is_none_or(|k| k == f.kind.name()))
+            .map(|f| {
+                let mut v = self.net_node(usize::from(f.node), &map, &cities);
+                v["node"] = v["id"].take();
+                v["kind"] = json!(f.kind.name());
+                if let Some(t) = f.town {
+                    v["city"] = json!(cities[usize::from(t)]);
+                }
+                v["owner"] = json!("public");
+                v
+            })
+            .collect();
+        Ok(json!({"facilities": list}))
     }
 
     /// The planet on a grid coarse enough for a globe view.
