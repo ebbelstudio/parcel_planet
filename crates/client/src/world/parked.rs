@@ -34,12 +34,14 @@ pub struct ParkedCars {
     by_car: HashMap<u64, Standing>,
     /// Cars whose building has no free place (or no plot) at the last reading.
     pub unplaced: usize,
+    /// Car of each owner (a car keeps its owner), from every reading.
+    pub car_of: HashMap<u64, u64>,
     since: f32,
 }
 
 impl ParkedCars {
     pub fn new(places: Places) -> Self {
-        Self { places, taken: HashMap::default(), by_car: HashMap::default(), unplaced: 0, since: f32::MAX }
+        Self { places, taken: HashMap::default(), by_car: HashMap::default(), unplaced: 0, car_of: HashMap::default(), since: f32::MAX }
     }
 
     pub fn parked(&self) -> usize {
@@ -111,6 +113,11 @@ pub fn follow(
     let Ok(answer) = link.query("city.cars", &json!({"city": link.city})) else {
         return;
     };
+    for c in answer["cars"].as_array().into_iter().flatten() {
+        if let (Some(car), Some(owner)) = (c["car"].as_u64(), c["owner"].as_u64()) {
+            parked.car_of.insert(owner, car);
+        }
+    }
     let now: HashMap<u64, (u64, u8, u64)> = standing(&answer).into_iter().map(|(car, owner, class, at)| (car, (owner, class, at))).collect();
     // gone or moved
     let stale: Vec<u64> = parked

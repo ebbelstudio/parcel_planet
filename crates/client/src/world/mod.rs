@@ -29,6 +29,7 @@ pub mod poly;
 pub mod streets;
 pub mod style;
 pub mod terrain;
+pub mod trip;
 
 use bevy::asset::embedded_asset;
 use bevy::light::CascadeShadowConfigBuilder;
@@ -119,6 +120,8 @@ pub struct CityView {
     pub lamps_dropped: Vec<[f32; 2]>,
     /// Ends of blind streets (scene x, z).
     pub dead_ends: Vec<[f32; 2]>,
+    /// Where asphalt is drawn, to check the lanes of the game against it.
+    pub asphalt: streets::Asphalt,
     /// Street props and advertising spaces placed along the streets.
     pub furniture_placed: (usize, usize),
     /// Plots with a drive and with a gateway (`city.plots` access).
@@ -705,6 +708,7 @@ fn start_game(
         adverts: streets.adverts,
         lamps_dropped: streets.lamps_dropped,
         dead_ends: streets.dead_ends,
+        asphalt: streets.asphalt,
         cover: cover.chunks,
         gardens: HashMap::default(),
         flowers: cover.flowers,
@@ -1141,6 +1145,7 @@ pub fn stats(world: &mut World) -> Value {
             .get_resource::<models::StaticInstances>()
             .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
+    let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
     let link = world.resource::<GameLink>();
@@ -1169,10 +1174,43 @@ pub fn stats(world: &mut World) -> Value {
         "adverts": adverts,
         "local_time": local_time,
         "cars": parked_cars,
+        "lanes": lanes,
         "sim": {"tick": perf.tick, "mean_tick_ms": perf.mean_tick_ms, "max_tick_ms": perf.max_tick_ms, "day": time["day"], "hour": time["hour"], "minute": time["minute"]},
         "entities": entities,
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,
     })
+}
+
+/// Checks the planned drives of the cars on the streets (`car.trip`)
+/// against the asphalt the view draws: every point of every lane and
+/// junction piece, how many lie more than `LANE_TOLERANCE_M` off it, and
+/// the worst one.
+fn lane_check(world: &mut World) -> Value {
+    const LANE_TOLERANCE_M: f32 = 0.3;
+    let travellers: Vec<_> = world.query::<&agents::Traveller>().iter(world).filter_map(|t| t.trip.clone()).collect();
+    let Some(view) = world.get_resource::<CityView>() else {
+        return json!(null);
+    };
+    let frame = *world.resource::<WorldFrame>();
+    let (mut trips, mut points, mut off) = (0usize, 0usize, 0usize);
+    let mut worst: (f32, [f64; 2]) = (0.0, [0.0; 2]);
+    for trip in &travellers {
+        trips += 1;
+        for piece in trip.pieces.iter().filter(|p| p.speed.is_some()) {
+            for &(x, y) in &piece.points {
+                let s = frame.to_scene(x, y, 0.0);
+                let d = view.asphalt.off([s.x, s.z]);
+                points += 1;
+                if d > LANE_TOLERANCE_M {
+                    off += 1;
+                }
+                if d > worst.0 {
+                    worst = (d, [x, y]);
+                }
+            }
+        }
+    }
+    json!({"trips": trips, "points": points, "off_asphalt": off, "worst_off_m": worst.0, "worst_at": worst.1})
 }
 
 /// Pause or resume the game clock of the view (client command `world.pause`).

@@ -9,6 +9,8 @@ use super::style::Palette;
 use super::roads::along;
 use super::style::WorldStyle;
 use super::terrain::HeightGrid;
+use super::parked::ParkedCars;
+use super::trip::Trip;
 use super::{CityView, GameLink, SimEvents};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
@@ -22,6 +24,8 @@ pub struct Traveller {
     pub depart: f64,
     pub arrival: f64,
     pub mode: TravelMode,
+    /// The planned drive on the lanes (cars whose plots lie on a street).
+    pub trip: Option<Trip>,
 }
 
 #[derive(Resource, Default)]
@@ -104,9 +108,9 @@ pub fn handle_events(
     events: Res<SimEvents>,
     link: Res<GameLink>,
     view: Res<CityView>,
-    style: Res<WorldStyle>,
-    palette: Res<Palette>,
+    (style, palette): (Res<WorldStyle>, Res<Palette>),
     mut travellers: ResMut<Travellers>,
+    parked: Option<Res<ParkedCars>>,
 ) {
     for env in &events.0 {
         match &env.event {
@@ -138,8 +142,16 @@ pub fn handle_events(
                     _ => view.drive_offset_m,
                 };
                 let path = offset_path(&view.net.path((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64)), f64::from(offset));
+                // a car drives the plan of the game: out of the plot, along
+                // the lanes, through the junctions and into the plot
+                let trip = (*mode == TravelMode::Car)
+                    .then(|| parked.as_ref()?.car_of.get(&citizen).copied())
+                    .flatten()
+                    .and_then(|car| link.query("car.trip", &json!({"car": car})).ok())
+                    .and_then(|v| Trip::read(&v));
                 let traveller = Traveller {
                     citizen,
+                    trip,
                     path,
                     depart: env.tick.0 as f64,
                     arrival: (arrival.0 as f64).max(env.tick.0 as f64 + 1.0),
@@ -189,9 +201,13 @@ pub fn move_travellers(
 ) {
     let now = link.now();
     let bob_phase = time.elapsed_secs() * 9.0;
+    let now_ms = now * f64::from(link.seconds_per_tick) * 1000.0;
     for (t, mut transform, children) in &mut travellers {
         let f = (now - t.depart) / (t.arrival - t.depart);
-        let ((x, y), (dx, dy)) = along(&t.path, f);
+        let ((x, y), (dx, dy)) = match &t.trip {
+            Some(trip) => trip.at(now_ms),
+            None => along(&t.path, f),
+        };
         let mut h = grid.height_at(x, y);
         if t.mode == TravelMode::Walk && f < 1.0 {
             // A light step bounce (animation spec: slightly exaggerated, readable).
