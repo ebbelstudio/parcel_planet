@@ -17,6 +17,16 @@ TrafficBalance(
     carriageway_dm: (40, 60, 70),
     parking_dm: (0, 20, 20),
     sidewalk_dm: (30, 30, 35),
+    // Parkstände (Keith, 08.12.2026): Parkbuchten im Parkstreifen alle 6 m (wie markiert), 1,5 m frei
+    // vor jeder Einfahrt und 5 m hinter der Haltelinie bzw. vom Wegende. Busbuchten mitten auf
+    // Hauptstraßen ab 150 m: 15 m Halt und je 10 m Anlauf, 2,5 m tief. Wohnwege (4 m Fahrbahn) haben
+    // keine Straßenstände, dort parken Autos im Hof, in der Garage oder auf Parkplätzen.
+    bay_dm: 60,
+    bay_drive_clear_dm: 15,
+    bay_junction_clear_dm: 50,
+    bus_bay_min_way_dm: 1500,
+    bus_bay_dm: 350,
+    bus_bay_depth_dm: 25,
     // Straßenform wie im Client (crates/client/world-style.ron): Kurvenradius der Mittellinie,
     // Bordsteinradius an Kreuzungen, Wendekreis an Sackgassen (über die Fahrbahn hinaus).
     bend_radius_dm: 140,

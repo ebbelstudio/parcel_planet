@@ -234,3 +234,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/anim.rs`, `crates/client/src/figures.rs`, `assets/anim/chr/`, `assets/pipeline/animation.json`, `assets/models/chr/`, `tools/asset-pipeline/src/rig.mjs`, `tools/asset-pipeline/src/clips.mjs`, `tools/asset-pipeline/src/skin.mjs`
 - Darf nicht kaputtgehen: alle Figuren tragen das Skelett der gemeinsamen Clips und stehen mit den Füßen auf dem Boden; Gehclips laufen nach der Strecke; ab 80 m zeigen Figuren vorberechnete Posen ohne Skelett; geriggte Modelle als einfache Teile werden ohne Hautgewichte gezeichnet; 2.000 Figuren halten 60 Bilder pro Sekunde (`--view figures --crowd 2000`, `docs/berichte/figuren-lasttest.md`).
 - Wächter: `every_figure_model_is_rigged_with_the_clip_skeleton`, `clip_names_match_the_pipeline_table`, `walk_time_follows_the_distance`, `detail_level_follows_the_distance_without_flicker`, `pose_frames_spread_over_the_clip`, `baked_pose_follows_the_joints`
+
+## Parken auf Stellplätzen
+- Thread: Fundament
+- Spec: `docs/specs/parken.md`
+- Dateien: `crates/sim/src/parking.rs`, `crates/sim/src/game.rs`, `crates/sim/src/cars.rs`, `balance/traffic.ron`
+- Darf nicht kaputtgehen: kein parkendes Auto auf der Fahrbahn oder in einer Busbucht; Garagen nur für die Bewohner; fast jedes Auto findet einen Stellplatz; Fahrer steigen am Stellplatz ein und aus.
+- Wächter: `street_stands_lie_beside_the_carriageway`, `every_car_has_a_stand_and_none_takes_a_bus_bay`, `drivers_get_in_and_out_where_the_car_stands`, `parking_survives_save_and_load`

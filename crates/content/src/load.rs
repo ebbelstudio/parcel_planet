@@ -1154,6 +1154,12 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
             "carriageways must be positive and widen with the road class",
         );
     }
+    if t.bay_dm < t.car_length_dm + 10 {
+        err("bay_dm", "a bay is longer than a car");
+    }
+    if t.bus_bay_dm == 0 || t.bus_bay_min_way_dm < 2 * t.bus_bay_dm {
+        err("bus_bay_min_way_dm", "a main road with a bus bay is at least twice as long as the bay");
+    }
     let s = t.sidewalk_dm;
     if s.0 == 0 || s.1 == 0 || s.2 == 0 {
         err("sidewalk_dm", "every road class has sidewalks");
