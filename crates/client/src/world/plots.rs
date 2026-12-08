@@ -96,6 +96,11 @@ pub struct Plot {
     pub street_left: bool,
     pub street_right: bool,
     pub building: Option<u64>,
+    /// The trade on the ground floor of the house (a shop, kiosk or
+    /// workshop of its own in `city.buildings`), drawn as part of the house.
+    pub ground_building: Option<u64>,
+    /// Storeys the game gives the house; 0 without one.
+    pub storeys: u8,
     /// House centre (face metres), width along the street, depth.
     pub house: Option<((f64, f64), f32, f32)>,
     /// Shed or rear house at the back, facing the street like the house:
@@ -133,6 +138,8 @@ impl Plot {
                 street_left: false,
                 street_right: false,
                 building: p["building"].as_u64(),
+                ground_building: p["ground_building"].as_u64(),
+                storeys: p["storeys"].as_u64().unwrap_or(0).min(u64::from(u8::MAX)) as u8,
                 house: p["house"].is_object().then(|| {
                     let h = &p["house"];
                     ((m(&h["x_dm"]), m(&h["y_dm"])), m(&h["width_dm"]) as f32, m(&h["depth_dm"]) as f32)
