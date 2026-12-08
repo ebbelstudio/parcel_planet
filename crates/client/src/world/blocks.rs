@@ -86,11 +86,13 @@ pub struct BlockParts {
     pub keepout: Vec<(f64, f64)>,
 }
 
-/// Builds a block that holds no houses; housing blocks give nothing.
-/// `fountain` is the market square's centre if the game names one.
-pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, fountain: Option<(f64, f64)>) -> BlockParts {
+/// Builds a block. A housing block shows only its common inside, the land
+/// no plot takes (`plots`: plot outlines, face metres): a paved yard in the
+/// town centre, elsewhere meadow with trees. `fountain` is the market
+/// square's centre if the game names one.
+pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, fountain: Option<(f64, f64)>, plots: &[[(f64, f64); 4]]) -> BlockParts {
     let mut out = BlockParts::default();
-    if block.kind == Kind::Housing || block.outline.len() < 3 {
+    if block.outline.len() < 3 {
         return out;
     }
     let outline: Vec<[f32; 2]> = block.outline.iter().map(|&p| block.local(p)).collect();
@@ -98,6 +100,10 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
     let inset = if block.kind == Kind::Market { style.market_inset_m } else { style.block_inset_m };
     let area = poly::inset(&outline, inset);
     if poly::area2(&area).abs() < 4.0 {
+        return out;
+    }
+    if block.kind == Kind::Housing {
+        housing_inside(kit, seed, block, key, style, &area, plots, &mut out);
         return out;
     }
     out.keepout = area.iter().map(|&p| block.face(p)).collect();
@@ -178,6 +184,49 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
     out
 }
 
+/// The common inside of a housing block: the plots draw over it, so the
+/// paving of a central block lies just below their yards; trees of the
+/// meadow keep `inside_tree_clear_m` from every plot.
+#[allow(clippy::too_many_arguments)]
+fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, area: &[[f32; 2]], plots: &[[(f64, f64); 4]], out: &mut BlockParts) {
+    let lots: Vec<Vec<[f32; 2]>> = plots.iter().map(|o| o.iter().map(|&p| block.local(p)).collect()).collect();
+    // a central yard is paved and has fewer trees
+    let share = if block.central {
+        poly::fill(&mut out.mesh, area, kit.num("garden.lawn_height") / 2.0, kit.color("block.courtyard"));
+        style.inside_tree_percent / 3
+    } else {
+        style.inside_tree_percent
+    };
+    let clear = style.inside_tree_clear_m;
+    let free = |p: [f32; 2]| {
+        let probes = [[0.0, 0.0], [clear, 0.0], [-clear, 0.0], [0.0, clear], [0.0, -clear]];
+        probes.iter().all(|d| {
+            let q = [p[0] + d[0], p[1] + d[1]];
+            poly::contains(area, q) && lots.iter().all(|l| !poly::contains(l, q))
+        })
+    };
+    let spacing = style.inside_tree_spacing_m;
+    let (min, max) = area.iter().fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| {
+        ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])])
+    });
+    let mut i = 0u64;
+    let mut z = min[1] + spacing / 2.0;
+    while z < max[1] {
+        let mut x = min[0] + spacing / 2.0;
+        while x < max[0] {
+            let h = hash(seed, key, 5000 + i);
+            let jitter = |s: u32| ((h >> s) & 0xff) as f32 / 255.0 - 0.5;
+            let p = [x + jitter(0) * spacing * 0.7, z + jitter(8) * spacing * 0.7];
+            if (h >> 16) % 100 < u64::from(share) && free(p) {
+                out.trees.push((block.face(p), (h >> 24) as usize));
+            }
+            i += 1;
+            x += spacing;
+        }
+        z += spacing;
+    }
+}
+
 fn hash(seed: u64, key: u64, i: u64) -> u64 {
     let mut h = seed ^ key.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ i.wrapping_mul(0xc2b2_ae3d_27d4_eb4f);
     h ^= h >> 33;
@@ -212,15 +261,30 @@ mod tests {
             .plots;
         let b = block("park");
         assert_eq!((b.kind, b.anchor()), (Kind::Park, (40.0, 40.0)));
-        let p = build(&kit, 1, &b, 0, &style, None);
+        let p = build(&kit, 1, &b, 0, &style, None, &[]);
         assert!(p.mesh.triangle_count() > 10 && !p.trees.is_empty());
         // trees and the keepout stay inside the moved-in outline
         let lo = style.block_inset_m as f64;
         assert!(p.trees.iter().all(|(t, _)| t.0 > lo && t.0 < 80.0 - lo && t.1 > lo && t.1 < 80.0 - lo));
         assert_eq!(p.keepout.len(), 4);
-        let m = build(&kit, 1, &block("market"), 1, &style, Some((40.0, 40.0)));
+        let m = build(&kit, 1, &block("market"), 1, &style, Some((40.0, 40.0)), &[]);
         assert_eq!(m.props.len(), 1);
         assert!(m.mesh.normals.iter().all(|n| n[1] > 0.99), "the market faces up");
-        assert!(build(&kit, 1, &block("housing"), 2, &style, None).mesh.is_empty());
+        // a central housing block is a paved yard under its plots
+        assert!(!build(&kit, 1, &block("housing"), 2, &style, None, &[]).mesh.is_empty());
+    }
+
+    #[test]
+    fn the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots() {
+        let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let style = crate::world::style::WorldStyle::builtin().unwrap().plots;
+        let mut b = block("housing");
+        b.central = false;
+        // plots take the south half of the 80 m block
+        let plots = [[(0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (0.0, 40.0)]];
+        let p = build(&kit, 1, &b, 3, &style, None, &plots);
+        assert!(p.mesh.is_empty() && p.keepout.is_empty());
+        assert!(!p.trees.is_empty());
+        assert!(p.trees.iter().all(|((_, y), _)| *y >= 40.0 + f64::from(style.inside_tree_clear_m) - 1e-3));
     }
 }

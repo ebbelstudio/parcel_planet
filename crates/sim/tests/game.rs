@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "fcb3ec720c8e32b1";
+const GOLDEN: &str = "5abe64d9328ca485";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -504,6 +504,104 @@ fn licences_are_sold_only_abroad_in_open_markets() {
     assert!(g.check_invariants().is_empty());
 }
 
+/// Customs and rights through the queries: one clearance per shipment,
+/// handover while the state post works, no route where it is gone, own
+/// delivery and the shorter time with a licence.
+#[test]
+fn customs_clears_once_and_rights_follow_the_licence() {
+    let b = &content().balance.customs;
+    let plan = |g: &Game, path: &[u16], mode: &str| {
+        g.query(
+            "customs.plan",
+            &json!({"path": path, "mode": mode, "tier": "m", "firm": 0}),
+        )
+        .unwrap()
+    };
+    let rights = |g: &Game, country: usize| {
+        g.query("firm.rights", &json!({"firm": 0})).unwrap()["countries"][country].clone()
+    };
+
+    // State posts at work: pass through, hand over at the foreign post office.
+    let closed = new_game(3);
+    assert_eq!(rights(&closed, 0)["delivery"], "own");
+    assert_eq!(rights(&closed, 1)["delivery"], "handover");
+    assert_eq!(rights(&closed, 1)["transit"], true);
+    assert_eq!(plan(&closed, &[0, 1], "road")["delivery"], "handover");
+
+    let mut g = markets_game(3);
+    let rates = g.query("customs.rates", &json!({})).unwrap();
+    let fee = |country: usize, tier: usize| {
+        rates["countries"][country]["fees"][tier]["fee_cents"]
+            .as_i64()
+            .unwrap()
+    };
+    for c in 0..rates["countries"].as_array().unwrap().len() {
+        assert!(
+            (1..6).all(|t| fee(c, t - 1) <= fee(c, t)),
+            "fees rise with the tier"
+        );
+    }
+
+    // Home: no customs at all. Abroad without a licence and without a
+    // state post: no delivery route.
+    assert_eq!(plan(&g, &[0, 0], "sea")["fee_cents"], 0);
+    assert_eq!(plan(&g, &[0], "road")["steps"].as_array().unwrap().len(), 0);
+    let p = plan(&g, &[0, 1], "road");
+    assert_eq!(p["delivery"], "no_route");
+    assert_eq!(p["minutes"], b.road_minutes);
+    assert_eq!(p["fee_cents"], fee(1, 3));
+    assert_eq!(rights(&g, 1)["standing"], "foreign");
+    assert_eq!(rights(&g, 1)["own_terminal"], false);
+
+    // Rail, ship and plane take their own time at the place they arrive.
+    assert_eq!(plan(&g, &[0, 1], "rail")["minutes"], b.rail_minutes);
+    assert_eq!(plan(&g, &[0, 1], "sea")["minutes"], b.sea_minutes);
+    assert_eq!(plan(&g, &[0, 1], "air")["minutes"], b.air_minutes);
+
+    // With a licence the firm delivers itself and clears faster; the fee stays.
+    let env = license_buy(&g, 0, 1);
+    assert!(g.apply(&env).is_accepted());
+    let p = plan(&g, &[0, 1], "road");
+    assert_eq!(p["delivery"], "own");
+    assert_eq!(
+        p["minutes"],
+        (b.road_minutes * b.trusted_time_permille).div_ceil(1000)
+    );
+    assert_eq!(p["fee_cents"], fee(1, 3));
+    assert_eq!(rights(&g, 1)["standing"], "licensed");
+
+    // Bad arguments are refused, other firms see nothing.
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [], "mode": "road", "tier": "m"})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [0, 99], "mode": "road", "tier": "m"})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [0, 1], "mode": "bike", "tier": "m"})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [0, 1], "mode": "road", "tier": "xxl"})
+        )
+        .is_err()
+    );
+    assert!(g.check_invariants().is_empty());
+}
+
 #[test]
 fn unpaid_fees_revoke_the_licence_and_rebuying_costs_more() {
     let b = content().balance.licenses.clone();
@@ -633,4 +731,72 @@ fn balance_sheet_and_ranking() {
         "no viewer sees everything"
     );
     assert_eq!(r["own"], json!(null));
+}
+
+/// The sun travels round the planet (Keith, 07.12.2026): every city lives
+/// on its own local time, and citizens go to work by it.
+#[test]
+fn citizens_keep_the_local_time_of_their_city() {
+    // Find a small world whose two cities lie in different time zones.
+    let (mut g, offsets) = (1..40)
+        .map(|seed| {
+            let g = new_game(seed);
+            let list = g.query("city.list", &json!({})).unwrap();
+            let offsets: Vec<i64> = list["cities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|c| c["utc_offset_minutes"].as_i64().unwrap())
+                .collect();
+            (g, offsets)
+        })
+        .find(|(_, o)| o.iter().any(|&m| m != o[0]))
+        .expect("some seed spreads the cities over time zones");
+    assert_eq!(offsets[0], 0, "world time is the time of the first city");
+    assert!(offsets.iter().all(|m| m % 60 == 0 && m.abs() <= 720));
+    let clock = g.clock().clone();
+    // Local clock in city.list follows the offset.
+    let list = g.query("city.list", &json!({})).unwrap();
+    for (c, off) in list["cities"].as_array().unwrap().iter().zip(&offsets) {
+        let local =
+            c["local"]["hour"].as_i64().unwrap() * 60 + c["local"]["minute"].as_i64().unwrap();
+        assert_eq!(local, off.rem_euclid(1440), "{c}");
+    }
+    g.watch_all_citizens(true);
+    let city_of: Vec<i64> = (0..g.state().citizens.len() as u64)
+        .map(|c| {
+            g.query("citizen.get", &json!({"citizen": c})).unwrap()["city"]
+                .as_i64()
+                .unwrap()
+        })
+        .collect();
+    let earliest = 360;
+    let latest = earliest + 180;
+    let mut checked = [0u32; 2];
+    // Day 0 is cut short in cities ahead of world time; look from day 1 on.
+    let ticks = 3 * day(&g);
+    for env in run(&mut g, ticks) {
+        let Event::CitizenArrived {
+            citizen,
+            purpose: CitizenActivity::Work,
+            ..
+        } = env.event
+        else {
+            continue;
+        };
+        let city = city_of[citizen.0 as usize] as usize;
+        let minute = env.tick.0 * clock.seconds_per_tick / 60;
+        let local_minute = (minute as i64 + offsets[city]).rem_euclid(1440);
+        let local_day = (minute as i64 + offsets[city]).div_euclid(1440);
+        if local_day < 1 {
+            continue;
+        }
+        assert!(
+            (earliest..=latest).contains(&local_minute),
+            "citizen {} in city {city} arrived at work at local minute {local_minute}",
+            citizen.0
+        );
+        checked[usize::from(offsets[city] != offsets[0])] += 1;
+    }
+    assert!(checked.iter().all(|&n| n > 0), "{checked:?}");
 }

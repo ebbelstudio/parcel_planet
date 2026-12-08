@@ -109,7 +109,6 @@ ui-balance-score-minutes = { $minutes } Min.
 ui-balance-score-per-km = Ø Zustellzeit je km
 ui-balance-score-per-km-value = { $minutes } Min. { $seconds } s
 ui-balance-score-none = noch keine Zustellungen
-ui-hud-balance = Kontostand
 ui-hud-place = Platz { $rank } von { $firms }
 ui-hud-place-explain = Platz in der Rangliste. Der Balken zeigt, wie nah du der Firma auf dem Platz davor bist.
 ui-hud-day = { $weekday } · Tag { $day }
@@ -128,3 +127,5 @@ ui-minimap-home = Zur gezeigten Stadt
 ui-minimap-zoom-in = Näher heran
 ui-minimap-zoom-out = Weiter weg
 ui-minimap-collapse = Karte ein- oder ausklappen
+# Tooltip des Knopfs, der Straßen, Gleise, Seewege und Grenzübergänge auf der Karte zeigt.
+ui-minimap-network = Fernnetz zeigen oder verbergen

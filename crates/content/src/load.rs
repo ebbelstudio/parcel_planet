@@ -333,6 +333,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
     let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
     let licenses = ctx.read_single::<LicenseBalance>("balance/licenses.ron");
+    let customs = ctx.read_single::<CustomsBalance>("balance/customs.ron");
     let ranking = ctx.read_single::<RankingBalance>("balance/ranking.ron");
     let fleet = ctx.read_single::<FleetBalance>("balance/fleet.ron");
 
@@ -342,9 +343,12 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         Some((prices, price_src)),
         Some((economy, _)),
         Some((licenses, _)),
+        Some((customs, _)),
         Some((ranking, _)),
         Some((fleet, _)),
-    ) = (time, citizens, prices, economy, licenses, ranking, fleet)
+    ) = (
+        time, citizens, prices, economy, licenses, customs, ranking, fleet,
+    )
     else {
         return Err(ctx.issues);
     };
@@ -369,6 +373,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             prices,
             economy,
             licenses,
+            customs,
             ranking,
             fleet,
         },
@@ -430,6 +435,7 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
     validate_ranking(ctx, c);
     validate_fleet(ctx, &c.balance.fleet);
+    validate_customs(ctx, c);
     let l = &c.balance.licenses;
     if l.base_price_cents <= 0 || l.fee_cents < 0 {
         ctx.entry_error(
@@ -1025,6 +1031,82 @@ fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
     }
 }
 
+fn validate_customs(ctx: &mut Ctx<'_>, c: &ContentSet) {
+    let b = &c.balance.customs;
+    let mut err = |field: &str, msg: String| ctx.entry_error("balance", "customs", field, msg);
+    let times = [b.road_minutes, b.rail_minutes, b.sea_minutes, b.air_minutes];
+    if b.transit_check_minutes == 0 || times.iter().any(|&t| t <= b.transit_check_minutes) {
+        err(
+            "transit_check_minutes",
+            "a transit check must take time and be shorter than every clearance".into(),
+        );
+    }
+    if b.road_minutes >= b.rail_minutes.min(b.air_minutes)
+        || b.sea_minutes <= b.rail_minutes.max(b.air_minutes)
+    {
+        err(
+            "road_minutes",
+            "the road crossing must be the fastest post and the harbour the slowest".into(),
+        );
+    }
+    if b.trusted_time_permille == 0 || b.trusted_time_permille >= 1000 {
+        err("trusted_time_permille", "must be between 1 and 999".into());
+    }
+    if [
+        b.road_per_hour,
+        b.rail_per_hour,
+        b.sea_per_hour,
+        b.air_per_hour,
+    ]
+    .contains(&0)
+    {
+        err(
+            "road_per_hour",
+            "every post needs a throughput above 0".into(),
+        );
+    }
+    if b.country_rate_min_permille == 0 || b.country_rate_min_permille > b.country_rate_max_permille
+    {
+        err(
+            "country_rate_min_permille",
+            "needs 0 < country_rate_min_permille <= country_rate_max_permille".into(),
+        );
+    }
+    if b.inspect_permille > 1000 {
+        err("inspect_permille", "must be at most 1000".into());
+    }
+    // Exactly one positive fee per tier, never falling with the size.
+    let mut tiers: Vec<_> = c.parcel_tiers.values().collect();
+    tiers.sort_by_key(|t| t.order);
+    let mut last = 0;
+    for t in tiers {
+        let mut fees = b
+            .fee_cents
+            .iter()
+            .filter(|(id, _)| *id == t.id)
+            .map(|(_, v)| *v);
+        match (fees.next(), fees.next()) {
+            (Some(fee), None) if fee > 0 && fee >= last => last = fee,
+            (Some(_), None) => err(
+                "fee_cents",
+                format!(
+                    "the fee of parcel tier {} must be positive and not below a smaller tier",
+                    t.id
+                ),
+            ),
+            _ => err(
+                "fee_cents",
+                format!("parcel tier {} needs exactly one fee", t.id),
+            ),
+        }
+    }
+    for (id, _) in &b.fee_cents {
+        if !c.parcel_tiers.contains_key(id) {
+            err("fee_cents", format!("unknown parcel tier {id}"));
+        }
+    }
+}
+
 fn validate_fleet(ctx: &mut Ctx<'_>, f: &FleetBalance) {
     let mut err = |field: &str, msg: &str| ctx.entry_error("balance", "fleet", field, msg);
     if f.diesel_cents_per_l <= 0 || f.power_cents_per_kwh <= 0 {
@@ -1389,6 +1471,9 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     if st.reserve_permille < 1000 || st.grow_permille <= 1000 {
         bad.push("reserve_permille must be at least 1000, grow_permille above 1000");
     }
+    if st.ring_swing_permille > 400 || st.centre.edge_swing_permille > 400 {
+        bad.push("ring_swing_permille and edge_swing_permille are at most 400");
+    }
     if st.centre.radius_permille > 1000
         || st.ring_radius_permille > 1000
         || st.reuse_permille > 1000
@@ -1460,6 +1545,14 @@ fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price
     }
     if t.day_start_hour >= 24 {
         err(ctx, time_src, "day_start_hour", "must be below 24".into());
+    }
+    if t.time_zone_step_minutes == 0 || 1440 % t.time_zone_step_minutes != 0 {
+        err(
+            ctx,
+            time_src,
+            "time_zone_step_minutes",
+            "must divide a day (1440 minutes)".into(),
+        );
     }
 
     let b = &c.balance.citizens;

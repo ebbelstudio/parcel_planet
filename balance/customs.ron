@@ -1,0 +1,35 @@
+// Zoll beim Eintritt in den Zielstaat (Startwerte für das Balancing).
+// Zeiten in Spielminuten, Beträge in Hundertsteln Coins.
+CustomsBalance(
+    // Abfertigung ohne Schlange je Art der Zollstelle. Der LKW verzollt am
+    // Grenzübergang, Bahn, Schiff und Flugzeug am Zielbahnhof, Zielhafen
+    // und Zielflughafen.
+    road_minutes: 60,
+    rail_minutes: 120,
+    sea_minutes: 240,
+    air_minutes: 120,
+    // Kontrolle bei der Durchfahrt durch einen Staat, der nicht Ziel ist.
+    transit_check_minutes: 10,
+    // Bekannte Versender (Vertrauen im Zielstaat oder Zulassung) brauchen
+    // nur diesen Anteil der Abfertigungszeit.
+    trusted_time_permille: 500,
+    // Durchsatz der öffentlichen Abfertigung in Sendungen je Stunde.
+    road_per_hour: 120,
+    rail_per_hour: 240,
+    sea_per_hour: 400,
+    air_per_hour: 160,
+    // Gebühr je Sendung nach Stufe, Briefe am günstigsten.
+    fee_cents: [
+        ("letter", 10),
+        ("xs", 40),
+        ("s", 60),
+        ("m", 90),
+        ("l", 140),
+        ("xl", 200),
+    ],
+    // Jeder Staat hat einen eigenen Satz in diesem Bereich (Promille der Gebühr).
+    country_rate_min_permille: 800,
+    country_rate_max_permille: 1_300,
+    // Anteil der Sendungen, die der Zoll auf Schmuggel prüft.
+    inspect_permille: 50,
+)

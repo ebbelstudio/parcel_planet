@@ -2,6 +2,7 @@
 //! internal data. With a `viewer` firm only what that firm may see is returned.
 
 use crate::citizens::{NextKind, State as CitizenState, purpose_from_u8};
+use crate::customs::{self, Mode};
 use crate::game::{Game, VehicleRecord};
 use crate::score::{self, Score, WindowStats};
 use crate::town::{CityStreets, RoadClass};
@@ -89,12 +90,28 @@ impl Game {
                 }
                 Ok(self.q_firm_licenses(firm))
             }
+            "firm.rights" => {
+                let firm = self.firm_arg(args)?;
+                if viewer.is_some_and(|v| v != firm) {
+                    return Err(QueryError::NotVisible(viewer.map_or(0, |v| v.0)));
+                }
+                Ok(self.q_firm_rights(firm))
+            }
+            "customs.rates" => Ok(self.q_customs_rates()),
+            "customs.plan" => self.q_customs_plan(args),
             "city.list" => Ok(json!({
-                "cities": self.state.cities.iter().map(|c| json!({
-                    "city": c.id, "country": c.country, "name": c.name,
-                    "population": c.population, "face": c.center.face,
-                    "x": c.center.x_m, "y": c.center.y_m,
-                })).collect::<Vec<_>>()
+                "cities": self.state.cities.iter().map(|c| {
+                    let ci = c.id.index();
+                    let t = self.local.time(&self.rules.clock, ci, self.state.tick);
+                    json!({
+                        "city": c.id, "country": c.country, "name": c.name,
+                        "population": c.population, "face": c.center.face,
+                        "x": c.center.x_m, "y": c.center.y_m,
+                        "utc_offset_minutes": self.local.offset_minutes(ci),
+                        "local": { "day": t.day, "weekday": t.weekday, "hour": t.hour, "minute": t.minute },
+                        "local_minute": u32::from(t.hour) * 60 + u32::from(t.minute),
+                    })
+                }).collect::<Vec<_>>()
             })),
             "country.list" => Ok(self.q_countries()),
             "terrain.sample" => {
@@ -641,6 +658,66 @@ impl Game {
             .iter()
             .find(|b| b.customs)
             .map(|b| self.net_node(usize::from(b.node), &map, &cities));
+        // Expected customs along the way: checks and the one clearance
+        // without a queue; the fee with a tier, the firm's shorter time and
+        // its way of delivery with a firm.
+        let home = self.state.cities[arg_u64(args, "from")? as usize].country;
+        let path: Vec<CountryId> = std::iter::once(home)
+            .chain(
+                route
+                    .borders
+                    .iter()
+                    .filter_map(|b| map.get(usize::from(b.to)).copied().flatten()),
+            )
+            .collect();
+        let post =
+            route
+                .borders
+                .iter()
+                .find(|b| b.customs)
+                .map_or(Mode::Road, |b| match net.nodes[usize::from(b.node)].kind {
+                    planet::network::NodeKind::Crossing(_)
+                    | planet::network::NodeKind::Junction => Mode::Road,
+                    planet::network::NodeKind::Airport(_) => Mode::Air,
+                    planet::network::NodeKind::Town(_) => {
+                        let sea = route.legs.iter().any(|&(e, _)| {
+                            net.edges[e as usize].mode == planet::network::Mode::Sea
+                        });
+                        if sea { Mode::Sea } else { Mode::Rail }
+                    }
+                });
+        let tier = match args.get("tier") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(
+                v.as_str()
+                    .and_then(|t| self.content.parcel_tiers.keys().find(|k| k.as_str() == t))
+                    .ok_or(QueryError::InvalidArgument {
+                        name: "tier".into(),
+                        message: "expected a parcel tier".into(),
+                    })?,
+            ),
+        };
+        let rights = match args.get("firm") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let firm = self.firm_arg(args)?;
+                Some(customs::rights(
+                    &self.state.licensing,
+                    firm,
+                    self.home_country(firm),
+                    path[path.len() - 1],
+                ))
+            }
+        };
+        let b = &self.content.balance.customs;
+        let seed = self.state.settings.seed;
+        let known = rights.is_some_and(|r| r.known_shipper);
+        // any tier gives the same steps and minutes; the fee needs the real one
+        let any = self.content.parcel_tiers.keys().next();
+        let steps = tier.or(any).map_or(Vec::new(), |t| {
+            customs::plan(b, seed, &path, post, t, known)
+        });
+        let customs_minutes: i64 = steps.iter().map(|s| i64::from(s.minutes)).sum();
         Ok(json!({
             "found": true,
             "length_m": route.length_m,
@@ -649,6 +726,13 @@ impl Game {
             "legs": legs,
             "borders": borders,
             "customs_at": customs,
+            "customs": {
+                "post": post,
+                "minutes": customs_minutes,
+                "fee_cents": tier.map(|_| steps.iter().map(|s| s.fee_cents).sum::<i64>()),
+                "delivery": rights.map(|r| r.delivery),
+            },
+            "minutes_with_customs": route.minutes + customs_minutes,
         }))
     }
 
@@ -918,6 +1002,8 @@ impl Game {
             "ticks_per_day": self.rules.clock.ticks_per_day,
             "days_per_week": self.rules.clock.days_per_week,
             "speeds_ticks_per_second": self.content.balance.time.speeds_ticks_per_second,
+            "sun_longitude_deg": self.local.sun_longitude_deg(self.state.tick),
+            "sun_dir": self.local.sun_dir(self.state.tick),
             "seed": self.state.settings.seed,
             "content_checksum": format!("{:016x}", self.state.content_checksum),
             "cities": self.state.cities.len(),
@@ -1174,6 +1260,120 @@ impl Game {
             })
             .collect();
         json!({"firm": firm, "day": day, "countries": countries})
+    }
+
+    fn q_firm_rights(&self, firm: FirmId) -> Value {
+        let home = self.home_country(firm);
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                let r = customs::rights(&self.state.licensing, firm, home, c.id);
+                json!({
+                    "country": c.id, "standing": r.standing,
+                    "transit": r.transit, "handling": r.handling,
+                    "own_terminal": r.own_terminal, "known_shipper": r.known_shipper,
+                    "delivery": r.delivery,
+                })
+            })
+            .collect();
+        json!({"firm": firm, "countries": countries})
+    }
+
+    fn q_customs_rates(&self) -> Value {
+        let b = &self.content.balance.customs;
+        let seed = self.state.settings.seed;
+        let mut tiers: Vec<_> = self.content.parcel_tiers.values().collect();
+        tiers.sort_by_key(|t| t.order);
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                json!({
+                    "country": c.id,
+                    "rate_permille": customs::rate_permille(b, seed, c.id),
+                    "fees": tiers.iter().map(|t| json!({
+                        "tier": t.id,
+                        "fee_cents": customs::fee_cents(b, seed, c.id, &t.id),
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        json!({
+            "posts": Mode::ALL.iter().map(|m| json!({
+                "mode": m,
+                "clearance_minutes": m.clearance_minutes(b),
+                "public_per_hour": m.per_hour(b),
+            })).collect::<Vec<_>>(),
+            "transit_check_minutes": b.transit_check_minutes,
+            "known_shipper_time_permille": b.trusted_time_permille,
+            "inspect_permille": b.inspect_permille,
+            "countries": countries,
+        })
+    }
+
+    /// Customs steps of one shipment along a path of countries.
+    fn q_customs_plan(&self, args: &Value) -> Result<Value, QueryError> {
+        let invalid = |name: &str, message: &str| QueryError::InvalidArgument {
+            name: name.into(),
+            message: message.into(),
+        };
+        let path = args
+            .get("path")
+            .and_then(Value::as_array)
+            .filter(|p| !p.is_empty())
+            .ok_or_else(|| invalid("path", "expected a list of countries, origin first"))?
+            .iter()
+            .map(|v| match v.as_u64() {
+                Some(id) if id < self.state.countries.len() as u64 => Ok(CountryId(id as u16)),
+                Some(id) => Err(QueryError::NotFound {
+                    kind: "country",
+                    id,
+                }),
+                None => Err(invalid("path", "expected country ids")),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let mode = args
+            .get("mode")
+            .and_then(Value::as_str)
+            .and_then(Mode::parse)
+            .ok_or_else(|| invalid("mode", "expected road, rail, sea or air"))?;
+        let tier = args
+            .get("tier")
+            .and_then(Value::as_str)
+            .and_then(|t| self.content.parcel_tiers.keys().find(|k| k.as_str() == t))
+            .ok_or_else(|| invalid("tier", "expected a parcel tier"))?;
+        let dest = path[path.len() - 1];
+        let rights = match args.get("firm") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let firm = self.firm_arg(args)?;
+                Some(customs::rights(
+                    &self.state.licensing,
+                    firm,
+                    self.home_country(firm),
+                    dest,
+                ))
+            }
+        };
+        let b = &self.content.balance.customs;
+        let known = rights.is_some_and(|r| r.known_shipper);
+        let steps = customs::plan(b, self.state.settings.seed, &path, mode, tier, known);
+        Ok(json!({
+            "mode": mode,
+            "tier": tier,
+            "minutes": steps.iter().map(|s| u64::from(s.minutes)).sum::<u64>(),
+            "fee_cents": steps.iter().map(|s| s.fee_cents).sum::<i64>(),
+            "delivery": rights.map(|r| r.delivery),
+            "steps": steps.iter().map(|s| json!({
+                "country": s.country, "kind": s.kind,
+                // a truck is checked at the road crossing, the others where they arrive
+                "post": mode,
+                "minutes": s.minutes, "fee_cents": s.fee_cents,
+            })).collect::<Vec<_>>(),
+        }))
     }
 
     fn q_money_supply(&self) -> Value {

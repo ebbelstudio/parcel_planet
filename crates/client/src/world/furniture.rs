@@ -155,7 +155,7 @@ mod tests {
         }
         // the same street gives the same pieces; a lane's narrow walk none
         assert_eq!(items, along(&style, 7, &side));
-        let lane = Side { half_road: 1.5, half_width: 3.0, ..side };
+        let lane = Side { half_road: 2.0, half_width: 3.0, ..side };
         assert!(along(&style, 7, &lane).is_empty());
     }
 }

@@ -629,7 +629,35 @@ fn network_routes_and_facilities_can_be_asked() {
                 // On the road customs stand at a border crossing.
                 if a.country != b.country {
                     assert_eq!(road["customs_at"]["kind"], "crossing", "{road}");
+                    assert_eq!(road["customs"]["post"], "road");
                 }
+            }
+            // The route names what customs cost: once the fee of the
+            // country of destination, nothing at home, and the time of the
+            // clearance plus the checks on the way.
+            let priced = g
+                .query(
+                    "world.route",
+                    &json!({"from": a.id, "to": b.id, "tier": "m", "firm": 0}),
+                )
+                .unwrap();
+            let c = &priced["customs"];
+            let wait = c["minutes"].as_i64().unwrap();
+            assert_eq!(
+                priced["minutes_with_customs"].as_i64().unwrap(),
+                priced["minutes"].as_i64().unwrap() + wait
+            );
+            if a.country == b.country {
+                assert_eq!(c["fee_cents"], 0, "{priced}");
+            } else {
+                let rates = g.query("customs.rates", &json!({})).unwrap();
+                let fee = &rates["countries"][b.country.index()]["fees"][3];
+                assert_eq!(
+                    (&fee["tier"], &c["fee_cents"]),
+                    (&json!("m"), &fee["fee_cents"])
+                );
+                assert!(wait >= 30, "a clearance takes time: {priced}");
+                assert!(c["delivery"].is_string());
             }
         }
     }

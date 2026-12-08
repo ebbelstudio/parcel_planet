@@ -4,6 +4,7 @@ use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
 use crate::clock::Clock;
 use crate::land::Land;
 use crate::license::{self, LicenseChange, Licensing};
+use crate::localtime::{self, LocalTime};
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
 use crate::score::FirmStats;
@@ -183,6 +184,8 @@ pub struct Game {
     pub(crate) state: State,
     /// The planet and the ground of the cities: computed, never saved.
     pub(crate) land: Arc<Land>,
+    /// Local time of the cities, from the planet: computed, never saved.
+    pub(crate) local: LocalTime,
     queue: Queue,
     watch: Watch,
     due: Vec<u32>,
@@ -333,7 +336,9 @@ impl Game {
 
         let mut game = Game::assemble(content, rules, state, land);
         for c in 0..game.state.citizens.len() as u32 {
-            game.schedule_day(c, 0, Tick::ZERO);
+            let city = usize::from(game.state.citizens.city[c as usize]);
+            let day = game.local.day(city, Tick::ZERO);
+            game.schedule_day(c, day, Tick::ZERO);
         }
         Ok((game, events))
     }
@@ -341,11 +346,15 @@ impl Game {
     fn assemble(content: Arc<ContentSet>, rules: Rules, state: State, land: Arc<Land>) -> Game {
         // Horizon of two days: every citizen event lies within that.
         let queue = Queue::new(rules.clock.ticks_per_day * 2);
+        let (zero_deg, offsets) =
+            localtime::city_offsets(&land, content.balance.time.time_zone_step_minutes);
+        let local = LocalTime::new(&rules.clock, zero_deg, offsets);
         Game {
             content,
             rules,
             state,
             land,
+            local,
             queue,
             watch: Watch::default(),
             due: Vec::new(),
@@ -860,10 +869,18 @@ impl Game {
         self.state.settings.seed
     }
 
-    /// Plan `day` for a citizen who is at home.
+    /// Local day of a citizen's city at `tick`.
+    fn citizen_day(&self, c: u32, tick: Tick) -> u64 {
+        let city = usize::from(self.state.citizens.city[c as usize]);
+        self.local.day(city, tick)
+    }
+
+    /// Plan `day` (local to the citizen's city) for a citizen who is at home.
     fn schedule_day(&mut self, c: u32, day: u64, now: Tick) {
         let clock = &self.rules.clock;
         let cit = &self.state.citizens;
+        let city = usize::from(cit.city[c as usize]);
+        let local = &self.local;
         let class = cit.class[c as usize] as usize;
         let home = cit.home[c as usize];
         if let Some(work) = cit.work_of(c).filter(|_| clock.is_workday(day)) {
@@ -878,7 +895,7 @@ impl Game {
             let mode = cit.travel_mode(c, &self.rules.modes);
             let dist = self.building_distance(home, work);
             let travel = self.rules.travel_ticks(dist, mode);
-            let arrive = clock.at(day, start_minute);
+            let arrive = local.at(clock, city, day, start_minute);
             let leave = Tick(arrive.0.saturating_sub(travel));
             self.schedule(c, now, leave, NextKind::LeaveHome);
         } else if self.errand_today(c, day, class) {
@@ -890,10 +907,10 @@ impl Game {
                     ROLL_ERRAND_TIME,
                     self.rules.errand_spread + 1,
                 );
-            let at = clock.at(day, minute);
+            let at = local.at(clock, city, day, minute);
             self.schedule(c, now, at, NextKind::LeaveHome);
         } else {
-            let at = clock.at(day + 1, 0);
+            let at = local.at(clock, city, day + 1, 0);
             self.schedule(c, now, at, NextKind::PlanDay);
         }
     }
@@ -911,7 +928,7 @@ impl Game {
 
     fn handle_citizen(&mut self, c: u32, tick: Tick, events: &mut Vec<EventEnvelope>) {
         let i = c as usize;
-        let day = self.rules.clock.day(tick);
+        let day = self.citizen_day(c, tick);
         match NextKind::from_u8(self.state.citizens.next_kind[i]) {
             NextKind::PlanDay => self.schedule_day(c, day, tick),
             NextKind::LeaveHome => {

@@ -57,6 +57,21 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"firm": 0}"#,
     },
     QueryInfo {
+        name: "firm.rights",
+        description: "What a firm may do per country: standing (home, licensed, revoked, foreign), passing through, handling, own terminals, known shipper at customs, and delivery (own, handover to the state post, no_route). Private to the firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "customs.rates",
+        description: "Customs values: clearance time and public throughput per kind of post (road crossing, station, harbour, airport), transit check, and per country its rate and the fee per parcel tier.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "customs.plan",
+        description: "Customs steps of one shipment along a path of countries (origin first, destination last) by road, rail, sea or air: transit checks and the one clearance with minutes and fee. With a firm: its shorter time as a known shipper and how the shipment is delivered at the destination.",
+        example_args: r#"{"path": [0, 1], "mode": "road", "tier": "m", "firm": 0}"#,
+    },
+    QueryInfo {
         name: "city.list",
         description: "All cities with country, population and position: face is the chart of the city (its own index), x and y metres east and north of its anchor.",
         example_args: r#"{}"#,
@@ -88,7 +103,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "world.route",
-        description: "Fastest route between two cities over the public network. Without mode any means of transport; road: roads only; rail, sea or air: that mode carries the shipment and roads feed it. Gives found, length, travel minutes without handling and customs, changes of mode, the legs, every change of country with the node where it is checked, and customs_at: the node where customs are due (the crossing on the road, else the station, harbour or airport of arrival in the country of destination; null within a country).",
+        description: "Fastest route between two cities over the public network. Without mode any means of transport; road: roads only; rail, sea or air: that mode carries the shipment and roads feed it. Gives found, length, travel minutes without handling and customs, changes of mode, the legs, every change of country with the node where it is checked, and customs_at: the node where customs are due (the crossing on the road, else the station, harbour or airport of arrival in the country of destination; null within a country). customs gives the expected time at the border without a queue (transit checks and the one clearance) and the kind of post; with tier also the fee, with firm its shorter time as a known shipper and how the shipment is delivered (own, handover, no_route). minutes_with_customs adds that time to the travel time.",
         example_args: r#"{"from": 0, "to": 1, "mode": "road"}"#,
     },
     QueryInfo {

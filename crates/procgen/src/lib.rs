@@ -33,6 +33,7 @@
 // bundling them into structs would only hide what a call draws.
 #![allow(clippy::too_many_arguments)]
 
+pub mod border;
 pub mod cargo;
 pub mod conveyor;
 pub mod gallery;

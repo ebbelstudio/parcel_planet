@@ -1,7 +1,7 @@
 //! Integer geometry for the town generator: points in decimetres, a
 //! bucket grid, oriented rectangles and polyline helpers.
 
-use crate::trig::dir;
+use crate::trig::{angle_of, dir};
 
 pub type P = (i64, i64);
 
@@ -280,4 +280,18 @@ pub fn along(pts: &[P], s: i64) -> (P, usize) {
         acc += len;
     }
     (pts[0], 0)
+}
+
+/// Whether `q` lies in the core around `m`. The edge of the core is no
+/// circle: three waves, set by where the town stands, pull the radius
+/// `r` in and out by up to `swing_permille` each.
+pub fn in_core(q: P, m: P, r: i64, swing_permille: u32) -> bool {
+    let a = angle_of(q.0 - m.0, q.1 - m.1);
+    let ph = (m.0 / 10 * 37 + m.1 / 10 * 91).rem_euclid(360);
+    let wave = i64::from(swing_permille) * 1024 / 1000;
+    let swing = dir(a + ph).0 * wave
+        + dir(2 * a + 3 * ph + 70).0 * wave * 2 / 3
+        + dir(3 * a + 5 * ph + 200).0 * wave / 2;
+    let r = r * (1024 * 1024 + swing) / (1024 * 1024);
+    dist2(q, m) < r * r
 }
