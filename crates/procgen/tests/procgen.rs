@@ -1020,7 +1020,8 @@ fn kit_modules_fill_their_grid_cell_and_stay_inside_the_budget() {
         let hw = kit().num("kit.grid") * module.cells() as f32 / 2.0;
         let h = module.height(kit());
         assert!(b.min[0] >= -hw - 1e-4 && b.max[0] <= hw + 1e-4, "{module:?} leaves its cell sideways");
-        assert!(m.triangle_count() <= module.budget(), "{module:?}: {} triangles", m.triangle_count());
+        // placeholders double as the distant level of detail: a fraction of the module budget
+        assert!(m.triangle_count() <= 100, "{module:?}: {} triangles", m.triangle_count());
         if module.is_wall() {
             // the wall fills the cell exactly and nothing lies behind it
             assert!((b.min[0] + hw).abs() < 1e-4 && (b.max[0] - hw).abs() < 1e-4, "{module:?} does not span its cell");
@@ -1116,7 +1117,7 @@ fn kit_templates_match_the_grid() {
         assert_eq!(t["kit"]["cells"].as_u64().expect("cells") as usize, module.cells(), "{id}");
         assert_eq!(t["kit"]["height_m"].as_f64().expect("height") as f32, module.height(kit()), "{id}");
         assert_eq!(t["kit"]["kind"] == "wall", module.is_wall(), "{id}");
-        assert!(t["triangles"][1].as_u64().expect("budget") as usize <= 400 && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
+        assert!(t["triangles"][1].as_u64().expect("budget") as usize == module.budget() && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
     }
 }
 

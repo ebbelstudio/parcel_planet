@@ -8,10 +8,10 @@
     null
   ],
   "fit_axis": "box",
-  "target_polycount": 200,
+  "target_polycount": 1200,
   "triangles": [
     40,
-    400
+    1500
   ],
   "kit": {
     "kind": "wall",
