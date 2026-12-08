@@ -368,6 +368,18 @@ fn offset_right(pts: &[P], off: i64) -> Vec<P> {
         .collect()
 }
 
+/// Drop the inner points of an offset line that came closer than `min` dm
+/// to the centre line: on the inside of a bend tighter than the offset the
+/// line folds back over the road.
+fn clear_of(centre: &[P], line: Vec<P>, min: i64) -> Vec<P> {
+    let n = line.len();
+    line.into_iter()
+        .enumerate()
+        .filter(|&(i, p)| i == 0 || i + 1 == n || lateral(centre, p).0 >= min)
+        .map(|(_, p)| p)
+        .collect()
+}
+
 /// One direction of a way: a lane on the right.
 #[derive(Clone, Debug)]
 pub struct Dir {
@@ -814,9 +826,10 @@ impl RoadNet {
             let f = make(true);
             let r = make(false);
             let off = (hr + hw) / 2;
-            let right_side = offset_right(&centre, off);
+            let keep = off - (off - hr) / 2;
+            let right_side = clear_of(&centre, offset_right(&centre, off), keep);
             let rev: Vec<P> = centre.iter().rev().copied().collect();
-            let mut left_side = offset_right(&rev, off);
+            let mut left_side = clear_of(&centre, offset_right(&rev, off), keep);
             left_side.reverse();
             ways.push(Way {
                 class,
@@ -1111,12 +1124,21 @@ impl RoadNet {
             out.dedup();
             return out;
         }
-        let ctrl = match crossing(p, da.end_dir(), q, db.start_dir()) {
+        // lanes cut back to a stop line run straight on to the edge of the
+        // plate first, so that the curve stays on the carriageway
+        let (ue, us) = (da.end_dir(), db.start_dir());
+        let p2 = along(p, ue, (dist(p, jn.at) - jn.trim_dm).max(0));
+        let q2 = along(q, us, -(dist(q, jn.at) - jn.trim_dm).max(0));
+        let ctrl = match crossing(p2, ue, q2, us) {
             // the lanes must meet ahead of the end and behind the start
             Some((x, s, u)) if s > 0 && u < 0 && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) + 100 => x,
-            _ => ((p.0 + q.0) / 2, (p.1 + q.1) / 2),
+            _ => ((p2.0 + q2.0) / 2, (p2.1 + q2.1) / 2),
         };
-        bezier(p, ctrl, q, CURVE_STEPS)
+        let mut out = vec![p];
+        out.extend(bezier(p2, ctrl, q2, CURVE_STEPS));
+        out.push(q);
+        out.dedup();
+        out
     }
 
     /// Polyline of a cell.

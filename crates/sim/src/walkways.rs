@@ -108,6 +108,8 @@ pub struct Step {
 pub struct WalkScratch {
     stamp: u32,
     seen: Vec<u32>,
+    /// Stamp of nodes already expanded.
+    closed: Vec<u32>,
     g: Vec<i64>,
     /// Edge used to reach a node (NONE for a start node).
     via: Vec<u32>,
@@ -118,12 +120,14 @@ impl WalkScratch {
     fn reset(&mut self, n: usize) {
         if self.seen.len() < n {
             self.seen.resize(n, 0);
+            self.closed.resize(n, 0);
             self.g.resize(n, 0);
             self.via.resize(n, NONE);
         }
         self.stamp = self.stamp.wrapping_add(1);
         if self.stamp == 0 {
             self.seen.fill(0);
+            self.closed.fill(0);
             self.stamp = 1;
         }
         self.heap.clear();
@@ -135,6 +139,14 @@ impl WalkScratch {
         } else {
             i64::MAX
         }
+    }
+
+    fn done(&self, n: u32) -> bool {
+        self.closed[n as usize] == self.stamp
+    }
+
+    fn close(&mut self, n: u32) {
+        self.closed[n as usize] = self.stamp;
     }
 
     fn set(&mut self, n: u32, g: i64, via: u32) {
@@ -392,10 +404,11 @@ impl WalkNet {
             if best.is_some_and(|b| f >= b.0) {
                 break;
             }
-            let g = sc.g(n);
-            if f != g + h(n) {
+            if sc.done(n) {
                 continue;
             }
+            sc.close(n);
+            let g = sc.g(n);
             for (end, rest) in [(te.a, to.s), (te.b, te.len() - to.s)] {
                 if n == end && best.is_none_or(|b| g + rest < b.0) {
                     best = Some((g + rest, n));

@@ -233,6 +233,9 @@ pub struct Game {
     pub(crate) occupancy: Vec<Occupancy>,
     route_scratch: crate::roads::Scratch,
     walk_scratch: crate::walkways::WalkScratch,
+    /// Estimated way times in ticks; derived from the fixed road net,
+    /// never saved.
+    way_estimates: std::collections::HashMap<WayKey, u64>,
     queue: Queue,
     watch: Watch,
     due: Vec<u32>,
@@ -433,7 +436,7 @@ impl Game {
                 }
             }
         }
-        Game {
+        let mut game = Game {
             content,
             rules,
             state,
@@ -443,11 +446,14 @@ impl Game {
             occupancy,
             route_scratch: Default::default(),
             walk_scratch: Default::default(),
+            way_estimates: Default::default(),
             queue,
             watch: Watch::default(),
             due: Vec::new(),
             handled_citizen_events: 0,
-        }
+        };
+        game.warm_way_estimates();
+        game
     }
 
     /// Load a save game made with the same content data.
@@ -1001,55 +1007,67 @@ impl Game {
         }
     }
 
+    /// Mode of a citizen's ways: by car if they own one.
+    fn way_mode(&self, c: u32) -> TravelMode {
+        let cit = &self.state.citizens;
+        if cit.car_of(c).is_some() {
+            TravelMode::Car
+        } else {
+            cit.travel_mode(c, &self.rules.modes)
+        }
+    }
+
     /// Expected time of a citizen's way between two buildings in ticks:
     /// by the free road or the sidewalks where there are some, else by
     /// distance; with doors and getting in and out.
     fn expected_way_ticks(&mut self, c: u32, from: u32, to: u32) -> u64 {
+        let mode = self.way_mode(c);
+        let key = (mode as u8, from, to);
+        if let Some(&t) = self.way_estimates.get(&key) {
+            return t;
+        }
+        let scratch = (&mut self.route_scratch, &mut self.walk_scratch);
+        let t = way_estimate(&self.rules, &self.state, &self.roads, scratch, key);
+        self.way_estimates.insert(key, t);
+        t
+    }
+
+    /// Fill the way estimates of every commute at once, spread over the
+    /// cores, so that the first morning does not stall. Each estimate
+    /// depends only on the fixed road net, so the order does not matter.
+    fn warm_way_estimates(&mut self) {
         let cit = &self.state.citizens;
-        let car = cit.car_of(c).is_some();
-        let mode = if car {
-            TravelMode::Car
-        } else {
-            cit.travel_mode(c, &self.rules.modes)
-        };
-        let (a, b) = (
-            &self.state.buildings[from as usize],
-            &self.state.buildings[to as usize],
-        );
-        let plain = self.rules.way_ticks(self.building_distance(from, to), mode);
-        if a.city != b.city {
-            return plain;
-        }
-        let net = &self.roads[usize::from(a.city.0)];
-        let (pa, pb) = (a.plot, b.plot);
-        let walk_kmh = self.rules.speed_kmh[TravelMode::Walk.index()] as u32;
-        let paths = |net: &RoadNet| -> i64 {
-            [pa, pb]
-                .iter()
-                .filter_map(|&p| {
-                    let f = net.walk.fronts[p as usize]?;
-                    let spot = net.access[p as usize]?.front;
-                    Some(crate::roads::dist(f.door, if car { spot } else { f.at }))
+        let mut keys: Vec<WayKey> = (0..cit.len() as u32)
+            .filter_map(|c| {
+                let work = cit.work_of(c)?;
+                Some((self.way_mode(c) as u8, cit.home[c as usize], work))
+            })
+            .collect();
+        keys.sort_unstable();
+        keys.dedup();
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .clamp(1, 8);
+        let chunk = keys.len().div_ceil(threads).max(1);
+        let (rules, state, roads) = (&self.rules, &self.state, &self.roads);
+        let found: Vec<Vec<(WayKey, u64)>> = std::thread::scope(|s| {
+            let jobs: Vec<_> = keys
+                .chunks(chunk)
+                .map(|part| {
+                    s.spawn(move || {
+                        let mut rs = crate::roads::Scratch::default();
+                        let mut ws = crate::walkways::WalkScratch::default();
+                        part.iter()
+                            .map(|&k| (k, way_estimate(rules, state, roads, (&mut rs, &mut ws), k)))
+                            .collect()
+                    })
                 })
-                .sum()
-        };
-        let ms = match mode {
-            TravelMode::Car => net
-                .route_with(&mut self.route_scratch, pa, pb)
-                .map(|r| r.ms + net.street_ms(paths(net), walk_kmh)),
-            TravelMode::Walk => match (net.walk.fronts[pa as usize], net.walk.fronts[pb as usize]) {
-                (Some(fa), Some(fb)) => net.walk.route(&mut self.walk_scratch, fa, fb).map(|steps| {
-                    let len: i64 = steps.iter().map(|s| (s.to_s - s.from_s).abs()).sum();
-                    net.street_ms(len + paths(net), walk_kmh)
-                }),
-                _ => None,
-            },
-            TravelMode::Bus => None,
-        };
-        match ms {
-            Some(ms) => (ms + self.rules.overhead_ms[mode.index()]).div_ceil(self.rules.tick_ms),
-            None => plain,
-        }
+                .collect();
+            jobs.into_iter()
+                .map(|j| j.join().expect("estimate thread"))
+                .collect()
+        });
+        self.way_estimates.extend(found.into_iter().flatten());
     }
 
     fn errand_today(&self, c: u32, day: u64, class: usize) -> bool {
@@ -1428,5 +1446,62 @@ impl Game {
                 .iter()
                 .map(Occupancy::memory_bytes)
                 .sum::<usize>()
+    }
+}
+
+/// Mode (`TravelMode as u8`), from and to building of a way.
+type WayKey = (u8, u32, u32);
+
+/// Expected time of a way between two buildings in ticks (see
+/// `Game::expected_way_ticks`).
+fn way_estimate(
+    rules: &Rules,
+    state: &State,
+    roads: &[RoadNet],
+    (rs, ws): (&mut crate::roads::Scratch, &mut crate::walkways::WalkScratch),
+    (mode, from, to): WayKey,
+) -> u64 {
+    let mode = TravelMode::ALL
+        .into_iter()
+        .find(|m| *m as u8 == mode)
+        .unwrap_or(TravelMode::Walk);
+    let (a, b) = (
+        &state.buildings[from as usize],
+        &state.buildings[to as usize],
+    );
+    let plain = rules.way_ticks(a.pos.manhattan_m(b.pos), mode);
+    if a.city != b.city {
+        return plain;
+    }
+    let car = mode == TravelMode::Car;
+    let net = &roads[usize::from(a.city.0)];
+    let (pa, pb) = (a.plot, b.plot);
+    let walk_kmh = rules.speed_kmh[TravelMode::Walk.index()] as u32;
+    let paths = || -> i64 {
+        [pa, pb]
+            .iter()
+            .filter_map(|&p| {
+                let f = net.walk.fronts[p as usize]?;
+                let spot = net.access[p as usize]?.front;
+                Some(crate::roads::dist(f.door, if car { spot } else { f.at }))
+            })
+            .sum()
+    };
+    let ms = match mode {
+        TravelMode::Car => net
+            .route_with(rs, pa, pb)
+            .map(|r| r.ms + net.street_ms(paths(), walk_kmh)),
+        TravelMode::Walk => match (net.walk.fronts[pa as usize], net.walk.fronts[pb as usize]) {
+            (Some(fa), Some(fb)) => net.walk.route(ws, fa, fb).map(|steps| {
+                let len: i64 = steps.iter().map(|s| (s.to_s - s.from_s).abs()).sum();
+                net.street_ms(len + paths(), walk_kmh)
+            }),
+            _ => None,
+        },
+        TravelMode::Bus => None,
+    };
+    match ms {
+        Some(ms) => (ms + rules.overhead_ms[mode.index()]).div_ceil(rules.tick_ms),
+        None => plain,
     }
 }
