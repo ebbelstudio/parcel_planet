@@ -70,6 +70,8 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             BlockKind::Green => "#b9d49a",
             // Land of a housing block that no plot holds is its common
             // inside: a paved court in the core, trees and grass outside.
+            BlockKind::Housing if b.zone == content::Zone::Industry => "#a9afbd",
+            BlockKind::Housing if b.zone == content::Zone::Trade => "#c6cad3",
             BlockKind::Housing if debug => "#c9b38c",
             BlockKind::Housing if b.central => "#cdc8bb",
             BlockKind::Housing => "#a6c58b",
@@ -370,7 +372,9 @@ fn cities_get_streets_blocks_plots_and_houses() {
     for (b_index, b) in st.buildings.iter().enumerate() {
         let layout = &st.streets[b.city.index()];
         let plot = &layout.plots[b.plot as usize];
-        assert_eq!(plot.building, Some(b_index as u32));
+        // (A business on the ground floor shares the plot of its house.)
+        let me = Some(b_index as u32);
+        assert!(plot.building == me || plot.ground_building == me);
         let house = plot.house.expect("a building has a house");
         assert!(house.width_dm <= plot.house_max_dm.0 && house.depth_dm <= plot.house_max_dm.1);
         // A garage or parking behind the house has a way in from the
@@ -883,15 +887,7 @@ fn density(st: &CityStreets) -> (i64, i64) {
 /// hold a kiosk, a shop or a small workshop. Every house has its storeys.
 #[test]
 fn shops_move_into_ground_floors_and_houses_have_storeys() {
-    let mut c = (*content()).clone();
-    for w in c.worldgen.values_mut() {
-        w.streets.ground_trade_busy_permille = 600;
-        w.streets.ground_trade_permille = 60;
-    }
-    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
-    s.cities = Some(2);
-    s.citizens = Some(30_000);
-    let g = Game::new(s, Arc::new(c)).expect("game starts").0;
+    let g = game(5, 2, 30_000);
     let st = g.state();
     let types: Vec<&content::Building> = g.content().buildings.values().collect();
     let mut seen = vec![0u32; st.buildings.len()];
@@ -940,6 +936,94 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
         tenants >= 20 && uses.len() >= 2,
         "{tenants} ground floors, uses {uses:?}"
     );
+}
+
+/// Keith, 08.12.2026: zones as in European towns, no home between two
+/// factories. Estates take no homes, industry stands in its estate only
+/// and never borders housing, and most of the trade stands in the estate.
+#[test]
+fn zones_keep_homes_and_industry_apart() {
+    use content::{BuildingKind, Zone};
+    // The default world has a trade estate only; with the workshops as
+    // industry there is an industrial estate to see as well.
+    for industry in [false, true] {
+        let mut c = (*content()).clone();
+        if industry {
+            let w = c
+                .buildings
+                .values_mut()
+                .find(|b| b.id.as_str() == "work_workshop");
+            w.expect("workshops exist").zone = Some(Zone::Industry);
+        }
+        let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+        s.cities = Some(3);
+        s.citizens = Some(45_000);
+        let g = Game::new(s, Arc::new(c)).expect("game starts").0;
+        let st = g.state();
+        let types: Vec<&content::Building> = g.content().buildings.values().collect();
+        // Buildings on trade and on industrial land, zoned buildings of
+        // towns with an estate in all and those of them in the estate.
+        let (mut trade, mut industrial, mut zoned, mut home) = (0, 0, 0, 0);
+        for layout in &st.streets {
+            let zone_of = |p: &sim::town::Plot| {
+                p.block
+                    .map_or(Zone::Housing, |b| layout.blocks[b as usize].zone)
+            };
+            let estates = layout.blocks.iter().any(|b| b.zone >= Zone::Trade);
+            // Blocks that share a side.
+            let mut at: std::collections::HashMap<_, Vec<usize>> = Default::default();
+            for (i, b) in layout.blocks.iter().enumerate() {
+                for k in 0..b.outline.len() {
+                    let (p, q) = (b.outline[k], b.outline[(k + 1) % b.outline.len()]);
+                    at.entry((p.min(q), p.max(q))).or_default().push(i);
+                }
+            }
+            for shared in at.values() {
+                for &i in shared {
+                    for &j in shared {
+                        let (a, b) = (&layout.blocks[i], &layout.blocks[j]);
+                        assert!(
+                            !(a.zone == Zone::Industry
+                                && b.zone == Zone::Housing
+                                && b.kind == BlockKind::Housing),
+                            "industry borders housing in city {:?}",
+                            layout.city
+                        );
+                    }
+                }
+            }
+            for plot in layout.plots.iter().filter(|p| p.building.is_some()) {
+                let zone = zone_of(plot);
+                let ids = [plot.building, plot.ground_building];
+                for b in ids.into_iter().flatten() {
+                    let t = types[st.buildings[b as usize].type_index as usize];
+                    if zone >= Zone::Trade {
+                        assert_ne!(t.kind, BuildingKind::Home, "{} in an estate", t.id);
+                        assert!(!plot.attached, "a row in an estate");
+                    }
+                    trade += usize::from(zone == Zone::Trade);
+                    industrial += usize::from(zone == Zone::Industry);
+                    if t.zone == Some(Zone::Industry) {
+                        assert!(zone >= Zone::Trade, "{} outside the estates", t.id);
+                    }
+                    if estates && t.zone.is_some() {
+                        zoned += 1;
+                        home += usize::from(zone >= Zone::Trade);
+                    }
+                }
+            }
+        }
+        println!(
+            "industry {industry}: buildings on trade land {trade}, on industrial land \
+             {industrial}; {home} of {zoned} zoned buildings stand in their estate"
+        );
+        assert!(if industry {
+            industrial > 0
+        } else {
+            trade > 0 && industrial == 0
+        });
+        assert!(home * 3 >= zoned * 2, "{home} of {zoned} in the estate");
+    }
 }
 
 /// Keith, 07.12.2026: no empty land in closed blocks, no gaps along the

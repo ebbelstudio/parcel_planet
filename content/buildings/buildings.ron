@@ -3,6 +3,7 @@
 // models = Modellvarianten (Asset-IDs), je Gebäude fest eine (Gebäude-ID modulo Anzahl). Datei:
 // assets/models/<Präfix>/<ID>_v<NN>.glb, die höchste Version gilt. Grundflächen folgen den Modellmaßen.
 // storeys = wenigste und meiste Geschosse. ground = was der Betrieb als Erdgeschoss eines Wohnhauses ist (kiosk, workshop; Läden sind ohne Angabe Shop).
+// zone = Betrieb gehört ins Gewerbegebiet (trade) oder Industriegebiet (industry) und steht nicht zwischen Wohnhäusern.
 // form: Detached (Standard, freistehend), Row (Reihenhaus, Wand an Wand), Corner (Eckhaus, schließt Reihen ab),
 // Landmark (Rathaus, Kirche am Marktplatz). Reihen- und Eckhäuser setzt die Welterzeugung selbst auf die
 // Grundstücke der Innenstadt, passend zu Breite und Wohlstand; sie stehen nicht in worldgen.homes.
@@ -14,7 +15,7 @@
     Building(id: "home_apartment_mid", name_key: "building-home-apartment-mid-name", kind: Home, residents: 12, jobs: 0, footprint_m: (8, 8), wealth: Some(Mid), models: ["bld_house_mid_f"], storeys: (3, 4)),
     Building(id: "home_apartment_rich", name_key: "building-home-apartment-rich-name", kind: Home, residents: 8, jobs: 0, footprint_m: (10, 10), wealth: Some(Rich), models: ["bld_house_rich_e"], storeys: (3, 4)),
     Building(id: "work_office", name_key: "building-work-office-name", kind: Workplace, residents: 0, jobs: 60, footprint_m: (12, 10), models: ["bld_office_a", "bld_office_b", "bld_office_c"], storeys: (3, 5)),
-    Building(id: "work_workshop", name_key: "building-work-workshop-name", kind: Workplace, residents: 0, jobs: 15, footprint_m: (12, 8), models: ["bld_workshop_a", "bld_workshop_b", "bld_workshop_c"], storeys: (1, 1), ground: Some(workshop)),
+    Building(id: "work_workshop", name_key: "building-work-workshop-name", kind: Workplace, residents: 0, jobs: 15, footprint_m: (12, 8), models: ["bld_workshop_a", "bld_workshop_b", "bld_workshop_c"], storeys: (1, 1), ground: Some(workshop), zone: Some(trade)),
     Building(id: "shop_corner", name_key: "building-shop-corner-name", kind: Shop, residents: 0, jobs: 4, footprint_m: (8, 8), models: ["bld_shop_a", "bld_shop_b", "bld_shop_c", "bld_shop_d", "bld_shop_e"], storeys: (1, 2)),
     Building(id: "shop_market", name_key: "building-shop-market-name", kind: Shop, residents: 0, jobs: 20, footprint_m: (16, 10), models: ["bld_market_a", "bld_market_b", "bld_market_c"], storeys: (1, 1)),
     Building(id: "shop_kiosk", name_key: "building-shop-kiosk-name", kind: Shop, residents: 0, jobs: 2, footprint_m: (4, 4), models: ["bld_kiosk_a", "bld_kiosk_b", "bld_kiosk_c"], storeys: (1, 1), ground: Some(kiosk)),

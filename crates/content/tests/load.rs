@@ -505,7 +505,33 @@ fn build_grid_steps_must_nest() {
     std::fs::write(&path, &text).unwrap();
     let errors = errors_for(&root);
     assert!(
-        errors.iter().any(|e| e.field.as_deref() == Some("build_grid")),
+        errors
+            .iter()
+            .any(|e| e.field.as_deref() == Some("build_grid")),
         "{errors:?}"
     );
+}
+
+/// Building zones: only trade and industry are named, and never for homes.
+#[test]
+fn a_zone_is_trade_or_industry_and_not_for_homes() {
+    for (name, from, to) in [
+        ("zone_kind", "zone: Some(trade)", "zone: Some(mixed)"),
+        (
+            "zone_home",
+            "footprint_m: (12, 12), wealth: Some(Poor),",
+            "footprint_m: (12, 12), wealth: Some(Poor), zone: Some(industry),",
+        ),
+    ] {
+        let root = scratch(name);
+        let path = root.join("content/buildings/buildings.ron");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{from}");
+        std::fs::write(&path, text.replace(from, to)).unwrap();
+        let errors = errors_for(&root);
+        assert!(
+            errors.iter().any(|e| e.field.as_deref() == Some("zone")),
+            "{errors:?}"
+        );
+    }
 }

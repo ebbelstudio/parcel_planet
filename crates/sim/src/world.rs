@@ -135,6 +135,11 @@ fn storeys(t: &content::Building, plot: u32) -> u8 {
     lo + pick as u8
 }
 
+/// A fixed number below 1000 for `n`, evenly spread.
+fn permille_roll(n: u64) -> u64 {
+    (n.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) % 1000
+}
+
 /// What a building of this type makes of a ground floor.
 fn ground_use(t: &content::Building) -> content::GroundUse {
     t.ground.unwrap_or(match t.kind {
@@ -212,19 +217,53 @@ fn assign_plots(
         })
         .collect();
     order.sort_unstable();
+    // Zones: estates take no homes. What belongs into an estate goes there
+    // first; trade that finds no room there stands in town as before,
+    // industry never does.
+    let zones: Vec<content::Zone> = layout
+        .plots
+        .iter()
+        .map(|p| {
+            p.block
+                .map_or(content::Zone::Housing, |b| layout.blocks[b as usize].zone)
+        })
+        .collect();
+    let allowed = |ti: u16, zone: content::Zone, first: bool| {
+        let t = ty(ti);
+        match zone {
+            content::Zone::Industry | content::Zone::Trade => {
+                // (Industry that found no room among its own stands with
+                // the trade.)
+                t.kind != BuildingKind::Home && (!first || t.zone.is_some_and(|z| z <= zone))
+            }
+            _ => t.zone != Some(content::Zone::Industry),
+        }
+    };
+    let estate_first: Vec<(i64, u32)> = order
+        .iter()
+        .copied()
+        .filter(|&(_, pi)| zones[pi as usize] >= content::Zone::Trade)
+        .collect();
+    let firsts = estate_first.len();
+    let order: Vec<(i64, u32)> = estate_first.into_iter().chain(order).collect();
     let mut placed = vec![u32::MAX; planned.len()];
     let mut left = planned.len();
     let mut lost = [0u32; 3];
-    for &(_, pi) in &order {
+    for (n, &(_, pi)) in order.iter().enumerate() {
         if left == 0 {
             break;
         }
+        let first = n < firsts;
         let busy = {
             let p = &layout.plots[pi as usize];
             layout.segments[p.segment as usize].class == RoadClass::Main || p.stage == 0
         };
+        let zone = zones[pi as usize];
         let plot = &mut layout.plots[pi as usize];
-        if plot.landmark {
+        if plot.landmark
+            || plot.building.is_some()
+            || (plot.attached && zone >= content::Zone::Trade)
+        {
             continue;
         }
         let (mw, md) = plot.house_max_dm;
@@ -278,6 +317,7 @@ fn assign_plots(
                     let t = ty(ti);
                     // Only a block of flats takes a corner of the rows.
                     (!plot.corner || flats[ti as usize])
+                        && allowed(ti, zone, first)
                         && t.form == BuildingForm::Detached
                         && !queues[ti as usize].is_empty()
                         && fits(ti, false)
@@ -301,12 +341,29 @@ fn assign_plots(
                         && ty(ti).footprint_m.0 * 10 + ROW_SLACK_DM >= mw
                 })
                 .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0));
+            // A row plot that nothing fits exactly, and that no flats or
+            // trade take, gets the widest row house that fits: the house
+            // fills the plot, and no gap stays in the row.
+            let found = found.or_else(|| {
+                rows.iter()
+                    .copied()
+                    .filter(|&ti| trade.is_none() && !plot.corner && fits(ti, false))
+                    .filter_map(|ti| {
+                        small_homes
+                            .iter()
+                            .find(|&&h| {
+                                ty(h).wealth == ty(ti).wealth && !queues[h as usize].is_empty()
+                            })
+                            .map(|&h| (h, ti))
+                    })
+                    .max_by_key(|&(_, ti)| ty(ti).footprint_m.0)
+            });
             let share = if busy {
                 streets.ground_trade_busy_permille
             } else {
                 streets.ground_trade_permille
             };
-            let roll = (u64::from(pi).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) % 1000;
+            let roll = permille_roll(u64::from(pi));
             let tenant =
                 (roll < u64::from(share) && !plot.corner && (found.is_some() || flat.is_some()))
                     .then(|| {
@@ -354,7 +411,9 @@ fn assign_plots(
             let Some(ti) = by_density
                 .iter()
                 .copied()
-                .filter(|&ti| !queues[ti as usize].is_empty() && fits(ti, false))
+                .filter(|&ti| {
+                    !queues[ti as usize].is_empty() && fits(ti, false) && allowed(ti, zone, first)
+                })
                 .min_by_key(|&ti| (flats[ti as usize], std::cmp::Reverse(ty(ti).footprint_m.0)))
             else {
                 continue;
@@ -366,6 +425,10 @@ fn assign_plots(
         let w = if plot.attached { mw } else { fw * 10 };
         town::place_house(plot, (w, fd * 10));
         town::settle_yard(plot, streets);
+        // A yard to work in, not a garden, in an estate.
+        if zone >= content::Zone::Trade && plot.yard == town::Yard::Garden {
+            plot.yard = town::Yard::Paved;
+        }
         plot.building = Some(first_building + i as u32);
         plot.storeys = storeys(ty(ti), pi);
         plot.ground_use = ground_use(ty(ti));
@@ -390,7 +453,10 @@ fn assign_plots(
         .map(|&(_, pi)| pi)
         .filter(|&pi| {
             let p = &layout.plots[pi as usize];
-            !p.attached && !p.landmark && p.building.is_none()
+            !p.attached
+                && !p.landmark
+                && p.building.is_none()
+                && zones[pi as usize] < content::Zone::Trade
         })
         .collect();
     let mut free = free.into_iter();
@@ -760,6 +826,12 @@ pub fn generate(
             // (Two metres more: sides that run askew take from the house.)
             .map(|b| b.footprint_m.0.max(8) + 2 * st.plots.side_min_m + 2)
             .collect();
+        let estate_fronts: Vec<u32> = planned
+            .iter()
+            .map(|p| &content.buildings[type_ids[p.0 as usize]])
+            .filter(|b| b.zone.is_some())
+            .map(|b| b.footprint_m.0 + 2 * st.plots.side_min_m + 2)
+            .collect();
         // Row plots as wide as what will stand in the rows: flats, shops
         // and offices as they are, small homes as the row houses of
         // their wealth.
@@ -787,10 +859,34 @@ pub fn generate(
                         .collect();
                     return (!rows.is_empty()).then(|| rows[i % rows.len()]);
                 }
+                // A business that will move into a ground floor asks for
+                // no plot of its own: as many as homes on busy streets
+                // take one in.
+                let moves_in = t.kind == BuildingKind::Shop || t.ground.is_some();
+                if moves_in && permille_roll(i as u64) < u64::from(st.ground_trade_busy_permille) {
+                    return None;
+                }
                 let w = t.footprint_m.0;
                 (row_lo..=row_hi).contains(&w).then_some(w)
             })
             .collect();
+        // Land for the trade and the industrial estate, from the buildings
+        // that belong there.
+        let estate_m2 = |zone: content::Zone| -> u64 {
+            planned
+                .iter()
+                .map(|p| &content.buildings[type_ids[p.0 as usize]])
+                .filter(|b| b.zone == Some(zone))
+                .map(|b| u64::from(b.footprint_m.0 * b.footprint_m.1))
+                .sum::<u64>()
+                * u64::from(st.zone_plot_permille)
+                / 1000
+        };
+        let estates_m2 = (
+            estate_m2(content::Zone::Industry),
+            estate_m2(content::Zone::Trade),
+        );
+        let first_radius = radius;
         let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
@@ -812,7 +908,13 @@ pub fn generate(
                     landmarks: landmarks.len() as u8,
                     fronts_m: &fronts,
                     row_fronts_m: &row_fronts,
+                    estate_fronts_m: &estate_fronts,
                     module_m: wg.build_grid.module_m,
+                    // (An estate grows with a town laid out again larger.)
+                    estates_m2: (
+                        estates_m2.0 * radius * radius / (first_radius * first_radius),
+                        estates_m2.1,
+                    ),
                 };
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(
