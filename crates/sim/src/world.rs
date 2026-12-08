@@ -252,13 +252,19 @@ fn assign_plots(
                 .map_or(content::Zone::Housing, |b| layout.blocks[b as usize].zone)
         })
         .collect();
-    let allowed = |ti: u16, zone: content::Zone, first: bool| {
+    // Rounds over the plots of the estates: what belongs to the zone, then
+    // what belongs into any estate (the estates fill up before a business
+    // of theirs stands in town), then with the town whatever is left.
+    let allowed = |ti: u16, zone: content::Zone, round: usize| {
         let t = ty(ti);
         match zone {
             content::Zone::Industry | content::Zone::Trade => {
-                // (Industry that found no room among its own stands with
-                // the trade.)
-                t.kind != BuildingKind::Home && (!first || t.zone.is_some_and(|z| z <= zone))
+                t.kind != BuildingKind::Home
+                    && match round {
+                        0 => t.zone.is_some_and(|z| z <= zone),
+                        1 => t.zone.is_some(),
+                        _ => true,
+                    }
             }
             // (A hall stands in an estate only.)
             _ => t.zone != Some(content::Zone::Industry) && t.hall.is_none(),
@@ -275,7 +281,12 @@ fn assign_plots(
         (std::cmp::Reverse(u64::from(mw) * u64::from(md)), d, pi)
     });
     let firsts = estate_first.len();
-    let order: Vec<(i64, u32)> = estate_first.into_iter().chain(order).collect();
+    let order: Vec<(i64, u32)> = estate_first
+        .iter()
+        .copied()
+        .chain(estate_first.iter().copied())
+        .chain(order)
+        .collect();
     let mut placed = vec![u32::MAX; planned.len()];
     let mut left = planned.len();
     let mut lost = [0u32; 3];
@@ -283,7 +294,7 @@ fn assign_plots(
         if left == 0 {
             break;
         }
-        let first = n < firsts;
+        let round = n.checked_div(firsts).map_or(2, |r| r.min(2));
         if n == firsts {
             // A hall that found no plot in the estate (a town without
             // one, or with blocks too shallow) becomes ordinary buildings
@@ -390,7 +401,7 @@ fn assign_plots(
                     let t = ty(ti);
                     // Only a block of flats takes a corner of the rows.
                     (!plot.corner || flats[ti as usize])
-                        && allowed(ti, zone, first)
+                        && allowed(ti, zone, round)
                         && t.form == BuildingForm::Detached
                         && !queues[ti as usize].is_empty()
                         && fits(ti, false)
@@ -486,7 +497,7 @@ fn assign_plots(
                 .iter()
                 .copied()
                 .filter(|&ti| {
-                    !queues[ti as usize].is_empty() && fits(ti, false) && allowed(ti, zone, first)
+                    !queues[ti as usize].is_empty() && fits(ti, false) && allowed(ti, zone, round)
                 })
                 .min_by_key(|&ti| {
                     let (fw, fd) = ty(ti).footprint_m;
