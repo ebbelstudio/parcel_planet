@@ -492,3 +492,77 @@ fn print_map() {
     }
     println!("{}", g.query("country.list", &json!({})).unwrap());
 }
+
+#[test]
+fn countries_and_borders_can_be_drawn() {
+    let g = game(5);
+    let countries = g.query("world.countries", &json!({})).unwrap();
+    let list = countries["countries"].as_array().unwrap();
+    assert_eq!(list.len(), g.state().countries.len());
+    let mut codes = BTreeSet::new();
+    let mut colours = BTreeSet::new();
+    for c in list {
+        let code = c["code"].as_str().unwrap();
+        assert_eq!(code.chars().count(), 3, "{code}");
+        assert!(codes.insert(code.to_string()), "code {code} twice");
+        assert!(colours.insert(c["colour"].as_u64().unwrap()));
+        assert!(c["colour"].as_u64().unwrap() < countries["colours"].as_u64().unwrap());
+        assert!(c["capital"].is_u64());
+        assert!(c["area_km2"].as_u64().unwrap() > 0);
+        // Districts count from 1 within a country.
+        let cities = c["cities"].as_array().unwrap();
+        assert!(!cities.is_empty());
+        assert_eq!(cities[0]["district"], 1);
+    }
+
+    let borders = g.query("world.borders", &json!({"coast": true})).unwrap();
+    let lines = borders["lines"].as_array().unwrap();
+    assert!(!lines.is_empty());
+    let kinds = ["river", "ridge", "open", "coast", "wilderness"];
+    for l in lines {
+        for s in l["sections"].as_array().unwrap() {
+            assert!(kinds.contains(&s["kind"].as_str().unwrap()));
+            for p in s["points"].as_array().unwrap() {
+                // Points lie on the unit sphere, in millionths.
+                let len2: i64 = p
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_i64().unwrap().pow(2))
+                    .sum();
+                assert!((len2 - 1_000_000_000_000).abs() < 20_000_000, "{p}");
+            }
+        }
+    }
+    // Without the coast only land borders are left, and a far level is thinner.
+    let land = g.query("world.borders", &json!({})).unwrap();
+    assert!(land["lines"].as_array().unwrap().len() < lines.len());
+    let count = |v: &serde_json::Value| -> usize {
+        v["lines"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|l| l["sections"].as_array().unwrap())
+            .map(|s| s["points"].as_array().unwrap().len())
+            .sum()
+    };
+    let far = g
+        .query("world.borders", &json!({"coast": true, "level": 3}))
+        .unwrap();
+    assert!(count(&far) * 3 < count(&borders));
+    assert!(g.query("world.borders", &json!({"level": 9})).is_err());
+
+    // The globe shows countries and districts as layers.
+    let globe = g
+        .query("world.globe", &json!({"n": 16, "layer": "country"}))
+        .unwrap();
+    let text: String = globe["faces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|f| f["rows"].as_array().unwrap())
+        .map(|r| r.as_str().unwrap())
+        .collect();
+    assert!(text.contains('0') && text.contains('.'));
+    assert!(g.query("world.globe", &json!({"layer": "roads"})).is_err());
+}

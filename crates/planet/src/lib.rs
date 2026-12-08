@@ -8,6 +8,7 @@
 // The index of a neighbour is its direction, so loops over it stay explicit.
 #![allow(clippy::needless_range_loop)]
 
+pub mod borders;
 pub mod chart;
 pub mod cube;
 pub mod fine;

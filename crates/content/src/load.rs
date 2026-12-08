@@ -389,7 +389,11 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
 fn validate_ranking(ctx: &mut Ctx<'_>, c: &ContentSet) {
     let r = &c.balance.ranking;
     let checks: [(&str, bool, &str); 4] = [
-        ("value_cents_per_point", r.value_cents_per_point > 0, "must be greater than 0"),
+        (
+            "value_cents_per_point",
+            r.value_cents_per_point > 0,
+            "must be greater than 0",
+        ),
         (
             "window_days",
             r.window_days > 0 && r.expected_speed_kmh > 0,

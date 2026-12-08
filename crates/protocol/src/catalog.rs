@@ -68,8 +68,18 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "world.globe",
-        description: "The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.",
+        description: "The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend; with layer=\"country\" the country number, with layer=\"district\" the digit of the postal district, a dot outside the countries) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.",
         example_args: r#"{"n": 32}"#,
+    },
+    QueryInfo {
+        name: "world.countries",
+        description: "Countries for maps: name, three-letter code, colour index (0 to colours-1, dealt from the seed), lead biome, capital city, neighbours with a land border, number of land masses, area, population and cities with the digit of their postal district.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "world.borders",
+        description: "Border lines of the countries on the globe: per line the country, the other side (country, \"wilderness\" or with coast=true \"sea\"; null for a country without a city in this game), whether it is closed, its length and sections by kind (river, ridge, open, coast, wilderness) with points as directions from the planet centre in millionths. level 0 keeps every point, each further level (up to 4) every second of the one before; country limits the lines to one country.",
+        example_args: r#"{"level": 2, "coast": false}"#,
     },
     QueryInfo {
         name: "terrain.sample",

@@ -28,6 +28,8 @@ pub struct Params {
     pub coast_reach_m: i64,
     /// Towns closer than this get a direct road if the detour is long.
     pub shortcut_m: i64,
+    /// A town keeps this distance from the border to another country.
+    pub border_clearance_m: i64,
     /// Largest buildable area of a country.
     pub country_area_km2: u64,
     /// Buildable land of the lead biome a capital region needs.
@@ -53,6 +55,7 @@ impl Default for Params {
             capital_region_m: 60_000,
             coast_reach_m: 100_000,
             shortcut_m: 180_000,
+            border_clearance_m: 10_000,
             country_area_km2: 40_000,
             lead_biome_km2: 800,
             peak_dm: 25_000,
@@ -111,6 +114,8 @@ pub struct Checks {
     pub lead_biomes: usize,
     pub every_country_has_port: bool,
     pub every_country_has_cities: bool,
+    /// Every town keeps its distance from the borders to other countries.
+    pub towns_clear_of_borders: bool,
     pub balance_permille: u32,
 }
 
@@ -122,6 +127,7 @@ impl Checks {
             && self.lead_biomes == HABITABLE.len()
             && self.every_country_has_port
             && self.every_country_has_cities
+            && self.towns_clear_of_borders
     }
 }
 
@@ -156,6 +162,11 @@ pub struct World {
     pub wanted_biome: Vec<Option<Biome>>,
     /// Buildable area per country and habitable biome, km2.
     pub biome_km2: Vec<[u64; 5]>,
+    /// Countries that share a land border, per country, in rising order.
+    pub neighbours: Vec<Vec<u8>>,
+    /// Postal district of a country cell: the rank of the town of its
+    /// country that is reached fastest, 255 outside the countries.
+    pub district: Vec<u8>,
     pub checks: Checks,
 }
 
@@ -168,7 +179,8 @@ impl World {
             add(self.height_dm[c] as u64
                 ^ (self.biome[c] as u64) << 32
                 ^ u64::from(self.country[c]) << 40);
-            add(u64::from(self.flow[c])
+            add(u64::from(self.district[c]) << 56
+                ^ u64::from(self.flow[c])
                 ^ u64::from(self.road[c]) << 40
                 ^ u64::from(self.rain[c]) << 44);
         }
@@ -1070,6 +1082,88 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
         }
     }
 
+    // No exclaves: on each land mass a country keeps its largest piece,
+    // the rest goes back to the wilderness.
+    {
+        let mut piece = vec![NONE; cells];
+        let mut sizes: Vec<(u8, u32, u64)> = Vec::new(); // country, land mass, area
+        let mut stack = Vec::new();
+        for start in 0..cells {
+            if country[start] == NO_COUNTRY || piece[start] != NONE {
+                continue;
+            }
+            let id = sizes.len() as u32;
+            let mut area = 0u64;
+            piece[start] = id;
+            stack.push(start);
+            while let Some(c) = stack.pop() {
+                area += u64::from(grid.area[c]);
+                for k in [0, 2, 4, 6] {
+                    let n = grid.nbr[c][k] as usize;
+                    if country[n] == country[start] && piece[n] == NONE {
+                        piece[n] = id;
+                        stack.push(n);
+                    }
+                }
+            }
+            sizes.push((country[start], landmass[start], area));
+        }
+        // A piece with the capital always stays.
+        let mut keep = vec![false; sizes.len()];
+        for city in &cities {
+            let id = piece[city.cell as usize];
+            if id != NONE {
+                keep[id as usize] = true;
+            }
+        }
+        // Elsewhere the largest piece of a country on a land mass stays.
+        let mut settled: HashSet<(u8, u32)> = (0..sizes.len())
+            .filter(|&i| keep[i])
+            .map(|i| (sizes[i].0, sizes[i].1))
+            .collect();
+        let mut by_size: Vec<usize> = (0..sizes.len()).collect();
+        by_size.sort_by_key(|&i| (Reverse(sizes[i].2), i));
+        for i in by_size {
+            if settled.insert((sizes[i].0, sizes[i].1)) {
+                keep[i] = true;
+            }
+        }
+        for c in 0..cells {
+            if piece[c] != NONE && !keep[piece[c] as usize] {
+                country[c] = NO_COUNTRY;
+            }
+        }
+    }
+    // Steps to the nearest cell of another country.
+    let mut border_dist = vec![u32::MAX; cells];
+    {
+        let mut queue: VecDeque<u32> = VecDeque::new();
+        for c in 0..cells {
+            if country[c] == NO_COUNTRY {
+                continue;
+            }
+            let at_border = [0, 2, 4, 6].iter().any(|&k| {
+                let n = grid.nbr[c][k] as usize;
+                country[n] != NO_COUNTRY && country[n] != country[c]
+            });
+            if at_border {
+                border_dist[c] = 0;
+                queue.push_back(c as u32);
+            }
+        }
+        while let Some(c) = queue.pop_front() {
+            for k in [0, 2, 4, 6] {
+                let n = grid.nbr[c as usize][k] as usize;
+                if border_dist[n] == u32::MAX {
+                    border_dist[n] = border_dist[c as usize] + 1;
+                    queue.push_back(n as u32);
+                }
+            }
+        }
+    }
+    // Width of a cell on the equator of a face: a quarter circle per edge.
+    let clear_steps = (p.border_clearance_m * grid.n as i64 * 100 / (p.radius_m * 157)) as u32;
+
     // Further cities: best place 30 to 70 km from the towns already there.
     let near_sea = |c: u32| {
         ring(&grid, c, 3)
@@ -1093,7 +1187,7 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
                     } else {
                         buildable(cu)
                     };
-                    if country[cu] != st || !fits {
+                    if country[cu] != st || !fits || border_dist[cu] < clear_steps {
                         continue;
                     }
                     let home = want[st as usize] == Some(biome[cu]);
@@ -1201,6 +1295,50 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
         }
     }
 
+    // Postal districts: every country cell belongs to the town of its
+    // country that is reached fastest; roads are three times as fast.
+    let mut district = vec![u8::MAX; cells];
+    {
+        let mut heap = BinaryHeap::new();
+        let mut rank = vec![0u8; p.countries];
+        for city in &cities {
+            let r = &mut rank[city.country as usize];
+            heap.push(Reverse((0u32, city.cell, *r)));
+            *r += 1;
+        }
+        while let Some(Reverse((d, c, r))) = heap.pop() {
+            let cu = c as usize;
+            if district[cu] != u8::MAX {
+                continue;
+            }
+            district[cu] = r;
+            for k in [0, 2, 4, 6] {
+                let n = grid.nbr[cu][k] as usize;
+                if country[n] == country[cu] && district[n] == u8::MAX {
+                    let step = if road[n] { 10 } else { 30 };
+                    heap.push(Reverse((d + step, n as u32, r)));
+                }
+            }
+        }
+    }
+    let mut neighbours = vec![Vec::new(); p.countries];
+    for c in 0..cells {
+        if country[c] == NO_COUNTRY {
+            continue;
+        }
+        for k in [0, 2] {
+            let n = grid.nbr[c][k] as usize;
+            if country[n] != NO_COUNTRY && country[n] != country[c] {
+                neighbours[country[c] as usize].push(country[n]);
+                neighbours[country[n] as usize].push(country[c]);
+            }
+        }
+    }
+    for list in &mut neighbours {
+        list.sort_unstable();
+        list.dedup();
+    }
+
     // Checks.
     let mut lead_biome = Vec::new();
     let mut biome_km2 = Vec::new();
@@ -1298,6 +1436,9 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
         lead_biomes: leads.len(),
         every_country_has_port: (0..p.countries as u8)
             .all(|st| cities.iter().any(|c| c.country == st && c.port)),
+        towns_clear_of_borders: cities
+            .iter()
+            .all(|c| border_dist[c.cell as usize] >= clear_steps),
         every_country_has_cities: (0..p.countries as u8)
             .all(|st| cities.iter().filter(|c| c.country == st).count() == p.cities_per_country),
         balance_permille: ((hi - lo) * 1000)
@@ -1327,6 +1468,8 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
         lead_biome,
         wanted_biome: want,
         biome_km2,
+        neighbours,
+        district,
         checks,
     })
 }
@@ -1590,6 +1733,7 @@ pub(crate) mod tests {
             capital_region_m: 6_000,
             coast_reach_m: 12_000,
             shortcut_m: 20_000,
+            border_clearance_m: 0,
             country_area_km2: 400,
             lead_biome_km2: 5,
             peak_dm: 4_000,

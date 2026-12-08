@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "0369dbaf23bfee2f";
+const GOLDEN: &str = "b55264993cbb35da";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -628,6 +628,9 @@ fn balance_sheet_and_ranking() {
     assert!(value(&g, 0) < before);
     let r = g.query("firm.ranking", &json!({"top": 5})).unwrap();
     assert_eq!(r["top"][4]["firm"], 0);
-    assert!(r["top"][0].get("parts").is_some(), "no viewer sees everything");
+    assert!(
+        r["top"][0].get("parts").is_some(),
+        "no viewer sees everything"
+    );
     assert_eq!(r["own"], json!(null));
 }

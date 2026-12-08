@@ -25,7 +25,7 @@ fn mix(a: [u8; 3], b: [u8; 3], t: f64) -> [u8; 3] {
     std::array::from_fn(|k| (f64::from(a[k]) * (1.0 - t) + f64::from(b[k]) * t) as u8)
 }
 
-fn cell_colours(w: &World) -> Vec<[u8; 3]> {
+fn cell_colours(w: &World, political: bool) -> Vec<[u8; 3]> {
     let g = &w.grid;
     let mut out = Vec::with_capacity(g.cells());
     for c in 0..g.cells() {
@@ -89,7 +89,16 @@ fn cell_colours(w: &World) -> Vec<[u8; 3]> {
                 mix(col, [255, 252, 240], -s)
             };
             if w.country[c] != NO_COUNTRY {
-                col = mix(col, COUNTRY_TINT[w.country[c] as usize % 8], 0.22);
+                let tint = if political { 0.6 } else { 0.22 };
+                col = mix(col, COUNTRY_TINT[w.country[c] as usize % 8], tint);
+                // Postal districts as a thin light line.
+                let other_district = [0, 2].iter().any(|&k| {
+                    let n = g.nbr[c][k] as usize;
+                    w.country[n] == w.country[c] && w.district[n] != w.district[c]
+                });
+                if political && other_district {
+                    col = mix(col, [255, 255, 255], 0.55);
+                }
             }
             if w.river[c] {
                 let big = f64::from(w.flow[c]).log10() / 6.5;
@@ -101,12 +110,33 @@ fn cell_colours(w: &World) -> Vec<[u8; 3]> {
             for k in [0, 2] {
                 let n = g.nbr[c][k] as usize;
                 let (a, b) = (w.country[c], w.country[n]);
-                if a != b && w.height_dm[n] > 0 && (a != NO_COUNTRY || b != NO_COUNTRY) {
+                if !political
+                    && a != b
+                    && w.height_dm[n] > 0
+                    && (a != NO_COUNTRY || b != NO_COUNTRY)
+                {
                     col = [70, 30, 34];
                 }
             }
         }
         out.push(col);
+    }
+    if political {
+        // The smoothed border lines, coloured by what they run along.
+        for line in planet::borders::border_lines(w, 0, false) {
+            for section in &line.sections {
+                let col = match section.kind {
+                    planet::borders::BorderKind::River => [20, 70, 170],
+                    planet::borders::BorderKind::Ridge => [90, 50, 20],
+                    planet::borders::BorderKind::Open => [150, 20, 30],
+                    planet::borders::BorderKind::Wilderness => [110, 110, 110],
+                    planet::borders::BorderKind::Coast => [30, 30, 30],
+                };
+                for &p in &section.points {
+                    out[g.cell_of(p) as usize] = col;
+                }
+            }
+        }
     }
     for city in &w.cities {
         let (r, col) = if city.capital {
@@ -235,7 +265,7 @@ fn main() {
 
     if let Some(count) = arg("--stats").and_then(|s| s.parse::<u64>().ok()) {
         // Validity over many seeds: attempts needed and which checks fail.
-        let (mut total, mut fails) = (0u32, [0u32; 6]);
+        let (mut total, mut fails) = (0u32, [0u32; 7]);
         let (mut no_site, mut not_lead) = ([0u32; 5], [0u32; 5]);
         for seed in 1..=count {
             let mut used = attempts;
@@ -260,6 +290,7 @@ fn main() {
                     c.lead_biomes < 5,
                     !c.every_country_has_port,
                     !c.every_country_has_cities,
+                    !c.towns_clear_of_borders,
                 ];
                 for (f, &x) in fails.iter_mut().zip(&failed) {
                     *f += u32::from(x);
@@ -279,7 +310,7 @@ fn main() {
             "[temperate boreal arid tropical alpine] no capital site {no_site:?}, not leading {not_lead:?}"
         );
         println!(
-            "attempts {total} for {count} seeds; failed checks [continents border island biomes port cities] {fails:?}"
+            "attempts {total} for {count} seeds; failed checks [continents border island biomes port cities clearance] {fails:?}"
         );
         return;
     }
@@ -357,7 +388,7 @@ fn main() {
         "  wanted {:?}\n  km2 [temperate boreal arid tropical alpine] {:?}",
         w.wanted_biome, w.biome_km2
     );
-    let colours = cell_colours(&w);
+    let colours = cell_colours(&w, std::env::args().any(|a| a == "--political"));
     let (mw, mh, gw) = (1440usize, 720usize, 360usize);
     let width = mw + gw;
     let mut img = vec![18u8; width * mh * 3];

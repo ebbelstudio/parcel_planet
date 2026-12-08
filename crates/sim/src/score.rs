@@ -125,7 +125,10 @@ pub fn pace_permille(r: &RankingBalance, w: &WindowStats) -> u32 {
     let pace = (w.expected_seconds * 1000)
         .checked_div(w.seconds.max(1))
         .unwrap_or(u64::MAX);
-    pace.clamp(u64::from(r.pace_min_permille), u64::from(r.pace_max_permille)) as u32
+    pace.clamp(
+        u64::from(r.pace_min_permille),
+        u64::from(r.pace_max_permille),
+    ) as u32
 }
 
 /// Book value of a vehicle: linear write-off down to the residual value.
@@ -149,12 +152,7 @@ pub struct Score {
     pub pace_permille: u32,
 }
 
-pub fn score(
-    r: &RankingBalance,
-    value_cents: i64,
-    window: &WindowStats,
-    in_transit: u32,
-) -> Score {
+pub fn score(r: &RankingBalance, value_cents: i64, window: &WindowStats, in_transit: u32) -> Score {
     let value_points = value_cents.div_euclid(r.value_cents_per_point.max(1));
     let pace = pace_permille(r, window);
     let counted = u64::from(in_transit).min(window.delivered);
