@@ -1190,7 +1190,11 @@ fn centre_lines_are_dashed_and_solid_only_before_junctions_and_in_bends() {
     // straight 120 m between two junctions: solid at both ends, dashed between
     let p = centre_line_pieces(k, &sample_path(&[[0.0, 0.0], [0.0, 120.0]]));
     assert_eq!(p.iter().map(|x| x.2).collect::<Vec<_>>(), [true, false, true], "{p:?}");
-    assert!((solid_len(&p) - 2.0 * approach).abs() < 1e-3);
+    let period = k.num("road.dash_length") + k.num("road.dash_gap");
+    for (a, b, solid) in [p[0], p[2]] {
+        assert!(solid && b - a >= approach - 1e-3 && b - a < approach + period, "solid approach, up to the dash rhythm: {p:?}");
+    }
+    assert!(solid_len(&p) < 2.0 * (approach + period));
     assert!(p.windows(2).all(|w| (w[0].1 - w[1].0).abs() < 1e-4), "no gaps: {p:?}");
     // a gentle bend stays dashed, a sharp one gets a solid piece in the middle
     let bend = |deg: f32| {
@@ -1200,6 +1204,19 @@ fn centre_lines_are_dashed_and_solid_only_before_junctions_and_in_bends() {
     assert_eq!(centre_line_pieces(k, &bend(10.0)).iter().filter(|x| x.2).count(), 2);
     let sharp = centre_line_pieces(k, &bend(60.0));
     assert!(sharp.iter().any(|x| x.2 && x.0 < 80.0 && x.1 > 80.0), "solid through the bend: {sharp:?}");
+    // dashed stretches hold whole dashes only, all on one rhythm
+    let (on, off) = (k.num("road.dash_length"), k.num("road.dash_gap"));
+    for path in [sample_path(&[[0.0, 0.0], [0.0, 117.3]]), bend(60.0), bend(10.0)] {
+        for (a, b, solid) in centre_line_pieces(k, &path) {
+            if solid {
+                continue;
+            }
+            let start = a / (on + off);
+            assert!((start - start.round()).abs() < 1e-3, "a dashed stretch starts with a whole dash: {a}");
+            let dashes = (b - a + off) / (on + off);
+            assert!((dashes - dashes.round()).abs() < 1e-3 && dashes >= 1.0, "and ends with one: {a}..{b}");
+        }
+    }
     // a short street is solid all along
     let short = centre_line_pieces(k, &sample_path(&[[0.0, 0.0], [0.0, 20.0]]));
     assert!(short.iter().all(|x| x.2), "{short:?}");
@@ -1216,4 +1233,67 @@ fn main_roads_have_a_single_centre_line_not_a_double_one() {
     let xs: Vec<f32> = m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == paint && (p[1] - y).abs() < 1e-4 && p[0].abs() < 1.0).map(|(p, _)| p[0]).collect();
     assert!(!xs.is_empty());
     assert!(xs.iter().all(|x| (x.abs() - w / 2.0).abs() < 1e-3), "one line on the middle: {xs:?}");
+}
+
+#[test]
+fn bay_lines_are_painted_only_at_the_ends_of_the_given_bays() {
+    use procgen::roads::{along_section_bays, BayMark, Section};
+    let k = kit();
+    let sec = Section::of(k, RoadClass::Street);
+    let (bay, w) = (k.num("road.bay_length"), k.num("road.marking_width"));
+    let paint = k.color("road.marking");
+    let y = k.num("road.surface_height") + k.num("road.paint_lift");
+    let x = sec.carriageway / 2.0 + sec.parking / 2.0;
+    // along +Z the right side is -X; two bays side by side there, one alone on the left
+    let length = bay - w;
+    let marks = [BayMark { dist: 20.0, side: 1.0, length }, BayMark { dist: 20.0 + bay, side: 1.0, length }, BayMark { dist: 50.0, side: -1.0, length }];
+    let m = along_section_bays(k, 1, RoadClass::Street, sec, procgen::roads::RoadState::Finished, &[[0.0, 0.0], [0.0, 80.0]], 1, &marks);
+    // the cross lines are the paint quads in the middle of the strip
+    let mut lines: Vec<(f32, f32)> = m
+        .positions
+        .chunks(4)
+        .zip(m.colors.chunks(4))
+        .filter(|(q, c)| c[0] == paint && q.iter().all(|p| (p[1] - y).abs() < 1e-4))
+        .filter(|(q, _)| {
+            let zs = q.iter().map(|p| p[2]);
+            let extent = zs.clone().fold(f32::MIN, f32::max) - zs.fold(f32::MAX, f32::min);
+            let cx = q.iter().map(|p| p[0]).sum::<f32>() / 4.0;
+            extent < w + 1e-3 && (cx.abs() - x).abs() < 0.1
+        })
+        .map(|(q, _)| (q[0][0].signum(), q.iter().map(|p| p[2]).sum::<f32>() / 4.0))
+        .collect();
+    lines.sort_by(|a, b| a.1.total_cmp(&b.1));
+    lines.dedup_by(|a, b| a.0 == b.0 && (a.1 - b.1).abs() < 1e-3);
+    let right: Vec<f32> = lines.iter().filter(|l| l.0 < 0.0).map(|l| l.1).collect();
+    let left: Vec<f32> = lines.iter().filter(|l| l.0 > 0.0).map(|l| l.1).collect();
+    let near = |v: &[f32], z: f32| v.iter().any(|a| (a - z).abs() < w);
+    assert_eq!(right.len(), 3, "a shared line between the two bays: {right:?}");
+    assert!(near(&right, 20.0 - bay / 2.0) && near(&right, 20.0 + bay / 2.0) && near(&right, 20.0 + 1.5 * bay), "{right:?}");
+    assert_eq!(left.len(), 2, "{left:?}");
+    assert!(near(&left, 50.0 - bay / 2.0) && near(&left, 50.0 + bay / 2.0), "{left:?}");
+}
+
+#[test]
+fn parking_strip_lines_run_only_from_the_first_to_the_last_bay_of_their_side() {
+    use procgen::roads::{along_section_bays, BayMark, Section};
+    let k = kit();
+    let sec = Section::of(k, RoadClass::Street);
+    let length = k.num("road.bay_length") - k.num("road.marking_width");
+    let paint = k.color("road.marking");
+    let y = k.num("road.surface_height") + k.num("road.paint_lift");
+    // right side (-X along +Z): bays at 20 and 26 m; left side: none
+    let marks = [BayMark { dist: 20.0, side: 1.0, length }, BayMark { dist: 26.0, side: 1.0, length }];
+    let m = along_section_bays(k, 1, RoadClass::Street, sec, RoadState::Finished, &[[0.0, 0.0], [0.0, 80.0]], 1, &marks);
+    // paint in the parking strips: the edge line and the bay lines
+    let strip: Vec<[f32; 3]> = m
+        .positions
+        .iter()
+        .zip(&m.colors)
+        .filter(|(p, c)| **c == paint && (p[1] - y).abs() < 1e-4 && p[0].abs() > sec.carriageway / 2.0 - 0.01)
+        .map(|(p, _)| *p)
+        .collect();
+    assert!(!strip.is_empty(), "lines where the bays are");
+    let (lo, hi) = (20.0 - length / 2.0 - 0.3, 26.0 + length / 2.0 + 0.3);
+    assert!(strip.iter().all(|p| p[2] >= lo && p[2] <= hi), "no parking lines towards the junctions, over the crossings: {lo}..{hi}");
+    assert!(strip.iter().all(|p| p[0] < 0.0), "none on the side without bays");
 }
