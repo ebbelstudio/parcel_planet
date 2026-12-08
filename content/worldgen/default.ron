@@ -102,6 +102,9 @@ WorldGen(
         // Knicke werden zu Bögen gerundet und in Stücken von höchstens so vielen Grad ausgegeben.
         bend_tangent_m: 14,
         bend_step_deg: 6,
+        // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
+        drive_m: 3,
+        passage_house_m: 8,
         bridge_max_m: 80,
         width_m: (5, 8, 12),
         slope_cost: 300,
@@ -134,6 +137,8 @@ WorldGen(
             min_population: 400,
             radius_permille: 450,
             square_radius_m: 22,
+            // Hauptstraßen verlassen den Markt in Verlängerung seiner Seiten.
+            exit_m: 56,
             // Innenstadt: schmale Parzellen, Häuser Wand an Wand, kleiner Hinterhof.
             plots: (
                 block_m: (70, 100),
@@ -152,7 +157,7 @@ WorldGen(
                 townhouse_permille: 250,
                 pair_permille: 0,
                 // Hinter dem Haus: Garten, Garage, Stellplätze; der Rest ist ein gepflasterter Hof.
-                yard_permille: (300, 100, 250),
+                yard_permille: (120, 60, 160),
             ),
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
             landmark_plot_m: (22, 26),
