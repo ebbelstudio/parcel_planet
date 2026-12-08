@@ -9,6 +9,7 @@
 //! No dependency on Bevy, graphics or network.
 #![deny(clippy::float_arithmetic)]
 
+pub mod cars;
 pub mod citizens;
 pub mod clock;
 pub mod customs;

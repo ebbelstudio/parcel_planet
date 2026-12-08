@@ -882,8 +882,11 @@ pub struct CitizenBalance {
     /// Minute of day at which citizens without work go shopping (plus spread).
     pub errand_earliest_minute: u32,
     pub errand_spread_minutes: u32,
-    /// 0 = walk, 1 = bus, 2 = car.
+    /// How citizens without a car travel: 0 = walk, 1 = bus.
     pub travel_mode: PerClass<u8>,
+    /// Share of citizens who own a car, per wealth class. Owners always
+    /// drive it; every car belongs to one citizen.
+    pub car_owner_permille: PerClass<u32>,
     pub walk_speed_kmh: u32,
     pub bus_speed_kmh: u32,
     pub car_speed_kmh: u32,

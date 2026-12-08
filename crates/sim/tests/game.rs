@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "5abe64d9328ca485";
+const GOLDEN: &str = "5d315aad2f95f51a";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -799,4 +799,80 @@ fn citizens_keep_the_local_time_of_their_city() {
         checked[usize::from(offsets[city] != offsets[0])] += 1;
     }
     assert!(checked.iter().all(|&n| n > 0), "{checked:?}");
+}
+
+/// Every car belongs to a citizen and goes where its owner goes (Keith,
+/// 08.12.2026): parked at home at night, at work during the shift, on the
+/// road only with its owner.
+#[test]
+fn cars_belong_to_citizens_and_go_with_them() {
+    let mut g = new_game(5);
+    let cars = |g: &Game| {
+        (0..g.state().cities.len() as u64)
+            .flat_map(|city| {
+                g.query("city.cars", &json!({"city": city})).unwrap()["cars"]
+                    .as_array()
+                    .unwrap()
+                    .clone()
+            })
+            .collect::<Vec<_>>()
+    };
+    let start = cars(&g);
+    assert!(!start.is_empty(), "some citizens own a car");
+    // At the start every car stands at its owner's home.
+    for car in &start {
+        let owner = g
+            .query("citizen.get", &json!({"citizen": car["owner"]}))
+            .unwrap();
+        assert_eq!(owner["car"], car["car"]);
+        assert_eq!(owner["travel_mode"], json!("car"));
+        assert_eq!(car["parked_at"], owner["home"], "{car}");
+    }
+    // Citizens without a car never drive.
+    let drivers: Vec<u64> = start.iter().map(|c| c["owner"].as_u64().unwrap()).collect();
+    g.watch_all_citizens(true);
+    let mut seen_at_work = false;
+    let mut seen_driving = false;
+    for _ in 0..day(&g) {
+        for env in g.step() {
+            match env.event {
+                Event::CitizenDeparted { citizen, mode, .. } => {
+                    assert_eq!(
+                        mode == TravelMode::Car,
+                        drivers.contains(&u64::from(citizen.0)),
+                        "citizen {} drove without a car or walked away from it",
+                        citizen.0
+                    );
+                }
+                Event::CitizenArrived {
+                    citizen,
+                    at,
+                    purpose: CitizenActivity::Work,
+                } if drivers.contains(&u64::from(citizen.0)) => {
+                    seen_at_work = true;
+                    let c = g
+                        .query("citizen.get", &json!({"citizen": citizen.0}))
+                        .unwrap();
+                    let car = cars(&g).into_iter().find(|x| x["car"] == c["car"]).unwrap();
+                    assert_eq!(car["parked_at"], json!(at.0), "the car is parked at work");
+                }
+                _ => {}
+            }
+        }
+        if g.tick().0.is_multiple_of(60) {
+            seen_driving |= cars(&g).iter().any(|c| c.get("driving").is_some());
+            assert!(
+                g.check_invariants().is_empty(),
+                "{:?}",
+                g.check_invariants()
+            );
+        }
+    }
+    assert!(seen_at_work && seen_driving);
+    // Back home at the end of the day... and the self-check agrees.
+    assert!(
+        g.check_invariants().is_empty(),
+        "{:?}",
+        g.check_invariants()
+    );
 }
