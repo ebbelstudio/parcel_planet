@@ -129,6 +129,7 @@ pub struct CityView {
     pub street_overlaps: Vec<[f32; 2]>,
     /// Junctions with arms meeting at a sharp angle: x, z, degrees.
     pub sharp_junctions: Vec<[f32; 3]>,
+    pub junction_stubs: Vec<[f32; 3]>,
     /// Traffic lights as drawn, until their lamps are lit (`signals`).
     pub signal_heads: Vec<streets::SignalHead>,
     /// Parking bays of the streets, until the parked cars take them.
@@ -767,6 +768,7 @@ fn start_game(
         dead_ends: streets.dead_ends,
         street_overlaps: streets.overlaps,
         sharp_junctions: streets.sharp,
+        junction_stubs: streets.stubs,
         signal_heads: streets.signal_heads,
         bays: streets.bays,
         kerb_parking: [0; 4],
@@ -1462,6 +1464,7 @@ pub fn stats(world: &mut World) -> Value {
         "dead_ends": view.dead_ends,
         "street_overlaps": view.street_overlaps,
         "sharp_junctions": view.sharp_junctions,
+        "junction_stubs": view.junction_stubs,
         "kerb_bays": {
             "cars": view.kerb_parking[0],
             "houses_without_bay": view.kerb_parking[1],
