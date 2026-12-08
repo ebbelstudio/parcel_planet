@@ -344,6 +344,8 @@ pub struct StreetGen {
     /// the city radius.
     pub ring_min_population: u32,
     pub ring_radius_permille: u32,
+    /// How far the ring road swings in and out of its radius.
+    pub ring_swing_permille: u32,
     /// The town edge swings in and out by up to this share of the radius.
     pub edge_noise_permille: u32,
     /// Weights of the direction field.

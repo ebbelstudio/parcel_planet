@@ -65,6 +65,13 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Läden in der Zeile:** Ein Laden oder Betrieb steht nur dann in einer Häuserzeile, wenn er das Grundstück in der Breite füllt. Kein Kiosk allein auf dem Grund eines Stadthauses.
 - **Bebaute Straßen:** Eine Straße gilt von Kreuzung zu Kreuzung als gebaut, nicht nur bis zum letzten Haus. Das beseitigt Stummel, die im Bild als Sackgassen endeten.
 
+### Prüfung im flachen Plan, Ring und Richtungsfeld (Keith, 08.12.2026)
+
+- **Erst 2D, dann Weltkugel:** Das Stadtbild wird im flachen Plan geprüft und abgenommen (`PP_SVG_DIR=… cargo test -p sim --test town dump_city_plans -- --ignored`), erst danach im Spiel. Der Plan zeigt Gärten, gepflasterte Höfe, Stellplätze, unbebaute Grundstücke und Blockland ohne Grundstück in eigenen Farben; `PP_SVG_DEBUG` markiert offene Zeilenenden. Natürliches Aussehen hat Vorrang.
+- **Ring:** Die Ringstraße ist kein Kreis. Drei Wellen ziehen sie um bis zu `ring_swing_permille` nach innen und außen.
+- **Richtungsfeld:** Der Markt richtet nur noch seine nächste Umgebung aus (`field.market`), damit der Kern nicht in Kreisringen um den Markt liegt.
+- **Wahrzeichen:** Das Grundstück für Rathaus und Kirche ist 24 × 28 m, damit beide auch auf schiefem Grund Platz finden.
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.

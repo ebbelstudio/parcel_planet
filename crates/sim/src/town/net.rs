@@ -567,11 +567,17 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         if site.population >= p.ring_min_population {
             let r0 = self.radius * i64::from(p.ring_radius_permille) / 1000;
             let (f1, f2) = (rng.below(360) as i64, rng.below(360) as i64);
+            let f3 = rng.below(360) as i64;
+            // An old wall or track, never a circle: three waves of
+            // falling strength pull it in and out.
+            let wave = i64::from(p.ring_swing_permille) * 1024 / 1000;
             let pts: Vec<P> = (0..30)
                 .map(|k| {
                     let a = k * 12;
-                    let swing = dir(a + f1).0 * 120 + dir(2 * a + f2).0 * 80;
-                    step(m, a, r0 * (1_024_000 + swing) / 1_024_000)
+                    let swing = dir(a + f1).0 * wave
+                        + dir(2 * a + f2).0 * wave * 2 / 3
+                        + dir(3 * a + f3).0 * wave / 2;
+                    step(m, a, r0 * (1024 * 1024 + swing) / (1024 * 1024))
                 })
                 .collect();
             let ok: Vec<bool> = pts.iter().map(|&q| self.site.kind(q) != SEA).collect();

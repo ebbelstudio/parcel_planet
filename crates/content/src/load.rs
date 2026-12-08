@@ -389,7 +389,11 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
 fn validate_ranking(ctx: &mut Ctx<'_>, c: &ContentSet) {
     let r = &c.balance.ranking;
     let checks: [(&str, bool, &str); 4] = [
-        ("value_cents_per_point", r.value_cents_per_point > 0, "must be greater than 0"),
+        (
+            "value_cents_per_point",
+            r.value_cents_per_point > 0,
+            "must be greater than 0",
+        ),
         (
             "window_days",
             r.window_days > 0 && r.expected_speed_kmh > 0,
@@ -1368,6 +1372,9 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     }
     if st.reserve_permille < 1000 || st.grow_permille <= 1000 {
         bad.push("reserve_permille must be at least 1000, grow_permille above 1000");
+    }
+    if st.ring_swing_permille > 400 {
+        bad.push("ring_swing_permille is at most 400");
     }
     if st.centre.radius_permille > 1000
         || st.ring_radius_permille > 1000
