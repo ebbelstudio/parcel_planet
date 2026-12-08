@@ -8,10 +8,10 @@
     null
   ],
   "fit_axis": "box",
-  "target_polycount": 1200,
+  "target_polycount": 400,
   "triangles": [
     40,
-    1500
+    400
   ],
   "kit": {
     "kind": "roof",

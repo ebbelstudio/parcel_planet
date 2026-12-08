@@ -1001,7 +1001,7 @@ fn kit_lots() -> Vec<KitLot> {
     let mut key = 0;
     // the widths the town generator hands out: 6 to 14 m, corners up to 20 m
     for w in [6.0, 8.0, 10.0, 12.0, 14.0, 20.0] {
-        for storeys in 1..=5u8 {
+        for storeys in 1..=6u8 {
             for ground in uses {
                 key += 1;
                 lots.push(KitLot::new(w, 8.0 + (key % 4) as f32 * 2.0, storeys, ground, key));
@@ -1089,7 +1089,8 @@ fn kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget() {
         let m = modkit::assemble(kit(), &h);
         let b = m.bounds().expect("not empty");
         assert!(b.min[1] >= -1e-4 && b.max[0] <= lot.w / 2.0 + 1e-3 && b.min[0] >= -lot.w / 2.0 - 1e-3, "key {} leaves its plot", lot.key);
-        let limit = if lot.w <= 14.0 { 4000 } else { 5600 };
+        // the largest houses of the centre (six storeys, or corners to 20 m) get more
+        let limit = if lot.w <= 14.0 && lot.storeys <= 5 { 4000 } else { 5600 };
         assert!(m.triangle_count() <= limit, "key {} {} m, {} storeys: {} triangles", lot.key, lot.w, lot.storeys, m.triangle_count());
         // same plot, other houses: the look changes
         for key in 1000..1006 {

@@ -68,6 +68,9 @@ pub struct WorldStyle {
     /// drive turn at a corner of their path (buses, walkers without a walk).
     pub vehicle_turn_radius_m: f32,
     pub walker_turn_radius_m: f32,
+    /// Half the width of a car and of a bus: they keep this far from the curb.
+    pub car_half_width_m: f32,
+    pub bus_half_width_m: f32,
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,

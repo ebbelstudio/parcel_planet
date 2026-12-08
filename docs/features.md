@@ -92,8 +92,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Welt
 - Spec: `docs/specs/stadtgenerierung.md`
 - Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`, `crates/client/src/world/parked.rs`, `crates/client/src/world/trip.rs`
-- Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes, am Straßenrand mittig in einer eigenen Parkbucht längs zur Fahrtrichtung; fahrende Autos folgen `car.trip`; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
-- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `corners_a_street_bends_round_are_brought_back_inside_the_curve`, `unfolding_drops_spikes_and_crowded_points`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `every_kerb_car_gets_a_bay_of_its_own_near_its_house`, `parking_bays_lie_between_the_painted_lines_also_in_bends`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
+- Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes, am Straßenrand mittig in einer eigenen Parkbucht längs zur Fahrtrichtung; fahrende Autos folgen `car.trip`; Busse fahren rechts auf ihrer Spur, auf schmalen Straßen so weit rechts, wie die Fahrbahn erlaubt, nie mit einer Seite auf dem Gehweg, und biegen im Bogen ab (Selbstprüfung `world.stats` → `lanes.paths`); Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
+- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `corners_a_street_bends_round_are_brought_back_inside_the_curve`, `unfolding_drops_spikes_and_crowded_points`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `every_kerb_car_gets_a_bay_of_its_own_near_its_house`, `no_vehicle_touches_the_sidewalk_also_on_narrow_curved_streets`, `offset_stays_the_same_where_a_path_runs_straight_through_a_node`, `vehicles_turn_through_a_curve_not_on_the_spot`, `parking_bays_lie_between_the_painted_lines_also_in_bends`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
 
 ## Stadtansicht: Fußgänger und Ampeln
 - Thread: Welt
@@ -248,3 +248,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/doors.rs`, `crates/client/src/world/anim.rs` (leg_motion, door_open), `assets/pipeline/doors.json`, `tools/asset-pipeline/src/doors.mjs`, `assets/models/veh/` (alle veh_car_*)
 - Darf nicht kaputtgehen: jedes Auto hat eine eigene Fahrertür `door_fl`, die zur Fahrerseite (+X) aufschwingt; jeder Abschnitt eines Wegs zeigt seinen Clip, Türen stehen nur bei Aus-, Ein-, Zu- und Absteigen offen.
 - Wächter: `every_car_model_has_the_doors_of_the_plan`, `car_doors_swing_out_on_the_drivers_side`, `legs_of_a_way_choose_their_clip`
+
+## Haustüren öffnen sich
+- Thread: Pop-Animationen
+- Spec: `docs/specs/animation.md` (Fahrzeuge und Anlagen)
+- Dateien: `crates/client/src/world/house_doors.rs`, `crates/client/src/world/walk.rs`
+- Darf nicht kaputtgehen: jedes Code-Haus, das ein Gebäude der Simulation ist, hat ein eigenes Haupttürblatt; es sitzt geschlossen genau dort, wo es im zusammengeführten Haus säße, und schwingt um sein Scharnier, wenn ein Einwohner aus- oder eintritt; nur die Haupttür öffnet sich.
+- Wächter: `only_the_main_door_of_a_game_building_opens`, `an_open_door_turns_about_its_hinge_in_the_house_frame`, `figures_follow_their_legs_and_wait_facing_the_crossing`
