@@ -133,7 +133,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Modularer Hausbaukasten: Zusammenbau und Platzhalter
 - Thread: Gebäudebaukasten
 - Spec: `docs/specs/art-style-und-meshy.md`
-- Dateien: `crates/procgen/src/modkit.rs`, `assets/pipeline/kit.json`, `tools/asset-pipeline/blender/kit_fit.py`, Vorlagen `bld_kit_*` in `assets/pipeline/models/`
+- Dateien: `crates/procgen/src/modkit.rs`, `assets/pipeline/kit.json`, `tools/asset-pipeline/blender/kit_fit.py`, `assets/pipeline/models/bld_kit_window_plain.json` und elf weitere Vorlagen dieser Art
 - Darf nicht kaputtgehen: Ein Haus ist eine Liste von Modulen auf dem Raster (2 m breit, 3 m je Geschoss, 4 m im Erdgeschoss mit Gewerbe). Jede Zelle der Fassade ist genau einmal belegt, jedes Haus hat eine Tür, Laden, Kiosk und Werkstatt bekommen ihre Module und ein Schild. Platzhalter und Vorlagen haben dieselben Maße wie das Raster.
 - Wächter: `kit_modules_fill_their_grid_cell_and_stay_inside_the_budget`, `kit_houses_cover_every_cell_of_the_front_exactly_once`, `kit_ground_floors_hold_a_door_and_their_trade`, `kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget`, `kit_templates_match_the_grid`
 
