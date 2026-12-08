@@ -303,19 +303,27 @@ pub fn lamp(kit: &Kit, seed: u64, key: u64) -> Mesh {
 /// and facing the line (for a road: offset = half the road width).
 pub fn lamps_along(kit: &Kit, seed: u64, points: &[[f32; 2]], offset: f32, key: u64) -> Mesh {
     let mut m = Mesh::new();
-    let total = path_length(points);
-    let spacing = kit.num("lamp.spacing");
-    let n = (total / spacing).floor() as usize;
-    for i in 0..=n {
-        let (p, dir) = point_at(points, (i as f32 * spacing).min(total));
-        let r = right_of(dir);
-        let at = add(p, scale(r, offset));
-        // the arm points back over the line (-right)
-        let yaw = (-r[0]).atan2(-r[2]);
+    for (i, (at, yaw)) in lamp_spots(kit, points, offset).into_iter().enumerate() {
         let l = lamp(kit, seed, key.wrapping_mul(1000).wrapping_add(i as u64));
         m.extend_placed(&l, &crate::mesh::Place::at(at).yaw(yaw));
     }
     m
+}
+
+/// Where `lamps_along` puts its lamps: foot point and yaw of each, in order
+/// along the line; the `i`-th lamp has key `key * 1000 + i`.
+pub fn lamp_spots(kit: &Kit, points: &[[f32; 2]], offset: f32) -> Vec<(V3, f32)> {
+    let total = path_length(points);
+    let spacing = kit.num("lamp.spacing");
+    let n = (total / spacing).floor() as usize;
+    (0..=n)
+        .map(|i| {
+            let (p, dir) = point_at(points, (i as f32 * spacing).min(total));
+            let r = right_of(dir);
+            // the arm points back over the line (-right)
+            (add(p, scale(r, offset)), (-r[0]).atan2(-r[2]))
+        })
+        .collect()
 }
 
 /// Railway track along `points`: ballast bed, sleepers and two rails.

@@ -44,8 +44,9 @@ WorldStyle(
         park_props: ["prop_fountain_a", "prop_playground_a"],
         garden_lift_m: 0.04,
         garage_m: (3.2, 6.0, 2.7),
-        cars: ["veh_car_mid_a", "veh_car_mid_b", "veh_car_mid_c", "veh_car_poor_a", "veh_car_poor_b", "veh_car_rich_a"],
-        car_permille: 550,
+        kerb_park_m: 2.8,
+        kerb_spacing_m: 5.5,
+        kerb_cars_max: 3,
         garden_props: ["prop_flowerbed_a", "prop_garden_set_a", "nat_bush_a", "prop_shed_a", "nat_bush_b", "prop_planter_a", "prop_doghouse_a", "nat_tree_c"],
         garden_props_max: 3,
         drive_m: 3.0,
@@ -83,6 +84,9 @@ WorldStyle(
     road_lift_m: 0.08,
     curb_radius_m: 5.0,
     bend_radius_m: 14.0,
+    // Blind streets end in a turning circle: asphalt this far past the
+    // carriageway edge, with the sidewalk running round it.
+    turning_extra_m: 2.5,
 
     // Paint of the vehicle models (material firm_primary): cars pick one per citizen,
     // buses use the operator colour (one operator until the game has bus companies).

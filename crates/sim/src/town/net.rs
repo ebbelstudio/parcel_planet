@@ -236,7 +236,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 last_cross = Some((pts.len(), x, a));
             }
             let reach = if fam == 0 {
-                self.sep(q) * 55 / 100
+                self.sep(q) * 85 / 100
             } else {
                 self.block(q).0 * 35 / 100
             };

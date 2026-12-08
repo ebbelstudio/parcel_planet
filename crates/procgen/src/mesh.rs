@@ -429,8 +429,14 @@ pub struct PathPoint {
 }
 
 /// Samples a ground polyline with corners mitred, so bands stay continuous.
+/// Repeated points are dropped: they have no direction, and a band would
+/// stand up on its edge there.
 pub fn sample_path(points: &[[f32; 2]]) -> Vec<PathPoint> {
-    let p3: Vec<V3> = points.iter().map(|p| [p[0], 0.0, p[1]]).collect();
+    let mut p3: Vec<V3> = points.iter().map(|p| [p[0], 0.0, p[1]]).collect();
+    p3.dedup_by(|b, a| len(sub(*b, *a)) < 1e-4);
+    if p3.len() < 2 {
+        return Vec::new();
+    }
     let mut out = Vec::with_capacity(p3.len());
     let mut dist = 0.0;
     for i in 0..p3.len() {
@@ -461,15 +467,19 @@ pub fn point_at(points: &[[f32; 2]], d: f32) -> (V3, V3) {
         let a = [w[0][0], 0.0, w[0][1]];
         let b = [w[1][0], 0.0, w[1][1]];
         let l = len(sub(b, a));
-        if left <= l || l < 1e-6 {
-            return (lerp(a, b, if l > 1e-6 { left / l } else { 0.0 }), norm(sub(b, a)));
+        // repeated points have no direction: skip them
+        if l < 1e-6 {
+            continue;
+        }
+        if left <= l {
+            return (lerp(a, b, left / l), norm(sub(b, a)));
         }
         left -= l;
     }
-    let n = points.len();
-    let a = [points[n - 2][0], 0.0, points[n - 2][1]];
-    let b = [points[n - 1][0], 0.0, points[n - 1][1]];
-    (b, norm(sub(b, a)))
+    // past the end: the last point, heading along the last real piece
+    let end = points.last().map_or([0.0; 3], |p| [p[0], 0.0, p[1]]);
+    let dir = points.windows(2).rev().map(|w| [w[1][0] - w[0][0], 0.0, w[1][1] - w[0][1]]).find(|d| len(*d) >= 1e-6).map_or([1.0, 0.0, 0.0], norm);
+    (end, dir)
 }
 
 /// A band of a cross-section: from offset `x0` to `x1` (metres right of the

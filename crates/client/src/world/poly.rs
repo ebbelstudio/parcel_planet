@@ -169,6 +169,18 @@ pub fn length(pts: &[[f32; 2]]) -> f32 {
 
 /// The polyline without its first `from_start` and last `from_end` metres
 /// (arc length). Empty when nothing is left.
+/// Shortest distance from `p` to the polyline `pts`.
+pub fn distance_to(pts: &[[f32; 2]], p: [f32; 2]) -> f32 {
+    pts.windows(2)
+        .map(|w| {
+            let (a, b) = (Vec2::from(w[0]), Vec2::from(w[1]));
+            let (ab, q) = (b - a, Vec2::from(p));
+            let t = ((q - a).dot(ab) / ab.length_squared().max(1e-9)).clamp(0.0, 1.0);
+            q.distance(a + ab * t)
+        })
+        .fold(f32::INFINITY, f32::min)
+}
+
 pub fn cut(pts: &[[f32; 2]], from_start: f32, from_end: f32) -> Vec<[f32; 2]> {
     let total = length(pts);
     let (a, b) = (from_start.max(0.0), total - from_end.max(0.0));
