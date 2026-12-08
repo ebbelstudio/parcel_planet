@@ -97,6 +97,21 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"level": 2, "coast": false}"#,
     },
     QueryInfo {
+        name: "world.network",
+        description: "The public long-distance network of the planet: nodes (town, junction, crossing, airport; with city, country, at a crossing the other country and whether it is a checkpoint at the edge of the wilderness, and direction from the planet centre in millionths) and edges (mode road, rail, sea or air; road class expressway or highway; length, travel minutes, the countries along the way, whether a border is crossed, points along the way, none for air routes on the great circle), and the promises of the network with whether each holds. mode and country limit the edges, points=false leaves the lines out.",
+        example_args: r#"{"mode": "rail", "points": false}"#,
+    },
+    QueryInfo {
+        name: "world.route",
+        description: "Fastest route between two cities over the public network. Without mode any means of transport; road: roads only; rail, sea or air: that mode carries the shipment and roads feed it. Gives found, length, travel minutes without handling and customs, changes of mode, the legs, every change of country with the node where it is checked, and customs_at: the node where customs are due (the crossing on the road, else the station, harbour or airport of arrival in the country of destination; null within a country). customs gives the expected time at the border without a queue (transit checks and the one clearance) and the kind of post; with tier also the fee, with firm its shorter time as a known shipper and how the shipment is delivered (own, handover, no_route). minutes_with_customs adds that time to the travel time.",
+        example_args: r#"{"from": 0, "to": 1, "mode": "road"}"#,
+    },
+    QueryInfo {
+        name: "world.facilities",
+        description: "Harbours, stations, airports, road crossings and rail crossings of the planet with node, city, country (other: the second country of a crossing), direction and owner. kind limits the list.",
+        example_args: r#"{"kind": "airport"}"#,
+    },
+    QueryInfo {
         name: "terrain.sample",
         description: "Height (dm), ground kind and biome at a point (face is the chart of a city, x and y in metres east and north of its anchor), the water level over river beds, lake floors and the sea floor (water_dm, else null), whether it is sea or lake and how far from their shore (inland_m, negative on the water, capped at about 500).",
         example_args: r#"{"face": 0, "x": 120, "y": -40}"#,

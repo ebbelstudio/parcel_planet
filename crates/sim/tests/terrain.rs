@@ -566,3 +566,117 @@ fn countries_and_borders_can_be_drawn() {
     assert!(text.contains('0') && text.contains('.'));
     assert!(g.query("world.globe", &json!({"layer": "roads"})).is_err());
 }
+
+#[test]
+fn network_routes_and_facilities_can_be_asked() {
+    let g = game(5);
+    let net = g.query("world.network", &json!({})).unwrap();
+    let nodes = net["nodes"].as_array().unwrap();
+    let edges = net["edges"].as_array().unwrap();
+    assert!(!edges.is_empty());
+    let ids: BTreeSet<u64> = nodes.iter().map(|n| n["id"].as_u64().unwrap()).collect();
+    for e in edges {
+        assert!(ids.contains(&e["from"].as_u64().unwrap()));
+        assert!(ids.contains(&e["to"].as_u64().unwrap()));
+        assert!(e["length_m"].as_i64().unwrap() > 0);
+        assert_eq!(e["class"].is_string(), e["mode"] == "road", "{e}");
+        assert_eq!(
+            e["points"].as_array().unwrap().is_empty(),
+            e["mode"] == "air"
+        );
+    }
+    for (name, holds) in net["promises"].as_object().unwrap() {
+        assert_eq!(holds, true, "promise {name}");
+    }
+    // Filters: one mode only, and no lines on request.
+    let rail = g
+        .query("world.network", &json!({"mode": "rail", "points": false}))
+        .unwrap();
+    for e in rail["edges"].as_array().unwrap() {
+        assert_eq!(e["mode"], "rail");
+        assert!(e.get("points").is_none());
+    }
+    assert!(g.query("world.network", &json!({"mode": "foot"})).is_err());
+
+    // Every pair of cities has a route; customs are due once, abroad only.
+    let cities = g.state().cities.clone();
+    for a in &cities {
+        for b in &cities {
+            if a.id == b.id {
+                continue;
+            }
+            let r = g
+                .query("world.route", &json!({"from": a.id, "to": b.id}))
+                .unwrap();
+            assert_eq!(r["found"], true, "{} to {}", a.id.0, b.id.0);
+            assert!(r["minutes"].as_i64().unwrap() > 0);
+            let borders = r["borders"].as_array().unwrap();
+            let customs = borders.iter().filter(|x| x["customs"] == true).count();
+            assert_eq!(customs, usize::from(a.country != b.country), "{r}");
+            assert_eq!(r["customs_at"].is_null(), a.country == b.country);
+            // A road route is never faster than the fastest route.
+            let road = g
+                .query(
+                    "world.route",
+                    &json!({"from": a.id, "to": b.id, "mode": "road"}),
+                )
+                .unwrap();
+            if road["found"] == true {
+                assert!(road["minutes"].as_i64() >= r["minutes"].as_i64());
+                for leg in road["legs"].as_array().unwrap() {
+                    assert_eq!(leg["mode"], "road");
+                }
+                // On the road customs stand at a border crossing.
+                if a.country != b.country {
+                    assert_eq!(road["customs_at"]["kind"], "crossing", "{road}");
+                    assert_eq!(road["customs"]["post"], "road");
+                }
+            }
+            // The route names what customs cost: once the fee of the
+            // country of destination, nothing at home, and the time of the
+            // clearance plus the checks on the way.
+            let priced = g
+                .query(
+                    "world.route",
+                    &json!({"from": a.id, "to": b.id, "tier": "m", "firm": 0}),
+                )
+                .unwrap();
+            let c = &priced["customs"];
+            let wait = c["minutes"].as_i64().unwrap();
+            assert_eq!(
+                priced["minutes_with_customs"].as_i64().unwrap(),
+                priced["minutes"].as_i64().unwrap() + wait
+            );
+            if a.country == b.country {
+                assert_eq!(c["fee_cents"], 0, "{priced}");
+            } else {
+                let rates = g.query("customs.rates", &json!({})).unwrap();
+                let fee = &rates["countries"][b.country.index()]["fees"][3];
+                assert_eq!((&fee["tier"], &c["fee_cents"]), (&json!("m"), &fee["fee_cents"]));
+                assert!(wait >= 30, "a clearance takes time: {priced}");
+                assert!(c["delivery"].is_string());
+            }
+        }
+    }
+    assert!(
+        g.query("world.route", &json!({"from": 0, "to": 99}))
+            .is_err()
+    );
+
+    let all = g.query("world.facilities", &json!({})).unwrap();
+    let list = all["facilities"].as_array().unwrap();
+    for kind in ["port", "airport"] {
+        assert!(list.iter().any(|f| f["kind"] == kind), "no {kind}");
+    }
+    let airports = g
+        .query("world.facilities", &json!({"kind": "airport"}))
+        .unwrap();
+    for f in airports["facilities"].as_array().unwrap() {
+        assert_eq!(f["kind"], "airport");
+        assert_eq!(f["owner"], "public");
+    }
+    assert!(
+        g.query("world.facilities", &json!({"kind": "shed"}))
+            .is_err()
+    );
+}

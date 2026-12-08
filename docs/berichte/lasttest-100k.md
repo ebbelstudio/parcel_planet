@@ -87,6 +87,11 @@
     beim Laden 0,89 s für jeden der Startwerte 1, 7, 19 und 21, Spielstand laden im selben Prozess 220 ms.
     Ein Versuch kostete in dieser Messung 0,89 s statt 0,73 s am Vortag; der Rechner lief insgesamt rund
     ein Fünftel langsamer (auch das Laden), am Generator liegt davon nur der genannte Anteil.
+  - Seit dem 08.12.2026 wählt der Generator Grenzübergänge und führt Straßen nur dort über die Grenze.
+    Ein Versuch kostet damit so viel wie vorher (abwechselnd gegen den Stand davor gemessen: 0,94 s zu
+    0,94 s bei den Startwerten 1 und 7). Das Fernnetz (Straßengraph, Bahn, Seewege, Flughäfen) entsteht
+    erst bei der ersten Abfrage und kostet 0,25 bis 0,43 s je Startwert; der Lasttest misst es als eigene
+    Spalte und prüft die Zusagen des Netzes. Tickdauer und Speicher sind unverändert (Spitze 176 MB).
 - **Ereignisse:** 3,4 Einwohner-Ereignisse je Einwohner und Tag (Arbeitsweg hin und zurück, Einkauf,
   Tagesplanung).
 

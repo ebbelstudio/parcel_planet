@@ -353,6 +353,17 @@ Ereignisse mit Ursache: `customs.cleared` (Sendungen, Zollstelle, Gebühr, Warte
 
 Grenzlinien, Bezirke, Übergänge und jedes Netz ziehen aus einem eigenen Zufallsstrom. Gerechnet wird mit ganzen Zahlen, Gleichstände löst die Nummer. Die Prüfsumme der Welt schließt Grenzen und Netz ein.
 
+## Stand der Umsetzung
+
+**Stufe 1 und 2 sind umgesetzt (08.12.2026).** Einzelheiten und Abfragen stehen in `docs/specs/weltkugel.md`. Abweichungen vom Konzept und offene Punkte der Stufe 2:
+
+- **Kontrollpunkt an der Wildnis:** Straßen dürfen Wildnis queren. Verbindet eine Straße so zwei Staaten, steht ein Kontrollpunkt am Rand jedes der beiden Staaten. Damit hat jeder Staatswechsel auf der Straße eine Zollstelle, auch ohne gemeinsame Grenze.
+- **Zusagen als Selbstprüfung:** Die Zusagen des Netzes werden geprüft und gemeldet, eine Welt wird ihretwegen noch nicht verworfen. Über 30 Startwerte hielten alle 30 jede Zusage.
+- **Werte:** Sie stehen je Planet unter `network` in `content/worldgen/default.ron` statt in einer eigenen Datei `network.ron`, weil der kleine Testplanet andere Werte braucht.
+- **Flughäfen:** Es entstehen 8 bis 12 statt 6 bis 9, weil fast jeder Staat eine Stadt hat, die über 150 km Straße von der Hauptstadt entfernt liegt.
+- **Bahn:** Die Schwelle von 6.000 Einwohnern gilt noch nicht, weil die Welt nur Anteile kennt; jede Stadt mit höchstens 30 % Umweg liegt an der Stammstrecke. Fehlt danach ein Bahnhof bis zur Zusage, bekommt die nächste Stadt eine Stichstrecke.
+- **Offen:** Umgehungen um den Stadtumriss und Zufahrten als `gateways` (brauchen den Bauplatz der Stadt), Landstraßen zu Dörfern, eigene Karten für Flughafen und Übergang, Namen der Übergänge, beste Bucht für den Hafen, Besitz und Terminalplätze der Anlagen, erwartete Zollzeit in `world.route` (kommt mit Stufe 5), Ausschnitt als Filter in `world.network`.
+
 ## Umsetzungsstufen und Abnahme
 
 Umgesetzt wird in sechs Stufen. Die ersten beiden gehören zum Generator der Weltkugel (dort Stufen 4 und 5), die letzten beiden zum Bauabschnitt „Region und Welt“ des Design-Dokuments.
