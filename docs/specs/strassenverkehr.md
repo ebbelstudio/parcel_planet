@@ -15,7 +15,7 @@ Das Spurnetz wird aus dem Straßennetz der Stadt (`city.streets`) abgeleitet und
 - **Weg:** eine Kette gebauter Segmente derselben Klasse zwischen zwei Kreuzungen oder Sackgassenenden.
   - Die Mittellinie endet am Kreis der Kreuzungsfläche. Den Radius rechnet das Spurnetz nach derselben Regel wie der Client, aus Breiten, Winkeln und 5 m Bordsteinradius.
   - Knicke sind mit 14 m Radius ausgerundet.
-- **Spur:** Jeder Weg hat je Richtung eine Spur, ein Viertel der Fahrbahnbreite rechts der Mittellinie (Rechtsverkehr). Die Fahrbahnbreite ist der Anteil der Straßenbreite, den der Client als Fahrbahn zeichnet (`carriageway_permille`).
+- **Spur:** Jeder Weg hat je Richtung eine Spur, ein Viertel der Fahrbahnbreite rechts der Mittellinie (Rechtsverkehr). Der Querschnitt steht je Klasse in festen Maßen wie im Client: Fahrbahn, Parkstreifen, Gehweg (`carriageway_dm`, `parking_dm`, `sidewalk_dm`; Wohnweg 4,0/–/3,0 m, Straße 6,0/2,0/3,0 m, Hauptstraße 7,0/2,0/3,5 m). Der Bordstein liegt hinter dem Parkstreifen; nach ihm richten sich Kreuzungsflächen, Bordsteinbögen, Wendekreise und die Gehwege.
 - **Haltelinie:** An Kreuzungen mit drei oder mehr Armen enden die Spuren 4 m hinter der Kreuzungsfläche, hinter der Querung der Fußgänger (`docs/specs/fussgaenger.md`). An Ampeln fahren Autos nur bei Grün ein.
 - **Kreuzung:** Abbiegen ist eine Kurve (quadratische Bézierkurve über den Schnittpunkt beider Spuren) vom Ende der einen Spur zum Anfang der nächsten. Wenden ist an Kreuzungen nicht erlaubt.
 - **Sackgasse:** Am blinden Ende liegt der Wendekreis wie im Client. Seine Mitte liegt 2,5 m vor dem Endknoten, der Asphaltradius ist die halbe Fahrbahn plus 2,5 m. Fahrzeuge wenden darin links herum, auf einem Kreis eine halbe Wagenbreite innerhalb des Asphalts.

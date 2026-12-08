@@ -241,3 +241,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/anim.rs`, `crates/client/src/figures.rs`, `assets/anim/chr/`, `assets/pipeline/animation.json`, `assets/models/chr/`, `tools/asset-pipeline/src/rig.mjs`, `tools/asset-pipeline/src/clips.mjs`, `tools/asset-pipeline/src/skin.mjs`
 - Darf nicht kaputtgehen: alle Figuren tragen das Skelett der gemeinsamen Clips und stehen mit den Füßen auf dem Boden; Gehclips laufen nach der Strecke; ab 80 m zeigen Figuren vorberechnete Posen ohne Skelett; geriggte Modelle als einfache Teile werden ohne Hautgewichte gezeichnet; 2.000 Figuren halten 60 Bilder pro Sekunde (`--view figures --crowd 2000`, `docs/berichte/figuren-lasttest.md`).
 - Wächter: `every_figure_model_is_rigged_with_the_clip_skeleton`, `clip_names_match_the_pipeline_table`, `walk_time_follows_the_distance`, `detail_level_follows_the_distance_without_flicker`, `pose_frames_spread_over_the_clip`, `baked_pose_follows_the_joints`
+
+## Autotüren und Clips je Wegabschnitt
+- Thread: Pop-Animationen
+- Spec: `docs/specs/animation.md` (Fahrzeuge und Anlagen)
+- Dateien: `crates/client/src/world/doors.rs`, `crates/client/src/world/anim.rs` (leg_motion, door_open), `assets/pipeline/doors.json`, `tools/asset-pipeline/src/doors.mjs`, `assets/models/veh/` (alle veh_car_*)
+- Darf nicht kaputtgehen: jedes Auto hat eine eigene Fahrertür `door_fl`, die zur Fahrerseite (+X) aufschwingt; jeder Abschnitt eines Wegs zeigt seinen Clip, Türen stehen nur bei Aus-, Ein-, Zu- und Absteigen offen.
+- Wächter: `every_car_model_has_the_doors_of_the_plan`, `car_doors_swing_out_on_the_drivers_side`, `legs_of_a_way_choose_their_clip`

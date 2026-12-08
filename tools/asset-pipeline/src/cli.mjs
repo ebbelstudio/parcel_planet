@@ -10,6 +10,7 @@
 //   rig       Meshy rigging of figures (chr_) into assets/raw/<id>/rig/ (--force rigs again)
 //   clips     carry the reference clips over to every rigged figure -> assets/anim/chr/<id>.glb
 //   animsheet animation contact sheet: figures x clips (default: the gallery figures)
+//   doors     cut the doors of assets/pipeline/doors.json out of vehicle models (in place), door sheet
 //   animate   Meshy library clips of assets/pipeline/animation.json on the reference figure
 import { listModelIds } from './config.mjs';
 
@@ -87,6 +88,18 @@ switch (cmd) {
   case 'animate': {
     const { animateReference } = await import('./rig.mjs');
     console.log((await animateReference()).join('\n'));
+    break;
+  }
+  case 'doors': {
+    const { cutDoors, loadDoorPlan, doorsFor } = await import('./doors.mjs');
+    const { loadModel } = await import('./config.mjs');
+    const { outputPath } = await import('./process.mjs');
+    const plan = loadDoorPlan();
+    const cars = targets.filter((id) => doorsFor(id, plan).length);
+    await Promise.all(cars.map(async (id) => console.log(`[${id}] doors: ${(await cutDoors(id, outputPath(loadModel(id)), plan)).join(', ')}`)));
+    const { renderDoorSheet } = await import('./doors.mjs');
+    const { SHEETS_DIR } = await import('./config.mjs');
+    console.log(await renderDoorSheet(cars, `${SHEETS_DIR}/sheet_${new Date().toISOString().slice(0, 10)}_doors.png`));
     break;
   }
   case 'clips': {

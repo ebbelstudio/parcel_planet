@@ -287,7 +287,11 @@ pub fn spawn_waiting(
                     _ => part.material.clone(),
                 };
                 let wheel = part.node.starts_with("wheel_").then(|| Wheel { radius: wheel_radius(part) });
-                ((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform), wheel)
+                let door = part
+                    .node
+                    .starts_with(super::doors::DOOR_NODE_PREFIX)
+                    .then(|| super::doors::DoorLeaf { node: part.node.clone(), rest: part.transform.rotation });
+                ((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform), wheel, door)
             })
             .collect();
         // travellers may be despawned by commands of the same frame: then
@@ -295,10 +299,13 @@ pub fn spawn_waiting(
         commands.entity(entity).queue_silenced(move |mut e: EntityWorldMut| {
             e.insert(ModelSpawned);
             e.with_children(|c| {
-                for (bundle, wheel) in parts {
+                for (bundle, wheel, door) in parts {
                     let mut child = c.spawn(bundle);
                     if let Some(w) = wheel {
                         child.insert(w);
+                    }
+                    if let Some(d) = door {
+                        child.insert(d);
                     }
                 }
             });

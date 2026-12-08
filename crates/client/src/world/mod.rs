@@ -16,6 +16,7 @@ pub mod agents;
 pub mod anim;
 pub mod blocks;
 pub mod daylight;
+pub mod doors;
 pub mod furniture;
 pub mod camera;
 pub mod cover;
@@ -205,6 +206,7 @@ impl Plugin for WorldPlugin {
             MaterialPlugin::<TerrainMaterial>::default(),
             MaterialPlugin::<sea::WaterMaterial>::default(),
             anim::FigurePlugin { root: self.root.clone() },
+            doors::DoorPlugin { root: self.root.clone() },
         ))
             .insert_resource(style)
             .insert_resource(palette)

@@ -417,6 +417,44 @@ pub fn drive(
     }
 }
 
+/// What a citizen's figure shows on a leg of its way (`citizen.walk`, spec
+/// `docs/specs/fussgaenger.md`): `ms_in_leg` of `leg_ms` game milliseconds
+/// have passed, `walked_m` metres were covered on foot. Doors and getting in
+/// or out stretch their clip over the whole leg.
+// the view of the city takes these up when it draws boarding (agents.rs)
+#[allow(dead_code)]
+pub fn leg_motion(library: &FigureLibrary, leg: &str, ms_in_leg: f32, leg_ms: f32, walked_m: f32, bag: bool) -> Motion {
+    let share = if leg_ms > 0.0 { (ms_in_leg / leg_ms).clamp(0.0, 1.0) } else { 1.0 };
+    let stretched = |clip: &'static str| Motion { clip, time: share * library.table.get(clip).map_or(0.0, |c| c.length_s) };
+    match leg {
+        "exit" | "enter" => stretched(DOOR_OPEN),
+        "board" => stretched(SIT_DOWN),
+        "alight" => stretched(STAND_UP),
+        "wait" => Motion { clip: WAIT, time: ms_in_leg / 1000.0 },
+        "drive" => Motion { clip: SIT, time: ms_in_leg / 1000.0 },
+        _ => {
+            let clip = if bag { WALK_CARRY_BAG } else { WALK };
+            Motion { clip, time: library.walk_time(clip, walked_m) }
+        }
+    }
+}
+
+/// How far a door stands open (0 shut, 1 open) on a leg: the house door
+/// while stepping out or in, the car door while getting in or out. It opens
+/// over the first quarter of the leg and shuts over the last.
+// the view of the city takes these up when it draws boarding (agents.rs)
+#[allow(dead_code)]
+pub fn door_open(leg: &str, ms_in_leg: f32, leg_ms: f32) -> f32 {
+    if !matches!(leg, "exit" | "enter" | "board" | "alight") || leg_ms <= 0.0 {
+        return 0.0;
+    }
+    let share = (ms_in_leg / leg_ms).clamp(0.0, 1.0);
+    let edge = 0.25;
+    let open = (share / edge).min((1.0 - share) / edge).clamp(0.0, 1.0);
+    // ease in and out
+    open * open * (3.0 - 2.0 * open)
+}
+
 /// Time in a clip: looping clips wrap, the others stop at their end.
 pub fn clip_time(info: Option<&ClipInfo>, t: f32) -> f32 {
     match info {
@@ -815,6 +853,31 @@ mod tests {
         assert!((clip_time(info, 2.25) - 0.25).abs() < 1e-6);
         let once = ClipInfo { name: DOOR_OPEN.into(), length_s: 2.0, looped: false, speed_m_s: None, pose_frames: 2 };
         assert_eq!(clip_time(Some(&once), 5.0), 2.0);
+    }
+
+    #[test]
+    fn legs_of_a_way_choose_their_clip() {
+        let lib = FigureLibrary {
+            root: root(),
+            table: ClipTable::load(&root()).expect("clips.json"),
+            source: Handle::default(),
+            clips: None,
+            scenes: HashMap::default(),
+        };
+        let m = leg_motion(&lib, "exit", 750.0, 1500.0, 0.0, false);
+        assert_eq!(m.clip, DOOR_OPEN);
+        assert!((m.time - lib.table.get(DOOR_OPEN).unwrap().length_s / 2.0).abs() < 1e-4);
+        assert_eq!(leg_motion(&lib, "board", 2000.0, 2000.0, 0.0, false).time, lib.table.get(SIT_DOWN).unwrap().length_s);
+        assert_eq!(leg_motion(&lib, "alight", 0.0, 2000.0, 0.0, false).clip, STAND_UP);
+        assert_eq!(leg_motion(&lib, "wait", 10.0, 0.0, 3.0, false).clip, WAIT);
+        let walk = leg_motion(&lib, "walk", 0.0, 9000.0, 1.4, true);
+        assert_eq!(walk.clip, WALK_CARRY_BAG);
+        assert!((walk.time - lib.walk_time(WALK_CARRY_BAG, 1.4)).abs() < 1e-6);
+        assert_eq!(door_open("walk", 1.0, 2.0), 0.0);
+        assert_eq!(door_open("board", 0.0, 2000.0), 0.0);
+        assert_eq!(door_open("board", 1000.0, 2000.0), 1.0);
+        assert_eq!(door_open("enter", 1500.0, 1500.0), 0.0);
+        assert!((0.0..1.0).contains(&door_open("exit", 100.0, 1500.0)));
     }
 
     #[test]

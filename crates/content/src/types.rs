@@ -1099,10 +1099,14 @@ pub struct TrafficBalance {
     pub car_length_dm: u32,
     pub gap_dm: u32,
     pub car_width_dm: u32,
-    /// Share of the street width that is carriageway, per road class, in
-    /// permille (as the client draws it: carriageway over carriageway plus
-    /// both sidewalks). A lane lies in the middle of its half.
-    pub carriageway_permille: (u32, u32, u32),
+    /// Cross-section per road class (lane, street, main) as the client
+    /// draws it: carriageway, one parking strip and one sidewalk; house
+    /// line to house line is carriageway + 2 parking + 2 sidewalks. A lane
+    /// lies in the middle of its half of the carriageway; the kerb lies
+    /// behind the parking strip.
+    pub carriageway_dm: (u32, u32, u32),
+    pub parking_dm: (u32, u32, u32),
+    pub sidewalk_dm: (u32, u32, u32),
     /// Street geometry as the client draws it: radius of rounded bends of
     /// the centre line, of curb corners at junctions, and how far the
     /// turning circle at a blind end reaches past the carriageway (its

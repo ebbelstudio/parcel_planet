@@ -1,0 +1,22 @@
+{
+  "_doc": "Doors cut out of vehicle models (docs/specs/animation.md, Fahrzeuge). For every model whose id starts with a prefix, the triangles of the body inside a door box move into their own node, pivoted on the hinge, and a dark copy of the door, inset_m further in, closes the opening behind it. Box values are shares of the body: along (z, front +) from the centre in body lengths, up (y) from the bottom in body heights, depth (x) inward from the side in body widths. side: 1 = the driver's left (+X, right-hand traffic). open_deg: how far the door swings out; the game reads it from here.",
+  "interior_color": "shadow",
+  "inset_m": 0.04,
+  "vehicles": [
+    {
+      "prefix": "veh_car_",
+      "doors": [
+        {
+          "node": "door_fl",
+          "side": 1,
+          "front": 0.2,
+          "back": -0.04,
+          "bottom": 0.2,
+          "top": 0.8,
+          "depth": 0.2,
+          "open_deg": 65
+        }
+      ]
+    }
+  ]
+}
