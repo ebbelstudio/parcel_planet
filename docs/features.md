@@ -78,8 +78,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: HUD
 - Spec: `docs/specs/ui-designsystem.md`
 - Dateien: `crates/client/src/hud.rs`, `crates/sim/src/score.rs`, `balance/ranking.ron`
-- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt.
-- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`
+- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt; die Uhr zeigt die Ortszeit der gezeigten Stadt mit Zeitzone, darunter die Weltzeit.
+- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`, `the_clock_shows_the_local_time_of_the_shown_city`
 
 ## Minimap als politische Karte
 - Thread: Staaten
