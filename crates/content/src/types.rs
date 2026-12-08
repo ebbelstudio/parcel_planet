@@ -548,6 +548,15 @@ pub struct NetGen {
     pub block_m: ((u32, u32), (u32, u32)),
     /// A block is split when its middle lies further from every street.
     pub split_room_m: (u32, u32),
+    /// Trade and industrial estates have larger blocks and a thinner net
+    /// (`docs/berichte/stadtmuster-gewerbe.md`). Like `spacing_m`,
+    /// `block_m` and `split_room_m`, as pairs for (trade, industry).
+    pub estate_spacing_m: ((u32, u32), (u32, u32)),
+    pub estate_block_m: ((u32, u32), (u32, u32)),
+    pub estate_split_room_m: (u32, u32),
+    /// Land the net lays out for an estate, in per mille of the land its
+    /// plots need: streets and odd corners take the rest.
+    pub estate_land_permille: u32,
     /// Streets run straight and turn only at kinks this far apart, by at
     /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
     /// The distance is a range for the centre and one for the outside.

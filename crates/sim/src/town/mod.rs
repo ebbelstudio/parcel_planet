@@ -349,7 +349,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     let half = radius * 3 / 2 + 1000;
     let mut map = site::SiteMap::new(&near, p, site.face, m, half);
     let net = net::Net::new(&mut map, m, radius, centre_radius);
-    let (lines, square) = net.build(rng, site);
+    let (lines, square, estate_seat) = net.build(rng, site);
     // Outside the core a street may end blind: suburbs branch out, they
     // are no closed net.
     let blind = i64::from(p.dead_end_min_m) * 10;
@@ -481,7 +481,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         m,
         radius,
         p.zone_ring_permille,
-        site.estates_m2,
+        (site.estates_m2, estate_seat),
     );
 
     let plots = parcels::cut(
@@ -543,7 +543,7 @@ fn zone_blocks(
     m: P,
     radius: i64,
     ring_permille: (u32, u32),
-    need_m2: (u64, u64),
+    (need_m2, net_seat): ((u64, u64), Option<P>),
 ) {
     use content::Zone;
     use std::collections::{BTreeMap, BTreeSet};
@@ -632,7 +632,12 @@ fn zone_blocks(
     let mut seeds: Vec<usize> = (0..blocks.len())
         .filter(|&i| free(i) && sides_of(&blocks[i]).iter().any(|s| main.contains(s)))
         .collect();
-    seeds.sort_by_key(|&i| ((dist(mid[i], m) - seat).abs(), i));
+    // The net has laid out large blocks around its seat for the estate:
+    // it starts there.
+    seeds.sort_by_key(|&i| match net_seat {
+        Some(q) => (dist(mid[i], q), i),
+        None => ((dist(mid[i], m) - seat).abs(), i),
+    });
     let grown: Vec<(Vec<usize>, u64)> = seeds.into_iter().map(grow).collect();
     let enough = |area: u64| area * 3 >= need * 2 && area <= need * 2;
     let Some((estate, _)) = grown

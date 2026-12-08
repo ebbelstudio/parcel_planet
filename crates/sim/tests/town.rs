@@ -1307,3 +1307,39 @@ fn dump_net() {
         );
     }
 }
+
+/// Trade and industrial estates have larger blocks and a thinner net than
+/// the rest of the town (docs/berichte/stadtmuster-gewerbe.md): the net
+/// lays them out around the seat of the estate before the zones are set.
+#[test]
+fn estates_have_larger_blocks() {
+    use content::Zone;
+    let mut c = (*content()).clone();
+    let w = c
+        .buildings
+        .values_mut()
+        .find(|b| b.id.as_str() == "work_workshop");
+    w.expect("workshops exist").zone = Some(Zone::Industry);
+    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+    s.cities = Some(3);
+    s.citizens = Some(45_000);
+    let g = Game::new(s, Arc::new(c)).expect("game starts").0;
+    let (mut estate, mut core) = ((0u64, 0u64), (0u64, 0u64));
+    for layout in &g.state().streets {
+        for b in layout.blocks.iter().filter(|b| b.kind == BlockKind::Housing) {
+            let sum = if b.zone >= Zone::Trade {
+                &mut estate
+            } else if b.central {
+                &mut core
+            } else {
+                continue;
+            };
+            *sum = (sum.0 + u64::from(b.area_m2), sum.1 + 1);
+        }
+    }
+    assert!(estate.1 >= 6 && core.1 >= 30, "{estate:?} {core:?}");
+    let (estate, core) = (estate.0 / estate.1, core.0 / core.1);
+    println!("mean block: estate {estate} m2, core {core} m2");
+    assert!(estate >= 18_000, "estate blocks of {estate} m2");
+    assert!(estate * 2 >= core * 3, "estate {estate} m2, core {core} m2");
+}

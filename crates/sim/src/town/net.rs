@@ -68,6 +68,9 @@ pub struct Net<'s, 't, 'a> {
     pub centre_radius: i64,
     /// Half sizes of the market square; None without one.
     pub square: Option<(i64, i64)>,
+    /// Trade and industrial estate: its seat on a main road, the reach of
+    /// the industry around it and the reach of the whole estate.
+    pub estate: Option<(P, i64, i64)>,
     phase: (i64, i64),
     /// Headings of the main roads: the town reaches out along them.
     lobes: Vec<i64>,
@@ -99,6 +102,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             radius,
             centre_radius,
             square: None,
+            estate: None,
             phase: (0, 0),
             lobes: Vec::new(),
             joints: Vec::new(),
@@ -157,16 +161,62 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         )
     }
 
-    /// A range of the net for the place: the centre or the outside pair.
-    fn pick(&self, q: P, pair: ((u32, u32), (u32, u32))) -> (i64, i64) {
-        let (lo, hi) = if self.central(q) { pair.0 } else { pair.1 };
+    /// The estate a place lies in: 0 trade, 1 industry.
+    fn estate_at(&self, q: P) -> Option<usize> {
+        let (seat, industry, all) = self.estate?;
+        let d = dist2(q, seat);
+        (d < all * all && !self.central(q)).then(|| usize::from(d < industry * industry))
+    }
+
+    /// A range of the net for the place: the centre or the outside pair,
+    /// in an estate the pair for trade or industry.
+    fn pick(
+        &self,
+        q: P,
+        pair: ((u32, u32), (u32, u32)),
+        estate: ((u32, u32), (u32, u32)),
+    ) -> (i64, i64) {
+        let (lo, hi) = match self.estate_at(q) {
+            Some(0) => estate.0,
+            Some(_) => estate.1,
+            None if self.central(q) => pair.0,
+            None => pair.1,
+        };
         (i64::from(lo) * 10, i64::from(hi) * 10)
+    }
+
+    /// The estate takes its seat where a main road reaches its place in
+    /// the ring on dry land, and reaches as far as its plots need land.
+    fn seat_estate(&mut self, site: &Site<'_>) {
+        let (industry, trade) = site.estates_m2;
+        if industry + trade == 0 {
+            return;
+        }
+        let seat_at = self.radius * i64::from(self.p.zone_ring_permille.1) / 1000;
+        let seat = self
+            .lines
+            .iter()
+            .filter(|l| l.class == RoadClass::Main && !l.market)
+            .filter_map(|l| {
+                l.pts
+                    .windows(2)
+                    .find(|w| dist(w[0], self.m) < seat_at && dist(w[1], self.m) >= seat_at)
+                    .map(|w| w[1])
+            })
+            .find(|&q| self.site.kind(q) == DRY);
+        let Some(seat) = seat else {
+            return;
+        };
+        // Radius in decimetres of a disc with this many square metres.
+        let land = u64::from(self.p.net.estate_land_permille);
+        let reach = |m2: u64| (m2 * land / 10 * 7 / 22).isqrt() as i64;
+        self.estate = Some((seat, reach(industry), reach(industry + trade)));
     }
 
     /// Distance between streets along the field. It drifts from place to
     /// place, so blocks differ in depth as they do in real towns.
     fn sep(&self, q: P) -> i64 {
-        let (lo, hi) = self.pick(q, self.p.net.spacing_m);
+        let (lo, hi) = self.pick(q, self.p.net.spacing_m, self.p.net.estate_spacing_m);
         let t = self.site.t;
         let n = value_noise(t.seed, SALT_SPACING, self.site.face, q.0 / 10, q.1 / 10, SPACING_CELL_M);
         lo + (hi - lo) * (n + 1024) / 2048
@@ -174,7 +224,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
 
     /// Distance between cross streets: (shortest, longest).
     fn block(&self, q: P) -> (i64, i64) {
-        self.pick(q, self.p.net.block_m)
+        self.pick(q, self.p.net.block_m, self.p.net.estate_block_m)
     }
 
     /// First crossing of p-q with a street: the point and the line.
@@ -852,8 +902,13 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     }
 
     /// All street lines of the town.
-    pub fn build(mut self, rng: &mut Rng, site: &Site<'_>) -> (Vec<Line>, Option<(i64, i64)>) {
+    pub fn build(
+        mut self,
+        rng: &mut Rng,
+        site: &Site<'_>,
+    ) -> (Vec<Line>, Option<(i64, i64)>, Option<P>) {
         self.skeleton(rng, site);
+        self.seat_estate(site);
         let (lo, hi) = self.p.street_length_m;
 
         // Streets along the field, evenly spaced, growing out from the
@@ -942,7 +997,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             }
         }
         self.split_blocks(rng);
-        (self.lines, self.square)
+        let seat = self.estate.map(|e| e.0);
+        (self.lines, self.square, seat)
     }
 
     /// Blocks deeper than two rows of plots get a street or lane through
@@ -1015,7 +1071,12 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     &self.p.plots
                 };
                 let lane = central && rng.below(2) == 0;
-                let room_m = if central { self.p.net.split_room_m.0 } else { self.p.net.split_room_m.1 };
+                let room_m = match self.estate_at(c) {
+                    Some(0) => self.p.net.estate_split_room_m.0,
+                    Some(_) => self.p.net.estate_split_room_m.1,
+                    None if central => self.p.net.split_room_m.0,
+                    None => self.p.net.split_room_m.1,
+                };
                 let limit = (i64::from(room_m) * 10).max(i64::from(style.depth_max_m) * 10);
                 if room2 <= limit * limit || self.site.kind(c) != DRY {
                     continue;
