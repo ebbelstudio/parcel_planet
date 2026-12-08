@@ -244,5 +244,23 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             });
         }
     }
+    // halls for trade and industry: every trade small, medium and large
+    {
+        use crate::industry::{hall, pallet, trolley_shelter, Hall, Side, Trade};
+        let trades = [(Trade::Workshop, "workshop"), (Trade::Warehouse, "warehouse"), (Trade::Factory, "factory"), (Trade::Market, "market")];
+        let sizes = [("small", 12.0, 16.0), ("mid", 30.0, 24.0), ("large", 70.0, 50.0)];
+        let mut key = 300;
+        for (trade, name) in trades {
+            for (size, w, d) in sizes {
+                key += 1;
+                let yard = if key % 3 == 0 { Side::Left } else { Side::Right };
+                add(format!("pg_hall_{name}_{size}"), &|| hall(kit, seed, &Hall::new(w, d, trade, key).yard(yard)));
+            }
+        }
+        for i in 0..3u64 {
+            add(format!("pg_pallet_{i}"), &|| pallet(kit, seed, i + 1));
+        }
+        add("pg_trolley_shelter".into(), &|| trolley_shelter(kit));
+    }
     out
 }

@@ -14,6 +14,7 @@ Die Online-Dokumente sind führend. Neue Entscheidungen werden dort eingetragen 
 - Das Spiel muss für Claude vollständig ohne Fenster bedienbar und prüfbar sein (`docs/specs/testschnittstelle-und-logs.md`).
 - Alles ist übersetzbar, Deutsch und Englisch von Anfang an.
 - Bezeichner, Kommentare und Commit-Nachrichten auf Englisch, Specs und Design auf Deutsch.
+- Jedes Modell liegt in einem Format vor, das Blender öffnet: GLB, nachbearbeitete Modelle zusätzlich als Blender-Datei. Per Code gebaute Teile schreibt `pp-procgen gallery` als GLB mit benannten Farbmaterialien (Skill `3d-assets`).
 - In `sim` keine Gleitkommazahlen in der Spiellogik, Geld in ganzen Hundertsteln der Planetenwährung Coins, deterministischer Zufall.
 
 ## Nach main nur über das Merge-Tor
@@ -68,7 +69,7 @@ Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele 
 | `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
 | `engine/ui_kit/` | UI-Kit: Tokens, UiId, Komponenten auf Bevy UI, UI-Baum; die Tokens des Spiels liegen in `crates/client/tokens.ron` |
 | `crates/client/` | `pp-client`: Bevy-Client mit Komponenten-Galerie, Skript-Steuerung, Screenshots |
-| `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Häuser und Läden, Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
+| `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Häuser und Läden, Hallen für Gewerbe und Industrie, Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
 | `engine/det/` | Hashes, Zufallsströme, Kompass-Tabelle |
 | `docs/berichte/` | Messberichte, z. B. Lasttest |
 
