@@ -625,6 +625,15 @@ pub struct CentreGen {
     /// per mille of the centre radius; nearest ring first.
     #[serde(default)]
     pub storey_rings: Vec<(u32, u8)>,
+    /// The middle of a town is sealed: per mille of the gardens that are
+    /// paved yards instead, up to a distance from the middle in per
+    /// mille of the centre radius; nearest ring first.
+    #[serde(default)]
+    pub sealed_rings: Vec<(u32, u32)>,
+    /// One more park inside the dense centre per this many citizens, on
+    /// top of the parks of the town (0: none).
+    #[serde(default)]
+    pub citizens_per_park: u32,
 }
 
 /// How frontage is cut into plots.

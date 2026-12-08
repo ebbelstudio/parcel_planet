@@ -75,6 +75,7 @@ WorldStyle(
         garden_props_max: 3,
         // lived-in back yards (Keith's reference 08.12.2026): bins at the back
         // door, a washing line, vegetable beds in deep gardens, logs at the fence
+        bike_rack_slots: 4, courtyard_pit_m: 1.6, courtyard_tree_from_depth_m: 10.0, courtyard_tree_percent: 50, courtyard_bed_percent: 50, courtyard_bed_model: "prop_flowerbed_a",
         bin_model: "prop_trash_bin_a",
         logs_model: "prop_log_pile_a",
         log_pile_percent: 45,
@@ -95,7 +96,6 @@ WorldStyle(
         passage_height_m: 3.4,
         garden_prop_margin_m: 1.5,
         // paved yards: paving this far behind the house, lawn beyond it
-        paved_back_m: 7.0,
         // asphalt behind the house on parking plots: a row of bays and its aisle
         parking_back_m: 11.0,
         // trees on deep back lawns, like the inside of a block, this far behind the house
