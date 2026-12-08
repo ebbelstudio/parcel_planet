@@ -451,7 +451,8 @@ fn cities_get_streets_blocks_plots_and_houses() {
             // (Town houses take no more land than they stand on.)
             let town = p.attached && p.yard == sim::town::Yard::Paved;
             assert!(p.depth_dm >= lo || p.corner || town, "{p:?}");
-            assert!(p.depth_dm <= hi, "{p:?}");
+            // (Inside a block a plot reaches the middle, however deep.)
+            assert!(p.depth_dm <= hi || p.block.is_some(), "{p:?}");
             assert!(p.front_dm >= style.front_m.0 * 10 && p.front_dm <= style.front_m.1 * 10);
         }
         // No two plots share ground: the middles of their houses and of
@@ -1114,7 +1115,7 @@ fn built_blocks_are_full_of_plots() {
     for (i, st) in g.state().streets.iter().enumerate() {
         let (inner, edge, open) = fullness(st, &mut Vec::new());
         assert!(
-            inner >= 780,
+            inner >= 880,
             "city {i}: middle of the blocks {inner} per mille"
         );
         assert!(edge >= 690, "city {i}: along the streets {edge} per mille");
