@@ -93,10 +93,7 @@ impl Stands {
             let Some(acc) = net.access.get(pi).copied().flatten() else {
                 continue;
             };
-            let (c, fd) = (
-                (i64::from(p.x_dm), i64::from(p.y_dm)),
-                i64::from(p.front_deg),
-            );
+            let (c, fd) = ((i64::from(p.x_dm), i64::from(p.y_dm)), i64::from(p.front_deg));
             let (s, co) = crate::trig::dir(fd);
             let f = (s * crate::roads::S / 1024, co * crate::roads::S / 1024);
             let a = right(f);
@@ -107,11 +104,7 @@ impl Stands {
                 )
             };
             let half_w = i64::from(p.width_dm) / 2;
-            let side = if p.house_side == 0 {
-                1
-            } else {
-                -i64::from(p.house_side)
-            };
+            let side = if p.house_side == 0 { 1 } else { -i64::from(p.house_side) };
             let beside = side * (half_w - 15).max(0);
             let back = i64::from(p.depth_dm) / 2;
             let mut spots: Vec<(StandKind, (i64, i64), i64)> = Vec::new();
@@ -183,11 +176,7 @@ impl Stands {
             let c = cell(list[i as usize].at);
             (m.0.max(c.0), m.1.max(c.1))
         });
-        let (cols, rows) = if street.is_empty() {
-            (0, 0)
-        } else {
-            (hi.0 - lo.0 + 1, hi.1 - lo.1 + 1)
-        };
+        let (cols, rows) = if street.is_empty() { (0, 0) } else { (hi.0 - lo.0 + 1, hi.1 - lo.1 + 1) };
         let mut cells = vec![Vec::new(); (cols * rows) as usize];
         let mut cell_of = vec![NONE; list.len()];
         for &i in &street {
@@ -222,11 +211,7 @@ impl Stands {
         for r in 0..=NEAR_DM / CELL_DM + 1 {
             for y in (gy - r).max(0)..=(gy + r).min(self.rows - 1) {
                 // the ring: whole rows at top and bottom, else its two sides
-                let xs: &[i64] = if (y - gy).abs() == r {
-                    &[]
-                } else {
-                    &[gx - r, gx + r]
-                };
+                let xs: &[i64] = if (y - gy).abs() == r { &[] } else { &[gx - r, gx + r] };
                 let row = (gx - r..=gx + r).filter(|_| xs.is_empty());
                 for x in row.chain(xs.iter().copied()) {
                     if x < 0 || x >= self.cols {
@@ -254,16 +239,8 @@ impl Stands {
 
     pub fn memory_bytes(&self) -> usize {
         self.list.capacity() * std::mem::size_of::<Stand>()
-            + self
-                .on_plot
-                .iter()
-                .map(|v| v.capacity() * 4 + 24)
-                .sum::<usize>()
-            + self
-                .cells
-                .iter()
-                .map(|v| v.capacity() * 4 + 24)
-                .sum::<usize>()
+            + self.on_plot.iter().map(|v| v.capacity() * 4 + 24).sum::<usize>()
+            + self.cells.iter().map(|v| v.capacity() * 4 + 24).sum::<usize>()
             + self.cell_of.capacity() * 4
     }
 }
@@ -288,10 +265,7 @@ fn stalls(p: &crate::town::Plot, (a, f, c): (P, P, P), yard: bool) -> Vec<(i64, 
             && back - half_b >= 0
             && back + half_b <= d
             && house.is_none_or(|(a0, a1, b0, b1)| {
-                along + half_a <= a0
-                    || along - half_a >= a1
-                    || back + half_b <= b0
-                    || back - half_b >= b1
+                along + half_a <= a0 || along - half_a >= a1 || back + half_b <= b0 || back - half_b >= b1
             })
     };
     let want = usize::from(p.stalls);
@@ -378,16 +352,7 @@ fn street_stands(net: &RoadNet, st: &CityStreets, t: &TrafficBalance, out: &mut 
         let bus_half = i64::from(t.bus_bay_dm) / 2;
         if bus {
             for side in 0..2 {
-                out.extend(stand_at(
-                    net,
-                    wi,
-                    &cum,
-                    mid,
-                    side,
-                    parking,
-                    StandKind::BusBay,
-                    t,
-                ));
+                out.extend(stand_at(net, wi, &cum, mid, side, parking, StandKind::BusBay, t));
             }
         }
         let clear = i64::from(t.bay_drive_clear_dm) + bay / 2;
@@ -397,16 +362,7 @@ fn street_stands(net: &RoadNet, st: &CityStreets, t: &TrafficBalance, out: &mut 
                 && !(bus && (s - mid).abs() < bus_half + bay / 2);
             if free {
                 for side in 0..2 {
-                    out.extend(stand_at(
-                        net,
-                        wi,
-                        &cum,
-                        s,
-                        side,
-                        parking,
-                        StandKind::StreetBay,
-                        t,
-                    ));
+                    out.extend(stand_at(net, wi, &cum, s, side, parking, StandKind::StreetBay, t));
                 }
             }
             s += bay;
@@ -428,10 +384,7 @@ fn stand_at(
     let way = &net.ways[wi];
     let c = &way.centre;
     let len = cum.last().copied().unwrap_or(0);
-    let (a, b) = (
-        point_at(c, cum, (s - 10).max(0)),
-        point_at(c, cum, (s + 10).min(len)),
-    );
+    let (a, b) = (point_at(c, cum, (s - 10).max(0)), point_at(c, cum, (s + 10).min(len)));
     let mut u = unit(a, b);
     if side == 1 {
         u = (-u.0, -u.1);
@@ -457,16 +410,8 @@ fn stand_at(
     let sd = crate::roads::project(&d.lane, &d.cum, at).0;
     let reach = i64::from(t.bay_dm);
     let last = d.bounds.len().saturating_sub(1) as u32;
-    let arrive = d
-        .bounds
-        .iter()
-        .rposition(|&b| b <= sd - reach)
-        .map_or(0, |k| k as u32);
-    let leave = d
-        .bounds
-        .iter()
-        .position(|&b| b >= sd + reach)
-        .map_or(last, |k| k as u32);
+    let arrive = d.bounds.iter().rposition(|&b| b <= sd - reach).map_or(0, |k| k as u32);
+    let leave = d.bounds.iter().position(|&b| b >= sd + reach).map_or(last, |k| k as u32);
     // the other lane: never a destination (boundary 0), never a start
     // (the last boundary)
     let other = way.dirs[1 - side];

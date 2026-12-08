@@ -218,14 +218,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     fn sep(&self, q: P) -> i64 {
         let (lo, hi) = self.pick(q, self.p.net.spacing_m, self.p.net.estate_spacing_m);
         let t = self.site.t;
-        let n = value_noise(
-            t.seed,
-            SALT_SPACING,
-            self.site.face,
-            q.0 / 10,
-            q.1 / 10,
-            SPACING_CELL_M,
-        );
+        let n = value_noise(t.seed, SALT_SPACING, self.site.face, q.0 / 10, q.1 / 10, SPACING_CELL_M);
         lo + (hi - lo) * (n + 1024) / 2048
     }
 
@@ -246,7 +239,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     return None;
                 }
                 let pts = &self.lines[l as usize].pts;
-                crossing(p, q, pts[i as usize], pts[i as usize + 1]).map(|x| (dist2(p, x), x, l, i))
+                crossing(p, q, pts[i as usize], pts[i as usize + 1])
+                    .map(|x| (dist2(p, x), x, l, i))
             })
             .min();
         self.buf = near;
@@ -264,14 +258,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     /// square in real towns: one that comes in at a flat angle turns
     /// towards the other over its last metres. False if that fails and
     /// the angle is too flat to keep.
-    fn end_square(
-        &mut self,
-        pts: &mut Vec<P>,
-        x: P,
-        a: i64,
-        at: (u32, u32),
-        parent: Option<u32>,
-    ) -> bool {
+    fn end_square(&mut self, pts: &mut Vec<P>, x: P, a: i64, at: (u32, u32), parent: Option<u32>) -> bool {
         // Two streets that end close to each other on a street would be
         // merged into one crossing: real towns stagger them.
         if self.joint_near(x) {
@@ -292,11 +279,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         if open < JOIN_MIN_DEG {
             return false;
         }
-        let perp = if angle_diff(d + 90, a) <= 90 {
-            d + 90
-        } else {
-            d - 90
-        };
+        let perp = if angle_diff(d + 90, a) <= 90 { d + 90 } else { d - 90 };
         let mut k = pts.len() - 1;
         while k > 0 && dist(pts[k], x) < JOIN_TURN_DM {
             k -= 1;
@@ -410,10 +393,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         } else {
             (net.kink_every_m.1, net.kink_jitter_deg.1)
         };
-        let (kink, kink_jitter) = (
-            (u64::from(kink.0), u64::from(kink.1)),
-            u64::from(kink_jitter),
-        );
+        let (kink, kink_jitter) = ((u64::from(kink.0), u64::from(kink.1)), u64::from(kink_jitter));
         // Turned so far, away from the heading the street set out with.
         let mut turned = 0i64;
         // Streets along the field start on it; cross streets leave their
@@ -427,8 +407,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 let f = self.site.field_deg(p) + if fam == 1 { 90 } else { 0 };
                 let a = if angle_diff(f, h) <= 90 { f } else { f + 180 };
                 let jitter = rng.range_inclusive(0, 2 * kink_jitter) as i64 - kink_jitter as i64;
-                let turn =
-                    ((a - h + 180).rem_euclid(360) - 180).clamp(-kink_max, kink_max) + jitter;
+                let turn = ((a - h + 180).rem_euclid(360) - 180).clamp(-kink_max, kink_max) + jitter;
                 let turn = (turned + turn).clamp(-turn_max, turn_max) - turned;
                 if turn.abs() >= kink_min {
                     h = (h + turn).rem_euclid(360);
@@ -999,13 +978,12 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             // The last cross street stays clear of an end in the open:
             // what lies beyond it is then long enough to stay as a dead
             // end, and the street does not just turn the corner there.
-            let (clear_start, clear_end) =
-                open_ends
-                    .binary_search_by_key(&id, |e| e.0)
-                    .map_or((0, 0), |k| {
-                        let (_, a, b) = open_ends[k];
-                        (i64::from(a) * blind, i64::from(b) * blind)
-                    });
+            let (clear_start, clear_end) = open_ends
+                .binary_search_by_key(&id, |e| e.0)
+                .map_or((0, 0), |k| {
+                    let (_, a, b) = open_ends[k];
+                    (i64::from(a) * blind, i64::from(b) * blind)
+                });
             for side in [90, -90] {
                 let (first, _) = self.block(pts[0]);
                 let mut s = clear_start + rng.below(first as u64) as i64;

@@ -1179,10 +1179,7 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
         err("bay_dm", "a bay is longer than a car");
     }
     if t.bus_bay_dm == 0 || t.bus_bay_min_way_dm < 2 * t.bus_bay_dm {
-        err(
-            "bus_bay_min_way_dm",
-            "a main road with a bus bay is at least twice as long as the bay",
-        );
+        err("bus_bay_min_way_dm", "a main road with a bus bay is at least twice as long as the bay");
     }
     let s = t.sidewalk_dm;
     if s.0 == 0 || s.1 == 0 || s.2 == 0 {

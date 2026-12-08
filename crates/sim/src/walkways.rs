@@ -175,15 +175,7 @@ impl WalkNet {
         self.nodes.len() as u32 - 1
     }
 
-    fn edge(
-        &mut self,
-        a: u32,
-        b: u32,
-        kind: EdgeKind,
-        way: u32,
-        junction: u32,
-        pts: Vec<P>,
-    ) -> u32 {
+    fn edge(&mut self, a: u32, b: u32, kind: EdgeKind, way: u32, junction: u32, pts: Vec<P>) -> u32 {
         let mut pts = pts;
         pts.dedup();
         if pts.len() < 2 {
@@ -255,8 +247,10 @@ impl WalkNet {
                 let pts = slice(sw, &scum, a.1, b.1.max(a.1));
                 w.edge(a.0, b.0, EdgeKind::Sidewalk, wi as u32, NONE, pts);
             }
-            w.side_edge
-                .push([w.edges.len() as u32 - 2, w.edges.len() as u32 - 1]);
+            w.side_edge.push([
+                w.edges.len() as u32 - 2,
+                w.edges.len() as u32 - 1,
+            ]);
             for (e, j) in [d.from_j, d.to_j].into_iter().enumerate() {
                 if net.junctions[j as usize].crossings {
                     let (a, b) = (per_side[0][e].0, per_side[1][e].0);
@@ -332,11 +326,7 @@ impl WalkNet {
                 );
                 let inward = (-a.out.0, -a.out.1);
                 let ctrl = match crossing(p, inward, q, b.out) {
-                    Some((x, s, u))
-                        if s > 0 && u < 0 && dist(x, j.at) <= 3 * j.trim_dm.max(10) + 100 =>
-                    {
-                        x
-                    }
+                    Some((x, s, u)) if s > 0 && u < 0 && dist(x, j.at) <= 3 * j.trim_dm.max(10) + 100 => x,
                     _ => ((p.0 + q.0) / 2, (p.1 + q.1) / 2),
                 };
                 let mut pts = pa;
@@ -396,10 +386,7 @@ impl WalkNet {
 
     /// Shortest walk between two sidewalk points.
     pub fn route(&self, sc: &mut WalkScratch, from: Front, to: Front) -> Option<Vec<Step>> {
-        let (fe, te) = (
-            &self.edges[from.edge as usize],
-            &self.edges[to.edge as usize],
-        );
+        let (fe, te) = (&self.edges[from.edge as usize], &self.edges[to.edge as usize]);
         let mut best: Option<(i64, u32)> = None;
         if from.edge == to.edge {
             best = Some(((from.s - to.s).abs(), NONE));
@@ -456,11 +443,7 @@ impl WalkNet {
             } else {
                 (ed.b, ed.len(), 0)
             };
-            mid.push(Step {
-                edge: e,
-                from_s,
-                to_s,
-            });
+            mid.push(Step { edge: e, from_s, to_s });
             n = prev;
             if mid.len() > self.edges.len() {
                 return None;
@@ -478,9 +461,7 @@ impl WalkNet {
             from_s: if last == te.a { 0 } else { te.len() },
             to_s: to.s,
         });
-        steps.retain(|s| {
-            s.from_s != s.to_s || self.edges[s.edge as usize].kind == EdgeKind::Crossing
-        });
+        steps.retain(|s| s.from_s != s.to_s || self.edges[s.edge as usize].kind == EdgeKind::Crossing);
         Some(steps)
     }
 }

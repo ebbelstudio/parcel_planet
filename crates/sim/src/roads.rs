@@ -950,16 +950,8 @@ impl RoadNet {
                 };
                 let (lane, head, tail) = if s0 + s1 > 0 {
                     let (l0, l1) = (s0, (fl - s1).max(s0 + 1));
-                    let head = if s0 > 0 {
-                        slice(&full, &fc, 0, l0)
-                    } else {
-                        Vec::new()
-                    };
-                    let tail = if s1 > 0 {
-                        slice(&full, &fc, l1, fl)
-                    } else {
-                        Vec::new()
-                    };
+                    let head = if s0 > 0 { slice(&full, &fc, 0, l0) } else { Vec::new() };
+                    let tail = if s1 > 0 { slice(&full, &fc, l1, fl) } else { Vec::new() };
                     (slice(&full, &fc, l0, l1), head, tail)
                 } else {
                     (full, Vec::new(), Vec::new())
@@ -1022,16 +1014,8 @@ impl RoadNet {
             let first = w.centre[0];
             let last = *w.centre.last().expect("centre");
             let ends = [
-                (
-                    d.from_j,
-                    true,
-                    unit(first, point_at(&w.centre, &cum, reach)),
-                ),
-                (
-                    d.to_j,
-                    false,
-                    unit(last, point_at(&w.centre, &cum, len - reach)),
-                ),
+                (d.from_j, true, unit(first, point_at(&w.centre, &cum, reach))),
+                (d.to_j, false, unit(last, point_at(&w.centre, &cum, len - reach))),
             ];
             for (j, at_start, out) in ends {
                 junctions[j as usize].arms.push(Arm {
@@ -1049,7 +1033,8 @@ impl RoadNet {
             });
             j.crossings = j.arms.len() >= 3;
             j.signal = j.crossings
-                && j.arms
+                && j
+                    .arms
                     .iter()
                     .any(|a| ways[a.way as usize].class == RoadClass::Main);
             j.signal_offset_ms = (ji as u64).wrapping_mul(cycle_seed);

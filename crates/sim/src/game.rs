@@ -454,11 +454,7 @@ impl Game {
                 net.stands
                     .cells
                     .iter()
-                    .map(|c| {
-                        c.iter()
-                            .filter(|&&i| stand_car[(base + i) as usize] == NO_CAR)
-                            .count() as u16
-                    })
+                    .map(|c| c.iter().filter(|&&i| stand_car[(base + i) as usize] == NO_CAR).count() as u16)
                     .collect()
             })
             .collect();
@@ -1059,10 +1055,7 @@ impl Game {
 
     /// The car on global stand `st`.
     pub(crate) fn stand_car_at(&self, st: u32) -> Option<u32> {
-        self.stand_car
-            .get(st as usize)
-            .copied()
-            .filter(|&c| c != NO_CAR)
+        self.stand_car.get(st as usize).copied().filter(|&c| c != NO_CAR)
     }
 
     /// Index of global stand `st` in the stands of `city`, if it lies there.
@@ -1086,11 +1079,7 @@ impl Game {
         let net = &self.roads[usize::from(city)];
         let base = self.stand_base[usize::from(city)];
         let home = self.state.citizens.home[owner as usize] == to;
-        let own = net
-            .stands
-            .on_plot
-            .get(b.plot as usize)
-            .map_or(&[][..], |v| &v[..]);
+        let own = net.stands.on_plot.get(b.plot as usize).map_or(&[][..], |v| &v[..]);
         let taken = |i: u32| self.stand_car[(base + i) as usize] != NO_CAR;
         let found = own
             .iter()
@@ -1146,10 +1135,7 @@ impl Game {
                     let way = &net.ways[st.way as usize];
                     let (d, _) = crate::roads::lateral(&way.centre, st.at);
                     if d - car_half < way.half_road_dm - 1 {
-                        note(
-                            &mut bad,
-                            format!("stand {i} in city {city} lies on the carriageway"),
-                        );
+                        note(&mut bad, format!("stand {i} in city {city} lies on the carriageway"));
                     }
                 }
                 let g = self.stand_base[city] + i as u32;
@@ -1158,23 +1144,16 @@ impl Game {
                     continue;
                 }
                 if self.state.cars.stand.get(car as usize) != Some(&g) {
-                    note(
-                        &mut bad,
-                        format!("stand {g} names car {car}, which stands elsewhere"),
-                    );
+                    note(&mut bad, format!("stand {g} names car {car}, which stands elsewhere"));
                 }
                 if st.kind == StandKind::BusBay {
                     note(&mut bad, format!("car {car} on a bus bay"));
                 }
                 if st.kind.private() {
-                    let home =
-                        self.state.citizens.home[self.state.cars.owner[car as usize] as usize];
+                    let home = self.state.citizens.home[self.state.cars.owner[car as usize] as usize];
                     let b = &self.state.buildings[home as usize];
                     if usize::from(b.city.0) != city || b.plot != st.plot {
-                        note(
-                            &mut bad,
-                            format!("car {car} in the yard or garage of another house"),
-                        );
+                        note(&mut bad, format!("car {car} in the yard or garage of another house"));
                     }
                 }
             }
@@ -1182,24 +1161,15 @@ impl Game {
         for (city, net) in self.roads.iter().enumerate() {
             let base = self.stand_base[city];
             for (k, cell) in net.stands.cells.iter().enumerate() {
-                let free = cell
-                    .iter()
-                    .filter(|&&i| self.stand_car[(base + i) as usize] == NO_CAR)
-                    .count();
+                let free = cell.iter().filter(|&&i| self.stand_car[(base + i) as usize] == NO_CAR).count();
                 if self.cell_free[city][k] as usize != free {
-                    note(
-                        &mut bad,
-                        format!("city {city} cell {k} counts the wrong number of free stands"),
-                    );
+                    note(&mut bad, format!("city {city} cell {k} counts the wrong number of free stands"));
                 }
             }
         }
         for (car, &g) in self.state.cars.stand.iter().enumerate() {
             if g != NO_STAND && self.stand_car.get(g as usize) != Some(&(car as u32)) {
-                note(
-                    &mut bad,
-                    format!("car {car} on stand {g}, which names another car"),
-                );
+                note(&mut bad, format!("car {car} on stand {g}, which names another car"));
             }
         }
         (bad, first)
@@ -1311,11 +1281,8 @@ impl Game {
                 if let Some(car) = self.state.citizens.car_of(c) {
                     self.state.cars.park(car, at);
                     if let Some(trip) = self.state.cars.trips.remove(&car) {
-                        self.occupancy[usize::from(trip.city)].release(
-                            &self.roads[usize::from(trip.city)],
-                            &trip,
-                            car,
-                        );
+                        self.occupancy[usize::from(trip.city)]
+                            .release(&self.roads[usize::from(trip.city)], &trip, car);
                     }
                 }
                 if let Some(w) = self.state.walks.remove(&c) {
@@ -1401,9 +1368,7 @@ impl Game {
         // no way lasts longer than half a day (the queue looks two days
         // ahead): such a way takes the plain travel time
         let half_day = self.rules.clock.ticks_per_day * self.rules.tick_ms / 2;
-        if walk
-            .as_ref()
-            .is_some_and(|w| w.arrive_ms - start > half_day)
+        if walk.as_ref().is_some_and(|w| w.arrive_ms - start > half_day)
             && let Some(w) = walk.take()
         {
             self.forget(&w);
@@ -1411,7 +1376,9 @@ impl Game {
         let arrival = match &walk {
             Some(w) => Tick(w.arrive_ms.div_ceil(self.rules.tick_ms).max(tick.0 + 1)),
             None => {
-                let ticks = self.rules.way_ticks(self.building_distance(from, to), mode);
+                let ticks = self
+                    .rules
+                    .way_ticks(self.building_distance(from, to), mode);
                 tick.plus(ticks)
             }
         };
@@ -1494,12 +1461,7 @@ impl Game {
             let stand = net.stands.list.get(st as usize)?;
             let sf = match stand.walk {
                 Some(f) => f,
-                None if stand.plot != plot => net
-                    .walk
-                    .fronts
-                    .get(stand.plot as usize)
-                    .copied()
-                    .flatten()?,
+                None if stand.plot != plot => net.walk.fronts.get(stand.plot as usize).copied().flatten()?,
                 None => return None,
             };
             let pf = net.walk.fronts.get(plot as usize).copied().flatten()?;
@@ -1549,12 +1511,7 @@ impl Game {
             }
             None => {
                 let mut at = door_a;
-                for &v in net
-                    .stands
-                    .list
-                    .get(from_stand as usize)
-                    .map_or(&[][..], |s| &s.via[..])
-                {
+                for &v in net.stands.list.get(from_stand as usize).map_or(&[][..], |s| &s.via[..]) {
                     p.path(at, v);
                     at = v;
                 }
@@ -1592,14 +1549,7 @@ impl Game {
             }
             None => {
                 let mut at = spot_b;
-                for &v in net
-                    .stands
-                    .list
-                    .get(to_stand as usize)
-                    .map_or(&[][..], |s| &s.via[..])
-                    .iter()
-                    .rev()
-                {
+                for &v in net.stands.list.get(to_stand as usize).map_or(&[][..], |s| &s.via[..]).iter().rev() {
                     p.path(at, v);
                     at = v;
                 }
@@ -1761,10 +1711,7 @@ fn way_estimate(
     rules: &Rules,
     state: &State,
     roads: &[RoadNet],
-    (rs, ws): (
-        &mut crate::roads::Scratch,
-        &mut crate::walkways::WalkScratch,
-    ),
+    (rs, ws): (&mut crate::roads::Scratch, &mut crate::walkways::WalkScratch),
     (mode, from, to): WayKey,
 ) -> u64 {
     let mode = TravelMode::ALL

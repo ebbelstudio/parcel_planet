@@ -300,10 +300,7 @@ fn cars_drive_round_corners_without_jumps() {
             line.extend_from_slice(&p[1..]);
         }
         let p = read(&t["drive_in"]);
-        assert!(
-            dist(*line.last().unwrap(), p[0]) <= 2,
-            "car {car}: a jump into the plot"
-        );
+        assert!(dist(*line.last().unwrap(), p[0]) <= 2, "car {car}: a jump into the plot");
         line.extend_from_slice(&p[1..]);
         line.dedup();
         // points closer than 1 m are noise of the integer grid
@@ -329,9 +326,6 @@ fn cars_drive_round_corners_without_jumps() {
     assert!(checked > 20);
     // a quarter turn in one step was the fault; a few tight drives into
     // a plot turn harder, never by a sudden half turn
-    assert!(
-        sharp * 50 <= checked,
-        "{sharp} of {checked} trips with corners over 60°"
-    );
+    assert!(sharp * 50 <= checked, "{sharp} of {checked} trips with corners over 60°");
     assert!(worst <= 100.0, "a sharp corner of {worst:.0}° ({at})");
 }

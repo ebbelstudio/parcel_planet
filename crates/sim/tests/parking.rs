@@ -64,11 +64,7 @@ fn street_stands_lie_beside_the_carriageway() {
             s.at,
             way.half_road_dm
         );
-        assert!(
-            d <= way.half_width_dm,
-            "{:?} stand beyond the sidewalk",
-            s.kind
-        );
+        assert!(d <= way.half_width_dm, "{:?} stand beyond the sidewalk", s.kind);
     }
     for k in ["street_bay", "lot", "garage"] {
         assert!(kinds.contains(k), "the test town has {k} stands: {kinds:?}");
@@ -85,21 +81,14 @@ fn every_car_has_a_stand_and_none_takes_a_bus_bay() {
         all += 1;
         with += usize::from(state.cars.stand[c] != NO_STAND);
     }
-    assert!(
-        with * 100 >= all * 95,
-        "{with} of {all} parked cars on a stand"
-    );
+    assert!(with * 100 >= all * 95, "{with} of {all} parked cars on a stand");
     let v = g.query("city.parking", &json!({"city": 0})).unwrap();
     for s in v["stands"].as_array().unwrap() {
         if s["kind"] == "bus_bay" {
             assert!(s["car"].is_null(), "car on a bus bay: {s}");
         }
     }
-    assert!(
-        g.check_invariants().is_empty(),
-        "{:?}",
-        g.check_invariants()
-    );
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
 }
 
 #[test]
@@ -108,11 +97,7 @@ fn drivers_get_in_and_out_where_the_car_stands() {
     let net = g.roads(0);
     let mut checked = 0;
     for w in g.walks().values() {
-        let Some(i) = w
-            .legs
-            .iter()
-            .position(|l| matches!(l.kind, LegKind::Alight { .. }))
-        else {
+        let Some(i) = w.legs.iter().position(|l| matches!(l.kind, LegKind::Alight { .. })) else {
             continue;
         };
         let LegKind::Alight { car } = w.legs[i].kind else {
@@ -126,51 +111,29 @@ fn drivers_get_in_and_out_where_the_car_stands() {
         let LegKind::Path { from, .. } = w.legs[i + 1].kind else {
             panic!("a path follows getting out")
         };
-        assert_eq!(
-            from, stand.at,
-            "the driver gets out at the {:?} stand",
-            stand.kind
-        );
+        assert_eq!(from, stand.at, "the driver gets out at the {:?} stand", stand.kind);
         assert_ne!(stand.kind, StandKind::BusBay);
         // from a car in the street on the sidewalk, not straight through
         // the block; from a car on the plot round the house
         let plot = &g.state().streets[0].plots[g.state().buildings[w.to as usize].plot as usize];
         for l in &w.legs[i + 1..] {
-            let LegKind::Path { from, to } = l.kind else {
-                continue;
-            };
+            let LegKind::Path { from, to } = l.kind else { continue };
             let foreign = stand.plot != g.state().buildings[w.to as usize].plot;
             if stand.walk.is_some() || foreign {
-                assert!(
-                    dist(from, to) <= 400 || !foreign && stand.walk.is_none(),
-                    "a straight walk of {} dm",
-                    dist(from, to)
-                );
+                assert!(dist(from, to) <= 400 || !foreign && stand.walk.is_none(), "a straight walk of {} dm", dist(from, to));
             } else if let Some(h) = plot.house.filter(|h| h.width_dm + 40 <= plot.width_dm) {
                 // (a house as wide as its plot is crossed by a back door)
                 let (sn, cs) = sim::trig::dir(i64::from(plot.front_deg));
                 for k in 1..10 {
-                    let q = (
-                        from.0 + (to.0 - from.0) * k / 10,
-                        from.1 + (to.1 - from.1) * k / 10,
-                    );
+                    let q = (from.0 + (to.0 - from.0) * k / 10, from.1 + (to.1 - from.1) * k / 10);
                     let rel = (q.0 - i64::from(h.x_dm), q.1 - i64::from(h.y_dm));
                     let fwd = (rel.0 * sn + rel.1 * cs).abs() / 1024;
                     let side = (rel.0 * cs - rel.1 * sn).abs() / 1024;
                     assert!(
-                        fwd + 5 >= i64::from(h.depth_dm) / 2
-                            || side + 5 >= i64::from(h.width_dm) / 2,
+                        fwd + 5 >= i64::from(h.depth_dm) / 2 || side + 5 >= i64::from(h.width_dm) / 2,
                         "the way from the {:?} stand runs through the house at {q:?} ({from:?} to {to:?}, house {h:?}, front {} deg, via {:?}, plot {:?})",
                         stand.kind,
-                        plot.front_deg,
-                        stand.via,
-                        (
-                            plot.x_dm,
-                            plot.y_dm,
-                            plot.width_dm,
-                            plot.depth_dm,
-                            plot.front_dm
-                        )
+                        plot.front_deg, stand.via, (plot.x_dm, plot.y_dm, plot.width_dm, plot.depth_dm, plot.front_dm)
                     );
                 }
             }
@@ -214,10 +177,7 @@ fn business_stalls_are_lot_stands_off_the_house() {
         }
         want += usize::from(p.stalls);
         let stands = &net.stands.on_plot[pi];
-        assert!(
-            stands.len() <= usize::from(p.stalls),
-            "plot {pi}: more stands than stalls"
-        );
+        assert!(stands.len() <= usize::from(p.stalls), "plot {pi}: more stands than stalls");
         got += stands.len();
         let Some(h) = p.house else { continue };
         for &i in stands {
