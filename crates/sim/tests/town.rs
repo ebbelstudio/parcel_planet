@@ -68,8 +68,11 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             BlockKind::Market => "#d8c9a8",
             BlockKind::Park => "#9cc47a",
             BlockKind::Green => "#b9d49a",
-            // Land of a housing block that no plot holds: bare ground.
-            BlockKind::Housing => "#c9b38c",
+            // Land of a housing block that no plot holds is its common
+            // inside: a paved court in the core, trees and grass outside.
+            BlockKind::Housing if debug => "#c9b38c",
+            BlockKind::Housing if b.central => "#cdc8bb",
+            BlockKind::Housing => "#a6c58b",
         };
         let pts: Vec<String> = b
             .outline
