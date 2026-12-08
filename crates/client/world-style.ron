@@ -143,6 +143,9 @@ WorldStyle(
     // so that the first picture shows people on their way to work.
     start_hour: 7,
     max_travellers: 4000,
+    // buses and others without a planned drive turn through a curve (Keith 08.12.)
+    vehicle_turn_radius_m: 8.0,
+    walker_turn_radius_m: 1.5,
 
     // Sea and harbour (worldgen: sea level 0, port.list). The terrain grows to
     // take in the city's port and this much around it; above max_terrain_cells
