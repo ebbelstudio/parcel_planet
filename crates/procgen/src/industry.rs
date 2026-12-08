@@ -46,6 +46,8 @@ pub enum HallRoof {
     Flat,
     Sawtooth,
     Gable,
+    /// Arched roof with thick arches at both ends.
+    Barrel,
 }
 
 /// A side of the hall. `Left` is +X, as for houses.
@@ -161,15 +163,16 @@ impl HallDesign {
             _ => kit.num(["hall.h_small", "hall.h_mid", "hall.h_large"][usize::from(size)]) * rng.range(0.95, 1.25),
         };
         let mut weights = match hall.trade {
-            Trade::Workshop => [2.0, 0.6, 3.0],
-            Trade::Warehouse => [4.0, 0.3, 2.0],
-            Trade::Factory => [1.5, 4.0, 1.5],
-            Trade::Market => [4.0, 0.0, 1.2],
+            Trade::Workshop => [2.0, 0.6, 3.0, 2.0],
+            Trade::Warehouse => [4.0, 0.3, 2.0, 2.0],
+            Trade::Factory => [1.5, 4.0, 1.5, 1.0],
+            Trade::Market => [4.0, 0.0, 1.2, 0.8],
         };
         if size == 2 {
             weights[2] *= 0.5;
+            weights[3] *= 0.3;
         }
-        let roof = [HallRoof::Flat, HallRoof::Sawtooth, HallRoof::Gable][weighted(&mut rng, &weights)];
+        let roof = [HallRoof::Flat, HallRoof::Sawtooth, HallRoof::Gable, HallRoof::Barrel][weighted(&mut rng, &weights)];
         let brick = match hall.trade {
             Trade::Factory => rng.chance(kit.num("hall.p_brick")),
             Trade::Workshop => rng.chance(kit.num("hall.p_brick") * 0.5),
@@ -283,10 +286,17 @@ pub fn build(kit: &Kit, seed: u64, d: &HallDesign) -> Mesh {
     };
     let (w, dd, h) = (d.hall.w, d.hall.d, d.h);
     let mut m = Mesh::new();
-    m.cuboid([-w / 2.0, 0.0, -dd / 2.0], [w / 2.0, h, dd / 2.0], d.wall, false);
+    // the body has chamfered corners, a chunky plinth and a thick rim under
+    // the roof, like the Meshy buildings: no box with sharp edges
+    let bv = corner(kit, d);
+    let (plinth, band, rim) = (kit.num("hall.plinth_h"), kit.num("hall.band_h"), kit.num("hall.rim"));
+    prism(&mut m, w, dd, bv, 0.0, 0.0, h, d.wall, true);
+    ring(&mut m, w, dd, bv, rim * 0.7, 0.0, plinth, c.plinth, false);
+    let rim_top = if d.roof == HallRoof::Flat { h + kit.num("roof.parapet_height") } else { h };
+    ring(&mut m, w, dd, bv, rim, h - band, rim_top, if d.brick { c.joint } else { c.band }, true);
     roof(kit, &mut m, d, &c, &mut rng);
     for side in Side::ALL {
-        let len = side.len(w, dd);
+        let len = side.len(w, dd) - 2.0 * bv;
         let mut f = Facade::new();
         let mut ex = Extras::default();
         let mut range = (-len / 2.0 + 1.0, len / 2.0 - 1.0);
@@ -309,33 +319,92 @@ pub fn build(kit: &Kit, seed: u64, d: &HallDesign) -> Mesh {
     m
 }
 
+// ---------------------------------------------------------------- body
+
+/// Size of the chamfer at the four corners of the body.
+fn corner(kit: &Kit, d: &HallDesign) -> f32 {
+    kit.num("hall.corner").min(d.hall.w.min(d.hall.d) * 0.08)
+}
+
+/// Outline of a box `w` by `d` with chamfered corners, pushed `out` metres
+/// outwards, going round from the front left corner.
+fn outline(w: f32, d: f32, bv: f32, out: f32) -> [[f32; 2]; 8] {
+    let (hw, hd) = (w / 2.0 + out, d / 2.0 + out);
+    let b = (bv + out * 0.41).max(0.02);
+    [[hw - b, hd], [hw, hd - b], [hw, -hd + b], [hw - b, -hd], [-hw + b, -hd], [-hw, -hd + b], [-hw, hd - b], [-hw + b, hd]]
+}
+
+/// Upright prism over the chamfered outline, with a top face on request.
+#[allow(clippy::too_many_arguments)]
+fn prism(m: &mut Mesh, w: f32, d: f32, bv: f32, out: f32, y0: f32, y1: f32, color: u8, top: bool) {
+    let o = outline(w, d, bv, out);
+    let center = [0.0, (y0 + y1) / 2.0, 0.0];
+    for i in 0..8 {
+        let (a, b) = (o[i], o[(i + 1) % 8]);
+        m.convex_quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], center, color);
+    }
+    if top {
+        for i in 1..7 {
+            m.convex_tri([o[0][0], y1, o[0][1]], [o[i][0], y1, o[i][1]], [o[i + 1][0], y1, o[i + 1][1]], center, color);
+        }
+    }
+}
+
+/// Band standing `out` metres out of the body from `y0` to `y1`: the outer
+/// faces, a sloped shoulder on top and, for a rim that rises above a flat
+/// roof (`inner`), the faces towards the roof.
+#[allow(clippy::too_many_arguments)]
+fn ring(m: &mut Mesh, w: f32, d: f32, bv: f32, out: f32, y0: f32, y1: f32, color: u8, inner: bool) {
+    let (o, i) = (outline(w, d, bv, out), outline(w, d, bv, if inner { -out } else { 0.0 }));
+    let slope = (out * 0.6).min((y1 - y0) * 0.4);
+    let low = [0.0, y0 - 10.0, 0.0];
+    for k in 0..8 {
+        let (a, b, ia, ib) = (o[k], o[(k + 1) % 8], i[k], i[(k + 1) % 8]);
+        m.convex_quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1 - slope, b[1]], [a[0], y1 - slope, a[1]]], [0.0, (y0 + y1) / 2.0, 0.0], color);
+        // shoulder up to the wall, or the flat top of a rim
+        let top = y1;
+        let mid = [(a[0] + ia[0]) / 2.0, (a[1] + ia[1]) / 2.0];
+        let midb = [(b[0] + ib[0]) / 2.0, (b[1] + ib[1]) / 2.0];
+        if inner {
+            m.convex_quad([[a[0], y1 - slope, a[1]], [b[0], y1 - slope, b[1]], [midb[0], top, midb[1]], [mid[0], top, mid[1]]], low, color);
+            m.convex_quad([[mid[0], top, mid[1]], [midb[0], top, midb[1]], [ib[0], top, ib[1]], [ia[0], top, ia[1]]], low, color);
+            let far = [(ia[0] + ib[0]) * 4.0, y1, (ia[1] + ib[1]) * 4.0];
+            m.convex_quad([[ia[0], y1 - 1.0, ia[1]], [ib[0], y1 - 1.0, ib[1]], [ib[0], y1, ib[1]], [ia[0], y1, ia[1]]], far, color);
+        } else {
+            m.convex_quad([[a[0], y1 - slope, a[1]], [b[0], y1 - slope, b[1]], [ib[0], top, ib[1]], [ia[0], top, ia[1]]], low, color);
+        }
+    }
+}
+
 // ---------------------------------------------------------------- walls
 
-/// Plinth, panel joints, pillars, stripe and the band under the roof edge.
+/// Ribs of the sheet cladding, pillars and the coloured stripe. Plinth and
+/// rim run round the whole body and are built with it.
 fn cladding(kit: &Kit, f: &mut Facade, d: &HallDesign, c: &Paint, len: f32, ex: &Extras) {
     let hl = len / 2.0;
-    let (plinth, band) = (kit.num("hall.plinth_h"), kit.num("hall.band_h"));
-    let top = d.h - band;
-    f.relief(-hl, 0.0, hl, plinth, 0.04, c.plinth);
-    f.relief(-hl, top, hl, d.h, 0.06, if d.brick { c.joint } else { c.band });
+    let (plinth, top) = (kit.num("hall.plinth_h"), d.h - kit.num("hall.band_h"));
     if d.stripe {
         f.panel(-hl, d.h * 0.5, hl, d.h * 0.5 + 0.45, 0.011, c.band);
     }
     if !d.brick {
-        let step = kit.num("hall.rib").max(len / 40.0);
+        let step = kit.num("hall.rib").max(len / 16.0);
         let n = (len / step).floor() as usize;
         for i in 1..n {
             let x = -hl + len * i as f32 / n as f32;
-            if ex.free(x, 0.1) {
-                f.panel(x - 0.03, plinth, x + 0.03, top, 0.012, c.joint);
+            if ex.free(x, 0.15) {
+                // a rib: front and both flanks, top and bottom are hidden
+                let (a, b, z) = (x - 0.07, x + 0.07, 0.05);
+                f.panel(a, plinth, b, top, z, c.joint);
+                f.m.quad([a - 0.04, plinth, 0.0], [a, plinth, z], [a, top, z], [a - 0.04, top, 0.0], c.joint);
+                f.m.quad([b, plinth, z], [b + 0.04, plinth, 0.0], [b + 0.04, top, 0.0], [b, top, z], c.joint);
             }
         }
     }
     let n = ((len / kit.num("hall.pillar")).round() as usize).max(1);
-    for i in 0..=n {
-        let x = (-hl + len * i as f32 / n as f32).clamp(-hl + 0.15, hl - 0.15);
-        if ex.free(x, 0.25) {
-            f.relief(x - 0.15, plinth, x + 0.15, top, if d.brick { 0.14 } else { 0.09 }, c.joint);
+    for i in 1..n {
+        let x = -hl + len * i as f32 / n as f32;
+        if ex.free(x, 0.4) {
+            f.relief(x - 0.25, plinth, x + 0.25, top, if d.brick { 0.2 } else { 0.14 }, c.joint);
         }
     }
 }
@@ -343,12 +412,15 @@ fn cladding(kit: &Kit, f: &mut Facade, d: &HallDesign, c: &Paint, len: f32, ex: 
 /// A band of windows with a sill and mullions, standing `z` out of the wall.
 fn window_band(f: &mut Facade, c: &Paint, x0: f32, x1: f32, y0: f32, y1: f32, z: f32) {
     f.panel(x0, y0, x1, y1, z + 0.03, c.glass);
-    f.block(x0 - 0.08, y0 - 0.1, x1 + 0.08, y0, z, z + 0.09, c.office, true);
-    f.panel(x0 - 0.08, y1, x1 + 0.08, y1 + 0.08, z + 0.04, c.office);
-    let n = (((x1 - x0) / 1.25).round() as usize).clamp(1, 24);
-    for i in 0..=n {
+    // a thick frame all round, fat mullions
+    f.block(x0 - 0.16, y0 - 0.16, x1 + 0.16, y0, z, z + 0.14, c.office, true);
+    f.block(x0 - 0.16, y1, x1 + 0.16, y1 + 0.14, z, z + 0.12, c.office, true);
+    f.relief(x0 - 0.16, y0, x0, y1, z + 0.12, c.office);
+    f.relief(x1, y0, x1 + 0.16, y1, z + 0.12, c.office);
+    let n = (((x1 - x0) / 1.6).round() as usize).clamp(1, 20);
+    for i in 1..n {
         let x = x0 + (x1 - x0) * i as f32 / n as f32;
-        f.panel(x - 0.035, y0, x + 0.035, y1, z + 0.04, c.office);
+        f.panel(x - 0.06, y0, x + 0.06, y1, z + 0.045, c.office);
     }
 }
 
@@ -362,9 +434,9 @@ fn gate(f: &mut Facade, c: &Paint, x: f32, y: f32, w: f32, h: f32, framed: bool)
         f.panel(a, yy - 0.02, b, yy + 0.02, 0.04, c.slat);
     }
     if framed {
-        f.relief(a - 0.14, y, a, y + h, 0.09, c.joint);
-        f.relief(b, y, b + 0.14, y + h, 0.09, c.joint);
-        f.relief(a - 0.14, y + h, b + 0.14, y + h + 0.16, 0.09, c.joint);
+        f.relief(a - 0.25, y, a, y + h, 0.16, c.band);
+        f.relief(b, y, b + 0.25, y + h, 0.16, c.band);
+        f.block(a - 0.25, y + h, b + 0.25, y + h + 0.28, 0.0, 0.2, c.band, true);
     }
 }
 
@@ -452,9 +524,10 @@ fn front(kit: &Kit, f: &mut Facade, d: &HallDesign, c: &Paint, len: f32, is_yard
 fn office(kit: &Kit, f: &mut Facade, d: &HallDesign, c: &Paint, x0: f32, x1: f32, storeys: u8, ex: &mut Extras, rng: &mut Rng) {
     let sh = kit.num("hall.office_storey");
     let top = (f32::from(storeys) * sh + 0.3).min(d.h);
-    let z = 0.1;
-    f.block(x0, kit.num("hall.plinth_h"), x1, top, 0.0, z, c.office, false);
-    f.block(x0, top - 0.18, x1, top, z, z + 0.06, c.band, true);
+    let z = 0.3;
+    f.block(x0, 0.0, x1, top, 0.0, z, c.office, false);
+    f.block(x0 - 0.08, top - 0.3, x1 + 0.08, top + 0.06, 0.0, z + 0.12, c.band, true);
+    f.block(x0 - 0.05, 0.0, x1 + 0.05, kit.num("hall.plinth_h"), 0.0, z + 0.08, c.plinth, false);
     let door_low = rng.chance(0.5);
     let dx = if door_low { x0 + 1.7 } else { x1 - 1.7 };
     for s in 0..storeys {
@@ -476,7 +549,7 @@ fn office(kit: &Kit, f: &mut Facade, d: &HallDesign, c: &Paint, x0: f32, x1: f32
     for s in [-1.0_f32, 1.0] {
         f.panel(dx + s * 0.42 - 0.36, 0.12, dx + s * 0.42 + 0.36, 2.25, z + 0.04, c.glass);
     }
-    f.block(dx - 1.3, 2.5, dx + 1.3, 2.64, z, z + 1.1, c.band, true);
+    f.block(dx - 1.3, 2.5, dx + 1.3, 2.78, z, z + 1.1, c.band, true);
     f.block(dx - 1.1, 0.0, dx + 1.1, 0.12, 0.0, z + 0.6, c.ramp, false);
     ex.sockets.push(("socket_door".into(), [dx, 0.0, z + 0.6]));
     ex.sockets.push(("socket_mailbox".into(), [if door_low { dx + 1.2 } else { dx - 1.2 }, 1.1, z + 0.03]));
@@ -506,7 +579,7 @@ fn market_front(f: &mut Facade, d: &HallDesign, c: &Paint, len: f32, ex: &mut Ex
             window_band(f, c, a, b, 0.6, glass_top, 0.0);
         }
     }
-    f.block(-hl + 0.6, canopy, hl - 0.6, canopy + 0.16, 0.0, 1.6, c.office, true);
+    f.block(-hl + 0.6, canopy, hl - 0.6, canopy + 0.3, 0.0, 1.6, c.office, true);
     // sign above the portal
     let sw = (len * 0.4).clamp(2.0, 7.0).min(2.0 * hl);
     let sx = px.clamp(-hl + sw / 2.0, hl - sw / 2.0);
@@ -543,9 +616,8 @@ fn yard(kit: &Kit, seed: u64, f: &mut Facade, d: &HallDesign, c: &Paint, range: 
                 f.block(s, 0.0, s + 0.32, dock_h * (2 - i) as f32 / 3.0, 0.0, 1.1, c.ramp, false);
             }
             let cy = dock_h + gh + 0.4;
-            if cy + 0.22 <= d.h {
-                f.block(x - 0.2, cy, end + 0.2, cy + 0.14, 0.0, reach + 0.3, d.roof_color, true);
-                f.block(x - 0.2, cy - 0.06, end + 0.2, cy + 0.2, reach + 0.3, reach + 0.36, c.band, true);
+            if cy + 0.32 <= d.h {
+                f.block(x - 0.2, cy, end + 0.2, cy + 0.3, 0.0, reach + 0.36, c.band, true);
             }
         }
         for i in 0..n {
@@ -636,10 +708,8 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
     let (hw, hd) = (w / 2.0, dd / 2.0);
     match d.roof {
         HallRoof::Flat => {
-            m.extend_placed(&town::parapet(kit, w, dd, d.wall), &Place::at([0.0, h, 0.0]));
-            let t = kit.num("roof.parapet_thickness");
-            let y = h + 0.02;
-            m.quad([-hw + t, y, -hd + t], [-hw + t, y, hd - t], [hw - t, y, hd - t], [hw - t, y, -hd + t], d.roof_color);
+            // the rim of the body rises above the roof as its parapet
+            prism(m, w, dd, corner(kit, d), -kit.num("hall.rim"), h, h + 0.03, d.roof_color, true);
             // ventilation units in a strip behind the front parapet
             let units = dd > 9.0;
             let strip = if units { 3.5 } else { 0.0 };
@@ -671,7 +741,7 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
             }
         }
         HallRoof::Sawtooth => {
-            let n = ((dd / kit.num("hall.tooth_len")).round() as usize).max(1);
+            let n = ((dd / kit.num("hall.tooth_len")).round() as usize).clamp(1, 14);
             let tl = dd / n as f32;
             let th = kit.num("hall.tooth_h").min(tl * 0.4);
             for i in 0..n {
@@ -691,6 +761,8 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
                     f.panel(x - 0.05, 0.25, x + 0.05, th - 0.18, 0.03, c.office);
                 }
                 f.place(m, PI, [0.0, h, z0]);
+                // a chunky cap along the top of the tooth
+                m.bevel_box([-hw - 0.2, h + th - 0.12, z0 - 0.22], [hw + 0.2, h + th + 0.2, z0 + 0.3], 0.08, c.band, true);
             }
         }
         HallRoof::Gable => {
@@ -700,7 +772,7 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
             let (hl, hs) = (l / 2.0, s / 2.0);
             let pitch = kit.num("hall.gable_pitch");
             let rise = hs * pitch;
-            let over = 0.25;
+            let over = 0.5;
             let center = [0.0, rise / 3.0, 0.0];
             let mut r = Mesh::new();
             for sx in [-1.0_f32, 1.0] {
@@ -709,7 +781,7 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
             for sz in [-1.0_f32, 1.0] {
                 let (ez, ey) = (sz * (hs + over), -over * pitch);
                 r.convex_quad([[-hl - over, ey, ez], [hl + over, ey, ez], [hl + over, rise, 0.0], [-hl - over, rise, 0.0]], center, d.roof_color);
-                r.cuboid([-hl - over, ey - 0.14, ez.min(ez - sz * 0.05)], [hl + over, ey, ez.max(ez - sz * 0.05)], c.joint, true);
+                r.bevel_box([-hl - over, ey - 0.3, ez.min(ez - sz * 0.35)], [hl + over, ey + 0.04, ez.max(ez - sz * 0.35)], 0.08, c.band, true);
                 if d.skylights {
                     let n = ((l / 9.0).round() as usize).clamp(1, 6);
                     let cell = l / n as f32;
@@ -724,6 +796,35 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
             for i in 0..vents {
                 let x = -hl + l * (i as f32 + 0.5) / vents as f32;
                 r.cuboid([x - 0.6, rise - 0.15, -0.35], [x + 0.6, rise + 0.4, 0.35], c.steel, false);
+            }
+            m.extend_placed(&r, &Place::at([0.0, h, 0.0]).yaw(if along_x { 0.0 } else { FRAC_PI_2 }));
+        }
+        HallRoof::Barrel => {
+            // arch across the shorter side, thick arches at both ends
+            let along_x = w >= dd;
+            let (l, s) = if along_x { (w, dd) } else { (dd, w) };
+            let (hl, hs) = (l / 2.0, s / 2.0);
+            let rise = (hs * kit.num("hall.barrel_rise")).min(kit.num("hall.barrel_max"));
+            let (over, t) = (0.4, 0.45);
+            let n = 8;
+            let at = |i: usize, grow: f32| {
+                let a = -FRAC_PI_2 + PI * i as f32 / n as f32;
+                [(hs + 0.3 + grow) * a.sin(), (rise + grow) * a.cos() - 0.05]
+            };
+            let center = [0.0, -1.0, 0.0];
+            let mut r = Mesh::new();
+            for i in 0..n {
+                let (p, q) = (at(i, 0.0), at(i + 1, 0.0));
+                r.convex_quad([[-hl - over, p[1], p[0]], [hl + over, p[1], p[0]], [hl + over, q[1], q[0]], [-hl - over, q[1], q[0]]], center, d.roof_color);
+                let (po, qo) = (at(i, t), at(i + 1, t));
+                for sx in [-1.0_f32, 1.0] {
+                    let (x0, x1) = (sx * (hl + over), sx * (hl + over - 0.7));
+                    // end wall under the arch, the face of the arch and its back
+                    r.convex_tri([sx * hl, 0.0, 0.0], [sx * hl, p[1].max(0.0), p[0]], [sx * hl, q[1].max(0.0), q[0]], [0.0, 0.5, 0.0], d.wall);
+                    r.convex_quad([[x0, p[1], p[0]], [x0, q[1], q[0]], [x0, qo[1], qo[0]], [x0, po[1], po[0]]], [0.0, p[1], p[0]], c.band);
+                    r.convex_quad([[x0, po[1], po[0]], [x0, qo[1], qo[0]], [x1, qo[1], qo[0]], [x1, po[1], po[0]]], center, c.band);
+                    r.convex_quad([[x1, p[1], p[0]], [x1, q[1], q[0]], [x1, qo[1], qo[0]], [x1, po[1], po[0]]], [sx * (hl + over + 5.0), p[1], p[0]], c.band);
+                }
             }
             m.extend_placed(&r, &Place::at([0.0, h, 0.0]).yaw(if along_x { 0.0 } else { FRAC_PI_2 }));
         }

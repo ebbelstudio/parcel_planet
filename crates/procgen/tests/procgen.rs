@@ -862,7 +862,7 @@ fn halls() -> Vec<Hall> {
 #[test]
 fn halls_differ_by_key_and_repeat_by_seed() {
     let designs: Vec<HallDesign> = halls().iter().map(|h| HallDesign::roll(kit(), 7, h)).collect();
-    for roof in [HallRoof::Flat, HallRoof::Sawtooth, HallRoof::Gable] {
+    for roof in [HallRoof::Flat, HallRoof::Sawtooth, HallRoof::Gable, HallRoof::Barrel] {
         assert!(designs.iter().any(|d| d.roof == roof), "{roof:?} turns up");
     }
     assert!(designs.iter().map(|d| d.wall).collect::<std::collections::BTreeSet<_>>().len() >= 6, "walls in many colours");
@@ -890,7 +890,7 @@ fn halls_fill_their_footprint_and_stay_inside_the_budget() {
             } else if side == Side::Front {
                 1.8
             } else {
-                0.3
+                0.9
             };
             assert!((-1e-4..=limit).contains(&o), "key {} {:?}: reaches {o} m out on {side:?}", h.key, h.trade);
         }
