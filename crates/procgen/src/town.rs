@@ -210,6 +210,16 @@ pub fn paving_joints(kit: &Kit, w: f32, d: f32, y: f32) -> Mesh {
 /// Traffic light on a post, signal head facing +Z (towards the traffic it
 /// controls), sockets `socket_light_red`, `_amber`, `_green` for the lit lamp.
 pub fn traffic_light(kit: &Kit) -> Mesh {
+    signal_post(kit, true)
+}
+
+/// The same light with dark lenses (`signal.off`), for a view that lights
+/// the lamp of the current phase at the sockets itself.
+pub fn traffic_light_dark(kit: &Kit) -> Mesh {
+    signal_post(kit, false)
+}
+
+fn signal_post(kit: &Kit, coloured: bool) -> Mesh {
     let mut m = Mesh::new();
     let post = kit.color("signal.post");
     let h = kit.num("signal.height");
@@ -229,7 +239,7 @@ pub fn traffic_light(kit: &Kit) -> Mesh {
             [lamp_r * a.cos(), y + lamp_r * a.sin(), z]
         }).collect();
         for k in 1..5 {
-            m.convex_tri(ring[0], ring[k], ring[k + 1], [0.0, y, z - 1.0], kit.color(role));
+            m.convex_tri(ring[0], ring[k], ring[k + 1], [0.0, y, z - 1.0], kit.color(if coloured { role } else { "signal.off" }));
         }
         m.socket(name, [0.0, y, hd + 0.02], [0.0, 0.0, 1.0]);
     }

@@ -9,6 +9,7 @@
 
 mod args;
 mod control;
+mod figures;
 mod gallery;
 mod hud;
 mod intents;
@@ -103,6 +104,9 @@ fn main() -> AppExit {
                 .add_systems(Startup, |mut commands: Commands| {
                     commands.spawn(Camera2d);
                 });
+        }
+        args::View::Figures => {
+            app.add_plugins(figures::FigureGalleryPlugin { root: root.clone(), crowd: args.crowd });
         }
         args::View::World => {
             app.add_plugins(hud::HudPlugin);

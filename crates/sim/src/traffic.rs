@@ -19,7 +19,7 @@
 //! Inside an element the front moves at the element's speed and waits at
 //! its end until it leaves: position = min(v · (t − in), length).
 
-use crate::roads::{Elem, NONE, P, RoadNet, Route, covered_dm, dist};
+use crate::roads::{Elem, NONE, P, RoadNet, Route, dist};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -59,9 +59,53 @@ pub struct Slot {
 #[derive(Clone, Debug, Default)]
 pub struct Occupancy {
     pub slots: BTreeMap<u32, Vec<Slot>>,
+    /// People crossing at junctions without lights: time windows per
+    /// junction, sorted by start (they may overlap: people do not block
+    /// each other). Derived from the walks, never saved.
+    pub walkers: BTreeMap<u32, Vec<(u64, u64)>>,
+    /// Longest crossing window ever added.
+    walk_max_ms: u64,
 }
 
 impl Occupancy {
+    /// If `[from, to)` collides with a car's window in element `elem`: the
+    /// end of that window.
+    pub fn car_conflict(&self, elem: u32, from: u64, to: u64) -> Option<u64> {
+        self.conflict(elem, from, to)
+    }
+
+    /// Someone crosses at junction `j` in `[from, to)`.
+    pub fn add_walker(&mut self, j: u32, from: u64, to: u64) {
+        let v = self.walkers.entry(j).or_default();
+        let i = v.partition_point(|x| x.0 <= from);
+        v.insert(i, (from, to));
+        self.walk_max_ms = self.walk_max_ms.max(to - from);
+    }
+
+    pub fn release_walker(&mut self, j: u32, from: u64, to: u64) {
+        if let Some(v) = self.walkers.get_mut(&j) {
+            if let Some(i) = v.iter().position(|x| *x == (from, to)) {
+                v.remove(i);
+            }
+            if v.is_empty() {
+                self.walkers.remove(&j);
+            }
+        }
+    }
+
+    /// If people cross at junction `j` during `[from, to)`: when the last
+    /// of them is over.
+    pub fn walker_conflict(&self, j: u32, from: u64, to: u64) -> Option<u64> {
+        let v = self.walkers.get(&j)?;
+        let i = v.partition_point(|x| x.0 + self.walk_max_ms <= from);
+        v[i..]
+            .iter()
+            .take_while(|x| x.0 < to)
+            .filter(|x| x.1 > from)
+            .map(|x| x.1)
+            .max()
+    }
+
     /// If `[from, to)` collides with a window of `elem`: the end of that
     /// window.
     fn conflict(&self, elem: u32, from: u64, to: u64) -> Option<u64> {
@@ -88,7 +132,7 @@ impl Occupancy {
     }
 
     /// Take the windows of a trip.
-    pub fn add(&mut self, trip: &Trip, car: u32, headway: u64) {
+    pub fn add(&mut self, net: &RoadNet, trip: &Trip, car: u32, headway: u64) {
         if let Some(first) = trip.hops.first()
             && trip.behind != NONE
         {
@@ -101,12 +145,13 @@ impl Occupancy {
                 },
             );
         }
-        for h in &trip.hops {
+        for (i, h) in trip.hops.iter().enumerate() {
+            let (key, entry) = net.hop_key(hop_elem(net, trip, i));
             self.insert(
-                h.elem,
+                key,
                 Slot {
                     in_ms: h.in_ms,
-                    until_ms: h.out_ms + headway,
+                    until_ms: if entry { h.in_ms } else { h.out_ms } + headway,
                     car,
                 },
             );
@@ -114,14 +159,15 @@ impl Occupancy {
     }
 
     /// Free the windows of a trip.
-    pub fn release(&mut self, trip: &Trip, car: u32) {
+    pub fn release(&mut self, net: &RoadNet, trip: &Trip, car: u32) {
         if let Some(first) = trip.hops.first()
             && trip.behind != NONE
         {
             self.remove(trip.behind, first.in_ms, car);
         }
-        for h in &trip.hops {
-            self.remove(h.elem, h.in_ms, car);
+        for (i, h) in trip.hops.iter().enumerate() {
+            let (key, _) = net.hop_key(hop_elem(net, trip, i));
+            self.remove(key, h.in_ms, car);
         }
     }
 
@@ -143,31 +189,48 @@ impl Occupancy {
             .values()
             .map(|s| 48 + s.capacity() * std::mem::size_of::<Slot>())
             .sum::<usize>()
+            + self
+                .walkers
+                .values()
+                .map(|v| 48 + v.capacity() * 16)
+                .sum::<usize>()
     }
 }
 
+/// Most steps of one plan; a plan that needs more (traffic lights out of
+/// step on a chain of junctions without room to wait between) is given up
+/// and the trip takes the plain travel time.
+const MAX_PLAN_STEPS: u64 = 20_000;
+
 /// Plan the hops of a route entered at `start_ms`: for every element the
-/// earliest free window. Returns the element behind the start and the hops.
+/// earliest free window. Returns the element behind the start and the hops,
+/// None if no plan is found.
 pub fn plan(
     net: &RoadNet,
     occ: &Occupancy,
     route: &Route,
     start_ms: u64,
     headway: u64,
-) -> (u32, Vec<Hop>) {
+) -> Option<(u32, Vec<Hop>)> {
     let els = net.elems(route);
     let idx: Vec<u32> = els.iter().map(|e| net.elem_index(e.0)).collect();
+    let keys: Vec<(u32, bool)> = els.iter().map(|e| net.hop_key(e.0)).collect();
     let behind = net.behind(route.dirs[0], route.from_bound);
     let n = els.len();
     let mut hops: Vec<Hop> = Vec::with_capacity(n);
     let mut out_min = vec![0u64; n];
     let mut k = 0;
+    let mut guard = 0u64;
     while k < n {
         hops.truncate(k);
         let (_, free, hold) = els[k];
         let base = if k == 0 { start_ms } else { hops[k - 1].out_ms };
         let mut t = base;
         let end = loop {
+            guard += 1;
+            if guard > MAX_PLAN_STEPS {
+                return None;
+            }
             let end = if hold {
                 (t + free).max(out_min[k])
             } else {
@@ -176,15 +239,35 @@ pub fn plan(
                 }
                 t + free
             };
-            let mut clash = occ.conflict(idx[k], t, end + headway);
+            let (key, entry) = keys[k];
+            let until = if entry { t } else { end } + headway;
+            let mut clash = occ.conflict(key, t, until);
             // the same element earlier in this trip (a loop)
-            for (h, _) in hops.iter().zip(0..).filter(|(h, _)| h.elem == idx[k]) {
-                if h.in_ms < end + headway && t < h.out_ms + headway {
-                    clash = Some(clash.map_or(h.out_ms + headway, |c| c.max(h.out_ms + headway)));
+            for h in hops.iter().zip(&keys).filter(|(_, x)| **x == keys[k]).map(|x| x.0) {
+                let h_until = if entry { h.in_ms } else { h.out_ms } + headway;
+                if h.in_ms < until && t < h_until {
+                    clash = Some(clash.map_or(h_until, |c| c.max(h_until)));
                 }
             }
             if k == 0 && clash.is_none() && behind != NONE {
                 clash = occ.conflict(behind, t, t + headway);
+                // pulling out next to a crossing: wait for the people on it
+                let cells = net.cells() as u32;
+                if clash.is_none() && behind >= cells {
+                    clash = occ.walker_conflict(behind - cells, t, t + headway);
+                }
+            }
+            if clash.is_none()
+                && let Elem::Junction { j, from, .. } = els[k].0
+            {
+                // red light, or people on the crossings
+                let arm = net.dirs[from as usize].to_arm;
+                let green = net.signal_car(j, arm, t, end + headway - t);
+                if green > t {
+                    clash = Some(green);
+                } else if !net.junctions[j as usize].signal {
+                    clash = occ.walker_conflict(j, t, end + headway);
+                }
             }
             match clash {
                 Some(u) => t = u.max(t + 1),
@@ -204,7 +287,7 @@ pub fn plan(
         });
         k += 1;
     }
-    (behind, hops)
+    Some((behind, hops))
 }
 
 /// Where a car is on its trip: on a hop (index) or on a drive.
@@ -263,7 +346,7 @@ pub fn locate(net: &RoadNet, trip: &Trip, t: u64) -> Option<Located> {
         cum.push(cum.last().copied().unwrap_or(0) + dist(w[0], w[1]));
     }
     let len = *cum.last().unwrap_or(&0);
-    let s = covered_dm(t - h.in_ms, hop_kmh(net, e)).min(len);
+    let s = net.street_dm(t - h.in_ms, hop_kmh(net, e)).min(len);
     let k = cum
         .partition_point(|&c| c <= s)
         .clamp(1, pts.len().max(2) - 1);

@@ -4,6 +4,8 @@
 //! A car keeps its place while it stands there; when its owner drives off it
 //! disappears here and drives as a traveller (`agents`), with the same model
 //! and paint (`agents::car_model`). Display only.
+//! At the kerb a car stands in a painted parking bay, one car per bay
+//! ([`assign_bays`]); a street without a parking strip has no kerb places.
 
 use super::agents::{car_model, PAINT};
 use super::models::{Tint, WantsModel};
@@ -17,6 +19,66 @@ use serde_json::{json, Value};
 #[derive(Default)]
 pub struct Places {
     pub by_building: HashMap<u64, Vec<Transform>>,
+}
+
+/// Gives each house its kerb bays: for every house (in order) the nearest
+/// free bays within `reach` of its front, at most `count` of them. A bay
+/// goes to one house only. `bays` and fronts in the same plane (scene x, z).
+pub fn assign_bays(bays: &[[f32; 2]], houses: &[([f32; 2], usize)], reach: f32) -> Vec<Vec<usize>> {
+    let cell = reach.max(1.0);
+    let key = |p: [f32; 2]| ((p[0] / cell).floor() as i32, (p[1] / cell).floor() as i32);
+    let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::default();
+    for (i, b) in bays.iter().enumerate() {
+        grid.entry(key(*b)).or_default().push(i);
+    }
+    let mut taken = vec![false; bays.len()];
+    houses
+        .iter()
+        .map(|&(front, count)| {
+            let (cx, cz) = key(front);
+            let mut near: Vec<(f32, usize)> = (-1..=1)
+                .flat_map(|dx| (-1..=1).map(move |dz| (cx + dx, cz + dz)))
+                .filter_map(|k| grid.get(&k))
+                .flatten()
+                .filter(|&&i| !taken[i])
+                .map(|&i| ((bays[i][0] - front[0]).hypot(bays[i][1] - front[1]), i))
+                .filter(|(d, _)| *d <= reach)
+                .collect();
+            near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            near.truncate(count);
+            near.into_iter()
+                .map(|(_, i)| {
+                    taken[i] = true;
+                    i
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Pairs of points closer than `length` to each other (cars that would
+/// overlap there).
+pub fn crowded_pairs(points: &[[f32; 2]], length: f32) -> usize {
+    let cell = length.max(0.1);
+    let key = |p: [f32; 2]| ((p[0] / cell).floor() as i32, (p[1] / cell).floor() as i32);
+    let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::default();
+    for (i, p) in points.iter().enumerate() {
+        grid.entry(key(*p)).or_default().push(i);
+    }
+    let mut n = 0;
+    for (i, p) in points.iter().enumerate() {
+        let (cx, cz) = key(*p);
+        for dx in -1..=1 {
+            for dz in -1..=1 {
+                for &j in grid.get(&(cx + dx, cz + dz)).into_iter().flatten() {
+                    if j > i && (points[j][0] - p[0]).hypot(points[j][1] - p[1]) < length {
+                        n += 1;
+                    }
+                }
+            }
+        }
+    }
+    n
 }
 
 /// One car standing at a building.
@@ -166,6 +228,23 @@ mod tests {
         p.by_car.insert(3, Standing { entity: Entity::PLACEHOLDER, building: 7, place: 0 });
         assert!(p.leave(3).is_some());
         assert_eq!(p.take(7).map(|t| t.0), Some(0), "the freed place is taken again");
+    }
+
+    #[test]
+    fn every_kerb_car_gets_a_bay_of_its_own_near_its_house() {
+        let bays: Vec<[f32; 2]> = (0..10).map(|i| [i as f32 * 6.0, 0.0]).collect();
+        // two houses want three bays each near x = 12 and x = 15; one far away
+        let got = assign_bays(&bays, &[([12.0, 5.0], 3), ([15.0, 5.0], 3), ([500.0, 0.0], 2)], 20.0);
+        assert_eq!(got[0], vec![2, 1, 3], "the nearest bays, nearest first");
+        assert_eq!(got[1], vec![4, 0, 5], "the next free ones, no bay twice");
+        assert!(got[2].is_empty(), "no bay within reach");
+        let mut all: Vec<usize> = got.concat();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), 6);
+        // bays 6 m apart hold 4.5 m cars without overlap; two at 3 m do not
+        assert_eq!(crowded_pairs(&bays, 4.5), 0);
+        assert_eq!(crowded_pairs(&[[0.0, 0.0], [3.0, 0.0], [20.0, 0.0]], 4.5), 1);
     }
 
     #[test]

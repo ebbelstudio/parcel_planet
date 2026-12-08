@@ -295,25 +295,49 @@ fn traffic_lanes_match_the_drawn_streets() {
             "{sim} = {a} but the client draws {client} = {b} dm"
         );
     }
-    let shares = {
-        let at = traffic
-            .find("carriageway_permille:")
-            .expect("carriageway_permille");
-        let rest = &traffic[at..];
+    let triple = |text: &str, key: &str| -> Vec<f64> {
+        let at = text.find(&format!(" {key}:")).expect(key);
+        let rest = &text[at..];
         let inner = &rest[rest.find('(').unwrap() + 1..rest.find(')').unwrap()];
         inner
             .split(',')
             .map(|x| x.trim().parse::<f64>().unwrap())
-            .collect::<Vec<_>>()
+            .collect()
     };
+    let widths = triple(&read("content/worldgen/default.ron"), "width_m");
+    let parts: Vec<Vec<f64>> = ["carriageway_dm", "parking_dm", "sidewalk_dm"]
+        .iter()
+        .map(|k| triple(&traffic, k))
+        .collect();
     for (i, class) in ["lane", "street", "main"].iter().enumerate() {
-        let c = ron_number(&kit, &format!("road.{class}.carriageway\""));
-        let w = ron_number(&kit, &format!("road.{class}.sidewalk\""));
-        let want = (c / (c + 2.0 * w) * 1000.0).round();
+        // carriageway, parking strip and sidewalk as the kit draws them
+        for (k, part) in ["carriageway", "parking", "sidewalk"].iter().enumerate() {
+            let want = ron_number(&kit, &format!("road.{class}.{part}\"")) * 10.0;
+            assert!(
+                (parts[k][i] - want).abs() < 0.5,
+                "{class}.{part}: {} dm, the kit draws {want} dm",
+                parts[k][i]
+            );
+        }
+        // house line to house line is the street width
+        let sum = parts[0][i] + 2.0 * (parts[1][i] + parts[2][i]);
         assert!(
-            (shares[i] - want).abs() <= 1.0,
-            "{class}: {} permille, the kit draws {want}",
-            shares[i]
+            (sum - widths[i] * 10.0).abs() < 0.5,
+            "{class}: cross-section {sum} dm, the street is {} m wide",
+            widths[i]
+        );
+    }
+    // pedestrian crossings and stop lines (client world/streets.rs: the
+    // zebra after half a metre, the stop line half a metre behind it)
+    let depth = ron_number(&kit, "town.crosswalk_depth\"") * 10.0;
+    for (key, want) in [
+        ("crossing_dm", 5.0 + depth / 2.0),
+        ("stop_line_dm", 5.0 + depth + 5.0),
+    ] {
+        let got = ron_number(&traffic, key);
+        assert!(
+            (got - want).abs() < 0.5,
+            "{key} = {got} but the client draws it at {want} dm"
         );
     }
 }

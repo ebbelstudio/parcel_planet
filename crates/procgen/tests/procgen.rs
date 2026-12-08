@@ -9,7 +9,7 @@ use procgen::nature::{scatter_cover, Ground};
 use procgen::roads::{straight, RoadClass, RoadState};
 use procgen::sea::{wind_vector, Hull, Ocean, ShipBody};
 use procgen::site::{construction, Footprint, SiteStage};
-use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, turn_arrow, Arrow, Bays, Chimney};
+use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, traffic_light_dark, turn_arrow, Arrow, Bays, Chimney};
 use procgen::water::BridgeKind;
 use procgen::Kit;
 use std::sync::OnceLock;
@@ -77,10 +77,11 @@ fn output_is_deterministic_per_seed() {
 }
 
 #[test]
-fn road_widths_fill_whole_plot_cells_and_tops_face_up() {
+fn road_widths_fill_whole_grid_modules_and_tops_face_up() {
     for class in RoadClass::ALL {
         let w = class.total_width(kit());
-        assert!((w / 4.0).fract().abs() < 1e-4, "{class:?} is {w} m wide, not a multiple of the 4 m plot grid");
+        // the building grid's 2 m module (docs/konzepte/bauraster.md)
+        assert!((w / 2.0).fract().abs() < 1e-4, "{class:?} is {w} m wide, not a multiple of the 2 m module");
         let m = straight(kit(), 1, class, RoadState::Finished, 16.0, 0);
         let s = size(&m);
         assert!((s[0] - w).abs() < 1e-3 && (s[2] - 16.0).abs() < 1e-3, "{class:?}: {s:?}");
@@ -439,6 +440,17 @@ fn traffic_light_has_three_lamp_sockets_facing_traffic() {
     }
     let y = |n: &str| m.socket_named(n).unwrap().pos[1];
     assert!(y("socket_light_red") > y("socket_light_amber") && y("socket_light_amber") > y("socket_light_green"));
+}
+
+#[test]
+fn dark_traffic_light_has_the_same_sockets_and_no_lit_lens() {
+    let (lit, dark) = (traffic_light(kit()), traffic_light_dark(kit()));
+    assert_eq!(lit.sockets, dark.sockets);
+    assert_eq!(lit.positions.len(), dark.positions.len());
+    for role in ["signal.red", "signal.amber", "signal.green"] {
+        let c = kit().color(role);
+        assert!(lit.colors.contains(&c) && !dark.colors.contains(&c), "{role}");
+    }
 }
 
 #[test]
@@ -827,6 +839,8 @@ fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
         }
         // a street as wide as its class keeps the kit's section
         assert_eq!(Section::fit(k, class, class.total_width(k)), Section::of(k, class));
+        // a street much narrower than its class has no parking strips
+        assert_eq!(Section::fit(k, class, class.total_width(k) * 0.6).parking, 0.0);
     }
     // the drawn road is as wide as its section
     let line = [[0.0, 0.0], [0.0, 20.0]];
@@ -838,6 +852,7 @@ fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
 
 #[test]
 fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
+    // the gutter is at the curb, behind the parking strip
     use procgen::roads::Section;
     let k = kit();
     let line = [[0.0, 0.0], [0.0, 100.0]];
@@ -848,7 +863,7 @@ fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
     let manhole = k.color("road.manhole");
     let near = |c: u8, x: f32, tol: f32| m.positions.iter().zip(&m.colors).filter(|(p, col)| **col == c && (p[0] - x).abs() < tol).count();
     let gw = k.num("road.grate_width");
-    let edge = cw - gw / 2.0 - 0.05;
+    let edge = sec.curb() - gw / 2.0 - 0.05;
     assert!(near(grate, edge, gw) > 0 && near(grate, -edge, gw) > 0, "grates on both sides");
     assert!(near(manhole, cw / 2.0, 0.5) + near(manhole, -cw / 2.0, 0.5) > 0, "manhole in a lane");
     assert_eq!(near(manhole, 0.0, 0.5), 0, "not on the centre line");
@@ -1103,4 +1118,44 @@ fn kit_templates_match_the_grid() {
         assert_eq!(t["kit"]["kind"] == "wall", module.is_wall(), "{id}");
         assert!(t["triangles"][1].as_u64().expect("budget") as usize <= 400 && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
     }
+}
+
+#[test]
+fn parking_bays_lie_between_the_painted_lines_also_in_bends() {
+    use procgen::roads::{parking_bays, Section};
+    let k = kit();
+    let sec = Section::of(k, RoadClass::Street);
+    assert!(sec.parking > 0.0);
+    let (bay, w) = (k.num("road.bay_length"), k.num("road.marking_width"));
+    let off = sec.carriageway / 2.0 + sec.parking / 2.0;
+    // straight along +Z: whole bays on both sides, cars facing their traffic
+    let bays = parking_bays(k, sec, &[[0.0, 0.0], [0.0, 31.0]]);
+    assert_eq!(bays.len(), 2 * (31.0 / bay).floor() as usize);
+    for b in &bays {
+        assert!((b.at[0].abs() - off).abs() < 1e-4, "in the middle of the strip: {b:?}");
+        let into = (b.at[1] - w - (bay - w) / 2.0) / bay;
+        assert!((into - into.round()).abs() < 1e-4, "between two lines: {b:?}");
+        assert!((b.length - (bay - w)).abs() < 1e-4);
+        assert!(b.dir[0].abs() < 1e-6 && b.dir[1].abs() > 0.999);
+    }
+    let right = bays.iter().filter(|b| b.dir[1] > 0.0).count();
+    assert_eq!(right * 2, bays.len(), "half the bays face each way");
+    // a bend of radius 30 m: a 4.5 m car on the middle of a bay stays in its strip
+    let r = 30.0;
+    let arc: Vec<[f32; 2]> = (0..=24).map(|i| {
+        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 24.0;
+        [r - r * a.cos(), r * a.sin()]
+    }).collect();
+    let bays = parking_bays(k, sec, &arc);
+    assert!(bays.len() >= 8);
+    for b in &bays {
+        for end in [-2.25f32, 2.25] {
+            let p = [b.at[0] + b.dir[0] * end, b.at[1] + b.dir[1] * end];
+            let d = ((p[0] - r).powi(2) + p[1].powi(2)).sqrt();
+            let strip = (d - r).abs();
+            assert!(strip > sec.carriageway / 2.0 && strip < sec.carriageway / 2.0 + sec.parking, "car end off the strip: {b:?}, {strip}");
+        }
+    }
+    // no strip, no bays
+    assert!(parking_bays(k, Section::of(k, RoadClass::Lane), &[[0.0, 0.0], [0.0, 30.0]]).is_empty());
 }

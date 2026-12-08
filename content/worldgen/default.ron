@@ -6,8 +6,10 @@ WorldGen(
     name_syllables_max: 3,
     // Gewichte gelten innerhalb derselben Wohlstandsstufe.
     homes: [("home_house_poor", 3), ("home_apartment", 2), ("home_house_mid", 3), ("home_apartment_mid", 1), ("home_house_rich", 3), ("home_apartment_rich", 1)],
-    workplaces: [("work_office", 1), ("work_workshop", 2)],
-    shops: [("shop_corner", 4), ("shop_market", 1), ("shop_kiosk", 3), ("shop_pharmacy", 1)],
+    // Gewichte je Gebäude. Hallen: viele kleine, wenige mittlere, große nur vereinzelt (gemessen: wenige große Betriebe je Stadt).
+    workplaces: [("work_office", 72), ("work_workshop", 96), ("work_workshop_hall", 48), ("work_warehouse_small", 24), ("work_warehouse_mid", 8), ("work_factory_mid", 4), ("work_warehouse_large", 1), ("work_factory_large", 1)],
+    // Supermarkt: etwa einer je 2.500 bis 3.000 Einwohner (gemessen).
+    shops: [("shop_corner", 8), ("shop_market", 2), ("shop_kiosk", 6), ("shop_pharmacy", 2), ("shop_supermarket", 1)],
     citizens_per_shop: 150,
     // Wahrzeichen am Marktplatz ab dieser Einwohnerzahl (nur Städte mit Platz).
     landmarks: [("civic_townhall", 4000), ("civic_church", 4000)],
@@ -150,6 +152,19 @@ WorldGen(
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
         passage_house_m: 8,
+        // Laden, Kiosk oder kleine Werkstatt im Erdgeschoss eines Reihenhauses mit Wohnungen darüber:
+        // Promille der Wohnhäuser in Zeilen an belebten Straßen bzw. sonst, solange ein solcher Betrieb einen Platz sucht.
+        ground_trade_busy_permille: 600,
+        ground_trade_permille: 60,
+        // Gewerbe- und Industriegebiet: Fläche des Gebiets in Promille der Grundstücke seiner Betriebe (darin Straßen und Reste).
+        zone_plot_permille: 2200,
+        // Lage des Gebiets in Promille des Stadtradius: nicht näher an der Mitte als der erste Wert, der erste Block möglichst nah am zweiten (gemessen: an der Hauptstraße bei der Hälfte bis zwei Dritteln des Radius).
+        zone_ring_permille: (500, 667),
+        // Land um eine Halle auf ihrem Grundstück in Promille der Halle: je Seite der Breite, und vor und hinter der Tiefe zusammen
+        // (ein Drittel davon liegt vor der Halle, der Rest ist der Hof dahinter). Gemessen: Grundstück = zwei- bis dreimal die Halle.
+        hall_margin_permille: (250, 500),
+        // Auf einem zu kleinen Grundstück wird die Halle kleiner gebaut, bis zu diesem Anteil ihrer Breite und Tiefe.
+        hall_min_permille: 500,
         bridge_max_m: 80,
         width_m: (10, 16, 18),
         slope_cost: 300,
@@ -182,6 +197,12 @@ WorldGen(
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),
+            // Gewerbe- und Industriegebiet: größere Blöcke, dünneres Netz (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
+            estate_spacing_m: ((110, 130), (180, 220)),
+            estate_block_m: ((180, 240), (300, 400)),
+            estate_split_room_m: (70, 110),
+            // So viel Land legt das Netz für das Gebiet an, in Promille der Fläche seiner Grundstücke.
+            estate_land_permille: 1300,
             // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
             // Im Kern öfter und unruhiger als außen.
             kink_every_m: ((25, 60), (40, 110)),

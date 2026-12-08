@@ -6,6 +6,7 @@ use crate::clock::Clock;
 use crate::land::Land;
 use crate::license::{self, LicenseChange, Licensing};
 use crate::localtime::{self, LocalTime};
+use crate::pedestrians::{LegKind, Planner, Walk};
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
 use crate::roads::RoadNet;
@@ -26,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 10;
+pub const SAVE_FORMAT_VERSION: u16 = 11;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -119,6 +120,9 @@ pub struct State {
     pub citizens: Citizens,
     /// Private cars, each with its owner (`Citizens::car`).
     pub cars: Cars,
+    /// Citizens on their way with their planned legs (`pedestrians`): on
+    /// foot, or walking to and from their car.
+    pub walks: BTreeMap<u32, Walk>,
     pub firms: Vec<Firm>,
     pub vehicles: Vec<VehicleRecord>,
     pub ledger: Ledger,
@@ -148,6 +152,12 @@ pub(crate) struct Rules {
     pub tick_ms: u64,
     /// Time a vehicle keeps an element after its front left it.
     pub headway_ms: u64,
+    /// Street time: movements in the cities take this many times longer
+    /// on the clock (`TrafficBalance::street_slowdown`).
+    pub slow: u64,
+    /// Time on the clock for getting out of and into buildings and cars on
+    /// a way on foot and by car.
+    pub overhead_ms: [u64; 3],
 }
 
 impl Rules {
@@ -172,15 +182,32 @@ impl Rules {
             headway_ms: crate::roads::ms(
                 i64::from(content.balance.traffic.spacing_dm()),
                 content.balance.traffic.junction_speed_kmh,
-            ),
+            ) * u64::from(content.balance.traffic.street_slowdown.max(1)),
+            slow: u64::from(content.balance.traffic.street_slowdown.max(1)),
+            overhead_ms: {
+                let t = &content.balance.traffic;
+                let slow = u64::from(t.street_slowdown.max(1));
+                let doors = 2 * u64::from(t.door_ms) * slow;
+                [
+                    doors,
+                    doors,
+                    doors + u64::from(t.board_ms + t.alight_ms) * slow,
+                ]
+            },
             clock,
         }
     }
 
-    /// Travel time in ticks for a distance, at least 1.
+    /// Travel time in ticks for a distance in street time, at least 1.
     pub fn travel_ticks(&self, dist_m: u64, mode: TravelMode) -> u64 {
         let divisor = self.speed_kmh[mode.index()] * 1000 * self.clock.seconds_per_tick;
-        (dist_m * 3600).div_ceil(divisor).max(1)
+        (dist_m * 3600 * self.slow).div_ceil(divisor).max(1)
+    }
+
+    /// Expected time of a way in ticks: travel plus doors and getting in
+    /// and out.
+    pub fn way_ticks(&self, dist_m: u64, mode: TravelMode) -> u64 {
+        self.travel_ticks(dist_m, mode) + self.overhead_ms[mode.index()].div_ceil(self.tick_ms)
     }
 }
 
@@ -205,6 +232,10 @@ pub struct Game {
     /// Time windows of the cars on the road per city, from their trips.
     pub(crate) occupancy: Vec<Occupancy>,
     route_scratch: crate::roads::Scratch,
+    walk_scratch: crate::walkways::WalkScratch,
+    /// Estimated way times in ticks; derived from the fixed road net,
+    /// never saved.
+    way_estimates: std::collections::HashMap<WayKey, u64>,
     queue: Queue,
     watch: Watch,
     due: Vec<u32>,
@@ -277,6 +308,7 @@ impl Game {
             buildings: generated.buildings,
             citizens: generated.citizens,
             cars: Cars::default(),
+            walks: BTreeMap::new(),
             firms: Vec::new(),
             vehicles: Vec::new(),
             ledger: Ledger::default(),
@@ -389,9 +421,22 @@ impl Game {
         };
         let mut occupancy: Vec<Occupancy> = vec![Occupancy::default(); roads.len()];
         for (&car, trip) in &state.cars.trips {
-            occupancy[usize::from(trip.city)].add(trip, car, rules.headway_ms);
+            occupancy[usize::from(trip.city)].add(
+                &roads[usize::from(trip.city)],
+                trip,
+                car,
+                rules.headway_ms,
+            );
         }
-        Game {
+        for w in state.walks.values() {
+            let net = &roads[usize::from(w.city)];
+            for (j, a, b) in w.crossings() {
+                if !net.junctions[j as usize].signal {
+                    occupancy[usize::from(w.city)].add_walker(j, a, b);
+                }
+            }
+        }
+        let mut game = Game {
             content,
             rules,
             state,
@@ -400,11 +445,15 @@ impl Game {
             roads,
             occupancy,
             route_scratch: Default::default(),
+            walk_scratch: Default::default(),
+            way_estimates: Default::default(),
             queue,
             watch: Watch::default(),
             due: Vec::new(),
             handled_citizen_events: 0,
-        }
+        };
+        game.warm_way_estimates();
+        game
     }
 
     /// Load a save game made with the same content data.
@@ -937,10 +986,8 @@ impl Game {
                     ROLL_WORK_START,
                     self.rules.work_start_spread + 1,
                 );
-            let mode = cit.travel_mode(c, &self.rules.modes);
-            let dist = self.building_distance(home, work);
-            let travel = self.rules.travel_ticks(dist, mode);
             let arrive = local.at(clock, city, day, start_minute);
+            let travel = self.expected_way_ticks(c, home, work);
             let leave = Tick(arrive.0.saturating_sub(travel));
             self.schedule(c, now, leave, NextKind::LeaveHome);
         } else if self.errand_today(c, day, class) {
@@ -958,6 +1005,69 @@ impl Game {
             let at = local.at(clock, city, day + 1, 0);
             self.schedule(c, now, at, NextKind::PlanDay);
         }
+    }
+
+    /// Mode of a citizen's ways: by car if they own one.
+    fn way_mode(&self, c: u32) -> TravelMode {
+        let cit = &self.state.citizens;
+        if cit.car_of(c).is_some() {
+            TravelMode::Car
+        } else {
+            cit.travel_mode(c, &self.rules.modes)
+        }
+    }
+
+    /// Expected time of a citizen's way between two buildings in ticks:
+    /// by the free road or the sidewalks where there are some, else by
+    /// distance; with doors and getting in and out.
+    fn expected_way_ticks(&mut self, c: u32, from: u32, to: u32) -> u64 {
+        let mode = self.way_mode(c);
+        let key = (mode as u8, from, to);
+        if let Some(&t) = self.way_estimates.get(&key) {
+            return t;
+        }
+        let scratch = (&mut self.route_scratch, &mut self.walk_scratch);
+        let t = way_estimate(&self.rules, &self.state, &self.roads, scratch, key);
+        self.way_estimates.insert(key, t);
+        t
+    }
+
+    /// Fill the way estimates of every commute at once, spread over the
+    /// cores, so that the first morning does not stall. Each estimate
+    /// depends only on the fixed road net, so the order does not matter.
+    fn warm_way_estimates(&mut self) {
+        let cit = &self.state.citizens;
+        let mut keys: Vec<WayKey> = (0..cit.len() as u32)
+            .filter_map(|c| {
+                let work = cit.work_of(c)?;
+                Some((self.way_mode(c) as u8, cit.home[c as usize], work))
+            })
+            .collect();
+        keys.sort_unstable();
+        keys.dedup();
+        let threads = std::thread::available_parallelism()
+            .map_or(1, |n| n.get())
+            .clamp(1, 8);
+        let chunk = keys.len().div_ceil(threads).max(1);
+        let (rules, state, roads) = (&self.rules, &self.state, &self.roads);
+        let found: Vec<Vec<(WayKey, u64)>> = std::thread::scope(|s| {
+            let jobs: Vec<_> = keys
+                .chunks(chunk)
+                .map(|part| {
+                    s.spawn(move || {
+                        let mut rs = crate::roads::Scratch::default();
+                        let mut ws = crate::walkways::WalkScratch::default();
+                        part.iter()
+                            .map(|&k| (k, way_estimate(rules, state, roads, (&mut rs, &mut ws), k)))
+                            .collect()
+                    })
+                })
+                .collect();
+            jobs.into_iter()
+                .map(|j| j.join().expect("estimate thread"))
+                .collect()
+        });
+        self.way_estimates.extend(found.into_iter().flatten());
     }
 
     fn errand_today(&self, c: u32, day: u64, class: usize) -> bool {
@@ -1003,7 +1113,14 @@ impl Game {
                 if let Some(car) = self.state.citizens.car_of(c) {
                     self.state.cars.park(car, at);
                     if let Some(trip) = self.state.cars.trips.remove(&car) {
-                        self.occupancy[usize::from(trip.city)].release(&trip, car);
+                        self.occupancy[usize::from(trip.city)]
+                            .release(&self.roads[usize::from(trip.city)], &trip, car);
+                    }
+                }
+                if let Some(w) = self.state.walks.remove(&c) {
+                    let occ = &mut self.occupancy[usize::from(w.city)];
+                    for (j, a, b) in w.crossings() {
+                        occ.release_walker(j, a, b);
                     }
                 }
                 if self.watched(c) {
@@ -1069,22 +1186,35 @@ impl Game {
     ) {
         let i = c as usize;
         let mode = self.state.citizens.travel_mode(c, &self.rules.modes);
-        let driven = self
-            .state
-            .citizens
-            .car_of(c)
-            .and_then(|car| self.drive(car, from, to, tick));
-        let arrival = match driven {
-            Some(at) => at,
+        let bag = self.state.citizens.state[i] == CitizenState::AtShop as u8;
+        let start = tick.0 * self.rules.tick_ms;
+        let mut walk = match self.state.citizens.car_of(c) {
+            Some(car) => self.drive(car, from, to, start, bag),
+            None if mode == TravelMode::Walk => self.walk(from, to, start, bag),
+            None => None,
+        };
+        // no way lasts longer than half a day (the queue looks two days
+        // ahead): such a way takes the plain travel time
+        let half_day = self.rules.clock.ticks_per_day * self.rules.tick_ms / 2;
+        if walk.as_ref().is_some_and(|w| w.arrive_ms - start > half_day)
+            && let Some(w) = walk.take()
+        {
+            self.forget(&w);
+        }
+        let arrival = match &walk {
+            Some(w) => Tick(w.arrive_ms.div_ceil(self.rules.tick_ms).max(tick.0 + 1)),
             None => {
                 let ticks = self
                     .rules
-                    .travel_ticks(self.building_distance(from, to), mode);
+                    .way_ticks(self.building_distance(from, to), mode);
                 tick.plus(ticks)
             }
         };
         if let Some(car) = self.state.citizens.car_of(c) {
             self.state.cars.depart(car, from, tick.0);
+        }
+        if let Some(w) = walk {
+            self.state.walks.insert(c, w);
         }
         let cit = &mut self.state.citizens;
         cit.state[i] = CitizenState::Travelling as u8;
@@ -1115,10 +1245,11 @@ impl Game {
         self.schedule(c, tick, arrival, NextKind::Arrive);
     }
 
-    /// Plan a car's trip on the roads of its city and take its time
-    /// windows. Returns the arrival tick, None without a road route (the
-    /// trip then takes the plain travel time).
-    fn drive(&mut self, car: u32, from: u32, to: u32, tick: Tick) -> Option<Tick> {
+    /// Plan a car trip with the walks to and from the car: out of the
+    /// door, to the car, get in, drive (the car's time windows are taken),
+    /// get out, to the door and in. None without a road route (the trip
+    /// then takes the plain travel time).
+    fn drive(&mut self, car: u32, from: u32, to: u32, start: u64, bag: bool) -> Option<Walk> {
         let (a, b) = (
             &self.state.buildings[from as usize],
             &self.state.buildings[to as usize],
@@ -1126,26 +1257,142 @@ impl Game {
         if a.city != b.city {
             return None;
         }
-        let city = a.city.0;
-        let net = &self.roads[usize::from(city)];
-        let route = net.route_with(&mut self.route_scratch, a.plot, b.plot)?;
-        let start = tick.0 * self.rules.tick_ms;
-        let occ = &mut self.occupancy[usize::from(city)];
-        let (behind, hops) = traffic::plan(net, occ, &route, start, self.rules.headway_ms);
+        let (city, pa, pb) = (a.city.0, a.plot, b.plot);
+        let roads = Arc::clone(&self.roads);
+        let net = &roads[usize::from(city)];
+        let route = net.route_with(&mut self.route_scratch, pa, pb)?;
+        let (spot_a, spot_b) = (net.access[pa as usize]?.front, net.access[pb as usize]?.front);
+        let door = |p: u32, spot| net.walk.fronts[p as usize].map_or(spot, |f| f.door);
+        let (door_a, door_b) = (door(pa, spot_a), door(pb, spot_b));
+        let tb = &self.content.balance.traffic;
+        let (door_ms, board_ms, alight_ms) = (
+            u64::from(tb.door_ms) * net.slow,
+            u64::from(tb.board_ms) * net.slow,
+            u64::from(tb.alight_ms) * net.slow,
+        );
+        let headway = self.rules.headway_ms;
+        let mut p = Planner {
+            net,
+            occ: &mut self.occupancy[usize::from(city)],
+            walk_kmh: self.rules.speed_kmh[TravelMode::Walk.index()] as u32,
+            t: start,
+            legs: Vec::new(),
+        };
+        p.push(
+            LegKind::Exit {
+                building: from,
+                door: 0,
+            },
+            door_ms,
+        );
+        p.path(door_a, spot_a);
+        p.push(LegKind::Board { car }, board_ms);
+        let depart = p.t;
+        let (behind, hops) = traffic::plan(net, p.occ, &route, depart, headway)?;
         let last = hops.last()?.out_ms;
         let trip = Trip {
             city,
             from,
             to,
-            depart_ms: start,
-            arrive_ms: last + self.rules.headway_ms,
+            depart_ms: depart,
+            arrive_ms: last + headway,
             behind,
             hops,
         };
-        occ.add(&trip, car, self.rules.headway_ms);
-        let at = trip.arrive_ms.div_ceil(self.rules.tick_ms).max(tick.0 + 1);
+        p.occ.add(net, &trip, car, headway);
+        p.push(LegKind::Drive { car }, trip.arrive_ms - depart);
+        p.push(LegKind::Alight { car }, alight_ms);
+        p.path(spot_b, door_b);
+        p.push(
+            LegKind::Enter {
+                building: to,
+                door: 0,
+            },
+            door_ms,
+        );
+        let legs = std::mem::take(&mut p.legs);
+        let arrive = p.t;
         self.state.cars.trips.insert(car, trip);
-        Some(Tick(at))
+        Some(Walk {
+            city,
+            from,
+            to,
+            depart_ms: start,
+            arrive_ms: arrive,
+            bag,
+            legs,
+        })
+    }
+
+    /// Give back the time windows of a way that is not taken.
+    fn forget(&mut self, w: &Walk) {
+        let occ = &mut self.occupancy[usize::from(w.city)];
+        for (j, a, b) in w.crossings() {
+            occ.release_walker(j, a, b);
+        }
+        for l in &w.legs {
+            if let LegKind::Drive { car } = l.kind
+                && let Some(trip) = self.state.cars.trips.remove(&car)
+            {
+                occ.release(&self.roads[usize::from(w.city)], &trip, car);
+            }
+        }
+    }
+
+    /// Plan a walk on the sidewalks. None without a way (the trip then
+    /// takes the plain travel time).
+    fn walk(&mut self, from: u32, to: u32, start: u64, bag: bool) -> Option<Walk> {
+        let (a, b) = (
+            &self.state.buildings[from as usize],
+            &self.state.buildings[to as usize],
+        );
+        if a.city != b.city {
+            return None;
+        }
+        let (city, pa, pb) = (a.city.0, a.plot, b.plot);
+        let roads = Arc::clone(&self.roads);
+        let net = &roads[usize::from(city)];
+        let (fa, fb) = (net.walk.fronts[pa as usize]?, net.walk.fronts[pb as usize]?);
+        let steps = net.walk.route(&mut self.walk_scratch, fa, fb)?;
+        let door_ms = u64::from(self.content.balance.traffic.door_ms) * net.slow;
+        let mut p = Planner {
+            net,
+            occ: &mut self.occupancy[usize::from(city)],
+            walk_kmh: self.rules.speed_kmh[TravelMode::Walk.index()] as u32,
+            t: start,
+            legs: Vec::new(),
+        };
+        p.push(
+            LegKind::Exit {
+                building: from,
+                door: 0,
+            },
+            door_ms,
+        );
+        p.path(fa.door, fa.at);
+        p.steps(&steps);
+        p.path(fb.at, fb.door);
+        p.push(
+            LegKind::Enter {
+                building: to,
+                door: 0,
+            },
+            door_ms,
+        );
+        Some(Walk {
+            city,
+            from,
+            to,
+            depart_ms: start,
+            arrive_ms: p.t,
+            bag,
+            legs: p.legs,
+        })
+    }
+
+    /// Citizens on their way with their legs.
+    pub fn walks(&self) -> &BTreeMap<u32, Walk> {
+        &self.state.walks
     }
 
     /// Road net of a city.
@@ -1189,9 +1436,72 @@ impl Game {
             + self.state.vehicles.capacity() * std::mem::size_of::<VehicleRecord>()
             + self.queue.memory_bytes()
             + self
+                .state
+                .walks
+                .values()
+                .map(|w| 96 + w.legs.capacity() * std::mem::size_of::<crate::pedestrians::Leg>())
+                .sum::<usize>()
+            + self
                 .occupancy
                 .iter()
                 .map(Occupancy::memory_bytes)
                 .sum::<usize>()
+    }
+}
+
+/// Mode (`TravelMode as u8`), from and to building of a way.
+type WayKey = (u8, u32, u32);
+
+/// Expected time of a way between two buildings in ticks (see
+/// `Game::expected_way_ticks`).
+fn way_estimate(
+    rules: &Rules,
+    state: &State,
+    roads: &[RoadNet],
+    (rs, ws): (&mut crate::roads::Scratch, &mut crate::walkways::WalkScratch),
+    (mode, from, to): WayKey,
+) -> u64 {
+    let mode = TravelMode::ALL
+        .into_iter()
+        .find(|m| *m as u8 == mode)
+        .unwrap_or(TravelMode::Walk);
+    let (a, b) = (
+        &state.buildings[from as usize],
+        &state.buildings[to as usize],
+    );
+    let plain = rules.way_ticks(a.pos.manhattan_m(b.pos), mode);
+    if a.city != b.city {
+        return plain;
+    }
+    let car = mode == TravelMode::Car;
+    let net = &roads[usize::from(a.city.0)];
+    let (pa, pb) = (a.plot, b.plot);
+    let walk_kmh = rules.speed_kmh[TravelMode::Walk.index()] as u32;
+    let paths = || -> i64 {
+        [pa, pb]
+            .iter()
+            .filter_map(|&p| {
+                let f = net.walk.fronts[p as usize]?;
+                let spot = net.access[p as usize]?.front;
+                Some(crate::roads::dist(f.door, if car { spot } else { f.at }))
+            })
+            .sum()
+    };
+    let ms = match mode {
+        TravelMode::Car => net
+            .route_with(rs, pa, pb)
+            .map(|r| r.ms + net.street_ms(paths(), walk_kmh)),
+        TravelMode::Walk => match (net.walk.fronts[pa as usize], net.walk.fronts[pb as usize]) {
+            (Some(fa), Some(fb)) => net.walk.route(ws, fa, fb).map(|steps| {
+                let len: i64 = steps.iter().map(|s| (s.to_s - s.from_s).abs()).sum();
+                net.street_ms(len + paths(), walk_kmh)
+            }),
+            _ => None,
+        },
+        TravelMode::Bus => None,
+    };
+    match ms {
+        Some(ms) => (ms + rules.overhead_ms[mode.index()]).div_ceil(rules.tick_ms),
+        None => plain,
     }
 }

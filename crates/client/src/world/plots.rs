@@ -96,6 +96,11 @@ pub struct Plot {
     pub street_left: bool,
     pub street_right: bool,
     pub building: Option<u64>,
+    /// The trade on the ground floor of the house (a shop, kiosk or
+    /// workshop of its own in `city.buildings`), drawn as part of the house.
+    pub ground_building: Option<u64>,
+    /// Storeys the game gives the house; 0 without one.
+    pub storeys: u8,
     /// House centre (face metres), width along the street, depth.
     pub house: Option<((f64, f64), f32, f32)>,
     /// Shed or rear house at the back, facing the street like the house:
@@ -133,6 +138,8 @@ impl Plot {
                 street_left: false,
                 street_right: false,
                 building: p["building"].as_u64(),
+                ground_building: p["ground_building"].as_u64(),
+                storeys: p["storeys"].as_u64().unwrap_or(0).min(u64::from(u8::MAX)) as u8,
                 house: p["house"].is_object().then(|| {
                     let h = &p["house"];
                     ((m(&h["x_dm"]), m(&h["y_dm"])), m(&h["width_dm"]) as f32, m(&h["depth_dm"]) as f32)
@@ -346,18 +353,10 @@ pub fn side_profile(points: &[[f32; 3]], w: f32, d: f32, side: f32, tol: f32, st
     Some(out)
 }
 
-/// Places at the kerb in front of a plot for cars of a house without room
-/// on its plot: parallel to the street, `kerb_m` in front of the plot's
-/// front edge, `spacing` apart, centred on the front (plot frame).
-pub fn kerb_places(plot: &Plot, kerb_m: f32, spacing: f32, count: usize) -> Vec<([f32; 2], f32)> {
-    let hd = plot.depth / 2.0;
-    let fit = ((plot.width / spacing).floor() as usize).clamp(1, count.max(1));
-    (0..fit)
-        .map(|i| {
-            let x = (i as f32 - (fit - 1) as f32 / 2.0) * spacing;
-            ([x, hd + kerb_m], std::f32::consts::FRAC_PI_2)
-        })
-        .collect()
+/// How many cars of a house may park at the kerb in front of it: one per
+/// `spacing` metres of plot width, at least one, at most `count`.
+pub fn kerb_cars(plot: &Plot, spacing: f32, count: usize) -> usize {
+    ((plot.width / spacing).floor() as usize).clamp(1, count.max(1))
 }
 
 /// What a yard brings besides its draped mesh: places where the cars of the

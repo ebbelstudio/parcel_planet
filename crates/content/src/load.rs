@@ -716,6 +716,22 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
         if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 {
             ctx.entry_error("building", id, "footprint_m", "must be greater than 0");
         }
+        if b.storeys.0 == 0 || b.storeys.0 > b.storeys.1 {
+            ctx.entry_error("building", id, "storeys", "needs 1 <= fewest <= most");
+        }
+        if b.zone
+            .is_some_and(|z| z < Zone::Trade || b.kind == BuildingKind::Home)
+        {
+            ctx.entry_error(
+                "building",
+                id,
+                "zone",
+                "is trade or industry, for workplaces and shops",
+            );
+        }
+        if b.ground.is_some() && b.kind == BuildingKind::Home {
+            ctx.entry_error("building", id, "ground", "is for shops and workplaces only");
+        }
         match (b.kind, b.wealth) {
             (BuildingKind::Home, None) => {
                 ctx.entry_error("building", id, "wealth", "a home needs a wealth level")
@@ -725,8 +741,19 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             }
             _ => {}
         }
-        if b.models.is_empty() {
+        if b.models.is_empty() && b.hall.is_none() {
             ctx.entry_error("building", id, "models", "needs at least one model");
+        }
+        if b.hall.is_some() && (b.zone.is_none() || b.form != BuildingForm::Detached) {
+            ctx.entry_error(
+                "building",
+                id,
+                "hall",
+                "a hall stands free in an estate: needs a zone",
+            );
+        }
+        if b.forecourt_m > 0 && b.hall.is_none() {
+            ctx.entry_error("building", id, "forecourt_m", "only halls have a forecourt");
         }
         match b.form {
             BuildingForm::Row | BuildingForm::Corner if b.kind != BuildingKind::Home => {
@@ -1140,6 +1167,26 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
             "car_length_dm",
             "a car is at least 2 m long and keeps a gap",
         );
+    }
+    let c = t.carriageway_dm;
+    if c.0 == 0 || c.0 > c.1 || c.1 > c.2 {
+        err(
+            "carriageway_dm",
+            "carriageways must be positive and widen with the road class",
+        );
+    }
+    let s = t.sidewalk_dm;
+    if s.0 == 0 || s.1 == 0 || s.2 == 0 {
+        err("sidewalk_dm", "every road class has sidewalks");
+    }
+    if t.crossing_dm == 0 || t.stop_line_dm <= t.crossing_dm {
+        err("stop_line_dm", "the stop line lies behind the crossing");
+    }
+    if t.signal_car_green_ms < 5000 || t.signal_walk_green_ms < 5000 {
+        err("signal_car_green_ms", "green phases last at least 5 s");
+    }
+    if t.street_slowdown == 0 || t.street_slowdown > 1000 {
+        err("street_slowdown", "must be between 1 and 1000");
     }
 }
 

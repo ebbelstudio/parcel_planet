@@ -2,7 +2,15 @@
 //! puts a figure (on foot) or a vehicle (car, bus) on the streets, which
 //! moves between the departure tick and the arrival tick and disappears with
 //! `citizen.arrived`. The simulation decides; the view only interpolates.
+//! Figures on foot are skinned ([`anim::Figure`]): they walk with the walking
+//! clip, run by the distance they cover, and stand once they have arrived.
+//! Where the game plans the way on foot (`citizen.walk`), a figure follows
+//! it leg by leg ([`Walker`]): out of the door, along the sidewalks, waiting
+//! at signals, over the crossings, to the car and from it, in at the door;
+//! while its owner drives, the figure is hidden and the car moves.
 
+use super::anim::{self, Figure, FigureLibrary, Motion};
+use super::doors::CarDoor;
 use super::frame::WorldFrame;
 use super::models::{Tint, WantsModel, Wheel};
 use super::style::Palette;
@@ -11,6 +19,7 @@ use super::style::WorldStyle;
 use super::terrain::HeightGrid;
 use super::parked::ParkedCars;
 use super::trip::Trip;
+use super::walk::Walk;
 use super::{CityView, GameLink, SimEvents};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
@@ -28,9 +37,23 @@ pub struct Traveller {
     pub trip: Option<Trip>,
 }
 
+/// A figure that follows the way the game planned on foot.
+#[derive(Component, Debug)]
+pub struct Walker {
+    pub citizen: u64,
+    pub walk: Walk,
+    /// Arrival tick (the figure goes when the citizen arrives).
+    pub arrival: f64,
+    /// The car the figure drives (its door opens while getting in and out).
+    pub vehicle: Option<Entity>,
+}
+
 #[derive(Resource, Default)]
 pub struct Travellers {
     pub by_citizen: HashMap<u64, Entity>,
+    /// Figures of citizens who drive or take the bus (walking to the car
+    /// or the stop and from it); walkers on foot are their own traveller.
+    pub walkers: HashMap<u64, Entity>,
     /// Wealth class per citizen (0 poor, 1 middle, 2 wealthy), asked once.
     classes: HashMap<u64, u8>,
     pub departures_seen: u64,
@@ -130,7 +153,7 @@ pub fn handle_events(
                 };
                 let citizen = u64::from(citizen.0);
                 travellers.departures_seen += 1;
-                if let Some(old) = travellers.by_citizen.remove(&citizen) {
+                for old in [travellers.by_citizen.remove(&citizen), travellers.walkers.remove(&citizen)].into_iter().flatten() {
                     commands.entity(old).despawn();
                 }
                 if travellers.by_citizen.len() >= style.max_travellers {
@@ -158,6 +181,8 @@ pub fn handle_events(
                     mode: *mode,
                 };
                 let class = class_of(&link, &mut travellers, citizen);
+                let arrival_tick = traveller.arrival;
+                let walk = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v));
                 let (model, paint) = match mode {
                     TravelMode::Walk => (citizen_model(citizen, class), None),
                     TravelMode::Bus => (bus_model(citizen).to_owned(), Some(&style.bus_color)),
@@ -166,12 +191,16 @@ pub fn handle_events(
                         style.car_colors.get(citizen as usize % style.car_colors.len().max(1)),
                     ),
                 };
-                let mut e = commands.spawn((
-                    traveller,
-                    Transform::default(),
-                    Visibility::default(),
-                    WantsModel { id: model },
-                ));
+                let mut e = commands.spawn((traveller, Transform::default(), Visibility::default()));
+                let figure = |model: String| (Figure { model }, Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 });
+                if *mode == TravelMode::Walk {
+                    e.insert(figure(model));
+                    if let Some(walk) = walk.clone() {
+                        e.insert(Walker { citizen, walk, arrival: arrival_tick, vehicle: None });
+                    }
+                } else {
+                    e.insert((WantsModel { id: model }, CarDoor::default()));
+                }
                 if let Some(paint) = paint {
                     e.insert(Tint {
                         material: PAINT,
@@ -179,9 +208,25 @@ pub fn handle_events(
                     });
                 }
                 travellers.by_citizen.insert(citizen, e.id());
+                // the way to the car or the stop and from it, on foot
+                if *mode != TravelMode::Walk
+                    && let Some(walk) = walk
+                {
+                    let vehicle = (*mode == TravelMode::Car).then_some(e.id());
+                    let w = commands
+                        .spawn((
+                            Walker { citizen, walk, arrival: arrival_tick, vehicle },
+                            figure(citizen_model(citizen, class)),
+                            Transform::default(),
+                            Visibility::default(),
+                        ))
+                        .id();
+                    travellers.walkers.insert(citizen, w);
+                }
             }
             Event::CitizenArrived { citizen, .. } => {
-                if let Some(e) = travellers.by_citizen.remove(&u64::from(citizen.0)) {
+                let citizen = u64::from(citizen.0);
+                for e in [travellers.by_citizen.remove(&citizen), travellers.walkers.remove(&citizen)].into_iter().flatten() {
                     commands.entity(e).despawn();
                 }
             }
@@ -190,33 +235,45 @@ pub fn handle_events(
     }
 }
 
+/// Travellers that move by their path or trip (figures with a planned way
+/// on foot move in [`move_walkers`]).
+type Moving<'w, 's> = Query<'w, 's, (&'static Traveller, &'static mut Transform, Option<&'static Children>, Option<&'static mut Motion>), Without<Walker>>;
+
 /// Moves every traveller to its place at the current (fractional) tick.
 pub fn move_travellers(
     link: Res<GameLink>,
     grid: Res<HeightGrid>,
     frame: Res<WorldFrame>,
-    time: Res<Time>,
-    mut travellers: Query<(&Traveller, &mut Transform, Option<&Children>)>,
+    library: Option<Res<FigureLibrary>>,
+    mut travellers: Moving,
     mut wheels: Query<(&Wheel, &mut Transform), Without<Traveller>>,
 ) {
     let now = link.now();
-    let bob_phase = time.elapsed_secs() * 9.0;
     let now_ms = now * f64::from(link.seconds_per_tick) * 1000.0;
-    for (t, mut transform, children) in &mut travellers {
+    for (t, mut transform, children, motion) in &mut travellers {
         let f = (now - t.depart) / (t.arrival - t.depart);
         let ((x, y), (dx, dy)) = match &t.trip {
             Some(trip) => trip.at(now_ms),
             None => along(&t.path, f),
         };
-        let mut h = grid.height_at(x, y);
-        if t.mode == TravelMode::Walk && f < 1.0 {
-            // A light step bounce (animation spec: slightly exaggerated, readable).
-            h += (bob_phase + t.citizen as f32).sin().abs() * 0.06;
-        }
+        let h = grid.height_at(x, y);
         let before = transform.translation;
         transform.translation = frame.to_scene(x, y, h);
         transform.rotation = WorldFrame::facing(dx as f32, dy as f32);
         let moved = before.distance(transform.translation);
+        // walkers step by the distance they cover, so feet do not slide; a
+        // jump (first placement, skipped ticks) is no step
+        if let Some(mut m) = motion {
+            if f >= 1.0 {
+                if m.clip != anim::IDLE {
+                    *m = Motion { clip: anim::IDLE, time: 0.0 };
+                }
+            } else if moved < 5.0 {
+                let step = library.as_ref().map_or(moved, |l| l.walk_time(anim::WALK, moved));
+                *m = Motion { clip: anim::WALK, time: m.time + step };
+            }
+            continue;
+        }
         let Some(children) = children else { continue };
         if t.mode != TravelMode::Walk && moved > 0.0 && moved < 50.0 {
             for child in children.iter() {
@@ -228,6 +285,44 @@ pub fn move_travellers(
     }
 }
 
+/// Places every figure on its planned way at the current time: along the
+/// leg, facing where it goes (or the crossing it waits for), hidden in the
+/// car. The clip comes from the leg ([`anim::leg_motion`]); the driver's car
+/// door opens while they get in and out ([`CarDoor`]).
+pub fn move_walkers(
+    link: Res<GameLink>,
+    grid: Res<HeightGrid>,
+    frame: Res<WorldFrame>,
+    view: Res<CityView>,
+    library: Option<Res<FigureLibrary>>,
+    mut walkers: Query<(&Walker, &mut Transform, &mut Visibility, &mut Motion)>,
+    mut doors: Query<&mut CarDoor>,
+) {
+    let now_ms = link.now() * f64::from(link.seconds_per_tick) * 1000.0;
+    for (w, mut transform, mut visibility, mut motion) in &mut walkers {
+        let pose = w.walk.at(now_ms);
+        let shown = if pose.visible { Visibility::Inherited } else { Visibility::Hidden };
+        visibility.set_if_neq(shown);
+        let (x, y) = pose.at;
+        let kind = w.walk.legs[pose.leg].kind.as_str();
+        let lift = match kind {
+            "walk" | "wait" => view.sidewalk_y_m,
+            "cross" => view.carriageway_y_m,
+            _ => 0.0,
+        };
+        transform.translation = frame.to_scene(x, y, grid.height_at(x, y) + lift);
+        transform.rotation = WorldFrame::facing(pose.heading.0 as f32, pose.heading.1 as f32);
+        let (in_leg, leg_ms) = (pose.ms_in_leg as f32, pose.leg_ms as f32);
+        if let Some(library) = &library {
+            motion.set_if_neq(anim::leg_motion(library, kind, in_leg, leg_ms, pose.walked_m as f32, w.walk.bag));
+        }
+        if let Some(mut door) = w.vehicle.and_then(|v| doors.get_mut(v).ok()) {
+            let open = if matches!(kind, "board" | "alight") { anim::door_open(kind, in_leg, leg_ms) } else { 0.0 };
+            door.set_if_neq(CarDoor { open });
+        }
+    }
+}
+
 /// Removes travellers of citizens whose arrival was missed (for example
 /// when the view skipped ticks), so nobody stands on the street forever.
 pub fn drop_stale(
@@ -235,11 +330,18 @@ pub fn drop_stale(
     link: Res<GameLink>,
     mut travellers: ResMut<Travellers>,
     query: Query<(Entity, &Traveller)>,
+    walkers: Query<(Entity, &Walker), Without<Traveller>>,
 ) {
     let now = link.now();
     for (e, t) in &query {
         if now > t.arrival + 60.0 {
             travellers.by_citizen.remove(&t.citizen);
+            commands.entity(e).despawn();
+        }
+    }
+    for (e, w) in &walkers {
+        if now > w.arrival + 60.0 {
+            travellers.walkers.remove(&w.citizen);
             commands.entity(e).despawn();
         }
     }

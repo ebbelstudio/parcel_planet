@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { RAW_DIR, buildPrompt, loadModel, loadStyle } from './config.mjs';
 import { createTask, download, waitTask } from './meshy.mjs';
 
-function rawDir(id) {
+export function rawDir(id) {
   const d = join(RAW_DIR, id);
   mkdirSync(d, { recursive: true });
   return d;
@@ -17,7 +17,7 @@ export function readTaskLog(id) {
   return existsSync(p) ? JSON.parse(readFileSync(p, 'utf8')) : { id, steps: [] };
 }
 
-function appendTaskLog(id, step) {
+export function appendTaskLog(id, step) {
   const log = readTaskLog(id);
   log.steps.push({ ...step, at: new Date().toISOString() });
   writeFileSync(join(RAW_DIR, id, 'tasks.json'), JSON.stringify(log, null, 2) + '\n');
@@ -26,7 +26,7 @@ function appendTaskLog(id, step) {
 const dataUri = (path) => `data:image/png;base64,${readFileSync(path).toString('base64')}`;
 const log = (id, msg) => console.log(`[${id}] ${msg}`);
 
-async function run(id, kind, body) {
+export async function run(id, kind, body) {
   const taskId = await createTask(kind, body);
   log(id, `${kind} task ${taskId} started`);
   let last = -1;

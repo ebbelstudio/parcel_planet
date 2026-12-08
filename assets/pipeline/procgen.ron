@@ -12,6 +12,7 @@
         "road.patch": "roof_slate",
         "road.pothole": "shadow",
         "road.grate": "shadow",
+        "road.parking": "asphalt",
         "road.grate_frame": "metal",
         "road.manhole": "metal",
         "street.cabinet_grey": "rock",
@@ -125,6 +126,7 @@
         "signal.red": "coral",
         "signal.amber": "mustard",
         "signal.green": "mint",
+        "signal.off": "shadow",
         "garden.lawn": "meadow",
         "garden.lawn_stripe": "sage",
         "garden.edge": "concrete",
@@ -330,16 +332,27 @@
         "house.p_dormer.poor": 0.3, "house.p_dormer.mid": 0.5, "house.p_dormer.rich": 0.6,
         "house.p_canopy.poor": 0.5, "house.p_canopy.mid": 0.65, "house.p_canopy.rich": 0.8,
         // road classes: carriageway and each sidewalk (house line to house line
-        // = carriageway + 2 sidewalks, multiples of the 4 m plot grid)
+        // = carriageway + 2 parking strips + 2 sidewalks, multiples of the 2 m module
+        // of the building grid; the game's widths 10, 16 and 18 m)
         "road.lane.carriageway": 4.0,
-        "road.lane.sidewalk": 2.0,
-        "road.street.carriageway": 7.0,
-        "road.street.sidewalk": 2.5,
-        "road.main.carriageway": 12.0,
-        "road.main.sidewalk": 2.0,
+        "road.lane.parking": 0.0,
+        "road.lane.sidewalk": 3.0,
+        "road.street.carriageway": 6.0,
+        "road.street.parking": 2.0,
+        "road.street.sidewalk": 3.0,
+        "road.main.carriageway": 7.0,
+        "road.main.parking": 2.0,
+        "road.main.sidewalk": 3.5,
         "road.avenue.carriageway": 18.0,
         "road.avenue.sidewalk": 3.0,
         "road.avenue.median": 3.0,
+        "road.avenue.parking": 0.0,
+        // parking strips (Keith, 08.12.2026): bays of one car length; a street
+        // narrower than this share of its class loses its strips first
+        "road.bay_length": 6.0,
+        "road.parking_keep_share": 0.9,
+        // the main road gets two lanes each way only from this carriageway on
+        "road.two_lane_carriageway": 12.0,
         // a street narrower than its class keeps a carriageway with room for a
         // car (1.8 m) on each side; its sidewalks give way, down to a narrow walk
         // (Keith, 08.12.2026: "mindestens so breit, dass ein Auto auf

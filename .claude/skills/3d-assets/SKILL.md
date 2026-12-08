@@ -16,6 +16,11 @@ node src/cli.mjs model <id>                 # Image to 3D, lädt sofort nach ass
 node src/cli.mjs process <id>               # Nachbearbeitung nach assets/models/<kürzel>/
 node src/cli.mjs check [<id>]               # Prüfung, schreibt Ergebnis in .meta.ron
 node src/cli.mjs sheet                      # Kontaktblatt nach assets/contact-sheets/
+node src/cli.mjs rig [<id>]                 # Figuren riggen (Meshy, 5 Credits je Figur), nach assets/raw/<id>/rig/
+node src/cli.mjs animate                    # Bibliotheks-Clips aus assets/pipeline/animation.json auf die Referenzfigur
+node src/cli.mjs clips                      # assets/anim/chr/clips.glb und clips.json, geriggte Figuren nach assets/models/chr/
+node src/cli.mjs animsheet [<id>...]        # Kontaktblatt Figuren × Clips
+node src/cli.mjs doors                      # Türen aus assets/pipeline/doors.json aus den Automodellen schneiden, Kontaktblatt
 npm test                                    # unter 2 Sekunden
 ```
 
@@ -33,3 +38,5 @@ Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
 - Module des Hausbaukastens haben Vorlagen `bld_kit_*` mit einem Block `kit` (Art `wall`, `overlay` oder `roof`, Zellen, Höhe). Nach der Pipeline passt `tools/asset-pipeline/blender/kit_fit.py` das Modul ins Raster aus `assets/pipeline/kit.json`: Breite und Höhe auf die Zelle, Wandfläche auf z = 0, nichts hinter der Wand, plane Seitenkanten, Drehpunkt unten Mitte, Dreiecksbudget, je Farbrolle ein Material `role_<name>`. Aufruf: `/Applications/Blender.app/Contents/MacOS/Blender --background --python tools/asset-pipeline/blender/kit_fit.py -- <eingang.glb> <modul-id>`; es schreibt GLB und Blender-Datei in den Ordner `out_dir` aus dieser Datei und meldet Maße und Dreiecke in einer Zeile `KIT_FIT`. Geprüft ist das Skript bisher nur an den Platzhaltern aus `pp-procgen gallery`, noch an keinem Meshy-Modul mit Textur. (Test: kit_templates_match_the_grid; Skriptlauf nur Absprache)
 - Häuser und Läden entstehen aus Meshy-Modulen auf dem 2-m-Raster (Keith, 08.12.2026), Plan: https://claude.ai/artifact/Ua7QZpDvv8NwEEnErGXWE9. Bestellt wird je Stufe erst nach Keiths Ja. (nur Absprache)
 - Freigabe steht im Feld `approval` der meta.ron-Datei neben dem Modell. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)
+- Autotüren schneidet `doors` nach `process` aus den fertigen Modellen (Knoten `door_fl`, Drehpunkt am Scharnier, dunkle Innenfläche dahinter); ein Modell mit dem Knoten bleibt unberührt. Nach jedem neuen `process` eines Autos `doors` wieder laufen lassen und das Türen-Kontaktblatt ansehen. (Test: `every_car_model_has_the_doors_of_the_plan`)
+- Figuren (`chr`) sind geriggt: `process` schreibt sie nach `assets/raw/<id>/static.glb`, die Spieldatei entsteht erst mit `rig` und `clips`. Clips teilen sich alle Figuren über ein Skelett; ein neuer Clip ist ein Eintrag in `assets/pipeline/animation.json`, danach `animate` und `clips`. Spec: `docs/specs/animation.md`. (Test: "rigged figures stand on the ground…", Rust-Test `every_figure_model_is_rigged_with_the_clip_skeleton`)

@@ -3,7 +3,7 @@
     id: "chr_mid_m_a",
     version: 1,
     prompt: "middle-aged man resident with oversized head, head about one fifth of body height, short dark brown hair and round brown beard, plain single-color shirt and trousers, sturdy shoes, full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
-    meshy_tasks: [(stage: "concept", task_id: "01a2516b-4c98-70d0-a993-8fb87c22089b", credits: 6), (stage: "model", task_id: "01a2516b-dc45-76b3-b6ba-0cf75f6e0204", credits: 15)],
+    meshy_tasks: [(stage: "concept", task_id: "01a2516b-4c98-70d0-a993-8fb87c22089b", credits: 6), (stage: "model", task_id: "01a2516b-dc45-76b3-b6ba-0cf75f6e0204", credits: 15), (stage: "rig", task_id: "01a255cf-922a-76a7-93f1-8ecad8f76f9a", credits: 5)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",
     post: (rotate_y_deg: 0, scale: (1.7845, 1.7845, 1.7845)),

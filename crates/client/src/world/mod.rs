@@ -13,8 +13,10 @@
 //! The view never changes the game state: it advances time and reads.
 
 pub mod agents;
+pub mod anim;
 pub mod blocks;
 pub mod daylight;
+pub mod doors;
 pub mod furniture;
 pub mod camera;
 pub mod cover;
@@ -29,7 +31,9 @@ pub mod poly;
 pub mod streets;
 pub mod style;
 pub mod terrain;
+pub mod signals;
 pub mod trip;
+pub mod walk;
 
 use bevy::asset::embedded_asset;
 use bevy::light::CascadeShadowConfigBuilder;
@@ -124,10 +128,20 @@ pub struct CityView {
     pub street_overlaps: Vec<[f32; 2]>,
     /// Junctions with arms meeting at a sharp angle: x, z, degrees.
     pub sharp_junctions: Vec<[f32; 3]>,
+    /// Traffic lights as drawn, until their lamps are lit (`signals`).
+    pub signal_heads: Vec<streets::SignalHead>,
+    /// Parking bays of the streets, until the parked cars take them.
+    pub bays: Vec<procgen::roads::ParkingBay>,
+    /// Self-check of the kerb parking: cars put in bays, houses that found
+    /// no free bay, pairs of taken bays closer than a car's length (two cars
+    /// would overlap) and taken bays off the asphalt.
+    pub kerb_parking: [usize; 4],
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
     /// Sheds and rear houses at the back of the yards.
     pub outbuildings: usize,
+    /// Shops, kiosks and workshops drawn in the ground floor of a house.
+    pub ground_trades: usize,
     /// Self-check: objects that would have stood in a street's space
     /// (carriageway, parking, sidewalk), by source; trees, sheds and props
     /// are left out there, buildings only counted.
@@ -150,6 +164,10 @@ pub struct CityView {
     /// vehicles in their lane (from the street class).
     pub walk_offset_m: f32,
     pub drive_offset_m: f32,
+    /// Height above the ground of figures on the sidewalk and on the
+    /// carriageway (crossings).
+    pub sidewalk_y_m: f32,
+    pub carriageway_y_m: f32,
     /// Building id -> face position (metres).
     pub buildings: HashMap<u64, (i64, i64)>,
     /// Half the side of the square that holds all buildings, metres.
@@ -193,6 +211,8 @@ impl Plugin for WorldPlugin {
         app.add_plugins((
             MaterialPlugin::<TerrainMaterial>::default(),
             MaterialPlugin::<sea::WaterMaterial>::default(),
+            anim::FigurePlugin { root: self.root.clone() },
+            doors::DoorPlugin { root: self.root.clone() },
         ))
             .insert_resource(style)
             .insert_resource(palette)
@@ -224,7 +244,9 @@ impl Plugin for WorldPlugin {
                 (
                     advance_sim,
                     agents::handle_events,
-                    agents::move_travellers,
+                    agents::move_travellers.before(anim::choose_lod),
+                    agents::move_walkers.before(anim::choose_lod),
+                    signals::switch,
                     agents::drop_stale,
                 )
                     .chain()
@@ -736,8 +758,12 @@ fn start_game(
         dead_ends: streets.dead_ends,
         street_overlaps: streets.overlaps,
         sharp_junctions: streets.sharp,
+        signal_heads: streets.signal_heads,
+        bays: streets.bays,
+        kerb_parking: [0; 4],
         code_houses: 0,
         outbuildings: 0,
+        ground_trades: 0,
         in_street: Default::default(),
         asphalt: streets.asphalt,
         cover: cover.chunks,
@@ -746,6 +772,8 @@ fn start_game(
         cover_pieces: cover.pieces,
         walk_offset_m: (carriageway + sidewalk) / 2.0,
         drive_offset_m: carriageway / 4.0,
+        sidewalk_y_m: style.road_lift_m + kit.num("road.curb_height"),
+        carriageway_y_m: style.road_lift_m + kit.num("road.surface_height"),
         buildings,
         extent_m: reach as f32,
         chunks_total: chunk_queue.len(),
@@ -794,8 +822,10 @@ fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::Cod
     // a row end is always built by the kit: it dresses the open side with
     // windows instead of the blank firewall a Meshy row model needs there
     let end = p.attached && (p.open_left || p.open_right);
-    let picked = end || !row_type || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
-    if !(joined(ty, p.attached) && ty.kind == content::BuildingKind::Home && picked) {
+    // a house with a shop, kiosk or workshop below is always built by the kit
+    let trade = p.ground_building.is_some();
+    let picked = trade || end || !row_type || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
+    if !((trade || joined(ty, p.attached)) && ty.kind == content::BuildingKind::Home && picked) {
         return None;
     }
     let wealth = wealth_level(ty.wealth);
@@ -804,7 +834,10 @@ fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::Cod
     // over the footprint, so that a narrow plot gets a taller house
     let space = ty.residents as f32 * style.m2_per_resident[usize::from(wealth)];
     let storeys = (space / (w * d).max(1.0)).round().clamp(f32::from(style.storeys.0), f32::from(style.storeys.1)) as u8;
-    let mut lot = Lot::new(w, d, Use::Home, wealth, id).storeys(storeys);
+    // the game's own storey count wins where it gives one
+    let storeys = if p.storeys > 0 { p.storeys } else { storeys };
+    let usage = if trade { Use::HomeShop } else { Use::Home };
+    let mut lot = Lot::new(w, d, usage, wealth, id).storeys(storeys);
     // the plot's left neighbour stands to the left seen from the street,
     // which is the kit's -X ("right" seen from the house)
     let (plot_left, plot_right) = (p.open_left || !p.attached, p.open_right || !p.attached);
@@ -851,6 +884,9 @@ fn populate(
     );
     let by_building: HashMap<u64, &plots::Plot> =
         plot_list.iter().filter_map(|p| Some((p.building?, p))).collect();
+    // shops, kiosks and workshops on the ground floor of a house: the house
+    // draws them, they are no house of their own
+    let ground_floor: HashSet<u64> = plot_list.iter().filter_map(|p| p.ground_building).collect();
     let kit = view.kit.clone();
     let palette_index = |id: &str| kit.palette.index(id).unwrap_or(0);
     let mut drape = plots::Drape::default();
@@ -869,6 +905,10 @@ fn populate(
     let mut plot_wealth: HashMap<u64, u8> = HashMap::default();
     for b in list["buildings"].as_array().into_iter().flatten() {
         let id = b["building"].as_u64().unwrap_or(0);
+        if ground_floor.contains(&id) {
+            view.ground_trades += 1;
+            continue;
+        }
         let Some(ty) = b["type"]
             .as_str()
             .and_then(|t| protocol::BuildingTypeId::new(t).ok())
@@ -1017,17 +1057,19 @@ fn populate(
     let housed: Vec<&plots::Plot> = plot_list.iter().filter(|p| p.house.is_some()).collect();
     // where the cars of each house park: on its plot, then at the kerb
     let mut car_places = parked::Places::default();
+    let mut kerb_wanted: Vec<(u64, [f32; 2], usize)> = Vec::new();
     for p in housed.iter() {
         let parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
         drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
         if let Some(building) = p.building {
-            let s = &style.plots;
-            let kerb = plots::kerb_places(p, s.kerb_park_m, s.kerb_spacing_m, s.kerb_cars_max);
-            let places = parts.cars.iter().chain(&kerb).map(|&(at, turn)| {
+            let places = parts.cars.iter().map(|&(at, turn)| {
                 let (x, y) = p.face(at);
                 Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y))).with_rotation(Quat::from_rotation_y(p.yaw() + turn))
             });
             car_places.by_building.insert(building, places.collect());
+            let (fx, fy) = p.face([0.0, p.depth / 2.0]);
+            let front = frame.to_scene(fx, fy, 0.0);
+            kerb_wanted.push((building, [front.x, front.z], plots::kerb_cars(p, style.plots.kerb_spacing_m, style.plots.kerb_cars_max)));
         }
         for (i, at, turn) in parts.props {
             yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
@@ -1040,6 +1082,27 @@ fn populate(
             keepout.add_polygon(&p.outline);
         }
     }
+    // then in the bays of the street in front, one car per bay, along the kerb
+    let bays = std::mem::take(&mut view.bays);
+    let at: Vec<[f32; 2]> = bays.iter().map(|b| b.at).collect();
+    let wants: Vec<([f32; 2], usize)> = kerb_wanted.iter().map(|w| (w.1, w.2)).collect();
+    let got = parked::assign_bays(&at, &wants, style.plots.kerb_bay_reach_m);
+    for ((building, _, _), mine) in kerb_wanted.iter().zip(&got) {
+        let places = car_places.by_building.entry(*building).or_default();
+        for &i in mine {
+            let b = bays[i];
+            let (x, y) = frame.to_face(Vec3::new(b.at[0], 0.0, b.at[1]));
+            let lift = style.road_lift_m + kit.num("road.surface_height");
+            places.push(Transform::from_translation(Vec3::new(b.at[0], grid.height_at(x, y) + lift, b.at[1])).with_rotation(Quat::from_rotation_y(b.dir[0].atan2(b.dir[1]))));
+        }
+    }
+    let used: Vec<[f32; 2]> = got.iter().flatten().map(|&i| at[i]).collect();
+    view.kerb_parking = [
+        used.len(),
+        got.iter().filter(|g| g.is_empty()).count(),
+        parked::crowded_pairs(&used, style.plots.kerb_car_length_m),
+        used.iter().filter(|p| view.asphalt.off(**p) > 0.05).count(),
+    ];
     world.insert_resource(parked::ParkedCars::new(car_places));
     for (i, mesh) in plots::fences(&kit, seed, &housed, style.plots.hedge_percent) {
         drape.put(grid, &frame, style.chunk_cells, housed[i].centre, &mesh, housed[i].yaw());
@@ -1151,6 +1214,7 @@ fn populate(
             Name::new(if board { "poster board" } else { "advertising column" }),
         ));
     }
+    signals::spawn(world, link, std::mem::take(&mut view.signal_heads), frame, &style.signals);
     let trees = park_trees.len();
     for (n, (model, (x, y), rot)) in park_trees.into_iter().chain(yard_models).enumerate() {
         if street.contains(x, y, clear) {
@@ -1341,11 +1405,19 @@ pub fn stats(world: &mut World) -> Value {
         "end_walls": view.end_walls,
         "code_houses": view.code_houses,
         "outbuildings": view.outbuildings,
+        "ground_trades": view.ground_trades,
         "in_street": view.in_street,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
         "street_overlaps": view.street_overlaps,
         "sharp_junctions": view.sharp_junctions,
+        "kerb_bays": {
+            "cars": view.kerb_parking[0],
+            "houses_without_bay": view.kerb_parking[1],
+            "overlapping": view.kerb_parking[2],
+            "off_asphalt": view.kerb_parking[3],
+        },
+        "signals": world.get_resource::<signals::SignalStats>().map(|s| json!({"drawn": s.drawn, "following": s.following, "junctions": s.junctions})),
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,
@@ -1362,6 +1434,7 @@ pub fn stats(world: &mut World) -> Value {
             .get_resource::<models::StaticInstances>()
             .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
+    let figures = anim::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
@@ -1387,6 +1460,7 @@ pub fn stats(world: &mut World) -> Value {
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
+        "figures": figures,
         "daylight": daylight::state(world),
         "adverts": adverts,
         "local_time": local_time,
@@ -1542,5 +1616,12 @@ mod tests {
         assert!(code_lot(&flats, &p, 7, &none).is_some());
         p.attached = false;
         assert!(code_lot(&flats, &p, 7, &all).is_none());
+        // a shop on the ground floor: always the kit's, flats above a shop,
+        // with the game's storeys
+        p.ground_building = Some(99);
+        p.storeys = 4;
+        let lot = code_lot(&flats, &p, 7, &none).expect("a house with a ground-floor shop is the kit's");
+        assert_eq!(lot.usage, procgen::building::Use::HomeShop);
+        assert_eq!(lot.storeys, Some(4));
     }
 }

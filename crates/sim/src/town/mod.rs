@@ -154,6 +154,20 @@ pub struct Plot {
     /// A shed or rear house behind the house (set with the house).
     #[serde(default)]
     pub outbuilding: Option<Outbuilding>,
+    /// Storeys of the house (0 while no house stands here).
+    #[serde(default)]
+    pub storeys: u8,
+    /// What the ground floor of the house is used for.
+    #[serde(default)]
+    pub ground_use: content::GroundUse,
+    /// The shop or workshop in the ground floor of a house with flats
+    /// above: a building of its own (global index) on the same plot.
+    #[serde(default)]
+    pub ground_building: Option<u32>,
+    /// A hall stands here: the side with its loading gates and ramps,
+    /// seen from the street.
+    #[serde(default)]
+    pub hall_yard: Option<content::HallYard>,
 }
 
 impl Plot {
@@ -222,6 +236,9 @@ pub enum BlockKind {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Block {
     pub kind: BlockKind,
+    /// Building zone: what may stand on the plots of the block.
+    #[serde(default)]
+    pub zone: content::Zone,
     pub central: bool,
     pub area_m2: u32,
     pub outline: Vec<(i32, i32)>,
@@ -273,6 +290,25 @@ pub struct Site<'a> {
     pub row_fronts_m: &'a [u32],
     /// Module of the building grid in metres.
     pub module_m: u32,
+    /// Land the industrial and the trade estate of the town need, in m².
+    pub estates_m2: (u64, u64),
+    /// Frontage the buildings of the estates ask for.
+    pub estate_fronts_m: &'a [u32],
+    /// Plots the halls of the estates ask for, the largest first.
+    pub hall_plots: &'a [HallPlot],
+}
+
+/// The plot a hall asks for, in metres: width and depth, the least depth
+/// it makes do with, and the land that stays free before the hall, to
+/// each side of it and behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HallPlot {
+    pub width_m: u32,
+    pub depth_m: u32,
+    pub depth_min_m: u32,
+    pub front_m: u32,
+    pub side_m: u32,
+    pub back_m: u32,
 }
 
 /// Rivers farther away than this never matter for a town.
@@ -313,7 +349,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     let half = radius * 3 / 2 + 1000;
     let mut map = site::SiteMap::new(&near, p, site.face, m, half);
     let net = net::Net::new(&mut map, m, radius, centre_radius);
-    let (lines, square) = net.build(rng, site);
+    let (lines, square, estate_seat) = net.build(rng, site);
     // Outside the core a street may end blind: suburbs branch out, they
     // are no closed net.
     let blind = i64::from(p.dead_end_min_m) * 10;
@@ -406,6 +442,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         block_of_face[fi] = Some(blocks.len() as u32);
         blocks.push(Block {
             kind,
+            zone: content::Zone::Housing,
             central: geom::in_core(c, m, centre_radius, p.centre.edge_swing_permille),
             area_m2: (area_dm2 / 100) as u32,
             outline: outline.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(),
@@ -436,6 +473,17 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         });
     }
 
+    let flat: Vec<(i32, i32)> = nodes.iter().map(|q| (q.0 as i32, q.1 as i32)).collect();
+    zone_blocks(
+        &mut blocks,
+        &flat,
+        &segments,
+        m,
+        radius,
+        p.zone_ring_permille,
+        (site.estates_m2, estate_seat),
+    );
+
     let plots = parcels::cut(
         &parcels::Input {
             p,
@@ -450,6 +498,8 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             landmarks: site.landmarks,
             fronts_m: site.fronts_m,
             row_fronts_m: site.row_fronts_m,
+            estate_fronts_m: site.estate_fronts_m,
+            hall_plots: site.hall_plots,
             module_m: site.module_m,
         },
         &mut map,
@@ -478,6 +528,148 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         segments,
         blocks,
         plots,
+    }
+}
+
+/// Building zones (Keith, 08.12.2026: zones as in European towns, no home
+/// between two factories). The core is a mixed zone. One estate grows from
+/// a block on a main road at two thirds of the town radius, block by
+/// block: industry first, trade around it, so that industry never borders
+/// housing.
+fn zone_blocks(
+    blocks: &mut [Block],
+    nodes: &[(i32, i32)],
+    segments: &[RoadSegment],
+    m: P,
+    radius: i64,
+    ring_permille: (u32, u32),
+    (need_m2, net_seat): ((u64, u64), Option<P>),
+) {
+    use content::Zone;
+    use std::collections::{BTreeMap, BTreeSet};
+    type Side = ((i32, i32), (i32, i32));
+    let side = |a: (i32, i32), b: (i32, i32)| -> Side { if a <= b { (a, b) } else { (b, a) } };
+    for b in blocks.iter_mut() {
+        if b.kind == BlockKind::Housing && b.central {
+            b.zone = Zone::Mixed;
+        }
+    }
+    if need_m2.0 + need_m2.1 == 0 {
+        return;
+    }
+    let main: BTreeSet<Side> = segments
+        .iter()
+        .filter(|s| s.class == RoadClass::Main)
+        .map(|s| side(nodes[s.a as usize], nodes[s.b as usize]))
+        .collect();
+    let sides_of = |b: &Block| -> Vec<Side> {
+        (0..b.outline.len())
+            .map(|i| side(b.outline[i], b.outline[(i + 1) % b.outline.len()]))
+            .collect()
+    };
+    let mut at: BTreeMap<Side, Vec<u32>> = BTreeMap::new();
+    for (i, b) in blocks.iter().enumerate() {
+        for s in sides_of(b) {
+            at.entry(s).or_default().push(i as u32);
+        }
+    }
+    let next: Vec<Vec<u32>> = blocks
+        .iter()
+        .enumerate()
+        .map(|(i, b)| {
+            let mut n: Vec<u32> = sides_of(b)
+                .iter()
+                .flat_map(|s| at[s].iter().copied())
+                .filter(|&j| j as usize != i)
+                .collect();
+            n.sort_unstable();
+            n.dedup();
+            n
+        })
+        .collect();
+    let mid: Vec<P> = blocks
+        .iter()
+        .map(|b| {
+            let o: Vec<P> = b
+                .outline
+                .iter()
+                .map(|q| (i64::from(q.0), i64::from(q.1)))
+                .collect();
+            centroid(&o)
+        })
+        .collect();
+    let (from, seat) = (
+        radius * i64::from(ring_permille.0) / 1000,
+        radius * i64::from(ring_permille.1) / 1000,
+    );
+    let free = |i: usize| blocks[i].kind == BlockKind::Housing && dist(mid[i], m) >= from;
+    // The estate starts at a main road, takes whole blocks next to each
+    // other: as many as bring it nearest to the land its buildings need,
+    // and at least the land of the industry. Of the places to start, the
+    // one nearest its seat in the ring that has room enough.
+    let need = need_m2.0 + need_m2.1;
+    let grow = |seed: usize| -> (Vec<usize>, u64) {
+        let mut area = u64::from(blocks[seed].area_m2);
+        let mut estate = vec![seed];
+        while area < need {
+            let Some(b) = estate
+                .iter()
+                .flat_map(|&e| next[e].iter().map(|&j| j as usize))
+                .filter(|&j| free(j) && !estate.contains(&j))
+                .min_by_key(|&j| (dist(mid[j], mid[seed]), j))
+            else {
+                break;
+            };
+            let more = u64::from(blocks[b].area_m2);
+            if area >= need_m2.0 && (area + more).saturating_sub(need) > need - area {
+                break;
+            }
+            area += more;
+            estate.push(b);
+        }
+        (estate, area)
+    };
+    let mut seeds: Vec<usize> = (0..blocks.len())
+        .filter(|&i| free(i) && sides_of(&blocks[i]).iter().any(|s| main.contains(s)))
+        .collect();
+    // The net has laid out large blocks around its seat for the estate:
+    // it starts there.
+    seeds.sort_by_key(|&i| match net_seat {
+        Some(q) => (dist(mid[i], q), i),
+        None => ((dist(mid[i], m) - seat).abs(), i),
+    });
+    let grown: Vec<(Vec<usize>, u64)> = seeds.into_iter().map(grow).collect();
+    let enough = |area: u64| area * 3 >= need * 2 && area <= need * 2;
+    let Some((estate, _)) = grown
+        .iter()
+        .find(|g| enough(g.1))
+        .or_else(|| grown.iter().filter(|g| g.1 <= need * 2).max_by_key(|g| g.1))
+        .or_else(|| grown.iter().filter(|_| need_m2.0 > 0).min_by_key(|g| g.1))
+        .cloned()
+    else {
+        return;
+    };
+    let mut taken = 0u64;
+    for &b in &estate {
+        blocks[b].zone = if taken < need_m2.0 {
+            Zone::Industry
+        } else {
+            Zone::Trade
+        };
+        taken += u64::from(blocks[b].area_m2);
+    }
+    // No homes alone next to industry: the blocks around it are mixed.
+    for &b in &estate {
+        if blocks[b].zone != Zone::Industry {
+            continue;
+        }
+        for &j in &next[b] {
+            if blocks[j as usize].kind == BlockKind::Housing
+                && blocks[j as usize].zone == Zone::Housing
+            {
+                blocks[j as usize].zone = Zone::Mixed;
+            }
+        }
     }
 }
 

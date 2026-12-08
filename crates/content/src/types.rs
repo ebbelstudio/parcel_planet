@@ -248,6 +248,39 @@ pub enum BuildingForm {
     Landmark,
 }
 
+/// What the ground floor of a house is used for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GroundUse {
+    #[default]
+    Home,
+    Shop,
+    Kiosk,
+    Workshop,
+}
+
+/// Building zones of a town, as European towns keep them apart: no home
+/// stands between factories. Ordered from quiet to loud.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Zone {
+    /// Homes, with the shops a neighbourhood needs.
+    #[default]
+    Housing,
+    /// The core: homes, shops, offices and small workshops side by side.
+    Mixed,
+    /// Trade estate: workshops, halls, markets; no homes.
+    Trade,
+    /// Industrial estate: factories and large halls; no homes.
+    Industry,
+}
+
+fn one_storey() -> (u8, u8) {
+    (1, 1)
+}
+
 /// Building type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -266,6 +299,53 @@ pub struct Building {
     pub models: Vec<String>,
     #[serde(default)]
     pub form: BuildingForm,
+    /// Fewest and most storeys of a house of this type.
+    #[serde(default = "one_storey")]
+    pub storeys: (u8, u8),
+    /// Shops and small workplaces: what they are as the ground floor of a
+    /// house. None: by kind (a shop is a shop, anything else a home), and
+    /// a workplace without it never moves into a ground floor.
+    #[serde(default)]
+    pub ground: Option<GroundUse>,
+    /// Workplaces that belong into a trade or industrial estate (`trade`,
+    /// `industry`): they stand there and not among homes. In the core
+    /// (mixed zone) a trade building may still stand in a row.
+    #[serde(default)]
+    pub zone: Option<Zone>,
+    /// A hall built by code instead of a model (`models` stays empty):
+    /// what it is used for. A hall stands in an estate only, and its
+    /// footprint is the size it has on a plot that is large enough; on a
+    /// smaller plot the hall is smaller (see `hall_min_permille`).
+    #[serde(default)]
+    pub hall: Option<HallTrade>,
+    /// Halls: depth of the forecourt between street and building, the
+    /// car park of a supermarket.
+    #[serde(default)]
+    pub forecourt_m: u32,
+    /// Towns with fewer inhabitants get no building of this type.
+    #[serde(default)]
+    pub min_population: u32,
+}
+
+/// What a hall is used for; the look follows from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HallTrade {
+    Workshop,
+    Warehouse,
+    Factory,
+    /// Supermarket: glazed front to the car park, loading at the back.
+    Market,
+}
+
+/// Side of a hall with the loading gates and ramps, seen from the street.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HallYard {
+    Front,
+    Left,
+    Back,
+    Right,
 }
 
 /// Parameters of world and city generation.
@@ -324,9 +404,18 @@ impl WorldGen {
             out.push((format!("streets.width_m.{k}"), v));
         }
         let centre = &s.centre;
-        out.push(("streets.centre.landmark_plot_m.0".into(), centre.landmark_plot_m.0));
-        out.push(("streets.centre.landmark_plot_m.1".into(), centre.landmark_plot_m.1));
-        for (name, p) in [("streets.centre.plots", &centre.plots), ("streets.plots", &s.plots)] {
+        out.push((
+            "streets.centre.landmark_plot_m.0".into(),
+            centre.landmark_plot_m.0,
+        ));
+        out.push((
+            "streets.centre.landmark_plot_m.1".into(),
+            centre.landmark_plot_m.1,
+        ));
+        for (name, p) in [
+            ("streets.centre.plots", &centre.plots),
+            ("streets.plots", &s.plots),
+        ] {
             for (i, w) in p.widths_m.iter().enumerate() {
                 out.push((format!("{name}.widths_m.{i}"), *w));
             }
@@ -365,6 +454,33 @@ pub struct StreetGen {
     /// this wide.
     pub drive_m: u32,
     pub passage_house_m: u32,
+    /// A shop, kiosk or small workshop can be the ground floor of a row
+    /// house with flats above: per mille of the homes in rows on busy
+    /// streets (main roads, around the market) and elsewhere that take one
+    /// while such a business looks for a place.
+    #[serde(default)]
+    pub ground_trade_busy_permille: u32,
+    #[serde(default)]
+    pub ground_trade_permille: u32,
+    /// Land of a trade or industrial estate, per mille of the plots its
+    /// buildings ask for (streets and odd ends come on top). 0: no
+    /// estates, such buildings stand anywhere.
+    #[serde(default)]
+    pub zone_plot_permille: u32,
+    /// Where the estate lies, per mille of the town radius: no nearer to
+    /// the centre than the first, its first block nearest the second
+    /// (measured: on a main road at half to two thirds of the radius).
+    #[serde(default)]
+    pub zone_ring_permille: (u32, u32),
+    /// Land round a hall on its plot, per mille of the hall: to each side
+    /// of its width, and before and behind its depth together (a third
+    /// of it lies before the hall, the rest is the yard behind).
+    #[serde(default)]
+    pub hall_margin_permille: (u32, u32),
+    /// A hall on a plot too small for its footprint is built smaller,
+    /// down to this share of its width and depth.
+    #[serde(default)]
+    pub hall_min_permille: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.
@@ -432,6 +548,15 @@ pub struct NetGen {
     pub block_m: ((u32, u32), (u32, u32)),
     /// A block is split when its middle lies further from every street.
     pub split_room_m: (u32, u32),
+    /// Trade and industrial estates have larger blocks and a thinner net
+    /// (`docs/berichte/stadtmuster-gewerbe.md`). Like `spacing_m`,
+    /// `block_m` and `split_room_m`, as pairs for (trade, industry).
+    pub estate_spacing_m: ((u32, u32), (u32, u32)),
+    pub estate_block_m: ((u32, u32), (u32, u32)),
+    pub estate_split_room_m: (u32, u32),
+    /// Land the net lays out for an estate, in per mille of the land its
+    /// plots need: streets and odd corners take the rest.
+    pub estate_land_permille: u32,
     /// Streets run straight and turn only at kinks this far apart, by at
     /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
     /// The distance is a range for the centre and one for the outside.
@@ -1059,10 +1184,14 @@ pub struct TrafficBalance {
     pub car_length_dm: u32,
     pub gap_dm: u32,
     pub car_width_dm: u32,
-    /// Share of the street width that is carriageway, per road class, in
-    /// permille (as the client draws it: carriageway over carriageway plus
-    /// both sidewalks). A lane lies in the middle of its half.
-    pub carriageway_permille: (u32, u32, u32),
+    /// Cross-section per road class (lane, street, main) as the client
+    /// draws it: carriageway, one parking strip and one sidewalk; house
+    /// line to house line is carriageway + 2 parking + 2 sidewalks. A lane
+    /// lies in the middle of its half of the carriageway; the kerb lies
+    /// behind the parking strip.
+    pub carriageway_dm: (u32, u32, u32),
+    pub parking_dm: (u32, u32, u32),
+    pub sidewalk_dm: (u32, u32, u32),
     /// Street geometry as the client draws it: radius of rounded bends of
     /// the centre line, of curb corners at junctions, and how far the
     /// turning circle at a blind end reaches past the carriageway (its
@@ -1070,6 +1199,24 @@ pub struct TrafficBalance {
     pub bend_radius_dm: u32,
     pub curb_radius_dm: u32,
     pub turning_extra_dm: u32,
+    /// Pedestrian crossings at junctions of three or more arms: middle of
+    /// the crossing and the stop line behind it, from the edge of the
+    /// junction plate.
+    pub crossing_dm: u32,
+    pub stop_line_dm: u32,
+    /// Traffic lights where a main road meets: green per arm in turn, then
+    /// for all pedestrians.
+    pub signal_car_green_ms: u32,
+    pub signal_walk_green_ms: u32,
+    /// Stepping out of or into a building, getting into and out of a car.
+    pub door_ms: u32,
+    pub board_ms: u32,
+    pub alight_ms: u32,
+    /// Street time (Keith, 08.12.2026): movements in the cities run this
+    /// many times slower than the clock, so that cars and people move at a
+    /// believable speed on screen. All street times above count in street
+    /// time.
+    pub street_slowdown: u32,
 }
 
 impl TrafficBalance {

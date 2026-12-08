@@ -3,7 +3,7 @@
     id: "chr_rich_f_g",
     version: 1,
     prompt: "elderly woman, grey hair in a bun, walking stick with oversized head, head about one fifth of body height, elegant well-fitted clothes, coat and scarf, shoes, full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
-    meshy_tasks: [(stage: "concept", task_id: "01a25193-8d30-7068-8026-30c5c442bb8f", credits: 6), (stage: "restyle", task_id: "01a25193-d84c-7299-8f08-7f2990723e76", credits: 6), (stage: "model", task_id: "01a25196-7078-7550-b476-e5a1eb517a7f", credits: 15)],
+    meshy_tasks: [(stage: "concept", task_id: "01a25193-8d30-7068-8026-30c5c442bb8f", credits: 6), (stage: "restyle", task_id: "01a25193-d84c-7299-8f08-7f2990723e76", credits: 6), (stage: "model", task_id: "01a25196-7078-7550-b476-e5a1eb517a7f", credits: 15), (stage: "rig", task_id: "01a255d1-206b-759e-89b3-8771735844c5", credits: 5)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",
     post: (rotate_y_deg: 0, scale: (1.6586, 1.6586, 1.6586)),

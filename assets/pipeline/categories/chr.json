@@ -9,5 +9,6 @@
   "required_nodes": [],
   "required_materials": [],
   "sockets": {},
-  "_doc": "Residents carry no firm colours; worker variants (drivers, staff) get their own category file with firm_primary."
+  "_doc": "Residents carry no firm colours; worker variants (drivers, staff) get their own category file with firm_primary. rigged: the game file comes from Meshy rigging (pp-assets rig, then clips), processing writes the unrigged model to assets/raw/<id>/static.glb.",
+  "rigged": true
 }
