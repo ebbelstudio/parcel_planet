@@ -802,7 +802,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         self.free = true;
         // The net becomes a graph once; the pieces of a block that was
         // split are cut from its outline and looked at again.
-        let graph = graph::build(&self.lines, self.m, half, merge);
+        let graph = graph::build(&self.lines, self.m, half, merge, |_| false);
         let mut todo: Vec<(Vec<P>, u32)> = graph
             .faces()
             .iter()

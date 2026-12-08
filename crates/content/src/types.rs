@@ -343,6 +343,8 @@ pub struct StreetGen {
     /// Cities from this many citizens get a ring road, at this share of
     /// the city radius.
     pub ring_min_population: u32,
+    /// Outside the centre a street of at least this length may end blind.
+    pub dead_end_min_m: u32,
     pub ring_radius_permille: u32,
     /// How far the ring road swings in and out of its radius.
     pub ring_swing_permille: u32,

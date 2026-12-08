@@ -1455,6 +1455,7 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
         st.area_per_building_m2,
         st.citizens_per_park,
         st.max_attempts,
+        st.dead_end_min_m,
         st.drive_m,
         st.passage_house_m,
         st.centre.exit_m,

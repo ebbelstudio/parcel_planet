@@ -76,6 +76,8 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Lücken:** Ein Gartengrundstück nimmt in einer Kurve mehr Straßenfront, bis das Haus hinten seine Breite hat; ein Fächer in enger Kurve geht an die Nachbarn. In der bebauten Fläche bleiben höchstens 3 Prozent der Grundstücke leer. (Test: `cities_get_streets_blocks_plots_and_houses`)
 - **Blockinneres:** Land eines bewohnten Blocks, das keinem Grundstück gehört, ist sein gemeinsames Inneres: im Kern gepflasterter Hof, außerhalb Wiese mit Bäumen. Gärten wachsen bis `reach_m` (70 m) in den Block. Grundstücke ohne Haus jenseits der bebauten Fläche sind Reserve und sehen aus wie das umliegende Land.
 
+- **Verästelte Außenbezirke (Keith, 08.12.2026):** Außerhalb des Kerns dürfen Straßen ab `dead_end_min_m` Länge blind enden. Die Außenbezirke sind damit kein geschlossenes Netz mehr, sondern haben Stichstraßen und Sackgassen und fransen nach außen aus. Im Kern bleibt jede Straße an beiden Enden angeschlossen.
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.

@@ -150,6 +150,8 @@ WorldGen(
         cross_stops: (1, 3),
         main_stop_permille: 500,
         ring_min_population: 6000,
+        // Außerhalb des Kerns dürfen Straßen ab dieser Länge als Sackgasse enden.
+        dead_end_min_m: 40,
         ring_radius_permille: 380,
         // Der Ring ist kein Kreis: so weit weicht er vom Radius ab.
         ring_swing_permille: 220,
