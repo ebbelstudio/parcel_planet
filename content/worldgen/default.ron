@@ -151,6 +151,9 @@ WorldGen(
         bend_step_deg: 6,
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
+        // Ein Grundstück im Block ist hinten mindestens so breit, in Promille seiner Front: An der Innenseite
+        // eines Straßenbogens laufen die Seiten zusammen, es endet, bevor es spitz wird. Den Rest nimmt die Gegenseite.
+        taper_min_permille: 500,
         passage_house_m: 8,
         // Laden, Kiosk oder kleine Werkstatt im Erdgeschoss eines Reihenhauses mit Wohnungen darüber:
         // Promille der Wohnhäuser in Zeilen an belebten Straßen bzw. sonst, solange ein solcher Betrieb einen Platz sucht.

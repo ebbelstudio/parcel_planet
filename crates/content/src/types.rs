@@ -458,6 +458,11 @@ pub struct StreetGen {
     /// beside a detached house, or a gateway through a row house at least
     /// this wide.
     pub drive_m: u32,
+    /// A plot in a block is at its back at least this wide, per mille of
+    /// its front: on the inside of a bend its sides close in, and it ends
+    /// where it would become a spike (0: no limit).
+    #[serde(default)]
+    pub taper_min_permille: u32,
     pub passage_house_m: u32,
     /// A shop, kiosk or small workshop can be the ground floor of a row
     /// house with flats above: per mille of the homes in rows on busy

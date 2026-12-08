@@ -1537,9 +1537,32 @@ fn estates_have_larger_blocks() {
 #[test]
 fn plots_stay_inside_their_block() {
     let g = game(6, 4, 60_000);
+    // No spikes (Keith, 08.12.2026: plots on the inside of a bend ran
+    // together to a point): hardly a plot in a block is at its back
+    // narrower than half its front, or has one side twice the other.
+    let (mut plots, mut spikes) = (0, 0);
     for st in &g.state().streets {
         for p in &st.plots {
             assert!(p.depth_dm < 5_000, "plot {} dm deep", p.depth_dm);
         }
+        let d = |a: (i16, i16), b: (i16, i16)| f64::from(a.0 - b.0).hypot(f64::from(a.1 - b.1));
+        for p in st
+            .plots
+            .iter()
+            .filter(|p| p.block.is_some() && !p.landmark && !p.corner)
+        {
+            let o = p.outline;
+            let (s0, s1) = (d(o[0], o[3]), d(o[1], o[2]));
+            plots += 1;
+            spikes += usize::from(
+                d(o[2], o[3]) * 1000.0 < d(o[0], o[1]) * 450.0
+                    || s0.max(s1) > 2.0 * s0.min(s1) + 30.0,
+            );
+        }
     }
+    println!("spikes: {spikes} of {plots} plots in blocks");
+    assert!(
+        spikes * 100 <= plots,
+        "{spikes} of {plots} plots are spikes"
+    );
 }
