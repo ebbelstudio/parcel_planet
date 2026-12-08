@@ -16,6 +16,10 @@ node src/cli.mjs model <id>                 # Image to 3D, lädt sofort nach ass
 node src/cli.mjs process <id>               # Nachbearbeitung nach assets/models/<kürzel>/
 node src/cli.mjs check [<id>]               # Prüfung, schreibt Ergebnis in .meta.ron
 node src/cli.mjs sheet                      # Kontaktblatt nach assets/contact-sheets/
+node src/cli.mjs rig [<id>]                 # Figuren riggen (Meshy, 5 Credits je Figur), nach assets/raw/<id>/rig/
+node src/cli.mjs animate                    # Bibliotheks-Clips aus assets/pipeline/animation.json auf die Referenzfigur
+node src/cli.mjs clips                      # assets/anim/chr/clips.glb und clips.json, geriggte Figuren nach assets/models/chr/
+node src/cli.mjs animsheet [<id>...]        # Kontaktblatt Figuren × Clips
 npm test                                    # unter 2 Sekunden
 ```
 
@@ -30,3 +34,4 @@ Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
 - Rohdaten in assets/raw (nicht eingecheckt) sind die einzige Kopie, Meshy löscht nach 3 Tagen. Nicht löschen. Die Pipeline schreibt sie immer in den Hauptordner, auch aus einem Worktree (`PP_RAW_DIR` ändert den Ort). (Wächter: `tools/asset-pipeline/src/config.mjs`)
 - Blumen werden in Code gebaut, nicht in Meshy: Vorlage mit Feld `procedural`, Bau mit `node src/cli.mjs process <id>`. Farben nur aus der Palette, das Material `petal` färbt das Spiel ein. (Test: "procedural flowers: palette colours…")
 - Freigabe steht im Feld `approval` der meta.ron-Datei neben dem Modell. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)
+- Figuren (`chr`) sind geriggt: `process` schreibt sie nach `assets/raw/<id>/static.glb`, die Spieldatei entsteht erst mit `rig` und `clips`. Clips teilen sich alle Figuren über ein Skelett; ein neuer Clip ist ein Eintrag in `assets/pipeline/animation.json`, danach `animate` und `clips`. Spec: `docs/specs/animation.md`. (Test: "rigged figures stand on the ground…", Rust-Test `every_figure_model_is_rigged_with_the_clip_skeleton`)

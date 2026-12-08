@@ -8,13 +8,21 @@
   "crossfade_s": 0.2,
   "resample_tolerance": 0.0005,
   "standing_clip": "idle",
+  "lod": {
+    "_doc": "Detail levels of figures (docs/specs/animation.md, Animations-LOD). Up to skinned_m from the camera a figure plays its clips on the skeleton and, up to shadow_m, casts a shadow; beyond skinned_m, it shows poses baked once per model, clip and frame (pose_frames of each clip), without skeleton or shadow; beyond still_m its pose stops changing. hysteresis_m keeps figures at the border from switching back and forth.",
+    "skinned_m": 80.0,
+    "shadow_m": 40.0,
+    "still_m": 300.0,
+    "hysteresis_m": 5.0
+  },
   "clips": [
     {
       "name": "idle",
       "source": "library",
       "action_id": 0,
       "key": "Idle",
-      "loop": true
+      "loop": true,
+      "pose_frames": 1
     },
     {
       "name": "walk",
@@ -22,6 +30,7 @@
       "action_id": 30,
       "key": "Casual_Walk",
       "loop": true,
+      "pose_frames": 4,
       "in_place": true
     },
     {
@@ -29,14 +38,16 @@
       "source": "library",
       "action_id": 338,
       "key": "Short_Breathe_and_Look_Around",
-      "loop": true
+      "loop": true,
+      "pose_frames": 1
     },
     {
       "name": "door_open",
       "source": "library",
       "action_id": 285,
       "key": "open_door",
-      "loop": false
+      "loop": false,
+      "pose_frames": 2
     },
     {
       "name": "walk_carry_bag",
@@ -44,6 +55,7 @@
       "action_id": 43,
       "key": "Handbag_Walk",
       "loop": true,
+      "pose_frames": 4,
       "in_place": true
     },
     {
@@ -52,6 +64,7 @@
       "action_id": 551,
       "key": "Carry_Heavy_Object_Walk",
       "loop": true,
+      "pose_frames": 4,
       "in_place": true
     },
     {
@@ -59,28 +72,32 @@
       "source": "library",
       "action_id": 33,
       "key": "Chair_Sit_Idle_M",
-      "loop": true
+      "loop": true,
+      "pose_frames": 1
     },
     {
       "name": "talk",
       "source": "library",
       "action_id": 56,
       "key": "Stand_and_Chat",
-      "loop": true
+      "loop": true,
+      "pose_frames": 1
     },
     {
       "name": "sit_down",
       "source": "library",
       "action_id": 57,
       "key": "Stand_to_Sit_Transition_M",
-      "loop": false
+      "loop": false,
+      "pose_frames": 2
     },
     {
       "name": "stand_up",
       "source": "library",
       "action_id": 53,
       "key": "Sit_to_Stand_Transition_M",
-      "loop": false
+      "loop": false,
+      "pose_frames": 2
     }
   ]
 }

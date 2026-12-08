@@ -28,6 +28,8 @@ pub struct Args {
     pub citizens: Option<u32>,
     /// Firms of the new game: the player plus competitors for the ranking.
     pub firms: u32,
+    /// Animation gallery: this many walking figures instead of the clip grid (load test).
+    pub crowd: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +61,7 @@ impl Default for Args {
             city: None,
             citizens: None,
             firms: 4,
+            crowd: None,
         }
     }
 }
@@ -115,6 +118,7 @@ impl Args {
                         return Err("--firms: at least the player's firm is needed".into());
                     }
                 }
+                "--crowd" => a.crowd = Some(value()?.parse().map_err(|e| format!("--crowd: {e}"))?),
                 other => return Err(format!("unknown option {other}")),
             }
         }

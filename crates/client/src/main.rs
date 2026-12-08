@@ -106,7 +106,7 @@ fn main() -> AppExit {
                 });
         }
         args::View::Figures => {
-            app.add_plugins(figures::FigureGalleryPlugin { root: root.clone() });
+            app.add_plugins(figures::FigureGalleryPlugin { root: root.clone(), crowd: args.crowd });
         }
         args::View::World => {
             app.add_plugins(hud::HudPlugin);
