@@ -96,6 +96,11 @@ pub struct Lot {
     pub open_left: bool,
     /// No neighbour on the -X side.
     pub open_right: bool,
+    /// The open +X side faces a street too (corner house): it is dressed
+    /// like the front.
+    pub street_left: bool,
+    /// The open -X side faces a street too.
+    pub street_right: bool,
     /// A gateway through the ground floor to the yard.
     pub passage: bool,
     /// Stable key of the house (building or plot id).
@@ -104,13 +109,21 @@ pub struct Lot {
 
 impl Lot {
     pub fn new(w: f32, d: f32, usage: Use, wealth: u8, key: u64) -> Self {
-        Self { w, d, storeys: None, usage, wealth: wealth.min(2), open_left: true, open_right: true, passage: false, key }
+        Self { w, d, storeys: None, usage, wealth: wealth.min(2), open_left: true, open_right: true, street_left: false, street_right: false, passage: false, key }
     }
 
     /// A house inside a row: both sides are party walls.
     pub fn attached(mut self) -> Self {
         self.open_left = false;
         self.open_right = false;
+        self
+    }
+
+    /// The end of a row at a street corner: party wall on one side, a
+    /// second front on the other (`left`: the +X side).
+    pub fn corner(mut self, left: bool) -> Self {
+        (self.open_left, self.open_right) = (left, !left);
+        (self.street_left, self.street_right) = (left, !left);
         self
     }
 
@@ -892,10 +905,18 @@ pub fn build(kit: &Kit, seed: u64, d: &Design) -> Mesh {
     m.quad([hw, 0.0, hd], [hw, 0.0, -hd], [hw, h, -hd], [hw, h, hd], left);
     m.quad([-hw, 0.0, -hd], [-hw, 0.0, hd], [-hw, h, hd], [-hw, h, -hd], right);
 
-    front(kit, &mut m, d, &c, h, &mut rng);
+    let ridge_along_x = matches!(d.roof, Roof::Eaves | Roof::Mansard);
+    let flat_eaves = matches!(d.roof, Roof::Hip | Roof::Flat);
+    let main = Face { w, bays: d.bays, door_bay: Some(d.door_bay), passage_bay: d.passage_bay, under_eaves: ridge_along_x || flat_eaves, primary: true, yaw: 0.0, at: [0.0, 0.0, hd] };
+    street_face(kit, &mut m, d, &c, &main, h, &mut rng);
     back(&mut m, d, &c);
-    for (open, yaw, x) in [(d.lot.open_left, FRAC_PI_2, hw), (d.lot.open_right, -FRAC_PI_2, -hw)] {
-        if open {
+    // the same rhythm of windows on a second front
+    let side_bays = (((dp - 0.8) / main.bay(0).1).round() as usize).max(1);
+    for (open, street, yaw, x) in [(d.lot.open_left, d.lot.street_left, FRAC_PI_2, hw), (d.lot.open_right, d.lot.street_right, -FRAC_PI_2, -hw)] {
+        if open && street {
+            let face = Face { w: dp, bays: side_bays, door_bay: None, passage_bay: None, under_eaves: !ridge_along_x || flat_eaves, primary: false, yaw, at: [x, 0.0, 0.0] };
+            street_face(kit, &mut m, d, &c, &face, h, &mut rng);
+        } else if open {
             side_wall(&mut m, d, &c, h, yaw, x);
         }
     }
@@ -909,9 +930,32 @@ pub fn build(kit: &Kit, seed: u64, d: &Design) -> Mesh {
     m
 }
 
-fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) {
+/// One street side of a house: its width, window columns and where it stands.
+struct Face {
+    w: f32,
+    bays: usize,
+    door_bay: Option<usize>,
+    passage_bay: Option<usize>,
+    /// The roof's eaves run along this wall (a cornice sits below them).
+    under_eaves: bool,
+    /// The main front, with the door, the sign and the bay window.
+    primary: bool,
+    yaw: f32,
+    at: V3,
+}
+
+impl Face {
+    fn bay(&self, i: usize) -> (f32, f32) {
+        let margin = 0.4;
+        let step = (self.w - 2.0 * margin) / self.bays as f32;
+        (-self.w / 2.0 + margin + (i as f32 + 0.5) * step, step)
+    }
+}
+
+/// A wall on a street: the front, or the second front of a corner house.
+fn street_face(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, face: &Face, h: f32, rng: &mut Rng) {
     let mut f = Facade::new();
-    let hw = d.lot.w / 2.0;
+    let hw = face.w / 2.0;
     let shop = d.lot.usage != Use::Home;
     let rich = d.lot.wealth == 2;
     let plinth = kit.num("house.plinth_h");
@@ -919,13 +963,13 @@ fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) 
     let flower = d.flower_boxes.then(|| *rng.pick(kit.colors("house.flowers")));
 
     // ground floor
-    let (door_x, door_w) = d.bay(d.door_bay);
+    let (door_x, door_w) = face.door_bay.map_or((0.0, 0.0), |b| face.bay(b));
     if shop {
         // flats above get their own door at the end of the front
-        let own_door = d.lot.usage == Use::HomeShop && d.bays >= 2;
+        let own_door = d.lot.usage == Use::HomeShop && face.bays >= 2 && face.door_bay.is_some();
         let (sx0, sx1) = if !own_door {
             (-hw, hw)
-        } else if d.door_bay == 0 {
+        } else if face.door_bay == Some(0) {
             (-hw + door_w + 0.4, hw)
         } else {
             (-hw, hw - door_w - 0.4)
@@ -933,7 +977,7 @@ fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) 
         let shop_door = if own_door { (sx0 + sx1) / 2.0 + rng.range(-0.3, 0.3) * (sx1 - sx0) } else { door_x };
         shop_front(&mut f, kit, d, c, sx0, sx1, shop_door, rng);
         if own_door {
-            let x = if d.door_bay == 0 { -hw + (door_w + 0.4) / 2.0 } else { hw - (door_w + 0.4) / 2.0 };
+            let x = if face.door_bay == Some(0) { -hw + (door_w + 0.4) / 2.0 } else { hw - (door_w + 0.4) / 2.0 };
             door(&mut f, d, c, x, false);
             f.m.socket("socket_door", [x, 0.0, 0.0], [0.0, 0.0, 1.0]);
         } else {
@@ -941,12 +985,12 @@ fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) 
         }
     } else {
         f.relief(-hw, 0.0, hw, plinth, 0.06, c.plinth);
-        for b in 0..d.bays {
-            let (x, bw) = d.bay(b);
-            if b == d.door_bay {
+        for b in 0..face.bays {
+            let (x, bw) = face.bay(b);
+            if face.door_bay == Some(b) {
                 door(&mut f, d, c, x, rich);
                 f.m.socket("socket_door", [x, 0.0, 0.0], [0.0, 0.0, 1.0]);
-            } else if d.passage_bay == Some(b) {
+            } else if face.passage_bay == Some(b) {
                 passage(&mut f, d, c, x, bw);
             } else {
                 let o = WindowOpts { style: d.windows, shutters: d.shutters, flower_box: flower, muntins: d.muntins, dressed: true };
@@ -960,15 +1004,15 @@ fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) 
     for s in 1..d.storeys {
         let fy = d.floor(s);
         let top_floor = s + 1 == d.storeys;
-        for b in 0..d.bays {
-            let (x, bw) = d.bay(b);
-            let in_oriel = d.oriel.is_some_and(|(ob, span)| ob == b && s <= span);
+        for b in 0..face.bays {
+            let (x, bw) = face.bay(b);
+            let in_oriel = face.primary && d.oriel.is_some_and(|(ob, span)| ob == b && s <= span);
             if in_oriel {
                 continue;
             }
             let has_balcony = match d.balconies {
-                Balconies::Column => b == d.balcony_bay,
-                Balconies::Single => b == d.balcony_bay && s == 1,
+                Balconies::Column => b == d.balcony_bay % face.bays,
+                Balconies::Single => b == d.balcony_bay % face.bays && s == 1,
                 Balconies::Wide => s == 1,
                 _ => false,
             };
@@ -999,8 +1043,8 @@ fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) 
             }
         }
         if wide && s == 1 {
-            let (xa, _) = d.bay(0);
-            let (xb, bw) = d.bay(d.bays - 1);
+            let (xa, _) = face.bay(0);
+            let (xb, bw) = face.bay(face.bays - 1);
             balcony(&mut f, d, xa - bw * 0.4, xb + bw * 0.4, fy + 0.1, kit.num("house.balcony_reach"));
         }
         if d.courses || (shop && s == 1) {
@@ -1012,19 +1056,19 @@ fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) 
             f.relief(-hw, fy - 0.06, hw, fy + 0.06, 0.03, kit.darker(d.facade, 1));
         }
     }
-    if let Some((b, span)) = d.oriel {
-        let (x, bw) = d.bay(b);
+    if let Some((b, span)) = d.oriel.filter(|_| face.primary) {
+        let (x, bw) = face.bay(b);
         oriel(&mut f, d, c, x, bw, d.floor(1), span.min(d.storeys - 1));
     }
 
     // cornice under the eaves
-    let gable_front = matches!(d.roof, Roof::Gable | Roof::Stepped);
+    let gable_front = !face.under_eaves;
     if !gable_front {
         f.relief(-hw, h - 0.24, hw, h, 0.12, d.trim);
         if d.dentils {
-            let n = (d.lot.w / 0.45).floor().max(2.0) as usize;
+            let n = (face.w / 0.45).floor().max(2.0) as usize;
             for i in 0..n {
-                let x = -hw + d.lot.w * (i as f32 + 0.5) / n as f32;
+                let x = -hw + face.w * (i as f32 + 0.5) / n as f32;
                 f.panel(x - 0.09, h - 0.4, x + 0.09, h - 0.24, 0.09, d.trim);
                 f.m.quad([x - 0.09, h - 0.4, 0.0], [x - 0.09, h - 0.4, 0.09], [x - 0.09, h - 0.24, 0.09], [x - 0.09, h - 0.24, 0.0], d.trim);
                 f.m.quad([x + 0.09, h - 0.4, 0.09], [x + 0.09, h - 0.4, 0.0], [x + 0.09, h - 0.24, 0.0], [x + 0.09, h - 0.24, 0.09], d.trim);
@@ -1057,11 +1101,15 @@ fn front(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: &mut Rng) 
         }
     }
     // downpipe from the eaves
-    if !gable_front && d.roof != Roof::Flat && d.lot.w > 5.0 {
-        let x = if d.door_bay == 0 { hw - 0.12 } else { -hw + 0.12 };
+    if face.primary && !gable_front && d.roof != Roof::Flat && face.w > 5.0 {
+        let x = if face.door_bay == Some(0) { hw - 0.12 } else { -hw + 0.12 };
         f.block(x - 0.05, 0.0, x + 0.05, h - 0.1, 0.0, 0.16, c.metal, false);
     }
-    f.place(m, 0.0, [0.0, 0.0, d.lot.d / 2.0]);
+    if !face.primary {
+        // door, sign and partner sockets belong to the main front
+        f.m.sockets.clear();
+    }
+    f.place(m, face.yaw, face.at);
 }
 
 fn plain_window() -> WindowOpts {
