@@ -13,6 +13,8 @@ pub struct WorldStyle {
     /// a fault waiting for a replacement); the type's other models stand in.
     #[serde(default)]
     pub hidden_models: Vec<String>,
+    /// Row and corner houses built by the procedural building kit.
+    pub code_houses: CodeHouses,
     pub sun_color: String,
     pub sun_illuminance: f32,
     pub sun_elevation_deg: f32,
@@ -306,10 +308,23 @@ pub struct PlotStyle {
     pub inside_tree_spacing_m: f32,
     pub inside_tree_percent: u8,
     pub inside_tree_clear_m: f32,
+    /// Row depth (m) of the lawn of a central courtyard, which leaves out
+    /// the plots in steps this fine.
+    pub courtyard_row_m: f32,
     pub drive_past_m: f32,
     pub passage_height_m: f32,
     pub garden_props_max: usize,
     pub garden_prop_margin_m: f32,
+    /// A paved yard reaches this far behind the house; the rest of a deep
+    /// plot is lawn.
+    pub paved_back_m: f32,
+    /// Depth of asphalt behind the house on a parking plot (bays and aisle).
+    pub parking_back_m: f32,
+    /// Garden trees stand at least this far behind the house.
+    pub yard_tree_from_house_m: f32,
+    /// Grid and share of the trees on back lawns.
+    pub yard_tree_spacing_m: f32,
+    pub yard_tree_percent: u8,
     pub front_prop: usize,
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,
@@ -447,4 +462,17 @@ mod tests {
         assert!(style.terrain_step_m > 0 && 40 % style.terrain_step_m == 0);
         assert!(super::super::streets::class_of(&style.road_class).is_some());
     }
+}
+
+/// Row and corner houses of the building kit mixed with the Meshy models.
+#[derive(Clone, Debug, Deserialize)]
+pub struct CodeHouses {
+    /// Share (percent) built by the kit instead of a Meshy model, picked
+    /// per building.
+    pub percent: u32,
+    /// Living space per resident (m²) for poor, middle and rich homes; the
+    /// storeys follow from the type's residents over the footprint.
+    pub m2_per_resident: [f32; 3],
+    /// Fewest and most storeys.
+    pub storeys: (u8, u8),
 }

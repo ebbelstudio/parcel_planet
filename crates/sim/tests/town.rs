@@ -140,6 +140,21 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
                 }
             );
         }
+        if let Some(o) = p.outbuilding {
+            out += &format!(
+                "<polygon points='{}' fill='{}'/>\n",
+                rect(
+                    f64::from(o.width_dm),
+                    f64::from(o.depth_dm),
+                    f64::from(o.x_dm),
+                    f64::from(o.y_dm)
+                ),
+                match o.kind {
+                    sim::town::OutbuildingKind::Shed => "#7d6a58",
+                    sim::town::OutbuildingKind::RearHouse => "#b5653f",
+                }
+            );
+        }
     }
     for s in &st.segments {
         let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
@@ -207,7 +222,14 @@ fn dump_city_samples() {
     use serde_json::json;
     let dir = std::env::var("PP_SAMPLES_DIR").expect("set PP_SAMPLES_DIR");
     let ll = |x_dm: f64, y_dm: f64| json!([y_dm / 10.0 / 110_540.0, x_dm / 10.0 / 111_320.0]);
-    for (seed, cities, citizens) in [(5, 4, 60_000), (6, 4, 60_000), (7, 4, 24_000), (8, 4, 24_000), (9, 4, 8_000), (10, 4, 8_000)] {
+    for (seed, cities, citizens) in [
+        (5, 4, 60_000),
+        (6, 4, 60_000),
+        (7, 4, 24_000),
+        (8, 4, 24_000),
+        (9, 4, 8_000),
+        (10, 4, 8_000),
+    ] {
         let g = game(seed, cities, citizens);
         for (i, st) in g.state().streets.iter().enumerate() {
             let m = st.nodes[0];
@@ -256,7 +278,11 @@ fn dump_city_samples() {
                         .map(|c| ll(c.0 - f64::from(m.x_dm), c.1 - f64::from(m.y_dm)))
                         .collect();
                     ring.push(ring[0].clone());
-                    let tags = if p.landmark { json!({"building": "yes", "amenity": "townhall"}) } else { json!({"building": "yes"}) };
+                    let tags = if p.landmark {
+                        json!({"building": "yes", "amenity": "townhall"})
+                    } else {
+                        json!({"building": "yes"})
+                    };
                     json!({"id": k, "tags": tags, "pts": ring})
                 })
                 .collect();
@@ -282,8 +308,15 @@ fn dump_city_samples() {
                 "region": "generator", "source": "sim::town",
                 "roads": roads, "buildings": buildings, "features": features, "nodes": [],
             });
-            std::fs::write(format!("{dir}/generator__{seed}_{i}.json"), sample.to_string()).unwrap();
-            println!("gen-{seed}-{i}: pop {population} reach {reach:.0} m houses {}", st.plots.iter().filter(|p| p.house.is_some()).count());
+            std::fs::write(
+                format!("{dir}/generator__{seed}_{i}.json"),
+                sample.to_string(),
+            )
+            .unwrap();
+            println!(
+                "gen-{seed}-{i}: pop {population} reach {reach:.0} m houses {}",
+                st.plots.iter().filter(|p| p.house.is_some()).count()
+            );
         }
     }
 }
@@ -487,6 +520,40 @@ fn cities_get_streets_blocks_plots_and_houses() {
             holes <= 30,
             "{holes} per mille of the plots in town are empty"
         );
+        // Some yards have a shed, some deep plots a rear house; each
+        // stands on its plot, behind the house (Stadtmuster, 08.12.2026).
+        let houses = layout.plots.iter().filter(|p| p.house.is_some()).count();
+        let (mut sheds, mut rear) = (0, 0);
+        for p in &layout.plots {
+            let Some(o) = p.outbuilding else { continue };
+            let house = p.house.expect("an outbuilding stands behind a house");
+            match o.kind {
+                sim::town::OutbuildingKind::Shed => sheds += 1,
+                sim::town::OutbuildingKind::RearHouse => rear += 1,
+            }
+            assert!(within(
+                &p.corners(),
+                (f64::from(o.x_dm), f64::from(o.y_dm)),
+                0.0
+            ));
+            let apart = f64::from(o.x_dm - house.x_dm).hypot(f64::from(o.y_dm - house.y_dm));
+            assert!(
+                apart >= f64::from(house.depth_dm + o.depth_dm) / 2.0 + 15.0,
+                "{p:?}"
+            );
+        }
+        if houses >= 300 {
+            let (sheds, rear) = (sheds * 1000 / houses, rear * 1000 / houses);
+            println!("outbuildings: sheds {sheds} rear houses {rear} per mille of the houses");
+            assert!(
+                (100..=300).contains(&sheds),
+                "{sheds} sheds per 1000 houses"
+            );
+            assert!(
+                (30..=160).contains(&rear),
+                "{rear} rear houses per 1000 houses"
+            );
+        }
         // In the centre houses face the street on both sides: few street
         // sides show backs of plots or no plot at all (Keith, 08.12.2026).
         if layout.centre_radius_dm > 0 {
@@ -515,6 +582,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
     let mut landmarks = 0;
     let mut trades = 0;
     let mut corners = 0;
+    let mut flats = (0, 0);
     for b in &st.buildings {
         let layout = &st.streets[b.city.index()];
         let plot = &layout.plots[b.plot as usize];
@@ -526,15 +594,22 @@ fn cities_get_streets_blocks_plots_and_houses() {
             (false, false, _) => BuildingForm::Detached,
         };
         // Shops and workshops stand in rows too; homes there are row
-        // and corner houses.
-        let trade = plot.attached && !plot.corner && t.kind != content::BuildingKind::Home;
-        trades += usize::from(trade);
+        // and corner houses, or blocks of flats and large houses that
+        // fill the width of their plot (closed streets, Keith 08.12.2026).
+        let in_row = plot.attached && !plot.corner && t.form == BuildingForm::Detached;
+        let flat = t.id.as_str().starts_with("home_apartment");
+        let trade = in_row || (plot.attached && flat);
+        trades += usize::from(in_row && t.kind != content::BuildingKind::Home);
         // (A corner too skewed for a corner house holds a row house.)
         let stand_in = plot.attached && plot.corner && t.form == BuildingForm::Row;
         assert!(t.form == want || trade || stand_in, "{} on {plot:?}", t.id);
         if plot.attached {
             assert_eq!(plot.house.unwrap().width_dm, plot.house_max_dm.0);
             assert!(t.footprint_m.0 * 10 <= plot.width_dm + 10);
+        }
+        if flat {
+            flats.0 += 1;
+            flats.1 += usize::from(!plot.attached);
         }
         corners += usize::from(t.form == BuildingForm::Corner);
         rows += usize::from(t.form == BuildingForm::Row);
@@ -543,6 +618,15 @@ fn cities_get_streets_blocks_plots_and_houses() {
     assert!(
         rows > 0 && landmarks > 0 && trades > 0 && corners > 0,
         "rows {rows} landmarks {landmarks} shops in rows {trades} corner houses {corners}"
+    );
+    // Blocks of flats stand in rows; the edge of town is for
+    // single-family houses (Keith 08.12.2026).
+    println!("flats {} of them free-standing {}", flats.0, flats.1);
+    assert!(
+        flats.0 > 0 && flats.1 * 10 <= flats.0,
+        "{} of {} blocks of flats stand free",
+        flats.1,
+        flats.0
     );
     // Haus an Haus: most row houses have a neighbour on both sides.
     let inner = st
@@ -993,8 +1077,14 @@ fn streets_meet_in_junctions_close_to_square() {
     let g = game(5, 4, 60_000);
     for st in &g.state().streets {
         let (junctions, four, acute, _) = junctions(st);
-        assert!(four * 100 <= junctions * 18, "{four} of {junctions} junctions have four arms");
-        assert!(acute * 100 <= junctions * 10, "{acute} of {junctions} junctions are acute");
+        assert!(
+            four * 100 <= junctions * 18,
+            "{four} of {junctions} junctions have four arms"
+        );
+        assert!(
+            acute * 100 <= junctions * 10,
+            "{acute} of {junctions} junctions are acute"
+        );
     }
 }
 

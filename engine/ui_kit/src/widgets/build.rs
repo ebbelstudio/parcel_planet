@@ -62,7 +62,7 @@ pub fn icon(name: &str, color: ColorToken) -> impl Bundle {
     )
 }
 
-/// Formatted money in Coins (hundredths), fixed digit width.
+/// Formatted money in hundredths of the game currency, fixed digit width.
 pub fn money_label(id: UiId, cents: i64) -> impl Bundle {
     (
         UiElement::new(id, K::MoneyLabel),

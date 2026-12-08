@@ -14,6 +14,7 @@ mod hud;
 mod intents;
 mod new_game;
 mod script;
+mod tokens;
 mod world;
 
 use bevy::log::{BoxedLayer, LogPlugin};
@@ -55,7 +56,7 @@ fn main() -> AppExit {
     );
     reporter.install_panic_hook();
     let root = content::repo_root();
-    let tokens = ui_kit::Tokens::builtin();
+    let tokens = tokens::builtin();
     let clear = color(tokens.color(ColorToken::SurfaceBase));
 
     let mut app = App::new();
@@ -84,7 +85,7 @@ fn main() -> AppExit {
     .add_plugins(UiKitPlugin {
         locales_dir: root.join("locales"),
         assets_dir: root.join("assets"),
-        tokens: Some(tokens),
+        tokens,
         settings: UiSettings {
             language: args.language.clone(),
             scale: args.scale,

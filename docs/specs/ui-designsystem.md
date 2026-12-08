@@ -11,7 +11,7 @@ Die gesamte Oberfläche wird aus einem eigenen UI-Kit gebaut, der Crate `ui_kit`
 
 ## Design-Tokens
 
-Tokens sind benannte Werte in einer Datei `ui_kit/tokens.ron`. Komponenten verwenden nur Tokens, nie feste Werte.
+Tokens sind benannte Werte in einer Datei `crates/client/tokens.ron`; das UI-Kit (`engine/ui_kit`) bekommt sie vom Spiel. Komponenten verwenden nur Tokens, nie feste Werte.
 
 | Gruppe | Tokens | Werte |
 | --- | --- | --- |

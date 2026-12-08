@@ -12,7 +12,7 @@ pub enum TextArg {
     Int(i64),
     /// A plain number with the grouping of the language.
     Number(i64),
-    /// Money in hundredths of a Coin.
+    /// Money in hundredths of the game currency.
     Money(i64),
     /// A text that is not translated, e.g. a generated city or company name.
     Name(String),

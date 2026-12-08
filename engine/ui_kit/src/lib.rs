@@ -1,6 +1,7 @@
-//! UI kit of Parcel Planet. Spec: `docs/specs/ui-designsystem.md`.
+//! UI kit for Bevy games (engine crate, no game knowledge). Spec in Parcel
+//! Planet: `docs/specs/ui-designsystem.md`.
 //!
-//! - [`tokens`]: design tokens from `tokens.ron`, the only source of colors and sizes.
+//! - [`tokens`]: design tokens from the game's token file, the only source of colors and sizes.
 //! - [`id`]: fixed element ids for tests and the control port.
 //! - [`text`]: text keys with arguments, resolved through `l10n`.
 //! - [`model`]: window-free model: component kinds, intents (commands), test
