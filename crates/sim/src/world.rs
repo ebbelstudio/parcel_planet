@@ -606,6 +606,19 @@ fn assign_plots(
         planned.push((ti, t.kind, t.residents, t.jobs));
         placed.push(pi);
     }
+    // Houses in rows are higher towards the middle of the town.
+    let (m, core) = (layout.nodes[0], i64::from(layout.centre_radius_dm).max(1));
+    for plot in &mut layout.plots {
+        if plot.building.is_none() || !plot.attached || plot.landmark || plot.storeys < 2 {
+            continue;
+        }
+        let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
+        let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
+        let rings = &streets.centre.storey_rings;
+        if let Some(&(_, extra)) = rings.iter().find(|&&(to, _)| far <= i64::from(to)) {
+            plot.storeys += extra;
+        }
+    }
     town::mark_row_ends(layout);
     Some((planned, placed))
 }

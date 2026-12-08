@@ -118,14 +118,14 @@ impl Module {
         !matches!(self, Module::BalconyIron | Module::Cornice | Module::Dormer)
     }
 
-    /// Triangle budget of the finished Meshy module (Keith, 08.12.2026:
-    /// 1,000 to 1,500 per wall module, rounded shapes tear below that). The
+    /// Triangle budget of the finished module (Keith, 08.12.2026: 1,500 per
+    /// wall module, rounded shapes tear below that; overlays and dormers 400). The
     /// placeholders stay far below it and serve as the distant level of detail.
     pub fn budget(self) -> usize {
-        if self == Module::Cornice {
-            400
-        } else {
+        if self.is_wall() {
             1500
+        } else {
+            400
         }
     }
 }

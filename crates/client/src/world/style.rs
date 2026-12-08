@@ -64,6 +64,10 @@ pub struct WorldStyle {
     pub bus_color: String,
     pub start_hour: u64,
     pub max_travellers: usize,
+    /// Radius (m) of the curve through which travellers without a planned
+    /// drive turn at a corner of their path (buses, walkers without a walk).
+    pub vehicle_turn_radius_m: f32,
+    pub walker_turn_radius_m: f32,
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
