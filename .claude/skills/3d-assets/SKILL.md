@@ -1,9 +1,9 @@
 ---
 name: 3d-assets
-description: Nutzen, wenn 3D-Modelle für Parcel Planet erzeugt, nachbearbeitet, geprüft oder freigegeben werden. Trigger: Meshy, Modell, glb, Stilanker, Kontaktblatt, Palette, Polygonbudget, assets/models.
+description: Nutzen, wenn 3D-Modelle für Parcel Planet erzeugt, nachbearbeitet, geprüft oder freigegeben werden. Trigger: Tripo, Meshy, Modell, glb, Stilanker, Kontaktblatt, Palette, Polygonbudget, assets/models.
 ---
 
-# 3D-Modelle mit Meshy
+# 3D-Modelle mit Tripo (früher Meshy)
 
 Spec: `docs/specs/art-style-und-meshy.md`. Werkzeug: `tools/asset-pipeline` (Node 22).
 
@@ -21,7 +21,10 @@ node src/cli.mjs animate                    # Bibliotheks-Clips aus assets/pipel
 node src/cli.mjs clips                      # assets/anim/chr/clips.glb und clips.json, geriggte Figuren nach assets/models/chr/
 node src/cli.mjs animsheet [<id>...]        # Kontaktblatt Figuren × Clips
 node src/cli.mjs doors                      # Türen aus assets/pipeline/doors.json aus den Automodellen schneiden, Kontaktblatt
-npm test                                    # unter 2 Sekunden
+node src/cli.mjs tripo-prompt <id>          # Anfrage für tripo_text_to_model (Tripo-MCP), aus Vorlage und assets/pipeline/tripo.json
+node src/cli.mjs tripo-import <id> <datei.glb> --task=.. --model=..   # Rohdatei nach assets/raw/<id>/, gedreht nach +Z (tripo.glb), Protokoll
+node src/cli.mjs kit [<id>]                 # Baukasten-Modul: kit_fit.py auf tripo.glb, nach assets/models/kit/<id>.glb und .blend
+npm test                                    # unter 10 Sekunden
 ```
 
 Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
@@ -34,10 +37,11 @@ Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
 - Meshy-Kennzeichnungen in Dateien nicht entfernen (Nutzungsbedingungen). Die Nachbearbeitung übernimmt `asset` und `extras`. (nur Absprache)
 - Rohdaten in assets/raw (nicht eingecheckt) sind die einzige Kopie, Meshy löscht nach 3 Tagen. Nicht löschen. Die Pipeline schreibt sie immer in den Hauptordner, auch aus einem Worktree (`PP_RAW_DIR` ändert den Ort). (Wächter: `tools/asset-pipeline/src/config.mjs`)
 - Blumen werden in Code gebaut, nicht in Meshy: Vorlage mit Feld `procedural`, Bau mit `node src/cli.mjs process <id>`. Farben nur aus der Palette, das Material `petal` färbt das Spiel ein. (Test: "procedural flowers: palette colours…")
-- Nur noch Tripo (Keith, 08.12.2026): Meshy-Credits sind aufgebraucht und werden nicht nachgekauft. Neue Modelle entstehen über Tripo, bestehende Meshy-Modelle bleiben. Jede kostenpflichtige Charge legt man Keith vorher mit Kosten vor. (nur Absprache)
+- Nur noch Tripo (Keith, 08.12.2026): Meshy-Credits sind aufgebraucht und werden nicht nachgekauft. Neue Modelle entstehen über Tripo, bestehende Meshy-Modelle bleiben. Jede kostenpflichtige Charge legt man Keith vorher mit Kosten vor; bestellt wird erst auf Keiths eigene Nachricht im Thread. (nur Absprache)
+- Tripo läuft über die Tripo-MCP-Verbindung (Keiths Studio-Konto, kein Schlüssel). Weg: Text direkt nach HD (`tripo_text_to_model`, family hd, rund 15 Credits), Anfrage aus `tripo-prompt`; Konzeptbilder gibt es über das MCP nicht. Die signierte Download-URL nur zum Herunterladen benutzen, nie in Dateien oder Logs; dann `tripo-import`. Tripo-Modelle schauen nach +X, `tripo_orient.py` dreht sie (`front` in tripo.json). Smart Mesh taugt für Baukasten-Module nicht (große Dreiecke über mehrere Farben). Wo die Vorlage bei Tripo nicht trifft, steht ein Ersatz-Prompt unter `prompts` in tripo.json. (Test: "tripo requests: …")
 - Jedes Modell muss in Blender nachbearbeitbar sein (Keith, 08.12.2026): Meshy-Rohdaten und fertige Modelle als GLB, in Blender nachbearbeitete zusätzlich mit ihrer Blender-Datei. Per Code gebaute Teile kommen als GLB aus `cargo run -p procgen --bin pp-procgen -- gallery <ordner>`. Blender 5.3 liegt unter /Applications und läuft ohne Fenster mit `--background --python`. (nur Absprache)
 - Module des Hausbaukastens haben Vorlagen `bld_kit_*` mit einem Block `kit` (Art `wall`, `overlay` oder `roof`, Zellen, Höhe). Nach der Pipeline passt `tools/asset-pipeline/blender/kit_fit.py` das Modul ins Raster aus `assets/pipeline/kit.json`: Breite und Höhe auf die Zelle, Wandfläche auf z = 0, Glas und Türen höchstens `recess_m` dahinter, plane Seitenkanten, Drehpunkt unten Mitte, Dreiecksbudget, je Farbrolle ein Material `role_<name>`. Aufruf: `/Applications/Blender.app/Contents/MacOS/Blender --background --python tools/asset-pipeline/blender/kit_fit.py -- <eingang.glb> <modul-id>`; es schreibt GLB und Blender-Datei in den Ordner `out_dir` aus dieser Datei und meldet Maße und Dreiecke in einer Zeile `KIT_FIT`. Geprüft ist das Skript an den Platzhaltern aus `pp-procgen gallery` und an einem Tripo-Probemodul mit Textur (08.12.2026): Maße und Farbrollen stimmen, bei 400 Dreiecken zerreißt die runde Form, bei 1.500 ist sie sauber. Deshalb gilt je Wandmodul ein Budget von 1.500 Dreiecken, für Balkon, Gesims und Gaube 400 (Keith, 08.12.2026), die Platzhalter aus `crates/procgen/src/modkit.rs` sind die Fernstufe. (Test: kit_templates_match_the_grid; Skriptlauf nur Absprache)
-- Häuser und Läden entstehen aus Meshy-Modulen auf dem 2-m-Raster (Keith, 08.12.2026), Plan: https://claude.ai/artifact/Ua7QZpDvv8NwEEnErGXWE9. Bestellt wird je Stufe erst nach Keiths Ja. (nur Absprache)
+- Häuser und Läden entstehen aus Tripo-Modulen auf dem 2-m-Raster (Keith, 08.12.2026), Plan: https://claude.ai/artifact/Ua7QZpDvv8NwEEnErGXWE9. Bestellt wird je Stufe erst nach Keiths Ja. (nur Absprache)
 - Freigabe steht im Feld `approval` der meta.ron-Datei neben dem Modell. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)
 - Autotüren schneidet `doors` nach `process` aus den fertigen Modellen (Knoten `door_fl`, Drehpunkt am Scharnier, dunkle Innenfläche dahinter); ein Modell mit dem Knoten bleibt unberührt. Nach jedem neuen `process` eines Autos `doors` wieder laufen lassen und das Türen-Kontaktblatt ansehen. (Test: `every_car_model_has_the_doors_of_the_plan`)
 - Figuren (`chr`) sind geriggt: `process` schreibt sie nach `assets/raw/<id>/static.glb`, die Spieldatei entsteht erst mit `rig` und `clips`. Clips teilen sich alle Figuren über ein Skelett; ein neuer Clip ist ein Eintrag in `assets/pipeline/animation.json`, danach `animate` und `clips`. Spec: `docs/specs/animation.md`. (Test: "rigged figures stand on the ground…", Rust-Test `every_figure_model_is_rigged_with_the_clip_skeleton`)

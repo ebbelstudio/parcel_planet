@@ -191,3 +191,40 @@ test('rigged figures stand on the ground with the shared clips and keep their he
     }
   }
 });
+
+test('tripo requests: style part kept, most specific negative prompt, kit face limit', async () => {
+  const { loadTripo, negativePrompt, tripoRequest } = await import('../src/tripo.mjs');
+  const tripo = loadTripo();
+  const style = loadStyle();
+  assert.equal(tripo.request.family, 'hd');
+  for (const id of Object.keys(tripo.prompts)) {
+    assert.ok(listModelIds().includes(id), `tripo.json prompts: unknown model ${id}`);
+    assert.match(tripo.prompts[id], /no text/, `${id}: override prompt drops the no-text rule`);
+  }
+  for (const key of Object.keys(tripo.negative)) {
+    assert.ok(key === 'default' || /^bld_kit_(wall|overlay|roof)$/.test(key) || listModelIds().includes(key), `negative: unknown key ${key}`);
+  }
+  for (const id of listModelIds()) {
+    const req = tripoRequest(id, { tripo, style });
+    const model = loadModel(id);
+    if (!tripo.prompts[id]) assert.ok(req.prompt_text.endsWith(style.style), `${id}: style part missing`);
+    assert.ok(req.prompt_text.length <= 2000, `${id}: Tripo takes at most 2000 characters`);
+    if (model.kit) assert.ok(req.face_limit >= model.triangles[1], `${id}: face limit below the kit budget`);
+  }
+  const wall = loadModel('bld_kit_window_plain');
+  assert.equal(negativePrompt(wall, tripo), tripo.negative.bld_kit_wall);
+  assert.equal(negativePrompt(loadModel('bld_kit_cornice'), tripo), tripo.negative.bld_kit_cornice);
+  assert.equal(negativePrompt({ id: 'veh_x' }, tripo), tripo.negative.default);
+});
+
+test('every fitted kit module belongs to a kit template and comes with its Blender file', async () => {
+  const { readdirSync } = await import('node:fs');
+  const dir = new URL('../../../assets/models/kit/', import.meta.url);
+  if (!existsSync(dir)) return;
+  const files = readdirSync(dir);
+  for (const f of files.filter((f) => f.endsWith('.glb'))) {
+    const id = f.slice(0, -4);
+    assert.ok(loadModel(id).kit, `${f}: no kit template`);
+    assert.ok(files.includes(`${id}.blend`), `${f}: Blender file missing`);
+  }
+});
