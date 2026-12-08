@@ -524,12 +524,15 @@ impl Game {
     fn vehicle_values(&self, firm: FirmId) -> impl Iterator<Item = (&VehicleRecord, i64, i64)> {
         let today = self.rules.clock.day(self.state.tick);
         let economy = &self.content.balance.economy;
-        self.state.firms[firm.index()].vehicles.iter().map(move |v| {
-            let r = &self.state.vehicles[v.index()];
-            let price = self.content.vehicles[&r.model].price_cents;
-            let age = today.saturating_sub(self.rules.clock.day(r.purchased));
-            (r, price, score::vehicle_value(economy, price, age))
-        })
+        self.state.firms[firm.index()]
+            .vehicles
+            .iter()
+            .map(move |v| {
+                let r = &self.state.vehicles[v.index()];
+                let price = self.content.vehicles[&r.model].price_cents;
+                let age = today.saturating_sub(self.rules.clock.day(r.purchased));
+                (r, price, score::vehicle_value(economy, price, age))
+            })
     }
 
     /// Company value = equity of the balance sheet: cash plus vehicles at book

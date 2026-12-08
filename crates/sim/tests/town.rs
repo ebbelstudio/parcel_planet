@@ -28,6 +28,8 @@ fn game(seed: u64, cities: u16, citizens: u32) -> Game {
 
 /// SVG of one city: roads by class, plots, houses, parks, square.
 fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
+    // PP_SVG_DEBUG marks open row ends and land without a plot.
+    let debug = std::env::var_os("PP_SVG_DEBUG").is_some();
     let xs = st.nodes.iter().map(|n| n.x_dm);
     let ys = st.nodes.iter().map(|n| n.y_dm);
     let (x0, x1) = (xs.clone().min().unwrap() - 300, xs.max().unwrap() + 300);
@@ -47,7 +49,8 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             BlockKind::Market => "#d8c9a8",
             BlockKind::Park => "#9cc47a",
             BlockKind::Green => "#b9d49a",
-            BlockKind::Housing => "#dfe6c8",
+            // Land of a housing block that no plot holds: bare ground.
+            BlockKind::Housing => "#c9b38c",
         };
         let pts: Vec<String> = b
             .outline
@@ -73,10 +76,13 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
                 .collect::<Vec<_>>()
                 .join(" ")
         };
-        let fill = if p.building.is_some() {
-            if p.central { "#efe6cf" } else { "#cfe0b4" }
-        } else {
-            "#ddd8c6"
+        // Yards as they look from above; a plot without a house is fallow.
+        let fill = match (p.building.is_some(), p.yard) {
+            (false, _) => "#d9a58f",
+            (_, Yard::Garden) => "#b4d296",
+            (_, Yard::Paved) => "#d8d4c9",
+            (_, Yard::Parking) => "#bfc0c6",
+            (_, Yard::Garage) => "#c4b9a4",
         };
         let pts: Vec<String> = p
             .corners()
@@ -96,7 +102,12 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
                     f64::from(h.x_dm),
                     f64::from(h.y_dm)
                 ),
-                match (p.landmark, p.corner, p.open_left || p.open_right, p.central) {
+                match (
+                    p.landmark,
+                    p.corner,
+                    debug && (p.open_left || p.open_right),
+                    p.central
+                ) {
                     (true, ..) => "#5b4a8a",
                     (_, true, ..) => "#6e2a1e",
                     (_, _, true, _) => "#2f6fb0",
@@ -123,7 +134,9 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
         );
     }
     let mut misses = Vec::new();
-    fullness(st, &mut misses);
+    if debug {
+        fullness(st, &mut misses);
+    }
     for (x, y) in misses {
         out += &format!("<circle cx='{x:.0}' cy='{y:.0}' r='9' fill='#e0206a'/>\n");
     }

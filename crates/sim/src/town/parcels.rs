@@ -746,7 +746,10 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     }
                     None => {
                         prev = None;
-                        s = (s + w).min(b);
+                        // A short step, so that the row goes on as soon
+                        // as there is room; longer where nothing fits.
+                        s = (s + (20 << misses.min(3))).min(b);
+                        misses += 1;
                         last = last.filter(|&l| self.extend(l, ch, s, true));
                         gap = gap.or(last.is_none().then_some(from));
                         row.clear();

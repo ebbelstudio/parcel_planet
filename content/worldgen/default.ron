@@ -160,7 +160,7 @@ WorldGen(
                 yard_permille: (120, 60, 160),
             ),
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
-            landmark_plot_m: (22, 26),
+            landmark_plot_m: (24, 28),
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (
