@@ -864,7 +864,33 @@ pub struct Balance {
     pub prices: PriceBalance,
     pub economy: EconomyBalance,
     pub licenses: LicenseBalance,
+    pub ranking: RankingBalance,
     pub fleet: FleetBalance,
+}
+
+/// `balance/ranking.ron`: the score behind the firm ranking.
+///
+/// score = value points + (delivered + counted in transit) points x pace.
+/// Delivered and pace count only the last `window_days` days.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RankingBalance {
+    /// Company value per point (hundredths of a Coin).
+    pub value_cents_per_point: i64,
+    /// Points per shipment delivered within the window.
+    pub delivered_points: i64,
+    /// Points per shipment in transit. At most as many shipments count as
+    /// were delivered within the window, so taking parcels and sitting on
+    /// them earns nothing.
+    pub in_transit_points: i64,
+    /// Length of the sliding window in game days.
+    pub window_days: u32,
+    /// Expected delivery time: base plus distance at the reference speed.
+    pub expected_base_minutes: u32,
+    pub expected_speed_kmh: u32,
+    /// Pace factor = expected / actual delivery time, clamped, in permille.
+    pub pace_min_permille: u32,
+    pub pace_max_permille: u32,
 }
 
 /// `balance/fleet.ron`: fuel, service and breakdowns of vehicles. The
@@ -940,4 +966,8 @@ pub struct LicenseBalance {
 pub struct EconomyBalance {
     /// Extra output of a country's favoured industry, in permille.
     pub favoured_industry_bonus_permille: u32,
+    /// Vehicles lose their value linearly over this many game days ...
+    pub vehicle_writeoff_days: u32,
+    /// ... down to this share of the purchase price, in permille.
+    pub vehicle_residual_permille: u32,
 }

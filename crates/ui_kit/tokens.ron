@@ -83,6 +83,17 @@
         inspector_width: 340,
         bottom_bar_height: 96,
     ),
+    // Game HUD: bold plates with slanted ends over the world view.
+    hud: (
+        // Round company badge, plate height, round menu button.
+        badge: 72,
+        bar_height: 40,
+        button: 48,
+        // Slanted end of a plate: tilt in degrees.
+        slant_deg: 16,
+        // Width of the week timeline.
+        timeline_width: 560,
+    ),
     scale: (min: 0.75, max: 2.0, default: 1.0),
     toast_seconds: 6,
 )

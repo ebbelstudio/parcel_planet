@@ -333,6 +333,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let prices = ctx.read_single::<PriceBalance>("balance/prices.ron");
     let economy = ctx.read_single::<EconomyBalance>("balance/economy.ron");
     let licenses = ctx.read_single::<LicenseBalance>("balance/licenses.ron");
+    let ranking = ctx.read_single::<RankingBalance>("balance/ranking.ron");
     let fleet = ctx.read_single::<FleetBalance>("balance/fleet.ron");
 
     let (
@@ -341,8 +342,9 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         Some((prices, price_src)),
         Some((economy, _)),
         Some((licenses, _)),
+        Some((ranking, _)),
         Some((fleet, _)),
-    ) = (time, citizens, prices, economy, licenses, fleet)
+    ) = (time, citizens, prices, economy, licenses, ranking, fleet)
     else {
         return Err(ctx.issues);
     };
@@ -367,6 +369,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             prices,
             economy,
             licenses,
+            ranking,
             fleet,
         },
     };
@@ -383,8 +386,45 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     }
 }
 
+fn validate_ranking(ctx: &mut Ctx<'_>, c: &ContentSet) {
+    let r = &c.balance.ranking;
+    let checks: [(&str, bool, &str); 4] = [
+        ("value_cents_per_point", r.value_cents_per_point > 0, "must be greater than 0"),
+        (
+            "window_days",
+            r.window_days > 0 && r.expected_speed_kmh > 0,
+            "window and reference speed must be greater than 0",
+        ),
+        (
+            "pace_min_permille",
+            r.pace_min_permille > 0 && r.pace_min_permille <= r.pace_max_permille,
+            "needs 0 < pace_min_permille <= pace_max_permille",
+        ),
+        (
+            "delivered_points",
+            r.delivered_points >= 0 && r.in_transit_points >= 0,
+            "points must not be negative",
+        ),
+    ];
+    for (field, ok, msg) in checks {
+        if !ok {
+            ctx.entry_error("balance", "ranking", field, msg);
+        }
+    }
+    let e = &c.balance.economy;
+    if e.vehicle_writeoff_days == 0 || e.vehicle_residual_permille > 1000 {
+        ctx.entry_error(
+            "balance",
+            "economy",
+            "vehicle_writeoff_days",
+            "write-off needs at least one day and a residual of at most 1000 permille",
+        );
+    }
+}
+
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
+    validate_ranking(ctx, c);
     validate_fleet(ctx, &c.balance.fleet);
     let l = &c.balance.licenses;
     if l.base_price_cents <= 0 || l.fee_cents < 0 {

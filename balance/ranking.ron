@@ -1,0 +1,20 @@
+// Punktzahl der Rangliste (Vorschlag Claude, 07.12.2026, Startwerte für das Balancing).
+//
+// Punkte = Unternehmenswert / value_cents_per_point
+//        + (Zugestellt × delivered_points + gezählter Umlauf × in_transit_points) × Tempo
+//
+// Zugestellt und Tempo zählen nur die letzten window_days Spieltage.
+// Vom Umlauf zählen höchstens so viele Sendungen, wie im Fenster zugestellt wurden.
+// Tempo = erwartete / tatsächliche Zustellzeit, begrenzt auf pace_min..pace_max (Promille).
+// Erwartete Zustellzeit je Sendung = expected_base_minutes + Strecke bei expected_speed_kmh.
+RankingBalance(
+    // 1 Punkt je 100 Coins Unternehmenswert.
+    value_cents_per_point: 10_000,
+    delivered_points: 10,
+    in_transit_points: 5,
+    window_days: 30,
+    expected_base_minutes: 240,
+    expected_speed_kmh: 30,
+    pace_min_permille: 500,
+    pace_max_permille: 1500,
+)

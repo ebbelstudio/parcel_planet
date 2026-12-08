@@ -25,6 +25,8 @@ pub struct Args {
     pub city: Option<u64>,
     /// Citizens of the new game instead of the setup's number (bigger cities get a centre).
     pub citizens: Option<u32>,
+    /// Firms of the new game: the player plus competitors for the ranking.
+    pub firms: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +55,7 @@ impl Default for Args {
             setup: "standard".into(),
             city: None,
             citizens: None,
+            firms: 4,
         }
     }
 }
@@ -102,6 +105,12 @@ impl Args {
                 "--citizens" => {
                     a.citizens = Some(value()?.parse().map_err(|e| format!("--citizens: {e}"))?)
                 }
+                "--firms" => {
+                    a.firms = value()?.parse().map_err(|e| format!("--firms: {e}"))?;
+                    if a.firms == 0 {
+                        return Err("--firms: at least the player's firm is needed".into());
+                    }
+                }
                 other => return Err(format!("unknown option {other}")),
             }
         }
@@ -150,6 +159,8 @@ mod tests {
                 "2",
                 "--citizens",
                 "20000",
+                "--firms",
+                "6",
             ]
             .into_iter()
             .map(String::from),
@@ -157,6 +168,8 @@ mod tests {
         .unwrap();
         assert_eq!(a.language, "en");
         assert_eq!(a.citizens, Some(20000));
+        assert_eq!(a.firms, 6);
+        assert!(Args::parse(["--firms", "0"].into_iter().map(String::from)).is_err());
         assert_eq!(a.inputs.len(), 1);
         assert_eq!((a.width, a.height), (1280, 720));
         assert!(a.exit);

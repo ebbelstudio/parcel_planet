@@ -2,7 +2,7 @@
 //! come from [`Styled`], texts from [`UiText`], so screens stay free of
 //! colors, sizes and strings.
 
-use super::style::{ButtonVariant, Status, Styled};
+use super::style::{ButtonVariant, HudTone, SlantSide, Status, Styled};
 use super::{
     ChoiceIndex, Dismisses, Explain, TabPage, UiElement, UiIcon, UiIntent, UiRange, UiText, UiValue,
 };
@@ -678,5 +678,85 @@ pub fn screen(id: UiId) -> impl Bundle {
         },
         Styled::Screen,
         BackgroundColor::default(),
+    )
+}
+
+/// HUD plate: a bold block over the world. Give it a slanted end by spawning
+/// [`hud_slant`] as its child.
+pub fn hud_plate(tone: HudTone) -> impl Bundle {
+    (
+        Node {
+            flex_direction: FlexDirection::Row,
+            ..default()
+        },
+        Styled::HudPlate(tone),
+        BackgroundColor::default(),
+    )
+}
+
+/// Slanted end of a HUD plate, spawned as the plate's child.
+pub fn hud_slant(tone: HudTone, side: SlantSide) -> impl Bundle {
+    (
+        Node::default(),
+        Styled::HudSlantClip(side),
+        bevy::picking::Pickable::IGNORE,
+        children![(
+            Node::default(),
+            Styled::HudSlantCap(tone, side),
+            BackgroundColor::default(),
+            UiTransform::default(),
+        )],
+    )
+}
+
+/// Text in the color that reads on a HUD tone.
+pub fn hud_text(id: Option<UiId>, tone: HudTone, label: impl Into<Label>, size: FontSize, weight: FontWeight) -> impl Bundle {
+    let t = UiText::new(label).size(size).weight(weight).color(tone.text()).tabular();
+    (
+        id.map_or_else(|| UiElement::anonymous(K::Label), |id| UiElement::new(id, K::Label)),
+        Text::default(),
+        t,
+    )
+}
+
+/// Round company badge with a large icon.
+pub fn hud_badge(icon_name: &str, color: ColorToken) -> impl Bundle {
+    (
+        Node::default(),
+        Styled::HudBadge(color),
+        BackgroundColor::default(),
+        BorderColor::default(),
+        BoxShadow::default(),
+        children![(
+            Text::default(),
+            UiIcon {
+                name: icon_name.to_string(),
+                large: true,
+                color: ColorToken::TextInverse,
+            }
+        )],
+    )
+}
+
+/// Round HUD menu button with a large icon; `label` is the tooltip.
+pub fn hud_button(id: UiId, icon_name: &str, label: impl Into<Label>, intent: Intent) -> impl Bundle {
+    (
+        UiElement::new(id, K::IconButton),
+        Button,
+        Hovered::default(),
+        UiIntent(intent),
+        Node::default(),
+        Styled::HudButton,
+        BackgroundColor::default(),
+        BorderColor::default(),
+        Explain(label.into()),
+        children![(
+            Text::default(),
+            UiIcon {
+                name: icon_name.to_string(),
+                large: true,
+                color: ColorToken::TextPrimary,
+            }
+        )],
     )
 }
