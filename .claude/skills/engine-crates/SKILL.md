@@ -20,7 +20,7 @@ Unter `engine/` liegen Crates, die in künftigen Spielen wiederverwendbar sind. 
 Ein Schritt je Merge, nur wenn kein Thread gerade im betroffenen Bereich arbeitet:
 
 1. `engine/det` (erledigt)
-2. `l10n`, `telemetry`, `control` als Engine (Fehlercode-Katalog von außen)
+2. `engine/l10n`, `engine/telemetry`, `engine/control` (erledigt; Spiel-Codes kommen über `Catalog::add_codes` herein)
 3. Mesh-Baukasten aus `crates/procgen`; Pakete, Förderbänder und Grenzposten bleiben im Spiel
 4. `crates/planet` wird die Engine-Crate globe
 5. `crates/sim/src/town/` wird die Engine-Crate townplan (Gelände über ein Trait, `StreetGen` in die Engine, Seed statt Stadt-ID)

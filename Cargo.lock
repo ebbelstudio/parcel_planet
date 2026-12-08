@@ -4872,6 +4872,7 @@ dependencies = [
  "postcard",
  "serde",
  "serde_json",
+ "telemetry",
  "xxhash-rust",
 ]
 
@@ -5716,6 +5717,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "control",
+ "protocol",
  "serde_json",
  "telemetry",
  "tempfile",

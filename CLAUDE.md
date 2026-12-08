@@ -52,22 +52,24 @@ Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohn
 
 ## Orientierung im Code
 
+Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele wiederverwendbar (Skill `engine-crates`).
+
 | Ort | Inhalt |
 | --- | --- |
 | `crates/protocol/` | IDs, Kommandos, Events mit Ursache, Ablehnungen, Replays; Katalog in `docs/katalog.md` |
 | `crates/sim/` | deterministische Simulation (Tick, Zufall, Einwohner, Selbstprüfungen); Lasttest `pp-loadtest` |
 | `crates/server/` | `Session`: Kommando-Reihenfolge, Replay-Aufzeichnung, `replay_run`, Spielstände |
 | `crates/content/` | Laden und Prüfen von `content/` und `balance/`; Programm `content-check` |
-| `crates/l10n/` | Fluent-Texte aus `locales/`, Zahlen- und Geldformate, Schlüsselprüfung, Pseudo-Sprache `qps` |
+| `engine/l10n/` | Fluent-Texte aus `locales/`, Zahlen- und Geldformate, Schlüsselprüfung, Pseudo-Sprache `qps` |
 | `crates/guards/` | Wächter-Tests für die Regeln dieser Datei |
-| `crates/telemetry/` | JSON-Logs, Ringpuffer, Fehlercode-Katalog `crates/telemetry/error-codes.ron`, Absturzberichte |
-| `crates/control/` | JSON-RPC 2.0: Router, stdio- und Port-Transport, Event-Abos, Client |
+| `engine/telemetry/` | JSON-Logs, Ringpuffer, Fehlercode-Katalog (Engine-Codes `engine/telemetry/error-codes.ron`, Spiel-Codes `crates/protocol/error-codes.ron`), Absturzberichte |
+| `engine/control/` | JSON-RPC 2.0: Router, stdio- und Port-Transport, Event-Abos, Client |
 | `crates/headless/` | `pp-headless`: Spiel ohne Fenster mit allen Spielmethoden |
 | `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
 | `crates/ui_kit/` | UI-Kit: Tokens `crates/ui_kit/tokens.ron`, UiId, Komponenten auf Bevy UI, UI-Baum |
 | `crates/client/` | `pp-client`: Bevy-Client mit Komponenten-Galerie, Skript-Steuerung, Screenshots |
 | `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
-| `engine/det/` | Engine-Crate ohne Spielwissen: Hashes, Zufallsströme, Kompass-Tabelle (wiederverwendbar) |
+| `engine/det/` | Hashes, Zufallsströme, Kompass-Tabelle |
 | `docs/berichte/` | Messberichte, z. B. Lasttest |
 
 Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.

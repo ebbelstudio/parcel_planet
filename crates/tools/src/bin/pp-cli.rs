@@ -66,6 +66,9 @@ enum Cmd {
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    if let Err(err) = telemetry::Catalog::add_codes(protocol::ERROR_CODES) {
+        eprintln!("telemetry: {err}");
+    }
     match run(&args) {
         Ok(code) => code,
         Err(message) => {

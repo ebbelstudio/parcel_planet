@@ -48,7 +48,7 @@ pub fn bus_model(citizen: u64) -> &'static str {
 const WEALTH: [&str; 3] = ["poor", "mid", "rich"];
 
 /// Material that takes the paint colour on vehicle models.
-const PAINT: &str = "firm_primary";
+pub const PAINT: &str = "firm_primary";
 
 /// Model id of a citizen: `chr_<wealth>_<f|m>_<a–h>`, fixed by the citizen id.
 pub fn citizen_model(citizen: u64, class: u8) -> String {
