@@ -35,7 +35,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
     let (x0, x1) = (xs.clone().min().unwrap() - 300, xs.max().unwrap() + 300);
     let (y0, y1) = (ys.clone().min().unwrap() - 300, ys.max().unwrap() + 300);
     let mut out = format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0} {} {} {}' width='1600' height='{}'>\n<rect x='{x0}' y='{}' width='{}' height='{}' fill='#e8e4d8'/>\n<g transform='scale(1,-1)'>\n",
+        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='{x0} {} {} {}' width='1600' height='{}'>\n<rect x='{x0}' y='{}' width='{}' height='{}' fill='#dfe3cf'/>\n<g transform='scale(1,-1)'>\n",
         -y1,
         x1 - x0,
         y1 - y0,
@@ -44,8 +44,27 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
         x1 - x0,
         y1 - y0
     );
-    for b in &st.blocks {
+    // Nine in ten houses stand nearer the middle than `far`; beyond it an
+    // empty plot is open land held back for growth, not a gap in town.
+    let m = st.nodes[0];
+    let from_m = |x: i32, y: i32| f64::from(x - m.x_dm).hypot(f64::from(y - m.y_dm));
+    let mut reach: Vec<f64> = st
+        .plots
+        .iter()
+        .filter(|p| p.building.is_some())
+        .map(|p| from_m(p.x_dm, p.y_dm))
+        .collect();
+    reach.sort_by(f64::total_cmp);
+    let far = reach.get(reach.len() * 9 / 10).copied().unwrap_or(0.0);
+    let mut lived_in = vec![false; st.blocks.len()];
+    for p in st.plots.iter().filter(|p| p.building.is_some()) {
+        if let Some(b) = p.block {
+            lived_in[b as usize] = true;
+        }
+    }
+    for (bi, b) in st.blocks.iter().enumerate() {
         let fill = match b.kind {
+            BlockKind::Housing if !lived_in[bi] => "#dfe3cf",
             BlockKind::Market => "#d8c9a8",
             BlockKind::Park => "#9cc47a",
             BlockKind::Green => "#b9d49a",
@@ -78,6 +97,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
         };
         // Yards as they look from above; a plot without a house is fallow.
         let fill = match (p.building.is_some(), p.yard) {
+            (false, _) if from_m(p.x_dm, p.y_dm) >= far => "#dfe3cf",
             (false, _) => "#d9a58f",
             (_, Yard::Garden) => "#b4d296",
             (_, Yard::Paved) => "#d8d4c9",
@@ -90,8 +110,9 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             .map(|q| format!("{},{}", q.0, q.1))
             .collect();
         out += &format!(
-            "<polygon points='{}' fill='{fill}' stroke='#a09a88' stroke-width='2'/>\n",
-            pts.join(" ")
+            "<polygon points='{}' fill='{fill}' stroke='#a09a88' stroke-width='{}'/>\n",
+            pts.join(" "),
+            if fill == "#dfe3cf" { 0 } else { 2 }
         );
         if let Some(h) = p.house {
             out += &format!(
@@ -657,8 +678,14 @@ fn built_blocks_are_full_of_plots() {
 fn dump_fullness() {
     let g = game(5, 4, 60_000);
     for (i, st) in g.state().streets.iter().enumerate() {
+        let built = st.plots.iter().filter(|p| p.building.is_some()).count();
+        let on_built = st
+            .plots
+            .iter()
+            .filter(|p| st.segments[p.segment as usize].built)
+            .count();
         println!(
-            "city {i}: {:?} {:?} plots {}",
+            "city {i}: {:?} {:?} plots {} with house {built} on built streets {on_built}",
             fullness(st, &mut Vec::new()),
             density(st),
             st.plots.len()
