@@ -40,7 +40,7 @@ Eine Welt wird nur angenommen, wenn alle Bedingungen erfüllt sind. Sonst erzeug
 
 - Zwei oder drei Kontinente tragen Staaten.
 - Mindestens zwei Staaten teilen eine Landgrenze, mindestens ein Staat ist nur über See und Luft erreichbar.
-- Jedes der fünf bewohnbaren Biome ist Leitbiom mindestens eines Staates.
+- Jedes der fünf bewohnbaren Biome ist Leitbiom mindestens eines Staates. Fehlt eines, wird die Welt nicht verworfen: Ein Staat, dessen Leitbiom ein zweiter Staat auch hat, übernimmt das fehlende Biom. Es gewinnt der Staat mit dem meisten bebaubaren Land dieses Bioms, dann mit dem meisten Land dieses Bioms, sonst der, dessen Hauptstadt dem Biom am nächsten liegt (Keith, 08.12.2026).
 - Jeder Staat hat mindestens einen Hafen, mindestens zwei Ressourcen und eine passende Industrie.
 - Jede Ressource kommt in mindestens einem Staat vor, keine in allen.
 - Besiedelbares Land und Einwohner der Staaten weichen höchstens 15 % voneinander ab.
