@@ -150,3 +150,83 @@ fn skills_are_wired_into_claude_md() {
         }
     }
 }
+
+/// All `fn` names in Rust files below `dir`.
+fn rust_fn_names(dir: &Path, out: &mut String) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            if p.file_name().is_some_and(|n| n != "target") {
+                rust_fn_names(&p, out);
+            }
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push_str(&std::fs::read_to_string(&p).unwrap_or_default());
+        }
+    }
+}
+
+/// docs/features.md (skill zusammenfuehren): every feature names files that
+/// exist and guard tests that exist, so the register cannot drift from the code.
+#[test]
+fn features_register_is_valid() {
+    let text = read("docs/features.md");
+    let mut code = String::new();
+    rust_fn_names(&root().join("crates"), &mut code);
+    let ticks = |line: &str| -> Vec<String> {
+        line.split('`')
+            .enumerate()
+            .filter(|(i, _)| i % 2 == 1)
+            .map(|(_, s)| s.to_string())
+            .collect()
+    };
+    let mut count = 0;
+    for section in text.split("\n## ").skip(1) {
+        let name = section.lines().next().unwrap_or_default();
+        let field = |key: &str| {
+            section
+                .lines()
+                .find(|l| l.starts_with(&format!("- {key}:")))
+                .map(ticks)
+                .unwrap_or_default()
+        };
+        let files = field("Dateien");
+        let guards = field("Wächter");
+        assert!(!files.is_empty(), "feature {name}: no `- Dateien:` line");
+        assert!(!guards.is_empty(), "feature {name}: no guard test");
+        for f in files.iter().chain(&field("Spec")) {
+            assert!(root().join(f).exists(), "feature {name}: `{f}` does not exist");
+        }
+        for g in guards {
+            assert!(
+                code.contains(&format!("fn {g}(")),
+                "feature {name}: guard test `{g}` not found"
+            );
+        }
+        count += 1;
+    }
+    assert!(count > 0, "docs/features.md lists no feature");
+}
+
+/// The merge gate and the lock on main belong together: the hook lets main
+/// move only to the commit the gate announces.
+#[test]
+fn merge_gate_is_wired() {
+    let gate = read("scripts/merge-to-main.sh");
+    let hook = read("scripts/githooks/reference-transaction");
+    assert!(gate.contains("pp-merge-gate\"") && hook.contains("pp-merge-gate\""));
+    assert!(gate.contains("merge_check.py") && gate.contains("--ff-only"));
+    assert!(hook.contains("refs/heads/main"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        for f in [
+            "scripts/merge-to-main.sh",
+            "scripts/merge_check.py",
+            "scripts/githooks/reference-transaction",
+            "scripts/install-hooks.sh",
+        ] {
+            let mode = std::fs::metadata(root().join(f)).expect(f).permissions().mode();
+            assert!(mode & 0o111 != 0, "{f} is not executable");
+        }
+    }
+}

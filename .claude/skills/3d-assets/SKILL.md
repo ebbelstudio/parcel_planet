@@ -27,6 +27,6 @@ Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
 - Kein Modell ins Repo, das die Prüfung nicht besteht. (Test: "committed models pass the acceptance checks")
 - Der Meshy-Schlüssel steht nur im macOS-Schlüsselbund (`meshy-api-key`), nie in Dateien, Logs oder Nachrichten. (nur Absprache)
 - Meshy-Kennzeichnungen in Dateien nicht entfernen (Nutzungsbedingungen). Die Nachbearbeitung übernimmt `asset` und `extras`. (nur Absprache)
-- Rohdaten in assets/raw (nicht eingecheckt) sind die einzige Kopie, Meshy löscht nach 3 Tagen. Nicht löschen. (nur Absprache)
+- Rohdaten in assets/raw (nicht eingecheckt) sind die einzige Kopie, Meshy löscht nach 3 Tagen. Nicht löschen. Die Pipeline schreibt sie immer in den Hauptordner, auch aus einem Worktree (`PP_RAW_DIR` ändert den Ort). (Wächter: `tools/asset-pipeline/src/config.mjs`)
 - Blumen werden in Code gebaut, nicht in Meshy: Vorlage mit Feld `procedural`, Bau mit `node src/cli.mjs process <id>`. Farben nur aus der Palette, das Material `petal` färbt das Spiel ein. (Test: "procedural flowers: palette colours…")
 - Freigabe steht im Feld `approval` der meta.ron-Datei neben dem Modell. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)

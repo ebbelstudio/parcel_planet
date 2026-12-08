@@ -16,6 +16,10 @@ Die Online-Dokumente sind führend. Neue Entscheidungen werden dort eingetragen 
 - Bezeichner, Kommentare und Commit-Nachrichten auf Englisch, Specs und Design auf Deutsch.
 - In `sim` keine Gleitkommazahlen in der Spiellogik, Geld in ganzen Hundertsteln der Planetenwährung Coins, deterministischer Zufall.
 
+## Nach main nur über das Merge-Tor
+
+main ist gesperrt. Ein Branch kommt nur mit `scripts/merge-to-main.sh` aus seinem Worktree nach main: Es holt main herein, meldet verlorene Zeilen anderer Threads und geänderte Tests, lässt alle Prüfungen laufen und spult main vor. Fertige Features stehen mit ihren Wächter-Tests in `docs/features.md`. Einzelheiten: Skill `zusammenfuehren`.
+
 ## Pflicht-Prüfung bei jeder Implementierung
 
 Regel von Keith: Bei jedem Arbeitsschritt diese Punkte durchgehen und das Ergebnis in der Abschlussmeldung festhalten.
@@ -67,13 +71,14 @@ Abnahme der Spec über die Testschnittstelle nachgewiesen, Tests grün, Logs ohn
 
 Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.
 
-Jeder Worktree baut in sein eigenes Verzeichnis target. Kein gemeinsames `target-dir` und kein `CARGO_TARGET_DIR` über Worktrees hinweg: Cargo erkennt Quellen in Worktrees als dasselbe Paket und hält dann Binärdateien aus einem anderen Worktree für aktuell (veraltete Programme und Tests mit fremdem Stand, 07.12.2026). Klein bleiben die Builds durch die Profile in Cargo.toml (Abhängigkeiten ohne Debug-Infos). Speicherplatz räumt ein launchd-Job stündlich selbst auf (`scripts/clean-targets.sh --auto`, Vorlage `scripts/launchd/com.parcelplanet.clean-targets.plist`, Log `~/Library/Logs/parcel-planet-clean.log`): Er entfernt Worktrees, deren Branch in main gemergt ist, die keine offenen Änderungen haben, seit 6 Stunden unberührt sind und in denen kein Prozess läuft; der Branch bleibt. Bei weniger als 20 GB frei löscht er zusätzlich target ruhender Worktrees und incremental der übrigen. Regel für Threads: Nach dem Merge den eigenen Worktree mit `git worktree remove` entfernen, sobald er nicht mehr gebraucht wird. Von Hand: `scripts/clean-targets.sh` (`--dry-run` zeigt nur an). Programme finden ihre Daten zur Laufzeit (`content::repo_root`: Umgebungsvariable `PP_ROOT`, sonst aktueller Ordner und darüber).
+Jeder Worktree baut in sein eigenes Verzeichnis target. Kein gemeinsames `target-dir` und kein `CARGO_TARGET_DIR` über Worktrees hinweg: Cargo erkennt Quellen in Worktrees als dasselbe Paket und hält dann Binärdateien aus einem anderen Worktree für aktuell (veraltete Programme und Tests mit fremdem Stand, 07.12.2026). Klein bleiben die Builds durch die Profile in Cargo.toml (Abhängigkeiten ohne Debug-Infos). Speicherplatz räumt ein launchd-Job stündlich selbst auf (`scripts/clean-targets.sh --auto`, Vorlage `scripts/launchd/com.parcelplanet.clean-targets.plist`, Log `~/Library/Logs/parcel-planet-clean.log`): Er entfernt Worktrees, deren Branch in main gemergt ist, die keine offenen Änderungen haben, seit 6 Stunden unberührt sind und in denen kein Prozess läuft; der Branch bleibt. Von git ignorierte Dateien außer Build-Ausgaben sichert er vorher in den Ordner .worktree-archive im Hauptordner. Bei weniger als 20 GB frei löscht er zusätzlich target ruhender Worktrees und incremental der übrigen. Regel für Threads: Nach dem Merge den eigenen Worktree mit `git worktree remove` entfernen, sobald er nicht mehr gebraucht wird. Von Hand: `scripts/clean-targets.sh` (`--dry-run` zeigt nur an). Programme finden ihre Daten zur Laufzeit (`content::repo_root`: Umgebungsvariable `PP_ROOT`, sonst aktueller Ordner und darüber).
 
 Prüfen: `cargo test --workspace` (schnell), `cargo clippy --workspace --all-targets`, `cargo run -p content --bin content-check`, Lasttest `cargo run --release -p sim --bin pp-loadtest`.
 
 | Arbeit an | Skill |
 | --- | --- |
 | Abschlussmeldung einer Aufgabe | `fertigmeldung` |
+| Merge nach main, Konflikte, Feature-Register | `zusammenfuehren` |
 | Simulation, Kommandos, Events, Selbstprüfungen | `simulation` |
 | Datendateien, Balancing-Werte, Sprachdateien | `content-daten` |
 | Spiel ohne Fenster bedienen, Logs, Fehlercodes, Abstürze, Replays | `testschnittstelle` |
