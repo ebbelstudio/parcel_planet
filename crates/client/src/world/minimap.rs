@@ -720,7 +720,7 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
         .with_children(|p| {
             p.spawn(hud_plate(HudTone::Dark)).with_children(|r| {
                 r.spawn(hud_slant(HudTone::Dark, SlantSide::Left));
-                r.spawn((UiElement::new(ui_id(COUNTRY_FLAG), K::Label), icon("flag", ColorToken::Country(0))));
+                r.spawn((UiElement::new(ui_id(COUNTRY_FLAG), K::Label), icon("flag", ColorToken::Region(0))));
                 r.spawn(hud_text(Some(ui_id(COUNTRY)), HudTone::Dark, Label::Name(String::new()), FontSize::M, FontWeight::Bold));
             });
             // Like the ranking: a light body under the title, globe (folds
@@ -945,7 +945,7 @@ pub fn rebuild(world: &mut World) {
     let mut icons = world.query::<(&UiElement, &mut UiIcon)>();
     for (el, mut icon) in icons.iter_mut(world) {
         if el.id.as_ref() == Some(&ui_id(COUNTRY_FLAG)) {
-            icon.color = home.as_ref().map_or(ColorToken::TextSecondary, |c| ColorToken::Country(c.index));
+            icon.color = home.as_ref().map_or(ColorToken::TextSecondary, |c| ColorToken::Region(c.index));
         }
     }
     let mut map = world.resource_mut::<Minimap>();
@@ -1294,10 +1294,10 @@ mod tests {
         let g = plain.clone().with_countries(&countries, &json!({"n": 2, "faces": layer}), &borders, &s);
         assert_eq!((g.countries[1].index, &g.countries[1].colour), (2, &s.countries[2]));
         // the UI tokens name the same six colours as the palette ids here
-        let tokens = ui_kit::Tokens::builtin();
+        let tokens = crate::tokens::builtin();
         for (i, id) in s.countries.iter().enumerate() {
             let c = palette.get(id).to_srgba();
-            let t = tokens.color(ColorToken::Country(i as u8));
+            let t = tokens.color(ColorToken::Region(i as u8));
             let byte = |v: f32| (v * 255.0).round() as u8;
             assert_eq!((byte(c.red), byte(c.green), byte(c.blue)), (t.r, t.g, t.b), "country colour {i} ({id})");
         }

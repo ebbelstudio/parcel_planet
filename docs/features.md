@@ -140,7 +140,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## UI-Kit und Tokens
 - Thread: UI-Kit
 - Spec: `docs/specs/ui-designsystem.md`
-- Dateien: `crates/ui_kit/`, `crates/ui_kit/tokens.ron`
+- Dateien: `engine/ui_kit/`, `crates/client/tokens.ron`, `crates/client/src/tokens.rs`, `crates/guards/tests/ui.rs`
 - Darf nicht kaputtgehen: keine festen Farben oder Texte im Code; Tokens gültig und lesbar; UI-IDs eindeutig.
 - Wächter: `no_hard_coded_colors_or_texts`, `builtin_tokens_are_valid`, `body_text_is_readable`, `tree_reports_missing_and_duplicate_ids`
 

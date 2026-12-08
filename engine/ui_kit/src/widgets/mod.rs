@@ -137,7 +137,8 @@ pub struct UiActivatedMsg(pub UiActivated);
 pub struct UiKitPlugin {
     pub locales_dir: PathBuf,
     pub assets_dir: PathBuf,
-    pub tokens: Option<Tokens>,
+    /// The game's design tokens (its own token file, parsed).
+    pub tokens: Tokens,
     pub settings: UiSettings,
 }
 
@@ -149,7 +150,7 @@ impl Plugin for UiKitPlugin {
                 self.locales_dir.display()
             )
         });
-        let tokens = self.tokens.clone().unwrap_or_else(Tokens::builtin);
+        let tokens = self.tokens.clone();
         let assets_dir = self.assets_dir.clone();
         let theme = {
             let assets = app.world().resource::<AssetServer>();

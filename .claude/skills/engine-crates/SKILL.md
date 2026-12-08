@@ -24,6 +24,6 @@ Ein Schritt je Merge, nur wenn kein Thread gerade im betroffenen Bereich arbeite
 3. Mesh-Baukasten aus `crates/procgen`; Pakete, Förderbänder und Grenzposten bleiben im Spiel
 4. `crates/planet` wird die Engine-Crate globe
 5. `crates/sim/src/town/` wird die Engine-Crate townplan (Gelände über ein Trait, `StreetGen` in die Engine, Seed statt Stadt-ID)
-6. `crates/ui_kit`
+6. `engine/ui_kit` (erledigt; das Spiel gibt seine Tokens aus `crates/client/tokens.ron` herein, Firmen- und Staatsfarben heißen im Kit Team und Region)
 
 Eigenes Repo erst, wenn ein zweites Spiel startet (`git subtree split --prefix=engine`).
