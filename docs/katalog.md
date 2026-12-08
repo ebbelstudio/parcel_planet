@@ -424,7 +424,7 @@ River pieces as point lines (metres on the chart of their city) with width, opti
 
 ### `query.city.streets`
 
-Street network of a city: nodes (dm), segments with class (lane, street, main), bridge, growth stage and whether built; square, parks and road widths.
+Street network of a city: nodes (dm), segments with class (lane, street, main), usage (street, pedestrian, estate), bridge, growth stage and whether built; square, parks and road widths.
 
 ```json
 {"city": 0}

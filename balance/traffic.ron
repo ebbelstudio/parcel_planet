@@ -9,17 +9,24 @@ TrafficBalance(
     car_length_dm: 45,
     gap_dm: 25,
     car_width_dm: 18,
-    // Querschnitt je Klasse (Wohnweg, Straße, Hauptstraße) in festen Maßen, wie der Client ihn zeichnet
-    // (assets/pipeline/procgen.ron road.*.carriageway, .parking, .sidewalk): Fahrbahn, ein Parkstreifen,
-    // ein Gehweg. Hauswand bis Hauswand = Fahrbahn + 2 Parkstreifen + 2 Gehwege = Straßenbreite
-    // (content/worldgen width_m). Die Spur liegt in der Mitte der rechten Fahrbahnhälfte, der Bordstein
-    // hinter dem Parkstreifen.
-    carriageway_dm: (40, 60, 70),
+    // Feste Spurbreiten (Keith, 08.12.2026: jedes Fahrzeug passt hinein, nebeneinander berühren sie sich
+    // nie, sie fahren mittig): je Stadtklasse (Wohnweg, Straße, Hauptstraße), dazu Landstraße und Autobahn,
+    // nach deutschen Richtwerten. Jede Straße hat eine Spur je Fahrtrichtung, die Fahrbahn ist also zwei
+    // Spuren breit. Das breiteste Fahrzeug (Bus, Lkw 2,55 m) behält in der schmalsten Spur je Seite
+    // lane_margin_cm Platz (Wächter vehicles_fit_their_lanes).
+    lane_width_cm: (300, 330, 350),
+    country_lane_width_cm: 350,
+    motorway_lane_width_cm: 375,
+    lane_margin_cm: 20,
+    // Querschnitt je Klasse in festen Maßen, wie der Client ihn zeichnet (assets/pipeline/procgen.ron
+    // road.*.carriageway, .parking, .sidewalk): zwei Spuren, ein Parkstreifen, ein Gehweg. Hauswand bis
+    // Hauswand = Fahrbahn + 2 Parkstreifen + 2 Gehwege = Straßenbreite (content/worldgen width_m); die
+    // Gehwege geben den breiteren Spuren nach. Der Bordstein liegt hinter dem Parkstreifen.
     parking_dm: (0, 20, 20),
-    sidewalk_dm: (30, 30, 35),
+    sidewalk_dm: (20, 27, 35),
     // Parkstände (Keith, 08.12.2026): Parkbuchten im Parkstreifen alle 6 m (wie markiert), 1,5 m frei
     // vor jeder Einfahrt und 5 m hinter der Haltelinie bzw. vom Wegende. Busbuchten mitten auf
-    // Hauptstraßen ab 150 m: 15 m Halt und je 10 m Anlauf, 2,5 m tief. Wohnwege (4 m Fahrbahn) haben
+    // Hauptstraßen ab 150 m: 15 m Halt und je 10 m Anlauf, 2,5 m tief. Wohnwege (6 m Fahrbahn) haben
     // keine Straßenstände, dort parken Autos im Hof, in der Garage oder auf Parkplätzen.
     bay_dm: 60,
     bay_drive_clear_dm: 15,

@@ -151,6 +151,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
             )
     }
 
+    /// Is the back of the plot too narrow for its front?
+    fn tapered(&self, q: &[P; 4]) -> bool {
+        dist(q[2], q[3]) * 1000 < dist(q[0], q[1]) * i64::from(self.inp.p.taper_min_permille)
+    }
+
     /// Room behind the frontage at `f`: how deep a plot may be so that it
     /// ends where the plot from the street behind would end too. None
     /// where a house does not fit.
@@ -569,8 +574,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let m = self.module;
                     (s0.depth.min(cap) / m * m, s1.depth.min(cap) / m * m)
                 }
-                // In a block every side reaches its middle.
-                None => (s0.depth, s1.depth),
+                // In a block every side reaches its middle, but one side
+                // twice as deep as the other makes a spike there too.
+                None => {
+                    let cap = s0.depth.min(s1.depth) * 2;
+                    (s0.depth.min(cap), s1.depth.min(cap))
+                }
             };
             quad = [
                 s0.f,
@@ -578,6 +587,19 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 step(s1.f, s1.back_deg, d1),
                 step(s0.f, s0.back_deg, d0),
             ];
+            // On the inside of a bend the sides close in: the plot ends
+            // before it becomes a spike, the far side takes the rest.
+            if fixed.is_none() && !self.open {
+                let least = i64::from(style.depth_min_m) * 10;
+                while self.tapered(&quad) && d0.max(d1) > least {
+                    (d0, d1) = (
+                        (d0 * 9 / 10).max(least.min(d0)),
+                        (d1 * 9 / 10).max(least.min(d1)),
+                    );
+                    quad[2] = step(s1.f, s1.back_deg, d1);
+                    quad[3] = step(s0.f, s0.back_deg, d0);
+                }
+            }
             if !row {
                 break;
             }
@@ -794,6 +816,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let outline = &outlines[self.plots[id as usize].block.unwrap() as usize];
                     if (i > 0 && d1.max(d0) > 2 * d1.min(d0))
                         || dist2(b0, b1) < 30 * 30
+                        || self.tapered(&quad)
                         || !inside(outline, b0)
                         || !inside(outline, b1)
                         || !convex(&quad)
