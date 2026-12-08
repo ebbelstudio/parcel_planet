@@ -491,12 +491,31 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             rng.below(u64::from(p.citizens_per_park))
                 < u64::from(site.population % p.citizens_per_park),
         );
-    for _ in 0..want {
-        if park_candidates.is_empty() {
+    // Town parks in the dense centre come first (Keith 08.12.2026: parks
+    // belong into densely built quarters as well), then those anywhere.
+    // In the centre the largest blocks that may be a park become one:
+    // they would be the ones with the deepest yards.
+    let mut core: Vec<u32> = park_candidates
+        .iter()
+        .copied()
+        .filter(|&b| blocks[b as usize].central)
+        .collect();
+    core.sort_by_key(|&b| (std::cmp::Reverse(blocks[b as usize].area_m2), b));
+    let want_core = match p.centre.citizens_per_park {
+        0 => 0,
+        n => (site.population / n).min(core.len() as u32),
+    };
+    for n in 0..want_core + want {
+        let b = if n < want_core {
+            let b = core.remove(0);
+            park_candidates.retain(|&c| c != b);
+            b as usize
+        } else if park_candidates.is_empty() {
             break;
-        }
-        let k = rng.below(park_candidates.len() as u64) as usize;
-        let b = park_candidates.swap_remove(k) as usize;
+        } else {
+            let k = rng.below(park_candidates.len() as u64) as usize;
+            park_candidates.swap_remove(k) as usize
+        };
         blocks[b].kind = BlockKind::Park;
         let outline: Vec<P> = blocks[b]
             .outline
