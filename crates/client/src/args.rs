@@ -18,7 +18,8 @@ pub struct Args {
     pub control_port: Option<u16>,
     pub logs_dir: PathBuf,
     pub crashes_dir: PathBuf,
-    /// `world` (3D city of a local game, default) or `gallery` (UI components).
+    /// `world` (3D city of a local game, default), `gallery` (UI components) or
+    /// `figures` (animation gallery).
     pub view: View,
     pub seed: u64,
     pub setup: String,
@@ -27,12 +28,16 @@ pub struct Args {
     pub citizens: Option<u32>,
     /// Firms of the new game: the player plus competitors for the ranking.
     pub firms: u32,
+    /// Animation gallery: this many walking figures instead of the clip grid (load test).
+    pub crowd: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     World,
     Gallery,
+    /// Animation gallery: every clip on a few figures.
+    Figures,
 }
 
 impl Default for Args {
@@ -56,6 +61,7 @@ impl Default for Args {
             city: None,
             citizens: None,
             firms: 4,
+            crowd: None,
         }
     }
 }
@@ -94,7 +100,8 @@ impl Args {
                     a.view = match value()?.as_str() {
                         "world" => View::World,
                         "gallery" => View::Gallery,
-                        other => return Err(format!("--view: world or gallery, not {other}")),
+                        "figures" => View::Figures,
+                        other => return Err(format!("--view: world, gallery or figures, not {other}")),
                     }
                 }
                 "--seed" => a.seed = value()?.parse().map_err(|e| format!("--seed: {e}"))?,
@@ -111,6 +118,7 @@ impl Args {
                         return Err("--firms: at least the player's firm is needed".into());
                     }
                 }
+                "--crowd" => a.crowd = Some(value()?.parse().map_err(|e| format!("--crowd: {e}"))?),
                 other => return Err(format!("unknown option {other}")),
             }
         }

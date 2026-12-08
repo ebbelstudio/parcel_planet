@@ -20,6 +20,7 @@ pub mod license;
 pub mod localtime;
 mod query;
 mod query_roads;
+mod query_walks;
 mod queue;
 pub mod rng;
 pub mod roads;
@@ -28,6 +29,8 @@ pub mod terrain;
 pub mod town;
 pub mod traffic;
 pub mod trig;
+pub mod walkways;
+pub mod pedestrians;
 pub mod weather;
 pub mod world;
 

@@ -13,8 +13,10 @@
 //! The view never changes the game state: it advances time and reads.
 
 pub mod agents;
+pub mod anim;
 pub mod blocks;
 pub mod daylight;
+pub mod doors;
 pub mod furniture;
 pub mod camera;
 pub mod cover;
@@ -128,6 +130,8 @@ pub struct CityView {
     pub code_houses: usize,
     /// Sheds and rear houses at the back of the yards.
     pub outbuildings: usize,
+    /// Shops, kiosks and workshops drawn in the ground floor of a house.
+    pub ground_trades: usize,
     /// Self-check: objects that would have stood in a street's space
     /// (carriageway, parking, sidewalk), by source; trees, sheds and props
     /// are left out there, buildings only counted.
@@ -193,6 +197,8 @@ impl Plugin for WorldPlugin {
         app.add_plugins((
             MaterialPlugin::<TerrainMaterial>::default(),
             MaterialPlugin::<sea::WaterMaterial>::default(),
+            anim::FigurePlugin { root: self.root.clone() },
+            doors::DoorPlugin { root: self.root.clone() },
         ))
             .insert_resource(style)
             .insert_resource(palette)
@@ -224,7 +230,7 @@ impl Plugin for WorldPlugin {
                 (
                     advance_sim,
                     agents::handle_events,
-                    agents::move_travellers,
+                    agents::move_travellers.before(anim::choose_lod),
                     agents::drop_stale,
                 )
                     .chain()
@@ -738,6 +744,7 @@ fn start_game(
         sharp_junctions: streets.sharp,
         code_houses: 0,
         outbuildings: 0,
+        ground_trades: 0,
         in_street: Default::default(),
         asphalt: streets.asphalt,
         cover: cover.chunks,
@@ -794,8 +801,10 @@ fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::Cod
     // a row end is always built by the kit: it dresses the open side with
     // windows instead of the blank firewall a Meshy row model needs there
     let end = p.attached && (p.open_left || p.open_right);
-    let picked = end || !row_type || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
-    if !(joined(ty, p.attached) && ty.kind == content::BuildingKind::Home && picked) {
+    // a house with a shop, kiosk or workshop below is always built by the kit
+    let trade = p.ground_building.is_some();
+    let picked = trade || end || !row_type || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
+    if !((trade || joined(ty, p.attached)) && ty.kind == content::BuildingKind::Home && picked) {
         return None;
     }
     let wealth = wealth_level(ty.wealth);
@@ -804,7 +813,10 @@ fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::Cod
     // over the footprint, so that a narrow plot gets a taller house
     let space = ty.residents as f32 * style.m2_per_resident[usize::from(wealth)];
     let storeys = (space / (w * d).max(1.0)).round().clamp(f32::from(style.storeys.0), f32::from(style.storeys.1)) as u8;
-    let mut lot = Lot::new(w, d, Use::Home, wealth, id).storeys(storeys);
+    // the game's own storey count wins where it gives one
+    let storeys = if p.storeys > 0 { p.storeys } else { storeys };
+    let usage = if trade { Use::HomeShop } else { Use::Home };
+    let mut lot = Lot::new(w, d, usage, wealth, id).storeys(storeys);
     // the plot's left neighbour stands to the left seen from the street,
     // which is the kit's -X ("right" seen from the house)
     let (plot_left, plot_right) = (p.open_left || !p.attached, p.open_right || !p.attached);
@@ -851,6 +863,9 @@ fn populate(
     );
     let by_building: HashMap<u64, &plots::Plot> =
         plot_list.iter().filter_map(|p| Some((p.building?, p))).collect();
+    // shops, kiosks and workshops on the ground floor of a house: the house
+    // draws them, they are no house of their own
+    let ground_floor: HashSet<u64> = plot_list.iter().filter_map(|p| p.ground_building).collect();
     let kit = view.kit.clone();
     let palette_index = |id: &str| kit.palette.index(id).unwrap_or(0);
     let mut drape = plots::Drape::default();
@@ -869,6 +884,10 @@ fn populate(
     let mut plot_wealth: HashMap<u64, u8> = HashMap::default();
     for b in list["buildings"].as_array().into_iter().flatten() {
         let id = b["building"].as_u64().unwrap_or(0);
+        if ground_floor.contains(&id) {
+            view.ground_trades += 1;
+            continue;
+        }
         let Some(ty) = b["type"]
             .as_str()
             .and_then(|t| protocol::BuildingTypeId::new(t).ok())
@@ -1341,6 +1360,7 @@ pub fn stats(world: &mut World) -> Value {
         "end_walls": view.end_walls,
         "code_houses": view.code_houses,
         "outbuildings": view.outbuildings,
+        "ground_trades": view.ground_trades,
         "in_street": view.in_street,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
@@ -1362,6 +1382,7 @@ pub fn stats(world: &mut World) -> Value {
             .get_resource::<models::StaticInstances>()
             .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
+    let figures = anim::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
@@ -1387,6 +1408,7 @@ pub fn stats(world: &mut World) -> Value {
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
+        "figures": figures,
         "daylight": daylight::state(world),
         "adverts": adverts,
         "local_time": local_time,
@@ -1542,5 +1564,12 @@ mod tests {
         assert!(code_lot(&flats, &p, 7, &none).is_some());
         p.attached = false;
         assert!(code_lot(&flats, &p, 7, &all).is_none());
+        // a shop on the ground floor: always the kit's, flats above a shop,
+        // with the game's storeys
+        p.ground_building = Some(99);
+        p.storeys = 4;
+        let lot = code_lot(&flats, &p, 7, &none).expect("a house with a ground-floor shop is the kit's");
+        assert_eq!(lot.usage, procgen::building::Use::HomeShop);
+        assert_eq!(lot.storeys, Some(4));
     }
 }

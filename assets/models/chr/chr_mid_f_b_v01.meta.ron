@@ -3,7 +3,7 @@
     id: "chr_mid_f_b",
     version: 1,
     prompt: "teenage girl, ponytail, backpack with oversized head, head about one fifth of body height, tidy casual clothes, sweater, shoes, full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
-    meshy_tasks: [(stage: "concept", task_id: "01a25193-8c98-7262-84a5-d7ebe4228930", credits: 6), (stage: "restyle", task_id: "01a25194-4eb1-7224-8df6-a654553119cf", credits: 6), (stage: "model", task_id: "01a25196-5b95-7519-9969-abe00f15107b", credits: 15)],
+    meshy_tasks: [(stage: "concept", task_id: "01a25193-8c98-7262-84a5-d7ebe4228930", credits: 6), (stage: "restyle", task_id: "01a25194-4eb1-7224-8df6-a654553119cf", credits: 6), (stage: "model", task_id: "01a25196-5b95-7519-9969-abe00f15107b", credits: 15), (stage: "rig", task_id: "01a255cf-5ec2-7237-9506-143028b397fc", credits: 5)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",
     post: (rotate_y_deg: 0, scale: (1.6271, 1.6271, 1.6271)),

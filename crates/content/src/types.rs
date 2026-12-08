@@ -1132,10 +1132,14 @@ pub struct TrafficBalance {
     pub car_length_dm: u32,
     pub gap_dm: u32,
     pub car_width_dm: u32,
-    /// Share of the street width that is carriageway, per road class, in
-    /// permille (as the client draws it: carriageway over carriageway plus
-    /// both sidewalks). A lane lies in the middle of its half.
-    pub carriageway_permille: (u32, u32, u32),
+    /// Cross-section per road class (lane, street, main) as the client
+    /// draws it: carriageway, one parking strip and one sidewalk; house
+    /// line to house line is carriageway + 2 parking + 2 sidewalks. A lane
+    /// lies in the middle of its half of the carriageway; the kerb lies
+    /// behind the parking strip.
+    pub carriageway_dm: (u32, u32, u32),
+    pub parking_dm: (u32, u32, u32),
+    pub sidewalk_dm: (u32, u32, u32),
     /// Street geometry as the client draws it: radius of rounded bends of
     /// the centre line, of curb corners at junctions, and how far the
     /// turning circle at a blind end reaches past the carriageway (its
@@ -1143,6 +1147,24 @@ pub struct TrafficBalance {
     pub bend_radius_dm: u32,
     pub curb_radius_dm: u32,
     pub turning_extra_dm: u32,
+    /// Pedestrian crossings at junctions of three or more arms: middle of
+    /// the crossing and the stop line behind it, from the edge of the
+    /// junction plate.
+    pub crossing_dm: u32,
+    pub stop_line_dm: u32,
+    /// Traffic lights where a main road meets: green per arm in turn, then
+    /// for all pedestrians.
+    pub signal_car_green_ms: u32,
+    pub signal_walk_green_ms: u32,
+    /// Stepping out of or into a building, getting into and out of a car.
+    pub door_ms: u32,
+    pub board_ms: u32,
+    pub alight_ms: u32,
+    /// Street time (Keith, 08.12.2026): movements in the cities run this
+    /// many times slower than the clock, so that cars and people move at a
+    /// believable speed on screen. All street times above count in street
+    /// time.
+    pub street_slowdown: u32,
 }
 
 impl TrafficBalance {

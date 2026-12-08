@@ -165,3 +165,29 @@ test('procedural flowers: palette colours, tintable petal material, deterministi
   assert.ok(readFileSync(a).equals(readFileSync(b)), 'procedural build is deterministic');
   assert.ok(tri.triangles > 0);
 });
+
+test('rigged figures stand on the ground with the shared clips and keep their height', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { ANIM_DIR } = await import('../src/clips.mjs');
+  const { poseFigure } = await import('../src/animsheet.mjs');
+  const { skinnedTriangles } = await import('../src/skin.mjs');
+  const { io: gio, bbox: box, trisPoints: pts } = await import('../src/mesh.mjs');
+  const { loadModel: load } = await import('../src/config.mjs');
+  const { outputPath: outPath } = await import('../src/process.mjs');
+  const table = JSON.parse(readFileSync(join(ANIM_DIR, 'clips.json'), 'utf8'));
+  const clips = (await gio().read(join(ANIM_DIR, 'clips.glb'))).getRoot().listAnimations();
+  const standing = ['idle', 'walk', 'wait', 'talk'];
+  for (const [id, lift] of Object.entries(table.lift_m)) {
+    const model = load(id);
+    for (const name of standing) {
+      const doc = await gio().read(outPath(model));
+      const clip = clips.find((c) => c.getName() === name);
+      poseFigure(doc, clip, 0);
+      const b = box(pts((await skinnedTriangles(doc)).tris));
+      const feet = b.min[1] + lift;
+      assert.ok(Math.abs(feet) < 0.06, `${id} ${name}: feet at ${feet.toFixed(3)} m`);
+      if (name === 'idle') assert.ok(Math.abs(b.size[1] - model.size_m[1]) / model.size_m[1] < 0.08, `${id}: height ${b.size[1].toFixed(2)} m, wants ${model.size_m[1]}`);
+    }
+  }
+});

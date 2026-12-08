@@ -25,7 +25,11 @@ export function writeMeta(model, { rotate_y_deg, scale }, check = null) {
   const path = metaPath(model);
   const tasks = model.procedural ? [] : readTaskLog(model.id).steps; // built in code, no Meshy tasks
   const last = (stage) => tasks.filter((t) => t.stage === stage).at(-1);
-  const used = ['concept', 'restyle', 'model'].map(last).filter(Boolean);
+  const used = ['concept', 'restyle', 'model', 'rig'].map(last).filter(Boolean);
+  // Some task logs were rebuilt without credits, model and date: keep what the meta file knew.
+  const before = existsSync(path) ? readFileSync(path, 'utf8') : '';
+  const credits = (t) => t.credits || Number(before.match(new RegExp(`task_id: "${t.task_id}", credits: (\\d+)`))?.[1] ?? 0);
+  const keep = (field, fresh) => (fresh && fresh !== 'unknown' ? fresh : (before.match(new RegExp(`^\\s*${field}: "([^"]*)"`, 'm'))?.[1] ?? fresh));
   const checkRon = check
     ? `(
         ok: ${check.ok},
@@ -40,9 +44,9 @@ export function writeMeta(model, { rotate_y_deg, scale }, check = null) {
     id: ${str(model.id)},
     version: ${model.version ?? 1},
     prompt: ${str(model.procedural ? model.object : buildPrompt(model, loadStyle()))},
-    meshy_tasks: [${used.map((t) => `(stage: ${str(t.stage)}, task_id: ${str(t.task_id)}, credits: ${t.credits ?? 0})`).join(', ')}],
-    meshy_model: ${str(model.procedural ? 'procedural' : (last('model')?.request?.ai_model ?? 'unknown'))},
-    created: ${str((last('model')?.at ?? new Date().toISOString()).slice(0, 10))},
+    meshy_tasks: [${used.map((t) => `(stage: ${str(t.stage)}, task_id: ${str(t.task_id)}, credits: ${credits(t)})`).join(', ')}],
+    meshy_model: ${str(model.procedural ? 'procedural' : keep('meshy_model', last('model')?.request?.ai_model ?? 'unknown'))},
+    created: ${str(keep('created', last('model')?.at?.slice(0, 10)) ?? new Date().toISOString().slice(0, 10))},
     post: (rotate_y_deg: ${num(rotate_y_deg)}, scale: (${scale.map(num).join(', ')})),
     check: ${checkRon},
     approval: ${previousApproval(path)},

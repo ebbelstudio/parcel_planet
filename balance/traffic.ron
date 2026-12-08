@@ -9,13 +9,37 @@ TrafficBalance(
     car_length_dm: 45,
     gap_dm: 25,
     car_width_dm: 18,
-    // Fahrbahn je Klasse als Anteil der Straßenbreite (Fahrbahn / (Fahrbahn + 2 Parkstreifen + 2 Gehwege),
-    // wie der Client sie zeichnet: assets/pipeline/procgen.ron road.*.carriageway, .parking und .sidewalk).
-    // Die Spur liegt in der Mitte der rechten Fahrbahnhälfte.
-    carriageway_permille: (400, 375, 389),
+    // Querschnitt je Klasse (Wohnweg, Straße, Hauptstraße) in festen Maßen, wie der Client ihn zeichnet
+    // (assets/pipeline/procgen.ron road.*.carriageway, .parking, .sidewalk): Fahrbahn, ein Parkstreifen,
+    // ein Gehweg. Hauswand bis Hauswand = Fahrbahn + 2 Parkstreifen + 2 Gehwege = Straßenbreite
+    // (content/worldgen width_m). Die Spur liegt in der Mitte der rechten Fahrbahnhälfte, der Bordstein
+    // hinter dem Parkstreifen.
+    carriageway_dm: (40, 60, 70),
+    parking_dm: (0, 20, 20),
+    sidewalk_dm: (30, 30, 35),
     // Straßenform wie im Client (crates/client/world-style.ron): Kurvenradius der Mittellinie,
     // Bordsteinradius an Kreuzungen, Wendekreis an Sackgassen (über die Fahrbahn hinaus).
     bend_radius_dm: 140,
     curb_radius_dm: 50,
     turning_extra_dm: 25,
+    // Fußgänger (Keith, 08.12.2026): Querungen an Kreuzungen mit drei oder mehr Armen, Mitte der
+    // Querung und Haltelinie gemessen vom Rand der Kreuzungsfläche (Client: town.crosswalk_depth
+    // 3 m nach einem halben Meter, Haltelinie einen halben Meter dahinter).
+    crossing_dm: 20,
+    stop_line_dm: 40,
+    // Ampeln an Kreuzungen mit Hauptstraße: Grün je Arm nacheinander, dann alle Fußgänger.
+    signal_car_green_ms: 15000,
+    signal_walk_green_ms: 12000,
+    // Dauer der Übergänge: aus dem Haus treten bzw. hinein, ins Auto steigen, aussteigen.
+    door_ms: 1500,
+    board_ms: 2000,
+    alight_ms: 2000,
+    // Straßenzeit (Keith, 08.12.2026, Weg 1): Bewegungen in der Stadt laufen langsamer als die Uhr.
+    // Bei Normaltempo vergehen 120 Spielsekunden je echter Sekunde (balance/time.ron); alle Zeiten
+    // auf der Straße (Fahren, Gehen, Ampelphasen, Ein- und Aussteigen) zählen in Spielzeit so viel
+    // mal länger. 30 heißt: Autos und Fußgänger bewegen sich sichtbar in vierfacher Echtgeschwindigkeit;
+    // 1 km Stadtfahrt mit 50 km/h dauert dann 36 Spielminuten. Alle Zeiten oben (Ampel, Tür,
+    // Einsteigen) sind Straßenzeit. Achtung: Eine Spur trägt je Spielstunde nur 1/Faktor so viele
+    // Autos wie in Echtzeit; bei 60 staute sich der Berufsverkehr der Testwelt bis zu 9 Stunden.
+    street_slowdown: 30,
 )

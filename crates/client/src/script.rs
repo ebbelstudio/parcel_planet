@@ -73,6 +73,8 @@ pub fn request_screenshot(commands: &mut Commands, path: &Path) {
 
 fn run_script(world: &mut World) {
     let frame_ms = world.resource::<Time>().delta_secs() * 1000.0;
+    // figure poses still baking would be missing from a screenshot
+    let baking = world.get_resource::<crate::world::anim::PoseBank>().is_some_and(|b| b.pending());
     let mut script = world.resource_mut::<Script>();
     script.frames += 1;
     // The first frames include startup and shader compilation.
@@ -81,6 +83,9 @@ fn run_script(world: &mut World) {
     }
     if script.wait > 0 {
         script.wait -= 1;
+        return;
+    }
+    if baking {
         return;
     }
     let Some(step) = script.steps.pop_front() else {

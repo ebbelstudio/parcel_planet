@@ -15,7 +15,8 @@ Das Spurnetz wird aus dem Straßennetz der Stadt (`city.streets`) abgeleitet und
 - **Weg:** eine Kette gebauter Segmente derselben Klasse zwischen zwei Kreuzungen oder Sackgassenenden.
   - Die Mittellinie endet am Kreis der Kreuzungsfläche. Den Radius rechnet das Spurnetz nach derselben Regel wie der Client, aus Breiten, Winkeln und 5 m Bordsteinradius.
   - Knicke sind mit 14 m Radius ausgerundet.
-- **Spur:** Jeder Weg hat je Richtung eine Spur, ein Viertel der Fahrbahnbreite rechts der Mittellinie (Rechtsverkehr). Die Fahrbahnbreite ist der Anteil der Straßenbreite, den der Client als Fahrbahn zeichnet (`carriageway_permille`).
+- **Spur:** Jeder Weg hat je Richtung eine Spur, ein Viertel der Fahrbahnbreite rechts der Mittellinie (Rechtsverkehr). Der Querschnitt steht je Klasse in festen Maßen wie im Client: Fahrbahn, Parkstreifen, Gehweg (`carriageway_dm`, `parking_dm`, `sidewalk_dm`; Wohnweg 4,0/–/3,0 m, Straße 6,0/2,0/3,0 m, Hauptstraße 7,0/2,0/3,5 m). Der Bordstein liegt hinter dem Parkstreifen; nach ihm richten sich Kreuzungsflächen, Bordsteinbögen, Wendekreise und die Gehwege.
+- **Haltelinie:** An Kreuzungen mit drei oder mehr Armen enden die Spuren 4 m hinter der Kreuzungsfläche, hinter der Querung der Fußgänger (`docs/specs/fussgaenger.md`). An Ampeln fahren Autos nur bei Grün ein.
 - **Kreuzung:** Abbiegen ist eine Kurve (quadratische Bézierkurve über den Schnittpunkt beider Spuren) vom Ende der einen Spur zum Anfang der nächsten. Wenden ist an Kreuzungen nicht erlaubt.
 - **Sackgasse:** Am blinden Ende liegt der Wendekreis wie im Client. Seine Mitte liegt 2,5 m vor dem Endknoten, der Asphaltradius ist die halbe Fahrbahn plus 2,5 m. Fahrzeuge wenden darin links herum, auf einem Kreis eine halbe Wagenbreite innerhalb des Asphalts.
 - **Zellen:** Jede Spur ist in Zellen geteilt, jede mindestens eine Wagenlänge plus Abstand lang (7 m). Die Grenzen liegen möglichst an den Zufahrten der Grundstücke. Dort fährt ein Auto vom Grundstück auf die Spur und zurück.
@@ -38,6 +39,7 @@ Der Wächter `traffic_lanes_match_the_drawn_streets` hält die Werte in `balance
   - Ist das nächste Stück belegt, wartet das Fahrzeug am Ende seiner Zelle. So entsteht Stau.
   - In Kreuzungen und zu kurzen Zellen wird nicht gewartet. Das Fahrzeug wartet stattdessen davor.
   - Die Ankunftszeit folgt aus dem Plan. Je Tick kostet der Verkehr nichts.
+- **Straßenzeit:** Alle Fahrzeiten und die Nachlaufzeit zählen in Straßenzeit, `street_slowdown` mal länger auf der Spieluhr (`docs/specs/fussgaenger.md`).
 - **Position:** Die Front fährt im Stück mit dessen Tempo und wartet am Ende, bis sie es verlässt, also Position = min(v · (t − Einfahrt), Länge). Spielzeit in Millisekunden ist Tick · 10 000.
 
 ## Abfragen
@@ -45,7 +47,7 @@ Der Wächter `traffic_lanes_match_the_drawn_streets` hält die Werte in `balance
 - `city.route {from, to}`: Gebäude zu Gebäude. Liefert Wegpunkte in dm, Länge, Fahrzeit bei freier Straße und die Spuren.
 - `car.trip {car}`: die geplante Fahrt.
   - `drive_out` und `drive_in`: Haus, Grundstücksfront, Spurpunkt.
-  - Je Stück: `kind` (cell oder junction), `points`, `speed_kmh`, `in_ms`, `out_ms`.
+  - Je Stück: `kind` (cell oder junction), `points`, `speed_kmh` (auf der Spieluhr), `street_kmh` (sichtbar), `in_ms`, `out_ms`.
   - Dazu `depart_ms`, `arrive_ms` und `now_ms`.
 - `city.traffic {city}`: jedes fahrende Auto jetzt, mit x_dm, y_dm, heading_deg und ob es auf einer Spur oder in einer Kreuzung ist.
 - `city.lanes {city}`: Wege mit gezeichneter Mittellinie, Spuren mit Zellgrenzen, Kreuzungen mit Radius und Wendekreis.

@@ -3,7 +3,7 @@
     id: "chr_rich_f_f",
     version: 1,
     prompt: "woman about fifty, short wavy hair, glasses with oversized head, head about one fifth of body height, elegant well-fitted clothes, coat and scarf, shoes, full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
-    meshy_tasks: [(stage: "concept", task_id: "01a25193-91a4-71cb-b438-e7baefa506f4", credits: 6), (stage: "restyle", task_id: "01a25194-5a7b-70bf-b35b-00790a05c462", credits: 6), (stage: "model", task_id: "01a25196-6b7f-737e-b00d-a280a56b1cb3", credits: 15)],
+    meshy_tasks: [(stage: "concept", task_id: "01a25193-91a4-71cb-b438-e7baefa506f4", credits: 6), (stage: "restyle", task_id: "01a25194-5a7b-70bf-b35b-00790a05c462", credits: 6), (stage: "model", task_id: "01a25196-6b7f-737e-b00d-a280a56b1cb3", credits: 15), (stage: "rig", task_id: "01a255d1-1e17-75a0-8854-4d0b770e1cfc", credits: 5)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",
     post: (rotate_y_deg: 0, scale: (1.7215, 1.7215, 1.7215)),

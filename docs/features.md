@@ -99,7 +99,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Stadtbild
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/client/src/world/mod.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/cover.rs`, `crates/client/world-style.ron`
-- Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; gepflasterte und Parkhöfe enden wenige Meter hinter dem Haus; jedes Meshy-Gebäude zeigt mit der Tür zur Straße (geprüft in `fronts_checked` oder gedreht über `model_turn_deg`); auch gepflasterte und Parkhöfe sind zu den Nachbarn mit Hecken abgegrenzt; kein Baum, Schuppen oder Requisit steht im Straßenraum (Haus- zu Hauslinie), Selbstprüfung `world.stats` → `in_street`.
+- Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; gepflasterte und Parkhöfe enden wenige Meter hinter dem Haus; jedes Meshy-Gebäude zeigt mit der Tür zur Straße (geprüft in `fronts_checked` oder gedreht über `model_turn_deg`); auch gepflasterte und Parkhöfe sind zu den Nachbarn mit Hecken abgegrenzt; kein Baum, Schuppen oder Requisit steht im Straßenraum (Haus- zu Hauslinie), Selbstprüfung `world.stats` → `in_street`; ein Laden, Kiosk oder eine Werkstatt im Erdgeschoss (`ground_building` des Grundstücks) ist kein eigenes Haus, das Wohnhaus darüber baut der Baukasten mit Laden unten (`ground_trades` in `world.stats`).
 - Wächter: `street_space_holds_the_whole_width_and_nothing_beside_it` (Straßenraum), `style_parses_and_uses_only_palette_colours` (Fronten), `neighbours_share_one_fence_and_houses_cut_it` (Hecken), `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`, `a_row_house_beside_a_detached_neighbour_opens_that_side`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `a_line_cuts_a_polygon_into_two_parts_that_add_up`
 
 ## Meer, Seegang und Schiffe
@@ -193,6 +193,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter.
 - Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`
 
+## Fußgänger, Ampeln, Ein- und Aussteigen, Straßenzeit
+- Thread: Fundament
+- Spec: `docs/specs/fussgaenger.md`
+- Dateien: `crates/sim/src/walkways.rs`, `crates/sim/src/pedestrians.rs`, `crates/sim/src/query_walks.rs`, `crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`, `balance/traffic.ron`
+- Darf nicht kaputtgehen: Fußgänger gehen auf dem Gehweg und queren nur an Kreuzungen mit drei oder mehr Armen; an Ampeln nur im Fußgängergrün, sonst nie, während ein Auto durch die Kreuzung fährt; Autos fahren an Ampeln nur bei Grün ein; Fahrer gehen zum Auto, steigen ein und am Ziel aus; Bewegungen in der Stadt zählen in Straßenzeit; Wege laufen nach dem Laden gleich weiter.
+- Wächter: `sidewalks_run_on_both_sides_of_every_street`, `walkers_keep_to_the_sidewalk_and_cross_safely`, `drivers_walk_to_their_car_get_in_and_out`, `cars_enter_junctions_with_lights_only_on_green`, `walk_queries_show_people_and_sidewalks`, `walks_survive_save_and_load`
+
 ## Ortszeit und wandernde Sonne
 - Thread: Fundament
 - Spec: `docs/specs/ortszeit.md`
@@ -220,3 +227,17 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/guards/tests/build_grid.rs`, `crates/content/src/types.rs`, `content/worldgen/default.ron`
 - Darf nicht kaputtgehen: Grundstücks-, Fluchtlinien- und Straßenraummaße in `content/worldgen` sind ganze 2-m-Module; die Liste der noch abweichenden Maße wird nur kürzer; die Stufen 1, 2 und 8 m teilen einander.
 - Wächter: `world_measures_are_whole_modules`, `build_grid_steps_must_nest`
+
+## Animierte Figuren mit Detailstufen
+- Thread: Pop-Animationen
+- Spec: `docs/specs/animation.md`
+- Dateien: `crates/client/src/world/anim.rs`, `crates/client/src/figures.rs`, `assets/anim/chr/`, `assets/pipeline/animation.json`, `assets/models/chr/`, `tools/asset-pipeline/src/rig.mjs`, `tools/asset-pipeline/src/clips.mjs`, `tools/asset-pipeline/src/skin.mjs`
+- Darf nicht kaputtgehen: alle Figuren tragen das Skelett der gemeinsamen Clips und stehen mit den Füßen auf dem Boden; Gehclips laufen nach der Strecke; ab 80 m zeigen Figuren vorberechnete Posen ohne Skelett; geriggte Modelle als einfache Teile werden ohne Hautgewichte gezeichnet; 2.000 Figuren halten 60 Bilder pro Sekunde (`--view figures --crowd 2000`, `docs/berichte/figuren-lasttest.md`).
+- Wächter: `every_figure_model_is_rigged_with_the_clip_skeleton`, `clip_names_match_the_pipeline_table`, `walk_time_follows_the_distance`, `detail_level_follows_the_distance_without_flicker`, `pose_frames_spread_over_the_clip`, `baked_pose_follows_the_joints`
+
+## Autotüren und Clips je Wegabschnitt
+- Thread: Pop-Animationen
+- Spec: `docs/specs/animation.md` (Fahrzeuge und Anlagen)
+- Dateien: `crates/client/src/world/doors.rs`, `crates/client/src/world/anim.rs` (leg_motion, door_open), `assets/pipeline/doors.json`, `tools/asset-pipeline/src/doors.mjs`, `assets/models/veh/` (alle veh_car_*)
+- Darf nicht kaputtgehen: jedes Auto hat eine eigene Fahrertür `door_fl`, die zur Fahrerseite (+X) aufschwingt; jeder Abschnitt eines Wegs zeigt seinen Clip, Türen stehen nur bei Aus-, Ein-, Zu- und Absteigen offen.
+- Wächter: `every_car_model_has_the_doors_of_the_plan`, `car_doors_swing_out_on_the_drivers_side`, `legs_of_a_way_choose_their_clip`
