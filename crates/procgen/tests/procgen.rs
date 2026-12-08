@@ -698,8 +698,9 @@ fn party_walls_are_flush_and_rows_stand_wall_to_wall() {
 fn houses_stay_inside_the_building_budget_and_fronts_have_relief() {
     for lot in lots() {
         let m = building::house(kit(), 7, &lot);
-        // art style: homes up to 2000 triangles, shops and large houses up to 4000
-        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 2000 } else { 4000 };
+        // homes up to 2600 triangles (both street and yard side are dressed),
+        // shops and large houses up to 4000
+        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 2600 } else { 4000 };
         assert!(m.triangle_count() <= limit, "key {}: {} triangles", lot.key, m.triangle_count());
         let front = lot.d / 2.0;
         let relief = m.positions.iter().filter(|p| p[2] > front + 0.05).count();
@@ -734,6 +735,29 @@ fn door_leaves_are_parts_of_their_own_hinged_at_the_side() {
 }
 
 #[test]
+fn the_side_to_the_yard_is_dressed_too() {
+    let mut with_balcony = 0;
+    for lot in lots() {
+        let m = building::house(kit(), 7, &lot);
+        let back = -lot.d / 2.0;
+        assert!(m.positions.iter().filter(|p| p[2] < back - 0.05).count() >= 60, "key {}: the back is flat", lot.key);
+        with_balcony += usize::from(m.positions.iter().any(|p| p[2] < back - 0.7 && p[1] > 3.0));
+    }
+    assert!(with_balcony >= 60, "{with_balcony} of 240 houses have a balcony to the yard");
+}
+
+#[test]
+fn sheds_fill_their_footprint_and_stay_small() {
+    for key in 0..40u64 {
+        let (w, d) = (2.0 + (key % 5) as f32 * 0.5, 2.0 + (key % 3) as f32 * 0.5);
+        let m = building::shed(kit(), 7, w, d, key);
+        let b = m.bounds().expect("not empty");
+        assert!(b.size()[0] >= w && b.size()[0] <= w + 0.4 && b.size()[2] >= d && b.size()[2] <= d + 0.4, "key {key}: {:?}", b.size());
+        assert!(b.min[1].abs() < 1e-4 && b.max[1] < 4.5 && m.triangle_count() <= 120, "key {key}: {} triangles, {} m high", m.triangle_count(), b.max[1]);
+    }
+}
+
+#[test]
 fn corner_houses_dress_the_side_on_the_second_street() {
     for lot in lots().into_iter().take(60) {
         let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 + 0.05 && p[1] < 8.0).count();
@@ -741,7 +765,7 @@ fn corner_houses_dress_the_side_on_the_second_street() {
         assert!(relief(&corner) >= 60 && relief(&corner) > relief(&plain), "key {}: {} against {}", lot.key, relief(&corner), relief(&plain));
         let m = building::house(kit(), 7, &corner);
         assert_eq!(m.sockets.iter().filter(|s| s.name == "socket_door").count(), 1, "one door, on the main front");
-        assert!(m.triangle_count() <= 4000, "key {}: {} triangles", lot.key, m.triangle_count());
+        assert!(m.triangle_count() <= 4800, "key {}: {} triangles", lot.key, m.triangle_count());
         assert!((m.bounds().expect("not empty").min[0] + lot.w / 2.0).abs() < 1e-4, "the other side stays a party wall");
     }
 }
