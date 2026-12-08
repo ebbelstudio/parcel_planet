@@ -1109,6 +1109,6 @@ fn kit_templates_match_the_grid() {
         assert_eq!(t["kit"]["cells"].as_u64().expect("cells") as usize, module.cells(), "{id}");
         assert_eq!(t["kit"]["height_m"].as_f64().expect("height") as f32, module.height(kit()), "{id}");
         assert_eq!(t["kit"]["kind"] == "wall", module.is_wall(), "{id}");
-        assert!(t["triangles"][1].as_u64().expect("budget") as usize <= 400 && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
+        assert!(t["triangles"][1].as_u64().expect("budget") as usize <= module.budget() && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
     }
 }

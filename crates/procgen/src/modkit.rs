@@ -117,10 +117,11 @@ impl Module {
         !matches!(self, Module::BalconyIron | Module::Cornice | Module::Dormer)
     }
 
-    /// Triangle budget of the finished module.
+    /// Triangle budget of the finished module. Wall modules got 1500 (Keith,
+    /// 08.12.2026): a window with shutters fell apart when decimated to 400.
     pub fn budget(self) -> usize {
-        if self.is_wall() && self != Module::Oriel {
-            200 * self.cells()
+        if self.is_wall() {
+            1500
         } else {
             400
         }

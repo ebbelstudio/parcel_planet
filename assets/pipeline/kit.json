@@ -1,10 +1,11 @@
 {
-  "_doc": "Grid and colour roles of the modular house kit. The numbers repeat kit.grid, kit.storey_h and kit.shop_h of procgen.ron (test: kit_templates_match_the_grid). roles: the palette colour a module is modelled in per role; kit_fit.py turns every face into the material role_<name> of the nearest role colour, the game tints the roles per house.",
+  "_doc": "Grid and colour roles of the modular house kit. The numbers repeat kit.grid, kit.storey_h and kit.shop_h of procgen.ron (test: kit_templates_match_the_grid). roles: the palette colour a module is modelled in per role; kit_fit.py turns every face into the material role_<name> of the nearest role colour, the game tints the roles per house. recess_m: how deep window glass and door leaves may sit behind the wall surface (kit_fit.py cuts everything deeper).",
   "grid_m": 2.0,
   "storey_h_m": 3.0,
   "shop_h_m": 4.0,
   "out_dir": "assets/models/kit",
   "snap_m": 0.03,
+  "recess_m": 0.15,
   "roles": {
     "wall": "plaster_cream",
     "trim": "light",

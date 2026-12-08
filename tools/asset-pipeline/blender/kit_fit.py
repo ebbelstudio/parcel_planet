@@ -8,7 +8,8 @@
 #
 # Result, in the frame of procgen::modkit (glTF: +Y up, +Z out of the house):
 #   wall     x from -width/2 to +width/2 with flat side edges, y from 0 to the
-#            module height, wall surface at z = 0, nothing behind the wall
+#            module height, wall surface at z = 0, nothing deeper behind the
+#            wall than recess_m (window glass, door leaves)
 #   overlay  centred in x, its back on z = 0 (balcony, cornice)
 #   roof     centred in x, its front on z = 0, body behind it (dormer)
 # Every face gets the material role_<name> of the nearest role colour.
@@ -172,10 +173,12 @@ def snap():
 
 
 if kind == "wall":
-    # nothing behind the wall, and the wall itself becomes one flat surface
-    cut(Vector((0, 0.005, 0)), Vector((0, 1, 0)))
+    # nothing behind the wall except window recesses: the glass of a window
+    # sits a little behind the wall surface and was cut away with the back
+    cut(Vector((0, KIT["recess_m"], 0)), Vector((0, 1, 0)))
+    # the wall itself becomes one flat surface
     for v in bm.verts:
-        if v.co.y > -0.02:
+        if abs(v.co.y) < 0.02:
             v.co.y = 0.0
 if kind != "roof":
     cut(Vector((W / 2, 0, 0)), Vector((1, 0, 0)))
