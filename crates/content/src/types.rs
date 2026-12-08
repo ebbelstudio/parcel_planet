@@ -626,6 +626,11 @@ pub struct CentreGen {
     pub plots: PlotStyle,
     /// Plot of a landmark facing the square (width, depth).
     pub landmark_plot_m: (u32, u32),
+    /// Houses in rows are higher towards the middle: storeys on top of
+    /// those of the building type, up to a distance from the middle in
+    /// per mille of the centre radius; nearest ring first.
+    #[serde(default)]
+    pub storey_rings: Vec<(u32, u8)>,
 }
 
 /// How frontage is cut into plots.

@@ -606,6 +606,43 @@ fn assign_plots(
         planned.push((ti, t.kind, t.residents, t.jobs));
         placed.push(pi);
     }
+    // No corner of a block stays empty: where no house fits, the corner
+    // is a small paved square, with the smallest shop if it has room.
+    let stand = (0..type_ids.len() as u16)
+        .filter(|&ti| ty(ti).kind == BuildingKind::Shop && ty(ti).hall.is_none())
+        .min_by_key(|&ti| (ty(ti).footprint_m.0 * ty(ti).footprint_m.1, ti));
+    for pi in 0..layout.plots.len() as u32 {
+        let plot = &mut layout.plots[pi as usize];
+        if !plot.corner || plot.building.is_some() {
+            continue;
+        }
+        plot.yard = town::Yard::Paved;
+        let Some(ti) = stand else { continue };
+        let (fw, fd) = ty(ti).footprint_m;
+        let (mw, md) = plot.house_max_dm;
+        if fw * 10 > mw || fd * 10 > md {
+            continue;
+        }
+        town::place_house(plot, (fw * 10, fd * 10));
+        plot.building = Some(first_building + planned.len() as u32);
+        plot.storeys = ty(ti).storeys.0;
+        plot.ground_use = ground_use(ty(ti));
+        planned.push((ti, ty(ti).kind, 0, ty(ti).jobs));
+        placed.push(pi);
+    }
+    // Houses in rows are higher towards the middle of the town.
+    let (m, core) = (layout.nodes[0], i64::from(layout.centre_radius_dm).max(1));
+    for plot in &mut layout.plots {
+        if plot.building.is_none() || !plot.attached || plot.landmark || plot.storeys < 2 {
+            continue;
+        }
+        let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
+        let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
+        let rings = &streets.centre.storey_rings;
+        if let Some(&(_, extra)) = rings.iter().find(|&&(to, _)| far <= i64::from(to)) {
+            plot.storeys += extra;
+        }
+    }
     town::mark_row_ends(layout);
     Some((planned, placed))
 }

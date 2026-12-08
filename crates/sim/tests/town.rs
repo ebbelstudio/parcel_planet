@@ -597,6 +597,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
     let mut landmarks = 0;
     let mut trades = 0;
     let mut corners = 0;
+    let mut stands = 0;
     let mut flats = (0, 0);
     for b in &st.buildings {
         let layout = &st.streets[b.city.index()];
@@ -617,8 +618,16 @@ fn cities_get_streets_blocks_plots_and_houses() {
         trades += usize::from(in_row && t.kind != content::BuildingKind::Home);
         // (A corner too skewed for a corner house holds a row house.)
         let stand_in = plot.attached && plot.corner && t.form == BuildingForm::Row;
-        assert!(t.form == want || trade || stand_in, "{} on {plot:?}", t.id);
-        if plot.attached {
+        // (A corner too sharp for any house is a small square with a
+        // kiosk, Keith 08.12.2026.)
+        let square = plot.corner && t.kind == content::BuildingKind::Shop;
+        stands += usize::from(square);
+        assert!(
+            t.form == want || trade || stand_in || square,
+            "{} on {plot:?}",
+            t.id
+        );
+        if plot.attached && !square {
             assert_eq!(plot.house.unwrap().width_dm, plot.house_max_dm.0);
             assert!(t.footprint_m.0 * 10 <= plot.width_dm + 10);
         }
@@ -666,6 +675,28 @@ fn cities_get_streets_blocks_plots_and_houses() {
     assert!(
         on_w >= 600 && on_d >= 900,
         "fronts {on_w} depths {on_d} per mille on the building grid"
+    );
+    // No corner of a block stays an empty lawn (Keith, 08.12.2026): a
+    // corner plot holds a house, or it is a paved square, most of them
+    // with a kiosk.
+    let (mut corner_plots, mut built) = (0, 0);
+    for p in st
+        .streets
+        .iter()
+        .flat_map(|l| &l.plots)
+        .filter(|p| p.corner)
+    {
+        corner_plots += 1;
+        built += usize::from(p.building.is_some());
+        assert!(
+            p.building.is_some() || p.yard == Yard::Paved,
+            "an empty corner: {p:?}"
+        );
+    }
+    println!("corner plots {corner_plots}, built {built}, kiosks on sharp corners {stands}");
+    assert!(
+        built * 100 >= corner_plots * 95,
+        "{built} of {corner_plots} corner plots hold a building"
     );
     println!("flats {} of them free-standing {}", flats.0, flats.1);
     assert!(
@@ -903,6 +934,9 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
     let types: Vec<&content::Building> = g.content().buildings.values().collect();
     let mut seen = vec![0u32; st.buildings.len()];
     let (mut tenants, mut uses) = (0, std::collections::BTreeSet::new());
+    let sg = &g.worldgen().streets;
+    // Storeys of row houses: in the middle, in between, beyond the centre.
+    let mut heights = [(0u32, 0u32); 3];
     for layout in &st.streets {
         for (pi, plot) in layout.plots.iter().enumerate() {
             let Some(b) = plot.building else {
@@ -911,11 +945,29 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
             };
             seen[b as usize] += 1;
             let t = types[st.buildings[b as usize].type_index as usize];
+            // Rows are higher towards the middle of the town.
+            let m = layout.nodes[0];
+            let far = f64::from(plot.x_dm - m.x_dm).hypot(f64::from(plot.y_dm - m.y_dm))
+                / f64::from(layout.centre_radius_dm.max(1));
+            let rings = &sg.centre.storey_rings;
+            let top = rings.iter().map(|r| r.1).max().unwrap_or(0);
+            let extra = if plot.attached { top } else { 0 };
             assert!(
-                plot.storeys >= t.storeys.0 && plot.storeys <= t.storeys.1.max(2),
+                plot.storeys >= t.storeys.0 && plot.storeys <= t.storeys.1.max(2) + extra,
                 "{} {plot:?}",
                 t.id
             );
+            if plot.attached && !plot.landmark && plot.storeys >= 2 {
+                let ring = if far <= 0.3 {
+                    0
+                } else if far >= 1.05 {
+                    2
+                } else {
+                    1
+                };
+                heights[ring].0 += u32::from(plot.storeys);
+                heights[ring].1 += 1;
+            }
             let Some(gb) = plot.ground_building else {
                 continue;
             };
@@ -943,6 +995,18 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
     // Every building stands on exactly one plot, alone or as a ground floor.
     assert!(seen.iter().all(|&n| n == 1));
     println!("ground floors with a business: {tenants}, uses {uses:?}");
+    // Higher in the middle than at the edge of the centre (Keith, 08.12.2026).
+    let mean = heights.map(|(sum, n)| sum * 10 / n.max(1));
+    println!(
+        "storeys of row houses x10: middle {} between {} beyond {}",
+        mean[0], mean[1], mean[2]
+    );
+    assert!(
+        heights[0].1 > 0 && mean[0] >= 40 && mean[0] > mean[1],
+        "row houses in the middle have {} tenths of a storey, further out {}",
+        mean[0],
+        mean[1]
+    );
     assert!(
         tenants >= 20 && uses.len() >= 2,
         "{tenants} ground floors, uses {uses:?}"
@@ -1044,7 +1108,8 @@ fn zones_keep_homes_and_industry_apart() {
                 assert_eq!(plot.stalls, 0, "{} {plot:?}", t.id);
             }
             if let Some(h) = plot.house {
-                let yard = (plot.width_dm * plot.depth_dm - h.width_dm * h.depth_dm)
+                let yard = (plot.width_dm * plot.depth_dm)
+                    .saturating_sub(h.width_dm * h.depth_dm)
                     .max(plot.width_dm * plot.front_dm);
                 assert!(
                     u32::from(plot.stalls) * sg.stall_m2 * 100 <= yard,

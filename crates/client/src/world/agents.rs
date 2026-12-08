@@ -20,6 +20,7 @@ use super::terrain::HeightGrid;
 use super::parked::ParkedCars;
 use super::trip::Trip;
 use super::walk::Walk;
+use super::roads::StreetNet;
 use super::{CityView, GameLink, SimEvents};
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
@@ -101,7 +102,17 @@ fn class_of(link: &GameLink, travellers: &mut Travellers, citizen: u64) -> u8 {
 /// Shift a street path sideways (to the right of the direction of travel),
 /// so walkers use the pavement and cars their lane.
 fn offset_path(path: &[(f64, f64)], offset: f64) -> Vec<(f64, f64)> {
-    if path.len() < 2 || offset == 0.0 {
+    offset_edges(path, &vec![offset; path.len().saturating_sub(1)])
+}
+
+/// Shift each edge of a path to its right by its own offset (`offsets[k]`
+/// for the edge from point k to k + 1). Where two edges meet, the point
+/// moves along the mitre by the smaller of the two offsets, so it stays on
+/// the narrower street: straight through it keeps its offset, at a right
+/// angle the corner moves by √2 times it.
+fn offset_edges(path: &[(f64, f64)], offsets: &[f64]) -> Vec<(f64, f64)> {
+    let n = path.len();
+    if n < 2 || offsets.iter().all(|o| *o == 0.0) {
         return path.to_vec();
     }
     let right = |a: (f64, f64), b: (f64, f64)| {
@@ -109,22 +120,65 @@ fn offset_path(path: &[(f64, f64)], offset: f64) -> Vec<(f64, f64)> {
         let l = dx.hypot(dy).max(1e-9);
         (dy / l, -dx / l)
     };
-    let n = path.len();
     let mut out = Vec::with_capacity(n);
     for k in 0..n {
-        // Interior points move along the sum of both neighbours' normals,
-        // which keeps right angles right.
-        let r_in = (k > 0).then(|| right(path[k - 1], path[k]));
-        let r_out = (k + 1 < n).then(|| right(path[k], path[k + 1]));
+        let r_in = (k > 0).then(|| (right(path[k - 1], path[k]), offsets[k - 1]));
+        let r_out = (k + 1 < n).then(|| (right(path[k], path[k + 1]), offsets[k]));
         let (rx, ry) = match (r_in, r_out) {
-            (Some(a), Some(b)) => (a.0 + b.0, a.1 + b.1),
-            (Some(a), None) | (None, Some(a)) => a,
+            (Some((a, oa)), Some((b, ob))) => {
+                let (mx, my) = (a.0 + b.0, a.1 + b.1);
+                let m = mx.hypot(my);
+                if m < 1e-9 {
+                    // the path turns back: no mitre
+                    (b.0 * ob, b.1 * ob)
+                } else {
+                    let (mx, my) = (mx / m, my / m);
+                    let stretch = 1.0 / (mx * a.0 + my * a.1).max(0.5);
+                    let o = oa.min(ob) * stretch;
+                    (mx * o, my * o)
+                }
+            }
+            (Some((a, o)), None) | (None, Some((a, o))) => (a.0 * o, a.1 * o),
             (None, None) => (0.0, 0.0),
         };
-        out.push((path[k].0 + rx * offset, path[k].1 + ry * offset));
+        out.push((path[k].0 + rx, path[k].1 + ry));
     }
     out
 }
+
+/// A vehicle's way through the streets without a plan of the game (buses):
+/// from the street node nearest its start to the one nearest its goal,
+/// in the lane on the right; on a street too narrow for a lane each way
+/// as far right as its carriageway lets a vehicle `half_width` wide.
+pub fn drive_path(net: &StreetNet, kit: &procgen::Kit, from: (f64, f64), to: (f64, f64), half_width: f64) -> Vec<(f64, f64)> {
+    let (Some(a), Some(b)) = (net.nearest(from.0, from.1), net.nearest(to.0, to.1)) else {
+        return vec![from, to];
+    };
+    let mut nodes = net.route(a, b);
+    if nodes.is_empty() {
+        nodes = vec![a];
+    }
+    let path: Vec<(f64, f64)> = nodes.iter().map(|&n| net.nodes[n]).collect();
+    let offsets: Vec<f64> = nodes
+        .windows(2)
+        .map(|w| {
+            net.link(w[0], w[1]).map_or(0.0, |s| {
+                let cw = f64::from(procgen::roads::Section::fit(kit, s.class, s.width as f32).carriageway);
+                lane_offset(cw, half_width)
+            })
+        })
+        .collect();
+    offset_edges(&path, &offsets)
+}
+
+/// Distance of a vehicle's middle right of the centre line: the middle of
+/// its lane, but never so far that it leaves the carriageway.
+fn lane_offset(carriageway: f64, half_width: f64) -> f64 {
+    (carriageway / 4.0).min(carriageway / 2.0 - half_width - LANE_MARGIN_M).max(0.0)
+}
+
+/// Room kept between a vehicle and the curb, metres.
+const LANE_MARGIN_M: f64 = 0.2;
 
 /// The path with its corners rounded by arcs of `radius` metres, so a
 /// vehicle turns through a curve instead of swinging round on the spot.
@@ -171,15 +225,17 @@ pub fn handle_events(
                     travellers.dropped_over_limit += 1;
                     continue;
                 }
-                let offset = match mode {
-                    TravelMode::Walk => view.walk_offset_m,
-                    _ => view.drive_offset_m,
-                };
                 let radius = match mode {
                     TravelMode::Walk => style.walker_turn_radius_m,
                     _ => style.vehicle_turn_radius_m,
                 };
-                let path = round_corners(&offset_path(&view.net.path((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64)), f64::from(offset)), radius);
+                let (from_at, to_at) = ((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64));
+                let path = match mode {
+                    TravelMode::Walk => offset_path(&view.net.path(from_at, to_at), f64::from(view.walk_offset_m)),
+                    TravelMode::Bus => drive_path(&view.net, &view.kit, from_at, to_at, f64::from(style.bus_half_width_m)),
+                    TravelMode::Car => drive_path(&view.net, &view.kit, from_at, to_at, f64::from(style.car_half_width_m)),
+                };
+                let path = round_corners(&path, radius);
                 // a car drives the plan of the game: out of the plot, along
                 // the lanes, through the junctions and into the plot
                 let trip = (*mode == TravelMode::Car)
@@ -404,6 +460,52 @@ mod tests {
         assert_eq!(p[0], (0.0, -2.0));
         assert_eq!(p[1], (12.0, -2.0));
         assert_eq!(p[2], (12.0, 10.0));
+    }
+
+    #[test]
+    fn offset_stays_the_same_where_a_path_runs_straight_through_a_node() {
+        let p = offset_path(&[(0.0, 0.0), (10.0, 0.0), (20.0, 0.0)], 2.0);
+        assert_eq!(p, vec![(0.0, -2.0), (10.0, -2.0), (20.0, -2.0)]);
+    }
+
+    #[test]
+    fn no_vehicle_touches_the_sidewalk_also_on_narrow_curved_streets() {
+        use procgen::roads::{RoadClass, Section};
+        use super::super::roads::Segment;
+        let kit = procgen::Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        // a curved residential lane (many nodes along an arc of 60 m radius)
+        // that runs into a straight main road
+        let r = 60.0;
+        let mut nodes: Vec<(f64, f64)> = (0..=20)
+            .map(|i| {
+                let a = std::f64::consts::FRAC_PI_2 * f64::from(i) / 20.0;
+                (r - r * a.cos(), r * a.sin())
+            })
+            .collect();
+        let end = nodes.len() - 1;
+        nodes.push((r, r + 80.0));
+        let lane_w = f64::from(RoadClass::Lane.total_width(&kit));
+        let main_w = f64::from(RoadClass::Main.total_width(&kit));
+        let mut segments: Vec<Segment> = (0..end).map(|i| Segment { a: i, b: i + 1, class: RoadClass::Lane, width: lane_w, bridge: false }).collect();
+        segments.push(Segment { a: end, b: end + 1, class: RoadClass::Main, width: main_w, bridge: false });
+        let net = StreetNet::new(nodes.clone(), segments.clone());
+        for (half, name) in [(0.9, "car"), (1.3, "bus")] {
+            for (from, to) in [(nodes[0], nodes[end + 1]), (nodes[end + 1], nodes[0])] {
+                let path = round_corners(&drive_path(&net, &kit, from, to, half), 12.0);
+                for p in &path {
+                    // on the carriageway of some street, with the whole vehicle
+                    let room = segments
+                        .iter()
+                        .map(|s| {
+                            let line = [[nodes[s.a].0 as f32, nodes[s.a].1 as f32], [nodes[s.b].0 as f32, nodes[s.b].1 as f32]];
+                            let d = f64::from(super::super::poly::distance_to(&line, [p.0 as f32, p.1 as f32]));
+                            f64::from(Section::fit(&kit, s.class, s.width as f32).carriageway) / 2.0 - d - half
+                        })
+                        .fold(f64::MIN, f64::max);
+                    assert!(room >= -1e-3, "{name} at {p:?} reaches {:.2} m beyond the carriageway", -room);
+                }
+            }
+        }
     }
 
     #[test]

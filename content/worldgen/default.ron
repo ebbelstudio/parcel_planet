@@ -263,6 +263,9 @@ WorldGen(
             ),
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
             landmark_plot_m: (32, 34),
+            // Zur Mitte hin sind die Häuser der Zeilen höher: Geschosse zusätzlich zu denen des Gebäudetyps,
+            // bis zu diesem Abstand von der Mitte in Promille des Kernradius. Mitte 4 bis 6, dann 3 bis 5, am Rand des Kerns 2 bis 4.
+            storey_rings: [(350, 2), (700, 1)],
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (

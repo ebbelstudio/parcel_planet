@@ -18,6 +18,9 @@ pub struct Leg {
     pub length: f64,
     /// The car of `board`, `drive` and `alight`.
     pub car: Option<u64>,
+    /// The building and its door of `exit` and `enter`.
+    pub building: Option<u64>,
+    pub door: Option<u32>,
 }
 
 /// The whole way.
@@ -68,6 +71,8 @@ impl Walk {
                     points,
                     length,
                     car: l["car"].as_u64(),
+                    building: l["building"].as_u64(),
+                    door: l["door"].as_u64().and_then(|d| u32::try_from(d).ok()),
                 })
             })
             .collect();
@@ -146,6 +151,7 @@ mod tests {
         assert_eq!(w.legs.len(), 9);
         assert!(w.bag);
         assert_eq!(w.legs[5].car, Some(9));
+        assert_eq!((w.legs[0].building, w.legs[0].door, w.legs[8].building), (Some(1), Some(0), Some(2)));
         // out of the door: at the start of the path, facing along it
         let p = w.at(500.0);
         assert_eq!((p.at, p.heading, p.leg), ((0.0, 0.0), (0.0, 1.0), 0));

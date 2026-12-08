@@ -51,9 +51,9 @@ const TOL_DM: i64 = 5;
 const STRAIGHT_PERMILLE: i64 = 1192;
 /// The direction of a street at a point is taken over this far each way.
 const TANGENT_DM: i64 = 20;
-/// Corners between 50 and 130 degrees get a corner plot: the cosine of
+/// Corners between 30 and 150 degrees get a corner plot: the cosine of
 /// the sharpest, per mille.
-const CORNER_COS_PERMILLE: i64 = 643;
+const CORNER_COS_PERMILLE: i64 = 866;
 
 struct Placer<'i, 's, 't, 'a> {
     inp: &'i Input<'i>,
@@ -353,16 +353,20 @@ impl<'i> Placer<'i, '_, '_, '_> {
             }
             Kind::Corner => {
                 // The corner house stands on the front of the street that
-                // leaves, as wide as the plot is at its depth.
-                let d = i64::from(style.corner_m) * 10;
-                let (l, h, chord, _) = room(&quad, 0, d);
-                let half = (chord / 2 - l).min(h - chord / 2);
-                (
-                    0,
-                    (2 * half + 2 * TOL_DM).min(chord).min(house_w),
-                    d.min(deepest + TOL_DM),
-                    0,
-                )
+                // leaves, as wide as the plot is at its depth. A sharp
+                // corner holds a shallower house: a kiosk at least.
+                let full = i64::from(style.corner_m) * 10;
+                let narrow = self.widths[1][0];
+                let fit = |d: i64| {
+                    let (l, h, chord, _) = room(&quad, 0, d);
+                    let half = (chord / 2 - l).min(h - chord / 2);
+                    (2 * half + 2 * TOL_DM).min(chord).min(house_w)
+                };
+                let d = [full, full * 2 / 3, 40]
+                    .into_iter()
+                    .find(|&d| fit(d) >= narrow.min(d))
+                    .unwrap_or(full);
+                (0, fit(d), d.min(deepest + TOL_DM), 0)
             }
             Kind::Row { town } => {
                 let back_min = if town { 0 } else { back_min };
@@ -1117,7 +1121,7 @@ fn corner(a: P, b: P, ha: i64, hb: i64) -> (i64, i64, Option<i64>) {
     }
     let on_a = ((hb * norm - ha * dot) / cr).clamp(0, 400);
     let on_b = ((ha * norm - hb * dot) / cr).clamp(0, 400);
-    // Between 50 and 130 degrees.
+    // Between 30 and 150 degrees.
     let cos = dot.abs() * 1000 / norm;
     (on_a, on_b, (cos <= CORNER_COS_PERMILLE).then_some(cos))
 }
