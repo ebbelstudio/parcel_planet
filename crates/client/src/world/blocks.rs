@@ -184,19 +184,18 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
     out
 }
 
-/// The common inside of a housing block: the plots draw over it, so the
-/// paving of a central block lies just below their yards; trees of the
-/// meadow keep `inside_tree_clear_m` from every plot.
+/// The common inside of a housing block: a meadow with trees that keep
+/// `inside_tree_clear_m` from every plot. In the town centre the ground
+/// under the block is bare soil, so a central block gets its own lawn
+/// (`block.courtyard`) where no plot lies: the paved yards behind the
+/// houses and a green courtyard garden between them, as in old town blocks.
 #[allow(clippy::too_many_arguments)]
 fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, area: &[[f32; 2]], plots: &[[(f64, f64); 4]], out: &mut BlockParts) {
     let lots: Vec<Vec<[f32; 2]>> = plots.iter().map(|o| o.iter().map(|&p| block.local(p)).collect()).collect();
-    // a central yard is paved and has fewer trees
-    let share = if block.central {
-        poly::fill(&mut out.mesh, area, kit.num("garden.lawn_height") / 2.0, kit.color("block.courtyard"));
-        style.inside_tree_percent / 3
-    } else {
-        style.inside_tree_percent
-    };
+    if block.central {
+        courtyard_lawn(&mut out.mesh, area, &lots, style.courtyard_row_m, kit.num("garden.lawn_height") / 4.0, kit.color("block.courtyard"));
+    }
+    let share = style.inside_tree_percent;
     let clear = style.inside_tree_clear_m;
     let free = |p: [f32; 2]| {
         let probes = [[0.0, 0.0], [clear, 0.0], [-clear, 0.0], [0.0, clear], [0.0, -clear]];
@@ -224,6 +223,39 @@ fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotSty
             x += spacing;
         }
         z += spacing;
+    }
+}
+
+/// Lawn on the part of `area` that no plot covers, in rows `row` deep (runs
+/// of free row centres merged into one quad). Lawn and paved yards never lie
+/// on top of each other: a few centimetres apart they flicker from afar.
+fn courtyard_lawn(m: &mut procgen::Mesh, area: &[[f32; 2]], lots: &[Vec<[f32; 2]>], row: f32, y: f32, color: u8) {
+    let bounds = |pts: &[[f32; 2]]| {
+        pts.iter().fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])]))
+    };
+    let (min, max) = bounds(area);
+    let lots: Vec<(&Vec<[f32; 2]>, ([f32; 2], [f32; 2]))> = lots.iter().map(|l| (l, bounds(l))).filter(|(_, (lo, hi))| hi[0] >= min[0] && lo[0] <= max[0] && hi[1] >= min[1] && lo[1] <= max[1]).collect();
+    let mut z = min[1];
+    while z < max[1] {
+        let zc = z + row / 2.0;
+        let near: Vec<&Vec<[f32; 2]>> = lots.iter().filter(|(_, (lo, hi))| lo[1] - row <= zc && hi[1] + row >= zc).map(|(l, _)| *l).collect();
+        let free = |x: f32| poly::contains(area, [x, zc]) && !near.iter().any(|l| poly::contains(l, [x, zc]));
+        let mut start: Option<f32> = None;
+        let mut x = min[0];
+        while x <= max[0] + row {
+            let xc = x + row / 2.0;
+            match (start, xc <= max[0] && free(xc)) {
+                (None, true) => start = Some(x),
+                (Some(x0), false) => {
+                    super::streets::up_tri(m, [x0, y, z], [x0, y, z + row], [x, y, z + row], color);
+                    super::streets::up_tri(m, [x0, y, z], [x, y, z + row], [x, y, z], color);
+                    start = None;
+                }
+                _ => {}
+            }
+            x += row;
+        }
+        z += row;
     }
 }
 
@@ -270,8 +302,22 @@ mod tests {
         let m = build(&kit, 1, &block("market"), 1, &style, Some((40.0, 40.0)), &[]);
         assert_eq!(m.props.len(), 1);
         assert!(m.mesh.normals.iter().all(|n| n[1] > 0.99), "the market faces up");
-        // a central housing block is a paved yard under its plots
-        assert!(!build(&kit, 1, &block("housing"), 2, &style, None, &[]).mesh.is_empty());
+        // a central housing block is a lawn under its plots, in the lawn
+        // colour, below the yards and with as many trees as elsewhere
+        let central = build(&kit, 1, &block("housing"), 2, &style, None, &[]);
+        assert!(!central.mesh.is_empty() && !central.trees.is_empty());
+        assert!(central.mesh.colors.iter().all(|&c| c == kit.color("block.courtyard")));
+        assert!(central.mesh.normals.iter().all(|n| n[1] > 0.99), "the courtyard lawn faces up");
+        // ... and leaves out the plots: none of its faces lies on one
+        let plots = [[(0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (0.0, 40.0)]];
+        let lawn = build(&kit, 1, &block("housing"), 2, &style, None, &plots).mesh;
+        let b = block("housing");
+        let tris = lawn.positions.as_chunks::<3>().0;
+        assert!(!tris.is_empty());
+        for t in tris {
+            let c = [(t[0][0] + t[1][0] + t[2][0]) / 3.0, (t[0][2] + t[1][2] + t[2][2]) / 3.0];
+            assert!(!poly::contains(&plots[0].map(|p| b.local(p)), c), "lawn under a plot at {c:?}");
+        }
     }
 
     #[test]

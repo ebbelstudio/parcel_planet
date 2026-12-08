@@ -34,7 +34,7 @@ use bevy::asset::embedded_asset;
 use bevy::light::CascadeShadowConfigBuilder;
 use bevy::math::Affine2;
 use bevy::pbr::{DistanceFog, FogFalloff, MaterialPlugin, ScreenSpaceAmbientOcclusion};
-use bevy::platform::collections::HashMap;
+use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use frame::WorldFrame;
 use models::{ModelLibrary, WantsModel};
@@ -675,12 +675,26 @@ fn start_game(
     };
     let streets = streets::build(&kit, &layout, &net, &grid, &frame, &style.furniture);
     let cover_started = std::time::Instant::now();
+    // no grass tufts or pebbles on paving: central courtyards, paved and
+    // parking yards
+    let mut paved = plots::Keepout::default();
+    if let Ok(v) = query("city.blocks", &json!({"city": city})) {
+        for b in blocks::Block::list(&v).iter().filter(|b| b.kind == blocks::Kind::Housing && b.central) {
+            paved.add_polygon(&b.outline);
+        }
+    }
+    if let Ok(v) = query("city.plots", &json!({"city": city})) {
+        for p in plots::Plot::list(&v).iter().filter(|p| matches!(p.yard, plots::Yard::Paved | plots::Yard::Parking)) {
+            paved.add_polygon(&p.outline);
+        }
+    }
     let cover = cover::build(
         &kit,
         o.seed,
         &grid,
         &frame,
         &roads,
+        &paved,
         cover::Reach {
             radius: style.cover_radius_m,
             flower_radius: style.flower_radius_m,
@@ -739,11 +753,14 @@ fn start_game(
 /// The lot for the building kit if building `id` (type `ty`) on plot `p`
 /// is one of the row and corner homes the kit builds: `percent` of them,
 /// picked by building id. None for every other building.
-fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, percent: u32) -> Option<procgen::building::Lot> {
+fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::CodeHouses) -> Option<procgen::building::Lot> {
     use procgen::building::{Lot, Use};
     let row = matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner);
     let ((_, _), w, d) = p.house?;
-    let picked = (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(percent);
+    // a row end is always built by the kit: it dresses the open side with
+    // windows instead of the blank firewall a Meshy row model needs there
+    let end = p.attached && (p.open_left || p.open_right);
+    let picked = end || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
     if !(row && ty.kind == content::BuildingKind::Home && picked) {
         return None;
     }
@@ -753,11 +770,18 @@ fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, percent: u32) -> O
         _ => 0,
     };
     let corner = ty.form == content::BuildingForm::Corner;
-    let mut lot = Lot::new(w, d, Use::Home, wealth, id);
-    lot.open_left = p.open_left || !p.attached;
-    lot.open_right = p.open_right || !p.attached;
-    lot.street_left = corner && p.open_left;
-    lot.street_right = corner && p.open_right;
+    // storeys from the flats the house holds: living space per resident
+    // over the footprint, so that a narrow plot gets a taller house
+    let space = ty.residents as f32 * style.m2_per_resident[usize::from(wealth)];
+    let storeys = (space / (w * d).max(1.0)).round().clamp(f32::from(style.storeys.0), f32::from(style.storeys.1)) as u8;
+    let mut lot = Lot::new(w, d, Use::Home, wealth, id).storeys(storeys);
+    // the plot's left neighbour stands to the left seen from the street,
+    // which is the kit's -X ("right" seen from the house)
+    let (plot_left, plot_right) = (p.open_left || !p.attached, p.open_right || !p.attached);
+    (lot.open_left, lot.open_right) = (plot_right, plot_left);
+    // a side onto a street (`plots::open_beside_detached`) is dressed like
+    // the front, and so is every open side of a corner house
+    (lot.street_left, lot.street_right) = (plot_right && (corner || p.street_right), plot_left && (corner || p.street_left));
     lot.passage = p.access == plots::Access::Passage;
     Some(lot)
 }
@@ -777,7 +801,18 @@ fn populate(
         .query("city.buildings", &json!({"city": link.city}))
         .unwrap_or_default();
     let style = world.resource::<WorldStyle>().clone();
-    let plot_list = plots::Plot::list(&link.query("city.plots", &json!({"city": link.city})).unwrap_or_default());
+    let mut plot_list = plots::Plot::list(&link.query("city.plots", &json!({"city": link.city})).unwrap_or_default());
+    // buildings that stand wall to wall: row and corner houses
+    let row_houses: HashSet<u64> = list["buildings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|b| {
+            b["type"].as_str().and_then(|t| protocol::BuildingTypeId::new(t).ok()).and_then(|t| content.buildings.get(&t)).is_some_and(|t| matches!(t.form, content::BuildingForm::Row | content::BuildingForm::Corner))
+        })
+        .filter_map(|b| b["building"].as_u64())
+        .collect();
+    plots::open_beside_detached(&mut plot_list, |b| row_houses.contains(&b));
     view.plot_access = (
         plot_list.iter().filter(|p| p.access == plots::Access::Drive).count(),
         plot_list.iter().filter(|p| p.access == plots::Access::Passage).count(),
@@ -832,7 +867,7 @@ fn populate(
             }
         };
         // row and corner homes on a plot: some are built by the kit
-        if let Some((p, lot)) = plot.and_then(|p| Some((p, code_lot(ty, p, id, style.code_house_percent)?))) {
+        if let Some((p, lot)) = plot.and_then(|p| Some((p, code_lot(ty, p, id, &style.code_houses)?))) {
             let ((x, y), w, d) = p.house.expect("code_lot needs a house place");
             let design = procgen::building::Design::roll(&kit, seed, &lot);
             let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
@@ -1310,3 +1345,41 @@ fn build_end_walls(
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row_type() -> content::Building {
+        ron::from_str(r#"Building(id: "home_row_mid_8", name_key: "x", kind: Home, residents: 5, jobs: 0, footprint_m: (8, 12), wealth: Some(Mid), models: ["m"], form: Row)"#).unwrap()
+    }
+
+    fn row_plot() -> plots::Plot {
+        plots::Plot { attached: true, house: Some(((0.0, 0.0), 8.0, 12.0)), ..Default::default() }
+    }
+
+    #[test]
+    fn a_code_house_opens_the_side_where_the_plot_has_no_neighbour() {
+        let all = style::CodeHouses { percent: 100, m2_per_resident: [34.0, 50.0, 90.0], storeys: (2, 5) };
+        // the plot's left neighbour (seen from the street) is the kit's -X side
+        let mut p = row_plot();
+        p.open_left = true;
+        let lot = code_lot(&row_type(), &p, 7, &all).unwrap();
+        assert!(lot.open_right && !lot.open_left);
+        p.open_left = false;
+        p.open_right = true;
+        let lot = code_lot(&row_type(), &p, 7, &all).unwrap();
+        assert!(lot.open_left && !lot.open_right);
+        // storeys from residents over the footprint: 5 · 50 m² over 96 m²
+        assert_eq!(lot.storeys, Some(3));
+        assert!(!lot.street_left && !lot.street_right);
+        p.street_right = true;
+        let lot = code_lot(&row_type(), &p, 7, &all).unwrap();
+        assert!(lot.street_left && !lot.street_right, "a side onto a street gets a second front");
+        // inside the row the share decides; a row end is always the kit's
+        let none = style::CodeHouses { percent: 0, ..all };
+        assert!(code_lot(&row_type(), &p, 7, &none).is_some());
+        p.open_right = false;
+        assert!(code_lot(&row_type(), &p, 7, &none).is_none());
+    }
+}

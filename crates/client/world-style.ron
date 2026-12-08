@@ -6,7 +6,9 @@ WorldStyle(
     hidden_models: ["bld_row_mid_b", "bld_row_rich_e"],
     // Row and corner houses: this share (percent) is built by the procedural
     // building kit, the rest are Meshy models; mixed per building (Keith, 08.12.2026).
-    code_house_percent: 50,
+    // Storeys from the residents of the type: living space per resident
+    // (poor, mid, rich) over the footprint, at least 2, at most 5 storeys.
+    code_houses: (percent: 70, m2_per_resident: (34.0, 50.0, 90.0), storeys: (2, 5)),
     // Warm late-afternoon sun with long shadows and warm fill light, as in
     // Keith's reference pictures (07.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
     sun_color: "plaster_cream",
@@ -56,9 +58,14 @@ WorldStyle(
         inside_tree_spacing_m: 12.0,
         inside_tree_percent: 45,
         inside_tree_clear_m: 3.0,
+        courtyard_row_m: 0.5,
         drive_past_m: 4.0,
         passage_height_m: 3.4,
         garden_prop_margin_m: 1.5,
+        // paved yards: paving this far behind the house, lawn beyond it
+        paved_back_m: 7.0,
+        // asphalt behind the house on parking plots: a row of bays and its aisle
+        parking_back_m: 11.0,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,

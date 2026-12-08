@@ -44,13 +44,15 @@ pub struct Reach {
     pub chunk_cells: usize,
 }
 
-/// Cover inside the reach of the city centre, outside streets and water.
+/// Cover inside the reach of the city centre, outside streets, water and
+/// `paved` ground.
 pub fn build(
     kit: &Kit,
     seed: u64,
     grid: &HeightGrid,
     frame: &WorldFrame,
     roads: &RoadCells,
+    paved: &super::plots::Keepout,
     reach: Reach,
 ) -> Cover {
     let Reach {
@@ -115,6 +117,7 @@ pub fn build(
                         || (x - cx).hypot(y - cy) > radius
                         || roads.contains(i, j)
                         || grid.is_water(x, y)
+                        || paved.contains(x, y)
                     {
                         continue;
                     }

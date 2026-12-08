@@ -91,6 +91,10 @@ pub struct Plot {
     pub landmark: bool,
     pub open_left: bool,
     pub open_right: bool,
+    /// The open side looks onto a street (the row turns a corner there or
+    /// the block ends); set by `open_beside_detached`.
+    pub street_left: bool,
+    pub street_right: bool,
     pub building: Option<u64>,
     /// House centre (face metres), width along the street, depth.
     pub house: Option<((f64, f64), f32, f32)>,
@@ -123,6 +127,8 @@ impl Plot {
                 landmark: flag(p, "landmark"),
                 open_left: flag(p, "open_left"),
                 open_right: flag(p, "open_right"),
+                street_left: false,
+                street_right: false,
                 building: p["building"].as_u64(),
                 house: p["house"].is_object().then(|| {
                     let h = &p["house"];
@@ -172,6 +178,36 @@ impl Plot {
         Some(([c[0] - w / 2.0, c[1] - d / 2.0], [c[0] + w / 2.0, c[1] + d / 2.0]))
     }
 }
+
+/// Opens the side walls of attached houses that no neighbour covers: the
+/// game marks only sides without any house, but a neighbour that is no row
+/// house (`row` of its building id: a detached house, a low shop) or a row that turns a street corner (the
+/// neighbour faces another street, more than `ROW_TURN_DEG` off) leaves the
+/// wall in view too, and it must not stay a blank party wall. A side at a
+/// corner or with no plot beside it at all looks onto a street.
+pub fn open_beside_detached(list: &mut [Plot], row: impl Fn(u64) -> bool) {
+    let joined: HashMap<u64, (bool, f32)> = list.iter().map(|p| (p.id, (p.attached && p.house.is_some() && p.building.is_some_and(&row), p.front_deg))).collect();
+    let turn = |a: f32, b: f32| ((a - b).rem_euclid(360.0) + 180.0).rem_euclid(360.0) - 180.0;
+    for p in list.iter_mut().filter(|p| p.attached && p.house.is_some()) {
+        let side = |n: Option<u64>| match n.and_then(|i| joined.get(&i)) {
+            None => (true, true),
+            Some(&(false, _)) => (true, false),
+            Some(&(true, deg)) => {
+                let corner = turn(deg, p.front_deg).abs() > ROW_TURN_DEG;
+                (corner, corner)
+            }
+        };
+        let (l, r) = (side(p.left), side(p.right));
+        p.open_left |= l.0;
+        p.open_right |= r.0;
+        p.street_left = p.open_left && l.1;
+        p.street_right = p.open_right && r.1;
+    }
+}
+
+/// Fronts of neighbours in one row differ by at most this much; more is a
+/// row turning a street corner.
+pub const ROW_TURN_DEG: f32 = 35.0;
 
 /// Places where no scatter object (tree, rock) may stand: houses, paved
 /// yards, squares, parks. Discs and polygons in face metres, bucketed for
@@ -377,10 +413,17 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
             garden_props(plot, style, (h0, h1), &mut out, &mut rng);
         }
         Yard::Parking => {
+            // asphalt in front of the house and `parking_back_m` behind it
+            // (one row of bays and its aisle), the rest of a deep plot a lawn
             let y = kit.num("road.surface_height");
-            poly::fill(&mut out.mesh, &outline, y, kit.color("road.asphalt"));
+            let back = (h0[1] - style.parking_back_m).max(-hd);
+            poly::fill(&mut out.mesh, &poly::above(&outline, back), y, kit.color("road.asphalt"));
+            let behind = poly::below(&outline, back);
+            if behind.len() >= 3 {
+                poly::fill(&mut out.mesh, &behind, lawn_y * 0.5, kit.color("garden.lawn"));
+            }
             let (bay_w, bay_d) = (kit.num("town.bay_w"), kit.num("town.bay_depth"));
-            let back_room = h0[1] + hd;
+            let back_room = h0[1] - back;
             // bays in front of the house or behind it, wherever there is room
             let rows: Vec<(f32, f32)> = [(front_room, 1.0), (back_room, -1.0)]
                 .into_iter()
@@ -407,21 +450,30 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
                 let (anchor, yaw) = if dir > 0.0 {
                     ([x0, hd], std::f32::consts::FRAC_PI_2)
                 } else {
-                    ([x0 + count as f32 * bay_w, -hd], -std::f32::consts::FRAC_PI_2)
+                    ([x0 + count as f32 * bay_w, back], -std::f32::consts::FRAC_PI_2)
                 };
                 out.mesh.extend_placed(&bays, &Place::at([anchor[0], 0.0, anchor[1]]).yaw(yaw));
                 for i in 0..count {
                     let x = x0 + bay_w * (i as f32 + 0.5);
-                    let z = dir * (hd - bay_d / 2.0);
+                    let z = if dir > 0.0 { hd - bay_d / 2.0 } else { back + bay_d / 2.0 };
                     let turn = if rng.permille() < 500 { 0.0 } else { std::f32::consts::PI };
                     out.cars.push(([x, z], turn));
                 }
             }
         }
         Yard::Paved => {
+            // paving in front of the house and `paved_back_m` behind it, the
+            // rest of a deep plot a lawn like the courtyard garden beyond
             let y = lawn_y * 0.5;
-            poly::fill(&mut out.mesh, &outline, y, kit.color("road.sidewalk"));
-            out.mesh.extend(&procgen::town::paving_joints(kit, plot.width - 0.2, plot.depth - 0.2, y + kit.num("road.paint_lift")));
+            let edge = (h0[1] - style.paved_back_m).max(-hd);
+            poly::fill(&mut out.mesh, &poly::above(&outline, edge), y, kit.color("road.sidewalk"));
+            let behind = poly::below(&outline, edge);
+            if behind.len() >= 3 {
+                poly::fill(&mut out.mesh, &behind, y, kit.color("garden.lawn"));
+            }
+            let deep = hd - edge;
+            let joints = procgen::town::paving_joints(kit, plot.width - 0.2, deep - 0.2, y + kit.num("road.paint_lift"));
+            out.mesh.extend_placed(&joints, &Place::at([0.0, 0.0, (hd + edge) / 2.0]));
         }
     }
     out
@@ -917,5 +969,36 @@ mod tests {
         assert!(!k.contains(40.0, 0.0));
         k.add_polygon(&[(100.0, 100.0), (140.0, 100.0), (140.0, 130.0)]);
         assert!(k.contains(135.0, 105.0) && !k.contains(105.0, 125.0));
+    }
+
+    #[test]
+    fn a_row_house_beside_a_detached_neighbour_opens_that_side() {
+        let house = Some(((0.0, 0.0), 8.0, 12.0));
+        let mut list = vec![
+            Plot { id: 0, attached: true, house, building: Some(0), right: Some(1), left: Some(2), ..Default::default() },
+            Plot { id: 1, attached: true, house, building: Some(1), left: Some(0), right: Some(3), ..Default::default() },
+            Plot { id: 2, attached: false, house, building: Some(2), ..Default::default() },
+            // a low shop in the row (building 9 is no row house)
+            Plot { id: 3, attached: true, house, building: Some(9), left: Some(1), ..Default::default() },
+        ];
+        open_beside_detached(&mut list, |b| b != 9);
+        assert!(list[0].open_left && !list[0].open_right, "a detached house on the left leaves the wall open");
+        assert!(!list[0].street_left, "beside a detached house is a garden, not a street");
+        assert!(list[1].open_right && !list[1].open_left && !list[1].street_right, "a shop beside a row house leaves its wall open");
+        assert!(list[3].open_right && list[3].street_right, "the block end without a neighbour faces a street");
+        assert!(!list[2].open_left && !list[2].open_right, "detached houses keep their flags");
+        // a row turning a corner: the neighbour faces another street
+        let mut turned = vec![
+            Plot { id: 0, attached: true, house, building: Some(0), right: Some(1), front_deg: 0.0, ..Default::default() },
+            Plot { id: 1, attached: true, house, building: Some(1), left: Some(0), front_deg: 90.0, ..Default::default() },
+        ];
+        open_beside_detached(&mut turned, |_| true);
+        assert!(turned[0].open_right && turned[0].street_right && turned[1].open_left && turned[1].street_left);
+        let mut straight = turned.clone();
+        straight[1].front_deg = 350.0;
+        straight[0].open_right = false;
+        straight[1].open_left = false;
+        open_beside_detached(&mut straight, |_| true);
+        assert!(!straight[0].open_right && !straight[1].open_left, "a gently curving row stays closed");
     }
 }
