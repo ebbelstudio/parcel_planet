@@ -241,9 +241,6 @@ WorldGen(
                 depth_m: 18,
                 depth_min_m: 16,
                 depth_max_m: 28,
-                // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
-                reach_m: 110,
-                reach_min_permille: 700,
                 // Schmale Streifen zwischen zwei Straßen bekommen Häuser, die von Straße zu Straße reichen.
                 strip_min_m: 9,
                 // Hinten im Hof: Schuppen oder Werkstatt, auf tiefen Grundstücken ab und zu ein Hinterhaus.
@@ -272,16 +269,13 @@ WorldGen(
             depth_m: 24,
             depth_min_m: 20,
             depth_max_m: 30,
-            // Gärten wachsen in das, was in der Blockmitte übrig bleibt.
-            reach_m: 70,
-            // Grundstücke sind nicht alle gleich: manche doppelt so breit, jedes mit eigener Tiefe.
+            // Grundstücke sind nicht alle gleich: manche doppelt so breit. Im Block reichen sie bis zu dessen Mittellinie.
             // Hinten im Garten: Schuppen, selten ein zweites Haus.
             shed_permille: 300,
             shed_m: (4, 3),
             rear_house_permille: 140,
             rear_house_m: (7, 7),
             wide_permille: 220,
-            reach_min_permille: 350,
             front_m: (2, 4),
             back_min_m: 4,
             side_min_m: 1,
