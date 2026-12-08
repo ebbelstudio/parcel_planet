@@ -367,7 +367,7 @@ impl Game {
                                 // half a metre of play: where a way ends in a
                                 // short hook the sidewalk line cuts the bend
                                 let (off, _) = lateral(&way.centre, e.point(s));
-                                off < way.half_road_dm - WALK_PLAY_DM
+                                off < way.kerb_dm - WALK_PLAY_DM
                                     || off > way.half_width_dm + WALK_PLAY_DM
                             }
                         }

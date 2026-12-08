@@ -1147,6 +1147,17 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
             "a car is at least 2 m long and keeps a gap",
         );
     }
+    let c = t.carriageway_dm;
+    if c.0 == 0 || c.0 > c.1 || c.1 > c.2 {
+        err(
+            "carriageway_dm",
+            "carriageways must be positive and widen with the road class",
+        );
+    }
+    let s = t.sidewalk_dm;
+    if s.0 == 0 || s.1 == 0 || s.2 == 0 {
+        err("sidewalk_dm", "every road class has sidewalks");
+    }
     if t.crossing_dm == 0 || t.stop_line_dm <= t.crossing_dm {
         err("stop_line_dm", "the stop line lies behind the crossing");
     }

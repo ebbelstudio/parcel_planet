@@ -9,10 +9,14 @@ TrafficBalance(
     car_length_dm: 45,
     gap_dm: 25,
     car_width_dm: 18,
-    // Fahrbahn je Klasse als Anteil der Straßenbreite (Fahrbahn / (Fahrbahn + 2 Parkstreifen + 2 Gehwege),
-    // wie der Client sie zeichnet: assets/pipeline/procgen.ron road.*.carriageway, .parking und .sidewalk).
-    // Die Spur liegt in der Mitte der rechten Fahrbahnhälfte.
-    carriageway_permille: (400, 375, 389),
+    // Querschnitt je Klasse (Wohnweg, Straße, Hauptstraße) in festen Maßen, wie der Client ihn zeichnet
+    // (assets/pipeline/procgen.ron road.*.carriageway, .parking, .sidewalk): Fahrbahn, ein Parkstreifen,
+    // ein Gehweg. Hauswand bis Hauswand = Fahrbahn + 2 Parkstreifen + 2 Gehwege = Straßenbreite
+    // (content/worldgen width_m). Die Spur liegt in der Mitte der rechten Fahrbahnhälfte, der Bordstein
+    // hinter dem Parkstreifen.
+    carriageway_dm: (40, 60, 70),
+    parking_dm: (0, 20, 20),
+    sidewalk_dm: (30, 30, 35),
     // Straßenform wie im Client (crates/client/world-style.ron): Kurvenradius der Mittellinie,
     // Bordsteinradius an Kreuzungen, Wendekreis an Sackgassen (über die Fahrbahn hinaus).
     bend_radius_dm: 140,
