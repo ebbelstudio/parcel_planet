@@ -801,29 +801,34 @@ fn outbuilding(plot: &Plot, house: &House, p: &StreetGen) -> Option<Outbuilding>
         } else {
             0
         };
-        let m = geom::step(
-            geom::step(back, front_deg, d / 2 + 10),
-            front_deg + 90,
-            slide.max(0),
-        );
-        let corners = [(1, 1), (1, -1), (-1, -1), (-1, 1)].map(|(a, b)| {
-            geom::step(
-                geom::step(m, front_deg + 90, a * w / 2),
-                front_deg,
-                b * d / 2,
-            )
-        });
-        let f = dir(front_deg);
-        let h = (i64::from(house.x_dm), i64::from(house.y_dm));
-        // Distance behind the back wall of the house.
-        let behind =
-            ((h.0 - m.0) * f.0 + (h.1 - m.1) * f.1) / 1024 - i64::from(house.depth_dm) / 2 - d / 2;
-        (behind >= gap && corners.iter().all(|&q| inside(&c, q))).then_some(Outbuilding {
-            kind,
-            x_dm: m.0 as i32,
-            y_dm: m.1 as i32,
-            width_dm: w as u32,
-            depth_dm: d as u32,
+        // As far back as it stands inside the plot: a back that runs
+        // askew to the street leaves no room in its far corner.
+        [0, 20, 40, 80, 160].into_iter().find_map(|off| {
+            let m = geom::step(
+                geom::step(back, front_deg, d / 2 + 10 + off),
+                front_deg + 90,
+                slide.max(0),
+            );
+            let corners = [(1, 1), (1, -1), (-1, -1), (-1, 1)].map(|(a, b)| {
+                geom::step(
+                    geom::step(m, front_deg + 90, a * w / 2),
+                    front_deg,
+                    b * d / 2,
+                )
+            });
+            let f = dir(front_deg);
+            let h = (i64::from(house.x_dm), i64::from(house.y_dm));
+            // Distance behind the back wall of the house.
+            let behind = ((h.0 - m.0) * f.0 + (h.1 - m.1) * f.1) / 1024
+                - i64::from(house.depth_dm) / 2
+                - d / 2;
+            (behind >= gap && corners.iter().all(|&q| inside(&c, q))).then_some(Outbuilding {
+                kind,
+                x_dm: m.0 as i32,
+                y_dm: m.1 as i32,
+                width_dm: w as u32,
+                depth_dm: d as u32,
+            })
         })
     };
     if roll < style.rear_house_permille {

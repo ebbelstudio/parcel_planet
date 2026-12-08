@@ -634,12 +634,10 @@ pub struct PlotStyle {
     pub corner_m: u32,
     /// Usual depth from the road; streets lie two of these apart.
     pub depth_m: u32,
-    /// Plots reach to the middle of their block, within these limits.
+    /// Depth of a plot on the open edge of the town, within these limits;
+    /// inside a block plots reach its middle, however deep it is.
     pub depth_min_m: u32,
     pub depth_max_m: u32,
-    /// Plots grow backwards into land left over in their block, up to
-    /// this depth.
-    pub reach_m: u32,
     /// Front garden depth.
     pub front_m: (u32, u32),
     /// Least yard or garden behind the house.
@@ -656,11 +654,6 @@ pub struct PlotStyle {
     /// house needs: plots are not all of one size.
     #[serde(default)]
     pub wide_permille: u32,
-    /// Gardens reach into the block by this share of `reach_m` at least;
-    /// each plot draws its own depth between this and the whole. 0 gives
-    /// every plot the whole reach.
-    #[serde(default)]
-    pub reach_min_permille: u32,
     /// A strip between two streets that is too shallow for a plot still
     /// takes houses from this depth on; they reach from street to street.
     /// 0: such strips stay empty.
