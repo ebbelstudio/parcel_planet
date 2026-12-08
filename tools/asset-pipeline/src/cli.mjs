@@ -12,6 +12,9 @@
 //   animsheet animation contact sheet: figures x clips (default: the gallery figures)
 //   doors     cut the doors of assets/pipeline/doors.json out of vehicle models (in place), door sheet
 //   animate   Meshy library clips of assets/pipeline/animation.json on the reference figure
+//   tripo-prompt  print the tripo_text_to_model request of a template (Tripo runs over Claude's MCP)
+//   tripo-import <id> <file.glb> [--task=..] [--model=..] [--credits=n]  raw copy, turned to +Z, logged
+//   kit       kit_fit.py: assets/raw/<id>/tripo.glb -> assets/models/kit/<id>.glb and .blend
 import { listModelIds } from './config.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -113,12 +116,35 @@ switch (cmd) {
     console.log(await renderAnimSheet(ids.length ? ids : undefined, { hold: Number(flags.hold ?? 0.35), out: flags.out }));
     break;
   }
+  case 'tripo-prompt': {
+    const { tripoRequest } = await import('./tripo.mjs');
+    for (const id of targets) console.log(JSON.stringify({ id, ...tripoRequest(id) }, null, 2));
+    break;
+  }
+  case 'tripo-import': {
+    const [id, glb] = ids;
+    if (!id || !glb) {
+      console.error('usage: pp-assets tripo-import <id> <file.glb> [--task=..] [--model=..] [--credits=n]');
+      process.exitCode = 2;
+      break;
+    }
+    const { importTripo } = await import('./tripo.mjs');
+    const credits = flags.credits === undefined ? undefined : Number(flags.credits);
+    console.log(importTripo(id, glb, { task: flags.task, model: flags.model, credits }));
+    break;
+  }
+  case 'kit': {
+    const { fitKit } = await import('./tripo.mjs');
+    const kitIds = ids.length ? ids : targets.filter((id) => id.startsWith('bld_kit_'));
+    for (const id of kitIds) console.log(JSON.stringify(fitKit(id)));
+    break;
+  }
   case 'sheet': {
     const { renderSheet } = await import('./sheet.mjs');
     console.log(await renderSheet(targets, flags.out));
     break;
   }
   default:
-    console.error('usage: pp-assets concept|model|process|check|decals|terrain|sheet [ids...] [--refs=a,b] [--rotate=deg]');
+    console.error('usage: pp-assets concept|model|process|check|decals|terrain|sheet|tripo-prompt|tripo-import|kit [ids...] [--refs=a,b] [--rotate=deg]');
     process.exitCode = 2;
 }
