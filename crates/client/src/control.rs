@@ -452,6 +452,11 @@ struct MinimapClickParams {
 #[serde(deny_unknown_fields)]
 struct CameraParams {
     preset: String,
+    focus_x: Option<f32>,
+    focus_z: Option<f32>,
+    yaw_deg: Option<f32>,
+    pitch_deg: Option<f32>,
+    distance_m: Option<f32>,
 }
 
 #[derive(Deserialize)]
@@ -521,7 +526,7 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
         )
         .typed(
             "camera.set",
-            "Move the camera to a named preset.",
+            "Move the camera to a named preset, optionally changed: {preset, focus_x?, focus_z?, yaw_deg?, pitch_deg?, distance_m?}.",
             |world: &mut World, p: CameraParams| {
                 if !CAMERA_PRESETS.contains(&p.preset.as_str()) {
                     return Err(RpcError::invalid_params(format!(
@@ -533,7 +538,13 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
                 if p.preset == "ui_gallery" {
                     return Ok(json!({"preset": p.preset}));
                 }
-                crate::world::camera::set_preset(world, &p.preset)
+                crate::world::camera::set_preset(world, &p.preset, crate::world::camera::Adjust {
+                    focus_x: p.focus_x,
+                    focus_z: p.focus_z,
+                    yaw_deg: p.yaw_deg,
+                    pitch_deg: p.pitch_deg,
+                    distance_m: p.distance_m,
+                })
                     .map(|cam| json!({"preset": p.preset, "camera": cam}))
                     .ok_or_else(|| {
                         RpcError::game(
