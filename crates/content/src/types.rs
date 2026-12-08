@@ -291,9 +291,54 @@ pub struct WorldGen {
     /// Planets a setup can choose from, by name (`Setup::planet`).
     pub planets: std::collections::BTreeMap<String, PlanetGen>,
     pub terrain: TerrainGen,
+    pub build_grid: BuildGrid,
     pub streets: StreetGen,
     pub ocean: OceanGen,
     pub weather: WeatherGen,
+}
+
+/// Building grid of the whole planet (docs/konzepte/bauraster.md). There is
+/// no grid over the globe: every city and building area measures on its own
+/// flat chart in these steps. Streets stay free curves and the grid follows
+/// them: plot boundaries are whole modules along a street, building lines
+/// and depths whole modules across it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuildGrid {
+    /// Fine step: sort centres, branches, fleet yards, street junctions.
+    pub fine_m: u32,
+    /// Base module: plots, building lines, house sizes, street space.
+    pub module_m: u32,
+    /// Coarse step: terminal places, grid overlay when zoomed out.
+    pub coarse_m: u32,
+}
+
+impl WorldGen {
+    /// Every measure of this world generation that must be a whole number
+    /// of grid modules, by its path in the data file.
+    pub fn grid_measures(&self) -> Vec<(String, u32)> {
+        let mut out = Vec::new();
+        let s = &self.streets;
+        let (a, b, c) = s.width_m;
+        for (k, v) in [("lane", a), ("street", b), ("main", c)] {
+            out.push((format!("streets.width_m.{k}"), v));
+        }
+        let centre = &s.centre;
+        out.push(("streets.centre.landmark_plot_m.0".into(), centre.landmark_plot_m.0));
+        out.push(("streets.centre.landmark_plot_m.1".into(), centre.landmark_plot_m.1));
+        for (name, p) in [("streets.centre.plots", &centre.plots), ("streets.plots", &s.plots)] {
+            for (i, w) in p.widths_m.iter().enumerate() {
+                out.push((format!("{name}.widths_m.{i}"), *w));
+            }
+            out.push((format!("{name}.corner_m"), p.corner_m));
+            out.push((format!("{name}.depth_m"), p.depth_m));
+            out.push((format!("{name}.depth_min_m"), p.depth_min_m));
+            out.push((format!("{name}.depth_max_m"), p.depth_max_m));
+            out.push((format!("{name}.front_m.0"), p.front_m.0));
+            out.push((format!("{name}.front_m.1"), p.front_m.1));
+        }
+        out
+    }
 }
 
 /// Streets, blocks and plots of a city: main roads search their way over

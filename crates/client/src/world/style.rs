@@ -13,6 +13,15 @@ pub struct WorldStyle {
     /// a fault waiting for a replacement); the type's other models stand in.
     #[serde(default)]
     pub hidden_models: Vec<String>,
+    /// Building models whose front was checked to face +Z, the street;
+    /// read by the guard test only.
+    #[serde(default)]
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fronts_checked: Vec<String>,
+    /// Building models whose front faces another side: turned by these
+    /// degrees about the vertical axis so that the front meets the street.
+    #[serde(default)]
+    pub model_turn_deg: BTreeMap<String, u16>,
     /// Row and corner houses built by the procedural building kit.
     pub code_houses: CodeHouses,
     pub sun_color: String,
@@ -325,6 +334,12 @@ pub struct PlotStyle {
     /// Grid and share of the trees on back lawns.
     pub yard_tree_spacing_m: f32,
     pub yard_tree_percent: u8,
+    /// Share of garden boundaries that are hedges instead of picket fences;
+    /// paved and parking yards are always hedged.
+    pub hedge_percent: u8,
+    /// Trees, props and sheds keep this far out of a street's space
+    /// (house line to house line), metres.
+    pub street_clear_m: f32,
     pub front_prop: usize,
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,
@@ -446,6 +461,17 @@ mod tests {
         // hidden building models are real building models
         for id in &style.hidden_models {
             assert!(root.join("assets/models/bld").read_dir().unwrap().any(|f| f.unwrap().file_name().to_string_lossy().starts_with(&format!("{id}_v"))), "{id}");
+        }
+        // every building model has a checked front, turned if it needs to
+        let catalog = std::fs::read_to_string(root.join("content/buildings/buildings.ron")).unwrap();
+        let models: std::collections::BTreeSet<&str> = catalog.split('"').filter(|t| t.starts_with("bld_")).collect();
+        assert!(!models.is_empty());
+        for id in &models {
+            let checked = style.fronts_checked.iter().any(|m| m == id);
+            assert!(checked != style.model_turn_deg.contains_key(*id), "{id}: front not checked, or both checked and turned");
+        }
+        for (id, deg) in &style.model_turn_deg {
+            assert!(models.contains(id.as_str()) && [90, 180, 270].contains(deg), "{id} {deg}");
         }
         used.extend(style.car_colors.iter());
         used.extend(style.plots.end_wall_colors.iter());

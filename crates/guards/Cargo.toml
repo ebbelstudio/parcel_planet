@@ -12,4 +12,5 @@ workspace = true
 [dependencies]
 
 [dev-dependencies]
+content.workspace = true
 l10n.workspace = true

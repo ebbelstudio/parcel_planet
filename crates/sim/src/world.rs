@@ -128,6 +128,23 @@ type Planned = (u16, BuildingKind, u32, u32);
 /// A building in a row may be this much narrower than its plot.
 const ROW_SLACK_DM: u32 = 20;
 
+/// Which building types are blocks of flats: homes of detached form with
+/// more residents than the smallest such home of their wealth.
+fn flat_types(content: &ContentSet, type_ids: &[&BuildingTypeId]) -> Vec<bool> {
+    let ty = |ti: usize| &content.buildings[type_ids[ti]];
+    let house =
+        |t: &content::Building| t.kind == BuildingKind::Home && t.form == BuildingForm::Detached;
+    (0..type_ids.len())
+        .map(|ti| {
+            let t = ty(ti);
+            house(t)
+                && (0..type_ids.len())
+                    .map(ty)
+                    .any(|h| house(h) && h.wealth == t.wealth && h.residents < t.residents)
+        })
+        .collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn assign_plots(
     content: &ContentSet,
@@ -159,17 +176,7 @@ fn assign_plots(
     // A block of flats holds more people than the smallest free-standing
     // home of its wealth. It belongs into a row; the edge of town is for
     // single-family houses (Keith 08.12.2026).
-    let flats: Vec<bool> = (0..type_ids.len() as u16)
-        .map(|ti| {
-            let t = ty(ti);
-            t.kind == BuildingKind::Home
-                && t.form == BuildingForm::Detached
-                && small_homes
-                    .iter()
-                    .find(|&&h| ty(h).wealth == t.wealth)
-                    .is_some_and(|&h| ty(h).residents < t.residents)
-        })
-        .collect();
+    let flats = flat_types(content, type_ids);
 
     let (cx, cy) = layout
         .square
@@ -667,11 +674,6 @@ pub fn generate(
         let need = planned.len() as u64 * u64::from(st.area_per_building_m2);
         let mut radius =
             ((need * 1000 / 3142).isqrt() * u64::from(st.reserve_permille) / 1000).max(100);
-        let core_radius = if pop >= st.centre.min_population {
-            radius * u64::from(st.centre.radius_permille) / 1000
-        } else {
-            0
-        };
         let first = buildings.len() as u32;
         let landmarks: Vec<u16> = if pop >= st.centre.min_population {
             wg.landmarks
@@ -690,9 +692,47 @@ pub fn generate(
             // (Two metres more: sides that run askew take from the house.)
             .map(|b| b.footprint_m.0.max(8) + 2 * st.plots.side_min_m + 2)
             .collect();
+        // Row plots as wide as what will stand in the rows: flats, shops
+        // and offices as they are, small homes as the row houses of
+        // their wealth.
+        let flats = flat_types(content, &type_ids);
+        let (row_lo, row_hi) = st
+            .centre
+            .plots
+            .widths_m
+            .iter()
+            .fold((u32::MAX, 0), |(lo, hi), &w| (lo.min(w), hi.max(w)));
+        let row_fronts: Vec<u32> = planned
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                let t = &content.buildings[type_ids[p.0 as usize]];
+                if t.form != BuildingForm::Detached {
+                    return None;
+                }
+                if t.kind == BuildingKind::Home && !flats[p.0 as usize] {
+                    let rows: Vec<u32> = type_ids
+                        .iter()
+                        .map(|id| &content.buildings[*id])
+                        .filter(|r| r.form == BuildingForm::Row && r.wealth == t.wealth)
+                        .map(|r| r.footprint_m.0)
+                        .collect();
+                    return (!rows.is_empty()).then(|| rows[i % rows.len()]);
+                }
+                let w = t.footprint_m.0;
+                (row_lo..=row_hi).contains(&w).then_some(w)
+            })
+            .collect();
         let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
+                // The core of rows grows with the town: rows reach far
+                // beyond half the radius (whole towns measured, 08.12.2026).
+                let core_radius = if pop >= st.centre.min_population {
+                    radius * u64::from(st.centre.radius_permille) / 1000
+                } else {
+                    0
+                };
                 let site = town::Site {
                     city: id,
                     face: center.face,
@@ -703,6 +743,7 @@ pub fn generate(
                     towards: &towards,
                     landmarks: landmarks.len() as u8,
                     fronts_m: &fronts,
+                    row_fronts_m: &row_fronts,
                 };
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(

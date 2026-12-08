@@ -778,6 +778,15 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             );
         }
         validate_streets(ctx, id, &w.streets);
+        let g = w.build_grid;
+        if g.fine_m == 0 || g.module_m % g.fine_m != 0 || g.coarse_m % g.module_m.max(1) != 0 {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "build_grid",
+                "fine_m must be above 0 and divide module_m, module_m must divide coarse_m",
+            );
+        }
         if w.citizens_per_shop == 0 {
             ctx.entry_error(
                 "worldgen",
@@ -1115,13 +1124,22 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     let mut err = |field: &str, msg: &str| ctx.entry_error("balance", "traffic", field, msg);
     let (l, s, m) = t.speed_kmh;
     if l == 0 || l > s || s > m || m > 200 {
-        err("speed_kmh", "speeds must be positive, rise with the road class and stay below 200");
+        err(
+            "speed_kmh",
+            "speeds must be positive, rise with the road class and stay below 200",
+        );
     }
     if t.junction_speed_kmh == 0 || t.junction_speed_kmh > l {
-        err("junction_speed_kmh", "must be positive and at most the speed on a lane");
+        err(
+            "junction_speed_kmh",
+            "must be positive and at most the speed on a lane",
+        );
     }
     if t.car_length_dm < 20 || t.gap_dm == 0 {
-        err("car_length_dm", "a car is at least 2 m long and keeps a gap");
+        err(
+            "car_length_dm",
+            "a car is at least 2 m long and keeps a gap",
+        );
     }
     if t.crossing_dm == 0 || t.stop_line_dm <= t.crossing_dm {
         err("stop_line_dm", "the stop line lies behind the crossing");
