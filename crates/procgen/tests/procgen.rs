@@ -716,6 +716,24 @@ fn detached_homes_have_gabled_roofs_as_a_rule() {
 }
 
 #[test]
+fn door_leaves_are_parts_of_their_own_hinged_at_the_side() {
+    for lot in lots() {
+        let parts = building::house_parts(kit(), 7, &lot);
+        let main: Vec<_> = parts.doors.iter().filter(|l| l.main).collect();
+        assert_eq!(main.len(), 1, "key {}: one leaf at socket_door", lot.key);
+        let (leaf, socket) = (main[0], parts.body.socket_named("socket_door").expect("door socket"));
+        let b = leaf.mesh.bounds().expect("leaf");
+        assert!(b.min[0].abs() < 1e-4 && b.min[1].abs() < 1e-4 && b.size()[0] > 0.5 && b.size()[1] > 1.9, "key {}: the hinge is the leaf's own Y axis", lot.key);
+        assert!((leaf.hinge[2] - lot.d / 2.0).abs() < 1e-4 && (leaf.hinge[0] + b.size()[0] / 2.0 - socket.pos[0]).abs() < 1.0, "key {}: the leaf stands in the door", lot.key);
+        // open, the free edge has swung into the house
+        let free = leaf.place(1.0).apply([b.max[0], 0.0, 0.0]);
+        assert!(free[2] < lot.d / 2.0 - 0.5, "key {}: free edge at z {}", lot.key, free[2]);
+        assert_eq!(parts.merged().triangle_count(), building::house(kit(), 7, &lot).triangle_count());
+        assert!(parts.body.triangle_count() < parts.merged().triangle_count());
+    }
+}
+
+#[test]
 fn corner_houses_dress_the_side_on_the_second_street() {
     for lot in lots().into_iter().take(60) {
         let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 + 0.05 && p[1] < 8.0).count();

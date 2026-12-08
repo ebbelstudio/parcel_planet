@@ -13,6 +13,9 @@
 //! that is not open is a blank party wall exactly on x = ±w/2 with nothing
 //! sticking out, so houses of any width stand wall to wall.
 //!
+//! Doors that open: [`house_parts`] gives the body and every door leaf as
+//! a part of its own (node `door_leaf`), hinged at its side.
+//!
 //! Sockets: `socket_door`, `socket_mailbox`, with a shop `socket_sign`,
 //! `socket_partner_1` and `socket_partner_2`, per chimney `socket_smoke`.
 
@@ -380,9 +383,56 @@ impl Design {
     }
 }
 
+/// A door leaf as a part of its own, so the view can swing it open.
+#[derive(Clone, Debug)]
+pub struct DoorLeaf {
+    /// The leaf in its own frame: the hinge axis is the Y axis through the
+    /// origin, the closed leaf runs along +X and faces +Z, bottom at y = 0.
+    pub mesh: Mesh,
+    /// Where the hinge stands in the house frame, and the yaw of the
+    /// closed leaf there.
+    pub hinge: V3,
+    pub yaw: f32,
+    /// Yaw to add for the fully open leaf (it swings into the house).
+    pub open_yaw: f32,
+    /// The door at `socket_door`.
+    pub main: bool,
+}
+
+impl DoorLeaf {
+    /// Placement of the leaf, `open` from 0 (closed) to 1.
+    pub fn place(&self, open: f32) -> Place {
+        Place::at(self.hinge).yaw(self.yaw + self.open_yaw * open.clamp(0.0, 1.0))
+    }
+}
+
+/// A house as the view needs it for moving parts: the body (node
+/// `body`) and one `door_leaf` per door.
+#[derive(Clone, Debug)]
+pub struct House {
+    pub body: Mesh,
+    pub doors: Vec<DoorLeaf>,
+}
+
+impl House {
+    /// Everything in one mesh, doors closed.
+    pub fn merged(&self) -> Mesh {
+        let mut m = self.body.clone();
+        for leaf in &self.doors {
+            m.extend_placed(&leaf.mesh, &leaf.place(0.0));
+        }
+        m
+    }
+}
+
 /// One house for `lot`, everything else rolled from the seed.
 pub fn house(kit: &Kit, seed: u64, lot: &Lot) -> Mesh {
     build(kit, seed, &Design::roll(kit, seed, lot))
+}
+
+/// As [`house`], with the door leaves as separate parts.
+pub fn house_parts(kit: &Kit, seed: u64, lot: &Lot) -> House {
+    build_parts(kit, seed, &Design::roll(kit, seed, lot))
 }
 
 /// Houses wall to wall along X, centred, the first lot at the -X end. The
@@ -405,11 +455,24 @@ pub fn row(kit: &Kit, seed: u64, lots: &[Lot]) -> Mesh {
 /// surface at z = 0 and +z pointing out of the house.
 struct Facade {
     m: Mesh,
+    /// Door leaves: mesh in the leaf frame, hinge on the wall, main door.
+    leaves: Vec<(Mesh, V3, bool)>,
 }
 
 impl Facade {
     fn new() -> Self {
-        Self { m: Mesh::new() }
+        Self { m: Mesh::new(), leaves: Vec::new() }
+    }
+
+    /// A door leaf `w` by `h` hinged at (`x`, `y`): a thin slab in `color`
+    /// with inset panels (`insets`: bottom and top, colour) on its face.
+    fn leaf(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool) {
+        let mut m = Mesh::new();
+        m.cuboid([0.0, 0.0, -0.02], [w, h, 0.03], color, false);
+        for &(a, b, col) in insets {
+            m.quad([0.14, a, 0.045], [w - 0.14, a, 0.045], [w - 0.14, b, 0.045], [0.14, b, 0.045], col);
+        }
+        self.leaves.push((m, [x, y, 0.0], main));
     }
 
     /// Flat panel at depth `z`.
@@ -442,7 +505,16 @@ impl Facade {
     }
 
     fn place(self, into: &mut Mesh, yaw: f32, at: V3) {
-        into.extend_placed(&self.m, &Place::at(at).yaw(yaw));
+        self.place_with_doors(into, yaw, at, &mut Vec::new());
+    }
+
+    /// As `place`; door leaves go to `doors` instead of into the mesh.
+    fn place_with_doors(self, into: &mut Mesh, yaw: f32, at: V3, doors: &mut Vec<DoorLeaf>) {
+        let wall = Place::at(at).yaw(yaw);
+        into.extend_placed(&self.m, &wall);
+        for (mesh, hinge, main) in self.leaves {
+            doors.push(DoorLeaf { mesh, hinge: wall.apply(hinge), yaw, open_yaw: FRAC_PI_2 * 0.95, main });
+        }
     }
 }
 
@@ -656,10 +728,9 @@ fn door(f: &mut Facade, d: &Design, c: &Paint, x: f32, rich: bool) -> f32 {
         let out = 0.3 * (steps - s) as f32;
         f.block(x0 - 0.2, 0.0, x1 + 0.2, 0.16 * (s + 1) as f32, 0.0, out + 0.06, c.step, false);
     }
-    f.panel(x0, y0, x1, y0 + dh, 0.03, d.door);
-    // panels on the leaf and a light above it
-    f.panel(x0 + 0.15, y0 + 0.2, x1 - 0.15, y0 + 0.95, 0.05, c.dark);
-    f.panel(x0 + 0.15, y0 + 1.15, x1 - 0.15, y0 + dh - 0.2, 0.05, c.dark);
+    // the opening, the leaf with two panels and a light above it
+    f.panel(x0, y0, x1, y0 + dh, 0.005, c.dark);
+    f.leaf(x0, y0, dw, dh, d.door, &[(0.2, 0.95, c.dark), (1.15, dh - 0.2, c.dark)], true);
     f.panel(x0, y0 + dh + 0.06, x1, y0 + dh + 0.5, 0.03, c.glass);
     f.relief(x0, y0 + dh, x1, y0 + dh + 0.06, 0.08, d.trim);
     let head = y0 + dh + 0.5;
@@ -700,7 +771,7 @@ fn passage(f: &mut Facade, d: &Design, c: &Paint, x: f32, bw: f32) {
 }
 
 /// Shop front across the bays `from..to` of the ground floor.
-fn shop_front(f: &mut Facade, kit: &Kit, d: &Design, c: &Paint, x0: f32, x1: f32, door_x: f32, rng: &mut Rng) {
+fn shop_front(f: &mut Facade, kit: &Kit, d: &Design, c: &Paint, x0: f32, x1: f32, door_x: f32, main_door: bool, rng: &mut Rng) {
     let g = d.ground_h;
     let (fascia0, fascia1) = (g - 0.85, g - 0.2);
     // sign band with a cornice above it
@@ -720,9 +791,8 @@ fn shop_front(f: &mut Facade, kit: &Kit, d: &Design, c: &Paint, x0: f32, x1: f32
     let head = fascia0 - 0.12;
     // door: glass in a coloured frame, a step in front
     f.block(dx - dw / 2.0 - 0.1, 0.0, dx + dw / 2.0 + 0.1, 0.1, 0.0, 0.35, c.step, false);
-    f.panel(dx - dw / 2.0, 0.1, dx + dw / 2.0, head, 0.03, d.door);
-    f.panel(dx - dw / 2.0 + 0.12, 0.35, dx + dw / 2.0 - 0.12, 2.1, 0.05, c.glass);
-    f.panel(dx - dw / 2.0 + 0.12, 2.22, dx + dw / 2.0 - 0.12, head - 0.1, 0.05, c.glass);
+    f.panel(dx - dw / 2.0, 0.1, dx + dw / 2.0, head, 0.005, c.dark);
+    f.leaf(dx - dw / 2.0, 0.1, dw, head - 0.1, d.door, &[(0.25, 2.0, c.glass), (2.12, head - 0.2, c.glass)], main_door);
     // display windows on both sides of the door
     let riser = kit.num("house.shop_riser");
     for (wa, wb) in [(a, dx - dw / 2.0), (dx + dw / 2.0, b)] {
@@ -896,7 +966,13 @@ fn chimney_kind(d: &Design) -> Chimney {
 /// Builds the mesh of a rolled design. `seed` only feeds small details
 /// (flower colours, chimney shapes).
 pub fn build(kit: &Kit, seed: u64, d: &Design) -> Mesh {
+    build_parts(kit, seed, d).merged()
+}
+
+/// As [`build`], with the door leaves as separate parts.
+pub fn build_parts(kit: &Kit, seed: u64, d: &Design) -> House {
     let mut m = Mesh::new();
+    let mut doors = Vec::new();
     let c = Paint::new(kit);
     let mut rng = Rng::for_object(seed, "house_detail", &[d.lot.key]);
     let (w, dp) = (d.lot.w, d.lot.d);
@@ -914,14 +990,14 @@ pub fn build(kit: &Kit, seed: u64, d: &Design) -> Mesh {
     let ridge_along_x = matches!(d.roof, Roof::Eaves | Roof::Mansard);
     let flat_eaves = matches!(d.roof, Roof::Hip | Roof::Flat);
     let main = Face { w, bays: d.bays, door_bay: Some(d.door_bay), passage_bay: d.passage_bay, under_eaves: ridge_along_x || flat_eaves, primary: true, yaw: 0.0, at: [0.0, 0.0, hd] };
-    street_face(kit, &mut m, d, &c, &main, h, &mut rng);
+    street_face(kit, &mut m, &mut doors, d, &c, &main, h, &mut rng);
     back(&mut m, d, &c);
     // the same rhythm of windows on a second front
     let side_bays = (((dp - 0.8) / main.bay(0).1).round() as usize).max(1);
     for (open, street, yaw, x) in [(d.lot.open_left, d.lot.street_left, FRAC_PI_2, hw), (d.lot.open_right, d.lot.street_right, -FRAC_PI_2, -hw)] {
         if open && street {
             let face = Face { w: dp, bays: side_bays, door_bay: None, passage_bay: None, under_eaves: !ridge_along_x || flat_eaves, primary: false, yaw, at: [x, 0.0, 0.0] };
-            street_face(kit, &mut m, d, &c, &face, h, &mut rng);
+            street_face(kit, &mut m, &mut doors, d, &c, &face, h, &mut rng);
         } else if open {
             side_wall(&mut m, d, &c, h, yaw, x);
         }
@@ -933,7 +1009,7 @@ pub fn build(kit: &Kit, seed: u64, d: &Design) -> Mesh {
     for p in &mut m.positions {
         p[0] = p[0].clamp(lo, hi);
     }
-    m
+    House { body: m, doors }
 }
 
 /// One street side of a house: its width, window columns and where it stands.
@@ -959,7 +1035,7 @@ impl Face {
 }
 
 /// A wall on a street: the front, or the second front of a corner house.
-fn street_face(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, face: &Face, h: f32, rng: &mut Rng) {
+fn street_face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, d: &Design, c: &Paint, face: &Face, h: f32, rng: &mut Rng) {
     let mut f = Facade::new();
     let hw = face.w / 2.0;
     let shop = d.lot.usage != Use::Home;
@@ -981,7 +1057,7 @@ fn street_face(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, face: &Face, h: f
             (-hw, hw - door_w - 0.4)
         };
         let shop_door = if own_door { (sx0 + sx1) / 2.0 + rng.range(-0.3, 0.3) * (sx1 - sx0) } else { door_x };
-        shop_front(&mut f, kit, d, c, sx0, sx1, shop_door, rng);
+        shop_front(&mut f, kit, d, c, sx0, sx1, shop_door, !own_door, rng);
         if own_door {
             let x = if face.door_bay == Some(0) { -hw + (door_w + 0.4) / 2.0 } else { hw - (door_w + 0.4) / 2.0 };
             door(&mut f, d, c, x, false);
@@ -1114,8 +1190,9 @@ fn street_face(kit: &Kit, m: &mut Mesh, d: &Design, c: &Paint, face: &Face, h: f
     if !face.primary {
         // door, sign and partner sockets belong to the main front
         f.m.sockets.clear();
+        f.leaves.iter_mut().for_each(|l| l.2 = false);
     }
-    f.place(m, face.yaw, face.at);
+    f.place_with_doors(m, face.yaw, face.at, doors);
 }
 
 fn plain_window() -> WindowOpts {
