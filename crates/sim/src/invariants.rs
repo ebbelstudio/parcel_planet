@@ -9,6 +9,9 @@ use protocol::Account;
 use serde::Serialize;
 use std::collections::BTreeSet;
 
+/// Play in dm for people on the sidewalk band (`walk.safe`).
+const WALK_PLAY_DM: i64 = 5;
+
 /// One broken rule.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct InvariantViolation {
@@ -355,8 +358,11 @@ impl Game {
                                 let d = (l.out_ms - l.in_ms).max(1);
                                 let s = from_s
                                     + (to_s - from_s) * (now - l.in_ms) as i64 / d as i64;
+                                // half a metre of play: where a way ends in a
+                                // short hook the sidewalk line cuts the bend
                                 let (off, _) = lateral(&way.centre, e.point(s));
-                                off < way.half_road_dm || off > way.half_width_dm
+                                off < way.half_road_dm - WALK_PLAY_DM
+                                    || off > way.half_width_dm + WALK_PLAY_DM
                             }
                         }
                     }

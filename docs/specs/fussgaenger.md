@@ -72,7 +72,7 @@ Ein Weg wird bei Abfahrt ganz geplant, als Folge von Abschnitten mit Beginn und 
 
 ## Selbstprüfungen und Tests
 
-- **E-SIM-0009 `walk.safe`:** Jeder Fußgänger auf einem Gehweg liegt im Gehwegband. Jede Querung liegt im Fußgängergrün oder frei von Autos in der Kreuzung.
+- **E-SIM-0009 `walk.safe`:** Jeder Fußgänger auf einem Gehweg liegt im Gehwegband (0,5 m Spielraum, weil die Gehlinie am Ende eines Wegs mit kurzem Haken die Biegung schneidet). Jede Querung liegt im Fußgängergrün oder frei von Autos in der Kreuzung.
 - **E-SIM-0010 `traffic.red_light`:** Jedes Auto fährt an Ampeln nur bei Grün seines Arms ein.
 - **Tests in `crates/sim/tests/pedestrians.rs`:**
   - Gehwege liegen auf beiden Seiten im Gehwegband.
