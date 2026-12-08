@@ -17,3 +17,5 @@
 # Raw Meshy downloads (kept locally, large)
 /assets/raw/
 /tools/asset-pipeline/node_modules
+# Ignored files saved from removed worktrees (scripts/clean-targets.sh)
+/.worktree-archive/
