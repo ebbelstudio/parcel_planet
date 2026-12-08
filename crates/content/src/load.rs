@@ -1502,6 +1502,7 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
             || style.townhouse_permille > 1000
             || style.wide_permille > 1000
             || style.reach_min_permille > 1000
+            || style.shed_permille + style.rear_house_permille > 1000
             || style.strip_min_m >= style.depth_min_m
             || style.yard_permille.0 + style.yard_permille.1 + style.yard_permille.2 > 1000
         {

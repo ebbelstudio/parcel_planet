@@ -479,6 +479,18 @@ pub struct PlotStyle {
     /// 0: such strips stay empty.
     #[serde(default)]
     pub strip_min_m: u32,
+    /// Share of plots with a shed at the back of the yard, and its size
+    /// (width, depth).
+    #[serde(default)]
+    pub shed_permille: u32,
+    #[serde(default)]
+    pub shed_m: (u32, u32),
+    /// Share of plots with a second house at the back, where the plot is
+    /// deep enough, and its size (width, depth).
+    #[serde(default)]
+    pub rear_house_permille: u32,
+    #[serde(default)]
+    pub rear_house_m: (u32, u32),
     /// Share of semi-detached pairs among detached houses.
     pub pair_permille: u32,
     /// What lies behind and beside the house, per mille of the plots:
