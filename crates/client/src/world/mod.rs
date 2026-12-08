@@ -122,6 +122,8 @@ pub struct CityView {
     pub dead_ends: Vec<[f32; 2]>,
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
+    /// Sheds and rear houses at the back of the yards.
+    pub outbuildings: usize,
     /// Where asphalt is drawn, to check the lanes of the game against it.
     pub asphalt: streets::Asphalt,
     /// Street props and advertising spaces placed along the streets.
@@ -725,6 +727,7 @@ fn start_game(
         lamps_dropped: streets.lamps_dropped,
         dead_ends: streets.dead_ends,
         code_houses: 0,
+        outbuildings: 0,
         asphalt: streets.asphalt,
         cover: cover.chunks,
         gardens: HashMap::default(),
@@ -754,25 +757,37 @@ fn start_game(
     Ok((link, view, frame, grid))
 }
 
+/// The kit's wealth level (0 poor, 1 mid, 2 rich) of a building type.
+fn wealth_level(w: Option<content::Wealth>) -> u8 {
+    match w {
+        Some(content::Wealth::Rich) => 2,
+        Some(content::Wealth::Mid) => 1,
+        _ => 0,
+    }
+}
+
+/// Whether a building stands wall to wall with its neighbours: a row or
+/// corner type, or a home of another form (blocks of flats) on a row plot.
+fn joined(ty: &content::Building, attached: bool) -> bool {
+    matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner) || (attached && ty.kind == content::BuildingKind::Home)
+}
+
 /// The lot for the building kit if building `id` (type `ty`) on plot `p`
 /// is one of the row and corner homes the kit builds: `percent` of them,
-/// picked by building id. None for every other building.
+/// picked by building id, and every block of flats in a row (its Meshy
+/// models stand free and would leave gaps). None for every other building.
 fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, style: &style::CodeHouses) -> Option<procgen::building::Lot> {
     use procgen::building::{Lot, Use};
-    let row = matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner);
+    let row_type = matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner);
     let ((_, _), w, d) = p.house?;
     // a row end is always built by the kit: it dresses the open side with
     // windows instead of the blank firewall a Meshy row model needs there
     let end = p.attached && (p.open_left || p.open_right);
-    let picked = end || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
-    if !(row && ty.kind == content::BuildingKind::Home && picked) {
+    let picked = end || !row_type || (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(style.percent);
+    if !(joined(ty, p.attached) && ty.kind == content::BuildingKind::Home && picked) {
         return None;
     }
-    let wealth = match ty.wealth {
-        Some(content::Wealth::Rich) => 2,
-        Some(content::Wealth::Mid) => 1,
-        _ => 0,
-    };
+    let wealth = wealth_level(ty.wealth);
     let corner = ty.form == content::BuildingForm::Corner;
     // storeys from the flats the house holds: living space per resident
     // over the footprint, so that a narrow plot gets a taller house
@@ -806,15 +821,17 @@ fn populate(
         .unwrap_or_default();
     let style = world.resource::<WorldStyle>().clone();
     let mut plot_list = plots::Plot::list(&link.query("city.plots", &json!({"city": link.city})).unwrap_or_default());
-    // buildings that stand wall to wall: row and corner houses
+    // buildings that stand wall to wall: row and corner houses, flats in rows
+    let attached: HashSet<u64> = plot_list.iter().filter(|p| p.attached).filter_map(|p| p.building).collect();
     let row_houses: HashSet<u64> = list["buildings"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter(|b| {
-            b["type"].as_str().and_then(|t| protocol::BuildingTypeId::new(t).ok()).and_then(|t| content.buildings.get(&t)).is_some_and(|t| matches!(t.form, content::BuildingForm::Row | content::BuildingForm::Corner))
+        .filter_map(|b| {
+            let id = b["building"].as_u64()?;
+            let ty = b["type"].as_str().and_then(|t| protocol::BuildingTypeId::new(t).ok()).and_then(|t| content.buildings.get(&t))?;
+            joined(ty, attached.contains(&id)).then_some(id)
         })
-        .filter_map(|b| b["building"].as_u64())
         .collect();
     plots::open_beside_detached(&mut plot_list, |b| row_houses.contains(&b));
     view.plot_access = (
@@ -834,6 +851,7 @@ fn populate(
     let mut code_houses: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
     let mut gates: HashMap<u64, (f32, f32)> = HashMap::default();
     let mut code_count = 0usize;
+    let mut plot_wealth: HashMap<u64, u8> = HashMap::default();
     for b in list["buildings"].as_array().into_iter().flatten() {
         let id = b["building"].as_u64().unwrap_or(0);
         let Some(ty) = b["type"]
@@ -854,6 +872,9 @@ fn populate(
         let model = shown[id as usize % shown.len()].to_string();
         let (fw, fd) = (ty.footprint_m.0 as f32, ty.footprint_m.1 as f32);
         let plot = by_building.get(&id).copied();
+        if let Some(p) = plot {
+            plot_wealth.insert(p.id, wealth_level(ty.wealth));
+        }
         // On its plot the house stands at the plot's house place, front to the street.
         let ((x, y), rotation, (sx, sz)) = match plot.and_then(|p| Some((p, p.house?))) {
             Some((p, (centre, w, d))) => {
@@ -936,6 +957,29 @@ fn populate(
         }
         spawned += 1;
     }
+    // sheds and rear houses at the back of the yards, built by the kit
+    for p in plot_list.iter() {
+        let Some((rear, (x, y), w, d)) = p.outbuilding else {
+            continue;
+        };
+        let key = p.id ^ 0x0b0b;
+        let mesh = if rear {
+            let wealth = plot_wealth.get(&p.id).copied().unwrap_or(0);
+            let lot = procgen::building::Lot::new(w, d, procgen::building::Use::Home, wealth, key).storeys(style.code_houses.storeys.0);
+            procgen::building::house(&kit, seed, &lot)
+        } else {
+            procgen::building::shed(&kit, seed, w, d, key)
+        };
+        let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
+        keepout.add((x, y), f64::from(w.hypot(d)) / 2.0 + 0.5);
+        if let Some((i, j)) = grid.cell_of(x, y) {
+            let at = frame.to_scene(x, y, h);
+            let (dx, dy) = p.front();
+            let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
+            code_houses.entry((i / style.chunk_cells, j / style.chunk_cells)).or_default().extend_placed(&mesh, &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+        }
+        view.outbuildings += 1;
+    }
     view.code_houses = code_count;
     if !code_houses.is_empty() {
         let material = world.resource::<WorldMaterials>().road.clone();
@@ -965,6 +1009,10 @@ fn populate(
         }
         for (i, at, turn) in parts.props {
             yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
+        }
+        for (at, i) in parts.trees {
+            let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
+            yard_models.push((model.clone(), p.face(at), i as f32 * 1.3));
         }
         if !p.yard.green() {
             keepout.add_polygon(&p.outline);
@@ -1005,7 +1053,9 @@ fn populate(
     let mut park_trees = Vec::new();
     let fountain = view.net.square.map(|(c, _)| c);
     let block_list = blocks::Block::list(&link.query("city.blocks", &json!({"city": link.city})).unwrap_or_default());
-    let lots: Vec<[(f64, f64); 4]> = plot_list.iter().map(|p| p.outline).collect();
+    // only plots with a house keep the meadow and its trees out: an empty
+    // plot (reserve) is part of the block's green inside
+    let lots: Vec<[(f64, f64); 4]> = plot_list.iter().filter(|p| p.house.is_some()).map(|p| p.outline).collect();
     for (n, block) in block_list.iter().enumerate() {
         let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain, &lots);
         if !parts.mesh.is_empty() {
@@ -1233,6 +1283,7 @@ pub fn stats(world: &mut World) -> Value {
         "plots_with_gateway": view.plot_access.1,
         "end_walls": view.end_walls,
         "code_houses": view.code_houses,
+        "outbuildings": view.outbuildings,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
         "cover_pieces": view.cover_pieces,
@@ -1419,5 +1470,10 @@ mod tests {
         assert!(code_lot(&row_type(), &p, 7, &none).is_some());
         p.open_right = false;
         assert!(code_lot(&row_type(), &p, 7, &none).is_none());
+        // a block of flats in a row is always the kit's; standing free it stays Meshy
+        let flats: content::Building = ron::from_str(r#"Building(id: "home_apartment", name_key: "x", kind: Home, residents: 24, jobs: 0, footprint_m: (12, 12), wealth: Some(Poor), models: ["m"])"#).unwrap();
+        assert!(code_lot(&flats, &p, 7, &none).is_some());
+        p.attached = false;
+        assert!(code_lot(&flats, &p, 7, &all).is_none());
     }
 }
