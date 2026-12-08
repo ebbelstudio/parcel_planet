@@ -65,7 +65,7 @@ pub struct CrashReport {
     pub content_checksum: Option<String>,
     /// File name of the replay in the same folder, if one was available.
     pub replay: Option<String>,
-    /// How to reproduce: the `replay.run` call for this folder.
+    /// How to reproduce: the `replay.run` control call for this folder.
     pub reproduce: Option<String>,
     #[serde(default)]
     pub extra: Map<String, Value>,
@@ -271,7 +271,7 @@ impl CrashReporter {
             content_checksum: extras.content_checksum,
             reproduce: replay
                 .as_ref()
-                .map(|_| format!("pp-cli call replay.run path={}", dir.display())),
+                .map(|_| format!("replay.run path={}", dir.display())),
             replay,
             extra: extras.extra,
         };

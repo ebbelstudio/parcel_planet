@@ -5,7 +5,7 @@ description: Nutzen, wenn das Spiel ohne Fenster bedient, geprüft oder untersuc
 
 # Testschnittstelle
 
-Spec: `docs/specs/testschnittstelle-und-logs.md`. Code: `crates/telemetry` (Logs, Fehlerkatalog, Absturzberichte), `crates/control` (JSON-RPC, Router, Transporte, Events, Client), `crates/headless` (pp-headless), `crates/tools` (pp-cli), `crates/client/src/control.rs` (Steuerport des Clients).
+Spec: `docs/specs/testschnittstelle-und-logs.md`. Code: `engine/telemetry` (Logs, Fehlerkatalog, Absturzberichte), `engine/control` (JSON-RPC, Router, Transporte, Events, Client), `crates/headless` (pp-headless), `crates/tools` (pp-cli), `crates/client/src/control.rs` (Steuerport des Clients).
 
 ## Spiel bedienen
 
@@ -41,7 +41,7 @@ Eingaben und Screenshots antworten erst, wenn sie wirkten bzw. die Datei geschri
 
 - stdout von pp-headless trägt nur JSON-RPC, Logs gehen in den Ordner logs und ab Warnung nach stderr. (Test: `crates/headless/tests/headless.rs`)
 - Loggen nur über `tracing` mit Feld `system`; Fehler zusätzlich mit `code`. (nur Absprache)
-- Jeder Fehlercode `E-<SYSTEM>-<NUMMER>` steht in `crates/telemetry/error-codes.ron`, sortiert, mit Erklärung auf Deutsch. (Test: `catalog_is_valid`, `sim_rule_codes_are_in_the_catalog`; unbekannte Codes zählt `log.stats` als `unknown_codes_total`)
+- Jeder Fehlercode `E-<SYSTEM>-<NUMMER>` steht in einem Katalog, sortiert, mit Erklärung auf Deutsch: Codes des Spiels in `crates/protocol/error-codes.ron`, Codes der Engine-Crates (E-CRASH, E-L10N, E-RPC, E-TEL) in `engine/telemetry/error-codes.ron`. Jedes Programm meldet den Spielkatalog beim Start mit `telemetry::Catalog::add_codes(protocol::ERROR_CODES)` an. (Test: `catalog_is_valid`, `game_catalog_is_valid`, `sim_rule_codes_are_in_the_catalog`; unbekannte Codes zählt `log.stats` als `unknown_codes_total`)
 - Fehlerantworten tragen ihren Code in `error.data.code`; Ablehnungen von Kommandos sind normale Ergebnisse, keine Fehler. (Test: `crates/headless/tests/game.rs`)
 - Eine abgestürzte Methode beendet pp-headless nicht: Antwort `E-RPC-0005` mit `data.report`, danach lehnen Spielmethoden mit `E-HEADLESS-0006` ab, bis `game.new` oder `game.load`. (Test: `intentional_crash_is_reproduced_from_its_report`)
 - Neue Methoden, die den Spielzustand ändern, kommen in `rerun_game_method` in `crates/headless/src/game.rs`, damit `replay.run` einen Absturz in ihnen nachstellen kann. (nur Absprache)

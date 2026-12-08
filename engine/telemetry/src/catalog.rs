@@ -1,14 +1,20 @@
 //! Fixed error codes `E-<SYSTEM>-<NUMBER>` and their catalog.
 //!
-//! The catalog lives in `crates/telemetry/error-codes.ron` and is compiled into the binary,
-//! so every program can explain every code without extra files.
+//! The engine's own codes live in `engine/telemetry/error-codes.ron`. A game adds its
+//! codes once at program start with [`Catalog::add_codes`]; both are compiled into the
+//! binary, so every program can explain every code without extra files.
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-const CATALOG_SOURCE: &str = include_str!("../error-codes.ron");
+/// Error codes of the engine crates (telemetry, control, l10n).
+pub const ENGINE_CODES: &str = include_str!("../error-codes.ron");
+
+/// Code lists added by the program, merged into [`Catalog::builtin`] on first use.
+static ADDED: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+static BUILTIN: OnceLock<Catalog> = OnceLock::new();
 
 /// One documented error code.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -52,12 +58,44 @@ impl Catalog {
         Ok(Self { entries, index })
     }
 
-    /// The catalog compiled into this binary.
+    /// Adds the program's own codes (a RON list like `error-codes.ron`). Call once at
+    /// program start, before anything logs; adding the same list again is a no-op.
+    pub fn add_codes(source: &'static str) -> Result<(), String> {
+        let mut added = ADDED.lock().unwrap_or_else(|e| e.into_inner());
+        if added.iter().any(|s| std::ptr::eq(*s, source) || *s == source) {
+            return Ok(());
+        }
+        if BUILTIN.get().is_some() {
+            return Err("error codes added after the catalog was first used".to_owned());
+        }
+        added.push(source);
+        Ok(())
+    }
+
+    /// Merges several catalogs; codes must not repeat across them.
+    pub fn merge(sources: &[&str]) -> Result<Self, String> {
+        let mut entries = Vec::new();
+        for source in sources {
+            entries.extend(Catalog::parse(source)?.entries);
+        }
+        entries.sort_by(|a, b| a.code.cmp(&b.code));
+        let mut index = HashMap::with_capacity(entries.len());
+        for (i, entry) in entries.iter().enumerate() {
+            if index.insert(entry.code.clone(), i).is_some() {
+                return Err(format!("error-codes.ron: duplicate code {}", entry.code));
+            }
+        }
+        Ok(Self { entries, index })
+    }
+
+    /// The engine's codes plus every list added with [`Catalog::add_codes`].
     pub fn builtin() -> &'static Catalog {
-        static CATALOG: OnceLock<Catalog> = OnceLock::new();
-        CATALOG.get_or_init(|| {
-            // The catalog is validated by a unit test; a broken catalog must never ship.
-            Catalog::parse(CATALOG_SOURCE).unwrap_or_else(|err| panic!("{err}"))
+        BUILTIN.get_or_init(|| {
+            let added = ADDED.lock().unwrap_or_else(|e| e.into_inner());
+            let mut sources = vec![ENGINE_CODES];
+            sources.extend(added.iter().copied());
+            // Every list is validated by a unit test; a broken catalog must never ship.
+            Catalog::merge(&sources).unwrap_or_else(|err| panic!("{err}"))
         })
     }
 
@@ -100,7 +138,7 @@ mod tests {
 
     #[test]
     fn catalog_is_valid() {
-        let catalog = Catalog::parse(CATALOG_SOURCE).expect("builtin catalog must parse");
+        let catalog = Catalog::parse(ENGINE_CODES).expect("engine catalog must parse");
         assert!(catalog.contains("E-CRASH-0001"));
         assert!(catalog.get("E-TEL-0003").is_some());
     }
@@ -124,5 +162,14 @@ mod tests {
         assert!(Catalog::parse(dup).unwrap_err().contains("duplicate"));
         let bad = r#"[(code:"E-A-1",system:"a",summary:"x",details:"y")]"#;
         assert!(Catalog::parse(bad).unwrap_err().contains("malformed"));
+    }
+
+    #[test]
+    fn merge_sorts_and_rejects_codes_in_two_lists() {
+        let a = r#"[(code:"E-B-0001",system:"b",summary:"x",details:"y")]"#;
+        let b = r#"[(code:"E-A-0001",system:"a",summary:"x",details:"y")]"#;
+        let merged = Catalog::merge(&[a, b]).unwrap();
+        assert_eq!(merged.entries()[0].code, "E-A-0001");
+        assert!(Catalog::merge(&[a, a]).unwrap_err().contains("duplicate"));
     }
 }
