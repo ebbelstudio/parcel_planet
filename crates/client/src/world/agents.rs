@@ -10,6 +10,7 @@
 //! while its owner drives, the figure is hidden and the car moves.
 
 use super::anim::{self, Figure, FigureLibrary, Motion};
+use super::doors::CarDoor;
 use super::frame::WorldFrame;
 use super::models::{Tint, WantsModel, Wheel};
 use super::style::Palette;
@@ -43,6 +44,8 @@ pub struct Walker {
     pub walk: Walk,
     /// Arrival tick (the figure goes when the citizen arrives).
     pub arrival: f64,
+    /// The car the figure drives (its door opens while getting in and out).
+    pub vehicle: Option<Entity>,
 }
 
 #[derive(Resource, Default)]
@@ -193,10 +196,10 @@ pub fn handle_events(
                 if *mode == TravelMode::Walk {
                     e.insert(figure(model));
                     if let Some(walk) = walk.clone() {
-                        e.insert(Walker { citizen, walk, arrival: arrival_tick });
+                        e.insert(Walker { citizen, walk, arrival: arrival_tick, vehicle: None });
                     }
                 } else {
-                    e.insert(WantsModel { id: model });
+                    e.insert((WantsModel { id: model }, CarDoor::default()));
                 }
                 if let Some(paint) = paint {
                     e.insert(Tint {
@@ -209,9 +212,10 @@ pub fn handle_events(
                 if *mode != TravelMode::Walk
                     && let Some(walk) = walk
                 {
+                    let vehicle = (*mode == TravelMode::Car).then_some(e.id());
                     let w = commands
                         .spawn((
-                            Walker { citizen, walk, arrival: arrival_tick },
+                            Walker { citizen, walk, arrival: arrival_tick, vehicle },
                             figure(citizen_model(citizen, class)),
                             Transform::default(),
                             Visibility::default(),
@@ -281,27 +285,18 @@ pub fn move_travellers(
     }
 }
 
-/// What a figure does on a leg of its way: the clip and whether it walks.
-fn leg_clip(leg: &str, bag: bool) -> (&'static str, bool) {
-    match leg {
-        "path" | "walk" | "cross" if bag => (anim::WALK_CARRY_BAG, true),
-        "path" | "walk" | "cross" => (anim::WALK, true),
-        "wait" => (anim::WAIT, false),
-        _ => (anim::IDLE, false),
-    }
-}
-
 /// Places every figure on its planned way at the current time: along the
 /// leg, facing where it goes (or the crossing it waits for), hidden in the
-/// car. Walking clips run by the distance covered, the others by time.
+/// car. The clip comes from the leg ([`anim::leg_motion`]); the driver's car
+/// door opens while they get in and out ([`CarDoor`]).
 pub fn move_walkers(
-    time: Res<Time>,
     link: Res<GameLink>,
     grid: Res<HeightGrid>,
     frame: Res<WorldFrame>,
     view: Res<CityView>,
     library: Option<Res<FigureLibrary>>,
     mut walkers: Query<(&Walker, &mut Transform, &mut Visibility, &mut Motion)>,
+    mut doors: Query<&mut CarDoor>,
 ) {
     let now_ms = link.now() * f64::from(link.seconds_per_tick) * 1000.0;
     for (w, mut transform, mut visibility, mut motion) in &mut walkers {
@@ -315,20 +310,16 @@ pub fn move_walkers(
             "cross" => view.carriageway_y_m,
             _ => 0.0,
         };
-        let before = transform.translation;
         transform.translation = frame.to_scene(x, y, grid.height_at(x, y) + lift);
         transform.rotation = WorldFrame::facing(pose.heading.0 as f32, pose.heading.1 as f32);
-        let moved = before.distance(transform.translation);
-        let (clip, walking) = leg_clip(kind, w.walk.bag);
-        let step = if !walking {
-            time.delta_secs()
-        } else if moved < 5.0 {
-            library.as_ref().map_or(moved, |l| l.walk_time(clip, moved))
-        } else {
-            0.0
-        };
-        let t = if motion.clip == clip { motion.time + step } else { step };
-        *motion = Motion { clip, time: t };
+        let (in_leg, leg_ms) = (pose.ms_in_leg as f32, pose.leg_ms as f32);
+        if let Some(library) = &library {
+            motion.set_if_neq(anim::leg_motion(library, kind, in_leg, leg_ms, pose.walked_m as f32, w.walk.bag));
+        }
+        if let Some(mut door) = w.vehicle.and_then(|v| doors.get_mut(v).ok()) {
+            let open = if matches!(kind, "board" | "alight") { anim::door_open(kind, in_leg, leg_ms) } else { 0.0 };
+            door.set_if_neq(CarDoor { open });
+        }
     }
 }
 
