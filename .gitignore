@@ -17,3 +17,6 @@
 # Raw Meshy downloads (kept locally, large)
 /assets/raw/
 /tools/asset-pipeline/node_modules
+
+# OpenStreetMap samples of real towns (large, ODbL, fetched by tools/city-samples)
+/data/city-samples/
