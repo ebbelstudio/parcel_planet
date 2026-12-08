@@ -448,6 +448,11 @@ pub struct PlotStyle {
     /// every plot the whole reach.
     #[serde(default)]
     pub reach_min_permille: u32,
+    /// A strip between two streets that is too shallow for a plot still
+    /// takes houses from this depth on; they reach from street to street.
+    /// 0: such strips stay empty.
+    #[serde(default)]
+    pub strip_min_m: u32,
     /// Share of semi-detached pairs among detached houses.
     pub pair_permille: u32,
     /// What lies behind and beside the house, per mille of the plots:

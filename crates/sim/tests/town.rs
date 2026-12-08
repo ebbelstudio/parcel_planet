@@ -164,6 +164,14 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
     for (x, y) in misses {
         out += &format!("<circle cx='{x:.0}' cy='{y:.0}' r='9' fill='#e0206a'/>\n");
     }
+    let mut marks = Vec::new();
+    if debug {
+        frontage(st, widths, &mut marks);
+    }
+    for (x, y, back) in marks {
+        let fill = if back { "#111111" } else { "#ff00ff" };
+        out += &format!("<circle cx='{x:.0}' cy='{y:.0}' r='16' fill='{fill}'/>\n");
+    }
     out += "</g></svg>\n";
     out
 }
@@ -389,6 +397,15 @@ fn cities_get_streets_blocks_plots_and_houses() {
             holes <= 30,
             "{holes} per mille of the plots in town are empty"
         );
+        // In the centre houses face the street on both sides: few street
+        // sides show backs of plots or no plot at all (Keith, 08.12.2026).
+        if layout.centre_radius_dm > 0 {
+            let widths = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
+                .map(|c| CityStreets::width_dm(sg, c));
+            let (front, back, none) = frontage(layout, widths, &mut Vec::new());
+            println!("frontage {front} {back} {none}");
+            assert!(front >= 760, "front {front}, back {back}, none {none}");
+        }
     }
     // Not every house has a garden: garages and parking spaces as well.
     for yard in [Yard::Garden, Yard::Garage, Yard::Parking, Yard::Paved] {
@@ -676,10 +693,154 @@ fn built_blocks_are_full_of_plots() {
     }
 }
 
+/// Along the built streets of the centre: per mille of the street sides
+/// with a house facing them, with a plot that turns its back or side to
+/// them, and with no plot at all. Parks and the market do not count.
+/// `marks` gets the places without a front (true: a back, false: nothing).
+fn frontage(
+    st: &CityStreets,
+    widths: [u32; 3],
+    marks: &mut Vec<(f64, f64, bool)>,
+) -> (i64, i64, i64) {
+    let mut cells: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    for (i, p) in st.plots.iter().enumerate() {
+        let c = p.corners();
+        let (x0, x1) = (
+            c.iter().map(|q| q.0).min().unwrap(),
+            c.iter().map(|q| q.0).max().unwrap(),
+        );
+        let (y0, y1) = (
+            c.iter().map(|q| q.1).min().unwrap(),
+            c.iter().map(|q| q.1).max().unwrap(),
+        );
+        for cx in x0.div_euclid(400)..=x1.div_euclid(400) {
+            for cy in y0.div_euclid(400)..=y1.div_euclid(400) {
+                cells.entry((cx, cy)).or_default().push(i);
+            }
+        }
+    }
+    let open: Vec<Vec<(f64, f64)>> = st
+        .blocks
+        .iter()
+        .filter(|b| b.kind != BlockKind::Housing)
+        .map(|b| {
+            b.outline
+                .iter()
+                .map(|q| (f64::from(q.0), f64::from(q.1)))
+                .collect()
+        })
+        .collect();
+    let inside = |o: &[(f64, f64)], x: f64, y: f64| {
+        let mut odd = false;
+        for i in 0..o.len() {
+            let (a, b) = (o[i], o[(i + 1) % o.len()]);
+            if (a.1 > y) != (b.1 > y) && x < a.0 + (y - a.1) / (b.1 - a.1) * (b.0 - a.0) {
+                odd = !odd;
+            }
+        }
+        odd
+    };
+    let m = st.nodes[0];
+    let core = f64::from(st.centre_radius_dm) * 0.8;
+    let (mut front, mut back, mut none) = (0i64, 0i64, 0i64);
+    let roads: Vec<(f64, f64, f64, f64, f64)> = st
+        .segments
+        .iter()
+        .map(|s| {
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            (
+                f64::from(a.x_dm),
+                f64::from(a.y_dm),
+                f64::from(b.x_dm),
+                f64::from(b.y_dm),
+                f64::from(widths[s.class.index()]) / 2.0,
+            )
+        })
+        .collect();
+    let mut runs = [0i64; 3];
+    for s in st.segments.iter().filter(|s| s.built) {
+        let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+        let (ax, ay) = (f64::from(a.x_dm), f64::from(a.y_dm));
+        let (dx, dy) = (f64::from(b.x_dm) - ax, f64::from(b.y_dm) - ay);
+        let len = dx.hypot(dy);
+        let off = f64::from(widths[s.class.index()]) / 2.0 + 30.0;
+        for side in [-1.0, 1.0] {
+            let mut run = 0;
+            let mut t = 20.0;
+            while t < len - 20.0 {
+                t += 40.0;
+                {
+                    let t = t - 40.0;
+                    let (x, y) = (
+                        ax + dx / len * t - dy / len * off * side,
+                        ay + dy / len * t + dx / len * off * side,
+                    );
+                    if (x - f64::from(m.x_dm)).hypot(y - f64::from(m.y_dm)) > core
+                        || open.iter().any(|o| inside(o, x, y))
+                        || roads.iter().any(|&(px, py, qx, qy, half)| {
+                            let (ex, ey) = (qx - px, qy - py);
+                            let u = (((x - px) * ex + (y - py) * ey)
+                                / (ex * ex + ey * ey).max(1.0))
+                            .clamp(0.0, 1.0);
+                            (x - px - u * ex).hypot(y - py - u * ey) < half + 10.0
+                        })
+                    {
+                        run = 0;
+                        continue;
+                    }
+                    let plot = cells
+                        .get(&((x as i32).div_euclid(400), (y as i32).div_euclid(400)))
+                        .and_then(|l| {
+                            l.iter()
+                                .find(|&&i| within(&st.plots[i].corners(), (x, y), 3.0))
+                        });
+                    match plot {
+                        Some(&i) => {
+                            let c = st.plots[i].corners();
+                            let (fx, fy) = (f64::from(c[0].0), f64::from(c[0].1));
+                            let (ex, ey) = (f64::from(c[1].0) - fx, f64::from(c[1].1) - fy);
+                            let d = (ex * (y - fy) - ey * (x - fx)).abs() / ex.hypot(ey).max(1.0);
+                            if d < 60.0 || st.plots[i].corner {
+                                front += 1;
+                            } else {
+                                back += 1;
+                                marks.push((x, y, true));
+                            }
+                        }
+                        None => {
+                            none += 1;
+                            run += 1;
+                            runs[match run {
+                                1 => 0,
+                                2..=3 => 1,
+                                _ => 2,
+                            }] += 1;
+                            marks.push((x, y, false));
+                            continue;
+                        }
+                    }
+                    run = 0;
+                }
+            }
+        }
+    }
+    if std::env::var_os("PP_RUNS").is_some() {
+        println!(
+            "none runs: first {} 2nd-3rd {} later {}",
+            runs[0], runs[1], runs[2]
+        );
+    }
+    let all = (front + back + none).max(1);
+    (front * 1000 / all, back * 1000 / all, none * 1000 / all)
+}
+
 #[test]
 #[ignore = "prints how full the blocks of some cities are"]
 fn dump_fullness() {
     let g = game(5, 4, 60_000);
+    let sg = &g.worldgen().streets;
+    let widths =
+        [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|c| CityStreets::width_dm(sg, c));
     for (i, st) in g.state().streets.iter().enumerate() {
         let built = st.plots.iter().filter(|p| p.building.is_some()).count();
         let on_built = st
@@ -688,9 +849,10 @@ fn dump_fullness() {
             .filter(|p| st.segments[p.segment as usize].built)
             .count();
         println!(
-            "city {i}: {:?} {:?} plots {} with house {built} on built streets {on_built}",
+            "city {i}: {:?} {:?} front/back/none {:?} plots {} with house {built} on built streets {on_built}",
             fullness(st, &mut Vec::new()),
             density(st),
+            frontage(st, widths, &mut Vec::new()),
             st.plots.len()
         );
     }
