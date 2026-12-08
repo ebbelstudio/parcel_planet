@@ -184,7 +184,7 @@ const RIVER_FLOW: u32 = 20_000;
 const ARID_RAIN: u16 = 60;
 
 /// Attempts that run side by side; each holds a whole planet while it runs.
-const PARALLEL_ATTEMPTS: u32 = 4;
+const PARALLEL_ATTEMPTS: u32 = 2;
 
 /// Generates the first valid world for a seed; after `max_attempts` the best
 /// attempt so far is returned with its failed checks.
@@ -989,23 +989,15 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
         }
     }
 
-    // The capitals settle the lead biomes and the land masses with
-    // countries: an attempt that fails these checks is not worth finishing.
+    // The capitals settle the land masses with countries: an attempt that fails these checks is not worth finishing.
     if give_up_early && p.strict {
-        let mut leads: Vec<Biome> = want.iter().flatten().copied().collect();
-        leads.sort_unstable();
-        leads.dedup();
         let mut masses = used.clone();
         let single = masses
             .iter()
             .any(|&m| masses.iter().filter(|&&u| u == m).count() == 1);
         masses.sort_unstable();
         masses.dedup();
-        if cities.len() < p.countries
-            || leads.len() < HABITABLE.len()
-            || !(2..=3).contains(&masses.len())
-            || !single
-        {
+        if cities.len() < p.countries || !(2..=3).contains(&masses.len()) || !single {
             return None;
         }
     }
@@ -1229,6 +1221,49 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
             .expect("five biomes");
         // The lead biome is the one the capital stands in.
         lead_biome.push(want[st as usize].unwrap_or(HABITABLE[i]));
+    }
+    // A habitable biome that leads no country takes over one whose lead
+    // biome another country has too: the one with the most buildable land
+    // of the missing biome (Keith, 2026-12-08). The planet is kept.
+    for (i, &missing) in HABITABLE.iter().enumerate() {
+        if lead_biome.contains(&missing) {
+            continue;
+        }
+        let shared = |st: usize| lead_biome.iter().filter(|&&b| b == lead_biome[st]).count() > 1;
+        // Buildable land counts first, then any land of the biome: high
+        // mountains are rarely buildable.
+        let mut any_land = vec![0u64; lead_biome.len()];
+        for c in 0..cells {
+            if country[c] != NO_COUNTRY && biome[c] == missing {
+                any_land[country[c] as usize] += u64::from(grid.area[c]);
+            }
+        }
+        let taker = (0..lead_biome.len())
+            .filter(|&st| shared(st) && any_land[st] > 0)
+            .max_by_key(|&st| (biome_km2[st][i], any_land[st], Reverse(st)));
+        // No country reaches the biome: the one whose capital lies closest
+        // to it takes it over.
+        let taker = taker.or_else(|| {
+            let mut best: Option<(i64, usize)> = None;
+            for st in (0..lead_biome.len()).filter(|&st| shared(st)) {
+                let Some(capital) = cities
+                    .iter()
+                    .find(|c| c.capital && c.country as usize == st)
+                else {
+                    continue;
+                };
+                for c in (0..cells).filter(|&c| biome[c] == missing) {
+                    let d = grid.dist_m(capital.cell, c as u32);
+                    if best.is_none_or(|b| (d, st) < b) {
+                        best = Some((d, st));
+                    }
+                }
+            }
+            best.map(|b| b.1)
+        });
+        if let Some(st) = taker {
+            lead_biome[st] = missing;
+        }
     }
     let mut masses: Vec<u32> = cities
         .iter()
