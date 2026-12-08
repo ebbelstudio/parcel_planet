@@ -311,6 +311,48 @@ pub fn attach_players(
     }
 }
 
+/// Plain copies of skinned meshes, for parts drawn without a skeleton.
+#[derive(Resource, Default)]
+pub struct Unskinned {
+    copies: HashMap<AssetId<Mesh>, Handle<Mesh>>,
+    /// Parts whose mesh was not loaded yet.
+    waiting: Vec<Entity>,
+}
+
+/// A figure model spawned as a plain model part (not as a [`Figure`]) keeps
+/// the skin weights of its mesh, which the renderer cannot draw without a
+/// skeleton. Such parts get a copy without them, in the rest pose.
+pub fn unskin_plain_parts(
+    mut state: ResMut<Unskinned>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut parts: ParamSet<(Query<Entity, (Added<Mesh3d>, Without<SkinnedMesh>)>, Query<&mut Mesh3d, Without<SkinnedMesh>>)>,
+) {
+    let mut todo = std::mem::take(&mut state.waiting);
+    todo.extend(parts.p0().iter());
+    let mut parts = parts.p1();
+    for entity in todo {
+        let Ok(mut part) = parts.get_mut(entity) else { continue };
+        let id = part.0.id();
+        if let Some(copy) = state.copies.get(&id) {
+            part.0 = copy.clone();
+            continue;
+        }
+        let Some(mesh) = meshes.get(id) else {
+            state.waiting.push(entity);
+            continue;
+        };
+        if mesh.attribute(Mesh::ATTRIBUTE_JOINT_INDEX).is_none() {
+            continue;
+        }
+        let mut plain = mesh.clone();
+        plain.remove_attribute(Mesh::ATTRIBUTE_JOINT_INDEX);
+        plain.remove_attribute(Mesh::ATTRIBUTE_JOINT_WEIGHT);
+        let copy = meshes.add(plain);
+        state.copies.insert(id, copy.clone());
+        part.0 = copy;
+    }
+}
+
 /// Skinned figures far from the camera cast no shadow.
 pub fn shade_figures(
     mut commands: Commands,
@@ -652,7 +694,10 @@ pub struct FigurePlugin {
 impl Plugin for FigurePlugin {
     fn build(&self, app: &mut App) {
         let root = self.root.clone();
-        app.init_resource::<PoseBank>().add_systems(PreStartup, move |mut commands: Commands, assets: Res<AssetServer>| {
+        app.init_resource::<PoseBank>()
+            .init_resource::<Unskinned>()
+            .add_systems(PostUpdate, unskin_plain_parts)
+            .add_systems(PreStartup, move |mut commands: Commands, assets: Res<AssetServer>| {
             match FigureLibrary::new(&root, &assets) {
                 Ok(lib) => commands.insert_resource(lib),
                 Err(err) => error!(system = "client", code = "E-CLIENT-0014", error = %err, "figure clips missing, figures stay rigid"),
