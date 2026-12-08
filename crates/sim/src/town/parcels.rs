@@ -36,6 +36,8 @@ pub struct Input<'i> {
     pub fronts_m: &'i [u32],
     /// The same for the buildings in rows; empty: the centre widths.
     pub row_fronts_m: &'i [u32],
+    /// Module of the building grid (docs/konzepte/bauraster.md).
+    pub module_m: u32,
 }
 
 /// Overlap between plots and with roads that still counts as touching.
@@ -65,6 +67,8 @@ struct Placer<'i, 's, 't, 'a> {
     skip: Option<u32>,
     /// Plot widths in dm, sorted, without doubles: outside and centre.
     widths: [Vec<i64>; 2],
+    /// Module of the building grid in dm.
+    module: i64,
     /// Row widths in dm to draw from: one for each building that looks
     /// for a place in a row, else the centre widths as listed.
     row_picks: Vec<i64>,
@@ -435,6 +439,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 break;
             }
             w += house_w - narrowest + 1;
+            w = (w + self.module - 1) / self.module * self.module;
             // A fan of a plot on a tight bend is no place for a house;
             // the neighbours take the land.
             if !row && w > house_w * 3 / 2 {
@@ -473,9 +478,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 Some(d) if s0.depth.min(s1.depth) >= d => (d, d),
                 Some(_) => return None,
                 // One side much deeper than the other makes a spike.
+                // Depths in whole modules of the building grid.
                 None => {
                     let cap = s0.depth.min(s1.depth) * 3 / 2;
-                    (s0.depth.min(cap), s1.depth.min(cap))
+                    let m = self.module;
+                    (s0.depth.min(cap) / m * m, s1.depth.min(cap) / m * m)
                 }
             };
             quad = [
@@ -493,7 +500,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
             if (chord / 2 - l).min(h - chord / 2) * 2 + 2 * TOL_DM >= house_w {
                 break;
             }
-            w += 10;
+            w += self.module;
             if w > 3 * house_w || s + w > limit {
                 return None;
             }
@@ -719,7 +726,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
         start: Option<u32>,
         end: Option<u32>,
     ) {
-        let mut s = a;
+        // Building grid: plot sides stand at whole modules along the front.
+        let m = self.module;
+        let mut s = (a + m - 1) / m * m;
         let mut prev = start;
         // The last plot with nothing but its own land up to `s`.
         let mut last: Option<u32> = None;
@@ -825,14 +834,14 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     .unwrap_or(narrow);
             }
             if rng.below(1000) < u64::from(style.wide_permille) {
-                let wide = w * (130 + rng.below(71) as i64) / 100;
+                let wide = w * (130 + rng.below(71) as i64) / 100 / m * m;
                 if left - wide >= narrow {
                     w = wide;
                 }
             }
             // The last garden plot of a stretch takes what is left.
             if left - w < narrow {
-                w = left;
+                w = (left / m * m).max(w.min(left));
             }
             let side = if pair_next {
                 1
@@ -991,6 +1000,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         near: Vec::new(),
         fixed: Vec::new(),
         skip: None,
+        module: i64::from(inp.module_m.max(1)) * 10,
         row_picks: if inp.row_fronts_m.is_empty() {
             &inp.p.centre.plots.widths_m[..]
         } else {

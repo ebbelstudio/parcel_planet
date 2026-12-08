@@ -621,6 +621,37 @@ fn cities_get_streets_blocks_plots_and_houses() {
     );
     // Blocks of flats stand in rows; the edge of town is for
     // single-family houses (Keith 08.12.2026).
+    // Building grid (docs/konzepte/bauraster.md): plot fronts and depths
+    // in whole modules.
+    let module = i64::from(
+        g.content()
+            .worldgen
+            .values()
+            .next()
+            .unwrap()
+            .build_grid
+            .module_m,
+    ) * 10;
+    let all = st
+        .streets
+        .iter()
+        .flat_map(|l| &l.plots)
+        .filter(|p| !p.landmark);
+    let (mut n, mut on_w, mut on_d) = (0, 0, 0);
+    for p in all {
+        n += 1;
+        // (The front is measured as a chord: 3 dm off on bends count.)
+        on_w += i64::from((i64::from(p.width_dm) + 3) % module <= 6);
+        on_d += i64::from(i64::from(p.depth_dm) % module == 0);
+    }
+    let (on_w, on_d) = (on_w * 1000 / n, on_d * 1000 / n);
+    println!("grid: fronts {on_w} depths {on_d} per mille in whole modules");
+    // Plots on bends and plots that took a rest of the front are off;
+    // stationing along the street axis is the next stage.
+    assert!(
+        on_w >= 600 && on_d >= 900,
+        "fronts {on_w} depths {on_d} per mille on the building grid"
+    );
     println!("flats {} of them free-standing {}", flats.0, flats.1);
     assert!(
         flats.0 > 0 && flats.1 * 10 <= flats.0,

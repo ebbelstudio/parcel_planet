@@ -151,7 +151,7 @@ WorldGen(
         drive_m: 3,
         passage_house_m: 8,
         bridge_max_m: 80,
-        width_m: (5, 8, 12),
+        width_m: (10, 16, 18),
         slope_cost: 300,
         bridge_cost: 8,
         reuse_permille: 400,
@@ -178,7 +178,7 @@ WorldGen(
         // Netz der Nebenstraßen, gemessen an echten Orten (docs/berichte/stadtmuster-osm.md). Paare gelten für (Kern, außen).
         net: (
             // Abstand gleichlaufender Straßen und Abstand der Querstraßen, jeweils (kleinster, größter).
-            spacing_m: ((55, 90), (75, 115)),
+            spacing_m: ((60, 94), (82, 122)),
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),
@@ -214,8 +214,8 @@ WorldGen(
                 widths_m: [6, 8, 8, 10, 12, 12, 14],
                 corner_m: 12,
                 depth_m: 18,
-                depth_min_m: 15,
-                depth_max_m: 27,
+                depth_min_m: 16,
+                depth_max_m: 28,
                 // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
                 reach_m: 110,
                 reach_min_permille: 700,

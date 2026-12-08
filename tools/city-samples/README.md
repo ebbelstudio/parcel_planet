@@ -26,3 +26,12 @@ Zum Bericht `docs/berichte/stadtmuster-ganze-staedte.md`. Braucht zusätzlich ei
 | Messen und Karte zeichnen | `city_full_analyze.py <stadt.json.gz> <stadt.metrics.json> [karte.png oder -] [stadt.parcels.json.gz]` |
 
 Kontrollbild der Grundstückslagen: Umgebungsvariable `CITY_DEBUG="x,y,halbe Kantenlänge,bild.png"` (Meter um die Stadtmitte) beim Messen setzen. Die Katasterdienste liefern keine Eigentümerdaten. Lizenzen stehen im Kopf von `alkis.py`.
+
+## Gewerbe, Industrie und Märkte
+
+Zum Bericht `docs/berichte/stadtmuster-gewerbe.md`. Baut auf den Dateien aus „Ganze Städte“ auf und braucht denselben Geofabrik-Extrakt noch einmal.
+
+| Schritt | Aufruf |
+| --- | --- |
+| Nutzung, Läden und Parkplätze ausschneiden | `city_trade.py <extrakt.osm.pbf> <stadt.json.gz> <stadt.trade.json.gz>` |
+| Messen und Karte zeichnen | `city_trade_analyze.py <stadt.json.gz> <stadt.trade.json.gz> <stadt.trade.metrics.json> [stadt.parcels.json.gz oder -] [karte.png]` |

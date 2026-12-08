@@ -808,6 +808,52 @@ fn roads_lie_flat_over_repeated_points() {
     assert!(top < 0.5, "highest point {top} m");
 }
 
+#[test]
+fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
+    use procgen::roads::Section;
+    let k = kit();
+    let min_cw = k.num("road.min_carriageway");
+    let min_sw = k.num("road.min_sidewalk");
+    assert!(min_cw >= 2.0 * 1.8, "a car (1.8 m) on each side of the centre line");
+    for class in RoadClass::ALL {
+        for tenth in 30..=300 {
+            let width = tenth as f32 / 10.0;
+            let sec = Section::fit(k, class, width);
+            assert!(sec.carriageway >= min_cw, "{class:?} {width} m: carriageway {}", sec.carriageway);
+            assert!(sec.sidewalk >= min_sw, "{class:?} {width} m: sidewalk {}", sec.sidewalk);
+            if width >= min_cw + 2.0 * min_sw {
+                assert!((sec.total() - width).abs() < 1e-3, "{class:?} {width} m: drawn {} m", sec.total());
+            }
+        }
+        // a street as wide as its class keeps the kit's section
+        assert_eq!(Section::fit(k, class, class.total_width(k)), Section::of(k, class));
+    }
+    // the drawn road is as wide as its section
+    let line = [[0.0, 0.0], [0.0, 20.0]];
+    let sec = Section::fit(k, RoadClass::Lane, 5.0);
+    let m = procgen::roads::along_section(k, 1, RoadClass::Lane, sec, RoadState::Finished, &line, 7);
+    let (lo, hi) = m.positions.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[0]), hi.max(p[0])));
+    assert!((hi - lo - 5.0).abs() < 0.05, "drawn {} m", hi - lo);
+}
+
+#[test]
+fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
+    use procgen::roads::Section;
+    let k = kit();
+    let line = [[0.0, 0.0], [0.0, 100.0]];
+    let sec = Section::of(k, RoadClass::Street);
+    let m = procgen::roads::along_section(k, 1, RoadClass::Street, sec, RoadState::Finished, &line, 7);
+    let cw = sec.carriageway / 2.0;
+    let grate = k.color("road.grate");
+    let manhole = k.color("road.manhole");
+    let near = |c: u8, x: f32, tol: f32| m.positions.iter().zip(&m.colors).filter(|(p, col)| **col == c && (p[0] - x).abs() < tol).count();
+    let gw = k.num("road.grate_width");
+    let edge = cw - gw / 2.0 - 0.05;
+    assert!(near(grate, edge, gw) > 0 && near(grate, -edge, gw) > 0, "grates on both sides");
+    assert!(near(manhole, cw / 2.0, 0.5) + near(manhole, -cw / 2.0, 0.5) > 0, "manhole in a lane");
+    assert_eq!(near(manhole, 0.0, 0.5), 0, "not on the centre line");
+}
+
 /// Sizes measured in real towns (docs/berichte/stadtmuster-ganze-staedte.md): row houses 11 to 14 m
 /// wide and 12 m deep, big-city blocks 20 by 23 m, detached houses 12 by 12 m, semi-detached 9 to 11 m.
 #[test]

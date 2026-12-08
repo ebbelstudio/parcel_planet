@@ -11,6 +11,11 @@
         "road.marking": "light",
         "road.patch": "roof_slate",
         "road.pothole": "shadow",
+        "road.grate": "shadow",
+        "road.grate_frame": "metal",
+        "road.manhole": "metal",
+        "street.cabinet_grey": "rock",
+        "street.cabinet_green": "sage",
         "road.gravel": "rock",
         "road.subgrade": "soil",
         "nature.weed": "foliage_dark",
@@ -335,10 +340,26 @@
         "road.avenue.carriageway": 18.0,
         "road.avenue.sidewalk": 3.0,
         "road.avenue.median": 3.0,
+        // a street narrower than its class keeps a carriageway with room for a
+        // car (1.8 m) on each side; its sidewalks give way, down to a narrow walk
+        // (Keith, 08.12.2026: "mindestens so breit, dass ein Auto auf
+        // mindestens einer Spur fahren kann")
+        "road.min_carriageway": 4.0,
+        "road.min_sidewalk": 0.5,
         "road.curb_width": 0.2,
         "road.surface_height": 0.03,
         "road.curb_height": 0.15,
         "road.paint_lift": 0.006,
+        // drainage: gully grates in both gutters, manhole covers in the lane
+        "road.drain_spacing": 40.0,
+        "road.grate_length": 0.6,
+        "road.grate_width": 0.35,
+        "road.manhole_spacing": 50.0,
+        "road.manhole_radius": 0.32,
+        // utility cabinet at street corners
+        "street.cabinet_width": 0.8,
+        "street.cabinet_height": 1.15,
+        "street.cabinet_depth": 0.35,
         "road.marking_width": 0.15,
         "road.dash_length": 3.0,
         "road.dash_gap": 3.0,

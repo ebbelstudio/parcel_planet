@@ -271,6 +271,8 @@ pub struct Site<'a> {
     /// Frontage the buildings ask for that stand in rows; empty: the
     /// widths of the centre style.
     pub row_fronts_m: &'a [u32],
+    /// Module of the building grid in metres.
+    pub module_m: u32,
 }
 
 /// Rivers farther away than this never matter for a town.
@@ -448,6 +450,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             landmarks: site.landmarks,
             fronts_m: site.fronts_m,
             row_fronts_m: site.row_fronts_m,
+            module_m: site.module_m,
         },
         &mut map,
         rng,
