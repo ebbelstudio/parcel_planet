@@ -45,6 +45,7 @@ pub fn build(
     centre: P,
     half: i64,
     merge: i64,
+    (sharp_deg, apart): (i64, i64),
     keep_dead_end: impl Fn(&[P]) -> bool,
 ) -> Graph {
     // Where every line is cut: (segment, distance² from its start, point).
@@ -170,6 +171,63 @@ pub fn build(
         true
     });
 
+    // No odd junctions (Keith, 08.12.2026). Of two streets that leave a
+    // junction closer in direction than `sharp_deg` the lesser goes, of
+    // equals the shorter: the wedge between them becomes part of the
+    // block. Of two junctions closer than `apart` on one street, one
+    // loses its lesser side street. Main roads and the market stay.
+    while sharp_deg > 0 || apart > 0 {
+        let mut out: Vec<Vec<(i64, usize)>> = vec![Vec::new(); nodes.len()];
+        for (i, e) in edges.iter().enumerate() {
+            out[e.a as usize].push((heading(e.shape.iter()), i));
+            out[e.b as usize].push((heading(e.shape.iter().rev()), i));
+        }
+        let rank = |i: usize| {
+            let e = &edges[i];
+            (
+                e.market || e.class == RoadClass::Main,
+                e.class,
+                length(&e.shape),
+                i,
+            )
+        };
+        let mut gone: Option<usize> = None;
+        let mut take = |i: usize| {
+            if !rank(i).0 && gone.is_none_or(|g| i < g) {
+                gone = Some(i);
+            }
+        };
+        for o in &mut out {
+            o.sort();
+            let k = o.len();
+            for j in 0..if k == 2 { 1 } else { k } {
+                let (a, b) = (o[j], o[(j + 1) % k]);
+                if k >= 2 && a.1 != b.1 && (b.0 - a.0).rem_euclid(360) < sharp_deg {
+                    take(if rank(a.1) <= rank(b.1) { a.1 } else { b.1 });
+                }
+            }
+        }
+        for (i, e) in edges.iter().enumerate() {
+            let (oa, ob) = (&out[e.a as usize], &out[e.b as usize]);
+            if oa.len() < 3 || ob.len() < 3 || length(&e.shape) >= apart {
+                continue;
+            }
+            if let Some(side) = oa
+                .iter()
+                .chain(ob)
+                .map(|h| h.1)
+                .filter(|&s| s != i && !rank(s).0)
+                .min_by_key(|&s| rank(s))
+            {
+                take(side);
+            }
+        }
+        let Some(gone) = gone else {
+            break;
+        };
+        edges.remove(gone);
+    }
+
     // Dead ends go, except main roads leading out of town and the
     // streets the caller wants as culs-de-sac.
     loop {
@@ -221,6 +279,20 @@ pub fn build(
         e.shape = simplify(&e.shape, 6);
     }
     Graph { nodes: kept, edges }
+}
+
+/// Direction in which a street leaves its end: towards the point 15 m
+/// along it, so the rounding of a merged junction does not count.
+fn heading<'a>(mut shape: impl Iterator<Item = &'a P>) -> i64 {
+    let from = *shape.next().expect("an edge has two points");
+    let mut to = from;
+    for &q in shape {
+        to = q;
+        if dist2(from, q) >= 150 * 150 {
+            break;
+        }
+    }
+    angle_of(to.0 - from.0, to.1 - from.1).rem_euclid(360)
 }
 
 /// Order of directions counter-clockwise from east.

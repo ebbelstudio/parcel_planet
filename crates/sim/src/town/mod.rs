@@ -357,7 +357,16 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // Outside the core a street may end blind: suburbs branch out, they
     // are no closed net.
     let blind = i64::from(p.dead_end_min_m) * 10;
-    let mut graph = graph::build(&lines, m, half, i64::from(p.junction_min_m) * 10, |shape| {
+    let mut graph = graph::build(
+        &lines,
+        m,
+        half,
+        i64::from(p.junction_min_m) * 10,
+        (
+            i64::from(p.junction_min_deg),
+            i64::from(p.junction_apart_m) * 10,
+        ),
+        |shape| {
         geom::length(shape) >= blind
             && !geom::in_core(
                 shape[shape.len() / 2],

@@ -1428,3 +1428,114 @@ fn estates_have_larger_blocks() {
     assert!(estate >= 18_000, "estate blocks of {estate} m2");
     assert!(estate * 2 >= core * 3, "estate {estate} m2, core {core} m2");
 }
+
+/// Oddities of the street net (Keith, 08.12.2026: no streets like these):
+/// junctions too close to one another, streets that meet at a sharp
+/// angle, stubs, and streets that bend right at a junction.
+#[derive(Debug, Default, Clone, Copy)]
+struct Odd {
+    junctions: usize,
+    close: usize,
+    sharp: usize,
+    stubs: usize,
+    bent: usize,
+}
+
+fn oddities(st: &CityStreets, marks: &mut Vec<(i32, i32)>) -> Odd {
+    let n = st.nodes.len();
+    let mut next: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for s in st.segments.iter().filter(|s| s.built) {
+        next[s.a as usize].push(s.b);
+        next[s.b as usize].push(s.a);
+    }
+    let at = |i: u32| {
+        let q = st.nodes[i as usize];
+        (f64::from(q.x_dm), f64::from(q.y_dm))
+    };
+    let mut odd = Odd::default();
+    let mut mark = |i: u32| {
+        let q = st.nodes[i as usize];
+        marks.push((q.x_dm, q.y_dm));
+    };
+    for j in 0..n as u32 {
+        if next[j as usize].len() < 3 {
+            continue;
+        }
+        odd.junctions += 1;
+        let mut headings: Vec<(f64, bool)> = Vec::new();
+        for &first in &next[j as usize] {
+            // Along the street to the next junction or its end.
+            let (mut prev, mut cur, mut len) = (j, first, 0.0);
+            let (o, mut far) = (at(j), at(first));
+            let mut turned = false;
+            let start = (far.1 - o.1).atan2(far.0 - o.0);
+            loop {
+                let (a, b) = (at(prev), at(cur));
+                let before = len;
+                len += (b.0 - a.0).hypot(b.1 - a.1);
+                if before < 120.0 {
+                    far = b;
+                }
+                // A bend within 12 m of the junction.
+                if before < 120.0 && before > 0.0 {
+                    let h = (b.1 - a.1).atan2(b.0 - a.0);
+                    let d = (h - start).rem_euclid(std::f64::consts::TAU);
+                    if d.min(std::f64::consts::TAU - d).to_degrees() > 25.0 {
+                        turned = true;
+                    }
+                }
+                let out = &next[cur as usize];
+                if out.len() != 2 {
+                    break;
+                }
+                let step = if out[0] == prev { out[1] } else { out[0] };
+                (prev, cur) = (cur, step);
+                if cur == j {
+                    break;
+                }
+            }
+            let main = st.segments.iter().any(|s| {
+                s.class == RoadClass::Main && ((s.a, s.b) == (j, first) || (s.a, s.b) == (first, j))
+            });
+            headings.push(((far.1 - o.1).atan2(far.0 - o.0).to_degrees(), main));
+            let ends = next[cur as usize].len();
+            if ends >= 3 && cur > j && len < 280.0 {
+                odd.close += 1;
+                mark(j);
+            }
+            if ends == 1 && len < 300.0 {
+                odd.stubs += 1;
+                mark(cur);
+            }
+            if turned {
+                odd.bent += 1;
+                mark(j);
+            }
+        }
+        headings.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let k = headings.len();
+        // Two main roads may fork; every other pair is odd.
+        if (0..k).any(|i| {
+            let (a, b) = (headings[i], headings[(i + 1) % k]);
+            (b.0 - a.0).rem_euclid(360.0) < 55.0 && !(a.1 && b.1)
+        }) {
+            odd.sharp += 1;
+            mark(j);
+        }
+    }
+    odd
+}
+
+#[test]
+fn streets_have_no_odd_junctions() {
+    let g = game(5, 4, 60_000);
+    for (i, st) in g.state().streets.iter().enumerate() {
+        let odd = oddities(st, &mut Vec::new());
+        println!("city {i}: {odd:?}");
+        assert!(odd.junctions >= 40, "city {i}: {odd:?}");
+        assert_eq!(odd.close, 0, "city {i}: junctions too close: {odd:?}");
+        assert_eq!(odd.stubs, 0, "city {i}: stubs: {odd:?}");
+        assert_eq!(odd.bent, 0, "city {i}: bends at a junction: {odd:?}");
+        assert!(odd.sharp * 100 <= odd.junctions, "city {i}: sharp: {odd:?}");
+    }
+}

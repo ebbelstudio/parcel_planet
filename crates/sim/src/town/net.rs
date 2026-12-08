@@ -1010,7 +1010,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         self.free = true;
         // The net becomes a graph once; the pieces of a block that was
         // split are cut from its outline and looked at again.
-        let graph = graph::build(&self.lines, self.m, half, merge, |_| false);
+        let graph = graph::build(&self.lines, self.m, half, merge, (0, 0), |_| false);
         let mut todo: Vec<(Vec<P>, u32)> = graph
             .faces()
             .iter()
@@ -1070,7 +1070,9 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 } else {
                     &self.p.plots
                 };
-                let lane = central && rng.below(2) == 0;
+                // Deep blocks of the core are split by a lane (Keith, 08.12.2026:
+                // small plots in the centre).
+                let lane = central;
                 let room_m = match self.estate_at(c) {
                     Some(0) => self.p.net.estate_split_room_m.0,
                     Some(_) => self.p.net.estate_split_room_m.1,

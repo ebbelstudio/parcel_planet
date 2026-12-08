@@ -145,7 +145,10 @@ WorldGen(
         cell_m: 16,
         skeleton_cell_m: 32,
         step_m: 8,
+        // Kreuzungen: näher beieinander verschmelzen sie, spitzer als dieser Winkel mündet keine Straße ein (Keith, 08.12.2026).
         junction_min_m: 16,
+        junction_min_deg: 60,
+        junction_apart_m: 28,
         // Knicke werden zu Bögen gerundet und in Stücken von höchstens so vielen Grad ausgegeben.
         bend_tangent_m: 14,
         bend_step_deg: 6,
@@ -200,7 +203,7 @@ WorldGen(
             spacing_m: ((60, 94), (82, 122)),
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
-            split_room_m: (50, 60),
+            split_room_m: (45, 60),
             // Gewerbe- und Industriegebiet: größere Blöcke, dünneres Netz (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
             estate_spacing_m: ((110, 130), (180, 220)),
             estate_block_m: ((180, 240), (300, 400)),

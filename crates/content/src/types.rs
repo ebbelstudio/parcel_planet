@@ -450,6 +450,12 @@ pub struct StreetGen {
     pub step_m: u32,
     /// Junctions closer than this merge into one.
     pub junction_min_m: u32,
+    /// Two streets leave a junction at least this far apart in direction;
+    /// of a sharper pair the lesser street is taken out.
+    pub junction_min_deg: u32,
+    /// Two junctions on one street lie at least this far apart; of a
+    /// closer pair one loses its lesser side street.
+    pub junction_apart_m: u32,
     /// Bends are rounded: the arc leaves the street at most this far
     /// before the bend, in pieces that turn at most `bend_step_deg`.
     pub bend_tangent_m: u32,
