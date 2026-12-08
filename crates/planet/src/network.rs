@@ -19,9 +19,11 @@ pub struct NetParams {
     pub rail_stations: usize,
     /// An airport lies this far outside its town (least, most).
     pub airport_ring_m: (i64, i64),
-    /// A town further than this by road from its capital gets the second
-    /// airport of the country.
+    /// The largest town beside the capital gets the second airport of the
+    /// country, if it is further than this by road from the capital ...
     pub second_airport_road_m: i64,
+    /// ... and the country has at least this many towns.
+    pub second_airport_min_towns: usize,
     /// Cost of a sea cell that already carries a lane, per mille.
     pub lane_reuse_permille: u32,
     /// Cost of a sea cell next to land, per mille.
@@ -38,6 +40,7 @@ impl NetParams {
             rail_stations: 3,
             airport_ring_m: (5_000, 10_000),
             second_airport_road_m: 150_000,
+            second_airport_min_towns: 3,
             lane_reuse_permille: 600,
             shallow_cost_permille: 1_500,
             speed_kmh: [70, 80, 25, 100],
@@ -503,22 +506,23 @@ impl Network {
             })
         };
 
-        // Airports: every capital, and the town of a country that is far
-        // from the capital by road or cannot be reached at all.
+        // Airports stand at large towns only: every capital has one. A
+        // country with enough towns gets a second one at its largest
+        // other town, if that town is far from the capital by road or
+        // cannot be reached at all.
         let mut airport_towns: Vec<u16> = Vec::new();
         for st in 0..states {
             let Some(cap) = capital_of(st) else { continue };
             airport_towns.push(cap);
-            let far = by_size(st)
-                .into_iter()
-                .filter_map(|t| match road_m(&net, cap, t as u16) {
-                    None => Some((i64::MAX, t)),
-                    Some(m) if m > p.second_airport_road_m => Some((m, t)),
-                    Some(_) => None,
-                })
-                .max_by_key(|&(m, t)| (m, Reverse(t)));
-            if let Some((_, t)) = far {
-                airport_towns.push(t as u16);
+            let others = by_size(st);
+            if others.len() + 1 < p.second_airport_min_towns {
+                continue;
+            }
+            let Some(&second) = others.first() else {
+                continue;
+            };
+            if road_m(&net, cap, second as u16).is_none_or(|m| m > p.second_airport_road_m) {
+                airport_towns.push(second as u16);
             }
         }
         let cell_m = grid.radius_m * 157 / 100 / grid.n as i64;
@@ -1088,6 +1092,7 @@ mod tests {
         NetParams {
             airport_ring_m: (1_000, 4_000),
             second_airport_road_m: 20_000,
+            second_airport_min_towns: 2,
             rail_stations: 2,
             ..NetParams::standard()
         }

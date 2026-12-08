@@ -44,6 +44,9 @@ fn parse_level(text: &str) -> Result<Level, String> {
 
 fn main() {
     let args = Args::parse();
+    if let Err(err) = telemetry::Catalog::add_codes(protocol::ERROR_CODES) {
+        eprintln!("telemetry: {err}");
+    }
     let telemetry = Telemetry::new(Config {
         logs_dir: Some(args.logs_dir),
         min_level: args.log_level,

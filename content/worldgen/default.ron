@@ -37,6 +37,7 @@ WorldGen(
                 rail_stations: 3,
                 airport_ring_m: (5000, 10000),
                 second_airport_road_m: 150000,
+                second_airport_min_towns: 3,
                 lane_reuse_permille: 600,
                 shallow_cost_permille: 1500,
                 road_kmh: 70,
@@ -73,6 +74,7 @@ WorldGen(
                 rail_stations: 2,
                 airport_ring_m: (1000, 4000),
                 second_airport_road_m: 20000,
+                second_airport_min_towns: 3,
                 lane_reuse_permille: 600,
                 shallow_cost_permille: 1500,
                 road_kmh: 70,
@@ -150,14 +152,18 @@ WorldGen(
         cross_stops: (1, 3),
         main_stop_permille: 500,
         ring_min_population: 6000,
+        // Außerhalb des Kerns dürfen Straßen ab dieser Länge als Sackgasse enden.
+        dead_end_min_m: 40,
         ring_radius_permille: 380,
+        // Der Ring ist kein Kreis: so weit weicht er vom Radius ab.
+        ring_swing_permille: 220,
         edge_noise_permille: 160,
         // Richtungsfeld: Gewicht und Reichweite je Quelle.
         field: (
             base: 120,
             main: (1000, 60),
             shore: (900, 120),
-            market: (1500, 90),
+            market: (700, 60),
             contour: (8, 900),
         ),
         area_per_building_m2: 720,
@@ -165,11 +171,13 @@ WorldGen(
         grow_permille: 1120,
         max_attempts: 10,
         stage_m: 100,
-        citizens_per_park: 6000,
-        park_radius_m: (35, 80),
+        citizens_per_park: 2500,
+        park_radius_m: (18, 80),
         centre: (
             min_population: 400,
             radius_permille: 450,
+            // Der Rand des Kerns ist kein Kreis.
+            edge_swing_permille: 200,
             square_radius_m: 22,
             // Hauptstraßen verlassen den Markt in Verlängerung seiner Seiten.
             exit_m: 56,
@@ -183,6 +191,7 @@ WorldGen(
                 depth_max_m: 27,
                 // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
                 reach_m: 60,
+                reach_min_permille: 300,
                 front_m: (0, 0),
                 back_min_m: 3,
                 side_min_m: 0,
@@ -194,7 +203,7 @@ WorldGen(
                 yard_permille: (120, 60, 160),
             ),
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
-            landmark_plot_m: (22, 26),
+            landmark_plot_m: (24, 28),
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (
@@ -205,7 +214,10 @@ WorldGen(
             depth_min_m: 20,
             depth_max_m: 30,
             // Gärten wachsen in das, was in der Blockmitte übrig bleibt.
-            reach_m: 40,
+            reach_m: 70,
+            // Grundstücke sind nicht alle gleich: manche doppelt so breit, jedes mit eigener Tiefe.
+            wide_permille: 220,
+            reach_min_permille: 350,
             front_m: (2, 4),
             back_min_m: 4,
             side_min_m: 1,

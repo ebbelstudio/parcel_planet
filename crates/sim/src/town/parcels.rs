@@ -9,7 +9,8 @@
 //! Corners of blocks in the centre get a corner plot with two fronts.
 
 use super::geom::{
-    Grid, P, along, convex_overlap, cross, crossing, dist, dist2, length, poly_segment_dist2, step,
+    Grid, P, along, convex_overlap, cross, crossing, dist, dist2, in_core, length,
+    poly_segment_dist2, step,
 };
 use super::graph::{Face, Graph};
 use super::site::{DRY, SiteMap};
@@ -107,7 +108,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
     }
 
     fn central(&self, q: P) -> bool {
-        dist2(q, self.inp.m) < self.inp.centre_radius * self.inp.centre_radius
+        in_core(
+            q,
+            self.inp.m,
+            self.inp.centre_radius,
+            self.inp.p.centre.edge_swing_permille,
+        )
     }
 
     /// Room behind the frontage at `f`: how deep a plot may be so that it
@@ -389,7 +395,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         let mut w = house_w;
         let row = matches!(kind, Kind::Row { .. });
         let mut found = None;
-        for _ in 0..4 {
+        for round in 0..4 {
             if s + w > limit {
                 return None;
             }
@@ -401,11 +407,18 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 ((b.0 - a.0) * u.0 + (b.1 - a.1) * u.1) / 1024
             };
             let narrowest = width_at(0).min(width_at(house_d));
-            if narrowest >= house_w || !row {
+            // On the inside of a bend the sides close in: the plot takes
+            // more frontage until the house has its width at the back.
+            if narrowest >= house_w || kind == Kind::Landmark || (!row && round == 3) {
                 found = Some((s1, narrowest));
                 break;
             }
             w += house_w - narrowest + 1;
+            // A fan of a plot on a tight bend is no place for a house;
+            // the neighbours take the land.
+            if !row && w > house_w * 3 / 2 {
+                return None;
+            }
         }
         let (mut s1, narrowest) = found?;
         // A town house takes no more land than it stands on.
@@ -619,7 +632,17 @@ impl<'i> Placer<'i, '_, '_, '_> {
             let mut next = Vec::with_capacity(active.len());
             for &id in &active {
                 let q = self.quads[id as usize];
-                let reach = i64::from(self.style(self.plots[id as usize].attached).reach_m) * 10;
+                // Every plot has its own depth: a mix of the plot's number
+                // sets how much of the reach it takes.
+                let style = self.style(self.plots[id as usize].attached);
+                let mix = i64::from(id.wrapping_mul(2_654_435_761) >> 22);
+                // Without a least share all plots take the whole reach.
+                let least = match style.reach_min_permille {
+                    0 => 1000,
+                    n => i64::from(n.min(1000)),
+                };
+                let reach =
+                    i64::from(style.reach_m) * 10 * (least + (1000 - least) * mix / 1023) / 1000;
                 let longer = |f: P, b: P| {
                     let len = dist(f, b).max(1);
                     (len + STEP_DM <= reach).then(|| {
@@ -746,7 +769,10 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     }
                     None => {
                         prev = None;
-                        s = (s + w).min(b);
+                        // A short step, so that the row goes on as soon
+                        // as there is room; longer where nothing fits.
+                        s = (s + (20 << misses.min(3))).min(b);
+                        misses += 1;
                         last = last.filter(|&l| self.extend(l, ch, s, true));
                         gap = gap.or(last.is_none().then_some(from));
                         row.clear();
@@ -769,6 +795,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     .filter(|&w| w <= left)
                     .max()
                     .unwrap_or(narrow);
+            }
+            if rng.below(1000) < u64::from(style.wide_permille) {
+                let wide = w * (130 + rng.below(71) as i64) / 100;
+                if left - wide >= narrow {
+                    w = wide;
+                }
             }
             // The last garden plot of a stretch takes what is left.
             if left - w < narrow {

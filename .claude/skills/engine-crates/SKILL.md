@@ -1,0 +1,29 @@
+---
+name: engine-crates
+description: Nutzen bei Arbeit an engine/ oder beim Herauslösen spielunabhängiger Systeme (Zufall, Weltkugel, Stadtgenerierung, Mesh-Baukasten, Infrastruktur) aus Parcel Planet in wiederverwendbare Crates. Trigger: Engine, wiederverwendbar, spielunabhängig, engine/, det, herauslösen, Crate verschieben, künftige Spiele.
+---
+
+# Engine-Crates
+
+Unter `engine/` liegen Crates, die in künftigen Spielen wiederverwendbar sind. Sie kennen kein Parcel Planet: keine Firmen, Sendungen, Zoll, Coins und keine Datei aus `content/` oder `balance/`.
+
+## Regeln
+
+- Eine Engine-Crate hängt nie an einer Crate unter `crates/`. Spielwerte kommen als Parameter-Structs der Engine-Crate herein, `content` befüllt sie aus den RON-Dateien. (Test: `engine_crates_do_not_depend_on_game_crates` in `crates/guards/tests/workspace.rs`)
+- Deterministische Engine-Crates rechnen nur mit Ganzzahlen. (Test: `game_logic_crates_deny_float_arithmetic`)
+- `engine/det` hält Hashes, Zufallsströme und die Kompass-Tabelle. Ihre Folgen dürfen sich nie ändern, sonst ändern sich jede Welt, jede Stadt und jedes Replay. (Test: `sequences_never_change`, `reference_values_never_change` in `engine/det/src/`)
+- Kleine, heiße Funktionen über Crate-Grenzen bekommen `#[inline]`, weil ohne LTO sonst nicht inlinet wird. (nur Absprache)
+- Beim Herauslösen bleibt der alte Pfad als Weiterleitung (`pub use`), damit laufende Threads nicht kollidieren. Aufräumen erst, wenn der Bereich ruht. (nur Absprache)
+
+## Reihenfolge des Herauslösens
+
+Ein Schritt je Merge, nur wenn kein Thread gerade im betroffenen Bereich arbeitet:
+
+1. `engine/det` (erledigt)
+2. `engine/l10n`, `engine/telemetry`, `engine/control` (erledigt; Spiel-Codes kommen über `Catalog::add_codes` herein)
+3. Mesh-Baukasten aus `crates/procgen`; Pakete, Förderbänder und Grenzposten bleiben im Spiel
+4. `crates/planet` wird die Engine-Crate globe
+5. `crates/sim/src/town/` wird die Engine-Crate townplan (Gelände über ein Trait, `StreetGen` in die Engine, Seed statt Stadt-ID)
+6. `crates/ui_kit`
+
+Eigenes Repo erst, wenn ein zweites Spiel startet (`git subtree split --prefix=engine`).

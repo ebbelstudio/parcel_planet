@@ -107,7 +107,6 @@ ui-balance-score-minutes = { $minutes } min
 ui-balance-score-per-km = Avg. delivery time per km
 ui-balance-score-per-km-value = { $minutes } min { $seconds } s
 ui-balance-score-none = no deliveries yet
-ui-hud-balance = Balance
 ui-hud-place = Place { $rank } of { $firms }
 ui-hud-place-explain = Place in the ranking. The bar shows how close you are to the firm one place ahead.
 ui-hud-day = { $weekday } · day { $day }

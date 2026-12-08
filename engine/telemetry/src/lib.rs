@@ -1,4 +1,5 @@
-//! Structured logging for every Parcel Planet program.
+//! Structured logging for every program of a game: JSON lines, ring buffer, error-code
+//! catalog and crash reports. Engine crate without game knowledge.
 //!
 //! - JSON lines in `logs/<program>-<date>.jsonl`, rotated daily, with the mandatory fields
 //!   time, tick, level, system, firm (if any), code and data.
@@ -23,7 +24,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-pub use catalog::{Catalog, CatalogEntry, is_valid_code};
+pub use catalog::{Catalog, CatalogEntry, ENGINE_CODES, is_valid_code};
 pub use crash::{CrashExtras, CrashReporter};
 pub use layer::TelemetryLayer;
 pub use store::{Level, LogEntry, LogStore, StoreStats, TailQuery, TailResult};
@@ -33,7 +34,7 @@ use file::RollingFile;
 /// Settings for one program's telemetry.
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// Program name, used in file names: `pp-headless`, `pp-client`, `pp-server`.
+    /// Program name, used in file names, e.g. `pp-headless`.
     pub program: String,
     /// Folder for the JSON-lines files. `None` keeps logs only in memory (tests).
     pub logs_dir: Option<PathBuf>,

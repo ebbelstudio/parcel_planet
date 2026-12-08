@@ -100,11 +100,18 @@ impl Game {
             "customs.rates" => Ok(self.q_customs_rates()),
             "customs.plan" => self.q_customs_plan(args),
             "city.list" => Ok(json!({
-                "cities": self.state.cities.iter().map(|c| json!({
-                    "city": c.id, "country": c.country, "name": c.name,
-                    "population": c.population, "face": c.center.face,
-                    "x": c.center.x_m, "y": c.center.y_m,
-                })).collect::<Vec<_>>()
+                "cities": self.state.cities.iter().map(|c| {
+                    let ci = c.id.index();
+                    let t = self.local.time(&self.rules.clock, ci, self.state.tick);
+                    json!({
+                        "city": c.id, "country": c.country, "name": c.name,
+                        "population": c.population, "face": c.center.face,
+                        "x": c.center.x_m, "y": c.center.y_m,
+                        "utc_offset_minutes": self.local.offset_minutes(ci),
+                        "local": { "day": t.day, "weekday": t.weekday, "hour": t.hour, "minute": t.minute },
+                        "local_minute": u32::from(t.hour) * 60 + u32::from(t.minute),
+                    })
+                }).collect::<Vec<_>>()
             })),
             "country.list" => Ok(self.q_countries()),
             "terrain.sample" => {
@@ -226,6 +233,7 @@ impl Game {
                 }))
             }
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
+            "city.cars" => self.q_city_cars(arg_u64(args, "city")?),
             "money.supply" => Ok(self.q_money_supply()),
             "perf.counts" => Ok(json!({
                 "tick": self.state.tick,
@@ -656,18 +664,29 @@ impl Game {
         // its way of delivery with a firm.
         let home = self.state.cities[arg_u64(args, "from")? as usize].country;
         let path: Vec<CountryId> = std::iter::once(home)
-            .chain(route.borders.iter().filter_map(|b| map.get(usize::from(b.to)).copied().flatten()))
+            .chain(
+                route
+                    .borders
+                    .iter()
+                    .filter_map(|b| map.get(usize::from(b.to)).copied().flatten()),
+            )
             .collect();
-        let post = route.borders.iter().find(|b| b.customs).map_or(Mode::Road, |b| {
-            match net.nodes[usize::from(b.node)].kind {
-                planet::network::NodeKind::Crossing(_) | planet::network::NodeKind::Junction => Mode::Road,
-                planet::network::NodeKind::Airport(_) => Mode::Air,
-                planet::network::NodeKind::Town(_) => {
-                    let sea = route.legs.iter().any(|&(e, _)| net.edges[e as usize].mode == planet::network::Mode::Sea);
-                    if sea { Mode::Sea } else { Mode::Rail }
-                }
-            }
-        });
+        let post =
+            route
+                .borders
+                .iter()
+                .find(|b| b.customs)
+                .map_or(Mode::Road, |b| match net.nodes[usize::from(b.node)].kind {
+                    planet::network::NodeKind::Crossing(_)
+                    | planet::network::NodeKind::Junction => Mode::Road,
+                    planet::network::NodeKind::Airport(_) => Mode::Air,
+                    planet::network::NodeKind::Town(_) => {
+                        let sea = route.legs.iter().any(|&(e, _)| {
+                            net.edges[e as usize].mode == planet::network::Mode::Sea
+                        });
+                        if sea { Mode::Sea } else { Mode::Rail }
+                    }
+                });
         let tier = match args.get("tier") {
             None | Some(Value::Null) => None,
             Some(v) => Some(
@@ -683,7 +702,12 @@ impl Game {
             None | Some(Value::Null) => None,
             Some(_) => {
                 let firm = self.firm_arg(args)?;
-                Some(customs::rights(&self.state.licensing, firm, self.home_country(firm), path[path.len() - 1]))
+                Some(customs::rights(
+                    &self.state.licensing,
+                    firm,
+                    self.home_country(firm),
+                    path[path.len() - 1],
+                ))
             }
         };
         let b = &self.content.balance.customs;
@@ -691,7 +715,9 @@ impl Game {
         let known = rights.is_some_and(|r| r.known_shipper);
         // any tier gives the same steps and minutes; the fee needs the real one
         let any = self.content.parcel_tiers.keys().next();
-        let steps = tier.or(any).map_or(Vec::new(), |t| customs::plan(b, seed, &path, post, t, known));
+        let steps = tier.or(any).map_or(Vec::new(), |t| {
+            customs::plan(b, seed, &path, post, t, known)
+        });
         let customs_minutes: i64 = steps.iter().map(|s| i64::from(s.minutes)).sum();
         Ok(json!({
             "found": true,
@@ -977,6 +1003,8 @@ impl Game {
             "ticks_per_day": self.rules.clock.ticks_per_day,
             "days_per_week": self.rules.clock.days_per_week,
             "speeds_ticks_per_second": self.content.balance.time.speeds_ticks_per_second,
+            "sun_longitude_deg": self.local.sun_longitude_deg(self.state.tick),
+            "sun_dir": self.local.sun_dir(self.state.tick),
             "seed": self.state.settings.seed,
             "content_checksum": format!("{:016x}", self.state.content_checksum),
             "cities": self.state.cities.len(),
@@ -1159,6 +1187,39 @@ impl Game {
         }))
     }
 
+    /// Private cars of a city's citizens: parked at a building, or on the
+    /// road with their owner (from, to, departure and arrival tick).
+    fn q_city_cars(&self, id: u64) -> Result<Value, QueryError> {
+        if id >= self.state.cities.len() as u64 {
+            return Err(QueryError::NotFound { kind: "city", id });
+        }
+        let (cars, cit) = (&self.state.cars, &self.state.citizens);
+        let list: Vec<Value> = (0..cars.len())
+            .filter(|&car| u64::from(cit.city[cars.owner[car] as usize]) == id)
+            .map(|car| {
+                let owner = cars.owner[car] as usize;
+                let class = ["poor", "middle", "wealthy"][cit.class[owner] as usize];
+                if cars.parked_at[car] != crate::citizens::NO_BUILDING {
+                    json!({
+                        "car": car, "owner": owner, "class": class,
+                        "parked_at": cars.parked_at[car],
+                    })
+                } else {
+                    json!({
+                        "car": car, "owner": owner, "class": class,
+                        "driving": {
+                            "from": cars.from[car],
+                            "to": cit.location[owner],
+                            "depart_tick": cars.depart_tick[car],
+                            "arrival_tick": cit.next_tick[owner],
+                        },
+                    })
+                }
+            })
+            .collect();
+        Ok(json!({ "city": id, "cars": list }))
+    }
+
     fn q_citizen(&self, id: u64) -> Result<Value, QueryError> {
         let c = &self.state.citizens;
         let i = id as usize;
@@ -1192,6 +1253,7 @@ impl Game {
             "location": c.location[i],
             "purpose": purpose_from_u8(c.purpose[i]),
             "travel_mode": c.travel_mode(id as u32, &self.rules.modes),
+            "car": c.car_of(id as u32),
             "next_event": {"tick": c.next_tick[i], "kind": next},
         }))
     }

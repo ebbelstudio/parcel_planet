@@ -1,6 +1,9 @@
 // Look of the 3D world view (pp-client). Colours are palette ids from
 // assets/pipeline/palette.json (art style spec); no colour values in code.
 WorldStyle(
+    // bld_row_mid_b: its side walls stand 3.7 m above the flat roof
+    // (Keith 08.12.2026, no replacement for now)
+    hidden_models: ["bld_row_mid_b"],
     // Warm late-afternoon sun with long shadows and warm fill light, as in
     // Keith's reference pictures (07.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
     sun_color: "plaster_cream",
@@ -34,6 +37,8 @@ WorldStyle(
     plots: (
         end_wall_m: 0.3,
         end_wall_eave: 0.8,
+        end_wall_tolerance_m: 0.3,
+        end_wall_step_m: 0.5,
         end_wall_colors: ["plaster_cream", "brick", "plaster_peach"],
         park_trees: ["nat_tree_a", "nat_tree_c", "nat_tree_e"],
         park_props: ["prop_fountain_a", "prop_playground_a"],
@@ -43,6 +48,12 @@ WorldStyle(
         car_permille: 550,
         garden_props: ["prop_flowerbed_a", "prop_garden_set_a", "nat_bush_a", "prop_shed_a", "nat_bush_b", "prop_planter_a", "prop_doghouse_a", "nat_tree_c"],
         garden_props_max: 3,
+        drive_m: 3.0,
+        inside_tree_spacing_m: 12.0,
+        inside_tree_percent: 45,
+        inside_tree_clear_m: 3.0,
+        drive_past_m: 4.0,
+        passage_height_m: 3.4,
         garden_prop_margin_m: 1.5,
         front_prop: 0,
         block_inset_m: 5.0,
@@ -198,18 +209,18 @@ WorldStyle(
             ("bike_rack", 2), ("ad_column", 2),
         ],
         curb_clear_m: 0.9,
-        min_sidewalk_m: 1.7,
+        min_sidewalk_m: 1.4,
         lamp_clear_m: 2.0,
         end_clear_m: 4.0,
         billboard_spacing_m: 75.0,
-        billboard_sidewalk_m: 1.6,
+        billboard_sidewalk_m: 1.45,
         billboard_back_m: 0.35,
         billboard_clear_m: 3.0,
     ),
     minimap: (
         size_px: 240.0,
         margin_px: 12.0,
-        grid_n: 64,
+        grid_n: 128,
         fov_deg: 30.0,
         distance: 5.2,
         min_distance: 2.4,
@@ -220,7 +231,9 @@ WorldStyle(
         click_px: 4.0,
         pick_deg: 8.0,
         relief: 0.03,
-        light_lux: 9000.0,
+        night: "shadow",
+        night_alpha: 0.16,
+        night_scale: 1.04,
         biomes: {
             "ocean": "water_deep",
             "lake": "water_shallow",
@@ -250,17 +263,30 @@ WorldStyle(
         capital_scale: 1.4,
         here_scale: 1.8,
         atmosphere: "sky_blue",
-        atmosphere_alpha: 0.3,
+        atmosphere_alpha: 0.12,
         atmosphere_scale: 1.08,
         // country colours by colour index, as the flags (procgen.ron country.main)
-        countries: ["coral", "roof_slate", "mustard", "conifer", "wood", "mint"],
-        country_mix: 0.7,
-        border: "light",
-        border_width: 0.012,
+        countries: ["coral", "sky_blue", "mustard", "meadow", "lilac", "rose"],
+        // the political map: countries as pastel areas (this share of the
+        // light colour mixed in), land without a country and the sea in
+        // paper colours, dark borders, a finer coast line
+        country_pastel: 0.25,
+        sea_pastel: 0.55,
+        map_light: "light",
+        map_land: "plaster_cream",
+        map_sea: "glass",
+        border: "shadow",
+        border_width: 0.01,
         border_lift: 0.004,
-        border_level: 2,
+        border_level: 1,
+        coast: "roof_slate",
+        coast_width: 0.005,
+        // sea routes always show, as dashes and gaps of this many degrees
+        sea_route: "water_deep",
+        sea_width: 0.006,
+        sea_dash_deg: 1.2,
         // air routes have no line of their own: they follow the great circle
-        network: {"road": "asphalt", "rail": "shadow", "sea": "glass"},
+        network: {"road": "asphalt", "rail": "shadow"},
         network_width: 0.008,
         crossing: "light",
         crossing_radius: 0.014,

@@ -20,3 +20,5 @@
 
 # OpenStreetMap samples of real towns (large, ODbL, fetched by tools/city-samples)
 /data/city-samples/
+# Ignored files saved from removed worktrees (scripts/clean-targets.sh)
+/.worktree-archive/

@@ -285,7 +285,18 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     let mut map = site::SiteMap::new(&near, p, site.face, m, half);
     let net = net::Net::new(&mut map, m, radius, centre_radius);
     let (lines, square) = net.build(rng, site);
-    let mut graph = graph::build(&lines, m, half, i64::from(p.junction_min_m) * 10);
+    // Outside the core a street may end blind: suburbs branch out, they
+    // are no closed net.
+    let blind = i64::from(p.dead_end_min_m) * 10;
+    let mut graph = graph::build(&lines, m, half, i64::from(p.junction_min_m) * 10, |shape| {
+        geom::length(shape) >= blind
+            && !geom::in_core(
+                shape[shape.len() / 2],
+                m,
+                centre_radius,
+                p.centre.edge_swing_permille,
+            )
+    });
     graph.round_bends(i64::from(p.bend_tangent_m) * 10, i64::from(p.bend_step_deg));
     let faces = graph.faces();
 
@@ -358,7 +369,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         if kind == BlockKind::Housing
             && area_dm2 >= park_area(park_lo)
             && area_dm2 <= park_area(park_hi) * 2
-            && dist(c, m) > centre_radius / 2
+            && dist(c, m) > centre_radius / 4
             && inside(&outline, c)
         {
             park_candidates.push(blocks.len() as u32);
@@ -366,7 +377,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         block_of_face[fi] = Some(blocks.len() as u32);
         blocks.push(Block {
             kind,
-            central: dist(c, m) < centre_radius,
+            central: geom::in_core(c, m, centre_radius, p.centre.edge_swing_permille),
             area_m2: (area_dm2 / 100) as u32,
             outline: outline.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(),
         });

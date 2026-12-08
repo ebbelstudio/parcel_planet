@@ -652,7 +652,10 @@ fn network_routes_and_facilities_can_be_asked() {
             } else {
                 let rates = g.query("customs.rates", &json!({})).unwrap();
                 let fee = &rates["countries"][b.country.index()]["fees"][3];
-                assert_eq!((&fee["tier"], &c["fee_cents"]), (&json!("m"), &fee["fee_cents"]));
+                assert_eq!(
+                    (&fee["tier"], &c["fee_cents"]),
+                    (&json!("m"), &fee["fee_cents"])
+                );
                 assert!(wait >= 30, "a clearance takes time: {priced}");
                 assert!(c["delivery"].is_string());
             }

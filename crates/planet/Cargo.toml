@@ -19,4 +19,5 @@ path = "src/bin/pp-worldmap.rs"
 required-features = ["map"]
 
 [dependencies]
+det.workspace = true
 png = { version = "0.18", optional = true }

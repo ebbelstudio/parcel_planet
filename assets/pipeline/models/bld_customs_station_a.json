@@ -1,0 +1,12 @@
+{
+  "id": "bld_customs_station_a",
+  "object": "small border customs checkpoint, wide flat canopy roof on four sturdy pillars spanning two drive-through lanes, tall open space under the canopy for trucks, small cream booth with windows on a raised kerb island between the two lanes, single-storey cream office building with slate grey flat roof attached at one side, concrete ground slab, no vehicles, no barriers, no flags",
+  "size_m": [
+    16,
+    null,
+    13
+  ],
+  "fit_axis": "within",
+  "target_polycount": 1600,
+  "_doc": "Border crossing of the long-distance roads (docs/konzepte/staaten-und-verkehrsnetze.md, Keith 08.12.2026). Neutral colours, no country colour: flags, boom gates, border stones and signs come from crates/procgen (border.rs) and stand beside it. Footprint 16 x 13 m so the canopy stands about 5 m clear for trucks."
+}

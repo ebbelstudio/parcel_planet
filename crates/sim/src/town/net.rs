@@ -3,8 +3,8 @@
 //! that follow the direction field.
 
 use super::geom::{
-    Grid, P, along, angle_diff, crossing, dist, dist2, inside, length, project, resample, simplify,
-    smooth, step,
+    Grid, P, along, angle_diff, crossing, dist, dist2, in_core, inside, length, project, resample,
+    simplify, smooth, step,
 };
 use super::graph;
 use super::site::{BANK, DRY, RIVER, SEA, SiteMap};
@@ -120,7 +120,12 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     }
 
     fn central(&self, q: P) -> bool {
-        dist2(q, self.m) < self.centre_radius * self.centre_radius
+        in_core(
+            q,
+            self.m,
+            self.centre_radius,
+            self.p.centre.edge_swing_permille,
+        )
     }
 
     /// Distance between streets along the field: two plot depths and the
@@ -567,11 +572,17 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         if site.population >= p.ring_min_population {
             let r0 = self.radius * i64::from(p.ring_radius_permille) / 1000;
             let (f1, f2) = (rng.below(360) as i64, rng.below(360) as i64);
+            let f3 = rng.below(360) as i64;
+            // An old wall or track, never a circle: three waves of
+            // falling strength pull it in and out.
+            let wave = i64::from(p.ring_swing_permille) * 1024 / 1000;
             let pts: Vec<P> = (0..30)
                 .map(|k| {
                     let a = k * 12;
-                    let swing = dir(a + f1).0 * 120 + dir(2 * a + f2).0 * 80;
-                    step(m, a, r0 * (1_024_000 + swing) / 1_024_000)
+                    let swing = dir(a + f1).0 * wave
+                        + dir(2 * a + f2).0 * wave * 2 / 3
+                        + dir(3 * a + f3).0 * wave / 2;
+                    step(m, a, r0 * (1024 * 1024 + swing) / (1024 * 1024))
                 })
                 .collect();
             let ok: Vec<bool> = pts.iter().map(|&q| self.site.kind(q) != SEA).collect();
@@ -791,7 +802,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         self.free = true;
         // The net becomes a graph once; the pieces of a block that was
         // split are cut from its outline and looked at again.
-        let graph = graph::build(&self.lines, self.m, half, merge);
+        let graph = graph::build(&self.lines, self.m, half, merge, |_| false);
         let mut todo: Vec<(Vec<P>, u32)> = graph
             .faces()
             .iter()

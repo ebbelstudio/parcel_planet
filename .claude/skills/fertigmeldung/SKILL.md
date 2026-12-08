@@ -12,4 +12,5 @@ Jede Abschlussmeldung enthält:
 3. **Nicht geprüft** mit Grund, z. B. zweites Betriebssystem nicht verfügbar. (nur Absprache)
 4. **Pflicht-Prüfung aus `CLAUDE.md`:** Worktree, bestehender Code, Tests, Performance und Speicher (Zahlen aus `pp-loadtest` oder `perf.stats` vorher/nachher), Spielmechanik. (nur Absprache)
 5. **Neue Entscheidungen**, die ins Design-Dokument gehören. (nur Absprache)
-6. `git status` und Branch. (nur Absprache)
+6. `git status` und Branch, und ob der Branch über `scripts/merge-to-main.sh` in main ist. (Wächter: `scripts/githooks/reference-transaction`)
+7. **Feature-Register:** neues Feature in `docs/features.md` eingetragen, mit Wächter-Test. (Wächter: `features_register_is_valid`)

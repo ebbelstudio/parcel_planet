@@ -1,6 +1,8 @@
-// Catalog of all fixed error codes: E-<SYSTEM>-<NUMBER>.
-// Every code that is logged or returned anywhere in the game must be listed here.
-// The test `catalog::tests::catalog_is_valid` checks format, uniqueness and order.
+// Error codes of Parcel Planet: E-<SYSTEM>-<NUMBER>.
+// Every game code that is logged or returned anywhere in the game must be listed here.
+// Codes of the engine crates (E-CRASH, E-L10N, E-RPC, E-TEL) are in engine/telemetry/error-codes.ron.
+// Programs add this list at start (telemetry::Catalog::add_codes). The test
+// `game_catalog_is_valid` in crates/protocol checks format, uniqueness, order and overlap.
 // Fields: code, system (the logging system), summary (one line), details (what it means, what to do).
 [
     (
@@ -88,12 +90,6 @@
         details: "Die Weltansicht fragt weather.at am Hafen der Stadt ab, um die Wellen zu zeichnen. Die Abfrage ist fehlgeschlagen; die Wellen bleiben, wie sie waren. Fehlermeldung im Log ansehen und weather.at in pp-headless an derselben Stelle aufrufen.",
     ),
     (
-        code: "E-CRASH-0001",
-        system: "crash",
-        summary: "Panic: das Programm ist abgestürzt.",
-        details: "Bericht liegt unter crashes/<zeit>/. Mit replay.run auf den Ordner nachstellen.",
-    ),
-    (
         code: "E-HEADLESS-0001",
         system: "headless",
         summary: "Methode nur im Entwicklermodus.",
@@ -130,24 +126,6 @@
         details: "Eine Methode ist abgestürzt. Bis zu game.new oder game.load werden Spielmethoden abgelehnt. Bericht unter crashes/.",
     ),
     (
-        code: "E-L10N-0001",
-        system: "l10n",
-        summary: "Text-Schlüssel fehlt.",
-        details: "Ein Schlüssel wird benutzt, steht aber nicht in locales/. In allen Sprachen eintragen.",
-    ),
-    (
-        code: "E-L10N-0002",
-        system: "l10n",
-        summary: "Text-Schlüssel ohne Wert.",
-        details: "Der Schlüssel steht in locales/, hat aber keinen Text.",
-    ),
-    (
-        code: "E-L10N-0003",
-        system: "l10n",
-        summary: "Fehler beim Formatieren eines Textes.",
-        details: "Argumente passen nicht zum Fluent-Text, z. B. fehlende Variable.",
-    ),
-    (
         code: "E-QUERY-0001",
         system: "query",
         summary: "Unbekannte Abfrage.",
@@ -170,54 +148,6 @@
         system: "query",
         summary: "Objekt nicht vorhanden.",
         details: "Die abgefragte ID existiert nicht (mehr).",
-    ),
-    (
-        code: "E-RPC-0001",
-        system: "rpc",
-        summary: "Anfrage ist kein gültiges JSON.",
-        details: "Jede Zeile auf der Steuerschnittstelle muss genau ein JSON-RPC-2.0-Objekt sein.",
-    ),
-    (
-        code: "E-RPC-0002",
-        system: "rpc",
-        summary: "Anfrage ist kein gültiges JSON-RPC 2.0.",
-        details: "Pflichtfelder: jsonrpc = \"2.0\", method, optional params und id.",
-    ),
-    (
-        code: "E-RPC-0003",
-        system: "rpc",
-        summary: "Unbekannte Methode.",
-        details: "Die Methode ist in diesem Programm nicht vorhanden. Liste über rpc.methods.",
-    ),
-    (
-        code: "E-RPC-0004",
-        system: "rpc",
-        summary: "Ungültige Parameter.",
-        details: "Die Parameter passen nicht zur Methode. Die Fehlermeldung nennt das Feld.",
-    ),
-    (
-        code: "E-RPC-0005",
-        system: "rpc",
-        summary: "Interner Fehler beim Ausführen einer Methode.",
-        details: "Die Methode ist mit einem Fehler oder Panic abgebrochen. errors.list und crashes/ ansehen.",
-    ),
-    (
-        code: "E-RPC-0006",
-        system: "rpc",
-        summary: "Steuerport abgelehnt: Verbindung nicht von localhost.",
-        details: "Der Steuerport nimmt nur Verbindungen von 127.0.0.1 oder ::1 an.",
-    ),
-    (
-        code: "E-RPC-0007",
-        system: "rpc",
-        summary: "Steuerport konnte nicht geöffnet werden.",
-        details: "Port belegt oder keine Berechtigung. Anderen Port mit --control-port wählen.",
-    ),
-    (
-        code: "E-RPC-0008",
-        system: "rpc",
-        summary: "Unbekanntes Abonnement.",
-        details: "events.poll oder events.unsubscribe mit einer ID, die es nicht (mehr) gibt.",
     ),
     (
         code: "E-SIM-0001",
@@ -250,22 +180,10 @@
         details: "Belegung eines Gebäudes stimmt nicht oder überschreitet die Kapazität.",
     ),
     (
-        code: "E-TEL-0001",
-        system: "telemetry",
-        summary: "Logdatei konnte nicht geschrieben werden.",
-        details: "Ordner logs/ fehlt oder ist schreibgeschützt. Einträge bleiben im Speicher über log.tail lesbar.",
-    ),
-    (
-        code: "E-TEL-0002",
-        system: "telemetry",
-        summary: "Absturzbericht konnte nicht geschrieben werden.",
-        details: "Ordner crashes/ fehlt oder ist schreibgeschützt.",
-    ),
-    (
-        code: "E-TEL-0003",
-        system: "telemetry",
-        summary: "Unbekannter Fehlercode geloggt.",
-        details: "Ein Logeintrag nennt einen Code, der nicht in crates/telemetry/error-codes.ron steht. Code dort eintragen.",
+        code: "E-SIM-0006",
+        system: "sim",
+        summary: "Auto nicht bei seinem Besitzer (car.with_its_owner).",
+        details: "Jedes Auto gehört genau einem Einwohner und steht dort, wo er ist, oder fährt mit ihm. Ein Auto ohne Besitzer, an einem anderen Ort oder doppelt vergeben ist ein Fehler.",
     ),
     (
         code: "E-UI-0001",

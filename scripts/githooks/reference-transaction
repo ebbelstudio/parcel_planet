@@ -1,0 +1,37 @@
+#!/bin/sh
+# Locks the branch main: it moves only through scripts/merge-to-main.sh.
+# The gate writes the commit it is about to fast-forward to into
+# <git-common-dir>/pp-merge-gate; any other update of refs/heads/main is refused.
+# Keith alone may unlock it for one command: PP_MAIN_UNLOCK="<reason>" git ...
+# (logged in <git-common-dir>/pp-main-unlock.log). Installed by
+# scripts/install-hooks.sh.
+[ "$1" = "prepared" ] || exit 0
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
+current=$(git rev-parse -q --verify refs/heads/main 2>/dev/null || true)
+zero=0000000000000000000000000000000000000000
+status=0
+while read -r old new ref; do
+    [ "$ref" = "refs/heads/main" ] || continue
+    [ "$old" = "$new" ] && continue
+    # git pack-refs / gc: writes main into packed-refs unchanged, then drops the
+    # loose file (new = zero). main itself does not move.
+    [ "$new" = "$current" ] && continue
+    [ "$new" = "$zero" ] && continue
+    if [ -f "$common/pp-merge-gate" ] && [ "$(cat "$common/pp-merge-gate")" = "$new" ]; then
+        continue
+    fi
+    if [ -n "${PP_MAIN_UNLOCK:-}" ]; then
+        echo "$(date '+%Y-%m-%d %H:%M:%S') main $old -> $new: $PP_MAIN_UNLOCK" >> "$common/pp-main-unlock.log"
+        echo "main unlocked: $PP_MAIN_UNLOCK" >&2
+        continue
+    fi
+    cat >&2 <<MSG
+main is locked: changes reach main only through the merge gate.
+Commit on your own branch in your worktree, then run from there:
+    scripts/merge-to-main.sh
+It merges main into the branch, checks for lost lines and changed tests,
+runs the tests and fast-forwards main (skill zusammenfuehren).
+MSG
+    status=1
+done
+exit $status

@@ -1,9 +1,11 @@
 //! The game: state, fixed time step, command execution.
 
+use crate::cars::Cars;
 use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
 use crate::clock::Clock;
 use crate::land::Land;
 use crate::license::{self, LicenseChange, Licensing};
+use crate::localtime::{self, LocalTime};
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
 use crate::score::FirmStats;
@@ -22,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 8;
+pub const SAVE_FORMAT_VERSION: u16 = 9;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -113,6 +115,8 @@ pub struct State {
     pub cities: Vec<City>,
     pub buildings: Vec<Building>,
     pub citizens: Citizens,
+    /// Private cars, each with its owner (`Citizens::car`).
+    pub cars: Cars,
     pub firms: Vec<Firm>,
     pub vehicles: Vec<VehicleRecord>,
     pub ledger: Ledger,
@@ -183,6 +187,8 @@ pub struct Game {
     pub(crate) state: State,
     /// The planet and the ground of the cities: computed, never saved.
     pub(crate) land: Arc<Land>,
+    /// Local time of the cities, from the planet: computed, never saved.
+    pub(crate) local: LocalTime,
     queue: Queue,
     watch: Watch,
     due: Vec<u32>,
@@ -254,11 +260,17 @@ impl Game {
             cities: generated.cities,
             buildings: generated.buildings,
             citizens: generated.citizens,
+            cars: Cars::default(),
             firms: Vec::new(),
             vehicles: Vec::new(),
             ledger: Ledger::default(),
             licensing: Licensing::default(),
         };
+        state.cars = Cars::assign(
+            &mut state.citizens,
+            settings.seed,
+            &content.balance.citizens.car_owner_permille,
+        );
         if setup.open_markets {
             state.licensing.open = state.countries.iter().map(|c| c.id).collect();
         }
@@ -333,7 +345,9 @@ impl Game {
 
         let mut game = Game::assemble(content, rules, state, land);
         for c in 0..game.state.citizens.len() as u32 {
-            game.schedule_day(c, 0, Tick::ZERO);
+            let city = usize::from(game.state.citizens.city[c as usize]);
+            let day = game.local.day(city, Tick::ZERO);
+            game.schedule_day(c, day, Tick::ZERO);
         }
         Ok((game, events))
     }
@@ -341,11 +355,15 @@ impl Game {
     fn assemble(content: Arc<ContentSet>, rules: Rules, state: State, land: Arc<Land>) -> Game {
         // Horizon of two days: every citizen event lies within that.
         let queue = Queue::new(rules.clock.ticks_per_day * 2);
+        let (zero_deg, offsets) =
+            localtime::city_offsets(&land, content.balance.time.time_zone_step_minutes);
+        let local = LocalTime::new(&rules.clock, zero_deg, offsets);
         Game {
             content,
             rules,
             state,
             land,
+            local,
             queue,
             watch: Watch::default(),
             due: Vec::new(),
@@ -860,10 +878,18 @@ impl Game {
         self.state.settings.seed
     }
 
-    /// Plan `day` for a citizen who is at home.
+    /// Local day of a citizen's city at `tick`.
+    fn citizen_day(&self, c: u32, tick: Tick) -> u64 {
+        let city = usize::from(self.state.citizens.city[c as usize]);
+        self.local.day(city, tick)
+    }
+
+    /// Plan `day` (local to the citizen's city) for a citizen who is at home.
     fn schedule_day(&mut self, c: u32, day: u64, now: Tick) {
         let clock = &self.rules.clock;
         let cit = &self.state.citizens;
+        let city = usize::from(cit.city[c as usize]);
+        let local = &self.local;
         let class = cit.class[c as usize] as usize;
         let home = cit.home[c as usize];
         if let Some(work) = cit.work_of(c).filter(|_| clock.is_workday(day)) {
@@ -878,7 +904,7 @@ impl Game {
             let mode = cit.travel_mode(c, &self.rules.modes);
             let dist = self.building_distance(home, work);
             let travel = self.rules.travel_ticks(dist, mode);
-            let arrive = clock.at(day, start_minute);
+            let arrive = local.at(clock, city, day, start_minute);
             let leave = Tick(arrive.0.saturating_sub(travel));
             self.schedule(c, now, leave, NextKind::LeaveHome);
         } else if self.errand_today(c, day, class) {
@@ -890,10 +916,10 @@ impl Game {
                     ROLL_ERRAND_TIME,
                     self.rules.errand_spread + 1,
                 );
-            let at = clock.at(day, minute);
+            let at = local.at(clock, city, day, minute);
             self.schedule(c, now, at, NextKind::LeaveHome);
         } else {
-            let at = clock.at(day + 1, 0);
+            let at = local.at(clock, city, day + 1, 0);
             self.schedule(c, now, at, NextKind::PlanDay);
         }
     }
@@ -911,7 +937,7 @@ impl Game {
 
     fn handle_citizen(&mut self, c: u32, tick: Tick, events: &mut Vec<EventEnvelope>) {
         let i = c as usize;
-        let day = self.rules.clock.day(tick);
+        let day = self.citizen_day(c, tick);
         match NextKind::from_u8(self.state.citizens.next_kind[i]) {
             NextKind::PlanDay => self.schedule_day(c, day, tick),
             NextKind::LeaveHome => {
@@ -938,6 +964,9 @@ impl Game {
                     CitizenActivity::Shopping => CitizenState::AtShop,
                 };
                 self.state.citizens.state[i] = state as u8;
+                if let Some(car) = self.state.citizens.car_of(c) {
+                    self.state.cars.park(car, at);
+                }
                 if self.watched(c) {
                     let mut em = Emitter {
                         next_id: &mut self.state.next_event_id,
@@ -1005,6 +1034,9 @@ impl Game {
             .rules
             .travel_ticks(self.building_distance(from, to), mode);
         let arrival = tick.plus(ticks);
+        if let Some(car) = self.state.citizens.car_of(c) {
+            self.state.cars.depart(car, from, tick.0);
+        }
         let cit = &mut self.state.citizens;
         cit.state[i] = CitizenState::Travelling as u8;
         cit.location[i] = to;
@@ -1049,6 +1081,7 @@ impl Game {
     /// Estimated memory of the simulation state in bytes.
     pub fn memory_estimate(&self) -> usize {
         self.state.citizens.memory_bytes()
+            + self.state.cars.memory_bytes()
             + self.state.buildings.capacity() * std::mem::size_of::<Building>()
             + self.state.cities.capacity() * std::mem::size_of::<City>()
             + self.state.vehicles.capacity() * std::mem::size_of::<VehicleRecord>()
