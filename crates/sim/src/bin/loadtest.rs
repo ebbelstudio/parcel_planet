@@ -68,7 +68,7 @@ fn planet_rows(content: &ContentSet) -> String {
     let wg = &content.worldgen["default"].planets["standard"];
     let params = sim::land::planet_params(wg);
     let mut out = String::from(
-        "\n| Startwert | Versuch | Planet suchen (neues Spiel) | Planet bauen (Laden) |\n| --- | --- | --- | --- |\n",
+        "\n| Startwert | Versuch | Planet suchen (neues Spiel) | Planet bauen (Laden) | Fernnetz (erste Abfrage) |\n| --- | --- | --- | --- | --- |\n",
     );
     for seed in PLANET_SEEDS {
         let t = Instant::now();
@@ -79,12 +79,17 @@ fn planet_rows(content: &ContentSet) -> String {
         let t = Instant::now();
         let again = planet::generate::attempt_world(seed, attempt, &params);
         let rebuild = t.elapsed();
+        let t = Instant::now();
+        let net = planet::network::Network::build(&again, &sim::land::net_params(&wg.network));
+        let network = t.elapsed();
+        assert!(net.checks.valid(), "seed {seed}: {:?}", net.checks);
         let _ = writeln!(
             out,
-            "| {seed} | {} | {:.0} ms | {:.0} ms |",
+            "| {seed} | {} | {:.0} ms | {:.0} ms | {:.0} ms |",
             again.attempt + 1,
             ms(search),
-            ms(rebuild)
+            ms(rebuild),
+            ms(network)
         );
     }
     out
