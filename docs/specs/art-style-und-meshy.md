@@ -15,7 +15,7 @@ Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, 
 
 ## Palette
 
-26 feste Farben (Salbeigrün und Tannengrün am 07.12.2026 von Keith ergänzt). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
+28 feste Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026 von Keith ergänzt, damit sich die sechs Staatsfarben klar unterscheiden). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
 
 | Gruppe | Name | Hex | Verwendung |
 | --- | --- | --- | --- |
