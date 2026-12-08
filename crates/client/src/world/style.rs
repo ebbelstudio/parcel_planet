@@ -267,6 +267,11 @@ pub struct PlotStyle {
     /// Models that furnish green yards; `front_prop` (an index) goes into
     /// deep front gardens.
     pub garden_props: Vec<String>,
+    /// Drive and gateway width, how far the drive reaches past the back of
+    /// the house, gateway height.
+    pub drive_m: f32,
+    pub drive_past_m: f32,
+    pub passage_height_m: f32,
     pub garden_props_max: usize,
     pub garden_prop_margin_m: f32,
     pub front_prop: usize,

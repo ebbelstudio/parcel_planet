@@ -111,6 +111,10 @@ pub struct CityView {
     /// Street furniture: props for the scatter, advertising spaces.
     pub street_props: Vec<(String, Transform)>,
     pub adverts: Vec<(furniture::Item, Vec3)>,
+    /// Street props and advertising spaces placed along the streets.
+    pub furniture_placed: (usize, usize),
+    /// Plots with a drive and with a gateway (`city.plots` access).
+    pub plot_access: (usize, usize),
     /// Ground cover meshes per terrain chunk, flowers until they are spawned.
     pub cover: HashMap<(usize, usize), Mesh>,
     /// Gardens and parks per terrain chunk.
@@ -680,6 +684,8 @@ fn start_game(
         streets: streets.surface,
         lamp_glow: streets.glow,
         lamp_lights: streets.lights,
+        furniture_placed: (streets.props.len(), streets.adverts.len()),
+        plot_access: (0, 0),
         street_props: streets.props,
         adverts: streets.adverts,
         cover: cover.chunks,
@@ -725,6 +731,10 @@ fn populate(
         .unwrap_or_default();
     let style = world.resource::<WorldStyle>().clone();
     let plot_list = plots::Plot::list(&link.query("city.plots", &json!({"city": link.city})).unwrap_or_default());
+    view.plot_access = (
+        plot_list.iter().filter(|p| p.access == plots::Access::Drive).count(),
+        plot_list.iter().filter(|p| p.access == plots::Access::Passage).count(),
+    );
     let by_building: HashMap<u64, &plots::Plot> =
         plot_list.iter().filter_map(|p| Some((p.building?, p))).collect();
     let kit = view.kit.clone();
@@ -1099,6 +1109,10 @@ pub fn stats(world: &mut World) -> Value {
         "city": view.name,
         "buildings": view.buildings.len(),
         "scatter_items": view.scatter_items,
+        "street_props": view.furniture_placed.0,
+        "advert_spaces": view.furniture_placed.1,
+        "plots_with_drive": view.plot_access.0,
+        "plots_with_gateway": view.plot_access.1,
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,

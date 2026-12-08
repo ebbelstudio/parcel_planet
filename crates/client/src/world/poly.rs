@@ -2,6 +2,8 @@
 //! from the game as polygons (`city.plots` outline, `city.blocks` outline).
 //! Points are `[x, z]` in whatever plane the caller works in.
 
+use bevy::math::Vec2;
+
 /// Twice the signed area: positive when the points run counter-clockwise
 /// (x right, z up).
 pub fn area2(pts: &[[f32; 2]]) -> f32 {
@@ -194,6 +196,73 @@ pub fn cut(pts: &[[f32; 2]], from_start: f32, from_end: f32) -> Vec<[f32; 2]> {
         d += l;
     }
     out
+}
+
+/// Unit direction from the first point of `line` to where the line first
+/// reaches `r` away from it (to the last point when it never does).
+pub fn heading_at(line: &[Vec2], r: f32) -> Option<Vec2> {
+    let o = *line.first()?;
+    let p = crossing(line, r).map_or(*line.last()?, |(p, _)| p);
+    let d = p - o;
+    (d.length() > 1e-4).then(|| d / d.length())
+}
+
+/// Where `line` first gets `r` away from its first point, with the index of
+/// the point after the crossing.
+fn crossing(line: &[Vec2], r: f32) -> Option<(Vec2, usize)> {
+    let o = *line.first()?;
+    for (i, w) in line.windows(2).enumerate() {
+        if w[1].distance(o) < r {
+            continue;
+        }
+        // |w0 + (w1 - w0) s - o| = r, the larger root in [0, 1]
+        let (a, d) = (w[0] - o, w[1] - w[0]);
+        let (qa, qb, qc) = (d.dot(d), 2.0 * a.dot(d), a.dot(a) - r * r);
+        if qa < 1e-9 {
+            return Some((w[1], i + 1));
+        }
+        let s = (-qb + (qb * qb - 4.0 * qa * qc).max(0.0).sqrt()) / (2.0 * qa);
+        return Some((w[0] + d * s.clamp(0.0, 1.0), i + 1));
+    }
+    None
+}
+
+/// The polyline with its ends cut back to where it leaves a circle of
+/// `from_start` around its first point and of `from_end` around its last;
+/// each cut end then runs `lead` metres straight away from its circle's
+/// centre before it joins the line. Empty when the circles leave no line.
+pub fn clip_circles(pts: &[[f32; 2]], from_start: f32, from_end: f32, lead: f32) -> Vec<[f32; 2]> {
+    let line: Vec<Vec2> = pts.iter().map(|p| Vec2::from(*p)).collect();
+    let one_end = |line: &[Vec2], r: f32| -> Option<Vec<Vec2>> {
+        if r <= 1e-4 {
+            return Some(line.to_vec());
+        }
+        let (p, i) = crossing(line, r)?;
+        let dir = (p - line[0]).normalize_or_zero();
+        let mut out = vec![p];
+        // the straight lead only when the line goes on beyond it
+        let rest = &line[i..];
+        if rest.first().is_some_and(|q| q.distance(p) > lead * 1.5) {
+            out.push(p + dir * lead);
+        }
+        out.extend_from_slice(rest);
+        Some(out)
+    };
+    let Some(a) = one_end(&line, from_start) else { return Vec::new() };
+    let mut back: Vec<Vec2> = a.into_iter().rev().collect();
+    let end = *line.last().unwrap_or(&Vec2::ZERO);
+    // the end circle is centred on the original last point
+    if back.first().is_none_or(|p| p.distance(end) > 1e-4) {
+        return Vec::new();
+    }
+    let Some(b) = one_end(&back, from_end) else { return Vec::new() };
+    back = b.into_iter().rev().collect();
+    // both cuts must leave the line in order: the start cut lies outside the
+    // end circle
+    if back.len() < 2 || back[0].distance(end) < from_end - 1e-3 {
+        return Vec::new();
+    }
+    back.iter().map(|p| p.to_array()).collect()
 }
 
 /// The polyline with every corner that turns more than `min_deg` rounded by
