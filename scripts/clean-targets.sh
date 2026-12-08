@@ -17,6 +17,12 @@
 #      worktrees and the main checkout, then target/debug/incremental of the
 #      busy-free rest.
 #
+# Both modes also prune stale build units of the workspace's own crates
+# (target/<profile>/build/<crate>/<hash>/): every code change leaves a new
+# hash folder behind, which made target/ grow to 18 GB in one worktree. Per
+# crate the KEEP_UNITS newest folders stay, older ones go once they are
+# older than an hour. Worktrees with a running build are skipped.
+#
 # --dry-run: only print what would be removed (works with both modes).
 set -eu
 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
@@ -24,6 +30,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
 MIN_FREE_GB=${MIN_FREE_GB:-20}
+KEEP_UNITS=${KEEP_UNITS:-10}
 
 auto=""
 dry=""
@@ -115,8 +122,45 @@ remove() {
     fi
 }
 
+# Removes old build units of the workspace crates in checkout $1.
+prune_units() {
+    w=$1
+    names=$(sed -n 's/^name *= *"\(.*\)"/\1/p' "$w"/crates/*/Cargo.toml "$w"/engine/*/Cargo.toml 2>/dev/null | sort -u)
+    for profile in "$w"/target/*/build; do
+        [ -d "$profile" ] || continue
+        for n in $names; do
+            [ -d "$profile/$n" ] || continue
+            ls -t "$profile/$n" | tail -n "+$(( KEEP_UNITS + 1 ))" | while IFS= read -r h; do
+                u="$profile/$n/$h"
+                [ -n "$(find "$u" -maxdepth 0 -mmin +60)" ] || continue
+                if [ -n "$dry" ]; then
+                    echo "$u"
+                else
+                    rm -rf "$u" && echo "$u"
+                fi
+            done
+        done
+    done
+}
+
+prune_all_units() {
+    for w in "$root" "$root"/.worktrees/*; do
+        [ -d "$w/target" ] || continue
+        in_use "$w" "$builds" && { log "skipping units of $w: build running"; continue; }
+        before=$(du -sk "$w/target" | cut -f1)
+        count=$(prune_units "$w" | wc -l | tr -d ' ')
+        [ "$count" -gt 0 ] || continue
+        if [ -n "$dry" ]; then
+            log "would prune $count old build units in $w"
+        else
+            log "pruned $count old build units in $w ($(( (before - $(du -sk "$w/target" | cut -f1)) / 1024 )) MB)"
+        fi
+    done
+}
+
 busy=$(busy_dirs)
 builds=$(build_dirs)
+prune_all_units
 
 if [ -z "$auto" ]; then
     if [ -d "$root/target" ] && ! echo "$builds" | grep -qx "$root"; then
