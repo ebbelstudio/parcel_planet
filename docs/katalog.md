@@ -486,6 +486,38 @@ Private cars of a city: owner, wealth class, and the building where each is park
 {"city": 0}
 ```
 
+### `query.city.route`
+
+Fastest road route by car between two buildings of one city: lanes, waypoints in dm on the right-hand lane, length and free-flow time.
+
+```json
+{"from": 0, "to": 1}
+```
+
+### `query.car.trip`
+
+Planned trip of a car on the road: drive out and in, and per cell or junction its waypoints, speed and the game milliseconds its front enters and leaves it.
+
+```json
+{"car": 0}
+```
+
+### `query.city.traffic`
+
+Every car on the roads of a city now: position in dm, heading, on a lane or in a junction.
+
+```json
+{"city": 0}
+```
+
+### `query.city.lanes`
+
+Road net of a city: ways with their drawn centre line, right-hand lanes with cell boundaries, junctions and turning circles.
+
+```json
+{"city": 0}
+```
+
 ### `query.money.supply`
 
 Money created so far and its distribution over account kinds.

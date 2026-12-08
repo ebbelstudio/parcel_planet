@@ -336,6 +336,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let customs = ctx.read_single::<CustomsBalance>("balance/customs.ron");
     let ranking = ctx.read_single::<RankingBalance>("balance/ranking.ron");
     let fleet = ctx.read_single::<FleetBalance>("balance/fleet.ron");
+    let traffic = ctx.read_single::<TrafficBalance>("balance/traffic.ron");
 
     let (
         Some((time, time_src)),
@@ -346,8 +347,9 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         Some((customs, _)),
         Some((ranking, _)),
         Some((fleet, _)),
+        Some((traffic, _)),
     ) = (
-        time, citizens, prices, economy, licenses, customs, ranking, fleet,
+        time, citizens, prices, economy, licenses, customs, ranking, fleet, traffic,
     )
     else {
         return Err(ctx.issues);
@@ -376,6 +378,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             customs,
             ranking,
             fleet,
+            traffic,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -435,6 +438,7 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
     validate_ranking(ctx, c);
     validate_fleet(ctx, &c.balance.fleet);
+    validate_traffic(ctx, &c.balance.traffic);
     validate_customs(ctx, c);
     let l = &c.balance.licenses;
     if l.base_price_cents <= 0 || l.fee_cents < 0 {
@@ -1104,6 +1108,20 @@ fn validate_customs(ctx: &mut Ctx<'_>, c: &ContentSet) {
         if !c.parcel_tiers.contains_key(id) {
             err("fee_cents", format!("unknown parcel tier {id}"));
         }
+    }
+}
+
+fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
+    let mut err = |field: &str, msg: &str| ctx.entry_error("balance", "traffic", field, msg);
+    let (l, s, m) = t.speed_kmh;
+    if l == 0 || l > s || s > m || m > 200 {
+        err("speed_kmh", "speeds must be positive, rise with the road class and stay below 200");
+    }
+    if t.junction_speed_kmh == 0 || t.junction_speed_kmh > l {
+        err("junction_speed_kmh", "must be positive and at most the speed on a lane");
+    }
+    if t.car_length_dm < 20 || t.gap_dm == 0 {
+        err("car_length_dm", "a car is at least 2 m long and keeps a gap");
     }
 }
 

@@ -186,6 +186,18 @@
         details: "Jedes Auto gehört genau einem Einwohner und steht dort, wo er ist, oder fährt mit ihm. Ein Auto ohne Besitzer, an einem anderen Ort oder doppelt vergeben ist ein Fehler.",
     ),
     (
+        code: "E-SIM-0007",
+        system: "sim",
+        summary: "Fahrzeug nicht auf seiner Spur (traffic.on_road).",
+        details: "Ein fahrendes Fahrzeug liegt außerhalb der Fahrbahn, auf einer Spur links der Mittellinie oder in einer Kreuzung außerhalb der Kreuzungsfläche. Im Spurnetz (crates/sim/src/roads.rs) oder in der Fahrtplanung suchen.",
+    ),
+    (
+        code: "E-SIM-0008",
+        system: "sim",
+        summary: "Fahrzeuge zu dicht oder ineinander (traffic.no_overlap).",
+        details: "Zwei Fahrzeuge auf derselben Spur sind sich näher als eine Wagenlänge, oder zwei Zeitfenster derselben Zelle oder Kreuzung überschneiden sich. Die Belegung in crates/sim/src/traffic.rs prüfen.",
+    ),
+    (
         code: "E-UI-0001",
         system: "ui",
         summary: "Bedienelement ohne feste UI-ID.",
