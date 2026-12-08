@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "engine/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -9,6 +9,7 @@ license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
+det = { path = "engine/det" }
 sim = { path = "crates/sim" }
 protocol = { path = "crates/protocol" }
 l10n = { path = "crates/l10n" }

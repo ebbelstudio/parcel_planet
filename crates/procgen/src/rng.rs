@@ -7,17 +7,10 @@
 #[derive(Clone, Debug)]
 pub struct Rng(u64);
 
-/// Mixes a value into a 64-bit hash (SplitMix64 finaliser).
-pub fn mix(mut z: u64) -> u64 {
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
-}
+pub use det::mix;
 
 /// Stable 64-bit key of a text (FNV-1a), for kind names like "fence".
-pub fn key(text: &str) -> u64 {
-    text.bytes().fold(0xCBF2_9CE4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3))
-}
+pub use det::fnv1a as key;
 
 impl Rng {
     /// Stream for one object: world seed, kind name and any number of keys
@@ -73,4 +66,15 @@ pub fn noise2(seed: u64, x: f32, z: f32, cell: f32) -> f32 {
     let top = corner(0.0, 0.0) + (corner(1.0, 0.0) - corner(0.0, 0.0)) * sx;
     let bottom = corner(0.0, 1.0) + (corner(1.0, 1.0) - corner(0.0, 1.0)) * sx;
     top + (bottom - top) * sz
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Reference value from before the hashes moved to `det`.
+    #[test]
+    fn object_stream_never_changes() {
+        assert_eq!(Rng::for_object(42, "fence", &[1, 2]).next_u64(), 0x1d04_8237_9588_76fc);
+    }
 }
