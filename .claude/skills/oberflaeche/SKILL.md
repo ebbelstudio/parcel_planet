@@ -5,18 +5,18 @@ description: Nutzen, wenn an der Spieloberfläche gearbeitet wird, an UI-Kit, De
 
 # Oberfläche
 
-Spec: `docs/specs/ui-designsystem.md`. Code: `crates/ui_kit/` (Kit), `crates/client/` (pp-client).
+Spec: `docs/specs/ui-designsystem.md`. Code: `engine/ui_kit/` (Kit, Engine-Crate ohne Spielwissen), `crates/client/` (pp-client).
 
 ## Regeln
 
-- Farben, Abstände, Radien, Schriftgrößen, Dauern nur aus `crates/ui_kit/tokens.ron`, im Code über `Tokens`/`Styled`. (Test: `crates/ui_kit/tests/guards.rs` no_hard_coded_colors_or_texts, nur Farben und Text-Literale)
+- Farben, Abstände, Radien, Schriftgrößen, Dauern nur aus `crates/client/tokens.ron` (Firmenfarben heißen im Kit `ColorToken::Team`, Staatsfarben `ColorToken::Region`), im Code über `Tokens`/`Styled`. (Test: `crates/guards/tests/ui.rs` no_hard_coded_colors_or_texts, nur Farben und Text-Literale)
 - Sichtbare Texte nur als Schlüssel `ui-…` in `locales/de/ui.ftl` und `locales/en/ui.ftl`, nie als String im Code. (Test: guards.rs used_text_keys_exist_in_all_languages, every_ui_text_has_both_languages)
-- Kleinste Schrift 14 px bei 100 %, Text auf Flächen mindestens 4,5:1 Kontrast. (Test: `crates/ui_kit/src/tokens.rs` validate, body_text_is_readable)
+- Kleinste Schrift 14 px bei 100 %, Text auf Flächen mindestens 4,5:1 Kontrast. (Test: `engine/ui_kit/src/tokens.rs` validate, `crates/client/src/tokens.rs` body_text_is_readable)
 - Jedes bedienbare Element hat eine `UiId` `<bildschirm>.<bereich>.<element>`, Listen hängen Schlüssel an. Fehlt sie, loggt der Entwicklermodus E-UI-0001. (Test: model.rs tree_reports_missing_and_duplicate_ids; Laufzeit: dev_checks)
 - Bedienelemente ändern keinen Spielzustand: sie tragen ein `Intent` (Spielkommando als JSON oder Client-Kommando wie `ui.open`); der Client schickt es weiter (`crates/client/src/intents.rs`). (Wächter: guards client_does_not_depend_on_sim)
 - Status nie nur über Farbe: `status_light` und `toast` zeigen immer Icon und Text. (nur Absprache)
-- Neue Komponenten nur im Kit (`crates/ui_kit/src/widgets/build.rs`) und immer mit Eintrag in der Galerie (`crates/client/src/gallery.rs`). (nur Absprache)
-- Texteingaben über `text_input` (`crates/ui_kit/src/widgets/input.rs`) auf Bevys `TextInput`: Zeichensatz und Höchstlänge im `InputSpec`; Text, der nicht passt, wird mit E-UI-0025 abgelehnt. Code setzt Text mit `UiSetText`, der UI-Baum zeigt den getippten Text statt des Platzhalters. (Test: input.rs spec_checks_chars_and_length; Durchlauf per `--input type`)
+- Neue Komponenten nur im Kit (`engine/ui_kit/src/widgets/build.rs`) und immer mit Eintrag in der Galerie (`crates/client/src/gallery.rs`). (nur Absprache)
+- Texteingaben über `text_input` (`engine/ui_kit/src/widgets/input.rs`) auf Bevys `TextInput`: Zeichensatz und Höchstlänge im `InputSpec`; Text, der nicht passt, wird mit E-UI-0025 abgelehnt. Code setzt Text mit `UiSetText`, der UI-Baum zeigt den getippten Text statt des Platzhalters. (Test: input.rs spec_checks_chars_and_length; Durchlauf per `--input type`)
 - Bevy-Features nur im Workspace-`Cargo.toml` festlegen, nie je Crate: jede Abweichung baut Bevy ein weiteres Mal. (nur Absprache)
 
 ## Prüfen ohne Fenster-Bedienung

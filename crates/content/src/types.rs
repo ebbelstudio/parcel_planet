@@ -389,11 +389,15 @@ pub struct NetGen {
     pub split_room_m: (u32, u32),
     /// Streets run straight and turn only at kinks this far apart, by at
     /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
-    pub kink_every_m: (u32, u32),
+    /// The distance is a range for the centre and one for the outside.
+    pub kink_every_m: ((u32, u32), (u32, u32)),
     pub kink_max_deg: u32,
     pub kink_min_deg: u32,
-    /// Every kink also turns by up to this much by chance.
-    pub kink_jitter_deg: u32,
+    /// Every kink also turns by up to this much by chance: (centre, outside).
+    pub kink_jitter_deg: (u32, u32),
+    /// A street never turns further than this from the way it set out,
+    /// so it does not curl up.
+    pub turn_max_deg: u32,
     /// The town reaches out along its main roads and falls back between
     /// them, by this share of the radius in all.
     pub lobe_permille: u32,
@@ -967,6 +971,7 @@ pub struct Balance {
     pub customs: CustomsBalance,
     pub ranking: RankingBalance,
     pub fleet: FleetBalance,
+    pub traffic: TrafficBalance,
 }
 
 /// `balance/ranking.ron`: the score behind the firm ranking.
@@ -992,6 +997,46 @@ pub struct RankingBalance {
     /// Pace factor = expected / actual delivery time, clamped, in permille.
     pub pace_min_permille: u32,
     pub pace_max_permille: u32,
+}
+
+/// `balance/traffic.ron`: road traffic in the cities. Vehicles keep to
+/// their right-hand lane, keep their distance and never drive through
+/// each other.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TrafficBalance {
+    /// Speed limit per road class (lane, street, main road).
+    pub speed_kmh: (u32, u32, u32),
+    /// Speed while turning or crossing a junction.
+    pub junction_speed_kmh: u32,
+    /// A car and the least gap to the one ahead. Together they are the
+    /// shortest cell of a lane: one vehicle per cell.
+    pub car_length_dm: u32,
+    pub gap_dm: u32,
+    pub car_width_dm: u32,
+    /// Share of the street width that is carriageway, per road class, in
+    /// permille (as the client draws it: carriageway over carriageway plus
+    /// both sidewalks). A lane lies in the middle of its half.
+    pub carriageway_permille: (u32, u32, u32),
+    /// Street geometry as the client draws it: radius of rounded bends of
+    /// the centre line, of curb corners at junctions, and how far the
+    /// turning circle at a blind end reaches past the carriageway (its
+    /// centre lies as far back along the street).
+    pub bend_radius_dm: u32,
+    pub curb_radius_dm: u32,
+    pub turning_extra_dm: u32,
+}
+
+impl TrafficBalance {
+    pub fn speed_of(&self, class_index: usize) -> u32 {
+        let (l, s, m) = self.speed_kmh;
+        [l, s, m][class_index]
+    }
+
+    /// Length of a car plus the gap behind it.
+    pub fn spacing_dm(&self) -> u32 {
+        self.car_length_dm + self.gap_dm
+    }
 }
 
 /// `balance/fleet.ron`: fuel, service and breakdowns of vehicles. The

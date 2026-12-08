@@ -1,0 +1,266 @@
+//! Lanes, routes and road traffic (Keith, 08.12.2026): vehicles drive on
+//! the road, on the right, and never through each other.
+
+use content::ContentSet;
+use protocol::*;
+use serde_json::json;
+use sim::Game;
+use sim::roads::{Elem, RoadNet, dist};
+use sim::traffic::{self, hop_elem};
+use std::sync::{Arc, OnceLock};
+
+fn content() -> Arc<ContentSet> {
+    static CONTENT: OnceLock<Arc<ContentSet>> = OnceLock::new();
+    CONTENT
+        .get_or_init(|| {
+            Arc::new(
+                ContentSet::load_repo_default()
+                    .expect("valid content")
+                    .content,
+            )
+        })
+        .clone()
+}
+
+fn game(seed: u64, cities: u16, citizens: u32) -> Game {
+    let mut s = GameSettings::new(seed, SetupId::new("small_test").unwrap());
+    s.cities = Some(cities);
+    s.citizens = Some(citizens);
+    Game::new(s, content()).expect("game starts").0
+}
+
+/// Every point of the element, 1 m apart, lies on the asphalt; on a lane
+/// right of the centre line within the carriageway.
+fn check_on_road(net: &RoadNet, e: Elem) -> Result<(), String> {
+    let pts = net.elem_points(e);
+    let mut samples = Vec::new();
+    for w in pts.windows(2) {
+        let n = (dist(w[0], w[1]) / 10).max(1);
+        for k in 0..n {
+            samples.push((
+                w[0].0 + (w[1].0 - w[0].0) * k / n,
+                w[0].1 + (w[1].1 - w[0].1) * k / n,
+            ));
+        }
+    }
+    samples.extend(pts.last());
+    for p in samples {
+        match e {
+            Elem::Cell { dir, .. } => {
+                let (d, side) = net.lane_check(dir, p);
+                let hr = net.ways[net.dirs[dir as usize].way as usize].half_road_dm;
+                if side != 1 || d > hr || d == 0 {
+                    return Err(format!(
+                        "{e:?} point {p:?}: {d} dm from the centre, side {side}, half road {hr}"
+                    ));
+                }
+            }
+            Elem::Junction { j, .. } => {
+                if !net.on_junction(j, p) {
+                    return Err(format!("{e:?} point {p:?} off the junction"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn routes_keep_to_the_right_lane_on_the_road() {
+    let g = game(3, 2, 2000);
+    let mut routes = 0;
+    let mut missing = 0;
+    for city in 0..2u16 {
+        let net = g.roads(city);
+        let plots: Vec<u32> = (0..net.access.len() as u32)
+            .filter(|&p| net.access[p as usize].is_some())
+            .collect();
+        assert!(!plots.is_empty());
+        for (i, &a) in plots.iter().enumerate().step_by(7) {
+            let b = plots[(i * 31 + 17) % plots.len()];
+            if a == b {
+                continue;
+            }
+            let Some(r) = net.route(a, b) else {
+                missing += 1;
+                continue;
+            };
+            routes += 1;
+            assert!(r.len_dm > 0 && r.ms > 0);
+            for (e, _, _) in net.elems(&r) {
+                check_on_road(net, e).unwrap_or_else(|m| panic!("city {city} route {a}->{b}: {m}"));
+            }
+        }
+    }
+    assert!(routes > 30, "{routes} routes");
+    assert!(
+        missing * 20 <= routes,
+        "{missing} of {} pairs without route",
+        routes + missing
+    );
+}
+
+#[test]
+fn every_lane_point_is_on_the_right_of_the_road() {
+    let g = game(5, 1, 1500);
+    let net = g.roads(0);
+    for (di, d) in net.dirs.iter().enumerate() {
+        for k in 0..d.cells() {
+            check_on_road(net, Elem::Cell { dir: di as u32, k }).unwrap();
+        }
+    }
+    for (j, jn) in net.junctions.iter().enumerate() {
+        for &a in &jn.ins {
+            for &b in &jn.outs {
+                let ok = net.dirs[a as usize].way != net.dirs[b as usize].way
+                    || net.dirs[a as usize].forward == net.dirs[b as usize].forward
+                    || jn.turn.is_some();
+                if ok {
+                    check_on_road(
+                        net,
+                        Elem::Junction {
+                            j: j as u32,
+                            from: a,
+                            to: b,
+                        },
+                    )
+                    .unwrap();
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn cars_never_drive_through_each_other() {
+    let mut g = game(7, 1, 10_000);
+    let gap = i64::from(content().balance.traffic.car_length_dm);
+    let mut seen = 0;
+    let mut most = 0;
+    // a working morning: from 6:00 to 10:00 every minute
+    let ticks_per_minute = 6;
+    for t in 0..(10 * 60 * ticks_per_minute) {
+        g.step();
+        if t < 6 * 60 * ticks_per_minute || t % ticks_per_minute != 0 {
+            continue;
+        }
+        let now = g.now_ms();
+        let net = g.roads(0);
+        assert!(
+            g.occupancy(0).collisions().is_empty(),
+            "{:?}",
+            g.occupancy(0).collisions()
+        );
+        let mut on_lanes: Vec<(u32, i64, u32)> = Vec::new();
+        for (&car, trip) in g.trips() {
+            let Some(at) = traffic::locate(net, trip, now) else {
+                continue;
+            };
+            seen += 1;
+            let i = at.hop.unwrap();
+            let e = hop_elem(net, trip, i);
+            if let Elem::Cell { dir, k } = e {
+                let (d, side) = net.lane_check(dir, at.at);
+                assert!(
+                    side == 1 && d <= net.ways[net.dirs[dir as usize].way as usize].half_road_dm,
+                    "car {car} off its lane at {:?}",
+                    at.at
+                );
+                on_lanes.push((
+                    dir,
+                    net.dirs[dir as usize].bounds[k as usize] + at.along_dm,
+                    car,
+                ));
+            } else if let Elem::Junction { j, .. } = e {
+                assert!(net.on_junction(j, at.at), "car {car} off junction {j}");
+            }
+        }
+        most = most.max(on_lanes.len());
+        on_lanes.sort_unstable();
+        for w in on_lanes.windows(2) {
+            if w[0].0 == w[1].0 {
+                assert!(
+                    w[1].1 - w[0].1 >= gap,
+                    "cars {} and {} on lane {} only {} dm apart",
+                    w[0].2,
+                    w[1].2,
+                    w[0].0,
+                    w[1].1 - w[0].1
+                );
+            }
+        }
+    }
+    assert!(
+        seen > 100 && most > 5,
+        "{seen} car positions seen, at most {most} at once"
+    );
+    assert!(g.check_invariants().is_empty());
+}
+
+/// Morning rush hour of a small town, 7:30.
+fn rush_hour() -> Game {
+    let mut g = game(11, 1, 6000);
+    for _ in 0..(7 * 360 + 180) {
+        g.step();
+    }
+    assert!(!g.trips().is_empty(), "cars on the road at 7:30");
+    g
+}
+
+#[test]
+fn trips_are_queried_hop_by_hop_without_gaps() {
+    let g = rush_hour();
+    let (&car, trip) = g.trips().iter().next().unwrap();
+    let v = g.query("car.trip", &json!({"car": car})).unwrap();
+    assert_eq!(v["driving"], true);
+    let t = &v["trip"];
+    let hops = t["hops"].as_array().unwrap();
+    assert_eq!(hops.len(), trip.hops.len());
+    for w in hops.windows(2) {
+        assert_eq!(
+            w[0]["out_ms"], w[1]["in_ms"],
+            "a car leaves one piece as it enters the next"
+        );
+        let (a, b) = (
+            w[0]["points"].as_array().unwrap(),
+            w[1]["points"].as_array().unwrap(),
+        );
+        let (p, q) = (a.last().unwrap(), &b[0]);
+        let gap = ((p[0].as_i64().unwrap() - q[0].as_i64().unwrap()).abs())
+            .max((p[1].as_i64().unwrap() - q[1].as_i64().unwrap()).abs());
+        assert!(gap <= 2, "pieces join: {p} {q}");
+    }
+    for h in hops {
+        assert!(h["in_ms"].as_u64() < h["out_ms"].as_u64());
+    }
+    assert!(
+        t["drive_out"].as_array().unwrap().len() >= 2
+            && t["drive_in"].as_array().unwrap().len() >= 2
+    );
+    let traffic = g.query("city.traffic", &json!({"city": 0})).unwrap();
+    assert!(!traffic["cars"].as_array().unwrap().is_empty());
+    let lanes = g.query("city.lanes", &json!({"city": 0})).unwrap();
+    assert!(lanes["lanes"].as_array().unwrap().len() >= 2);
+    let r = g
+        .query("city.route", &json!({"from": trip.from, "to": trip.to}))
+        .unwrap();
+    assert_eq!(r["found"], true);
+    // the planned trip is never faster than the free road
+    assert!(
+        trip.hops.last().unwrap().out_ms - trip.hops[0].in_ms
+            >= r["free_ms"].as_u64().unwrap() * 9 / 10
+    );
+}
+
+#[test]
+fn traffic_survives_save_and_load() {
+    let mut a = rush_hour();
+    let mut b = Game::load(&a.save(), content()).expect("loads");
+    assert_eq!(a.checksum(), b.checksum());
+    for _ in 0..360 {
+        a.step();
+        b.step();
+    }
+    assert_eq!(a.checksum(), b.checksum(), "same traffic after loading");
+    assert!(b.check_invariants().is_empty());
+}

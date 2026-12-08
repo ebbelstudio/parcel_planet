@@ -455,6 +455,9 @@ def analyze(sample):
             "compact": round(4 * math.pi * block.area / block.length ** 2, 3), "corners": len(corner_angles),
             "corner_angles": [round(a) for a in corner_angles],
         }
+        if os.environ.get("CITY_RINGS"):  # block outlines for a look at single blocks
+            row["ring"] = [[round(x, 1), round(y, 1)] for x, y in ring_coords]
+            row["corner_points"] = [[round(x, 1), round(y, 1)] for x, y in corner_points]
         mine = [buildings[i] for i in members.get(index, [])]
         if coverage_ok:
             built_area = sum(b.area for b in mine)

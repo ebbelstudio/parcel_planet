@@ -17,6 +17,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | Lokalisierung | alle Texte und Formate, Glossar | alle | Fundament | `lokalisierung.md` |
 | Weltkugel | Maße, Kugelaufteilung, Gelände, Klima, Staaten, Fernverkehr und die Schnittstelle zur Stadtgenerierung | Simulation, Darstellung, Stadtgenerierung | Weltkugel | `weltkugel.md` |
 | Ortszeit | Weltzeit, Zeitzonen je Stadt, Sonnenrichtung; Tagesablauf, Öffnungszeiten, Schichten nach Ortszeit | Simulation, Oberfläche, Darstellung | Fundament | `ortszeit.md` |
+| Straßenverkehr | Spuren rechts, Kreuzungen, Wendekreise, Routen (A*), Zeitfenster ohne Durchfahren, Abfragen für die Darstellung | Simulation, Darstellung | Fundament | `strassenverkehr.md` |
 | Stadtgenerierung | Stadtplan aus dem Startwert: Netz, Blöcke, Parzellen, Belegung, Wachstum; Abfragen `city.*` | Simulation, Darstellung, procgen | Stadtgenerierung | `stadtgenerierung.md` |
 | Animation und Audio-Stil | Bewegung und Klang passend zur Optik, beides nur über Events | Darstellung, Ton | Animation, Ton | `animation.md`, `audio-stil.md` |
 

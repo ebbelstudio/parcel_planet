@@ -234,6 +234,10 @@ impl Game {
             }
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
             "city.cars" => self.q_city_cars(arg_u64(args, "city")?),
+            "city.route" => self.q_city_route(arg_u64(args, "from")?, arg_u64(args, "to")?),
+            "car.trip" => self.q_car_trip(arg_u64(args, "car")?),
+            "city.traffic" => Ok(self.q_city_traffic(self.city_arg(args)?)),
+            "city.lanes" => Ok(self.q_city_lanes(self.city_arg(args)?)),
             "money.supply" => Ok(self.q_money_supply()),
             "perf.counts" => Ok(json!({
                 "tick": self.state.tick,

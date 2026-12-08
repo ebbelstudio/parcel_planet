@@ -18,7 +18,7 @@ control = { path = "engine/control" }
 content = { path = "crates/content" }
 planet = { path = "crates/planet" }
 server = { path = "crates/server" }
-ui_kit = { path = "crates/ui_kit" }
+ui_kit = { path = "engine/ui_kit" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
