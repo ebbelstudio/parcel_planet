@@ -21,8 +21,8 @@ use ui_kit::tokens::{ColorToken, FontSize, FontWeight, Space};
 use ui_kit::widgets::build::*;
 use ui_kit::widgets::theme::color;
 use ui_kit::widgets::{
-    ButtonVariant, Explain, HudTone, SlantSide, Styled, Theme, UiActivatedMsg, UiElement,
-    UiIntent, UiText,
+    Explain, HudTone, SlantSide, Styled, Theme, UiActivatedMsg, UiElement,
+    UiText,
 };
 use ui_kit::{UiId, t, ui_id};
 
@@ -234,6 +234,26 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                                 FontSize::L,
                                 FontWeight::Bold,
                             ));
+                            p.spawn(Node {
+                                flex_grow: 1.0,
+                                ..default()
+                            });
+                            // The balance: an accent pill, a click opens the sheet.
+                            p.spawn(hud_pill(
+                                id(BALANCE_BUTTON),
+                                t("ui-hud-balance-explain"),
+                                client(OPEN_SHEET, json!({})),
+                            ))
+                            .with_children(|b| {
+                                b.spawn(icon("coins", ColorToken::TextPrimary));
+                                b.spawn(hud_text(
+                                    Some(id(BALANCE_AMOUNT)),
+                                    HudTone::Accent,
+                                    Label::Money(0),
+                                    FontSize::M,
+                                    FontWeight::Bold,
+                                ));
+                            });
                             p.spawn(hud_slant(HudTone::Dark, SlantSide::Right));
                         });
                     col.spawn(hud_plate(HudTone::Light))
@@ -246,6 +266,7 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                             p.spawn((
                                 UiElement::new(id(PLACE_PROGRESS), K::ProgressBar),
                                 Node {
+                                    flex_grow: 1.0,
                                     flex_direction: FlexDirection::Column,
                                     row_gap: px(tk.space(Space::S1)),
                                     ..default()
@@ -266,7 +287,8 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                                 });
                                 c.spawn((
                                     Node {
-                                        width: px(tk.size.slider_width),
+                                        width: Val::Percent(100.0),
+                                        min_width: px(tk.size.slider_width),
                                         ..default()
                                     },
                                     Styled::HudTrack,
@@ -281,23 +303,6 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                                         },
                                         Styled::HudTrackFill,
                                         BackgroundColor::default(),
-                                    ));
-                                });
-                            });
-                            p.spawn(balance_button()).with_children(|b| {
-                                b.spawn(icon("wallet", ColorToken::TextPrimary));
-                                b.spawn(Node {
-                                    flex_direction: FlexDirection::Column,
-                                    ..default()
-                                })
-                                .with_children(|c| {
-                                    c.spawn(caption(t("ui-hud-balance")));
-                                    c.spawn(hud_text(
-                                        Some(id(BALANCE_AMOUNT)),
-                                        HudTone::Light,
-                                        Label::Money(0),
-                                        FontSize::M,
-                                        FontWeight::Bold,
                                     ));
                                 });
                             });
@@ -623,24 +628,6 @@ fn spawn_timeline(parent: &mut ChildSpawnerCommands, theme: &Theme) {
 }
 
 /// The balance as a button: wallet icon, caption and amount; a click opens the sheet.
-fn balance_button() -> impl Bundle {
-    (
-        UiElement::new(id(BALANCE_BUTTON), K::Button),
-        bevy::ui_widgets::Button,
-        bevy::picking::hover::Hovered::default(),
-        UiIntent(client(OPEN_SHEET, json!({}))),
-        Node {
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::Center,
-            ..default()
-        },
-        Styled::Button(ButtonVariant::Subtle),
-        BackgroundColor::default(),
-        BorderColor::default(),
-        Explain(t("ui-hud-balance-explain")),
-    )
-}
-
 /// One line of the sheet: label left, value right (value id = `line`).
 fn sheet_line(parent: &mut ChildSpawnerCommands, line: &UiId, label: Label, value: Label) {
     parent

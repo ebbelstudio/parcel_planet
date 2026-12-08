@@ -89,6 +89,8 @@ pub struct Citizens {
     pub purpose: Vec<u8>,
     pub next_tick: Vec<u64>,
     pub next_kind: Vec<u8>,
+    /// Own car (index into `Cars`), `NO_CAR` without.
+    pub car: Vec<u32>,
 }
 
 impl Citizens {
@@ -104,6 +106,7 @@ impl Citizens {
             purpose: Vec::with_capacity(n),
             next_tick: Vec::with_capacity(n),
             next_kind: Vec::with_capacity(n),
+            car: Vec::with_capacity(n),
         }
     }
 
@@ -126,6 +129,7 @@ impl Citizens {
         self.purpose.push(purpose_to_u8(CitizenActivity::Home));
         self.next_tick.push(0);
         self.next_kind.push(NextKind::PlanDay as u8);
+        self.car.push(crate::cars::NO_CAR);
     }
 
     pub fn set_work(&mut self, citizen: u32, work: Option<u32>) {
@@ -137,8 +141,18 @@ impl Citizens {
         (w != NO_BUILDING).then_some(w)
     }
 
+    /// Car owners always drive their car; everybody else goes by the mode
+    /// of their wealth class (walk or bus).
     pub fn travel_mode(&self, citizen: u32, modes: &[u8; 3]) -> TravelMode {
+        if self.car_of(citizen).is_some() {
+            return TravelMode::Car;
+        }
         TravelMode::from_index(modes[self.class[citizen as usize] as usize])
+    }
+
+    pub fn car_of(&self, citizen: u32) -> Option<u32> {
+        let car = self.car[citizen as usize];
+        (car != crate::cars::NO_CAR).then_some(car)
     }
 
     pub fn home_id(&self, citizen: u32) -> BuildingId {
@@ -157,5 +171,6 @@ impl Citizens {
             + self.purpose.capacity()
             + self.next_tick.capacity() * 8
             + self.next_kind.capacity()
+            + self.car.capacity() * 4
     }
 }

@@ -1546,6 +1546,14 @@ fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price
     if t.day_start_hour >= 24 {
         err(ctx, time_src, "day_start_hour", "must be below 24".into());
     }
+    if t.time_zone_step_minutes == 0 || 1440 % t.time_zone_step_minutes != 0 {
+        err(
+            ctx,
+            time_src,
+            "time_zone_step_minutes",
+            "must divide a day (1440 minutes)".into(),
+        );
+    }
 
     let b = &c.balance.citizens;
     if b.class_share_permille.iter().sum::<u32>() != 1000 {
@@ -1567,12 +1575,20 @@ fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price
             err(ctx, cit_src, field, "must not exceed 1000".into());
         }
     }
-    if b.travel_mode.iter().any(|m| *m > 2) {
+    if b.travel_mode.iter().any(|m| *m > 1) {
         err(
             ctx,
             cit_src,
             "travel_mode",
-            "use 0 (walk), 1 (bus) or 2 (car)".into(),
+            "use 0 (walk) or 1 (bus); only car owners drive".into(),
+        );
+    }
+    if b.car_owner_permille.iter().any(|m| *m > 1000) {
+        err(
+            ctx,
+            cit_src,
+            "car_owner_permille",
+            "shares are permille, at most 1000".into(),
         );
     }
     if b.walk_speed_kmh == 0 || b.bus_speed_kmh == 0 || b.car_speed_kmh == 0 {

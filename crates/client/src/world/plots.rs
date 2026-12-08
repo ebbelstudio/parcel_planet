@@ -20,6 +20,26 @@ use procgen::mesh::Place;
 use procgen::Kit;
 use serde_json::Value;
 
+/// How a car reaches the yard (`city.plots` access): a drive beside the
+/// house, a gateway through a row house, or not at all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Access {
+    #[default]
+    None,
+    Drive,
+    Passage,
+}
+
+impl Access {
+    fn from_key(key: &str) -> Access {
+        match key {
+            "drive" => Access::Drive,
+            "passage" => Access::Passage,
+            _ => Access::None,
+        }
+    }
+}
+
 /// What lies around a house (`city.plots` yard).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Yard {
@@ -58,6 +78,7 @@ pub struct Plot {
     /// Four corners: front start, front end, back end, back start.
     pub outline: [(f64, f64); 4],
     pub yard: Yard,
+    pub access: Access,
     /// Neighbour plot ids in the row.
     pub left: Option<u64>,
     pub right: Option<u64>,
@@ -91,6 +112,7 @@ impl Plot {
                     [o(0), o(1), o(2), o(3)]
                 },
                 yard: Yard::from_key(p["yard"].as_str().unwrap_or_default()),
+                access: Access::from_key(p["access"].as_str().unwrap_or_default()),
                 left: p["left"].as_u64(),
                 right: p["right"].as_u64(),
                 front_deg: p["front_deg"].as_f64().unwrap_or(0.0) as f32,
@@ -210,34 +232,75 @@ impl Keepout {
 /// Firewall closing an open row end, in the house model's frame (front +Z,
 /// pivot bottom centre): a wall `thickness` thick against the side wall at
 /// x = `side` · w/2 (+1 left, -1 right seen from the house), as deep as the
-/// house, up to `eave` high with a gable to `ridge` in the middle. Covers the
-/// ragged edge the row models leave where the neighbour would stand.
-#[derive(Clone, Copy, Debug)]
+/// house and as high as the model's own side (`profile`: (z, height) from
+/// back to front, see `side_profile`), so that a flat roof gets a flat wall
+/// and a gable a gable. Covers the ragged edge the row models leave where
+/// the neighbour would stand.
+#[derive(Clone, Debug)]
 pub struct EndWall {
-    /// House footprint: width along the street, depth.
+    /// House footprint width along the street.
     pub w: f32,
-    pub d: f32,
-    pub eave: f32,
-    pub ridge: f32,
+    pub profile: Vec<[f32; 2]>,
     pub side: f32,
     pub thickness: f32,
     pub facade: u8,
 }
 
-pub fn end_wall(kit: &Kit, wall: EndWall) -> procgen::Mesh {
-    let EndWall { w, d, eave, ridge, side, thickness, facade } = wall;
-    let (x0, x1) = if side > 0.0 { (w / 2.0, w / 2.0 + thickness) } else { (-w / 2.0 - thickness, -w / 2.0) };
-    let (z0, z1) = (-d / 2.0, d / 2.0);
-    let mut m = procgen::town::gap_filler(kit, &[[x0, z0], [x1, z0], [x1, z1], [x0, z1]], eave, facade);
-    // gable on top: a triangular prism along x
-    let cap = kit.darker(facade, 1);
-    let centre = [(x0 + x1) / 2.0, (eave + ridge) / 2.0, 0.0];
-    for x in [x0, x1] {
-        m.convex_tri([x, eave, z0], [x, eave, z1], [x, ridge, 0.0], centre, facade);
+pub fn end_wall(kit: &Kit, wall: &EndWall) -> procgen::Mesh {
+    let mut m = procgen::Mesh::new();
+    let p = &wall.profile;
+    if p.len() < 2 {
+        return m;
     }
-    m.convex_quad([[x0, eave, z0], [x1, eave, z0], [x1, ridge, 0.0], [x0, ridge, 0.0]], centre, cap);
-    m.convex_quad([[x0, eave, z1], [x1, eave, z1], [x1, ridge, 0.0], [x0, ridge, 0.0]], centre, cap);
+    let (w, t, facade) = (wall.w, wall.thickness, wall.facade);
+    let (x0, x1) = if wall.side > 0.0 { (w / 2.0, w / 2.0 + t) } else { (-w / 2.0 - t, -w / 2.0) };
+    let xm = (x0 + x1) / 2.0;
+    let cap = kit.darker(facade, 1);
+    for pair in p.windows(2) {
+        let ([za, ya], [zb, yb]) = (pair[0], pair[1]);
+        if zb - za < 1e-4 {
+            continue;
+        }
+        let inside = [xm, (ya.min(yb)) / 2.0, (za + zb) / 2.0];
+        for x in [x0, x1] {
+            m.convex_quad([[x, 0.0, za], [x, 0.0, zb], [x, yb, zb], [x, ya, za]], inside, facade);
+        }
+        m.convex_quad([[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], inside, cap);
+    }
+    // the two ends, back and front
+    for (i, inward) in [(0, 1.0), (p.len() - 1, -1.0)] {
+        let [z, y] = p[i];
+        let centre = [xm, y / 2.0, z + inward];
+        m.convex_quad([[x0, 0.0, z], [x1, 0.0, z], [x1, y, z], [x0, y, z]], centre, facade);
+    }
     m
+}
+
+/// The outline of a model's side wall seen from the side: of the model's
+/// points (model frame) within `tol` of the side plane x = `side` · w/2, the
+/// highest in each `step`-long piece of depth, from back (-d/2) to front
+/// (d/2), with the ends carried out to the full depth. None when no point
+/// lies on that side.
+pub fn side_profile(points: &[[f32; 3]], w: f32, d: f32, side: f32, tol: f32, step: f32) -> Option<Vec<[f32; 2]>> {
+    let plane = side * w / 2.0;
+    let n = ((d / step).ceil() as usize).max(1);
+    let mut best: Vec<Option<[f32; 2]>> = vec![None; n];
+    for q in points.iter().filter(|q| (q[0] - plane).abs() <= tol && q[2].abs() <= d / 2.0 + tol) {
+        let z = q[2].clamp(-d / 2.0, d / 2.0);
+        let i = (((z + d / 2.0) / step) as usize).min(n - 1);
+        if best[i].is_none_or(|b| q[1] > b[1]) {
+            best[i] = Some([z, q[1]]);
+        }
+    }
+    let mut out: Vec<[f32; 2]> = best.into_iter().flatten().collect();
+    let (first, last) = (*out.first()?, *out.last()?);
+    if first[0] > -d / 2.0 + 1e-3 {
+        out.insert(0, [-d / 2.0, first[1]]);
+    }
+    if last[0] < d / 2.0 - 1e-3 {
+        out.push([d / 2.0, last[1]]);
+    }
+    Some(out)
 }
 
 /// What a yard brings besides its draped mesh: cars to place as models
@@ -265,15 +328,29 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
     let mut rng = SmallRng(seed ^ plot.id.wrapping_mul(0x9e37_79b9_7f4a_7c15));
     let door_x = (h0[0] + h1[0]) / 2.0;
     let front_room = hd - h1[1];
-    match plot.yard {
+    // garages and parking need a way in from the street; without one the
+    // yard is a garden (detached house) or paved (row)
+    let kind = match (plot.yard, plot.access) {
+        (Yard::Garage | Yard::Parking, Access::None) => {
+            if plot.attached {
+                Yard::Paved
+            } else {
+                Yard::Garden
+            }
+        }
+        (y, _) => y,
+    };
+    let lane = way_in(kit, plot, style, (h0, h1), &mut out);
+    let hw = plot.width / 2.0;
+    match kind {
         Yard::Garden | Yard::Garage => {
             poly::fill(&mut out.mesh, &outline, lawn_y * 0.5, kit.color("garden.lawn"));
             out.mesh.extend(&procgen::town::lawn(kit, plot.width - 0.3, plot.depth - 0.3));
             if front_room > 0.8 {
                 out.mesh.extend(&procgen::town::garden_path(kit, seed, &[[door_x, h1[1] + 0.3], [door_x, hd]], plot.id));
             }
-            if plot.yard == Yard::Garage {
-                garage(kit, plot, style, (h0, h1), &mut out, &mut rng);
+            if kind == Yard::Garage {
+                garage(kit, plot, style, (h0, h1), lane, &mut out, &mut rng);
             }
             garden_props(plot, style, (h0, h1), &mut out, &mut rng);
         }
@@ -288,11 +365,19 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
                 .filter(|&(room, _)| room >= bay_d + 0.3)
                 .collect();
             for (_, dir) in rows {
-                let count = ((plot.width - 0.6) / bay_w).floor().max(0.0) as usize;
+                // behind the house the drive takes a strip of the width
+                let (lo, hi) = match lane {
+                    Some((a, b)) if dir < 0.0 && plot.access == Access::Drive => {
+                        if a > 0.0 { (-hw + 0.3, a) } else { (b, hw - 0.3) }
+                    }
+                    _ => (-hw + 0.3, hw - 0.3),
+                };
+                let count = ((hi - lo) / bay_w).floor().max(0.0) as usize;
                 if count == 0 {
                     continue;
                 }
-                let x0 = -(count as f32) * bay_w / 2.0;
+                let mid = (lo + hi) / 2.0;
+                let x0 = mid - (count as f32) * bay_w / 2.0;
                 let paint = y + kit.num("road.paint_lift");
                 let bays = procgen::town::parking_bays(kit, procgen::town::Bays::Perpendicular, count, paint);
                 // the kit's curb runs along +Z with bays towards +X: turn it so
@@ -300,7 +385,7 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
                 let (anchor, yaw) = if dir > 0.0 {
                     ([x0, hd], std::f32::consts::FRAC_PI_2)
                 } else {
-                    ([-x0, -hd], -std::f32::consts::FRAC_PI_2)
+                    ([x0 + count as f32 * bay_w, -hd], -std::f32::consts::FRAC_PI_2)
                 };
                 out.mesh.extend_placed(&bays, &Place::at([anchor[0], 0.0, anchor[1]]).yaw(yaw));
                 for i in 0..count {
@@ -357,7 +442,7 @@ fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out
 
 /// Garage beside the house where the plot leaves room (driveway to the
 /// street, a car on it), otherwise behind it; no garage if neither fits.
-fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out: &mut YardParts, rng: &mut SmallRng) {
+fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), lane: Option<(f32, f32)>, out: &mut YardParts, rng: &mut SmallRng) {
     let (h0, h1) = house;
     let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
     let [gw, gd, gh] = style.garage_m;
@@ -366,11 +451,13 @@ fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
     let room = room_pos.max(room_neg);
     let colors = &style.end_wall_colors;
     let facade = kit.palette.index(&colors[plot.id as usize % colors.len().max(1)]).unwrap_or(0);
-    let (centre, beside) = if room >= gw + 0.4 {
+    let (centre, beside) = if room >= gw + 0.4 && plot.access == Access::Drive {
         let x = if side > 0.0 { h1[0] + 0.2 + gw / 2.0 } else { h0[0] - 0.2 - gw / 2.0 };
         ([x, h1[1] - gd / 2.0], true)
     } else if h0[1] + hd >= gd + 1.2 {
-        ([(h0[0] + h1[0]) / 2.0, h0[1] - 0.6 - gd / 2.0], false)
+        // behind the house at the end of the drive or the gateway
+        let x = lane.map_or((h0[0] + h1[0]) / 2.0, |(a, b)| ((a + b) / 2.0).clamp(-hw + gw / 2.0 + 0.2, hw - gw / 2.0 - 0.2));
+        ([x, h0[1] - 0.6 - gd / 2.0], false)
     } else {
         return;
     };
@@ -395,6 +482,45 @@ fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
             out.cars.push(([centre[0], z1 + 2.6], 0.0));
         }
     }
+}
+
+/// The way in from the street to the yard, in the plot frame: a drive
+/// `drive_m` wide on the free side of a detached house from the front edge
+/// to behind the house, or for a row house a gateway in the middle of the
+/// front with a paved lane through to the back. Returns the lane's x range.
+fn way_in(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out: &mut YardParts) -> Option<(f32, f32)> {
+    let (h0, h1) = house;
+    let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
+    let w = style.drive_m;
+    let y = kit.num("garden.lawn_height") + 0.015;
+    let paving = kit.color("road.sidewalk");
+    // the lane reaches a little past the back of the house
+    let back = (h0[1] - style.drive_past_m).max(-hd + 0.2);
+    let lane = match plot.access {
+        Access::None => return None,
+        Access::Drive => {
+            let (room_pos, room_neg) = (hw - h1[0], h0[0] + hw);
+            let (a, b) = if room_pos >= room_neg { (h1[0] + 0.1, (h1[0] + 0.1 + w).min(hw - 0.1)) } else { ((h0[0] - 0.1 - w).max(-hw + 0.1), h0[0] - 0.1) };
+            if b - a < w * 0.8 {
+                return None;
+            }
+            (a, b)
+        }
+        Access::Passage => {
+            let mid = (h0[0] + h1[0]) / 2.0;
+            let (a, b) = (mid - w / 2.0, mid + w / 2.0);
+            // the gateway: a dark opening in the facade under a lintel
+            let (top, z) = (style.passage_height_m, h1[1] + 0.03);
+            let c = [mid, top / 2.0, z - 1.0];
+            out.mesh.convex_quad([[a, 0.02, z], [b, 0.02, z], [b, top, z], [a, top, z]], c, kit.color("street.gateway"));
+            out.mesh.convex_quad([[a - 0.25, top, z], [b + 0.25, top, z], [b + 0.25, top + 0.3, z], [a - 0.25, top + 0.3, z]], c, kit.color("street.lintel"));
+            (a, b)
+        }
+    };
+    let (a, b) = lane;
+    poly::fill(&mut out.mesh, &[[a, back], [b, back], [b, hd], [a, hd]], y, paving);
+    out.mesh.extend_placed(&procgen::town::paving_joints(kit, b - a, hd - back, y + kit.num("road.paint_lift")), &Place::at([(a + b) / 2.0, 0.0, (hd + back) / 2.0]));
+    Some(lane)
 }
 
 /// An edge between two points rounded to 20 cm, the same from both ends.
@@ -605,10 +731,24 @@ mod tests {
             let y = yard(&kit, 1, &p, &style);
             assert!(y.mesh.triangle_count() > 10, "{kind:?}");
         }
-        // the house stands 3 m left of the centre: the garage takes the free side
+        // without a way in from the street there is no garage and no parking
         p.yard = Yard::Garage;
+        p.access = Access::None;
+        let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
+        assert!(g.max[1] < 0.5, "no garage without a drive");
+        p.yard = Yard::Parking;
+        assert!(yard(&kit, 5, &p, &style).cars.is_empty(), "no parking without a drive");
+        // the house stands 3 m left of the centre: drive and garage take the free side
+        p.yard = Yard::Garage;
+        p.access = Access::Drive;
         let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
         assert!((g.max[1] - style.garage_m[2]).abs() < 1e-3, "garage as high as styled");
+        assert!(g.max[2] >= p.depth / 2.0 - 1e-3, "the drive reaches the street");
+        // a gateway: an opening in the facade as high as styled
+        p.access = Access::Passage;
+        let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
+        assert!(g.max[1] >= style.passage_height_m, "gateway in the facade");
+        p.access = Access::Drive;
         // parking: a row of five bays in front of the house and one behind it
         p.yard = Yard::Parking;
         let cars = yard(&kit, 5, &p, &style).cars;
@@ -653,11 +793,23 @@ mod tests {
     }
 
     #[test]
-    fn end_walls_stand_against_the_open_side_and_reach_the_ridge() {
+    fn end_walls_follow_the_side_of_the_model() {
         let kit = kit();
-        let b = end_wall(&kit, EndWall { w: 8.0, d: 12.0, eave: 11.0, ridge: 15.0, side: -1.0, thickness: 0.3, facade: 0 }).bounds().unwrap();
+        // a gable house 8 x 12: eaves 11 m front and back, ridge 15 m in the
+        // middle; a chimney 2 m in from the side does not count
+        let gable = [[-4.0, 0.0, -6.0], [-4.0, 11.0, -6.0], [-4.0, 15.0, 0.0], [-4.0, 11.0, 6.0], [-4.0, 0.0, 6.0], [-2.0, 17.0, 1.0]];
+        let profile = side_profile(&gable, 8.0, 12.0, -1.0, 0.3, 0.5).unwrap();
+        let top = profile.iter().map(|p| p[1]).fold(0.0, f32::max);
+        assert!((top - 15.0).abs() < 1e-4, "{profile:?}");
+        let b = end_wall(&kit, &EndWall { w: 8.0, profile, side: -1.0, thickness: 0.3, facade: 0 }).bounds().unwrap();
         assert!((b.max[0] + 4.0).abs() < 1e-4 && (b.min[0] + 4.3).abs() < 1e-4);
         assert!((b.max[1] - 15.0).abs() < 1e-4 && (b.size()[2] - 12.0).abs() < 1e-4);
+        // a flat roof: the wall stays at the parapet, no gable above it
+        let flat = [[4.0, 0.0, -6.0], [4.0, 12.0, -6.0], [4.0, 12.0, 6.0], [4.0, 0.0, 6.0]];
+        let profile = side_profile(&flat, 8.0, 12.0, 1.0, 0.3, 0.5).unwrap();
+        let b = end_wall(&kit, &EndWall { w: 8.0, profile, side: 1.0, thickness: 0.3, facade: 0 }).bounds().unwrap();
+        assert!((b.max[1] - 12.0).abs() < 1e-4 && (b.min[0] - 4.0).abs() < 1e-4);
+        assert!(side_profile(&flat, 8.0, 12.0, -1.0, 0.3, 0.5).is_none());
     }
 
     #[test]

@@ -265,7 +265,17 @@ pub fn keep_following(
 
 /// Moves the camera to a preset (test interface). `None` when there is no
 /// world view or the preset is not a city preset.
-pub fn set_preset(world: &mut World, name: &str) -> Option<Value> {
+/// Changes to a camera preset: any of focus, yaw, pitch and distance.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Adjust {
+    pub focus_x: Option<f32>,
+    pub focus_z: Option<f32>,
+    pub yaw_deg: Option<f32>,
+    pub pitch_deg: Option<f32>,
+    pub distance_m: Option<f32>,
+}
+
+pub fn set_preset(world: &mut World, name: &str, adjust: Adjust) -> Option<Value> {
     let style = world.get_resource::<WorldStyle>()?.clone();
     let view = world.get_resource::<super::CityView>()?;
     let preset = if name == "harbour" {
@@ -273,6 +283,13 @@ pub fn set_preset(world: &mut World, name: &str) -> Option<Value> {
         CityCamera::harbour(&view.harbour?, frame)
     } else {
         CityCamera::preset(name, &style, view.extent_m)?
+    };
+    let c = &style.camera;
+    let preset = CityCamera {
+        focus: Vec2::new(adjust.focus_x.unwrap_or(preset.focus.x), adjust.focus_z.unwrap_or(preset.focus.y)),
+        yaw_deg: adjust.yaw_deg.unwrap_or(preset.yaw_deg),
+        pitch_deg: adjust.pitch_deg.map_or(preset.pitch_deg, |p| p.clamp(5.0, 89.0)),
+        distance_m: adjust.distance_m.map_or(preset.distance_m, |d| d.clamp(c.min_distance_m, c.max_distance_m)),
     };
     let mut q = world.query::<&mut CityCamera>();
     let mut cam = q.single_mut(world).ok()?;

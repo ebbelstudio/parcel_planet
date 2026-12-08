@@ -74,6 +74,8 @@ pub struct GameLink {
     pub fraction: f32,
     pub paused: bool,
     pub city: u64,
+    /// The shown city's distance to world time (`city.list` utc_offset_minutes).
+    pub utc_offset_minutes: i32,
 }
 
 impl GameLink {
@@ -86,9 +88,10 @@ impl GameLink {
         self.session.tick().0 as f64 + f64::from(self.fraction)
     }
 
-    /// Hour of the game day, with fractions.
+    /// Local hour of the shown city, with fractions.
     pub fn hour(&self) -> f32 {
-        (self.now() * f64::from(self.seconds_per_tick) % 86_400.0 / 3600.0) as f32
+        let seconds = self.now() * f64::from(self.seconds_per_tick) + f64::from(self.utc_offset_minutes) * 60.0;
+        (seconds.rem_euclid(86_400.0) / 3600.0) as f32
     }
 }
 
@@ -111,6 +114,12 @@ pub struct CityView {
     /// Street furniture: props for the scatter, advertising spaces.
     pub street_props: Vec<(String, Transform)>,
     pub adverts: Vec<(furniture::Item, Vec3)>,
+    /// Street props and advertising spaces placed along the streets.
+    pub furniture_placed: (usize, usize),
+    /// Plots with a drive and with a gateway (`city.plots` access).
+    pub plot_access: (usize, usize),
+    /// Firewalls built at open row ends.
+    pub end_walls: usize,
     /// Ground cover meshes per terrain chunk, flowers until they are spawned.
     pub cover: HashMap<(usize, usize), Mesh>,
     /// Gardens and parks per terrain chunk.
@@ -168,6 +177,7 @@ impl Plugin for WorldPlugin {
             .insert_resource(style)
             .insert_resource(palette)
             .init_resource::<daylight::Daylight>()
+            .init_resource::<minimap::SunFromGame>()
             .insert_resource(ModelLibrary::new(&self.root))
             .insert_resource(WorldSetup {
                 root: self.root.clone(),
@@ -187,7 +197,7 @@ impl Plugin for WorldPlugin {
             )
             .add_systems(
                 Update,
-                ((minimap::input, minimap::commands, minimap::place_camera, minimap::labels).chain().before(camera::control), minimap::sun.after(daylight::update)),
+                ((minimap::input, minimap::commands, minimap::place_camera, minimap::labels).chain().before(camera::control), (minimap::follow_sun, minimap::sun).chain().after(daylight::update)),
             )
             .add_systems(
                 Update,
@@ -209,6 +219,7 @@ impl Plugin for WorldPlugin {
                     (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
+                    build_end_walls.after(models::spawn_waiting),
                     daylight::update.after(advance_sim),
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
@@ -680,6 +691,9 @@ fn start_game(
         streets: streets.surface,
         lamp_glow: streets.glow,
         lamp_lights: streets.lights,
+        furniture_placed: (streets.props.len(), streets.adverts.len()),
+        plot_access: (0, 0),
+        end_walls: 0,
         street_props: streets.props,
         adverts: streets.adverts,
         cover: cover.chunks,
@@ -705,6 +719,7 @@ fn start_game(
         fraction: 0.0,
         paused: false,
         city,
+        utc_offset_minutes: info["utc_offset_minutes"].as_i64().unwrap_or(0) as i32,
     };
     Ok((link, view, frame, grid))
 }
@@ -725,6 +740,10 @@ fn populate(
         .unwrap_or_default();
     let style = world.resource::<WorldStyle>().clone();
     let plot_list = plots::Plot::list(&link.query("city.plots", &json!({"city": link.city})).unwrap_or_default());
+    view.plot_access = (
+        plot_list.iter().filter(|p| p.access == plots::Access::Drive).count(),
+        plot_list.iter().filter(|p| p.access == plots::Access::Passage).count(),
+    );
     let by_building: HashMap<u64, &plots::Plot> =
         plot_list.iter().filter_map(|p| Some((p.building?, p))).collect();
     let kit = view.kit.clone();
@@ -745,7 +764,12 @@ fn populate(
         if ty.models.is_empty() {
             continue;
         }
-        let model = ty.models[id as usize % ty.models.len()].to_string();
+        // models the style hides are left out while others remain
+        let mut shown: Vec<&str> = ty.models.iter().map(|m| m.as_str()).filter(|m| !style.hidden_models.iter().any(|h| h == m)).collect();
+        if shown.is_empty() {
+            shown = ty.models.iter().map(|m| m.as_str()).collect();
+        }
+        let model = shown[id as usize % shown.len()].to_string();
         let (fw, fd) = (ty.footprint_m.0 as f32, ty.footprint_m.1 as f32);
         let plot = by_building.get(&id).copied();
         // On its plot the house stands at the plot's house place, front to the street.
@@ -790,36 +814,14 @@ fn populate(
             WantsModel { id: model.clone() },
             Name::new(format!("building {id}")),
         )).id();
-        // Open row end without a corner house: a firewall closes it.
+        // Open row end without a corner house: a firewall closes it, built
+        // once the model is loaded, as high as the model's own side
         if let Some(p) = plot.filter(|p| p.attached && ty.form == content::BuildingForm::Row) {
-            let height = world
-                .resource::<models::ModelLibrary>()
-                .size(&model)
-                .map_or(fd, |s| s[1]);
-            let colors = &style.plots.end_wall_colors;
-            let facade = palette_index(&colors[id as usize % colors.len().max(1)]);
-            let mut wall = procgen::Mesh::new();
-            // +X is left seen from the house; open_left is seen from the street
-            for (open, side) in [(p.open_left, -1.0), (p.open_right, 1.0)] {
-                if open {
-                    wall.extend(&plots::end_wall(
-                        &kit,
-                        plots::EndWall {
-                            w: fw,
-                            d: fd,
-                            eave: height * style.plots.end_wall_eave,
-                            ridge: height,
-                            side,
-                            thickness: style.plots.end_wall_m,
-                            facade,
-                        },
-                    ));
-                }
-            }
-            if !wall.is_empty() {
-                let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&wall, &kit));
-                let material = world.resource::<WorldMaterials>().road.clone();
-                world.entity_mut(house).with_child((Mesh3d(mesh), MeshMaterial3d(material)));
+            let sides: Vec<f32> = [(p.open_left, -1.0), (p.open_right, 1.0)].into_iter().filter(|s| s.0).map(|s| s.1).collect();
+            if !sides.is_empty() {
+                let colors = &style.plots.end_wall_colors;
+                let facade = palette_index(&colors[id as usize % colors.len().max(1)]);
+                world.entity_mut(house).insert(EndWalls { sides, w: fw, d: fd, facade });
             }
         }
         spawned += 1;
@@ -877,12 +879,12 @@ fn populate(
     let mut park_trees = Vec::new();
     let fountain = view.net.square.map(|(c, _)| c);
     let block_list = blocks::Block::list(&link.query("city.blocks", &json!({"city": link.city})).unwrap_or_default());
+    let lots: Vec<[(f64, f64); 4]> = plot_list.iter().map(|p| p.outline).collect();
     for (n, block) in block_list.iter().enumerate() {
-        let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain);
-        if parts.mesh.is_empty() {
-            continue;
+        let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain, &lots);
+        if !parts.mesh.is_empty() {
+            drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
         }
-        drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
         keepout.add_polygon(&parts.keepout);
         for (at, i) in parts.trees {
             let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
@@ -1099,6 +1101,11 @@ pub fn stats(world: &mut World) -> Value {
         "city": view.name,
         "buildings": view.buildings.len(),
         "scatter_items": view.scatter_items,
+        "street_props": view.furniture_placed.0,
+        "advert_spaces": view.furniture_placed.1,
+        "plots_with_drive": view.plot_access.0,
+        "plots_with_gateway": view.plot_access.1,
+        "end_walls": view.end_walls,
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,
@@ -1118,6 +1125,7 @@ pub fn stats(world: &mut World) -> Value {
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
     let link = world.resource::<GameLink>();
+    let local_time = json!({"utc_offset_minutes": link.utc_offset_minutes, "hour": link.hour()});
     let perf = link.session.perf_stats();
     let time = link.query("world.summary", &json!({})).unwrap_or_default();
     let entities = world.entities().count_spawned();
@@ -1139,6 +1147,7 @@ pub fn stats(world: &mut World) -> Value {
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
         "daylight": daylight::state(world),
         "adverts": adverts,
+        "local_time": local_time,
         "sim": {"tick": perf.tick, "mean_tick_ms": perf.mean_tick_ms, "max_tick_ms": perf.max_tick_ms, "day": time["day"], "hour": time["hour"], "minute": time["minute"]},
         "entities": entities,
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,
@@ -1155,3 +1164,57 @@ pub fn set_paused(world: &mut World, paused: bool) -> Value {
         None => json!({"active": false}),
     }
 }
+
+/// Firewalls still to build at the open ends of a row house.
+#[derive(Component)]
+pub struct EndWalls {
+    /// +1 left, -1 right seen from the house.
+    sides: Vec<f32>,
+    w: f32,
+    d: f32,
+    facade: u8,
+}
+
+/// Builds the firewalls of row houses whose model has arrived, along the
+/// model's own side outline.
+fn build_end_walls(
+    mut commands: Commands,
+    houses: Query<(Entity, &WantsModel, &EndWalls), With<models::ModelSpawned>>,
+    library: Res<models::ModelLibrary>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    style: Res<WorldStyle>,
+    view: Option<ResMut<CityView>>,
+    materials: Option<Res<WorldMaterials>>,
+) {
+    let (Some(mut view), Some(materials)) = (view, materials) else {
+        return;
+    };
+    for (entity, want, walls) in &houses {
+        let Some(model) = library.get(&want.id) else {
+            commands.entity(entity).remove::<EndWalls>();
+            continue;
+        };
+        let mut points: Vec<[f32; 3]> = Vec::new();
+        for part in &model.parts {
+            let Some(positions) = meshes.get(&part.mesh).and_then(|m| m.attribute(Mesh::ATTRIBUTE_POSITION)).and_then(|a| a.as_float3()) else {
+                continue;
+            };
+            points.extend(positions.iter().map(|q| part.transform.transform_point(Vec3::from(*q)).to_array()));
+        }
+        let s = &style.plots;
+        let mut wall = procgen::Mesh::new();
+        for &side in &walls.sides {
+            if let Some(profile) = plots::side_profile(&points, walls.w, walls.d, side, s.end_wall_tolerance_m, s.end_wall_step_m) {
+                wall.extend(&plots::end_wall(&view.kit, &plots::EndWall { w: walls.w, profile, side, thickness: s.end_wall_m, facade: walls.facade }));
+            }
+        }
+        commands.entity(entity).remove::<EndWalls>();
+        if wall.is_empty() {
+            continue;
+        }
+        let mesh = meshes.add(streets::to_bevy(&wall, &view.kit));
+        view.end_walls += 1;
+        commands.entity(entity).with_child((Mesh3d(mesh), MeshMaterial3d(materials.road.clone())));
+    }
+}
+
