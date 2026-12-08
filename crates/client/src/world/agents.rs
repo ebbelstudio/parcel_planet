@@ -489,6 +489,28 @@ mod tests {
         let mut segments: Vec<Segment> = (0..end).map(|i| Segment { a: i, b: i + 1, class: RoadClass::Lane, width: lane_w, bridge: false }).collect();
         segments.push(Segment { a: end, b: end + 1, class: RoadClass::Main, width: main_w, bridge: false });
         let net = StreetNet::new(nodes.clone(), segments.clone());
+        // the inner corner where the lane meets the main road is rounded by
+        // the curb radius, so a turning vehicle may sweep over it
+        let style = super::super::style::WorldStyle::builtin().unwrap();
+        let rc = f64::from(style.curb_radius_m);
+        let unit = |v: (f64, f64)| {
+            let l = v.0.hypot(v.1);
+            (v.0 / l, v.1 / l)
+        };
+        let j = nodes[end];
+        let u_lane = unit((nodes[end - 1].0 - j.0, nodes[end - 1].1 - j.1));
+        let u_main = unit((nodes[end + 1].0 - j.0, nodes[end + 1].1 - j.1));
+        let hm = f64::from(Section::fit(&kit, RoadClass::Main, main_w as f32).carriageway) / 2.0;
+        let hl = f64::from(Section::fit(&kit, RoadClass::Lane, lane_w as f32).carriageway) / 2.0;
+        let corner_room = |q: (f64, f64), half: f64| {
+            let (dx, dy) = (q.0 - j.0, q.1 - j.1);
+            let (a, b) = (dx * u_lane.0 + dy * u_lane.1, dx * u_main.0 + dy * u_main.1);
+            if a <= 0.0 || b <= 0.0 {
+                return f64::MIN;
+            }
+            let to_fillet = (a - hm - rc).hypot(b - hl - rc) - rc;
+            (hm + rc - a).min(hl + rc - b).min(to_fillet) - half
+        };
         for (half, name) in [(0.9, "car"), (1.3, "bus")] {
             for (from, to) in [(nodes[0], nodes[end + 1]), (nodes[end + 1], nodes[0])] {
                 let path = round_corners(&drive_path(&net, &kit, from, to, half), 12.0);
@@ -501,7 +523,8 @@ mod tests {
                             let d = f64::from(super::super::poly::distance_to(&line, [p.0 as f32, p.1 as f32]));
                             f64::from(Section::fit(&kit, s.class, s.width as f32).carriageway) / 2.0 - d - half
                         })
-                        .fold(f64::MIN, f64::max);
+                        .fold(f64::MIN, f64::max)
+                        .max(corner_room(*p, half));
                     assert!(room >= -1e-3, "{name} at {p:?} reaches {:.2} m beyond the carriageway", -room);
                 }
             }

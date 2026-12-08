@@ -197,8 +197,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Fundament
 - Spec: `docs/specs/strassenverkehr.md`
 - Dateien: `crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`, `crates/sim/src/query_roads.rs`, `balance/traffic.ron`
-- Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter.
-- Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`
+- Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter; jede Straßenart hat eine feste Spurbreite, in die jedes Fahrzeug mit Rand passt (Keith 08.12.2026), auch auf schmalen Straßen; Wenden und scharfe Abbiegungen laufen als Bogen ohne Spitzknick.
+- Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`, `vehicles_fit_their_lanes`, `cars_drive_round_corners_without_jumps`
 
 ## Fußgänger, Ampeln, Ein- und Aussteigen, Straßenzeit
 - Thread: Fundament

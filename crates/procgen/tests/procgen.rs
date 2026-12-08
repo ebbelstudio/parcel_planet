@@ -826,7 +826,7 @@ fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
     let k = kit();
     let min_cw = k.num("road.min_carriageway");
     let min_sw = k.num("road.min_sidewalk");
-    assert!(min_cw >= 2.0 * 1.8, "a car (1.8 m) on each side of the centre line");
+    assert!(min_cw >= 2.0 * 3.0, "two lanes of the narrowest fixed width (3 m)");
     for class in RoadClass::ALL {
         for tenth in 30..=300 {
             let width = tenth as f32 / 10.0;
@@ -837,6 +837,9 @@ fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
                 assert!((sec.total() - width).abs() < 1e-3, "{class:?} {width} m: drawn {} m", sec.total());
             }
         }
+        // lanes keep their fixed width wherever a narrow walk still fits
+        let fixed = Section::of(k, class).carriageway;
+        assert_eq!(Section::fit(k, class, fixed + 2.0 * min_sw).carriageway, fixed, "{class:?}");
         // a street as wide as its class keeps the kit's section
         assert_eq!(Section::fit(k, class, class.total_width(k)), Section::of(k, class));
         // a street much narrower than its class has no parking strips
@@ -844,10 +847,10 @@ fn narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks() {
     }
     // the drawn road is as wide as its section
     let line = [[0.0, 0.0], [0.0, 20.0]];
-    let sec = Section::fit(k, RoadClass::Lane, 5.0);
+    let sec = Section::fit(k, RoadClass::Lane, 7.5);
     let m = procgen::roads::along_section(k, 1, RoadClass::Lane, sec, RoadState::Finished, &line, 7);
     let (lo, hi) = m.positions.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p[0]), hi.max(p[0])));
-    assert!((hi - lo - 5.0).abs() < 0.05, "drawn {} m", hi - lo);
+    assert!((hi - lo - 7.5).abs() < 0.05, "drawn {} m", hi - lo);
 }
 
 #[test]

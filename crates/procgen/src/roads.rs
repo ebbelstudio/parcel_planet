@@ -75,26 +75,30 @@ impl Section {
     }
 
     /// The section of a `class` street `width` metres wide from house line
-    /// to house line: the kit's section scaled to the width, but the
-    /// carriageway never narrower than `road.min_carriageway` (a car on each
-    /// side). A street clearly narrower than its class loses its parking
-    /// strips first; the sidewalks give way next, down to a narrow walk
-    /// behind the curb (`road.min_sidewalk`).
+    /// to house line. The lanes keep their fixed width (Keith, 08.12.2026:
+    /// fixed lane widths per road type, every vehicle fits): the carriageway
+    /// is the kit's, and only where even that leaves no narrow walk does it
+    /// drop to `road.min_carriageway` (two lanes of the narrowest width). A
+    /// street clearly narrower than its class loses its parking strips; the
+    /// sidewalks take the rest, down to a narrow walk behind the curb
+    /// (`road.min_sidewalk`).
     pub fn fit(kit: &Kit, class: RoadClass, width: f32) -> Self {
         let kit_section = Self::of(kit, class);
         let total = class.total_width(kit);
-        let k = width / total;
-        let min_cw = kit.num("road.min_carriageway");
-        if k >= kit.num("road.parking_keep_share") && kit_section.parking > 0.0 {
-            let carriageway = (kit_section.carriageway * k).max(min_cw);
-            let parking = kit_section.parking * k.min(1.0);
-            let sidewalk = ((width - carriageway) / 2.0 - parking).max(kit.num("road.min_sidewalk"));
-            return Self { carriageway, parking, sidewalk };
+        if (width - total).abs() < 1e-3 {
+            return kit_section;
         }
-        let share = kit_section.carriageway / (kit_section.carriageway + 2.0 * kit_section.sidewalk);
-        let carriageway = (width * share).max(min_cw);
-        let sidewalk = ((width - carriageway) / 2.0).max(kit.num("road.min_sidewalk"));
-        Self { carriageway, parking: 0.0, sidewalk }
+        let min_sw = kit.num("road.min_sidewalk");
+        let carriageway = if width >= kit_section.carriageway + 2.0 * min_sw {
+            kit_section.carriageway
+        } else {
+            kit.num("road.min_carriageway")
+        };
+        let keep = width / total >= kit.num("road.parking_keep_share")
+            && width >= carriageway + 2.0 * (kit_section.parking + min_sw);
+        let parking = if keep { kit_section.parking } else { 0.0 };
+        let sidewalk = ((width - carriageway) / 2.0 - parking).max(min_sw);
+        Self { carriageway, parking, sidewalk }
     }
 
     /// From the centre line to the curb: half the carriageway and a

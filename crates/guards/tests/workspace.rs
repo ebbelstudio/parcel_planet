@@ -305,10 +305,10 @@ fn traffic_lanes_match_the_drawn_streets() {
             .collect()
     };
     let widths = triple(&read("content/worldgen/default.ron"), "width_m");
-    let parts: Vec<Vec<f64>> = ["carriageway_dm", "parking_dm", "sidewalk_dm"]
-        .iter()
-        .map(|k| triple(&traffic, k))
-        .collect();
+    // the carriageway is one lane each way
+    let lanes = triple(&traffic, "lane_width_cm");
+    let mut parts: Vec<Vec<f64>> = vec![lanes.iter().map(|l| l * 2.0 / 10.0).collect()];
+    parts.extend(["parking_dm", "sidewalk_dm"].iter().map(|k| triple(&traffic, k)));
     for (i, class) in ["lane", "street", "main"].iter().enumerate() {
         // carriageway, parking strip and sidewalk as the kit draws them
         for (k, part) in ["carriageway", "parking", "sidewalk"].iter().enumerate() {
@@ -340,4 +340,45 @@ fn traffic_lanes_match_the_drawn_streets() {
             "{key} = {got} but the client draws it at {want} dm"
         );
     }
+}
+
+/// Keith, 08.12.2026: every road vehicle fits its lane with room to spare
+/// on both sides, so that two vehicles side by side never touch; the lane
+/// widths are fixed per road type (balance/traffic.ron lane_width_cm).
+#[test]
+fn vehicles_fit_their_lanes() {
+    let traffic = read("balance/traffic.ron");
+    let at = traffic.find(" lane_width_cm:").expect("lane_width_cm");
+    let rest = &traffic[at..];
+    let narrowest = rest[rest.find('(').unwrap() + 1..rest.find(',').unwrap()]
+        .trim()
+        .parse::<f64>()
+        .unwrap();
+    let margin = ron_number(&traffic, "lane_margin_cm:");
+    let car = ron_number(&traffic, "car_width_dm") * 10.0;
+    assert!(car + 2.0 * margin <= narrowest, "a car of {car} cm in a lane of {narrowest} cm");
+    let dir = root().join("assets/models/veh");
+    let mut checked = 0;
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let name = e.unwrap().file_name().into_string().unwrap();
+        let road = ["veh_car", "veh_bus", "veh_postvan", "veh_van", "veh_truck", "veh_tractor", "veh_trailer"]
+            .iter()
+            .any(|p| name.starts_with(p));
+        if !road || !name.ends_with(".meta.ron") {
+            continue;
+        }
+        let meta = read(&format!("assets/models/veh/{name}"));
+        let Some(at) = meta.find("size_m:") else { continue };
+        let rest = &meta[at..];
+        let width_m = rest[rest.find('(').unwrap() + 1..rest.find(',').unwrap()]
+            .trim()
+            .parse::<f64>()
+            .unwrap();
+        assert!(
+            width_m * 100.0 + 2.0 * margin <= narrowest,
+            "{name}: {width_m} m wide does not fit a lane of {narrowest} cm with {margin} cm each side"
+        );
+        checked += 1;
+    }
+    assert!(checked >= 3, "road vehicle models checked: {checked}");
 }
