@@ -200,7 +200,7 @@ fn wealth_key(w: u8) -> &'static str {
     ["poor", "mid", "rich"][usize::from(w.min(2))]
 }
 
-fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
+pub(crate) fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
     let total: f32 = weights.iter().sum();
     let mut x = rng.unit() * total;
     for (i, w) in weights.iter().enumerate() {
@@ -213,7 +213,7 @@ fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
 }
 
 /// A colour of `set` other than `not`, if the set has one.
-fn pick_other(rng: &mut Rng, set: &[u8], not: &[u8]) -> u8 {
+pub(crate) fn pick_other(rng: &mut Rng, set: &[u8], not: &[u8]) -> u8 {
     let start = rng.below(set.len());
     (0..set.len()).map(|i| set[(start + i) % set.len()]).find(|c| !not.contains(c)).unwrap_or(set[start])
 }
@@ -472,14 +472,14 @@ pub fn row(kit: &Kit, seed: u64, lots: &[Lot]) -> Mesh {
 
 /// Parts of one wall in its own frame: x along the wall, y up, the wall
 /// surface at z = 0 and +z pointing out of the house.
-struct Facade {
-    m: Mesh,
+pub(crate) struct Facade {
+    pub(crate) m: Mesh,
     /// Door leaves: mesh in the leaf frame, hinge on the wall, main door.
     leaves: Vec<(Mesh, V3, bool)>,
 }
 
 impl Facade {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self { m: Mesh::new(), leaves: Vec::new() }
     }
 
@@ -495,13 +495,13 @@ impl Facade {
     }
 
     /// Flat panel at depth `z`.
-    fn panel(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
+    pub(crate) fn panel(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
         self.m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], color);
     }
 
     /// Box standing out of the wall from `z0` to `z1`: front, top and both
     /// sides, the underside only on request.
-    fn block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, color: u8, bottom: bool) {
+    pub(crate) fn block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, color: u8, bottom: bool) {
         self.panel(x0, y0, x1, y1, z1, color);
         self.m.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], color);
         self.m.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], color);
@@ -512,7 +512,7 @@ impl Facade {
     }
 
     /// Box standing `depth` out of the wall.
-    fn relief(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, color: u8) {
+    pub(crate) fn relief(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, color: u8) {
         self.block(x0, y0, x1, y1, 0.0, depth, color, false);
     }
 
@@ -523,7 +523,7 @@ impl Facade {
         }
     }
 
-    fn place(self, into: &mut Mesh, yaw: f32, at: V3) {
+    pub(crate) fn place(self, into: &mut Mesh, yaw: f32, at: V3) {
         self.place_with_doors(into, yaw, at, &mut Vec::new());
     }
 
