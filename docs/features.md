@@ -91,9 +91,9 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Stadtansicht: Straßen, Grundstücke, Blöcke
 - Thread: Welt
 - Spec: `docs/specs/stadtgenerierung.md`
-- Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`, `crates/client/src/world/parked.rs`, `crates/client/src/world/trip.rs`
+- Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`, `crates/client/src/world/parked.rs`, `crates/client/src/world/trip.rs` Die Mittellinie ist einfach: gestrichelt als Regel, durchgezogen vor Kreuzungen und in engen Kurven, auf vierspurigen Straßen durchgehend.
 - Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes, am Straßenrand mittig in einer eigenen Parkbucht längs zur Fahrtrichtung; fahrende Autos folgen `car.trip`; Busse fahren rechts auf ihrer Spur, auf schmalen Straßen so weit rechts, wie die Fahrbahn erlaubt, nie mit einer Seite auf dem Gehweg, und biegen im Bogen ab (Selbstprüfung `world.stats` → `lanes.paths`); Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
-- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `corners_a_street_bends_round_are_brought_back_inside_the_curve`, `unfolding_drops_spikes_and_crowded_points`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `every_kerb_car_gets_a_bay_of_its_own_near_its_house`, `no_vehicle_touches_the_sidewalk_also_on_narrow_curved_streets`, `offset_stays_the_same_where_a_path_runs_straight_through_a_node`, `vehicles_turn_through_a_curve_not_on_the_spot`, `parking_bays_lie_between_the_painted_lines_also_in_bends`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
+- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `corners_a_street_bends_round_are_brought_back_inside_the_curve`, `unfolding_drops_spikes_and_crowded_points`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `every_kerb_car_gets_a_bay_of_its_own_near_its_house`, `no_vehicle_touches_the_sidewalk_also_on_narrow_curved_streets`, `offset_stays_the_same_where_a_path_runs_straight_through_a_node`, `vehicles_turn_through_a_curve_not_on_the_spot`, `parking_bays_lie_between_the_painted_lines_also_in_bends`, `centre_lines_are_dashed_and_solid_only_before_junctions_and_in_bends`, `main_roads_have_a_single_centre_line_not_a_double_one`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
 
 ## Stadtansicht: Fußgänger und Ampeln
 - Thread: Welt
@@ -241,6 +241,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/anim.rs`, `crates/client/src/figures.rs`, `assets/anim/chr/`, `assets/pipeline/animation.json`, `assets/models/chr/`, `tools/asset-pipeline/src/rig.mjs`, `tools/asset-pipeline/src/clips.mjs`, `tools/asset-pipeline/src/skin.mjs`
 - Darf nicht kaputtgehen: alle Figuren tragen das Skelett der gemeinsamen Clips und stehen mit den Füßen auf dem Boden; Gehclips laufen nach der Strecke; ab 80 m zeigen Figuren vorberechnete Posen ohne Skelett; geriggte Modelle als einfache Teile werden ohne Hautgewichte gezeichnet; 2.000 Figuren halten 60 Bilder pro Sekunde (`--view figures --crowd 2000`, `docs/berichte/figuren-lasttest.md`).
 - Wächter: `every_figure_model_is_rigged_with_the_clip_skeleton`, `clip_names_match_the_pipeline_table`, `walk_time_follows_the_distance`, `detail_level_follows_the_distance_without_flicker`, `pose_frames_spread_over_the_clip`, `baked_pose_follows_the_joints`
+
+## Parken auf Stellplätzen
+- Thread: Fundament
+- Spec: `docs/specs/parken.md`
+- Dateien: `crates/sim/src/parking.rs`, `crates/sim/src/game.rs`, `crates/sim/src/cars.rs`, `balance/traffic.ron`
+- Darf nicht kaputtgehen: kein parkendes Auto auf der Fahrbahn oder in einer Busbucht; Garagen nur für die Bewohner; fast jedes Auto findet einen Stellplatz; Fahrer steigen am Stellplatz ein und aus.
+- Wächter: `street_stands_lie_beside_the_carriageway`, `every_car_has_a_stand_and_none_takes_a_bus_bay`, `drivers_get_in_and_out_where_the_car_stands`, `parking_survives_save_and_load`, `business_stalls_are_lot_stands_off_the_house`, `cars_drive_round_corners_without_jumps`
 
 ## Autotüren und Clips je Wegabschnitt
 - Thread: Pop-Animationen

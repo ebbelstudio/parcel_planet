@@ -1176,3 +1176,41 @@ fn kit_plans_name_every_delivered_module_and_every_colour_role() {
         assert!(code > 0 && code < modkit::assemble(kit(), &h).triangle_count(), "key {}", lot.key);
     }
 }
+
+#[test]
+fn centre_lines_are_dashed_and_solid_only_before_junctions_and_in_bends() {
+    use procgen::mesh::sample_path;
+    use procgen::roads::centre_line_pieces;
+    let k = kit();
+    let approach = k.num("road.solid_approach");
+    let solid_len = |p: &[(f32, f32, bool)]| p.iter().filter(|x| x.2).map(|x| x.1 - x.0).sum::<f32>();
+    // straight 120 m between two junctions: solid at both ends, dashed between
+    let p = centre_line_pieces(k, &sample_path(&[[0.0, 0.0], [0.0, 120.0]]));
+    assert_eq!(p.iter().map(|x| x.2).collect::<Vec<_>>(), [true, false, true], "{p:?}");
+    assert!((solid_len(&p) - 2.0 * approach).abs() < 1e-3);
+    assert!(p.windows(2).all(|w| (w[0].1 - w[1].0).abs() < 1e-4), "no gaps: {p:?}");
+    // a gentle bend stays dashed, a sharp one gets a solid piece in the middle
+    let bend = |deg: f32| {
+        let a = deg.to_radians();
+        sample_path(&[[0.0, 0.0], [0.0, 80.0], [80.0 * a.sin(), 80.0 + 80.0 * a.cos()]])
+    };
+    assert_eq!(centre_line_pieces(k, &bend(10.0)).iter().filter(|x| x.2).count(), 2);
+    let sharp = centre_line_pieces(k, &bend(60.0));
+    assert!(sharp.iter().any(|x| x.2 && x.0 < 80.0 && x.1 > 80.0), "solid through the bend: {sharp:?}");
+    // a short street is solid all along
+    let short = centre_line_pieces(k, &sample_path(&[[0.0, 0.0], [0.0, 20.0]]));
+    assert!(short.iter().all(|x| x.2), "{short:?}");
+}
+
+#[test]
+fn main_roads_have_a_single_centre_line_not_a_double_one() {
+    let k = kit();
+    let m = straight(k, 1, RoadClass::Main, RoadState::Finished, 100.0, 1);
+    let paint = k.color("road.marking");
+    let y = k.num("road.surface_height") + k.num("road.paint_lift");
+    let w = k.num("road.marking_width");
+    // marking vertices near the middle of the road (x across, z along)
+    let xs: Vec<f32> = m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == paint && (p[1] - y).abs() < 1e-4 && p[0].abs() < 1.0).map(|(p, _)| p[0]).collect();
+    assert!(!xs.is_empty());
+    assert!(xs.iter().all(|x| (x.abs() - w / 2.0).abs() < 1e-3), "one line on the middle: {xs:?}");
+}

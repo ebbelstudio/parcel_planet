@@ -202,6 +202,48 @@ impl Game {
         })
     }
 
+    pub(crate) fn q_city_parking(&self, city: u16) -> Value {
+        let net = &self.roads[usize::from(city)];
+        let base = self.stand_base_of(city);
+        let mut counts: std::collections::BTreeMap<&str, (u32, u32)> = Default::default();
+        let stands: Vec<Value> = net
+            .stands
+            .list
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let car = self.stand_car_at(base + i as u32);
+                let c = counts.entry(s.kind.name()).or_default();
+                c.0 += 1;
+                c.1 += u32::from(car.is_some());
+                json!({
+                    "id": base + i as u32,
+                    "kind": s.kind.name(),
+                    "x_dm": s.at.0,
+                    "y_dm": s.at.1,
+                    "heading_deg": s.heading_deg,
+                    "plot": (s.plot != crate::roads::NONE).then_some(s.plot),
+                    "way": (s.way != crate::roads::NONE).then_some(s.way),
+                    "car": car,
+                })
+            })
+            .collect();
+        let cars = &self.state.cars;
+        let without = (0..cars.len())
+            .filter(|&c| {
+                cars.stand[c] == crate::cars::NO_STAND
+                    && cars.parked_at[c] != crate::citizens::NO_BUILDING
+                    && self.state.buildings[cars.parked_at[c] as usize].city.0 == city
+            })
+            .count();
+        json!({
+            "city": city,
+            "counts": counts.iter().map(|(k, (n, used))| json!({"kind": k, "stands": n, "taken": used})).collect::<Vec<_>>(),
+            "cars_without_stand": without,
+            "stands": stands,
+        })
+    }
+
     pub(crate) fn q_city_sidewalks(&self, city: u16) -> Value {
         let net = &self.roads[usize::from(city)];
         let w = &net.walk;

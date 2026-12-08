@@ -36,6 +36,9 @@ pub struct Traveller {
     pub mode: TravelMode,
     /// The planned drive on the lanes (cars whose plots lie on a street).
     pub trip: Option<Trip>,
+    /// Length of the vehicle, metres: the plan gives its front, the model
+    /// stands with its middle half this far behind.
+    pub length: f64,
 }
 
 /// A figure that follows the way the game planned on foot.
@@ -243,9 +246,11 @@ pub fn handle_events(
                     .flatten()
                     .and_then(|car| link.query("car.trip", &json!({"car": car})).ok())
                     .and_then(|v| Trip::read(&v));
+                let length = f64::from(link.session.game().content().balance.traffic.car_length_dm) / 10.0;
                 let traveller = Traveller {
                     citizen,
                     trip,
+                    length,
                     path,
                     depart: env.tick.0 as f64,
                     arrival: (arrival.0 as f64).max(env.tick.0 as f64 + 1.0),
@@ -324,7 +329,7 @@ pub fn move_travellers(
     for (t, mut transform, children, motion) in &mut travellers {
         let f = (now - t.depart) / (t.arrival - t.depart);
         let ((x, y), (dx, dy)) = match &t.trip {
-            Some(trip) => trip.at(now_ms),
+            Some(trip) => trip.centre_at(now_ms, t.length),
             None => along(&t.path, f),
         };
         let h = grid.height_at(x, y);

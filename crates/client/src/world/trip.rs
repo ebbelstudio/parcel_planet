@@ -82,13 +82,31 @@ impl Trip {
     /// Where the car's front is at `ms` and which way it heads (unit), in
     /// face metres. Before the start it stands at the start, after the end
     /// at the end.
+    #[cfg(test)]
     pub fn at(&self, ms: f64) -> ((f64, f64), (f64, f64)) {
+        self.behind_front(ms, 0.0)
+    }
+
+    /// Where the middle of a vehicle `length` long is at `ms`: half its
+    /// length behind the front along the way it came (the game plans the
+    /// front: a car waiting at a stop line has its front there).
+    pub fn centre_at(&self, ms: f64, length: f64) -> ((f64, f64), (f64, f64)) {
+        self.behind_front(ms, length / 2.0)
+    }
+
+    fn behind_front(&self, ms: f64, back: f64) -> ((f64, f64), (f64, f64)) {
         let i = self.pieces.iter().position(|p| ms < p.out_ms).unwrap_or(self.pieces.len().saturating_sub(1));
         let Some(p) = self.pieces.get(i) else {
             return ((0.0, 0.0), (0.0, 1.0));
         };
-        let d = if ms >= p.out_ms { p.length } else { p.distance(ms) };
-        point_along(&p.points, d)
+        let mut d = (if ms >= p.out_ms { p.length } else { p.distance(ms) }) - back;
+        // back over the pieces before; before the first, at its start
+        let mut k = i;
+        while d < 0.0 && k > 0 {
+            k -= 1;
+            d += self.pieces[k].length;
+        }
+        point_along(&self.pieces[k].points, d.max(0.0))
     }
 }
 
@@ -144,6 +162,18 @@ mod tests {
         assert_eq!(t.at(70_000.0).0, (100.0, 5.0));
         assert_eq!(t.at(1e9).0, (100.0, 10.0));
         assert_eq!(t.at(-1.0).0, (0.0, -10.0));
+    }
+
+    #[test]
+    fn the_middle_of_a_car_stays_half_its_length_behind_the_planned_front() {
+        let t = Trip::read(&answer()).unwrap();
+        // front 50 m along the first lane piece: middle 2.25 m behind it
+        assert_eq!(t.centre_at(15_000.0, 4.5).0, (47.75, 0.0));
+        // front 1 m into the second piece: the middle is back on the first
+        let ((x, y), h) = t.centre_at(30_000.0 + 100.0, 4.5);
+        assert!((x - (50.0 + 1.0 - 2.25)).abs() < 1e-6 && y.abs() < 1e-6 && h == (1.0, 0.0), "{x} {y}");
+        // front just out of the plot: the middle is still in the plot way
+        assert_eq!(t.centre_at(10_000.0, 4.5).0, (0.0, -2.25));
     }
 
     #[test]
