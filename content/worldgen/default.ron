@@ -190,6 +190,12 @@ WorldGen(
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),
+            // Gewerbe- und Industriegebiet: größere Blöcke, dünneres Netz (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
+            estate_spacing_m: ((110, 130), (180, 220)),
+            estate_block_m: ((180, 240), (300, 400)),
+            estate_split_room_m: (70, 110),
+            // So viel Land legt das Netz für das Gebiet an, in Promille der Fläche seiner Grundstücke.
+            estate_land_permille: 1300,
             // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
             // Im Kern öfter und unruhiger als außen.
             kink_every_m: ((25, 60), (40, 110)),
