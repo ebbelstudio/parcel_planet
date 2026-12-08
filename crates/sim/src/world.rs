@@ -150,17 +150,24 @@ fn ground_use(t: &content::Building) -> content::GroundUse {
 
 /// Parking spaces in the yard of a business: those its customers and
 /// staff need, as far as the yard beside the house has room.
+fn wanted_stalls(t: &content::Building, p: &content::StreetGen) -> u32 {
+    t.customer_stalls + t.jobs * p.staff_stall_permille / 1000
+}
+
 fn stalls(plot: &town::Plot, t: &content::Building, p: &content::StreetGen, drive: bool) -> u16 {
     let Some(house) = plot.house else {
         return 0;
     };
-    let room_dm2 = if drive {
+    let room_dm2 = if plot.hall_yard.is_some() {
+        // Before a hall and beside it: lorries turn in the yard behind.
+        plot.width_dm * plot.front_dm
+            + plot.width_dm.saturating_sub(house.width_dm) * house.depth_dm
+    } else if drive {
         (plot.width_dm * plot.depth_dm).saturating_sub(house.width_dm * house.depth_dm)
     } else {
         plot.width_dm * plot.front_dm
     };
-    let wanted = t.customer_stalls + t.jobs * p.staff_stall_permille / 1000;
-    wanted
+    wanted_stalls(t, p)
         .min(room_dm2 / 100 / p.stall_m2.max(1))
         .min(u32::from(u16::MAX)) as u16
 }
@@ -630,8 +637,23 @@ fn assign_plots(
         planned.push((ti, ty(ti).kind, 0, ty(ti).jobs));
         placed.push(pi);
     }
-    // Houses in rows are higher towards the middle of the town.
+    // Towards the middle the town is sealed: yards are paved there, even
+    // around homes, and gardens grow more frequent outwards.
     let (m, core) = (layout.nodes[0], i64::from(layout.centre_radius_dm).max(1));
+    for (pi, plot) in layout.plots.iter_mut().enumerate() {
+        if plot.building.is_none() || plot.landmark || plot.yard != town::Yard::Garden {
+            continue;
+        }
+        let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
+        let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
+        let rings = &streets.centre.sealed_rings;
+        if let Some(&(_, paved)) = rings.iter().find(|&&(to, _)| far <= i64::from(to))
+            && permille_roll(pi as u64 ^ 0x5EA1) < u64::from(paved)
+        {
+            plot.yard = town::Yard::Paved;
+        }
+    }
+    // Houses in rows are higher towards the middle of the town.
     for plot in &mut layout.plots {
         if plot.building.is_none() || !plot.attached || plot.landmark || plot.storeys < 2 {
             continue;

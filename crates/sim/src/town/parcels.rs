@@ -9,7 +9,7 @@
 //! Corners of blocks in the centre get a corner plot with two fronts.
 
 use super::geom::{
-    Grid, P, along, convex_overlap, cross, crossing, dist, dist2, in_core, length,
+    Grid, P, along, convex_overlap, cross, crossing, dist, dist2, in_core, inside, length,
     poly_segment_dist2, step,
 };
 use super::graph::{Face, Graph};
@@ -752,6 +752,19 @@ impl<'i> Placer<'i, '_, '_, '_> {
     /// behind them: no land stays without an owner.
     fn grow(&mut self) {
         const STEP_DM: i64 = 30;
+        // A plot stays inside its block: where nothing stands in the way
+        // (a block open to the country) it would grow without end.
+        let outlines: Vec<Vec<P>> = self
+            .inp
+            .blocks
+            .iter()
+            .map(|b| {
+                b.outline
+                    .iter()
+                    .map(|q| (i64::from(q.0), i64::from(q.1)))
+                    .collect()
+            })
+            .collect();
         let mut active: Vec<u32> = (0..self.plots.len() as u32)
             .filter(|&i| !self.fixed[i as usize] && self.plots[i as usize].block.is_some())
             .collect();
@@ -778,8 +791,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let quad = [q[0], q[1], b1, b0];
                     // One side may not run away from the other.
                     let (d1, d0) = (dist(q[1], b1), dist(q[0], b0));
+                    let outline = &outlines[self.plots[id as usize].block.unwrap() as usize];
                     if (i > 0 && d1.max(d0) > 2 * d1.min(d0))
                         || dist2(b0, b1) < 30 * 30
+                        || !inside(outline, b0)
+                        || !inside(outline, b1)
                         || !convex(&quad)
                         || !self.fits_as(id, &quad)
                     {

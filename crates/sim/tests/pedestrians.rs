@@ -167,7 +167,8 @@ fn drivers_walk_to_their_car_get_in_and_out() {
         .legs
         .iter()
         .map(|l| l.kind.name())
-        .filter(|k| *k != "path")
+        // the way to and from the car may run over the sidewalks
+        .filter(|k| !["path", "walk", "wait", "cross"].contains(k))
         .collect();
     assert_eq!(
         kinds,

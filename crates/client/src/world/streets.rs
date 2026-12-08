@@ -342,6 +342,7 @@ pub fn build(
     // lamps wait until every carriageway is known, so that none stands on one
     let mut lamps: Vec<Lamp> = Vec::new();
     let mut signal_heads: Vec<SignalHead> = Vec::new();
+    let mut stubs: Vec<[f32; 3]> = Vec::new();
     let mut bays: Vec<procgen::roads::ParkingBay> = Vec::new();
     // with their bounds (min x, min z, max x, max z)
     let mut roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)> = Vec::new();
@@ -373,6 +374,13 @@ pub fn build(
             continue;
         }
         let centre = Vec2::from(pts[pts.len() / 2]);
+        // a street between two junctions too short for the crossing and the
+        // stop line at both ends: the junctions run into each other
+        let both_junctions = [chain.nodes[0], *chain.nodes.last().unwrap()].iter().all(|&n| arms[n].len() >= 3);
+        let drawn = super::poly::length(&pts);
+        if both_junctions && drawn < 2.0 * (kit.num("town.crosswalk_depth") + 1.0) {
+            stubs.push([centre.x, centre.y, drawn]);
+        }
         let sec = section(kit, s.class, s.width);
         let road_at = roads.len();
         let key = chain.segments[0] as u64;
@@ -554,7 +562,7 @@ pub fn build(
             .collect()
     };
     let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, signal_heads, bays, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, stubs, signal_heads, bays, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
@@ -579,6 +587,10 @@ pub struct Streets {
     /// `SHARP_JUNCTION_RAD`: scene x, z and the angle in degrees.
     pub sharp: Vec<[f32; 3]>,
     pub signal_heads: Vec<SignalHead>,
+    /// Streets between two junctions too short for a crossing and a stop
+    /// line at each end (scene x, z and drawn length): junctions that run
+    /// into each other.
+    pub stubs: Vec<[f32; 3]>,
     /// Parking bays of the streets (scene x, z), clear of the crossings.
     pub bays: Vec<procgen::roads::ParkingBay>,
     pub asphalt: Asphalt,
