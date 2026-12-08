@@ -44,6 +44,7 @@ pub mod industry;
 pub mod infra;
 pub mod kit;
 pub mod linear;
+pub mod modkit;
 pub mod mesh;
 pub mod nature;
 pub mod rng;
