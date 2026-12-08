@@ -173,8 +173,13 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "citizen.get",
-        description: "One citizen: home, workplace, class, wealth, location and next planned event.",
+        description: "One citizen: home, workplace, class, wealth, location, own car and next planned event.",
         example_args: r#"{"citizen": 0}"#,
+    },
+    QueryInfo {
+        name: "city.cars",
+        description: "Private cars of a city: owner, wealth class, and the building where each is parked or the trip it is on.",
+        example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
         name: "money.supply",

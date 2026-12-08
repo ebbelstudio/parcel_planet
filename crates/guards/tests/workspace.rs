@@ -65,6 +65,7 @@ fn game_logic_crates_deny_float_arithmetic() {
         "crates/sim/src/lib.rs",
         "crates/protocol/src/lib.rs",
         "crates/content/src/lib.rs",
+        "engine/det/src/lib.rs",
     ] {
         assert!(
             read(lib).contains("#![deny(clippy::float_arithmetic)]"),
@@ -172,6 +173,7 @@ fn features_register_is_valid() {
     let text = read("docs/features.md");
     let mut code = String::new();
     rust_fn_names(&root().join("crates"), &mut code);
+    rust_fn_names(&root().join("engine"), &mut code);
     let ticks = |line: &str| -> Vec<String> {
         line.split('`')
             .enumerate()
@@ -230,3 +232,26 @@ fn merge_gate_is_wired() {
         }
     }
 }
+
+/// Engine crates under `engine/` are reusable in other games: they never
+/// depend on a crate of Parcel Planet (everything under `crates/`).
+#[test]
+fn engine_crates_do_not_depend_on_game_crates() {
+    let game: Vec<String> = std::fs::read_dir(root().join("crates"))
+        .expect("crates/")
+        .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+        .collect();
+    let engine: Vec<String> = std::fs::read_dir(root().join("engine"))
+        .expect("engine/")
+        .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+        .filter(|name| !name.starts_with('.'))
+        .collect();
+    assert!(!engine.is_empty(), "engine/ holds no crates");
+    for name in engine {
+        let manifest = format!("engine/{name}/Cargo.toml");
+        for dep in dependencies(&manifest) {
+            assert!(!game.contains(&dep), "{manifest} depends on game crate {dep}");
+        }
+    }
+}
+

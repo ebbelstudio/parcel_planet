@@ -1575,12 +1575,20 @@ fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price
             err(ctx, cit_src, field, "must not exceed 1000".into());
         }
     }
-    if b.travel_mode.iter().any(|m| *m > 2) {
+    if b.travel_mode.iter().any(|m| *m > 1) {
         err(
             ctx,
             cit_src,
             "travel_mode",
-            "use 0 (walk), 1 (bus) or 2 (car)".into(),
+            "use 0 (walk) or 1 (bus); only car owners drive".into(),
+        );
+    }
+    if b.car_owner_permille.iter().any(|m| *m > 1000) {
+        err(
+            ctx,
+            cit_src,
+            "car_owner_permille",
+            "shares are permille, at most 1000".into(),
         );
     }
     if b.walk_speed_kmh == 0 || b.bus_speed_kmh == 0 || b.car_speed_kmh == 0 {

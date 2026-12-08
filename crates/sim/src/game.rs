@@ -1,5 +1,6 @@
 //! The game: state, fixed time step, command execution.
 
+use crate::cars::Cars;
 use crate::citizens::{self, Citizens, NextKind, State as CitizenState};
 use crate::clock::Clock;
 use crate::land::Land;
@@ -23,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 8;
+pub const SAVE_FORMAT_VERSION: u16 = 9;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -114,6 +115,8 @@ pub struct State {
     pub cities: Vec<City>,
     pub buildings: Vec<Building>,
     pub citizens: Citizens,
+    /// Private cars, each with its owner (`Citizens::car`).
+    pub cars: Cars,
     pub firms: Vec<Firm>,
     pub vehicles: Vec<VehicleRecord>,
     pub ledger: Ledger,
@@ -257,11 +260,17 @@ impl Game {
             cities: generated.cities,
             buildings: generated.buildings,
             citizens: generated.citizens,
+            cars: Cars::default(),
             firms: Vec::new(),
             vehicles: Vec::new(),
             ledger: Ledger::default(),
             licensing: Licensing::default(),
         };
+        state.cars = Cars::assign(
+            &mut state.citizens,
+            settings.seed,
+            &content.balance.citizens.car_owner_permille,
+        );
         if setup.open_markets {
             state.licensing.open = state.countries.iter().map(|c| c.id).collect();
         }
@@ -955,6 +964,9 @@ impl Game {
                     CitizenActivity::Shopping => CitizenState::AtShop,
                 };
                 self.state.citizens.state[i] = state as u8;
+                if let Some(car) = self.state.citizens.car_of(c) {
+                    self.state.cars.park(car, at);
+                }
                 if self.watched(c) {
                     let mut em = Emitter {
                         next_id: &mut self.state.next_event_id,
@@ -1022,6 +1034,9 @@ impl Game {
             .rules
             .travel_ticks(self.building_distance(from, to), mode);
         let arrival = tick.plus(ticks);
+        if let Some(car) = self.state.citizens.car_of(c) {
+            self.state.cars.depart(car, from, tick.0);
+        }
         let cit = &mut self.state.citizens;
         cit.state[i] = CitizenState::Travelling as u8;
         cit.location[i] = to;
@@ -1066,6 +1081,7 @@ impl Game {
     /// Estimated memory of the simulation state in bytes.
     pub fn memory_estimate(&self) -> usize {
         self.state.citizens.memory_bytes()
+            + self.state.cars.memory_bytes()
             + self.state.buildings.capacity() * std::mem::size_of::<Building>()
             + self.state.cities.capacity() * std::mem::size_of::<City>()
             + self.state.vehicles.capacity() * std::mem::size_of::<VehicleRecord>()

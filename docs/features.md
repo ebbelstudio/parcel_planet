@@ -7,9 +7,9 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Deterministische Simulation und Prüfsumme
 - Thread: Fundament
 - Spec: `docs/specs/kommandos-und-events.md`
-- Dateien: `crates/sim/src/game.rs`, `crates/sim/src/rng.rs`, `crates/sim/src/queue.rs`, `crates/protocol/src/hash.rs`
+- Dateien: `crates/sim/src/game.rs`, `crates/sim/src/rng.rs`, `crates/sim/src/queue.rs`, `crates/protocol/src/hash.rs`, `engine/det/`
 - Darf nicht kaputtgehen: gleicher Startwert ergibt dieselbe Welt und denselben Ablauf; Spielstände laden und laufen identisch weiter; die Prüfsumme ändert sich nur bewusst.
-- Wächter: `same_seed_same_world_different_seed_different_world`, `golden_checksum`, `save_and_load_continue_identically`, `hash_is_stable_across_builds`, `sequence_is_fixed`
+- Wächter: `same_seed_same_world_different_seed_different_world`, `golden_checksum`, `save_and_load_continue_identically`, `hash_is_stable_across_builds`, `sequences_never_change`
 
 ## Kommandos, Replays und Spielstände
 - Thread: Fundament

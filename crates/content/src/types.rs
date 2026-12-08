@@ -469,9 +469,11 @@ pub struct NetworkGen {
     pub rail_stations: u32,
     /// An airport lies this far outside its town (least, most).
     pub airport_ring_m: (u32, u32),
-    /// A town further than this by road from its capital gets the second
-    /// airport of its country.
+    /// The largest town beside the capital gets the second airport of its
+    /// country, if it is further than this by road from the capital.
     pub second_airport_road_m: u32,
+    /// A country with fewer towns has one airport only.
+    pub second_airport_min_towns: u32,
     /// Cost of sea that already carries a lane, and of sea next to land.
     pub lane_reuse_permille: u32,
     pub shallow_cost_permille: u32,
@@ -880,8 +882,11 @@ pub struct CitizenBalance {
     /// Minute of day at which citizens without work go shopping (plus spread).
     pub errand_earliest_minute: u32,
     pub errand_spread_minutes: u32,
-    /// 0 = walk, 1 = bus, 2 = car.
+    /// How citizens without a car travel: 0 = walk, 1 = bus.
     pub travel_mode: PerClass<u8>,
+    /// Share of citizens who own a car, per wealth class. Owners always
+    /// drive it; every car belongs to one citizen.
+    pub car_owner_permille: PerClass<u32>,
     pub walk_speed_kmh: u32,
     pub bus_speed_kmh: u32,
     pub car_speed_kmh: u32,

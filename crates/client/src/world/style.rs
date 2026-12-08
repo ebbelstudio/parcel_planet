@@ -9,6 +9,10 @@ use std::path::Path;
 #[derive(Resource, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldStyle {
+    /// Building models the view leaves out of a type's choice (a model with
+    /// a fault waiting for a replacement); the type's other models stand in.
+    #[serde(default)]
+    pub hidden_models: Vec<String>,
     pub sun_color: String,
     pub sun_illuminance: f32,
     pub sun_elevation_deg: f32,
@@ -273,6 +277,10 @@ pub struct CargoStyle {
 pub struct PlotStyle {
     pub end_wall_m: f32,
     pub end_wall_eave: f32,
+    /// Firewalls follow the model's side: points this close to the side
+    /// plane count, the highest per piece of depth this long.
+    pub end_wall_tolerance_m: f32,
+    pub end_wall_step_m: f32,
     pub end_wall_colors: Vec<String>,
     pub park_trees: Vec<String>,
     pub park_props: Vec<String>,
@@ -416,6 +424,10 @@ mod tests {
             assert!(id == "bike_rack" || id == "ad_column" || exists(id), "{id}");
         }
         assert!(style.plots.front_prop < style.plots.garden_props.len());
+        // hidden building models are real building models
+        for id in &style.hidden_models {
+            assert!(root.join("assets/models/bld").read_dir().unwrap().any(|f| f.unwrap().file_name().to_string_lossy().starts_with(&format!("{id}_v"))), "{id}");
+        }
         used.extend(style.car_colors.iter());
         used.extend(style.plots.end_wall_colors.iter());
         let m = &style.minimap;

@@ -1,6 +1,9 @@
 // Look of the 3D world view (pp-client). Colours are palette ids from
 // assets/pipeline/palette.json (art style spec); no colour values in code.
 WorldStyle(
+    // bld_row_mid_b: its side walls stand 3.7 m above the flat roof
+    // (Keith 08.12.2026, no replacement for now)
+    hidden_models: ["bld_row_mid_b"],
     // Warm late-afternoon sun with long shadows and warm fill light, as in
     // Keith's reference pictures (07.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
     sun_color: "plaster_cream",
@@ -34,6 +37,8 @@ WorldStyle(
     plots: (
         end_wall_m: 0.3,
         end_wall_eave: 0.8,
+        end_wall_tolerance_m: 0.3,
+        end_wall_step_m: 0.5,
         end_wall_colors: ["plaster_cream", "brick", "plaster_peach"],
         park_trees: ["nat_tree_a", "nat_tree_c", "nat_tree_e"],
         park_props: ["prop_fountain_a", "prop_playground_a"],
