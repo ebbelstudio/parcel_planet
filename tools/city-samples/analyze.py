@@ -590,7 +590,8 @@ def analyze(sample):
 def run(args):
     source, target = args
     try:
-        with gzip.open(source, "rt", encoding="utf-8") as handle:
+        opener = gzip.open if source.endswith(".gz") else open
+        with opener(source, "rt", encoding="utf-8") as handle:
             data = json.load(handle)
         result = analyze(Sample(data))
         with open(target, "w") as handle:

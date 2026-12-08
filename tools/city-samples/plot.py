@@ -18,7 +18,8 @@ WIDTH = {"motorway": 3, "trunk": 3, "primary": 2.6, "secondary": 2.2, "tertiary"
 
 
 def draw(axis, path, extent):
-    with gzip.open(path, "rt", encoding="utf-8") as handle:
+    opener = gzip.open if path.endswith(".gz") else open
+    with opener(path, "rt", encoding="utf-8") as handle:
         data = json.load(handle)
     place = data["place"]
     kx, ky = 111_320.0 * math.cos(math.radians(place["lat"])), 110_540.0
@@ -60,7 +61,8 @@ def main():
     for axis, name in zip(axes.flat, chosen):
         axis.axis("on")
         draw(axis, os.path.join(data_dir, "samples", name), extent)
-    figure.text(0.5, 0.005, "Daten: © OpenStreetMap-Mitwirkende, ODbL 1.0", ha="center", fontsize=8)
+    if any(name.endswith(".gz") for name in chosen):
+        figure.text(0.5, 0.005, "Daten: © OpenStreetMap-Mitwirkende, ODbL 1.0", ha="center", fontsize=8)
     figure.tight_layout()
     figure.savefig(target, dpi=110)
 

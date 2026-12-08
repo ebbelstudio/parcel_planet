@@ -80,6 +80,18 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Parks (Keith, 08.12.2026):** Auf 2500 Einwohner kommt ein Park (`citizens_per_park`). Parks dürfen klein sein (ab 18 m Radius, `park_radius_m`) und auch im Kern liegen, nur nicht direkt am Markt (außerhalb eines Viertels des Kernradius).
 - **Ungleiche Grundstücke (Keith, 08.12.2026):** Grundstücke sind nicht alle gleich groß und nicht immer rechteckig. Etwa jedes fünfte Gartengrundstück nimmt 1,3 bis 2 mal so viel Straßenfront wie nötig (`wide_permille`), und jedes Grundstück reicht unterschiedlich tief in den Block, zwischen `reach_min_permille` und der ganzen Tiefe `reach_m`. Die Rückseiten der Gärten bilden so eine unregelmäßige Linie.
 
+### Straßennetz nach gemessenen Stadtmustern (Keith, 08.12.2026)
+
+Grundlage ist die Auswertung von 462 echten Orten in `docs/berichte/stadtmuster-osm.md`. Der Generator wird mit denselben Kennzahlen gemessen wie die echten Orte (`tools/city-samples/measure-generator.sh`, Test `dump_city_samples`). Alle Werte stehen in `content/worldgen/default.ron` unter `streets.net`.
+
+- **Blockmaße statt Grundstückstiefe:** Der Abstand gleichlaufender Straßen (`spacing_m`) und der Querstraßen (`block_m`) kommt aus gemessenen Blockmaßen, je ein Bereich für Kern und Außenbezirk, und schwankt von Ort zu Ort. Ziel: Blocktiefe 70 m im Kern und 85 bis 100 m außen, Blockfläche im Median 5.500 bis 12.000 m².
+- **Gerade Straßen mit Knicken:** Eine Straße läuft gerade und knickt alle `kink_every_m` um höchstens `kink_max_deg` zum Richtungsfeld hin. Knicke unter `kink_min_deg` entfallen. Ziel: Weglänge zu Luftlinie bei neun von zehn Abschnitten unter 1,1.
+- **Einmündungen:** Eine Straße endet an der ersten Straße, die sie trifft (`cross_stops`). Trifft sie flacher als 68 Grad auf, schwenkt sie auf den letzten 28 m rechtwinklig ein, unter 50 Grad entfällt sie. Ziel: höchstens 15 % vierarmige Knoten, Blockecken unter 60 Grad höchstens 5 %.
+- **Ortsrand:** Der Ort reicht an den Ausfallstraßen weiter hinaus und bleibt dazwischen zurück (`lobe_permille`).
+- **Blockteilung:** Ein Block wird erst geteilt, wenn seine Mitte weiter als `split_room_m` von jeder Straße liegt.
+- **Sackgassen:** Echte Orte haben 16 % Sackgassen im Kern und 20 % außen. Die Grenze von 2 % aus Stufe 2 gilt deshalb nur noch für Stummel ohne Haus, nicht für bebaute Stichstraßen.
+- **Offen:** dreieckige Blöcke (34 bis 38 % statt 14 bis 25 %), Kern zu gerade, geschlossene Zeilen im Kern und die Zone mit Reihenhäusern dazwischen (Grundstücke).
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
