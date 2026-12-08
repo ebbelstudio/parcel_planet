@@ -11,7 +11,7 @@
 //! world view (and later the simulation's road network) places the pieces.
 
 use crate::kit::Kit;
-use crate::mesh::{add, extrude, lerp, norm, sample_path, scale, sub, Band, Mesh, PathPoint, Place, V3};
+use crate::mesh::{add, dot, extrude, lerp, norm, sample_path, scale, sub, Band, Mesh, PathPoint, Place, V3};
 use crate::rng::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -214,6 +214,86 @@ fn paint(mesh: &mut Mesh, path: &[PathPoint], x: f32, w: f32, y: f32, color: u8,
     }
 }
 
+/// The pieces of a centre line along `path` as (from, to, solid) in path
+/// distance: a dashed guide line as a rule, a single solid line where
+/// turning across or overtaking is not allowed, that is within
+/// `road.solid_approach` of either end (the junctions) and around bends that
+/// turn more than `road.no_pass_turn_deg` within `road.no_pass_window`.
+pub fn centre_line_pieces(kit: &Kit, path: &[PathPoint]) -> Vec<(f32, f32, bool)> {
+    let len = path.last().map_or(0.0, |p| p.dist);
+    let approach = kit.num("road.solid_approach");
+    let window = kit.num("road.no_pass_window");
+    let limit = kit.num("road.no_pass_turn_deg").to_radians();
+    let mut solid: Vec<(f32, f32)> = vec![(0.0, approach.min(len)), ((len - approach).max(0.0), len)];
+    // turn at each inner point, then the turn summed over a window around it
+    let turns: Vec<(f32, f32)> = path
+        .windows(3)
+        .map(|t| {
+            let (a, b) = (norm(sub(t[1].pos, t[0].pos)), norm(sub(t[2].pos, t[1].pos)));
+            (t[1].dist, dot(a, b).clamp(-1.0, 1.0).acos())
+        })
+        .collect();
+    for &(d, _) in &turns {
+        let sum: f32 = turns.iter().filter(|(e, _)| (e - d).abs() <= window / 2.0).map(|t| t.1).sum();
+        if sum > limit {
+            solid.push(((d - window / 2.0).max(0.0), (d + window / 2.0).min(len)));
+        }
+    }
+    solid.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut merged: Vec<(f32, f32)> = Vec::new();
+    for (a, b) in solid {
+        match merged.last_mut() {
+            Some(m) if a <= m.1 => m.1 = m.1.max(b),
+            _ => merged.push((a, b)),
+        }
+    }
+    let mut pieces = Vec::new();
+    let mut at = 0.0;
+    for (a, b) in merged {
+        if a > at {
+            pieces.push((at, a, false));
+        }
+        if b > a {
+            pieces.push((a.max(at), b, true));
+        }
+        at = at.max(b);
+    }
+    if at < len {
+        pieces.push((at, len, false));
+    }
+    pieces
+}
+
+/// The part of `path` between two path distances, cut on its segments.
+fn sub_path(path: &[PathPoint], from: f32, to: f32) -> Vec<PathPoint> {
+    let point = |d: f32| {
+        let i = path.partition_point(|p| p.dist <= d).clamp(1, path.len() - 1);
+        let (a, b) = (path[i - 1], path[i]);
+        let t = if b.dist > a.dist { ((d - a.dist) / (b.dist - a.dist)).clamp(0.0, 1.0) } else { 0.0 };
+        PathPoint { pos: lerp(a.pos, b.pos, t), right: lerp(a.right, b.right, t), dist: d }
+    };
+    let mut out = vec![point(from)];
+    out.extend(path.iter().filter(|p| p.dist > from && p.dist < to).copied());
+    out.push(point(to));
+    out
+}
+
+/// Paints the centre line: all solid, or dashed with solid pieces where
+/// `centre_line_pieces` forbids crossing it.
+#[allow(clippy::too_many_arguments)]
+fn centre_line(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], w: f32, y: f32, color: u8, all_solid: bool, keep: &mut dyn FnMut() -> bool) {
+    if path.len() < 2 {
+        return;
+    }
+    if all_solid {
+        return paint(mesh, path, 0.0, w, y, color, None, keep);
+    }
+    let dash = Some((kit.num("road.dash_length"), kit.num("road.dash_gap")));
+    for (a, b, solid) in centre_line_pieces(kit, path) {
+        paint(mesh, &sub_path(path, a, b), 0.0, w, y, color, if solid { None } else { dash }, keep);
+    }
+}
+
 fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, sec: Section, rng: &mut Rng, wear: u8) {
     let y = kit.num("road.surface_height") + kit.num("road.paint_lift");
     let w = kit.num("road.marking_width");
@@ -224,12 +304,13 @@ fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, se
     let cw = sec.carriageway / 2.0;
     match class {
         RoadClass::Lane => {}
-        RoadClass::Street => paint(mesh, path, 0.0, w, y, color, dash, &mut keep),
+        RoadClass::Street => centre_line(kit, mesh, path, w, y, color, false, &mut keep),
         RoadClass::Main => {
-            paint(mesh, path, -w, w, y, color, None, &mut keep);
-            paint(mesh, path, w, w, y, color, None, &mut keep);
-            // two lanes each way only where the carriageway is wide enough
-            if sec.carriageway >= kit.num("road.two_lane_carriageway") {
+            // two lanes each way only where the carriageway is wide enough;
+            // there the centre line is solid all along
+            let four = sec.carriageway >= kit.num("road.two_lane_carriageway");
+            centre_line(kit, mesh, path, w, y, color, four, &mut keep);
+            if four {
                 paint(mesh, path, -cw / 2.0, w, y, color, dash, &mut keep);
                 paint(mesh, path, cw / 2.0, w, y, color, dash, &mut keep);
             }

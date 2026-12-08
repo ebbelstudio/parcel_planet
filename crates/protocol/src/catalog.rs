@@ -202,6 +202,11 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "city.parking",
+        description: "Parking stands of a city: bays in the parking strip, car parks, yards, garages and bus bays, with the centre of the car in dm, its heading, plot or way and the car standing there; counts per kind and cars without a stand.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
         name: "city.sidewalks",
         description: "Walk net of a city: sidewalks, corners and crossings (zebra or unmarked, with or without lights) with waypoints in dm, and where each plot meets the sidewalk.",
         example_args: r#"{"city": 0}"#,

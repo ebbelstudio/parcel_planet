@@ -648,6 +648,11 @@ pub struct CentreGen {
     /// per mille of the centre radius; nearest ring first.
     #[serde(default)]
     pub storey_rings: Vec<(u32, u8)>,
+    /// The middle of a town is sealed: per mille of the gardens that are
+    /// paved yards instead, up to a distance from the middle in per
+    /// mille of the centre radius; nearest ring first.
+    #[serde(default)]
+    pub sealed_rings: Vec<(u32, u32)>,
 }
 
 /// How frontage is cut into plots.
@@ -1226,6 +1231,17 @@ pub struct TrafficBalance {
     pub carriageway_dm: (u32, u32, u32),
     pub parking_dm: (u32, u32, u32),
     pub sidewalk_dm: (u32, u32, u32),
+    /// Parking stands in the parking strip: length of one marked bay, and
+    /// how far bays keep clear of a drive and of a junction (beyond its
+    /// stop line).
+    pub bay_dm: u32,
+    pub bay_drive_clear_dm: u32,
+    pub bay_junction_clear_dm: u32,
+    /// Bus bays in the middle of main roads at least this long: length
+    /// with tapers and depth from the carriageway edge.
+    pub bus_bay_min_way_dm: u32,
+    pub bus_bay_dm: u32,
+    pub bus_bay_depth_dm: u32,
     /// Street geometry as the client draws it: radius of rounded bends of
     /// the centre line, of curb corners at junctions, and how far the
     /// turning circle at a blind end reaches past the carriageway (its
