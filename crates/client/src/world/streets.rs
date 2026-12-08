@@ -447,12 +447,14 @@ pub fn build(
             // right of the incoming traffic (+X is left)
             let right = Vec2::new(-yaw.cos(), yaw.sin());
             let mut back = t + 0.5;
+            // people cross here on every arm (the game's walkers); lanes get
+            // no zebra, but their cars stop at the same line
             if class != RoadClass::Lane {
                 let p = c + arm.dir * (back + depth / 2.0);
                 let zebra = procgen::town::crosswalk(kit, arm.half_road * 2.0 - 0.4, marking_y);
                 put(c, &zebra, Place::at([p.x, 0.0, p.y]).yaw(yaw));
-                back += depth + 0.5;
             }
+            back += depth + 0.5;
             if arm.half_width < biggest || signals {
                 let p = c + arm.dir * back + right * (arm.half_road / 2.0);
                 let line = procgen::town::stop_line(kit, arm.half_road * 0.9, marking_y);
