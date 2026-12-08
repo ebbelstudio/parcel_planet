@@ -1068,6 +1068,13 @@ fn kit_ground_floors_hold_a_door_and_their_trade() {
         }
         let m = modkit::assemble(kit(), &h);
         assert!(m.socket_named("socket_door").is_some() && m.socket_named("socket_mailbox").is_some(), "key {}", lot.key);
+        // the house door is a part of its own, hinged beside socket_door
+        let parts = modkit::assemble_parts(kit(), &h);
+        let main: Vec<_> = parts.doors.iter().filter(|d| d.main).collect();
+        assert_eq!(main.len(), 1, "key {}: {} main doors", lot.key, main.len());
+        let door = m.socket_named("socket_door").expect("checked").pos;
+        assert!((main[0].hinge[0] - door[0]).abs() <= 0.6 && (main[0].hinge[2] - door[2]).abs() <= 0.1, "key {}: hinge {:?}, door {door:?}", lot.key, main[0].hinge);
+        assert_eq!(parts.merged().triangle_count(), m.triangle_count(), "key {}", lot.key);
         assert_eq!(m.socket_named("socket_sign").is_some(), lot.ground != GroundUse::Home, "key {}", lot.key);
     }
 }

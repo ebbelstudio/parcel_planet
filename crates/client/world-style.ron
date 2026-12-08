@@ -97,6 +97,11 @@ WorldStyle(
         hedge_percent: 60,
         // no tree, prop or shed in a street's space, with room for a crown or trunk
         street_clear_m: 1.0,
+        // car park for customers and staff on a hall plot: this far from the hall, at least this deep
+        forecourt_inset_m: 1.0,
+        forecourt_min_m: 7.0,
+        car_park_min_len_m: 10.0,
+        truck_yard_m: 14.0,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,

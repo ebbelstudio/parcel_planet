@@ -130,12 +130,21 @@ for v in bm.verts:
 lo, hi = bounds()
 if kind == "wall":
     # the depth at which most of the area that looks to the front lies
+    # (area, area * depth) per 2 cm bin; the plane is the mean depth of the
+    # winning bin, not its rounded key: the key is up to 1 cm off and the cut
+    # below keeps only 5 mm behind the plane (a Tripo module lost its wall).
     bins = {}
     for f in bm.faces:
         if f.normal.y < -0.7:
-            key = round(f.calc_center_median().y / 0.02)
-            bins[key] = bins.get(key, 0.0) + f.calc_area()
-    plane = max(bins, key=bins.get) * 0.02 if bins else hi[1]
+            y, a = f.calc_center_median().y, f.calc_area()
+            key = round(y / 0.02)
+            area, moment = bins.get(key, (0.0, 0.0))
+            bins[key] = (area + a, moment + a * y)
+    if bins:
+        area, moment = max(bins.values())
+        plane = moment / area
+    else:
+        plane = hi[1]
 elif kind == "overlay":
     plane = hi[1]
 else:
