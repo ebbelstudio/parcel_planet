@@ -30,6 +30,7 @@ Die Stellplätze werden aus dem Spurnetz und den Grundstücken abgeleitet und ni
 
 - **Abbiegen in Kurven (Keith, 08.12.2026):** Ein Auto verlässt die Spur eine Wende (3 m) vor der Zufahrt oder dem Stellplatz und fädelt eine Wende danach ein, nur auf der Spur seiner Straßenseite. `drive_out` und `drive_in` in `car.trip` sind Bézier-Bögen in Fahrtrichtung, aus der Parklücke als S-Bogen; kein Rückwärtsfahren. Kreuzungsbögen und Wendekreise folgen den Tangenten der Spuren ohne Knick.
 
+- Zu einem Stellplatz an der Straße geht der Fahrer über die Gehwege (mit Warten und Queren), zu einem Stellplatz auf dem Grundstück um das Haus herum, nie hindurch.
 - Der Fahrer geht von der Tür zum Stellplatz, steigt dort ein, fährt vom Zugang des Stellplatzes los, steigt am Stellplatz des Ziels aus und geht zur Tür.
 - Die Fahrt (`car.trip`) beginnt und endet an der Spur neben dem Stellplatz. Bei Stellplätzen auf dem Grundstück ist das die Spur vor der Zufahrt; den Weg über die Zufahrt zeigt die Darstellung.
 

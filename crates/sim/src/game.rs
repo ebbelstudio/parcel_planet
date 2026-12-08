@@ -1455,6 +1455,19 @@ impl Game {
             }
         };
         let ((acc_a, spot_a), (acc_b, spot_b)) = (place(from_stand, pa)?, place(to_stand, pb)?);
+        // to a car in the street the driver walks on the sidewalk
+        let street_walk = |st: u32, plot: u32, sc: &mut crate::walkways::WalkScratch, out: bool| {
+            let sf = net.stands.list.get(st as usize)?.walk?;
+            let pf = net.walk.fronts.get(plot as usize).copied().flatten()?;
+            let steps = if out {
+                net.walk.route(sc, pf, sf)?
+            } else {
+                net.walk.route(sc, sf, pf)?
+            };
+            Some((pf, sf, steps))
+        };
+        let walk_a = street_walk(from_stand, pa, &mut self.walk_scratch, true);
+        let walk_b = street_walk(to_stand, pb, &mut self.walk_scratch, false);
         let route = net.route_between(&mut self.route_scratch, acc_a, acc_b)?;
         let door = |p: u32, spot| net.walk.fronts[p as usize].map_or(spot, |f| f.door);
         let (door_a, door_b) = (door(pa, spot_a), door(pb, spot_b));
@@ -1479,7 +1492,21 @@ impl Game {
             },
             door_ms,
         );
-        p.path(door_a, spot_a);
+        match &walk_a {
+            Some((pf, sf, steps)) => {
+                p.path(pf.door, pf.at);
+                p.steps(steps);
+                p.path(sf.at, spot_a);
+            }
+            None => {
+                let mut at = door_a;
+                for &v in net.stands.list.get(from_stand as usize).map_or(&[][..], |s| &s.via[..]) {
+                    p.path(at, v);
+                    at = v;
+                }
+                p.path(at, spot_a);
+            }
+        }
         p.push(LegKind::Board { car }, board_ms);
         let depart = p.t;
         let (behind, hops) = traffic::plan(net, p.occ, &route, depart, headway)?;
@@ -1498,7 +1525,21 @@ impl Game {
         p.occ.add(net, &trip, car, headway);
         p.push(LegKind::Drive { car }, trip.arrive_ms - depart);
         p.push(LegKind::Alight { car }, alight_ms);
-        p.path(spot_b, door_b);
+        match &walk_b {
+            Some((pf, sf, steps)) => {
+                p.path(spot_b, sf.at);
+                p.steps(steps);
+                p.path(pf.at, pf.door);
+            }
+            None => {
+                let mut at = spot_b;
+                for &v in net.stands.list.get(to_stand as usize).map_or(&[][..], |s| &s.via[..]).iter().rev() {
+                    p.path(at, v);
+                    at = v;
+                }
+                p.path(at, door_b);
+            }
+        }
         p.push(
             LegKind::Enter {
                 building: to,

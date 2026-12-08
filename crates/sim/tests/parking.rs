@@ -9,7 +9,7 @@ use sim::Game;
 use sim::cars::NO_STAND;
 use sim::parking::StandKind;
 use sim::pedestrians::LegKind;
-use sim::roads::lateral;
+use sim::roads::{dist, lateral};
 use std::sync::{Arc, OnceLock};
 
 fn content() -> Arc<ContentSet> {
@@ -113,6 +113,28 @@ fn drivers_get_in_and_out_where_the_car_stands() {
         };
         assert_eq!(from, stand.at, "the driver gets out at the {:?} stand", stand.kind);
         assert_ne!(stand.kind, StandKind::BusBay);
+        // to and from a car in the street on the sidewalk, not straight
+        // through the block; to a car on the plot round the house
+        let plot = &g.state().streets[0].plots[g.state().buildings[w.to as usize].plot as usize];
+        for l in &w.legs {
+            let LegKind::Path { from, to } = l.kind else { continue };
+            if stand.walk.is_some() {
+                assert!(dist(from, to) <= 400, "a straight walk of {} dm to the street", dist(from, to));
+            } else if let Some(h) = plot.house {
+                let (sn, cs) = sim::trig::dir(i64::from(plot.front_deg));
+                for k in 1..10 {
+                    let q = (from.0 + (to.0 - from.0) * k / 10, from.1 + (to.1 - from.1) * k / 10);
+                    let rel = (q.0 - i64::from(h.x_dm), q.1 - i64::from(h.y_dm));
+                    let fwd = (rel.0 * sn + rel.1 * cs).abs() / 1024;
+                    let side = (rel.0 * cs - rel.1 * sn).abs() / 1024;
+                    assert!(
+                        fwd + 5 >= i64::from(h.depth_dm) / 2 || side + 5 >= i64::from(h.width_dm) / 2,
+                        "the way to the {:?} stand runs through the house at {q:?}",
+                        stand.kind
+                    );
+                }
+            }
+        }
         checked += 1;
     }
     assert!(checked > 10, "only {checked} drivers checked");
