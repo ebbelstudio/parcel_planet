@@ -89,13 +89,21 @@ pub struct Hall {
     pub trade: Trade,
     /// Side with the loading docks and gates.
     pub yard: Side,
+    /// Room before the docks to turn and back up, in metres: no docks
+    /// where no lorry turns (`hall.dock_apron`). Unbounded unless set.
+    pub apron: f32,
     pub key: u64,
 }
 
 impl Hall {
     /// A hall with its yard on the right (-X).
     pub fn new(w: f32, d: f32, trade: Trade, key: u64) -> Self {
-        Self { w, d, trade, yard: Side::Right, key }
+        Self { w, d, trade, yard: Side::Right, apron: f32::INFINITY, key }
+    }
+
+    pub fn apron(mut self, metres: f32) -> Self {
+        self.apron = metres;
+        self
     }
 
     pub fn yard(mut self, side: Side) -> Self {
@@ -205,6 +213,8 @@ impl HallDesign {
         let pitch = kit.num("hall.dock_pitch");
         let fit = (room / pitch).floor().max(0.0) as u8;
         let mut extra = Rng::for_object(seed, "hall_extra", &[hall.key]);
+        // (docks only where a lorry can turn before them)
+        let fit = if hall.apron >= kit.num("estate.apron_lorry") { fit } else { 0 };
         let docks = match hall.trade {
             Trade::Workshop => 0,
             Trade::Warehouse => fit.min([2, 5, 12][usize::from(size)]),

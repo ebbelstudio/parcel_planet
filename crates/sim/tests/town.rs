@@ -805,7 +805,14 @@ fn fullness(st: &CityStreets, misses: &mut Vec<(f64, f64)>) -> (i64, i64, i64) {
         }
     }
     let (mut inner, mut inner_on, mut edge, mut edge_on) = (0i64, 0i64, 0i64, 0i64);
-    for (b, _) in st.blocks.iter().zip(&built).filter(|(_, built)| **built) {
+    // (Estates are cut in rectangles; the wedges between them stay green,
+    // Keith 08.12.2026.)
+    for (b, _) in st
+        .blocks
+        .iter()
+        .zip(&built)
+        .filter(|(b, built)| **built && b.zone < content::Zone::Trade)
+    {
         let o: Vec<(f64, f64)> = b
             .outline
             .iter()
@@ -1533,4 +1540,29 @@ fn plots_stay_inside_their_block() {
             assert!(p.depth_dm < 5_000, "plot {} dm deep", p.depth_dm);
         }
     }
+}
+
+/// A hall stands on a rectangle square to its street, never on a wedge
+/// left over between bent plot lines (Keith, 08.12.2026).
+#[test]
+fn hall_plots_are_rectangles_square_to_the_street() {
+    let g = game(5, 3, 45_000);
+    let (mut halls, mut skew) = (0, Vec::new());
+    for st in &g.state().streets {
+        for p in st.plots.iter().filter(|p| p.hall_yard.is_some()) {
+            halls += 1;
+            let c: Vec<(f64, f64)> = p.outline.iter().map(|&(x, y)| (f64::from(x), f64::from(y))).collect();
+            for i in 0..4 {
+                let (a, b, d) = (c[(i + 3) % 4], c[i], c[(i + 1) % 4]);
+                let (u, v) = ((a.0 - b.0, a.1 - b.1), (d.0 - b.0, d.1 - b.1));
+                let cos = (u.0 * v.0 + u.1 * v.1) / (u.0.hypot(u.1) * v.0.hypot(v.1)).max(1e-9);
+                let off = 90.0 - cos.clamp(-1.0, 1.0).acos().to_degrees();
+                if off.abs() > 3.0 {
+                    skew.push((p.segment, i, off.round()));
+                }
+            }
+        }
+    }
+    assert!(halls >= 10, "{halls} halls");
+    assert!(skew.is_empty(), "{} of {halls} hall plots are not square: {skew:?}", skew.len());
 }

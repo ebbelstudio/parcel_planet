@@ -492,6 +492,9 @@ pub struct YardPlan {
     pub gates: Vec<(f32, f32)>,
     /// Stretches (x0, z0, x1, z1) kept free: the drive, a car park.
     pub keep_free: Vec<[f32; 4]>,
+    /// Where the drive from the street comes into the yard: x and width.
+    /// The way from it to every dock and gate stays clear to turn in.
+    pub entry: Option<(f32, f32)>,
     /// A factory: silos at one end of the wall.
     pub factory: bool,
     /// How busy the yard is, 0 to 1 (more trucks and stock).
@@ -532,6 +535,17 @@ pub fn yard(kit: &Kit, seed: u64, plan: &YardPlan) -> YardLayout {
     let semi = kit.num("estate.trailer_len") + kit.num("estate.cab_len") + 1.0;
     let rigid = kit.num("estate.box_truck_len");
     let van = kit.num("estate.van_len");
+    // a vehicle only where the yard is deep enough to turn and back up
+    // (Keith, 08.12.2026)
+    let apron = |len: f32| {
+        if len >= semi {
+            kit.num("estate.apron_semi")
+        } else if len >= rigid {
+            kit.num("estate.apron_lorry")
+        } else {
+            kit.num("estate.apron_van")
+        }
+    };
     let tw = kit.num("estate.trailer_w") / 2.0 + 0.1;
     let busy = plan.busy.clamp(0.0, 1.0);
     let mut key = plan.key.wrapping_mul(97);
@@ -546,11 +560,11 @@ pub fn yard(kit: &Kit, seed: u64, plan: &YardPlan) -> YardLayout {
     for (i, &(x, reach)) in plan.docks.iter().enumerate() {
         lane_from = lane_from.max(reach);
         let room = depth - reach - 0.3;
-        let (mesh, l) = if room >= semi {
+        let (mesh, l) = if room >= semi && depth >= apron(semi) {
             (semi_truck(kit, seed, next()), semi)
-        } else if room >= rigid {
+        } else if room >= rigid && depth >= apron(rigid) {
             (box_truck(kit, seed, next(), rigid), rigid)
-        } else if room >= van {
+        } else if room >= van && depth >= apron(van) {
             (box_truck(kit, seed, next(), van), van)
         } else {
             continue;
@@ -570,9 +584,9 @@ pub fn yard(kit: &Kit, seed: u64, plan: &YardPlan) -> YardLayout {
     if plan.docks.is_empty() && !plan.gates.is_empty() && rng.chance(0.4 + 0.5 * busy) {
         let (x, _) = plan.gates[rng.below(plan.gates.len())];
         let room = depth - 0.6;
-        let l = if room >= rigid + 4.0 { rigid } else { van };
+        let l = if depth >= apron(rigid) { rigid } else { van };
         let r = [x - tw, 0.3, x + tw, 0.3 + l];
-        if room >= l && inside(r) && out.free(r, &plan.keep_free) {
+        if room >= l && depth >= apron(l) && inside(r) && out.free(r, &plan.keep_free) {
             out.mesh.extend_placed(&box_truck(kit, seed, next(), l), &Place::at([x, 0.0, 0.3]));
             out.taken.push(r);
             out.trucks += 1;
@@ -586,6 +600,19 @@ pub fn yard(kit: &Kit, seed: u64, plan: &YardPlan) -> YardLayout {
     }
     for &(x, reach) in &plan.docks {
         keep.push([x - tw - 0.5, 0.0, x + tw + 0.5, (reach + semi).min(depth)]);
+    }
+    // and from the drive to every dock and gate the yard stays clear to
+    // turn in, as deep as the largest vehicle needs
+    let reach: Vec<f32> = plan.docks.iter().map(|d| d.0).chain(plan.gates.iter().map(|g| g.0)).collect();
+    if !reach.is_empty() {
+        let need = [semi, rigid, van].into_iter().map(apron).find(|&a| a <= depth).unwrap_or(depth);
+        let need = if plan.docks.is_empty() { need.min(apron(van)) } else { need };
+        let m = tw + 2.0;
+        let (mut lo, mut hi) = reach.iter().fold((f32::MAX, f32::MIN), |(lo, hi), &x| (lo.min(x - m), hi.max(x + m)));
+        if let Some((x, w)) = plan.entry {
+            (lo, hi) = (lo.min(x - w / 2.0), hi.max(x + w / 2.0));
+        }
+        keep.push([lo, 0.0, hi, need.min(depth)]);
     }
     let keep = keep;
     // silos at the end of a factory's wall

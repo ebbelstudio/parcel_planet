@@ -314,7 +314,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
         add("pg_estate_solar".into(), &|| solar_rows(kit, 12.0, 8.0));
         add("pg_estate_roof_fan".into(), &|| roof_fan(kit));
         add("pg_estate_yard".into(), &|| {
-            let plan = YardPlan { x0: -20.0, x1: 20.0, depth: 26.0, docks: vec![(-12.0, 2.4), (-7.5, 2.4), (-3.0, 2.4)], gates: vec![(5.0, 4.0)], factory: true, busy: 0.8, key: 7, ..Default::default() };
+            let plan = YardPlan { x0: -20.0, x1: 20.0, depth: 34.0, docks: vec![(-12.0, 2.4), (-7.5, 2.4), (-3.0, 2.4)], gates: vec![(5.0, 4.0)], factory: true, busy: 0.8, key: 7, ..Default::default() };
             yard(kit, seed, &plan).mesh
         });
     }

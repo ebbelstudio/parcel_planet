@@ -73,6 +73,9 @@ struct Placer<'i, 's, 't, 'a> {
     near: Vec<u32>,
     /// Plots that keep the outline they were cut with.
     fixed: Vec<bool>,
+    /// Plots cut as rectangles in an estate: they grow only with both
+    /// back corners at once, so that they stay rectangles.
+    rect: Vec<bool>,
     /// A plot that is being reshaped and may overlap its old self.
     skip: Option<u32>,
     /// Plot widths in dm, sorted, without doubles: outside and centre.
@@ -418,7 +421,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
         self.grid.insert(id, lo, hi);
         self.quads.push(quad);
         self.fixed
-            .push(matches!(kind, Kind::Row { town: true } | Kind::Corner | Kind::Hall { .. }));
+            .push(matches!(kind, Kind::Row { town: true } | Kind::Corner | Kind::Hall { .. }) || (self.estate && !matches!(kind, Kind::Row { .. })));
+        self.rect.push(matches!(kind, Kind::Hall { .. }) || (self.estate && !matches!(kind, Kind::Row { .. } | Kind::Corner | Kind::Landmark)));
         let attached = matches!(kind, Kind::Row { .. } | Kind::Corner);
         let band = i64::from(p.stage_m.max(1)) * 10;
         let roll = rng.below(1000) as u32;
@@ -528,9 +532,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
             }
         }
         let (mut s1, narrowest) = found?;
-        // A hall's plot is a rectangle square to the chord of its front, as
-        // on a real estate: no wedges, its sides parallel (Keith, 08.12.2026).
-        let s0 = if matches!(kind, Kind::Hall { .. }) {
+        // A plot in an estate is a rectangle square to the chord of its
+        // front, as on a real estate: no wedges, its sides parallel; a hall
+        // stands on any of them (Keith, 08.12.2026).
+        let square = matches!(kind, Kind::Hall { .. }) || (self.estate && !row);
+        let s0 = if square {
             let chord = angle_of(s1.f.0 - s0.f.0, s1.f.1 - s0.f.1);
             let back = [chord + 90, chord - 90]
                 .map(|a| a.rem_euclid(360))
@@ -595,7 +601,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let m = self.module;
                     (s0.depth.min(cap) / m * m, s1.depth.min(cap) / m * m)
                 }
-                // In a block every side reaches its middle.
+                // In a block every side reaches its middle; in an estate
+                // both alike, so that the plot stays a rectangle.
+                None if square => {
+                    let d = s0.depth.min(s1.depth);
+                    (d, d)
+                }
                 None => (s0.depth, s1.depth),
             };
             quad = [
@@ -806,7 +817,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
             })
             .collect();
         let mut active: Vec<u32> = (0..self.plots.len() as u32)
-            .filter(|&i| !self.fixed[i as usize] && self.plots[i as usize].block.is_some())
+            .filter(|&i| (!self.fixed[i as usize] || self.rect[i as usize]) && self.plots[i as usize].block.is_some())
             .collect();
         while !active.is_empty() {
             let mut next = Vec::with_capacity(active.len());
@@ -828,6 +839,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let (Some(b1), Some(b0)) = (b1, b0) else {
                         continue;
                     };
+                    if i > 0 && self.rect[id as usize] {
+                        break;
+                    }
                     let quad = [q[0], q[1], b1, b0];
                     // One side may not run away from the other.
                     let (d1, d0) = (dist(q[1], b1), dist(q[0], b0));
@@ -1207,6 +1221,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         road_grid: Grid::new(inp.m.0, inp.m.1, half, 300),
         near: Vec::new(),
         fixed: Vec::new(),
+        rect: Vec::new(),
         skip: None,
         module: i64::from(inp.module_m.max(1)) * 10,
         row_picks: if inp.row_fronts_m.is_empty() {

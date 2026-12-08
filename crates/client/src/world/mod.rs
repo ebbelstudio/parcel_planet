@@ -950,7 +950,8 @@ fn populate(
                     content::HallTrade::Factory => Trade::Factory,
                     content::HallTrade::Market => Trade::Market,
                 };
-                let hall = Hall::new(w, d, trade, id).yard(p.hall_yard.unwrap_or(procgen::industry::Side::Back));
+                // (docks only where a lorry can turn before them)
+                let hall = Hall::new(w, d, trade, id).yard(p.hall_yard.unwrap_or(procgen::industry::Side::Back)).apron(estate::apron(p, trade));
                 let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
                 keepout.add_polygon(&p.outline);
                 let (dx, dy) = p.front();

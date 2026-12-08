@@ -1202,22 +1202,34 @@ fn main_roads_have_a_single_centre_line_not_a_double_one() {
 
 /// Keith, 08.12.2026: estates look lived in. The yard of a hall holds a
 /// truck at the docks and stock along the fence, every piece inside the
-/// yard and off the drive, the same for the same seed.
+/// yard and off the drive, the same for the same seed. From the drive to
+/// every dock and gate the yard stays clear for a lorry to turn and back
+/// up, and no vehicle stands in a yard too shallow to turn in.
 #[test]
 fn estate_yards_hold_trucks_and_stock_inside_and_off_the_drive() {
     use procgen::estate::{yard, YardPlan};
-    let plan = YardPlan { x0: -20.0, x1: 20.0, depth: 26.0, docks: vec![(-12.0, 2.4), (-7.5, 2.4), (-3.0, 2.4)], gates: vec![(5.0, 4.0)], keep_free: vec![[12.0, 0.0, 20.0, 26.0]], factory: true, busy: 0.8, key: 7 };
-    let a = yard(kit(), 3, &plan);
-    assert!(a.trucks >= 1 && a.props >= 3, "{} trucks, {} props", a.trucks, a.props);
-    assert_eq!(a.mesh.positions, yard(kit(), 3, &plan).mesh.positions, "same seed, same yard");
+    let k = kit();
+    let plan = YardPlan { x0: -24.0, x1: 20.0, depth: 34.0, docks: vec![(-12.0, 2.4), (-7.5, 2.4), (-3.0, 2.4)], gates: vec![(5.0, 4.0)], keep_free: vec![[12.0, 0.0, 20.0, 34.0]], entry: Some((16.0, 8.0)), factory: true, busy: 0.8, key: 7 };
+    let a = yard(k, 3, &plan);
+    assert!(a.trucks >= 1 && a.props >= 2, "{} trucks, {} props", a.trucks, a.props);
+    assert_eq!(a.mesh.positions, yard(k, 3, &plan).mesh.positions, "same seed, same yard");
+    // the turning area: from the first dock to the drive, as deep as a semi needs
+    let tw = k.num("estate.trailer_w") / 2.0 + 0.1;
+    let turn = [-12.0 - tw - 2.0, 0.0, 20.0, k.num("estate.apron_semi")];
+    let at_door = |r: &[f32; 4]| plan.docks.iter().map(|d| d.0).chain([5.0]).any(|x| ((r[0] + r[2]) / 2.0 - x).abs() < 0.01);
     for r in &a.taken {
         assert!(r[0] >= plan.x0 - 1e-3 && r[2] <= plan.x1 + 1e-3 && r[1] >= -1e-3 && r[3] <= plan.depth + 0.6, "outside: {r:?}");
-        assert!(r[0] >= 12.0 - 1e-3 || r[2] <= 12.0 + 1e-3, "on the drive: {r:?}");
+        assert!(r[0] >= 12.0 - 1e-3 || r[2] <= 12.0 + 1e-3 || at_door(r), "on the drive: {r:?}");
+        let clear = r[2] <= turn[0] || r[0] >= turn[2] || r[1] >= turn[3] - 1e-3;
+        assert!(at_door(r) || clear, "in the way of turning lorries: {r:?}");
     }
-    // a shallow yard takes box trucks or none, never a semi sticking out
-    let shallow = YardPlan { depth: 10.0, ..plan };
-    let b = yard(kit(), 3, &shallow);
-    assert!(b.taken.iter().all(|r| r[3] <= 10.6), "{:?}", b.taken);
+    // a shallow yard takes vans, never a lorry sticking out
+    let shallow = YardPlan { depth: 11.0, ..plan.clone() };
+    let b = yard(k, 3, &shallow);
+    assert!(b.trucks >= 1 && b.taken.iter().all(|r| r[3] <= 11.6), "{:?}", b.taken);
+    // too shallow to turn: no vehicle at all
+    let tight = YardPlan { depth: k.num("estate.apron_van") - 1.0, ..plan };
+    assert_eq!(yard(k, 3, &tight).trucks, 0);
 }
 
 #[test]

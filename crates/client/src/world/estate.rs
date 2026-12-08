@@ -106,9 +106,32 @@ fn rect_to_plan(r: [f32; 4], origin: [f32; 2], yaw: f32) -> [f32; 4] {
     [lo[0], lo[1], hi[0], hi[1]]
 }
 
+/// The side of a hall with its docks and gates: the yard, but a market
+/// loads at the back of its car park (`HallDesign::dock_side`).
+pub fn dock_side(trade: Trade, yard: Side) -> Side {
+    if trade == Trade::Market && yard == Side::Front { Side::Back } else { yard }
+}
+
+/// How deep the yard before the hall's docks is, in metres: the room a
+/// lorry has to turn and back up (`Hall::apron`).
+pub fn apron(plot: &Plot, trade: Trade) -> f32 {
+    let (Some((h0, h1)), Some(yard)) = (plot.house_local(), plot.hall_yard) else {
+        return 0.0;
+    };
+    let r = inner(plot);
+    match dock_side(trade, yard) {
+        Side::Front => r[3] - h1[1],
+        Side::Back => h0[1] - r[1],
+        Side::Left => r[2] - h1[0],
+        Side::Right => h0[0] - r[0],
+    }
+    .max(0.0)
+}
+
 /// Where the drive reaches the street: centre x on the front edge and its
-/// width, or None where there is no room beside the hall.
-fn drive(kit: &Kit, side: Side, house: ([f32; 2], [f32; 2]), r: [f32; 4]) -> Option<(f32, f32)> {
+/// width, or None where there is no room beside the hall. It keeps off the
+/// side of the car park where it can.
+fn drive(kit: &Kit, side: Side, house: ([f32; 2], [f32; 2]), r: [f32; 4], park: Option<Side>) -> Option<(f32, f32)> {
     let (h0, h1) = house;
     let want = kit.num("estate.drive_w");
     // (a narrow strip still takes vans and fork lifts)
@@ -119,8 +142,14 @@ fn drive(kit: &Kit, side: Side, house: ([f32; 2], [f32; 2]), r: [f32; 4]) -> Opt
         Side::Right => strip(r[0], h0[0]).or_else(|| strip(h1[0], r[2])),
         // a yard behind the hall: along the wider strip beside it
         Side::Back => {
-            let (left, right) = (r[2] - h1[0], h0[0] - r[0]);
-            if left >= right { strip(h1[0], r[2]) } else { strip(r[0], h0[0]) }
+            let (left, right) = (strip(h1[0], r[2]), strip(r[0], h0[0]));
+            let wider = r[2] - h1[0] >= h0[0] - r[0];
+            match park {
+                Some(Side::Left) => right.or(left),
+                Some(Side::Right) => left.or(right),
+                _ if wider => left.or(right),
+                _ => right.or(left),
+            }
         }
     }
 }
@@ -138,18 +167,21 @@ pub fn dress(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, open: &Openin
     let key = plot.building.unwrap_or(plot.id);
     let market = open.trade == Trade::Market;
     let park = if plot.stalls > 0 { hall_car_park(plot, house, side, style) } else { None };
-    let gate = drive(kit, side, house, r);
+    // the docks and gates and the yard before them, reached by the drive
+    let docks = dock_side(open.trade, side);
+    let gate = drive(kit, docks, house, r, park.map(|p| p.1));
     let inset = kit.num("estate.fence_inset");
     let big = plot.width * plot.depth >= kit.num("estate.works_area") && matches!(open.trade, Trade::Factory | Trade::Warehouse);
     // the drive: a corridor from the street to the yard, kept free
     let mut keep: Vec<[f32; 4]> = park.iter().map(|p| p.0).collect();
     if let Some((x, w)) = gate {
         // beside the hall to a yard behind it, else from the hall's front
-        let from = if side == Side::Back { h0[1] } else { h1[1] };
+        let from = if docks == Side::Back { h0[1] } else { h1[1] };
         keep.push([x - w / 2.0, from.min(front - 1.0), x + w / 2.0, front]);
     }
     // ---- loading yard
-    if !market {
+    if !open.docks.is_empty() || !open.gates.is_empty() {
+        let side = docks;
         let (origin, yaw) = wall_frame(side, house);
         let yard_r = match side {
             Side::Front => [r[0], h1[1], r[2], front],
@@ -169,6 +201,7 @@ pub fn dress(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, open: &Openin
             docks: open.docks.iter().map(|&p| reach_of(p)).filter(|q| q[1].abs() < 4.0).map(|q| (q[0], q[1].max(0.2))).collect(),
             gates: open.gates.iter().map(|&p| reach_of(p)).filter(|q| q[1].abs() < 2.0).map(|q| (q[0], kit.num("hall.big_gate_w"))).collect(),
             keep_free: keep.iter().map(|&k| rect_to_plan(k, origin, yaw)).collect(),
+            entry: gate.map(|(x, w)| (reach_of([x, if side == Side::Back { h0[1] } else { front - 1.0 }])[0], w)),
             factory: open.trade == Trade::Factory,
             busy: [0.5, 0.75, 0.9][usize::from(plot.width * plot.depth >= 2500.0) + usize::from(big)],
             key,
