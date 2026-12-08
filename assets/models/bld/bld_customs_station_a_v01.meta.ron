@@ -14,5 +14,5 @@
         palette_share: 1,
         failures: [],
     ),
-    approval: Pending,
+    approval: Approved(by: "Keith", date: "2026-12-08"),
 )
