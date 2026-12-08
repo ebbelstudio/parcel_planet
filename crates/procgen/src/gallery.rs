@@ -184,6 +184,16 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
         put(&mut m, &stairs.assembled(), [1.5, 0.0, 11.0 - run], 0.0);
         m
     });
+    // countries: one flag per country (lead biome = country number here), border pieces
+    for c in 0..6u8 {
+        let d = crate::border::flag_design(kit, seed, c, usize::from(c));
+        add(format!("pg_flag_country{c}"), &|| crate::border::flag_pole(kit, &d, 0.6, 1.0));
+    }
+    let (ca, cb) = (crate::border::country_color(kit, seed, 0), crate::border::country_color(kit, seed, 1));
+    add("pg_border_stone".into(), &|| crate::border::border_stone(kit, ca, cb));
+    add("pg_border_gate_closed".into(), &|| crate::border::boom_gate(kit, 4.0, 0.0));
+    add("pg_border_gate_open".into(), &|| crate::border::boom_gate(kit, 4.0, 1.0));
+    add("pg_border_sign".into(), &|| crate::border::crossing_sign(kit, ca));
     add("pg_cloud".into(), &|| cloud(kit, seed, false, 1));
     add("pg_cloud_storm".into(), &|| cloud(kit, seed, true, 2));
     add("pg_smoke_puff".into(), &|| puff(kit, seed, false));

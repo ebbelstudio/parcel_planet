@@ -163,6 +163,16 @@
         "conv.cage_mesh": "mint",
         "conv.cage_base": "mustard",
         "conv.caster": "asphalt",
+        // countries on the ground: flags, border stones, customs gate, sign
+        "flag.pole": "light",
+        "flag.finial": "mustard",
+        "border.stone": "concrete",
+        "border.stone_cap": "rock",
+        "border.gate_post": "roof_slate",
+        "border.boom_a": "coral",
+        "border.boom_b": "light",
+        "border.sign_frame": "shadow",
+        "border.sign_board": "light",
     },
     color_sets: {
         "cover.flower_colors": ["coral", "mustard", "sky_blue", "light", "plaster_peach", "mint"],
@@ -180,6 +190,9 @@
         "container.paint": ["coral", "sky_blue", "mustard", "mint", "brick", "roof_slate", "foliage_dark"],
         "garden.rim_stones": ["rock", "concrete", "rock"],
         "roof.chimney_plaster": ["plaster_cream", "plaster_peach"],
+        // the fixed country colours (one per country) and the neutral beside them on a flag
+        "country.main": ["coral", "sky_blue", "mustard", "conifer", "brick", "mint"],
+        "flag.second": ["light", "plaster_cream"],
     },
     numbers: {
         // road classes: carriageway and each sidewalk (house line to house line
@@ -578,6 +591,30 @@
         "conv.cage_height": 1.5,
         "conv.cage_bars_across": 4.0,
         "conv.cage_bars_up": 5.0,
+        // flags, border stones, customs gate, sign at a crossing
+        "flag.pole_height": 7.0,
+        "flag.pole_radius": 0.06,
+        "flag.width": 2.4,
+        "flag.height": 1.5,
+        "flag.cells_x": 8.0,
+        "flag.cells_y": 6.0,
+        "flag.emblem_size": 0.5,
+        "flag.thickness": 0.012,
+        "flag.emblem_lift": 0.006,
+        "flag.wave_amp": 0.12,
+        "flag.waves": 1.5,
+        "flag.wave_speed": 0.6,
+        "border.stone_width": 0.35,
+        "border.stone_height": 0.8,
+        "border.gate_post_height": 1.1,
+        "border.gate_post_width": 0.35,
+        "border.boom_thickness": 0.1,
+        "border.boom_back": 0.6,
+        "border.boom_stripe": 0.6,
+        "border.sign_width": 3.0,
+        "border.sign_height": 1.4,
+        "border.sign_lift": 1.6,
+        "border.sign_band": 0.3,
     },
     // one decay step darker; colours without an entry keep their value
     darker: {
