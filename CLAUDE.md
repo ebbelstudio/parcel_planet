@@ -14,6 +14,7 @@ Die Online-Dokumente sind führend. Neue Entscheidungen werden dort eingetragen 
 - Das Spiel muss für Claude vollständig ohne Fenster bedienbar und prüfbar sein (`docs/specs/testschnittstelle-und-logs.md`).
 - Alles ist übersetzbar, Deutsch und Englisch von Anfang an.
 - Bezeichner, Kommentare und Commit-Nachrichten auf Englisch, Specs und Design auf Deutsch.
+- Jedes Modell liegt in einem Format vor, das Blender öffnet: GLB, nachbearbeitete Modelle zusätzlich als Blender-Datei. Per Code gebaute Teile schreibt `pp-procgen gallery` als GLB mit benannten Farbmaterialien (Skill `3d-assets`).
 - In `sim` keine Gleitkommazahlen in der Spiellogik, Geld in ganzen Hundertsteln der Planetenwährung Coins, deterministischer Zufall.
 
 ## Nach main nur über das Merge-Tor

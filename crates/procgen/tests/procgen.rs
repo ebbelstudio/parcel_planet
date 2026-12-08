@@ -845,9 +845,11 @@ fn houses_work_at_the_sizes_measured_in_real_towns() {
 
 use procgen::industry::{self, Hall, HallDesign, HallRoof, Side, Trade};
 
-/// Halls of every trade, small to large, with the yard on every side.
+/// Halls of every trade, 8 by 13 m to 110 by 200 m, with the yard on every side.
 fn halls() -> Vec<Hall> {
-    let sizes = [(8.0, 10.0), (12.0, 16.0), (18.0, 14.0), (30.0, 24.0), (25.0, 45.0), (48.0, 40.0), (70.0, 50.0), (60.0, 120.0)];
+    // measured in real towns (docs/berichte/stadtmuster-gewerbe.md): shed, small, medium, large and very
+    // large hall, supermarket, DIY store; and a wide shallow one
+    let sizes = [(8.0, 13.0), (16.0, 30.0), (32.0, 60.0), (60.0, 108.0), (110.0, 200.0), (31.0, 56.0), (75.0, 150.0), (30.0, 14.0)];
     (0..192u64)
         .map(|k| {
             let trade = [Trade::Workshop, Trade::Warehouse, Trade::Factory, Trade::Market][(k % 4) as usize];
