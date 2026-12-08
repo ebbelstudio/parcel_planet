@@ -8,9 +8,11 @@ use crate::license::{self, LicenseChange, Licensing};
 use crate::localtime::{self, LocalTime};
 use crate::queue::Queue;
 use crate::rng::{Rng, roll_below};
+use crate::roads::RoadNet;
 use crate::score::FirmStats;
 use crate::terrain::{Coast, Terrain};
-use crate::town::CityStreets;
+use crate::town::{CityStreets, RoadClass};
+use crate::traffic::{self, Occupancy, Trip};
 use crate::world::{self, Building, City, Country, Port, River};
 use content::ContentSet;
 use protocol::ids::*;
@@ -24,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 9;
+pub const SAVE_FORMAT_VERSION: u16 = 10;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -142,6 +144,10 @@ pub(crate) struct Rules {
     pub shop_stay_ticks: u64,
     pub errand_earliest: u64,
     pub errand_spread: u64,
+    /// Game milliseconds per tick.
+    pub tick_ms: u64,
+    /// Time a vehicle keeps an element after its front left it.
+    pub headway_ms: u64,
 }
 
 impl Rules {
@@ -162,6 +168,11 @@ impl Rules {
             shop_stay_ticks: clock.minutes_to_ticks(u64::from(b.shopping_stay_minutes)),
             errand_earliest: u64::from(b.errand_earliest_minute),
             errand_spread: u64::from(b.errand_spread_minutes),
+            tick_ms: clock.seconds_per_tick * 1000,
+            headway_ms: crate::roads::ms(
+                i64::from(content.balance.traffic.spacing_dm()),
+                content.balance.traffic.junction_speed_kmh,
+            ),
             clock,
         }
     }
@@ -189,6 +200,11 @@ pub struct Game {
     pub(crate) land: Arc<Land>,
     /// Local time of the cities, from the planet: computed, never saved.
     pub(crate) local: LocalTime,
+    /// Lanes and junctions per city, from the streets: computed, never saved.
+    pub(crate) roads: Arc<Vec<RoadNet>>,
+    /// Time windows of the cars on the road per city, from their trips.
+    pub(crate) occupancy: Vec<Occupancy>,
+    route_scratch: crate::roads::Scratch,
     queue: Queue,
     watch: Watch,
     due: Vec<u32>,
@@ -358,12 +374,32 @@ impl Game {
         let (zero_deg, offsets) =
             localtime::city_offsets(&land, content.balance.time.time_zone_step_minutes);
         let local = LocalTime::new(&rules.clock, zero_deg, offsets);
+        let roads = {
+            let setup = &content.setups[&state.settings.setup];
+            let sg = &content.worldgen[&setup.worldgen].streets;
+            let widths = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
+                .map(|c| CityStreets::width_dm(sg, c));
+            Arc::new(
+                state
+                    .streets
+                    .iter()
+                    .map(|st| RoadNet::build(st, widths, &content.balance.traffic))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let mut occupancy: Vec<Occupancy> = vec![Occupancy::default(); roads.len()];
+        for (&car, trip) in &state.cars.trips {
+            occupancy[usize::from(trip.city)].add(trip, car, rules.headway_ms);
+        }
         Game {
             content,
             rules,
             state,
             land,
             local,
+            roads,
+            occupancy,
+            route_scratch: Default::default(),
             queue,
             watch: Watch::default(),
             due: Vec::new(),
@@ -966,6 +1002,9 @@ impl Game {
                 self.state.citizens.state[i] = state as u8;
                 if let Some(car) = self.state.citizens.car_of(c) {
                     self.state.cars.park(car, at);
+                    if let Some(trip) = self.state.cars.trips.remove(&car) {
+                        self.occupancy[usize::from(trip.city)].release(&trip, car);
+                    }
                 }
                 if self.watched(c) {
                     let mut em = Emitter {
@@ -1030,10 +1069,20 @@ impl Game {
     ) {
         let i = c as usize;
         let mode = self.state.citizens.travel_mode(c, &self.rules.modes);
-        let ticks = self
-            .rules
-            .travel_ticks(self.building_distance(from, to), mode);
-        let arrival = tick.plus(ticks);
+        let driven = self
+            .state
+            .citizens
+            .car_of(c)
+            .and_then(|car| self.drive(car, from, to, tick));
+        let arrival = match driven {
+            Some(at) => at,
+            None => {
+                let ticks = self
+                    .rules
+                    .travel_ticks(self.building_distance(from, to), mode);
+                tick.plus(ticks)
+            }
+        };
         if let Some(car) = self.state.citizens.car_of(c) {
             self.state.cars.depart(car, from, tick.0);
         }
@@ -1066,6 +1115,59 @@ impl Game {
         self.schedule(c, tick, arrival, NextKind::Arrive);
     }
 
+    /// Plan a car's trip on the roads of its city and take its time
+    /// windows. Returns the arrival tick, None without a road route (the
+    /// trip then takes the plain travel time).
+    fn drive(&mut self, car: u32, from: u32, to: u32, tick: Tick) -> Option<Tick> {
+        let (a, b) = (
+            &self.state.buildings[from as usize],
+            &self.state.buildings[to as usize],
+        );
+        if a.city != b.city {
+            return None;
+        }
+        let city = a.city.0;
+        let net = &self.roads[usize::from(city)];
+        let route = net.route_with(&mut self.route_scratch, a.plot, b.plot)?;
+        let start = tick.0 * self.rules.tick_ms;
+        let occ = &mut self.occupancy[usize::from(city)];
+        let (behind, hops) = traffic::plan(net, occ, &route, start, self.rules.headway_ms);
+        let last = hops.last()?.out_ms;
+        let trip = Trip {
+            city,
+            from,
+            to,
+            depart_ms: start,
+            arrive_ms: last + self.rules.headway_ms,
+            behind,
+            hops,
+        };
+        occ.add(&trip, car, self.rules.headway_ms);
+        let at = trip.arrive_ms.div_ceil(self.rules.tick_ms).max(tick.0 + 1);
+        self.state.cars.trips.insert(car, trip);
+        Some(Tick(at))
+    }
+
+    /// Road net of a city.
+    pub fn roads(&self, city: u16) -> &RoadNet {
+        &self.roads[usize::from(city)]
+    }
+
+    /// Time windows of the cars on the roads of a city.
+    pub fn occupancy(&self, city: u16) -> &Occupancy {
+        &self.occupancy[usize::from(city)]
+    }
+
+    /// Cars on the road with their trips.
+    pub fn trips(&self) -> &BTreeMap<u32, Trip> {
+        &self.state.cars.trips
+    }
+
+    /// Game time now in milliseconds.
+    pub fn now_ms(&self) -> u64 {
+        self.state.tick.0 * self.rules.tick_ms
+    }
+
     // ----- counters -----
 
     /// Number of pending citizen events in the queue.
@@ -1086,5 +1188,10 @@ impl Game {
             + self.state.cities.capacity() * std::mem::size_of::<City>()
             + self.state.vehicles.capacity() * std::mem::size_of::<VehicleRecord>()
             + self.queue.memory_bytes()
+            + self
+                .occupancy
+                .iter()
+                .map(Occupancy::memory_bytes)
+                .sum::<usize>()
     }
 }

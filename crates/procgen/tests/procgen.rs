@@ -708,6 +708,14 @@ fn houses_stay_inside_the_building_budget_and_fronts_have_relief() {
 }
 
 #[test]
+fn detached_homes_have_gabled_roofs_as_a_rule() {
+    let roofs: Vec<Roof> = (0..400u64).map(|k| Design::roll(kit(), 7, &Lot::new(8.0 + (k % 6) as f32, 9.0, Use::Home, (k % 3) as u8, k)).roof).collect();
+    let share = |f: &dyn Fn(Roof) -> bool| roofs.iter().filter(|&&r| f(r)).count() as f32 / roofs.len() as f32;
+    assert!(share(&|r| matches!(r, Roof::Eaves | Roof::Gable | Roof::Stepped)) > 0.75, "gabled: {}", share(&|r| matches!(r, Roof::Eaves | Roof::Gable | Roof::Stepped)));
+    assert!(share(&|r| r == Roof::Flat) < 0.05, "flat: {}", share(&|r| r == Roof::Flat));
+}
+
+#[test]
 fn corner_houses_dress_the_side_on_the_second_street() {
     for lot in lots().into_iter().take(60) {
         let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 + 0.05 && p[1] < 8.0).count();

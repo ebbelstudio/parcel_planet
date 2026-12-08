@@ -242,7 +242,13 @@ impl Design {
 
         // Roof weights: eaves, gable, stepped, mansard, hip, flat.
         let brick = wall == Wall::Brick;
-        let mut rw = if detached { [3.0, 3.0, 0.3, 0.8, 3.0, 0.8] } else { [5.0, 1.6, 0.4, 1.6, 0.0, 0.7] };
+        // Detached family homes have a pitched roof with gables as a rule
+        // (Keith, 08.12.2026): flat roofs there are rare.
+        let mut rw = match (detached, lot.usage) {
+            (true, Use::Home) => [4.5, 4.0, 0.2, 0.3, 1.2, 0.15],
+            (true, _) => [3.0, 3.0, 0.3, 0.8, 2.0, 0.8],
+            (false, _) => [5.0, 1.6, 0.4, 1.6, 0.0, 0.7],
+        };
         if brick {
             rw[2] *= 3.0;
         }
