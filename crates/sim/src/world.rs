@@ -128,6 +128,21 @@ type Planned = (u16, BuildingKind, u32, u32);
 /// A building in a row may be this much narrower than its plot.
 const ROW_SLACK_DM: u32 = 20;
 
+/// Storeys from the range of the type, fixed by where the plot lies.
+fn storeys(t: &content::Building, plot: u32) -> u8 {
+    let (lo, hi) = t.storeys;
+    let pick = (u64::from(plot).wrapping_mul(0xD6E8_FEB8_6659_FD93) >> 40) % u64::from(hi - lo + 1);
+    lo + pick as u8
+}
+
+/// What a building of this type makes of a ground floor.
+fn ground_use(t: &content::Building) -> content::GroundUse {
+    t.ground.unwrap_or(match t.kind {
+        BuildingKind::Shop => content::GroundUse::Shop,
+        _ => content::GroundUse::Home,
+    })
+}
+
 /// Which building types are blocks of flats: homes of detached form with
 /// more residents than the smallest such home of their wealth.
 fn flat_types(content: &ContentSet, type_ids: &[&BuildingTypeId]) -> Vec<bool> {
@@ -217,6 +232,7 @@ fn assign_plots(
             let (fw, fd) = ty(ti).footprint_m;
             (if exact { fw * 10 == mw } else { fw * 10 <= mw }) && fd * 10 <= md
         };
+        let mut ground: Option<u16> = None;
         let (i, ti) = if plot.attached {
             let kinds = if plot.corner { &corners } else { &rows };
             let n = kinds.len().max(1);
@@ -272,10 +288,47 @@ fn assign_plots(
                 // Shops first on busy streets, then blocks of flats, then
                 // the widest.
                 .min_by_key(|&ti| (rank(ti), std::cmp::Reverse(ty(ti).footprint_m.0)));
+            // A shop, kiosk or small workshop moves into the ground floor
+            // of a house with flats above (Keith 08.12.2026) instead of
+            // taking a plot of its own, where a home stands on the plot.
+            let flat = by_density
+                .iter()
+                .copied()
+                .filter(|&ti| {
+                    flats[ti as usize]
+                        && !queues[ti as usize].is_empty()
+                        && fits(ti, false)
+                        && ty(ti).footprint_m.0 * 10 + ROW_SLACK_DM >= mw
+                })
+                .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0));
+            let share = if busy {
+                streets.ground_trade_busy_permille
+            } else {
+                streets.ground_trade_permille
+            };
+            let roll = (u64::from(pi).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) % 1000;
+            let tenant =
+                (roll < u64::from(share) && !plot.corner && (found.is_some() || flat.is_some()))
+                    .then(|| {
+                        by_density
+                            .iter()
+                            .copied()
+                            .filter(|&ti| {
+                                let t = ty(ti);
+                                let moves_in = t.kind == BuildingKind::Shop || t.ground.is_some();
+                                moves_in
+                                    && t.form == BuildingForm::Detached
+                                    && !queues[ti as usize].is_empty()
+                                    && fits(ti, false)
+                            })
+                            .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0))
+                    })
+                    .flatten();
+            let trade = if tenant.is_some() { flat } else { trade };
             // A block of flats fills its plot in the row just as well as
             // row houses do (closed streets, Keith 08.12.2026); workshops,
             // offices and large houses come where no home is left.
-            match (found, trade) {
+            let choice = match (found, trade) {
                 (_, Some(ti)) if rank(ti) < 2 || found.is_none() => {
                     (queues[ti as usize].pop().expect("checked non-empty"), ti)
                 }
@@ -289,7 +342,10 @@ fn assign_plots(
                     (i, ti)
                 }
                 (None, _) => continue,
-            }
+            };
+            // Only under a house with flats above.
+            ground = tenant.filter(|_| ty(choice.1).storeys.1 >= 2);
+            choice
         } else {
             // The widest building that fits takes the plot, so that small
             // plots stay free for small houses and none stays empty; among
@@ -311,8 +367,18 @@ fn assign_plots(
         town::place_house(plot, (w, fd * 10));
         town::settle_yard(plot, streets);
         plot.building = Some(first_building + i as u32);
+        plot.storeys = storeys(ty(ti), pi);
+        plot.ground_use = ground_use(ty(ti));
         placed[i] = pi;
         left -= 1;
+        if let Some(gi) = ground {
+            let j = queues[gi as usize].pop().expect("checked non-empty");
+            plot.storeys = plot.storeys.max(2);
+            plot.ground_use = ground_use(ty(gi));
+            plot.ground_building = Some(first_building + j as u32);
+            placed[j] = pi;
+            left -= 1;
+        }
     }
     if left > 0 {
         return None;
@@ -342,6 +408,7 @@ fn assign_plots(
             town::place_house(plot, (fw * 10, fd * 10));
             town::settle_yard(plot, streets);
             plot.building = Some(first_building + planned.len() as u32);
+            plot.storeys = storeys(ty(h), pi);
             planned.push((h, BuildingKind::Home, ty(h).residents, 0));
             placed.push(pi);
             lost[wealth.index()] = lost[wealth.index()].saturating_sub(ty(h).residents);
@@ -363,6 +430,7 @@ fn assign_plots(
         town::place_house(plot, (fw * 10, fd * 10));
         town::settle_yard(plot, streets);
         plot.building = Some(first_building + planned.len() as u32);
+        plot.storeys = storeys(t, pi);
         planned.push((ti, t.kind, t.residents, t.jobs));
         placed.push(pi);
     }

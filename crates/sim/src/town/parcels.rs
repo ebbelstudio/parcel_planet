@@ -387,6 +387,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
             building: None,
             house: None,
             outbuilding: None,
+            storeys: 0,
+            ground_use: content::GroundUse::Home,
+            ground_building: None,
         });
         if attached && let Some(l) = prev.filter(|&l| self.plots[l as usize].attached) {
             self.plots[l as usize].right = Some(id);

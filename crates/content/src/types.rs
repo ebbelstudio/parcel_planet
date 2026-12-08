@@ -248,6 +248,21 @@ pub enum BuildingForm {
     Landmark,
 }
 
+/// What the ground floor of a house is used for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GroundUse {
+    #[default]
+    Home,
+    Shop,
+    Kiosk,
+    Workshop,
+}
+
+fn one_storey() -> (u8, u8) {
+    (1, 1)
+}
+
 /// Building type.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -266,6 +281,14 @@ pub struct Building {
     pub models: Vec<String>,
     #[serde(default)]
     pub form: BuildingForm,
+    /// Fewest and most storeys of a house of this type.
+    #[serde(default = "one_storey")]
+    pub storeys: (u8, u8),
+    /// Shops and small workplaces: what they are as the ground floor of a
+    /// house. None: by kind (a shop is a shop, anything else a home), and
+    /// a workplace without it never moves into a ground floor.
+    #[serde(default)]
+    pub ground: Option<GroundUse>,
 }
 
 /// Parameters of world and city generation.
@@ -324,9 +347,18 @@ impl WorldGen {
             out.push((format!("streets.width_m.{k}"), v));
         }
         let centre = &s.centre;
-        out.push(("streets.centre.landmark_plot_m.0".into(), centre.landmark_plot_m.0));
-        out.push(("streets.centre.landmark_plot_m.1".into(), centre.landmark_plot_m.1));
-        for (name, p) in [("streets.centre.plots", &centre.plots), ("streets.plots", &s.plots)] {
+        out.push((
+            "streets.centre.landmark_plot_m.0".into(),
+            centre.landmark_plot_m.0,
+        ));
+        out.push((
+            "streets.centre.landmark_plot_m.1".into(),
+            centre.landmark_plot_m.1,
+        ));
+        for (name, p) in [
+            ("streets.centre.plots", &centre.plots),
+            ("streets.plots", &s.plots),
+        ] {
             for (i, w) in p.widths_m.iter().enumerate() {
                 out.push((format!("{name}.widths_m.{i}"), *w));
             }
@@ -365,6 +397,14 @@ pub struct StreetGen {
     /// this wide.
     pub drive_m: u32,
     pub passage_house_m: u32,
+    /// A shop, kiosk or small workshop can be the ground floor of a row
+    /// house with flats above: per mille of the homes in rows on busy
+    /// streets (main roads, around the market) and elsewhere that take one
+    /// while such a business looks for a place.
+    #[serde(default)]
+    pub ground_trade_busy_permille: u32,
+    #[serde(default)]
+    pub ground_trade_permille: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.

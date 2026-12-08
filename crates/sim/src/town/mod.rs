@@ -154,6 +154,16 @@ pub struct Plot {
     /// A shed or rear house behind the house (set with the house).
     #[serde(default)]
     pub outbuilding: Option<Outbuilding>,
+    /// Storeys of the house (0 while no house stands here).
+    #[serde(default)]
+    pub storeys: u8,
+    /// What the ground floor of the house is used for.
+    #[serde(default)]
+    pub ground_use: content::GroundUse,
+    /// The shop or workshop in the ground floor of a house with flats
+    /// above: a building of its own (global index) on the same plot.
+    #[serde(default)]
+    pub ground_building: Option<u32>,
 }
 
 impl Plot {

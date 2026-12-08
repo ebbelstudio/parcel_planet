@@ -879,6 +879,69 @@ fn density(st: &CityStreets) -> (i64, i64) {
     )
 }
 
+/// Keith, 08.12.2026: the ground floor of a house with flats above can
+/// hold a kiosk, a shop or a small workshop. Every house has its storeys.
+#[test]
+fn shops_move_into_ground_floors_and_houses_have_storeys() {
+    let mut c = (*content()).clone();
+    for w in c.worldgen.values_mut() {
+        w.streets.ground_trade_busy_permille = 600;
+        w.streets.ground_trade_permille = 60;
+    }
+    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+    s.cities = Some(2);
+    s.citizens = Some(30_000);
+    let g = Game::new(s, Arc::new(c)).expect("game starts").0;
+    let st = g.state();
+    let types: Vec<&content::Building> = g.content().buildings.values().collect();
+    let mut seen = vec![0u32; st.buildings.len()];
+    let (mut tenants, mut uses) = (0, std::collections::BTreeSet::new());
+    for layout in &st.streets {
+        for (pi, plot) in layout.plots.iter().enumerate() {
+            let Some(b) = plot.building else {
+                assert_eq!((plot.storeys, plot.ground_building), (0, None), "{plot:?}");
+                continue;
+            };
+            seen[b as usize] += 1;
+            let t = types[st.buildings[b as usize].type_index as usize];
+            assert!(
+                plot.storeys >= t.storeys.0 && plot.storeys <= t.storeys.1.max(2),
+                "{} {plot:?}",
+                t.id
+            );
+            let Some(gb) = plot.ground_building else {
+                continue;
+            };
+            seen[gb as usize] += 1;
+            tenants += 1;
+            uses.insert(plot.ground_use);
+            let tenant = &st.buildings[gb as usize];
+            let tt = types[tenant.type_index as usize];
+            // Flats above, the business below, both on this plot.
+            assert_eq!(t.kind, content::BuildingKind::Home, "{} {plot:?}", t.id);
+            assert!(
+                plot.attached && !plot.corner && plot.storeys >= 2,
+                "{plot:?}"
+            );
+            assert_ne!(plot.ground_use, content::GroundUse::Home);
+            assert_ne!(tt.kind, content::BuildingKind::Home, "{}", tt.id);
+            assert_eq!(tenant.plot as usize, pi);
+            assert!(
+                tt.footprint_m.0 * 10 <= plot.house.unwrap().width_dm,
+                "{} {plot:?}",
+                tt.id
+            );
+        }
+    }
+    // Every building stands on exactly one plot, alone or as a ground floor.
+    assert!(seen.iter().all(|&n| n == 1));
+    println!("ground floors with a business: {tenants}, uses {uses:?}");
+    assert!(
+        tenants >= 20 && uses.len() >= 2,
+        "{tenants} ground floors, uses {uses:?}"
+    );
+}
+
 /// Keith, 07.12.2026: no empty land in closed blocks, no gaps along the
 /// streets. The land of a built block belongs to its plots.
 #[test]
