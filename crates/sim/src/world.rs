@@ -744,6 +744,7 @@ pub fn generate(
                     landmarks: landmarks.len() as u8,
                     fronts_m: &fronts,
                     row_fronts_m: &row_fronts,
+                    module_m: wg.build_grid.module_m,
                 };
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(

@@ -146,3 +146,4 @@ Keith hat die neun Fragen des Konzepts nicht einzeln beantwortet. Mit der Freiga
 7. Dörfer gibt es als Straßendorf, Angerdorf und Haufendorf, gewählt nach Gelände.
 8. Verdichtung ist eine zweite Ausbaustufe nach Stufe 7, jetzt werden nur die Daten vorgesehen.
 9. Die Stadtgröße bleibt, entschieden wird am Bild nach Stufe 5.
+- **Bauraster, Stufe 2a (Keith, 08.12.2026, `docs/konzepte/bauraster.md`):** Grundstücksseiten stehen entlang der Blockfront an ganzen Modulen (2 m), Tiefen sind ganze Module, Kerntiefen 16 bis 28 m. Gemessen: 93 Prozent der Tiefen und rund zwei Drittel der Fronten im Modul; daneben liegen Grundstücke in Kurven und solche, die einen Rest der Front aufgenommen haben. Offen ist die Stationierung entlang der Straßenachse, damit beide Straßenseiten an denselben Stationen teilen. (Test: `cities_get_streets_blocks_plots_and_houses`, Wächter: `world_measures_are_whole_modules`)
