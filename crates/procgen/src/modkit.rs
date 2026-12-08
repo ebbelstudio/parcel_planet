@@ -10,13 +10,14 @@
 //! Side edges are flat, so neighbours join without a gap.
 //!
 //! Sockets of an assembled house: `socket_door` and `socket_mailbox` at the
-//! house door, `socket_sign` above a shop, kiosk or workshop.
+//! house door, `socket_sign` above a shop, kiosk or workshop. Door leaves are
+//! parts of their own ([`assemble_parts`]), so the view can swing them open.
 
-use crate::building::{weighted, Facade};
+use crate::building::{weighted, DoorLeaf, Facade, House};
 use crate::kit::Kit;
 use crate::mesh::{Mesh, Place, V3};
 use crate::rng::Rng;
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 /// What the ground floor of a house holds (`ground_use` of `city.plots`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -422,8 +423,7 @@ pub fn placeholder(kit: &Kit, module: Module, t: &Tint) -> Mesh {
         Module::DoorA | Module::DoorB => {
             let top = if module == Module::DoorA { 2.2 } else { 2.05 };
             f.block(-0.7, 0.0, 0.7, 0.16, 0.0, 0.4, t.trim, false);
-            f.panel(-0.5, 0.16, 0.5, top, 0.03, t.door);
-            f.panel(-0.32, 1.3, 0.32, top - 0.2, 0.05, if module == Module::DoorA { t.glass } else { t.frame });
+            f.panel(-0.5, 0.16, 0.5, top, 0.01, kit.color("house.dark"));
             if module == Module::DoorA {
                 // flat canopy on the frame
                 frame(&mut f, -0.5, 0.16, 0.5, top, 0.14, 0.1, t.trim);
@@ -448,8 +448,7 @@ pub fn placeholder(kit: &Kit, module: Module, t: &Tint) -> Mesh {
         }
         Module::ShopDoor => {
             f.block(-0.75, 0.0, 0.75, 0.12, 0.0, 0.35, t.trim, false);
-            f.panel(-0.55, 0.12, 0.55, 2.2, 0.03, t.glass);
-            f.panel(-0.55, 0.12, 0.55, 0.5, 0.05, t.door);
+            f.panel(-0.55, 0.12, 0.55, 2.2, 0.01, kit.color("house.dark"));
             f.panel(-0.55, 2.3, 0.55, storey - 0.25, 0.03, t.glass);
             frame(&mut f, -0.55, 0.12, 0.55, storey - 0.25, 0.16, 0.12, t.frame);
             f.relief(-0.71, 2.2, 0.71, 2.3, 0.12, t.frame);
@@ -516,6 +515,23 @@ pub fn placeholder(kit: &Kit, module: Module, t: &Tint) -> Mesh {
     f.m
 }
 
+/// The leaf of a door module in the leaf frame of [`DoorLeaf`] and its hinge
+/// in the module frame; `None` for modules without a door.
+pub fn door_leaf(module: Module, t: &Tint) -> Option<(Mesh, V3)> {
+    // hinge x, bottom, width, height, leaf colour, inset (bottom, top, colour)
+    let (x, y, w, h, color, inset) = match module {
+        Module::DoorA => (-0.5, 0.16, 1.0, 2.04, t.door, (1.14, 1.84, t.glass)),
+        Module::DoorB => (-0.5, 0.16, 1.0, 1.89, t.door, (1.14, 1.69, t.frame)),
+        Module::ShopDoor => (-0.55, 0.12, 1.1, 2.08, t.glass, (0.0, 0.38, t.door)),
+        _ => return None,
+    };
+    let mut m = Mesh::new();
+    m.cuboid([0.0, 0.0, -0.02], [w, h, 0.03], color, false);
+    let edge = if inset.0 == 0.0 { 0.0 } else { 0.18 };
+    m.quad([edge, inset.0, 0.045], [w - edge, inset.0, 0.045], [w - edge, inset.1, 0.045], [edge, inset.1, 0.045], inset.2);
+    Some((m, [x, y, 0.02]))
+}
+
 /// Everything of the house that is not a module: side walls up to the roof
 /// line and the roof (40 degrees to street and yard, flat on top where the
 /// house is deep).
@@ -561,26 +577,39 @@ pub fn shell(kit: &Kit, h: &KitHouse) -> Mesh {
     m
 }
 
-/// The planned house as one mesh, with placeholders for the modules.
+/// The planned house as one mesh, with placeholders for the modules and
+/// the doors closed.
 pub fn assemble(kit: &Kit, h: &KitHouse) -> Mesh {
+    assemble_parts(kit, h).merged()
+}
+
+/// The planned house with every door leaf as a part of its own; the leaf at
+/// `socket_door` is marked `main`.
+pub fn assemble_parts(kit: &Kit, h: &KitHouse) -> House {
     let mut m = shell(kit, h);
+    let mut doors = Vec::new();
+    let front = h.lot.d / 2.0;
+    let door_x = h.cell_x(kit, h.door_cell, 1);
     let mut cache: Vec<(Module, Mesh)> = Vec::new();
     for p in &h.placements {
         if !cache.iter().any(|(k, _)| *k == p.module) {
             cache.push((p.module, placeholder(kit, p.module, &h.tint)));
         }
         let mesh = &cache.iter().find(|(k, _)| *k == p.module).expect("just cached").1;
-        m.extend_placed(mesh, &Place::at(p.at).yaw(p.yaw));
+        let place = Place::at(p.at).yaw(p.yaw);
+        m.extend_placed(mesh, &place);
+        if let Some((leaf, hinge)) = door_leaf(p.module, &h.tint) {
+            let main = p.at[1] == 0.0 && (p.at[2] - front).abs() < 1e-4 && (p.at[0] - door_x).abs() < 1e-4;
+            doors.push(DoorLeaf { mesh: leaf, hinge: place.apply(hinge), yaw: p.yaw, open_yaw: FRAC_PI_2 * 0.95, main });
+        }
     }
-    let front = h.lot.d / 2.0;
-    let door_x = h.cell_x(kit, h.door_cell, 1);
     m.socket("socket_door", [door_x, 0.0, front], [0.0, 0.0, 1.0]);
     m.socket("socket_mailbox", [door_x + 0.8, 1.2, front], [0.0, 0.0, 1.0]);
     if let Some(c) = h.trade_cell {
         let cells = if h.lot.ground == GroundUse::Workshop { 2 } else { 1 };
         m.socket("socket_sign", [h.cell_x(kit, c, cells), h.ground_h - 0.5, front + 0.1], [0.0, 0.0, 1.0]);
     }
-    m
+    House { body: m, doors }
 }
 
 /// Plans and assembles in one go.
