@@ -289,6 +289,11 @@ pub struct PlotStyle {
     /// Drive and gateway width, how far the drive reaches past the back of
     /// the house, gateway height.
     pub drive_m: f32,
+    /// Trees on the common inside of housing blocks outside the town centre:
+    /// grid spacing, share of grid points with a tree, distance from plots.
+    pub inside_tree_spacing_m: f32,
+    pub inside_tree_percent: u8,
+    pub inside_tree_clear_m: f32,
     pub drive_past_m: f32,
     pub passage_height_m: f32,
     pub garden_props_max: usize,

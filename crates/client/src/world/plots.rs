@@ -690,10 +690,24 @@ mod tests {
             let y = yard(&kit, 1, &p, &style);
             assert!(y.mesh.triangle_count() > 10, "{kind:?}");
         }
-        // the house stands 3 m left of the centre: the garage takes the free side
+        // without a way in from the street there is no garage and no parking
         p.yard = Yard::Garage;
+        p.access = Access::None;
+        let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
+        assert!(g.max[1] < 0.5, "no garage without a drive");
+        p.yard = Yard::Parking;
+        assert!(yard(&kit, 5, &p, &style).cars.is_empty(), "no parking without a drive");
+        // the house stands 3 m left of the centre: drive and garage take the free side
+        p.yard = Yard::Garage;
+        p.access = Access::Drive;
         let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
         assert!((g.max[1] - style.garage_m[2]).abs() < 1e-3, "garage as high as styled");
+        assert!(g.max[2] >= p.depth / 2.0 - 1e-3, "the drive reaches the street");
+        // a gateway: an opening in the facade as high as styled
+        p.access = Access::Passage;
+        let g = yard(&kit, 1, &p, &style).mesh.bounds().unwrap();
+        assert!(g.max[1] >= style.passage_height_m, "gateway in the facade");
+        p.access = Access::Drive;
         // parking: a row of five bays in front of the house and one behind it
         p.yard = Yard::Parking;
         let cars = yard(&kit, 5, &p, &style).cars;

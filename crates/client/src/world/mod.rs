@@ -887,12 +887,12 @@ fn populate(
     let mut park_trees = Vec::new();
     let fountain = view.net.square.map(|(c, _)| c);
     let block_list = blocks::Block::list(&link.query("city.blocks", &json!({"city": link.city})).unwrap_or_default());
+    let lots: Vec<[(f64, f64); 4]> = plot_list.iter().map(|p| p.outline).collect();
     for (n, block) in block_list.iter().enumerate() {
-        let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain);
-        if parts.mesh.is_empty() {
-            continue;
+        let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain, &lots);
+        if !parts.mesh.is_empty() {
+            drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
         }
-        drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
         keepout.add_polygon(&parts.keepout);
         for (at, i) in parts.trees {
             let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];

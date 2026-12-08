@@ -381,4 +381,20 @@ mod tests {
         assert_eq!(outside_rect([2.0, 2.0], [3.0, 3.0], [0.0, 0.0], [1.0, 1.0]).len(), 1);
         assert!(outside_rect([0.2, 0.2], [0.8, 0.8], [0.0, 0.0], [1.0, 1.0]).is_empty());
     }
+
+    #[test]
+    fn clipped_ends_lie_on_the_junction_circles_and_leave_along_the_arm() {
+        let line = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]];
+        let c = clip_circles(&line, 5.0, 5.0, 0.6);
+        let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4;
+        assert!(near(c[0], [5.0, 0.0]) && near(c[1], [5.6, 0.0]), "{c:?}");
+        let n = c.len();
+        assert!(near(c[n - 1], [10.0, 5.0]) && near(c[n - 2], [10.0, 4.4]), "{c:?}");
+        // a curve that turns away: the heading points where it crosses the circle
+        let bent: Vec<Vec2> = [[0.0, 0.0], [3.0, 0.0], [6.0, 3.0]].iter().map(|p| Vec2::from(*p)).collect();
+        let h = heading_at(&bent, 4.0).unwrap();
+        assert!(h.y > 0.1 && (h.length() - 1.0).abs() < 1e-4);
+        // circles that overlap leave nothing
+        assert!(clip_circles(&[[0.0, 0.0], [6.0, 0.0]], 4.0, 4.0, 0.6).is_empty());
+    }
 }
