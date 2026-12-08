@@ -13,6 +13,7 @@
 //! The view never changes the game state: it advances time and reads.
 
 pub mod agents;
+pub mod anim;
 pub mod blocks;
 pub mod daylight;
 pub mod furniture;
@@ -195,6 +196,7 @@ impl Plugin for WorldPlugin {
         app.add_plugins((
             MaterialPlugin::<TerrainMaterial>::default(),
             MaterialPlugin::<sea::WaterMaterial>::default(),
+            anim::FigurePlugin { root: self.root.clone() },
         ))
             .insert_resource(style)
             .insert_resource(palette)
@@ -226,7 +228,7 @@ impl Plugin for WorldPlugin {
                 (
                     advance_sim,
                     agents::handle_events,
-                    agents::move_travellers,
+                    agents::move_travellers.before(anim::choose_lod),
                     agents::drop_stale,
                 )
                     .chain()
@@ -1378,6 +1380,7 @@ pub fn stats(world: &mut World) -> Value {
             .get_resource::<models::StaticInstances>()
             .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
+    let figures = anim::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
@@ -1403,6 +1406,7 @@ pub fn stats(world: &mut World) -> Value {
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
+        "figures": figures,
         "daylight": daylight::state(world),
         "adverts": adverts,
         "local_time": local_time,

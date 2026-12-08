@@ -72,7 +72,7 @@ async function decalImage(name) {
   return decalCache.get(name);
 }
 
-async function renderTris(tris, textures, { yawDeg = 35, pitchDeg = 35, tint = null } = {}) {
+export async function renderTris(tris, textures, { yawDeg = 35, pitchDeg = 35, tint = null } = {}) {
   const palette = Palette.load();
   const bg = hexToRgb(palette.colors[palette.byId.get('light')].hex);
   const shadowCol = hexToRgb(palette.colors[palette.byId.get('shadow')].hex);
