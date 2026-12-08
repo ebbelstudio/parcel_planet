@@ -656,18 +656,29 @@ impl Game {
         // its way of delivery with a firm.
         let home = self.state.cities[arg_u64(args, "from")? as usize].country;
         let path: Vec<CountryId> = std::iter::once(home)
-            .chain(route.borders.iter().filter_map(|b| map.get(usize::from(b.to)).copied().flatten()))
+            .chain(
+                route
+                    .borders
+                    .iter()
+                    .filter_map(|b| map.get(usize::from(b.to)).copied().flatten()),
+            )
             .collect();
-        let post = route.borders.iter().find(|b| b.customs).map_or(Mode::Road, |b| {
-            match net.nodes[usize::from(b.node)].kind {
-                planet::network::NodeKind::Crossing(_) | planet::network::NodeKind::Junction => Mode::Road,
-                planet::network::NodeKind::Airport(_) => Mode::Air,
-                planet::network::NodeKind::Town(_) => {
-                    let sea = route.legs.iter().any(|&(e, _)| net.edges[e as usize].mode == planet::network::Mode::Sea);
-                    if sea { Mode::Sea } else { Mode::Rail }
-                }
-            }
-        });
+        let post =
+            route
+                .borders
+                .iter()
+                .find(|b| b.customs)
+                .map_or(Mode::Road, |b| match net.nodes[usize::from(b.node)].kind {
+                    planet::network::NodeKind::Crossing(_)
+                    | planet::network::NodeKind::Junction => Mode::Road,
+                    planet::network::NodeKind::Airport(_) => Mode::Air,
+                    planet::network::NodeKind::Town(_) => {
+                        let sea = route.legs.iter().any(|&(e, _)| {
+                            net.edges[e as usize].mode == planet::network::Mode::Sea
+                        });
+                        if sea { Mode::Sea } else { Mode::Rail }
+                    }
+                });
         let tier = match args.get("tier") {
             None | Some(Value::Null) => None,
             Some(v) => Some(
@@ -683,7 +694,12 @@ impl Game {
             None | Some(Value::Null) => None,
             Some(_) => {
                 let firm = self.firm_arg(args)?;
-                Some(customs::rights(&self.state.licensing, firm, self.home_country(firm), path[path.len() - 1]))
+                Some(customs::rights(
+                    &self.state.licensing,
+                    firm,
+                    self.home_country(firm),
+                    path[path.len() - 1],
+                ))
             }
         };
         let b = &self.content.balance.customs;
@@ -691,7 +707,9 @@ impl Game {
         let known = rights.is_some_and(|r| r.known_shipper);
         // any tier gives the same steps and minutes; the fee needs the real one
         let any = self.content.parcel_tiers.keys().next();
-        let steps = tier.or(any).map_or(Vec::new(), |t| customs::plan(b, seed, &path, post, t, known));
+        let steps = tier.or(any).map_or(Vec::new(), |t| {
+            customs::plan(b, seed, &path, post, t, known)
+        });
         let customs_minutes: i64 = steps.iter().map(|s| i64::from(s.minutes)).sum();
         Ok(json!({
             "found": true,

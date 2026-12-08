@@ -366,7 +366,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         block_of_face[fi] = Some(blocks.len() as u32);
         blocks.push(Block {
             kind,
-            central: dist(c, m) < centre_radius,
+            central: geom::in_core(c, m, centre_radius, p.centre.edge_swing_permille),
             area_m2: (area_dm2 / 100) as u32,
             outline: outline.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(),
         });
