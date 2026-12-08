@@ -176,6 +176,8 @@ pub fn build(
     // equals the shorter: the wedge between them becomes part of the
     // block. Of two junctions closer than `apart` on one street, one
     // loses its lesser side street. Main roads and the market stay.
+    // Short stretches between two junctions that have to stay.
+    let mut settled: Vec<(P, P)> = Vec::new();
     loop {
         if sharp_deg <= 0 && apart <= 0 {
             break;
@@ -218,6 +220,7 @@ pub fn build(
                 && out[e.b as usize].len() >= 3
                 && !e.market
                 && length(&e.shape) < apart
+                && !settled.contains(&(nodes[e.a as usize], nodes[e.b as usize]))
         });
         if let Some(i) = close.filter(|_| gone.is_none()) {
             let (a, b) = (edges[i].a, edges[i].b);
@@ -284,7 +287,7 @@ pub fn build(
                 continue;
             }
             // Two main roads: they stay as they are.
-            edges[i].market = true;
+            settled.push((nodes[a as usize], nodes[b as usize]));
             continue;
         }
         let Some(gone) = gone else {

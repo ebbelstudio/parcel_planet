@@ -534,6 +534,8 @@ pub struct StreetGen {
     pub field: FieldGen,
     /// Spacing and course of the side streets.
     pub net: NetGen,
+    /// The shopping street of larger towns.
+    pub pedestrian: PedestrianGen,
     /// First guess of land per building (plot plus share of the street),
     /// for the starting radius.
     pub area_per_building_m2: u32,
@@ -553,6 +555,21 @@ pub struct StreetGen {
     pub centre: CentreGen,
     /// Plots outside the centre (and in towns without one).
     pub plots: PlotStyle,
+}
+
+/// The pedestrian zone: one street from the market square that is closed
+/// to cars (Keith, 08.12.2026: a shopping street as in Frankfurt).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PedestrianGen {
+    /// Towns from this many inhabitants have one.
+    pub min_citizens: u32,
+    /// Its length: the first value in a town of `min_citizens`, the
+    /// second from `full_citizens` on.
+    pub length_m: (u32, u32),
+    pub full_citizens: u32,
+    /// From junction to junction it keeps its way within this angle.
+    pub bend_deg: u32,
 }
 
 /// Spacing and course of the side streets, measured on real towns

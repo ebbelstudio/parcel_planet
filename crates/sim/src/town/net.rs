@@ -49,8 +49,9 @@ const JOIN_MIN_DEG: i64 = 50;
 const JOIN_TURN_DM: i64 = 280;
 /// Rounds of splitting blocks that are too deep, and the raster that finds
 /// their deepest point.
-const SPLIT_ROUNDS: u32 = 4;
-const SPLIT_RASTER: i64 = 8;
+const SPLIT_ROUNDS: u32 = 6;
+const SPLIT_RASTER: i64 = 12;
+const SPLIT_PASSES: u32 = 3;
 /// Marks in the table of move costs.
 const UNKNOWN: u64 = u64::MAX;
 const BLOCKED: u64 = u64::MAX - 1;
@@ -165,7 +166,10 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     fn estate_at(&self, q: P) -> Option<usize> {
         let (seat, industry, all) = self.estate?;
         let d = dist2(q, seat);
-        (d < all * all && !self.central(q)).then(|| usize::from(d < industry * industry))
+        // Like the zones, the estate keeps away from the middle of town.
+        let from = self.radius * i64::from(self.p.zone_ring_permille.0) / 1000;
+        (d < all * all && dist2(q, self.m) >= from * from)
+            .then(|| usize::from(d < industry * industry))
     }
 
     /// A range of the net for the place: the centre or the outside pair,
@@ -885,6 +889,31 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         }
     }
 
+    /// A straight lane through `c` heading `deg`, from the street behind
+    /// to the street ahead. None if one of them is missing, lies beyond
+    /// water or would be met at a flat angle.
+    fn lane_through(&mut self, c: P, deg: i64, max_len: i64) -> Option<Vec<P>> {
+        let mut ends = [c; 2];
+        for (end, h) in ends.iter_mut().zip([deg + 180, deg]) {
+            let (x, l, i) = self.first_crossing(c, step(c, h, max_len), None)?;
+            let lp = &self.lines[l as usize].pts;
+            let (s0, s1) = (lp[i as usize], lp[i as usize + 1]);
+            let flat = (h - angle_of(s1.0 - s0.0, s1.1 - s0.1)).rem_euclid(180);
+            let mid = ((c.0 + x.0) / 2, (c.1 + x.1) / 2);
+            // No junction right beside another one: the two would be
+            // drawn together and the lane lost.
+            let apart = i64::from(self.p.junction_apart_m) * 10 + 20;
+            if flat.min(180 - flat) < i64::from(self.p.junction_min_deg) + 2
+                || self.site.kind(mid) != DRY
+                || self.joints.iter().any(|&j| dist2(j, x) < apart * apart)
+            {
+                return None;
+            }
+            *end = step(x, h, OVERSHOOT_DM);
+        }
+        Some(vec![ends[0], c, ends[1]])
+    }
+
     /// Seeds for streets parallel to a line, one street spacing to each side.
     fn seeds_beside(&self, id: u32, queue: &mut VecDeque<P>) {
         let pts = &self.lines[id as usize].pts;
@@ -1001,15 +1030,85 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         (self.lines, self.square, seat)
     }
 
+    /// The net as it will stand once odd junctions and dead ends are
+    /// gone: the streets that split blocks are laid into this net, so
+    /// none of them is lost again with a street it ended on.
+    fn settle(&mut self, half: i64, merge: i64) {
+        let p = self.p;
+        let (m, r) = (self.m, self.centre_radius);
+        let blind = i64::from(p.dead_end_min_m) * 10;
+        let graph = graph::build(
+            &self.lines,
+            m,
+            half,
+            merge,
+            (
+                i64::from(p.junction_min_deg),
+                i64::from(p.junction_apart_m) * 10,
+            ),
+            |shape| {
+                length(shape) >= blind
+                    && !in_core(shape[shape.len() / 2], m, r, p.centre.edge_swing_permille)
+            },
+        );
+        let mut degree = vec![0u8; graph.nodes.len()];
+        for e in &graph.edges {
+            for n in [e.a, e.b] {
+                degree[n as usize] = degree[n as usize].saturating_add(1);
+            }
+        }
+        self.joints = graph
+            .nodes
+            .iter()
+            .zip(&degree)
+            .filter(|&(_, &d)| d >= 3)
+            .map(|(&q, _)| q)
+            .collect();
+        self.lines.clear();
+        self.segs.clear();
+        self.seg_grid = Grid::new(m.0, m.1, half, 300);
+        for fam in 0..2 {
+            self.samples[fam].clear();
+            self.sample_grid[fam] = Grid::new(m.0, m.1, half, 300);
+        }
+        for e in graph.edges {
+            let (a, b) = (e.shape[0], e.shape[e.shape.len() - 1]);
+            let field = self.site.field_deg(e.shape[e.shape.len() / 2]);
+            let h = angle_of(b.0 - a.0, b.1 - a.1);
+            let fam = u8::from(angle_diff(h, field).min(angle_diff(h + 180, field)) > 45);
+            self.add_line(Line {
+                pts: e.shape,
+                class: e.class,
+                fam,
+                market: e.market,
+            });
+        }
+    }
+
     /// Blocks deeper than two rows of plots get a street or lane through
     /// their middle, along the field and across their long side, until
     /// plots reach the middle of every block.
     fn split_blocks(&mut self, rng: &mut Rng) {
         let half = self.radius * 3 / 2 + 1000;
         let merge = i64::from(self.p.junction_min_m) * 10;
+        self.settle(half, merge);
         self.free = true;
-        // The net becomes a graph once; the pieces of a block that was
-        // split are cut from its outline and looked at again.
+        // Where a piece of a split block was guessed wrong, the next pass
+        // sees the block as it is.
+        for _ in 0..SPLIT_PASSES {
+            let before = self.lines.len();
+            self.split_pass(rng, half, merge);
+            if self.lines.len() == before {
+                break;
+            }
+        }
+        self.free = false;
+    }
+
+    /// One pass over all blocks: the net becomes a graph once; the pieces
+    /// of a block that was split are cut from its outline and looked at
+    /// again.
+    fn split_pass(&mut self, rng: &mut Rng, half: i64, merge: i64) {
         let graph = graph::build(&self.lines, self.m, half, merge, (0, 0), |_| false);
         let mut todo: Vec<(Vec<P>, u32)> = graph
             .faces()
@@ -1064,7 +1163,13 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 let Some((room2, c)) = deepest else {
                     continue;
                 };
-                let central = self.central(c);
+                // The estate is no part of the old town, even where the core
+                // reaches out to it.
+                // A block belongs to the core by its middle, as in the list
+                // of blocks, or by its deepest point.
+                let mid = super::centroid(&outline);
+                let central =
+                    (self.central(c) || self.central(mid)) && self.estate_at(c).is_none();
                 let style = if central {
                     &self.p.centre.plots
                 } else {
@@ -1096,14 +1201,60 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 let fam = usize::from(across < 45);
                 let heading = field + if fam == 1 { 90 } else { 0 };
                 let max_len = (hi.0 - lo.0 + hi.1 - lo.1).max(self.step * 4);
-                let (ahead, end_a, _) = self.trace(rng, c, heading, fam, max_len, 1, None, &[]);
-                let (back, end_b, _) =
-                    self.trace(rng, c, heading + 180, fam, max_len, 1, None, &[]);
-                if !end_a || !end_b {
-                    continue;
-                }
-                let mut pts: Vec<P> = back.into_iter().rev().collect();
-                pts.extend_from_slice(&ahead[1..]);
+                let pts: Vec<P> = if central {
+                    // In the core a straight lane along the block halves
+                    // its depth: of the two ways of the field the one
+                    // that gives the longer lane.
+                    // Ways to try: the field, and the longest side of
+                    // the block where the field does not fit it.
+                    let mut ways = vec![field, field + 90];
+                    for i in 0..n {
+                        let (a, b) = (outline[i], outline[(i + 1) % n]);
+                        if dist2(a, b) >= 200 * 200 {
+                            let h = angle_of(b.0 - a.0, b.1 - a.1).rem_euclid(180);
+                            if ways.iter().all(|&w| angle_diff(w, h).min(angle_diff(w + 180, h)) >= 10) {
+                                ways.extend([h, h + 90]);
+                            }
+                        }
+                    }
+                    ways.truncate(12);
+                    // Through the middle, or a little beside it where a
+                    // junction is in the way.
+                    let lane = [0, 100, -100, 200, -200].into_iter().find_map(|shift| {
+                        ways.iter()
+                            .filter_map(|&h| {
+                                let from = step(c, h + 90, shift);
+                                inside(&outline, from)
+                                    .then(|| self.lane_through(from, h, max_len))
+                                    .flatten()
+                            })
+                            .max_by_key(|l| length(l))
+                    });
+                    if let Some(l) = &lane {
+                        self.joints.extend([l[0], l[2]]);
+                    }
+                    match lane {
+                        Some(l) => l,
+                        None => continue,
+                    }
+                } else {
+                    let (ahead, end_a, _) =
+                        self.trace(rng, c, heading, fam, max_len, 1, None, &[]);
+                    let (back, end_b, _) =
+                        self.trace(rng, c, heading + 180, fam, max_len, 1, None, &[]);
+                    if !end_a || !end_b {
+                        continue;
+                    }
+                    let mut pts: Vec<P> = back.into_iter().rev().collect();
+                    pts.extend_from_slice(&ahead[1..]);
+                    pts
+                };
+                let fam = if central {
+                    let h = angle_of(pts[pts.len() - 1].0 - pts[0].0, pts[pts.len() - 1].1 - pts[0].1);
+                    usize::from(angle_diff(h, field).min(angle_diff(h + 180, field)) > 45)
+                } else {
+                    fam
+                };
                 // Both halves: the outline from one end of the new street
                 // round to the other, closed along the street.
                 let nearest = |q: P| {
@@ -1144,6 +1295,5 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 });
             }
         }
-        self.free = false;
     }
 }

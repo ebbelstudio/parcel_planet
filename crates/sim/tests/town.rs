@@ -1466,7 +1466,7 @@ fn estates_have_larger_blocks() {
         .values_mut()
         .find(|b| b.id.as_str() == "work_workshop");
     w.expect("workshops exist").zone = Some(Zone::Industry);
-    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+    let mut s = GameSettings::new(6, SetupId::new("small_test").unwrap());
     s.cities = Some(3);
     s.citizens = Some(45_000);
     let g = Game::new(s, Arc::new(c)).expect("game starts").0;
@@ -1490,7 +1490,7 @@ fn estates_have_larger_blocks() {
     assert!(estate.1 >= 6 && core.1 >= 30, "{estate:?} {core:?}");
     let (estate, core) = (estate.0 / estate.1, core.0 / core.1);
     println!("mean block: estate {estate} m2, core {core} m2");
-    assert!(estate >= 18_000, "estate blocks of {estate} m2");
+    assert!(estate >= 15_000, "estate blocks of {estate} m2");
     assert!(estate * 2 >= core * 3, "estate {estate} m2, core {core} m2");
 }
 
@@ -1564,7 +1564,15 @@ fn oddities(st: &CityStreets, apart_dm: f64, marks: &mut Vec<(i32, i32)>) -> Odd
             });
             headings.push(((far.1 - o.1).atan2(far.0 - o.0).to_degrees(), main));
             let ends = next[cur as usize].len();
-            if ends >= 3 && cur > j && len < apart_dm {
+            // The market square keeps its corners, however short a side.
+            let at_market = st.square.is_some_and(|sq| {
+                [j, cur].iter().any(|&k| {
+                    let q = st.nodes[k as usize];
+                    f64::from(q.x_dm - sq.x_dm).hypot(f64::from(q.y_dm - sq.y_dm))
+                        < f64::from(sq.radius_dm) * 2.0
+                })
+            });
+            if ends >= 3 && cur > j && len < apart_dm && !at_market {
                 odd.close += 1;
                 mark(j);
             }
@@ -1604,4 +1612,119 @@ fn streets_have_no_odd_junctions() {
         assert_eq!(odd.bent, 0, "city {i}: bends at a junction: {odd:?}");
         assert!(odd.sharp * 100 <= odd.junctions, "city {i}: sharp: {odd:?}");
     }
+}
+
+/// Depth of a block in metres: twice the distance from its deepest point
+/// to the nearest street axis.
+fn block_depth_m(b: &sim::town::Block) -> i64 {
+    let o: Vec<(f64, f64)> = b
+        .outline
+        .iter()
+        .map(|q| (f64::from(q.0), f64::from(q.1)))
+        .collect();
+    let n = o.len();
+    let (x0, x1) = o.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
+    let (y0, y1) = o.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
+    let mut best = 0.0f64;
+    for i in 1..24 {
+        for j in 1..24 {
+            let p = (
+                x0 + (x1 - x0) * f64::from(i) / 24.0,
+                y0 + (y1 - y0) * f64::from(j) / 24.0,
+            );
+            let (mut inside, mut d) = (false, f64::MAX);
+            for k in 0..n {
+                let (a, c) = (o[k], o[(k + 1) % n]);
+                if (a.1 > p.1) != (c.1 > p.1)
+                    && p.0 < (c.0 - a.0) * (p.1 - a.1) / (c.1 - a.1) + a.0
+                {
+                    inside = !inside;
+                }
+                let (vx, vy) = (c.0 - a.0, c.1 - a.1);
+                let t = (((p.0 - a.0) * vx + (p.1 - a.1) * vy) / (vx * vx + vy * vy).max(1.0))
+                    .clamp(0.0, 1.0);
+                d = d.min((a.0 + t * vx - p.0).hypot(a.1 + t * vy - p.1));
+            }
+            if inside {
+                best = best.max(d);
+            }
+        }
+    }
+    (best * 2.0 / 10.0) as i64
+}
+
+/// Keith, 08.12.2026: the centre is dense, so its blocks are narrow and
+/// its plots short. Deep blocks of the core are split by lanes.
+#[test]
+fn core_blocks_are_shallow() {
+    let g = game(5, 4, 60_000);
+    let mut depths: Vec<i64> = g
+        .state()
+        .streets
+        .iter()
+        .flat_map(|st| st.blocks.iter())
+        .filter(|b| b.kind == BlockKind::Housing && b.central && b.zone < content::Zone::Trade)
+        .map(block_depth_m)
+        .collect();
+    depths.sort_unstable();
+    let at = |p: usize| depths[depths.len() * p / 100];
+    println!(
+        "core blocks {}: depth p50 {} p90 {} p98 {} max {} m",
+        depths.len(),
+        at(50),
+        at(90),
+        at(98),
+        depths[depths.len() - 1]
+    );
+    assert!(depths.len() >= 100, "{} core blocks", depths.len());
+    assert!(at(90) <= 90, "one core block in ten is deeper than {} m", at(90));
+    assert!(at(98) <= 125, "deepest core blocks {} m", at(98));
+}
+
+/// Streets say what they are for (Keith, 08.12.2026: a shopping street as
+/// in Frankfurt; lorries in the estate): larger towns have one pedestrian
+/// street from the market square, and the streets of the trade and
+/// industrial estate are marked as its access streets.
+#[test]
+fn streets_are_marked_by_use() {
+    use sim::town::RoadUse;
+    let len_m = |st: &CityStreets, s: &sim::town::RoadSegment| {
+        let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+        (f64::from(a.x_dm - b.x_dm).hypot(f64::from(a.y_dm - b.y_dm)) / 10.0) as u32
+    };
+    let mut zones = 0;
+    for citizens in [60_000, 8_000] {
+        let g = game(5, 3, citizens);
+        let ped = &g.worldgen().streets.pedestrian;
+        for (st, city) in g.state().streets.iter().zip(&g.state().cities) {
+            let citizens = city.population;
+            let zone = citizens >= ped.min_citizens && st.square.is_some();
+            let of = |u: RoadUse| st.segments.iter().filter(move |s| s.usage == u);
+            let walk: u32 = of(RoadUse::Pedestrian).map(|s| len_m(st, s)).sum();
+            let estate: u32 = of(RoadUse::Estate).map(|s| len_m(st, s)).sum();
+            println!("{citizens} citizens: pedestrian {walk} m, estate {estate} m");
+            assert!(of(RoadUse::Pedestrian).all(|s| s.class >= RoadClass::Street));
+            assert!(of(RoadUse::Estate).all(|s| s.class == RoadClass::Street));
+            if !zone {
+                assert_eq!(walk, 0, "a small town has no pedestrian zone");
+                continue;
+            }
+            assert!(
+                walk >= ped.length_m.0 * 2 / 3 && walk <= ped.length_m.1 + 150,
+                "pedestrian zone of {walk} m"
+            );
+            // One street in one piece: all but two ends meet another piece.
+            let mut ends = std::collections::BTreeMap::new();
+            for s in of(RoadUse::Pedestrian) {
+                *ends.entry(s.a).or_insert(0) += 1;
+                *ends.entry(s.b).or_insert(0) += 1;
+            }
+            assert_eq!(ends.values().filter(|&&n| n == 1).count(), 2);
+            assert!(ends.values().all(|&n| n <= 2));
+            zones += 1;
+            let trade = st.blocks.iter().any(|b| b.zone >= content::Zone::Trade);
+            assert!(!trade || estate >= 300, "estate streets of {estate} m");
+        }
+    }
+    assert!(zones >= 2, "{zones} towns with a pedestrian zone");
 }

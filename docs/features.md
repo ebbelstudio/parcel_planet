@@ -64,8 +64,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Stadtmuster
 - Spec: `docs/specs/stadtgenerierung.md`, Bericht `docs/berichte/stadtmuster-osm.md`
 - Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt streets.net), `tools/city-samples/`
-- Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; keine spitzen Einmündungen, keine Kreuzungen dicht nebeneinander, keine Stummel; Gewerbe- und Industriegebiete haben größere Blöcke; Blockmaße kommen aus streets.net; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
-- Wächter: `streets_meet_in_junctions_close_to_square`, `streets_have_no_odd_junctions`, `estates_have_larger_blocks`
+- Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; keine spitzen Einmündungen, keine Kreuzungen dicht nebeneinander, keine Stummel; Gewerbe- und Industriegebiete haben größere Blöcke; tiefe Blöcke im Kern teilt eine Gasse; Straßen tragen ihre Nutzung (Fußgängerzone ab 20.000 Einwohnern, Erschließungsstraßen im Gewerbe); Blockmaße kommen aus streets.net; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
+- Wächter: `streets_meet_in_junctions_close_to_square`, `streets_have_no_odd_junctions`, `estates_have_larger_blocks`, `core_blocks_are_shallow`, `streets_are_marked_by_use`
 
 ## Wetter
 - Thread: Weltkonzept

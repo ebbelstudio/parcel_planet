@@ -133,7 +133,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "city.streets",
-        description: "Street network of a city: nodes (dm), segments with class (lane, street, main), bridge, growth stage and whether built; square, parks and road widths.",
+        description: "Street network of a city: nodes (dm), segments with class (lane, street, main), usage (street, pedestrian, estate), bridge, growth stage and whether built; square, parks and road widths.",
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
