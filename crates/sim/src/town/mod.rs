@@ -462,8 +462,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         m,
         radius,
         p.zone_ring_permille,
-        site.estates_m2,
-        estate_seat,
+        (site.estates_m2, estate_seat),
     );
 
     let plots = parcels::cut(
@@ -524,8 +523,7 @@ fn zone_blocks(
     m: P,
     radius: i64,
     ring_permille: (u32, u32),
-    need_m2: (u64, u64),
-    net_seat: Option<P>,
+    (need_m2, net_seat): ((u64, u64), Option<P>),
 ) {
     use content::Zone;
     use std::collections::{BTreeMap, BTreeSet};
