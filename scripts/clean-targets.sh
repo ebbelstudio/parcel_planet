@@ -13,9 +13,20 @@
 #      in the main checkout, and assets/raw also into the main assets/raw
 #      (nothing there is overwritten). Only target/, node_modules/ and
 #      .DS_Store are dropped. If a copy fails, the worktree stays.
-#   2. Only when less than MIN_FREE_GB are free: removes the target/ of idle
+#   2. Removes the target/ of every worktree (and the main checkout) that
+#      nothing touched for IDLE_TARGET_HOURS.
+#   3. Only when less than MIN_FREE_GB are free: removes the target/ of idle
 #      worktrees and the main checkout, then target/debug/incremental of the
 #      busy-free rest.
+#
+# --after-merge <worktree> (called by scripts/merge-to-main.sh): prunes old
+#   build units and target/debug/incremental of that worktree only.
+#
+# Both modes also prune stale build units of the workspace's own crates
+# (target/<profile>/build/<crate>/<hash>/): every code change leaves a new
+# hash folder behind, which made target/ grow to 18 GB in one worktree. Per
+# crate the KEEP_UNITS newest folders stay, older ones go once they are
+# older than an hour. Worktrees with a running build are skipped.
 #
 # --dry-run: only print what would be removed (works with both modes).
 set -eu
@@ -23,16 +34,21 @@ PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 root=$(cd "$(dirname "$0")/.." && pwd)
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
-MIN_FREE_GB=${MIN_FREE_GB:-20}
+MIN_FREE_GB=${MIN_FREE_GB:-30}
+IDLE_TARGET_HOURS=${IDLE_TARGET_HOURS:-12}
+KEEP_UNITS=${KEEP_UNITS:-10}
 
 auto=""
 dry=""
-for arg in "$@"; do
-    case "$arg" in
+after_merge=""
+while [ $# -gt 0 ]; do
+    case "$1" in
         --auto) auto=1 ;;
         --dry-run) dry=1 ;;
-        *) echo "unknown option $arg" >&2; exit 2 ;;
+        --after-merge) after_merge=$(cd "$2" && pwd); shift ;;
+        *) echo "unknown option $1" >&2; exit 2 ;;
     esac
+    shift
 done
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
@@ -76,8 +92,9 @@ last_touch() {
     echo "$newest"
 }
 
+# idle <dir> [hours]
 idle() {
-    [ $(( $(date +%s) - $(last_touch "$1") )) -ge $(( IDLE_HOURS * 3600 )) ]
+    [ $(( $(date +%s) - $(last_touch "$1") )) -ge $(( ${2:-$IDLE_HOURS} * 3600 )) ]
 }
 
 ARCHIVE="$root/.worktree-archive"
@@ -115,8 +132,52 @@ remove() {
     fi
 }
 
+# Removes old build units of the workspace crates in checkout $1.
+prune_units() {
+    w=$1
+    names=$(sed -n 's/^name *= *"\(.*\)"/\1/p' "$w"/crates/*/Cargo.toml "$w"/engine/*/Cargo.toml 2>/dev/null | sort -u)
+    for profile in "$w"/target/*/build; do
+        [ -d "$profile" ] || continue
+        for n in $names; do
+            [ -d "$profile/$n" ] || continue
+            ls -t "$profile/$n" | tail -n "+$(( KEEP_UNITS + 1 ))" | while IFS= read -r h; do
+                u="$profile/$n/$h"
+                [ -n "$(find "$u" -maxdepth 0 -mmin +60)" ] || continue
+                if [ -n "$dry" ]; then
+                    echo "$u"
+                else
+                    rm -rf "$u" && echo "$u"
+                fi
+            done
+        done
+    done
+}
+
+prune_all_units() {
+    for w in "$root" "$root"/.worktrees/*; do
+        [ -d "$w/target" ] || continue
+        in_use "$w" "$builds" && { log "skipping units of $w: build running"; continue; }
+        before=$(du -sk "$w/target" | cut -f1)
+        count=$(prune_units "$w" | wc -l | tr -d ' ')
+        [ "$count" -gt 0 ] || continue
+        if [ -n "$dry" ]; then
+            log "would prune $count old build units in $w"
+        else
+            log "pruned $count old build units in $w ($(( (before - $(du -sk "$w/target" | cut -f1)) / 1024 )) MB)"
+        fi
+    done
+}
+
+if [ -n "$after_merge" ]; then
+    count=$(prune_units "$after_merge" | wc -l | tr -d ' ')
+    log "after merge: pruned $count old build units in $after_merge"
+    [ -d "$after_merge/target/debug/incremental" ] && remove "$after_merge/target/debug/incremental"
+    exit 0
+fi
+
 busy=$(busy_dirs)
 builds=$(build_dirs)
+prune_all_units
 
 if [ -z "$auto" ]; then
     if [ -d "$root/target" ] && ! echo "$builds" | grep -qx "$root"; then
@@ -157,7 +218,14 @@ for w in "$root"/.worktrees/*; do
 done
 git -C "$root" worktree prune
 
-# 2. Low on space: build folders of idle places, then incremental everywhere.
+# 2. Build folders of places nobody worked in for a while.
+for w in "$root" "$root"/.worktrees/*; do
+    [ -d "$w/target" ] || continue
+    in_use "$w" "$builds" && continue
+    idle "$w" "$IDLE_TARGET_HOURS" && remove "$w/target"
+done
+
+# 3. Low on space: build folders of idle places, then incremental everywhere.
 if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
     log "below $MIN_FREE_GB GB, removing build folders"
     for w in "$root" "$root"/.worktrees/*; do

@@ -99,8 +99,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Stadtbild
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/client/src/world/mod.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/cover.rs`, `crates/client/world-style.ron`
-- Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; gepflasterte und Parkhöfe enden wenige Meter hinter dem Haus.
-- Wächter: `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`, `a_row_house_beside_a_detached_neighbour_opens_that_side`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `a_line_cuts_a_polygon_into_two_parts_that_add_up`
+- Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; gepflasterte und Parkhöfe enden wenige Meter hinter dem Haus; jedes Meshy-Gebäude zeigt mit der Tür zur Straße (geprüft in `fronts_checked` oder gedreht über `model_turn_deg`); auch gepflasterte und Parkhöfe sind zu den Nachbarn mit Hecken abgegrenzt; kein Baum, Schuppen oder Requisit steht im Straßenraum (Haus- zu Hauslinie), Selbstprüfung `world.stats` → `in_street`.
+- Wächter: `street_space_holds_the_whole_width_and_nothing_beside_it` (Straßenraum), `style_parses_and_uses_only_palette_colours` (Fronten), `neighbours_share_one_fence_and_houses_cut_it` (Hecken), `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`, `a_row_house_beside_a_detached_neighbour_opens_that_side`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `a_line_cuts_a_polygon_into_two_parts_that_add_up`
 
 ## Meer, Seegang und Schiffe
 - Thread: Wasser
@@ -206,3 +206,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `balance/fleet.ron`, `content/grid_parts/fleet.ron`
 - Darf nicht kaputtgehen: Verbrauch, Tank, Reichweite, Wartungsintervall und Preise der Fahrzeuge passen zusammen; eigene Tankstellen und Werkstätten sind günstiger als öffentliche.
 - Wächter: `fuel_and_service_values_must_be_consistent`
+
+## Bauraster: Maßkette und Modulprüfung
+- Thread: Bauraster
+- Spec: `docs/konzepte/bauraster.md`
+- Dateien: `crates/guards/tests/build_grid.rs`, `crates/content/src/types.rs`, `content/worldgen/default.ron`
+- Darf nicht kaputtgehen: Grundstücks-, Fluchtlinien- und Straßenraummaße in `content/worldgen` sind ganze 2-m-Module; die Liste der noch abweichenden Maße wird nur kürzer; die Stufen 1, 2 und 8 m teilen einander.
+- Wächter: `world_measures_are_whole_modules`, `build_grid_steps_must_nest`

@@ -268,6 +268,9 @@ pub struct Site<'a> {
     /// Frontage each detached building of the town asks for, so that the
     /// plots suit the houses; empty: the widths of the plot style.
     pub fronts_m: &'a [u32],
+    /// Frontage the buildings ask for that stand in rows; empty: the
+    /// widths of the centre style.
+    pub row_fronts_m: &'a [u32],
 }
 
 /// Rivers farther away than this never matter for a town.
@@ -444,6 +447,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             first_seg: &first_seg,
             landmarks: site.landmarks,
             fronts_m: site.fronts_m,
+            row_fronts_m: site.row_fronts_m,
         },
         &mut map,
         rng,
