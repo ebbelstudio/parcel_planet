@@ -312,6 +312,45 @@ pub struct Building {
     /// (mixed zone) a trade building may still stand in a row.
     #[serde(default)]
     pub zone: Option<Zone>,
+    /// A hall built by code instead of a model (`models` stays empty):
+    /// what it is used for. A hall stands in an estate only, and its
+    /// footprint is the size it has on a plot that is large enough; on a
+    /// smaller plot the hall is smaller (see `hall_min_permille`).
+    #[serde(default)]
+    pub hall: Option<HallTrade>,
+    /// Halls: depth of the forecourt between street and building, the
+    /// car park of a supermarket.
+    #[serde(default)]
+    pub forecourt_m: u32,
+    /// Towns with fewer inhabitants get no building of this type.
+    #[serde(default)]
+    pub min_population: u32,
+    /// Parking spaces for customers on the plot of a business that
+    /// stands on its own; spaces for the staff follow from the jobs
+    /// (`staff_stall_permille`).
+    #[serde(default)]
+    pub customer_stalls: u32,
+}
+
+/// What a hall is used for; the look follows from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HallTrade {
+    Workshop,
+    Warehouse,
+    Factory,
+    /// Supermarket: glazed front to the car park, loading at the back.
+    Market,
+}
+
+/// Side of a hall with the loading gates and ramps, seen from the street.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HallYard {
+    Front,
+    Left,
+    Back,
+    Right,
 }
 
 /// Parameters of world and city generation.
@@ -428,9 +467,9 @@ pub struct StreetGen {
     pub ground_trade_busy_permille: u32,
     #[serde(default)]
     pub ground_trade_permille: u32,
-    /// Land a trade or industrial estate sets aside for each of its
-    /// buildings, per mille of the footprint (measured: a plot is two to
-    /// three times its hall). 0: no estates, such buildings stand anywhere.
+    /// Land of a trade or industrial estate, per mille of the plots its
+    /// buildings ask for (streets and odd ends come on top). 0: no
+    /// estates, such buildings stand anywhere.
     #[serde(default)]
     pub zone_plot_permille: u32,
     /// Where the estate lies, per mille of the town radius: no nearer to
@@ -438,6 +477,23 @@ pub struct StreetGen {
     /// (measured: on a main road at half to two thirds of the radius).
     #[serde(default)]
     pub zone_ring_permille: (u32, u32),
+    /// Land round a hall on its plot, per mille of the hall: to each side
+    /// of its width, and before and behind its depth together (a third
+    /// of it lies before the hall, the rest is the yard behind).
+    #[serde(default)]
+    pub hall_margin_permille: (u32, u32),
+    /// A hall on a plot too small for its footprint is built smaller,
+    /// down to this share of its width and depth.
+    #[serde(default)]
+    pub hall_min_permille: u32,
+    /// Parking spaces for the staff on the plot of a business, per
+    /// thousand jobs.
+    #[serde(default)]
+    pub staff_stall_permille: u32,
+    /// Yard a parking space takes with its share of the lane; a plot
+    /// holds no more spaces than its yard has room for.
+    #[serde(default)]
+    pub stall_m2: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.
@@ -505,6 +561,15 @@ pub struct NetGen {
     pub block_m: ((u32, u32), (u32, u32)),
     /// A block is split when its middle lies further from every street.
     pub split_room_m: (u32, u32),
+    /// Trade and industrial estates have larger blocks and a thinner net
+    /// (`docs/berichte/stadtmuster-gewerbe.md`). Like `spacing_m`,
+    /// `block_m` and `split_room_m`, as pairs for (trade, industry).
+    pub estate_spacing_m: ((u32, u32), (u32, u32)),
+    pub estate_block_m: ((u32, u32), (u32, u32)),
+    pub estate_split_room_m: (u32, u32),
+    /// Land the net lays out for an estate, in per mille of the land its
+    /// plots need: streets and odd corners take the rest.
+    pub estate_land_permille: u32,
     /// Streets run straight and turn only at kinks this far apart, by at
     /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
     /// The distance is a range for the centre and one for the outside.
@@ -555,6 +620,11 @@ pub struct CentreGen {
     pub plots: PlotStyle,
     /// Plot of a landmark facing the square (width, depth).
     pub landmark_plot_m: (u32, u32),
+    /// Houses in rows are higher towards the middle: storeys on top of
+    /// those of the building type, up to a distance from the middle in
+    /// per mille of the centre radius; nearest ring first.
+    #[serde(default)]
+    pub storey_rings: Vec<(u32, u8)>,
 }
 
 /// How frontage is cut into plots.
@@ -569,12 +639,10 @@ pub struct PlotStyle {
     pub corner_m: u32,
     /// Usual depth from the road; streets lie two of these apart.
     pub depth_m: u32,
-    /// Plots reach to the middle of their block, within these limits.
+    /// Depth of a plot on the open edge of the town, within these limits;
+    /// inside a block plots reach its middle, however deep it is.
     pub depth_min_m: u32,
     pub depth_max_m: u32,
-    /// Plots grow backwards into land left over in their block, up to
-    /// this depth.
-    pub reach_m: u32,
     /// Front garden depth.
     pub front_m: (u32, u32),
     /// Least yard or garden behind the house.
@@ -591,11 +659,6 @@ pub struct PlotStyle {
     /// house needs: plots are not all of one size.
     #[serde(default)]
     pub wide_permille: u32,
-    /// Gardens reach into the block by this share of `reach_m` at least;
-    /// each plot draws its own depth between this and the whole. 0 gives
-    /// every plot the whole reach.
-    #[serde(default)]
-    pub reach_min_permille: u32,
     /// A strip between two streets that is too shallow for a plot still
     /// takes houses from this depth on; they reach from street to street.
     /// 0: such strips stay empty.

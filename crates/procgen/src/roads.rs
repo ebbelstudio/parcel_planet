@@ -252,6 +252,56 @@ fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, se
     }
 }
 
+/// A parking bay between two of the short lines `markings` paints across
+/// a parking strip: its middle on the ground (x, z), the unit direction of
+/// the traffic on its side, and its length between the lines.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ParkingBay {
+    pub at: [f32; 2],
+    pub dir: [f32; 2],
+    pub length: f32,
+}
+
+/// The parking bays of a street drawn by `along_section` along `points`
+/// with section `sec`, on both sides; empty where the street has no
+/// parking strip. A bay lies exactly between two painted lines, so a car
+/// put on its middle along `dir` stands inside the marking, also in bends.
+pub fn parking_bays(kit: &Kit, sec: Section, points: &[[f32; 2]]) -> Vec<ParkingBay> {
+    if sec.parking <= 0.0 {
+        return Vec::new();
+    }
+    let path = sample_path(points);
+    let Some(total) = path.last().map(|p| p.dist) else {
+        return Vec::new();
+    };
+    let (bay, w) = (kit.num("road.bay_length"), kit.num("road.marking_width"));
+    // the point at distance `d` along the centre line, `x` to its right
+    // (with the same mitre stretch as the paint)
+    let at = |d: f32, x: f32| -> V3 {
+        let i = path.partition_point(|p| p.dist <= d).clamp(1, path.len() - 1);
+        let (a, b) = (path[i - 1], path[i]);
+        let t = ((d - a.dist) / (b.dist - a.dist).max(1e-5)).clamp(0.0, 1.0);
+        add(lerp(a.pos, b.pos, t), scale(lerp(a.right, b.right, t), x))
+    };
+    let mut out = Vec::new();
+    for side in [1.0f32, -1.0] {
+        let x = side * (sec.carriageway / 2.0 + sec.parking / 2.0);
+        let mut k = 0.0;
+        while (k + 1.0) * bay <= total {
+            let (s, e) = (at(k * bay + w, x), at((k + 1.0) * bay, x));
+            let d = sub(e, s);
+            let l = (d[0] * d[0] + d[2] * d[2]).sqrt();
+            if l > 1e-3 {
+                // traffic keeps right: on the left side it runs against the line
+                let dir = [side * d[0] / l, side * d[2] / l];
+                out.push(ParkingBay { at: [(s[0] + e[0]) / 2.0, (s[2] + e[2]) / 2.0], dir, length: l });
+            }
+            k += 1.0;
+        }
+    }
+    out
+}
+
 /// Irregular flat patch (pothole, repair patch) on the surface.
 fn blotch(mesh: &mut Mesh, c: V3, r: f32, rng: &mut Rng, color: u8) {
     let n = 6;

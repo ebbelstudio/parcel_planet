@@ -6,8 +6,10 @@ WorldGen(
     name_syllables_max: 3,
     // Gewichte gelten innerhalb derselben Wohlstandsstufe.
     homes: [("home_house_poor", 3), ("home_apartment", 2), ("home_house_mid", 3), ("home_apartment_mid", 1), ("home_house_rich", 3), ("home_apartment_rich", 1)],
-    workplaces: [("work_office", 1), ("work_workshop", 2)],
-    shops: [("shop_corner", 4), ("shop_market", 1), ("shop_kiosk", 3), ("shop_pharmacy", 1)],
+    // Gewichte je Gebäude. Hallen: viele kleine, wenige mittlere, große nur vereinzelt (gemessen: wenige große Betriebe je Stadt).
+    workplaces: [("work_office", 72), ("work_workshop", 96), ("work_workshop_hall", 48), ("work_warehouse_small", 24), ("work_warehouse_mid", 8), ("work_factory_mid", 4), ("work_warehouse_large", 1), ("work_factory_large", 1)],
+    // Supermarkt: etwa einer je 2.500 bis 3.000 Einwohner (gemessen).
+    shops: [("shop_corner", 8), ("shop_market", 2), ("shop_kiosk", 6), ("shop_pharmacy", 2), ("shop_supermarket", 1)],
     citizens_per_shop: 150,
     // Wahrzeichen am Marktplatz ab dieser Einwohnerzahl (nur Städte mit Platz).
     landmarks: [("civic_townhall", 4000), ("civic_church", 4000)],
@@ -154,10 +156,19 @@ WorldGen(
         // Promille der Wohnhäuser in Zeilen an belebten Straßen bzw. sonst, solange ein solcher Betrieb einen Platz sucht.
         ground_trade_busy_permille: 600,
         ground_trade_permille: 60,
-        // Gewerbe- und Industriegebiet: Fläche je Betrieb in Promille seiner Grundfläche (gemessen: Grundstück = zwei- bis dreimal die Halle).
-        zone_plot_permille: 11000,
+        // Gewerbe- und Industriegebiet: Fläche des Gebiets in Promille der Grundstücke seiner Betriebe (darin Straßen und Reste).
+        zone_plot_permille: 2200,
         // Lage des Gebiets in Promille des Stadtradius: nicht näher an der Mitte als der erste Wert, der erste Block möglichst nah am zweiten (gemessen: an der Hauptstraße bei der Hälfte bis zwei Dritteln des Radius).
         zone_ring_permille: (500, 667),
+        // Land um eine Halle auf ihrem Grundstück in Promille der Halle: je Seite der Breite, und vor und hinter der Tiefe zusammen
+        // (ein Drittel davon liegt vor der Halle, der Rest ist der Hof dahinter). Gemessen: Grundstück = zwei- bis dreimal die Halle.
+        hall_margin_permille: (250, 500),
+        // Auf einem zu kleinen Grundstück wird die Halle kleiner gebaut, bis zu diesem Anteil ihrer Breite und Tiefe.
+        hall_min_permille: 500,
+        // Stellplätze für Angestellte auf dem Grundstück eines Betriebs je tausend Arbeitsplätze; für Kunden nennt sie der Gebäudetyp (customer_stalls).
+        staff_stall_permille: 500,
+        // Hoffläche je Stellplatz samt Anteil an der Fahrgasse; mehr Stellplätze, als der Hof fasst, gibt es nicht.
+        stall_m2: 25,
         bridge_max_m: 80,
         width_m: (10, 16, 18),
         slope_cost: 300,
@@ -190,6 +201,12 @@ WorldGen(
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),
+            // Gewerbe- und Industriegebiet: größere Blöcke, dünneres Netz (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
+            estate_spacing_m: ((110, 130), (180, 220)),
+            estate_block_m: ((180, 240), (300, 400)),
+            estate_split_room_m: (70, 110),
+            // So viel Land legt das Netz für das Gebiet an, in Promille der Fläche seiner Grundstücke.
+            estate_land_permille: 1300,
             // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
             // Im Kern öfter und unruhiger als außen.
             kink_every_m: ((25, 60), (40, 110)),
@@ -224,9 +241,6 @@ WorldGen(
                 depth_m: 18,
                 depth_min_m: 16,
                 depth_max_m: 28,
-                // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
-                reach_m: 110,
-                reach_min_permille: 700,
                 // Schmale Streifen zwischen zwei Straßen bekommen Häuser, die von Straße zu Straße reichen.
                 strip_min_m: 9,
                 // Hinten im Hof: Schuppen oder Werkstatt, auf tiefen Grundstücken ab und zu ein Hinterhaus.
@@ -246,6 +260,9 @@ WorldGen(
             ),
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
             landmark_plot_m: (32, 34),
+            // Zur Mitte hin sind die Häuser der Zeilen höher: Geschosse zusätzlich zu denen des Gebäudetyps,
+            // bis zu diesem Abstand von der Mitte in Promille des Kernradius. Mitte 4 bis 6, dann 3 bis 5, am Rand des Kerns 2 bis 4.
+            storey_rings: [(350, 2), (700, 1)],
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (
@@ -255,16 +272,13 @@ WorldGen(
             depth_m: 24,
             depth_min_m: 20,
             depth_max_m: 30,
-            // Gärten wachsen in das, was in der Blockmitte übrig bleibt.
-            reach_m: 70,
-            // Grundstücke sind nicht alle gleich: manche doppelt so breit, jedes mit eigener Tiefe.
+            // Grundstücke sind nicht alle gleich: manche doppelt so breit. Im Block reichen sie bis zu dessen Mittellinie.
             // Hinten im Garten: Schuppen, selten ein zweites Haus.
             shed_permille: 300,
             shed_m: (4, 3),
             rear_house_permille: 140,
             rear_house_m: (7, 7),
             wide_permille: 220,
-            reach_min_permille: 350,
             front_m: (2, 4),
             back_min_m: 4,
             side_min_m: 1,

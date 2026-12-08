@@ -38,6 +38,8 @@ pub struct Input<'i> {
     pub row_fronts_m: &'i [u32],
     /// The same for the buildings of the trade and industrial estates.
     pub estate_fronts_m: &'i [u32],
+    /// Plots the halls of the estates ask for, the largest first.
+    pub hall_plots: &'i [super::HallPlot],
     /// Module of the building grid (docs/konzepte/bauraster.md).
     pub module_m: u32,
 }
@@ -59,6 +61,10 @@ struct Placer<'i, 's, 't, 'a> {
     plots: Vec<Plot>,
     /// The block in work belongs to a trade or industrial estate.
     estate: bool,
+    /// The land in work is the open edge of the town, not a block.
+    open: bool,
+    /// Which of the hall plots are cut already.
+    halls_cut: Vec<bool>,
     quads: Vec<[P; 4]>,
     grid: Grid,
     /// Road segments as (a, b, half width).
@@ -110,6 +116,14 @@ enum Kind {
     Detached {
         side: i8,
     },
+    /// The plot of a hall in an estate: of a fixed depth, with land free
+    /// before the hall, to each side and behind it (dm).
+    Hall {
+        depth: i64,
+        front: i64,
+        side: i64,
+        back: i64,
+    },
 }
 
 impl<'i> Placer<'i, '_, '_, '_> {
@@ -140,7 +154,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
     /// Room behind the frontage at `f`: how deep a plot may be so that it
     /// ends where the plot from the street behind would end too. None
     /// where a house does not fit.
-    fn depth(&mut self, f: P, back_deg: i64, want: Option<i64>) -> Option<i64> {
+    fn depth(&mut self, ch: &Chain, f: P, back_deg: i64, want: Option<i64>) -> Option<i64> {
         let style = self.style(self.central(f));
         let (min, usual, max) = (
             i64::from(style.depth_min_m) * 10,
@@ -149,7 +163,13 @@ impl<'i> Placer<'i, '_, '_, '_> {
         );
         // Plots reach the middle of the block: blocks deeper than this
         // were split when the streets were laid out.
-        let deep = max.max(2 * min + 100);
+        // (In an estate they reach it however deep the block is: the
+        // yards of the trade fill its middle.)
+        let deep = if self.estate {
+            i64::from(u16::MAX)
+        } else {
+            max.max(2 * min + 100)
+        };
         let from = step(f, back_deg, TOL_DM);
         let to = step(f, back_deg, 2 * deep + 300);
         let ray = dir(back_deg);
@@ -178,12 +198,16 @@ impl<'i> Placer<'i, '_, '_, '_> {
         };
         // Both sides share the block; on a slanting road the border is
         // the line as far from one street as from the other.
-        let shared = free * square / (1024 + square);
+        let shared = if self.open {
+            (free * square / (1024 + square)).min(deep)
+        } else {
+            self.middle(ch, f, back_deg, free)
+        };
         // A house and the least yard behind it.
         let shallow = min - i64::from(style.back_min_m) * 10 + 10;
         let half = (free - 2 * TOL_DM) / 2;
         if shared >= min {
-            Some(shared.min(deep))
+            Some(shared)
         } else if style.attached && half >= shallow {
             // Too shallow for two plots of the usual depth: both streets
             // still get their row, with small yards back to back.
@@ -200,6 +224,36 @@ impl<'i> Placer<'i, '_, '_, '_> {
         }
     }
 
+    /// How far a plot reaches into its block at `f`: up to where the
+    /// land lies nearer to another street of the block than to its own.
+    /// All plots of a block cut that way share the block without a rest.
+    fn middle(&mut self, ch: &Chain, f: P, back_deg: i64, free: i64) -> i64 {
+        let clear = |pl: &mut Self, d: i64| {
+            let q = step(f, back_deg, d);
+            let r = d + i64::from(CityStreets::width_dm(pl.inp.p, RoadClass::Main)) / 2;
+            pl.road_grid
+                .query((q.0 - r, q.1 - r), (q.0 + r, q.1 + r), &mut pl.near);
+            pl.near.iter().all(|&s| {
+                if ch.segs.contains(&s) {
+                    return true;
+                }
+                let (a, b, half) = pl.roads[s as usize];
+                let reach = d + half;
+                segment_dist2(q, a, b) >= reach * reach
+            })
+        };
+        let (mut lo, mut hi) = (0, free.max(0));
+        while hi - lo > 2 {
+            let mid = (lo + hi) / 2;
+            if clear(self, mid) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
+    }
+
     /// The frontage at arc length `s` of a chain: the point on the edge of
     /// the street and the compass direction square into the block.
     fn edge(&self, ch: &Chain, s: i64) -> (P, i64) {
@@ -213,7 +267,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
 
     fn side(&mut self, ch: &Chain, s: i64, want: Option<i64>) -> Option<Side> {
         let (f, back_deg) = self.edge(ch, s);
-        let depth = self.depth(f, back_deg, want)?;
+        let depth = self.depth(ch, f, back_deg, want)?;
         Some(Side { f, back_deg, depth })
     }
 
@@ -284,7 +338,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         let central = self.central(c);
         // The kind of plot decides, not which side of the centre's edge
         // its middle happens to lie on.
-        let style = self.style(!matches!(kind, Kind::Detached { .. }));
+        let style = self.style(!matches!(kind, Kind::Detached { .. } | Kind::Hall { .. }));
         let (garden, garage, parking) = style.yard_permille;
         let back_min = i64::from(style.back_min_m) * 10;
         // The house is a rectangle on the front edge; it must stay inside
@@ -319,6 +373,14 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 let (l, h, chord, _) = room(&quad, 0, long.max(short));
                 let holds = (chord / 2 - l).min(h - chord / 2) * 2 + 2 * TOL_DM >= house_w;
                 (0, house_w, if holds { long } else { short.min(long) }, 0)
+            }
+            Kind::Hall {
+                front, side, back, ..
+            } => {
+                let max_d = depth.min(deepest) - front - back;
+                let (l, h, chord, _) = room(&quad, front, front + max_d.max(0));
+                let half = (chord / 2 - l).min(h - chord / 2);
+                (front, (2 * half - 2 * side).min(house_w), max_d, 0)
             }
             Kind::Detached { side } => {
                 let (lo, hi) = style.front_m;
@@ -356,7 +418,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         let attached = matches!(kind, Kind::Row { .. } | Kind::Corner);
         let band = i64::from(p.stage_m.max(1)) * 10;
         let roll = rng.below(1000) as u32;
-        let yard = if matches!(kind, Kind::Row { town: true }) {
+        let yard = if matches!(kind, Kind::Row { town: true } | Kind::Hall { .. }) {
             Yard::Paved
         } else if kind == Kind::Landmark || roll < garden {
             Yard::Garden
@@ -396,6 +458,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
             storeys: 0,
             ground_use: content::GroundUse::Home,
             ground_building: None,
+            hall_yard: None,
+            stalls: 0,
         });
         if attached && let Some(l) = prev.filter(|&l| self.plots[l as usize].attached) {
             self.plots[l as usize].right = Some(id);
@@ -420,7 +484,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
         prev: Option<u32>,
     ) -> Option<(u32, i64)> {
         let p = self.inp.p;
-        let fixed = (kind == Kind::Landmark).then(|| i64::from(p.centre.landmark_plot_m.1) * 10);
+        let fixed = match kind {
+            Kind::Landmark => Some(i64::from(p.centre.landmark_plot_m.1) * 10),
+            Kind::Hall { depth, .. } => Some(depth),
+            _ => None,
+        };
         let s0 = self.side(ch, s, fixed)?;
         let central = self.central(s0.f);
         let style = self.style(central);
@@ -443,7 +511,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
             let narrowest = width_at(0).min(width_at(house_d));
             // On the inside of a bend the sides close in: the plot takes
             // more frontage until the house has its width at the back.
-            if narrowest >= house_w || kind == Kind::Landmark || (!row && round == 3) {
+            if narrowest >= house_w || fixed.is_some() || (!row && round == 3) {
                 found = Some((s1, narrowest));
                 break;
             }
@@ -459,8 +527,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
         // A town house takes no more land than it stands on.
         // So does a row house on a plot of half a shallow block.
         let least = i64::from(style.depth_min_m) * 10;
-        let town =
-            matches!(kind, Kind::Row { town: true }) || (row && s0.depth.min(s1.depth) < least);
+        let shallow = row && s0.depth.min(s1.depth) < least;
+        let town = if self.open {
+            matches!(kind, Kind::Row { town: true }) || shallow
+        } else {
+            shallow
+        };
         let kind = if row { Kind::Row { town } } else { kind };
         // Strips are for houses wall to wall only.
         if !row && fixed.is_none() && s0.depth.min(s1.depth) < i64::from(self.least_depth()) {
@@ -470,7 +542,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         // of the street behind finds its room too.
         let cap = if town {
             house_d + 10
-        } else if row {
+        } else if row && self.open {
             least
         } else {
             i64::MAX
@@ -488,11 +560,13 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 Some(_) => return None,
                 // One side much deeper than the other makes a spike.
                 // Depths in whole modules of the building grid.
-                None => {
+                None if self.open => {
                     let cap = s0.depth.min(s1.depth) * 3 / 2;
                     let m = self.module;
                     (s0.depth.min(cap) / m * m, s1.depth.min(cap) / m * m)
                 }
+                // In a block every side reaches its middle.
+                None => (s0.depth, s1.depth),
             };
             quad = [
                 s0.f,
@@ -540,7 +614,13 @@ impl<'i> Placer<'i, '_, '_, '_> {
             quad,
             block,
             segment,
-            d0.min(d1),
+            // The rectangle for the house in whole modules of the
+            // building grid; the outline runs on to the middle.
+            if fixed.is_some() {
+                d0.min(d1)
+            } else {
+                d0.min(d1) / self.module * self.module
+            },
             house_w,
             kind,
             false,
@@ -612,7 +692,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         };
         // As deep as the block allows there, else a shallower strip.
         let mut d = self
-            .depth(f, back_deg, None)
+            .depth(ch, f, back_deg, None)
             .map_or(old, |d| d.min(old * 3 / 2));
         while d >= 60 {
             let back = step(f, back_deg, d);
@@ -663,9 +743,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
         plot.outline = quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16));
     }
 
-    /// Let the plots grow backwards into what is left of their blocks, a
-    /// step each in turn, so that plots back to back meet in the middle
-    /// and no land stays without an owner behind them.
+    /// Let the plots that were cut short grow backwards into what is left
+    /// of their blocks, a step each in turn, until they meet the plots
+    /// behind them: no land stays without an owner.
     fn grow(&mut self) {
         const STEP_DM: i64 = 30;
         let mut active: Vec<u32> = (0..self.plots.len() as u32)
@@ -675,25 +755,13 @@ impl<'i> Placer<'i, '_, '_, '_> {
             let mut next = Vec::with_capacity(active.len());
             for &id in &active {
                 let q = self.quads[id as usize];
-                // Every plot has its own depth: a mix of the plot's number
-                // sets how much of the reach it takes.
-                let style = self.style(self.plots[id as usize].attached);
-                let mix = i64::from(id.wrapping_mul(2_654_435_761) >> 22);
-                // Without a least share all plots take the whole reach.
-                let least = match style.reach_min_permille {
-                    0 => 1000,
-                    n => i64::from(n.min(1000)),
-                };
-                let reach =
-                    i64::from(style.reach_m) * 10 * (least + (1000 - least) * mix / 1023) / 1000;
+                // A step further back along the side.
                 let longer = |f: P, b: P| {
                     let len = dist(f, b).max(1);
-                    (len + STEP_DM <= reach).then(|| {
-                        (
-                            b.0 + (b.0 - f.0) * STEP_DM / len,
-                            b.1 + (b.1 - f.1) * STEP_DM / len,
-                        )
-                    })
+                    Some((
+                        b.0 + (b.0 - f.0) * STEP_DM / len,
+                        b.1 + (b.1 - f.1) * STEP_DM / len,
+                    ))
                 };
                 // Both back corners if they can, else the one that can:
                 // a back that lies askew to the street behind fills up.
@@ -770,6 +838,18 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 s += 20;
                 continue;
             }
+            if self.estate
+                && let Some((id, took)) = self.place_hall(rng, ch, block, s, b, prev)
+            {
+                prev = Some(id);
+                last = prev;
+                misses = 0;
+                if let Some(g) = gap.take() {
+                    self.extend(id, ch, g, false);
+                }
+                s += took;
+                continue;
+            }
             let widths = &self.widths[usize::from(central)];
             if style.attached {
                 if row.is_empty() {
@@ -827,8 +907,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 continue;
             }
             row.clear();
-            // As wide as one of the buildings that look for a plot.
             let estate = self.estate;
+            // As wide as one of the buildings that look for a plot.
             let wanted = if estate && !self.inp.estate_fronts_m.is_empty() {
                 self.inp.estate_fronts_m
             } else if self.inp.fronts_m.is_empty() {
@@ -908,6 +988,44 @@ impl<'i> Placer<'i, '_, '_, '_> {
         }
     }
 
+    /// The plot of the largest hall still without one that fits at `s`:
+    /// at its depth if the block has it, else shallower down to its least.
+    fn place_hall(
+        &mut self,
+        rng: &mut Rng,
+        ch: &Chain,
+        block: Option<u32>,
+        s: i64,
+        limit: i64,
+        prev: Option<u32>,
+    ) -> Option<(u32, i64)> {
+        let m = self.module;
+        let mut tried: Option<super::HallPlot> = None;
+        for i in 0..self.inp.hall_plots.len() {
+            let h = self.inp.hall_plots[i];
+            // (A size that did not fit here fits no better a second time.)
+            if self.halls_cut[i] || tried == Some(h) {
+                continue;
+            }
+            tried = Some(h);
+            let w = i64::from(h.width_m) * 10 / m * m;
+            let (deep, least) = (i64::from(h.depth_m) * 10, i64::from(h.depth_min_m) * 10);
+            for depth in [deep, (deep + least) / 2, least] {
+                let kind = Kind::Hall {
+                    depth: depth / m * m,
+                    front: i64::from(h.front_m) * 10,
+                    side: i64::from(h.side_m) * 10,
+                    back: i64::from(h.back_m) * 10,
+                };
+                if let Some(found) = self.place(rng, ch, block, s, w, limit, kind, prev) {
+                    self.halls_cut[i] = true;
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
     /// A lone half of a pair stands in the middle of its plot.
     fn unpair(&mut self, plot: Option<u32>) {
         let Some(l) = plot.filter(|&l| self.plots[l as usize].house_side == -1) else {
@@ -921,6 +1039,18 @@ impl<'i> Placer<'i, '_, '_, '_> {
 }
 
 /// The corners of the box around a plot.
+/// Square of the distance from a point to a stretch of road.
+fn segment_dist2(q: P, a: P, b: P) -> i64 {
+    let (v, w) = ((b.0 - a.0, b.1 - a.1), (q.0 - a.0, q.1 - a.1));
+    let len2 = v.0 * v.0 + v.1 * v.1;
+    let t = (w.0 * v.0 + w.1 * v.1).clamp(0, len2);
+    if len2 == 0 {
+        return dist2(q, a);
+    }
+    let foot = (a.0 + v.0 * t / len2, a.1 + v.1 * t / len2);
+    dist2(q, foot)
+}
+
 fn bounds(quad: &[P; 4]) -> (P, P) {
     (
         (
@@ -1009,6 +1139,8 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         map,
         plots: Vec::new(),
         estate: false,
+        open: true,
+        halls_cut: vec![false; inp.hall_plots.len()],
         quads: Vec::new(),
         grid: Grid::new(inp.m.0, inp.m.1, half, 300),
         roads: Vec::new(),
@@ -1079,6 +1211,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         {
             continue;
         }
+        pl.open = block.is_none();
         pl.estate = block.is_some_and(|b| inp.blocks[b as usize].zone >= content::Zone::Trade);
         let n = f.edges.len();
         let shapes: Vec<Vec<P>> = f.edges.iter().map(|&h| g.shape(h)).collect();

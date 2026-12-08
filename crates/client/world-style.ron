@@ -71,11 +71,25 @@ WorldStyle(
         park_props: ["prop_fountain_a", "prop_playground_a"],
         garden_lift_m: 0.04,
         garage_m: (3.2, 6.0, 2.7),
-        kerb_park_m: 4.0,
+        kerb_bay_reach_m: 25.0,
+        kerb_car_length_m: 4.5,
         kerb_spacing_m: 6.0,
         kerb_cars_max: 3,
         garden_props: ["prop_flowerbed_a", "prop_garden_set_a", "nat_bush_a", "prop_shed_a", "nat_bush_b", "prop_planter_a", "prop_doghouse_a", "nat_tree_c"],
         garden_props_max: 3,
+        // lived-in back yards (Keith's reference 08.12.2026): bins at the back
+        // door, a washing line, vegetable beds in deep gardens, logs at the fence
+        bin_model: "prop_trash_bin_a",
+        logs_model: "prop_log_pile_a",
+        log_pile_percent: 45,
+        washing_line_m: 5.0,
+        washing_line_from_house_m: 3.5,
+        washing_line_percent: 55,
+        beds_from_depth_m: 11.0,
+        beds_percent: 60,
+        beds_max: 3,
+        bed_size_m: (3.5, 1.3),
+        bed_gap_m: 0.8,
         drive_m: 3.0,
         inside_tree_spacing_m: 9.0,
         inside_tree_percent: 45,
@@ -96,6 +110,11 @@ WorldStyle(
         hedge_percent: 60,
         // no tree, prop or shed in a street's space, with room for a crown or trunk
         street_clear_m: 1.0,
+        // car park for customers and staff on a hall plot: this far from the hall, at least this deep
+        forecourt_inset_m: 1.0,
+        forecourt_min_m: 7.0,
+        car_park_min_len_m: 10.0,
+        truck_yard_m: 14.0,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,
@@ -137,6 +156,9 @@ WorldStyle(
     // so that the first picture shows people on their way to work.
     start_hour: 7,
     max_travellers: 4000,
+    // buses and others without a planned drive turn through a curve (Keith 08.12.)
+    vehicle_turn_radius_m: 8.0,
+    walker_turn_radius_m: 1.5,
 
     // Sea and harbour (worldgen: sea level 0, port.list). The terrain grows to
     // take in the city's port and this much around it; above max_terrain_cells

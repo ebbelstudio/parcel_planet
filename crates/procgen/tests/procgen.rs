@@ -1001,7 +1001,7 @@ fn kit_lots() -> Vec<KitLot> {
     let mut key = 0;
     // the widths the town generator hands out: 6 to 14 m, corners up to 20 m
     for w in [6.0, 8.0, 10.0, 12.0, 14.0, 20.0] {
-        for storeys in 1..=5u8 {
+        for storeys in 1..=6u8 {
             for ground in uses {
                 key += 1;
                 lots.push(KitLot::new(w, 8.0 + (key % 4) as f32 * 2.0, storeys, ground, key));
@@ -1020,7 +1020,8 @@ fn kit_modules_fill_their_grid_cell_and_stay_inside_the_budget() {
         let hw = kit().num("kit.grid") * module.cells() as f32 / 2.0;
         let h = module.height(kit());
         assert!(b.min[0] >= -hw - 1e-4 && b.max[0] <= hw + 1e-4, "{module:?} leaves its cell sideways");
-        assert!(m.triangle_count() <= module.budget(), "{module:?}: {} triangles", m.triangle_count());
+        // placeholders double as the distant level of detail: a fraction of the module budget
+        assert!(m.triangle_count() <= 100, "{module:?}: {} triangles", m.triangle_count());
         if module.is_wall() {
             // the wall fills the cell exactly and nothing lies behind it
             assert!((b.min[0] + hw).abs() < 1e-4 && (b.max[0] - hw).abs() < 1e-4, "{module:?} does not span its cell");
@@ -1068,6 +1069,13 @@ fn kit_ground_floors_hold_a_door_and_their_trade() {
         }
         let m = modkit::assemble(kit(), &h);
         assert!(m.socket_named("socket_door").is_some() && m.socket_named("socket_mailbox").is_some(), "key {}", lot.key);
+        // the house door is a part of its own, hinged beside socket_door
+        let parts = modkit::assemble_parts(kit(), &h);
+        let main: Vec<_> = parts.doors.iter().filter(|d| d.main).collect();
+        assert_eq!(main.len(), 1, "key {}: {} main doors", lot.key, main.len());
+        let door = m.socket_named("socket_door").expect("checked").pos;
+        assert!((main[0].hinge[0] - door[0]).abs() <= 0.6 && (main[0].hinge[2] - door[2]).abs() <= 0.1, "key {}: hinge {:?}, door {door:?}", lot.key, main[0].hinge);
+        assert_eq!(parts.merged().triangle_count(), m.triangle_count(), "key {}", lot.key);
         assert_eq!(m.socket_named("socket_sign").is_some(), lot.ground != GroundUse::Home, "key {}", lot.key);
     }
 }
@@ -1081,7 +1089,8 @@ fn kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget() {
         let m = modkit::assemble(kit(), &h);
         let b = m.bounds().expect("not empty");
         assert!(b.min[1] >= -1e-4 && b.max[0] <= lot.w / 2.0 + 1e-3 && b.min[0] >= -lot.w / 2.0 - 1e-3, "key {} leaves its plot", lot.key);
-        let limit = if lot.w <= 14.0 { 4000 } else { 5600 };
+        // the largest houses of the centre (six storeys, or corners to 20 m) get more
+        let limit = if lot.w <= 14.0 && lot.storeys <= 5 { 4000 } else { 5600 };
         assert!(m.triangle_count() <= limit, "key {} {} m, {} storeys: {} triangles", lot.key, lot.w, lot.storeys, m.triangle_count());
         // same plot, other houses: the look changes
         for key in 1000..1006 {
@@ -1109,6 +1118,46 @@ fn kit_templates_match_the_grid() {
         assert_eq!(t["kit"]["cells"].as_u64().expect("cells") as usize, module.cells(), "{id}");
         assert_eq!(t["kit"]["height_m"].as_f64().expect("height") as f32, module.height(kit()), "{id}");
         assert_eq!(t["kit"]["kind"] == "wall", module.is_wall(), "{id}");
-        assert!(t["triangles"][1].as_u64().expect("budget") as usize <= module.budget() && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
+        assert!(t["triangles"][1].as_u64().expect("budget") as usize == module.budget() && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
     }
+}
+
+#[test]
+fn parking_bays_lie_between_the_painted_lines_also_in_bends() {
+    use procgen::roads::{parking_bays, Section};
+    let k = kit();
+    let sec = Section::of(k, RoadClass::Street);
+    assert!(sec.parking > 0.0);
+    let (bay, w) = (k.num("road.bay_length"), k.num("road.marking_width"));
+    let off = sec.carriageway / 2.0 + sec.parking / 2.0;
+    // straight along +Z: whole bays on both sides, cars facing their traffic
+    let bays = parking_bays(k, sec, &[[0.0, 0.0], [0.0, 31.0]]);
+    assert_eq!(bays.len(), 2 * (31.0 / bay).floor() as usize);
+    for b in &bays {
+        assert!((b.at[0].abs() - off).abs() < 1e-4, "in the middle of the strip: {b:?}");
+        let into = (b.at[1] - w - (bay - w) / 2.0) / bay;
+        assert!((into - into.round()).abs() < 1e-4, "between two lines: {b:?}");
+        assert!((b.length - (bay - w)).abs() < 1e-4);
+        assert!(b.dir[0].abs() < 1e-6 && b.dir[1].abs() > 0.999);
+    }
+    let right = bays.iter().filter(|b| b.dir[1] > 0.0).count();
+    assert_eq!(right * 2, bays.len(), "half the bays face each way");
+    // a bend of radius 30 m: a 4.5 m car on the middle of a bay stays in its strip
+    let r = 30.0;
+    let arc: Vec<[f32; 2]> = (0..=24).map(|i| {
+        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 24.0;
+        [r - r * a.cos(), r * a.sin()]
+    }).collect();
+    let bays = parking_bays(k, sec, &arc);
+    assert!(bays.len() >= 8);
+    for b in &bays {
+        for end in [-2.25f32, 2.25] {
+            let p = [b.at[0] + b.dir[0] * end, b.at[1] + b.dir[1] * end];
+            let d = ((p[0] - r).powi(2) + p[1].powi(2)).sqrt();
+            let strip = (d - r).abs();
+            assert!(strip > sec.carriageway / 2.0 && strip < sec.carriageway / 2.0 + sec.parking, "car end off the strip: {b:?}, {strip}");
+        }
+    }
+    // no strip, no bays
+    assert!(parking_bays(k, Section::of(k, RoadClass::Lane), &[[0.0, 0.0], [0.0, 30.0]]).is_empty());
 }

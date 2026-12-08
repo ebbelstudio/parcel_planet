@@ -164,6 +164,14 @@ pub struct Plot {
     /// above: a building of its own (global index) on the same plot.
     #[serde(default)]
     pub ground_building: Option<u32>,
+    /// A hall stands here: the side with its loading gates and ramps,
+    /// seen from the street.
+    #[serde(default)]
+    pub hall_yard: Option<content::HallYard>,
+    /// Parking spaces in the yard of a business, for staff and
+    /// customers.
+    #[serde(default)]
+    pub stalls: u16,
 }
 
 impl Plot {
@@ -290,6 +298,21 @@ pub struct Site<'a> {
     pub estates_m2: (u64, u64),
     /// Frontage the buildings of the estates ask for.
     pub estate_fronts_m: &'a [u32],
+    /// Plots the halls of the estates ask for, the largest first.
+    pub hall_plots: &'a [HallPlot],
+}
+
+/// The plot a hall asks for, in metres: width and depth, the least depth
+/// it makes do with, and the land that stays free before the hall, to
+/// each side of it and behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HallPlot {
+    pub width_m: u32,
+    pub depth_m: u32,
+    pub depth_min_m: u32,
+    pub front_m: u32,
+    pub side_m: u32,
+    pub back_m: u32,
 }
 
 /// Rivers farther away than this never matter for a town.
@@ -330,7 +353,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     let half = radius * 3 / 2 + 1000;
     let mut map = site::SiteMap::new(&near, p, site.face, m, half);
     let net = net::Net::new(&mut map, m, radius, centre_radius);
-    let (lines, square) = net.build(rng, site);
+    let (lines, square, estate_seat) = net.build(rng, site);
     // Outside the core a street may end blind: suburbs branch out, they
     // are no closed net.
     let blind = i64::from(p.dead_end_min_m) * 10;
@@ -462,7 +485,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         m,
         radius,
         p.zone_ring_permille,
-        site.estates_m2,
+        (site.estates_m2, estate_seat),
     );
 
     let plots = parcels::cut(
@@ -480,6 +503,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             fronts_m: site.fronts_m,
             row_fronts_m: site.row_fronts_m,
             estate_fronts_m: site.estate_fronts_m,
+            hall_plots: site.hall_plots,
             module_m: site.module_m,
         },
         &mut map,
@@ -523,7 +547,7 @@ fn zone_blocks(
     m: P,
     radius: i64,
     ring_permille: (u32, u32),
-    need_m2: (u64, u64),
+    (need_m2, net_seat): ((u64, u64), Option<P>),
 ) {
     use content::Zone;
     use std::collections::{BTreeMap, BTreeSet};
@@ -612,7 +636,12 @@ fn zone_blocks(
     let mut seeds: Vec<usize> = (0..blocks.len())
         .filter(|&i| free(i) && sides_of(&blocks[i]).iter().any(|s| main.contains(s)))
         .collect();
-    seeds.sort_by_key(|&i| ((dist(mid[i], m) - seat).abs(), i));
+    // The net has laid out large blocks around its seat for the estate:
+    // it starts there.
+    seeds.sort_by_key(|&i| match net_seat {
+        Some(q) => (dist(mid[i], q), i),
+        None => ((dist(mid[i], m) - seat).abs(), i),
+    });
     let grown: Vec<(Vec<usize>, u64)> = seeds.into_iter().map(grow).collect();
     let enough = |area: u64| area * 3 >= need * 2 && area <= need * 2;
     let Some((estate, _)) = grown
@@ -711,15 +740,13 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
     if !matches!(plot.yard, Yard::Garage | Yard::Parking) {
         return;
     }
-    let free = plot.width_dm.saturating_sub(house.width_dm);
-    let beside = if plot.house_side == 0 { free / 2 } else { free };
     plot.access = if plot.attached {
         if house.width_dm >= p.passage_house_m * 10 && house.depth_dm < plot.depth_dm {
             Access::Passage
         } else {
             Access::None
         }
-    } else if beside >= p.drive_m * 10 {
+    } else if drive_fits(plot, p) {
         Access::Drive
     } else {
         Access::None
@@ -731,6 +758,16 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
             Yard::Garden
         };
     }
+}
+
+/// A drive fits beside the house of a detached plot.
+pub fn drive_fits(plot: &Plot, p: &StreetGen) -> bool {
+    let Some(house) = plot.house else {
+        return false;
+    };
+    let free = plot.width_dm.saturating_sub(house.width_dm);
+    let beside = if plot.house_side == 0 { free / 2 } else { free };
+    beside >= p.drive_m * 10
 }
 
 /// Some yards have a shed at the back, deep plots now and then a second
@@ -764,29 +801,34 @@ fn outbuilding(plot: &Plot, house: &House, p: &StreetGen) -> Option<Outbuilding>
         } else {
             0
         };
-        let m = geom::step(
-            geom::step(back, front_deg, d / 2 + 10),
-            front_deg + 90,
-            slide.max(0),
-        );
-        let corners = [(1, 1), (1, -1), (-1, -1), (-1, 1)].map(|(a, b)| {
-            geom::step(
-                geom::step(m, front_deg + 90, a * w / 2),
-                front_deg,
-                b * d / 2,
-            )
-        });
-        let f = dir(front_deg);
-        let h = (i64::from(house.x_dm), i64::from(house.y_dm));
-        // Distance behind the back wall of the house.
-        let behind =
-            ((h.0 - m.0) * f.0 + (h.1 - m.1) * f.1) / 1024 - i64::from(house.depth_dm) / 2 - d / 2;
-        (behind >= gap && corners.iter().all(|&q| inside(&c, q))).then_some(Outbuilding {
-            kind,
-            x_dm: m.0 as i32,
-            y_dm: m.1 as i32,
-            width_dm: w as u32,
-            depth_dm: d as u32,
+        // As far back as it stands inside the plot: a back that runs
+        // askew to the street leaves no room in its far corner.
+        [0, 20, 40, 80, 160].into_iter().find_map(|off| {
+            let m = geom::step(
+                geom::step(back, front_deg, d / 2 + 10 + off),
+                front_deg + 90,
+                slide.max(0),
+            );
+            let corners = [(1, 1), (1, -1), (-1, -1), (-1, 1)].map(|(a, b)| {
+                geom::step(
+                    geom::step(m, front_deg + 90, a * w / 2),
+                    front_deg,
+                    b * d / 2,
+                )
+            });
+            let f = dir(front_deg);
+            let h = (i64::from(house.x_dm), i64::from(house.y_dm));
+            // Distance behind the back wall of the house.
+            let behind = ((h.0 - m.0) * f.0 + (h.1 - m.1) * f.1) / 1024
+                - i64::from(house.depth_dm) / 2
+                - d / 2;
+            (behind >= gap && corners.iter().all(|&q| inside(&c, q))).then_some(Outbuilding {
+                kind,
+                x_dm: m.0 as i32,
+                y_dm: m.1 as i32,
+                width_dm: w as u32,
+                depth_dm: d as u32,
+            })
         })
     };
     if roll < style.rear_house_permille {

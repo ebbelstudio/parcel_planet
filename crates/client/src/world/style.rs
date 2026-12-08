@@ -64,6 +64,10 @@ pub struct WorldStyle {
     pub bus_color: String,
     pub start_hour: u64,
     pub max_travellers: usize,
+    /// Radius (m) of the curve through which travellers without a planned
+    /// drive turn at a corner of their path (buses, walkers without a walk).
+    pub vehicle_turn_radius_m: f32,
+    pub walker_turn_radius_m: f32,
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
@@ -325,9 +329,12 @@ pub struct PlotStyle {
     pub garden_lift_m: f32,
     /// Garage: width, depth, height (metres).
     pub garage_m: [f32; 3],
-    /// Cars of a house without room on its plot park at the kerb: distance
-    /// of the car's middle in front of the plot, spacing, at most so many.
-    pub kerb_park_m: f32,
+    /// Cars of a house without room on its plot park in the street's bays:
+    /// within this reach of the plot front, one per `kerb_spacing_m` of plot
+    /// width, at most `kerb_cars_max`.
+    pub kerb_bay_reach_m: f32,
+    /// Length of a car, for the self-check that no two kerb cars overlap.
+    pub kerb_car_length_m: f32,
     pub kerb_spacing_m: f32,
     pub kerb_cars_max: usize,
     /// Models that furnish green yards; `front_prop` (an index) goes into
@@ -347,6 +354,19 @@ pub struct PlotStyle {
     pub drive_past_m: f32,
     pub passage_height_m: f32,
     pub garden_props_max: usize,
+    /// Everyday things in the back yard (`plots::yard_life`): bin and log
+    /// pile models, washing line, vegetable beds (width, depth).
+    pub bin_model: String,
+    pub logs_model: String,
+    pub log_pile_percent: u8,
+    pub washing_line_m: f32,
+    pub washing_line_from_house_m: f32,
+    pub washing_line_percent: u8,
+    pub beds_from_depth_m: f32,
+    pub beds_percent: u8,
+    pub beds_max: usize,
+    pub bed_size_m: (f32, f32),
+    pub bed_gap_m: f32,
     pub garden_prop_margin_m: f32,
     /// A paved yard reaches this far behind the house; the rest of a deep
     /// plot is lawn.
@@ -364,6 +384,14 @@ pub struct PlotStyle {
     /// Trees, props and sheds keep this far out of a street's space
     /// (house line to house line), metres.
     pub street_clear_m: f32,
+    /// Car park on a hall's plot (Keith: parking instead of a garden): this
+    /// far from the hall, and only where at least `forecourt_min_m` both ways.
+    pub forecourt_inset_m: f32,
+    pub forecourt_min_m: f32,
+    pub car_park_min_len_m: f32,
+    /// Room for trucks before the loading yard of a hall; a car park on
+    /// that side lies beyond it.
+    pub truck_yard_m: f32,
     pub front_prop: usize,
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,

@@ -741,8 +741,19 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             }
             _ => {}
         }
-        if b.models.is_empty() {
+        if b.models.is_empty() && b.hall.is_none() {
             ctx.entry_error("building", id, "models", "needs at least one model");
+        }
+        if b.hall.is_some() && (b.zone.is_none() || b.form != BuildingForm::Detached) {
+            ctx.entry_error(
+                "building",
+                id,
+                "hall",
+                "a hall stands free in an estate: needs a zone",
+            );
+        }
+        if b.forecourt_m > 0 && b.hall.is_none() {
+            ctx.entry_error("building", id, "forecourt_m", "only halls have a forecourt");
         }
         match b.form {
             BuildingForm::Row | BuildingForm::Corner if b.kind != BuildingKind::Home => {
@@ -1568,12 +1579,10 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
             || style.front_m.1 + style.back_min_m >= style.depth_min_m
             || style.depth_min_m > style.depth_m
             || style.depth_m > style.depth_max_m
-            || style.depth_max_m > style.reach_m
             || 2 * style.side_min_m >= narrowest
             || style.pair_permille > 1000
             || style.townhouse_permille > 1000
             || style.wide_permille > 1000
-            || style.reach_min_permille > 1000
             || style.shed_permille + style.rear_house_permille > 1000
             || style.strip_min_m >= style.depth_min_m
             || style.yard_permille.0 + style.yard_permille.1 + style.yard_permille.2 > 1000

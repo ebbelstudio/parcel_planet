@@ -8,8 +8,8 @@
 #
 # Result, in the frame of procgen::modkit (glTF: +Y up, +Z out of the house):
 #   wall     x from -width/2 to +width/2 with flat side edges, y from 0 to the
-#            module height, wall surface at z = 0, nothing deeper behind the
-#            wall than recess_m (window glass, door leaves)
+#            module height, wall surface at z = 0, glass and doors at most
+#            recess_m behind it
 #   overlay  centred in x, its back on z = 0 (balcony, cornice)
 #   roof     centred in x, its front on z = 0, body behind it (dormer)
 # Every face gets the material role_<name> of the nearest role colour.
@@ -41,6 +41,7 @@ kind = TEMPLATE["kit"]["kind"]
 W = KIT["grid_m"] * TEMPLATE["kit"]["cells"]
 H = TEMPLATE["kit"]["height_m"]
 SNAP = KIT["snap_m"]
+RECESS = KIT["recess_m"]
 BUDGET = TEMPLATE["triangles"][1]
 
 
@@ -170,13 +171,16 @@ def snap():
                 v.co.z = 0.0
             if v.co.z > H - SNAP:
                 v.co.z = H
+            v.co.y = min(v.co.y, RECESS)
+        # decimation may push a vertex out of the cell again
+        if kind != "roof":
+            v.co.x = max(-W / 2, min(W / 2, v.co.x))
 
 
 if kind == "wall":
-    # nothing behind the wall except window recesses: the glass of a window
-    # sits a little behind the wall surface and was cut away with the back
-    cut(Vector((0, KIT["recess_m"], 0)), Vector((0, 1, 0)))
-    # the wall itself becomes one flat surface
+    # glass and doors may lie up to RECESS behind the wall surface; nothing
+    # reaches further back, and the wall itself becomes one flat surface
+    cut(Vector((0, RECESS, 0)), Vector((0, 1, 0)))
     for v in bm.verts:
         if abs(v.co.y) < 0.02:
             v.co.y = 0.0
@@ -189,6 +193,18 @@ bm.to_mesh(mesh)
 bm.free()
 
 # ---- triangle budget
+if len(mesh.polygons) > BUDGET:
+    # flat areas first: they give up triangles without changing the shape
+    planar = obj.modifiers.new("planar", "DECIMATE")
+    planar.decimate_type = "DISSOLVE"
+    planar.angle_limit = math.radians(8)
+    planar.delimit = {"NORMAL"}
+    bpy.ops.object.modifier_apply(modifier=planar.name)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(mesh)
+    bm.free()
 if len(mesh.polygons) > BUDGET:
     mod = obj.modifiers.new("budget", "DECIMATE")
     mod.ratio = BUDGET / len(mesh.polygons)

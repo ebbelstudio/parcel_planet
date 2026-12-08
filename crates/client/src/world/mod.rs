@@ -130,12 +130,21 @@ pub struct CityView {
     pub sharp_junctions: Vec<[f32; 3]>,
     /// Traffic lights as drawn, until their lamps are lit (`signals`).
     pub signal_heads: Vec<streets::SignalHead>,
+    /// Parking bays of the streets, until the parked cars take them.
+    pub bays: Vec<procgen::roads::ParkingBay>,
+    /// Self-check of the kerb parking: cars put in bays, houses that found
+    /// no free bay, pairs of taken bays closer than a car's length (two cars
+    /// would overlap) and taken bays off the asphalt.
+    pub kerb_parking: [usize; 4],
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
     /// Sheds and rear houses at the back of the yards.
     pub outbuildings: usize,
     /// Shops, kiosks and workshops drawn in the ground floor of a house.
     pub ground_trades: usize,
+    /// Halls built by the kit, and the car parks on their plots.
+    pub halls: usize,
+    pub forecourts: usize,
     /// Self-check: objects that would have stood in a street's space
     /// (carriageway, parking, sidewalk), by source; trees, sheds and props
     /// are left out there, buildings only counted.
@@ -753,9 +762,13 @@ fn start_game(
         street_overlaps: streets.overlaps,
         sharp_junctions: streets.sharp,
         signal_heads: streets.signal_heads,
+        bays: streets.bays,
+        kerb_parking: [0; 4],
         code_houses: 0,
         outbuildings: 0,
         ground_trades: 0,
+        halls: 0,
+        forecourts: 0,
         in_street: Default::default(),
         asphalt: streets.asphalt,
         cover: cover.chunks,
@@ -908,6 +921,35 @@ fn populate(
         else {
             continue;
         };
+        // halls are built by the kit on their plot (its yard draws the car park)
+        if let (Some(trade), Some(p)) = (ty.hall, by_building.get(&id).copied())
+            && let Some(((x, y), w, d)) = p.house
+        {
+            {
+                use procgen::industry::{Hall, Trade};
+                let trade = match trade {
+                    content::HallTrade::Workshop => Trade::Workshop,
+                    content::HallTrade::Warehouse => Trade::Warehouse,
+                    content::HallTrade::Factory => Trade::Factory,
+                    content::HallTrade::Market => Trade::Market,
+                };
+                let hall = Hall::new(w, d, trade, id).yard(p.hall_yard.unwrap_or(procgen::industry::Side::Back));
+                let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
+                keepout.add_polygon(&p.outline);
+                let (dx, dy) = p.front();
+                if let Some((i, j)) = grid.cell_of(x, y) {
+                    let at = frame.to_scene(x, y, h);
+                    let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
+                    code_houses
+                        .entry((i / style.chunk_cells, j / style.chunk_cells))
+                        .or_default()
+                        .extend_placed(&procgen::industry::hall(&kit, seed, &hall), &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+                }
+                view.halls += 1;
+                spawned += 1;
+                continue;
+            }
+        }
         if ty.models.is_empty() {
             continue;
         }
@@ -1049,20 +1091,26 @@ fn populate(
     let housed: Vec<&plots::Plot> = plot_list.iter().filter(|p| p.house.is_some()).collect();
     // where the cars of each house park: on its plot, then at the kerb
     let mut car_places = parked::Places::default();
+    let mut kerb_wanted: Vec<(u64, [f32; 2], usize)> = Vec::new();
     for p in housed.iter() {
         let parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
+        view.forecourts += parts.car_parks;
         drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
         if let Some(building) = p.building {
-            let s = &style.plots;
-            let kerb = plots::kerb_places(p, s.kerb_park_m, s.kerb_spacing_m, s.kerb_cars_max);
-            let places = parts.cars.iter().chain(&kerb).map(|&(at, turn)| {
+            let places = parts.cars.iter().map(|&(at, turn)| {
                 let (x, y) = p.face(at);
                 Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y))).with_rotation(Quat::from_rotation_y(p.yaw() + turn))
             });
             car_places.by_building.insert(building, places.collect());
+            let (fx, fy) = p.face([0.0, p.depth / 2.0]);
+            let front = frame.to_scene(fx, fy, 0.0);
+            kerb_wanted.push((building, [front.x, front.z], plots::kerb_cars(p, style.plots.kerb_spacing_m, style.plots.kerb_cars_max)));
         }
         for (i, at, turn) in parts.props {
             yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
+        }
+        for (model, at, turn) in parts.models {
+            yard_models.push((model, p.face(at), p.yaw() + turn));
         }
         for (at, i) in parts.trees {
             let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
@@ -1072,6 +1120,27 @@ fn populate(
             keepout.add_polygon(&p.outline);
         }
     }
+    // then in the bays of the street in front, one car per bay, along the kerb
+    let bays = std::mem::take(&mut view.bays);
+    let at: Vec<[f32; 2]> = bays.iter().map(|b| b.at).collect();
+    let wants: Vec<([f32; 2], usize)> = kerb_wanted.iter().map(|w| (w.1, w.2)).collect();
+    let got = parked::assign_bays(&at, &wants, style.plots.kerb_bay_reach_m);
+    for ((building, _, _), mine) in kerb_wanted.iter().zip(&got) {
+        let places = car_places.by_building.entry(*building).or_default();
+        for &i in mine {
+            let b = bays[i];
+            let (x, y) = frame.to_face(Vec3::new(b.at[0], 0.0, b.at[1]));
+            let lift = style.road_lift_m + kit.num("road.surface_height");
+            places.push(Transform::from_translation(Vec3::new(b.at[0], grid.height_at(x, y) + lift, b.at[1])).with_rotation(Quat::from_rotation_y(b.dir[0].atan2(b.dir[1]))));
+        }
+    }
+    let used: Vec<[f32; 2]> = got.iter().flatten().map(|&i| at[i]).collect();
+    view.kerb_parking = [
+        used.len(),
+        got.iter().filter(|g| g.is_empty()).count(),
+        parked::crowded_pairs(&used, style.plots.kerb_car_length_m),
+        used.iter().filter(|p| view.asphalt.off(**p) > 0.05).count(),
+    ];
     world.insert_resource(parked::ParkedCars::new(car_places));
     for (i, mesh) in plots::fences(&kit, seed, &housed, style.plots.hedge_percent) {
         drape.put(grid, &frame, style.chunk_cells, housed[i].centre, &mesh, housed[i].yaw());
@@ -1375,11 +1444,19 @@ pub fn stats(world: &mut World) -> Value {
         "code_houses": view.code_houses,
         "outbuildings": view.outbuildings,
         "ground_trades": view.ground_trades,
+        "halls": view.halls,
+        "forecourts": view.forecourts,
         "in_street": view.in_street,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
         "street_overlaps": view.street_overlaps,
         "sharp_junctions": view.sharp_junctions,
+        "kerb_bays": {
+            "cars": view.kerb_parking[0],
+            "houses_without_bay": view.kerb_parking[1],
+            "overlapping": view.kerb_parking[2],
+            "off_asphalt": view.kerb_parking[3],
+        },
         "signals": world.get_resource::<signals::SignalStats>().map(|s| json!({"drawn": s.drawn, "following": s.following, "junctions": s.junctions})),
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
