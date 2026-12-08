@@ -917,7 +917,10 @@ fn density(st: &CityStreets) -> (i64, i64) {
         .collect();
     built.sort_by(f64::total_cmp);
     let far = built.get(built.len() * 9 / 10).copied().unwrap_or(0.0);
-    let inner: Vec<_> = st.plots.iter().filter(|p| d(p) < far).collect();
+    // (Land left over in a trade or industrial estate is a green strip
+    // between the yards, drawn as such: no hole between houses.)
+    let estate = |p: &sim::town::Plot| p.block.is_some_and(|b| st.blocks[b as usize].zone >= content::Zone::Trade);
+    let inner: Vec<_> = st.plots.iter().filter(|p| d(p) < far && !estate(p)).collect();
     let empty = inner.iter().filter(|p| p.building.is_none()).count() as i64;
     (
         len as i64 / houses.max(1),
