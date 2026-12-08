@@ -2,7 +2,7 @@
 
 Stand 08.12.2026. Ergänzt `docs/berichte/stadtmuster-osm.md` (462 Ortskerne) um das komplette Stadtgebiet von Berlin, Frankfurt am Main, Wuppertal und Ennepetal. Frage von Keith: Wie viel einer Stadt ist geschlossene Häuserzeile, wo liegen Einfamilienhäuser, wie ist Grün verteilt und wie sind Grundstücke geschnitten.
 
-Quellen: Straßen, Gebäude und Flächen © OpenStreetMap-Mitwirkende, ODbL 1.0, über download.geofabrik.de. Flurstücke für Wuppertal und Ennepetal: Geobasis NRW, ALKIS vereinfacht, Datenlizenz Deutschland Zero 2.0. Werkzeuge: `tools/city-samples/city_full.py`, `tools/city-samples/alkis_nrw.py`, `tools/city-samples/city_full_analyze.py`.
+Quellen: Straßen, Gebäude und Flächen © OpenStreetMap-Mitwirkende, ODbL 1.0, über download.geofabrik.de. Flurstücke: Geobasis NRW, ALKIS vereinfacht (Datenlizenz Deutschland Zero 2.0), Geoportal Berlin, ALKIS Berlin Flurstücke (Datenlizenz Deutschland Zero 2.0), Hessische Verwaltung für Bodenmanagement und Geoinformation, ALKIS vereinfacht (freie Nutzung nach § 24 HVGG). Werkzeuge: `tools/city-samples/city_full.py`, `tools/city-samples/alkis.py`, `tools/city-samples/city_full_analyze.py`.
 
 Karten (rot Zeilen ab drei Häusern, orange Doppelhäuser, blau freistehend bis 220 m², grau große Einzelbauten, Kreise 1, 2, 5, 10 km):
 
@@ -17,7 +17,7 @@ Karten (rot Zeilen ab drei Häusern, orange Doppelhäuser, blau freistehend bis 
 - Abstand zur Mitte in Ringen. Mitten von mir gesetzt: Berlin Mitte, Frankfurt Römer, Wuppertal Elberfeld, Ennepetal Milspe.
 - Straßenseite: Anteil der Länge einer Straßenseite, vor dem ein Haus steht. Geschlossen heißt mindestens 90 %.
 - Viertel: 100-m-Zellen nach vorherrschendem Haustyp, zusammenhängende Zellen bilden ein Viertel.
-- Grundstücke: echte Flurstücke, Breite an der Straße und Tiefe quer dazu.
+- Grundstücke: echte Flurstücke, Breite an der Straße und Tiefe quer dazu. Eine Kante liegt an der Straße, wenn sie höchstens 30 m von einer Straßenachse entfernt und etwa parallel dazu ist und kein bebautes Grundstück dazwischen liegt.
 
 ## Bebauung nach Abstand zur Mitte
 
@@ -77,21 +77,84 @@ Anteil an der Stadtfläche:
 - Wald und Feld nehmen nach außen stetig zu: Berlin Wald 29 % bei 12 bis 20 km und 63 % dahinter, Wuppertal ab 1 km schon 24 %, ab 3 km mit Feld über 50 %.
 - Bebaute Fläche: im Kern 39 % (Wuppertal), bei 1 bis 2 km 16 %, bei 3 bis 5 km 8 %, am Rand 4 %.
 
-## Grundstücke (Wuppertal 81.032 Flurstücke, Ennepetal 14.105)
+## Grundstücke aus dem Kataster
 
-Median, in Klammern 10. und 90. Perzentil.
+Echte Flurstücke aller vier Städte, zusammen rund 595.000: Berlin 354.781, Frankfurt 144.739, Wuppertal 81.025, Ennepetal 14.106 (jeweils 40 bis 6.000 m²). Die Dienste liefern nur Umrisse und Nutzung, keine Eigentümer.
 
-| Haustyp | Breite an der Straße m | Tiefe m | Fläche m² | überbaut % | Haus nimmt von der Breite % | Viereck % | füllt sein Rechteck zu % |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Zeile | 14 (8–33) | 28 (15–43) | 281 (156–657) | 38 | 80 | 65 | 86 |
-| Zeile im Kern bis 1 km | 13 (9–24) | 24 (15–38) | 266 | 53 | 99 | 67 | 92 |
-| Doppelhaus | 19 (10–42) | 33 (19–54) | 455 | 23 | 56 | 59 | 83 |
-| freistehend | 26 (17–44) | 34 (21–55) | 692 (374–1.223) | 18 | 49 | 52 | 79 |
-| groß | 40 (25–76) | 43 (28–70) | 1.222 | 25 | 57 | 32 | 75 |
+Lage im Block, bestimmt aus den Grundstückskanten, die an einer Straße liegen:
 
-- Die Maße hängen kaum vom Abstand zur Mitte ab. Was sich ändert, ist der Typ und wie voll das Grundstück ist.
-- Leere Wohngrundstücke: Wuppertal 4 % im Kern, 7 bis 13 % bis 5 km, 15 bis 22 % außen. Ennepetal durchgehend 18 bis 23 %.
-- Ennepetal schneidet gleich: Zeile 18 × 30 m, freistehend 27 × 34 m, 672 m².
+- normal: eine Straßenfront
+- Eck: Fronten an zwei Straßen, die im Winkel zueinander stehen
+- durchgehend: Straße vorn und hinten
+- Fahne: nur ein Zufahrtsstreifen unter 6 m an der Straße, Haus dahinter
+- Hinterlieger: keine eigene Straßenfront (zweite Reihe, Hof, Wohnweg)
+
+![Ausschnitt Berlin, 13 km vor der Mitte](stadtmuster/kataster-berlin-ausschnitt.jpg)
+
+Im Bild: grün die Kanten an der Straße, gelb Eckgrundstücke, rot Hinterlieger, hellgrün durchgehend, violett Fahne. Quelle Geoportal Berlin und OpenStreetMap.
+
+**Maße normaler Grundstücke** (Median, in Klammern mittlere Hälfte):
+
+| Haustyp | Maß | Berlin | Frankfurt | Wuppertal | Ennepetal |
+| --- | --- | --- | --- | --- | --- |
+| Zeile | Breite m | 19 (14–25) | 13 (9–19) | 13 (10–18) | 16 (11–24) |
+| Zeile | Tiefe m | 37 (29–47) | 29 (22–35) | 29 (23–35) | 30 (25–38) |
+| Zeile | Fläche m² | 606 | 279 | 286 | 317 |
+| Doppelhaus | Breite × Tiefe m | 17 × 39 | 15 × 32 | 17 × 34 | 21 × 34 |
+| Doppelhaus | Fläche m² | 579 | 405 | 457 | 513 |
+| freistehend | Breite m | 20 (18–23) | 19 (15–24) | 25 (20–32) | 26 (21–33) |
+| freistehend | Tiefe m | 38 (30–47) | 31 (23–39) | 36 (28–45) | 34 (27–42) |
+| freistehend | Fläche m² | 708 | 514 | 699 | 681 |
+| groß | Breite × Tiefe m | 30 × 49 | 35 × 41 | 37 × 44 | 38 × 43 |
+
+**Wie voll das Grundstück ist:**
+
+| Kennzahl | Berlin | Frankfurt | Wuppertal | Ennepetal |
+| --- | --- | --- | --- | --- |
+| Zeile im Kern: überbaut | 64 bis 81 % (bis 5 km) | 71 bis 92 % (bis 1 km), 52 % bei 1 bis 2 km | 52 bis 55 % (bis 1 km) | 45 % |
+| Zeile außen: überbaut | 29 % | 38 % | 35 % | 23 bis 28 % |
+| freistehend: überbaut | 17 % | 25 % | 18 % | 19 % |
+| Zeile: Haus nimmt von der Breite | 99 % | 87 % | 91 % | 62 % |
+| freistehend: Haus nimmt von der Breite | 54 % | 59 % | 51 % | 52 % |
+
+**Form:**
+
+| Kennzahl | Berlin | Frankfurt | Wuppertal | Ennepetal |
+| --- | --- | --- | --- | --- |
+| Zeile: Viereck | 74 % | 67 % | 69 % | 65 % |
+| freistehend: Viereck | 86 % | 69 % | 59 % | 55 % |
+| Zeile: Seitengrenzen weichen vom rechten Winkel zur Straße ab (Median) | 0,5° | 0,7° | 1,0° | 4,5° |
+| Zeile: Seitengrenzen bis 10° am rechten Winkel | 91 % | 89 % | 85 % | 72 % |
+| freistehend: Abweichung (Median) | 0,5° | 2,0° | 4,7° | 5,9° |
+| freistehend: bis 10° am rechten Winkel | 92 % | 84 % | 70 % | 66 % |
+
+Im flachen Berlin sind Grundstücke fast immer Rechtecke quer zur Straße. Im bergigen Wuppertal und Ennepetal ist nur gut die Hälfte ein Viereck, und die Seiten laufen schiefer.
+
+**Lage im Block** (Anteil der bebauten Wohngrundstücke):
+
+| Abstand km | Berlin normal / Eck / Hinterlieger | Frankfurt | Wuppertal | Ennepetal |
+| --- | --- | --- | --- | --- |
+| 0–1 | 67 / 24 / 5 | 66 / 22 / 4 | 79 / 13 / 3 | 70 / 11 / 12 |
+| 1–3 | 75 / 17 / 7 | 74 / 16 / 7 | 74 / 9 / 10 | 63 / 10 / 17 |
+| 3–8 | 71 / 19 / 7 | 65 / 13 / 17 | 67 / 10 / 15 | 61 / 10 / 17 |
+| über 8 | 66 / 12 / 18 | 64 / 15 / 15 | 62 / 10 / 22 | – |
+
+Fahnengrundstücke: 1 % überall, in den Berliner Außenbezirken 2 bis 3 %. Durchgehende Grundstücke: 2 bis 6 %, in Ennepetal am Hang bis 12 %.
+
+**Sonderformen gegenüber dem normalen Grundstück desselben Haustyps:**
+
+| Form | Breite | Tiefe | Fläche | Bemerkung |
+| --- | --- | --- | --- | --- |
+| Eck, Zeile | 24 bis 35 m, also das 1,9-Fache | 22 bis 33 m, das 0,8-Fache | 336 bis 920 m², das 1,2- bis 1,5-Fache | 37 bis 60 m Straßenfront, 42 bis 58 % überbaut |
+| Eck, freistehend | 25 bis 33 m, das 1,3-Fache | 21 bis 28 m, das 0,75-Fache | gleich groß | 41 bis 51 m Straßenfront, Haus auf 40 % der Breite |
+| Hinterlieger, Zeile | 27 m | 13 bis 17 m | 185 bis 207 m² | Zeilen quer zur Straße an einem Wohnweg, flache Grundstücke |
+| Hinterlieger, freistehend | wie normal | 23 bis 32 m | 404 bis 596 m², das 0,7- bis 0,85-Fache | liegt im Median 28 bis 37 m von der Straße |
+| Fahne, freistehend | Zufahrt 3 bis 4 m | 38 bis 47 m mit Zufahrt | 556 bis 715 m² | Haus hinter dem Vorderhaus |
+| durchgehend | wie normal | 37 bis 41 m | 1,1-fach | 33 bis 40 m Front an zwei Straßen |
+
+Häuser in zweiter Reihe (auf Hinterlieger- oder Fahnengrundstück oder hinter einem anderen Haus desselben Grundstücks): Wuppertal 6 % im Kern, 12 bis 16 % bis 3 km, 19 bis 27 % außen. Frankfurt 17 % innen, 21 bis 25 % außen. Berlin 23 bis 31 % überall, im Kern sind das Hinterhäuser im Blockinneren.
+
+Leere Wohngrundstücke (nur Nordrhein-Westfalen, dort nennt das Kataster die Nutzung): Wuppertal 9 % im Kern, 12 bis 15 % bis 8 km, 20 % außen. Ennepetal durchgehend 20 bis 27 %. Darin stecken auch Garten- und Garagenflurstücke, echte Baulücken sind seltener.
 
 ## Regeln
 
@@ -115,24 +178,33 @@ Häuser
 
 Grundstücke
 
-13. Zeilengrundstück 13 bis 14 m breit, 24 bis 28 m tief, 270 bis 280 m². Das Haus füllt im Kern die ganze Breite und die halbe Fläche.
-14. Doppelhausgrundstück 19 × 33 m, 455 m², ein Viertel überbaut.
-15. Einfamilienhausgrundstück 26 × 34 m, 690 m², ein Sechstel überbaut, Haus auf der halben Breite.
-16. Grundstücke sind meist Vierecke (Zeile zwei Drittel, freistehend die Hälfte) und tiefer als breit, Verhältnis etwa 1 zu 2 bei Zeilen, 3 zu 4 bei freistehenden.
-17. Leere Bauplätze: im Kern einer Stadt höchstens 4 %, in der Mischzone rund 10 %, am Rand und in Kleinstädten 15 bis 23 %.
+13. Zeilengrundstück 13 m breit (9 bis 19 m) und 29 m tief (22 bis 35 m), rund 280 m². In der Millionenstadt 19 × 37 m, 600 m². Das Haus füllt die ganze Breite.
+14. Im Kern ist ein Zeilengrundstück zu 50 bis 90 % überbaut, je größer die Stadt, desto mehr. Außen zu einem Drittel.
+15. Doppelhausgrundstück 15 bis 17 m breit, 32 bis 38 m tief, 400 bis 580 m², ein Viertel überbaut.
+16. Einfamilienhausgrundstück 20 bis 25 m breit, 31 bis 38 m tief, 500 bis 700 m², ein Sechstel bis ein Viertel überbaut, Haus auf der halben Breite.
+17. Grundstücke sind tiefer als breit: Zeile 1 zu 2, freistehend 2 zu 3. Die Tiefe ist bei allen Haustypen fast gleich (29 bis 38 m), die Breite macht den Unterschied.
+18. Seitengrenzen stehen senkrecht zur Straße: in flachen Städten bei 9 von 10 Grundstücken auf wenige Grad genau, im Hügelland bei 7 von 10.
+19. Zwei Drittel bis drei Viertel der Grundstücke sind einfache Vierecke. Der Rest hat fünf oder mehr Ecken, vor allem an Ecken und Kurven.
+20. Jedes fünfte bis zehnte Grundstück ist ein Eckgrundstück: im Kern einer Großstadt 20 bis 25 %, sonst 10 bis 15 %.
+21. Ein Eckgrundstück ist breiter und flacher als seine Nachbarn. Bei Zeilen ist es bis zur Hälfte größer und dichter bebaut, bei Einfamilienhäusern gleich groß.
+22. Hinterlieger gibt es im Kern kaum (2 bis 5 %), in der Mischzone und außen bei jedem sechsten bis siebten Grundstück. Meist sind es Zeilen quer zur Straße an einem Wohnweg oder ein Haus in zweiter Reihe, 30 m hinter der Straße.
+23. Fahnengrundstücke mit 3 bis 4 m breiter Zufahrt sind selten: 1 %, in großen Einfamilienhaus-Gebieten 2 bis 3 %.
+24. Leere Grundstücke: im Kern einer Stadt unter 10 %, in der Mischzone 12 bis 15 %, am Rand und in Kleinstädten 20 % und mehr.
 
 Grün
 
-18. Im innersten halben Kilometer gibt es fast kein Grün. Parks beginnen danach und nehmen in der inneren Stadt 5 bis 15 % der Fläche ein.
-19. Von jedem Haus der Stadt ist ein Park in rund 200 m erreichbar, in der Kleinstadt 500 m.
-20. Kleingärten liegen als Gürtel zwischen Zeilenstadt und Einfamilienhaus-Siedlungen, 5 bis 8 % der Fläche dieses Rings.
-21. Friedhöfe liegen am Rand der Zeilenbebauung, 1 bis 3 % des Rings.
-22. Wald und Feld umschließen die Stadt und greifen als Keile bis an die Mischzone. Ihr Anteil steigt nach außen auf über die Hälfte.
-23. Die überbaute Fläche fällt von 39 % im Kern auf 16 % bei 1 bis 2 km und unter 8 % ab 3 km.
+25. Im innersten halben Kilometer gibt es fast kein Grün. Parks beginnen danach und nehmen in der inneren Stadt 5 bis 15 % der Fläche ein.
+26. Von jedem Haus der Stadt ist ein Park in rund 200 m erreichbar, in der Kleinstadt 500 m.
+27. Kleingärten liegen als Gürtel zwischen Zeilenstadt und Einfamilienhaus-Siedlungen, 5 bis 8 % der Fläche dieses Rings.
+28. Friedhöfe liegen am Rand der Zeilenbebauung, 1 bis 3 % des Rings.
+29. Wald und Feld umschließen die Stadt und greifen als Keile bis an die Mischzone. Ihr Anteil steigt nach außen auf über die Hälfte.
+30. Die überbaute Fläche fällt von 39 % im Kern auf 16 % bei 1 bis 2 km und unter 8 % ab 3 km.
 
 ## Grenzen der Messung
 
-- Flurstücke nur für die beiden Städte in Nordrhein-Westfalen. Für Berlin und Hessen ist das Kataster nicht geladen.
+- Welche Flurstücke Wohngrundstücke sind, sagt nur das Kataster in Nordrhein-Westfalen. In Berlin und Frankfurt gilt ein Flurstück als Wohngrundstück, wenn es in einer Wohnbaufläche der Karte liegt oder ein Wohnhaus trägt. Anteile leerer Grundstücke sind deshalb nur für Wuppertal und Ennepetal angegeben.
+- Hinterlieger heißt: keine Kante an einer öffentlichen Straße der Karte. Private Zufahrten und Fußwege zählen nicht als Straße. Tief im Block liegende Grundstücke ohne erkennbares Wohnhaus fehlen, der Anteil ist eher zu niedrig.
+- Hamburg stellt sein Kataster ebenfalls frei bereit (Namensnennung), ist aber nicht geladen, weil dazu die ganze Stadt neu ausgeschnitten werden müsste.
 - Die Stadtmitten sind von mir gesetzt. Wuppertal ist eine Bandstadt mit zweiter Mitte in Barmen, das streckt die Ringe.
 - OpenStreetMap trennt nicht jedes Reihenhaus einzeln. Wo ein Block als ein Gebäude eingezeichnet ist, zählt er als ein großes Haus. Das drückt den Zeilenanteil eher nach unten.
 - Vier Städte sind keine Stichprobe. Die Zahlen sind Richtwerte, die Reihenfolge der Zonen ist in allen vier gleich.
