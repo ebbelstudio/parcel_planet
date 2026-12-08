@@ -176,7 +176,10 @@ pub fn build(
     // equals the shorter: the wedge between them becomes part of the
     // block. Of two junctions closer than `apart` on one street, one
     // loses its lesser side street. Main roads and the market stay.
-    while sharp_deg > 0 || apart > 0 {
+    loop {
+        if sharp_deg <= 0 && apart <= 0 {
+            break;
+        }
         let mut out: Vec<Vec<(i64, usize)>> = vec![Vec::new(); nodes.len()];
         for (i, e) in edges.iter().enumerate() {
             out[e.a as usize].push((heading(e.shape.iter()), i));
@@ -207,20 +210,82 @@ pub fn build(
                 }
             }
         }
-        for (i, e) in edges.iter().enumerate() {
-            let (oa, ob) = (&out[e.a as usize], &out[e.b as usize]);
-            if oa.len() < 3 || ob.len() < 3 || length(&e.shape) >= apart {
+        // Two junctions close together on one street become one, at the
+        // place of the one with the greater streets: the streets of the
+        // other bend over to it.
+        let close = edges.iter().position(|e| {
+            out[e.a as usize].len() >= 3
+                && out[e.b as usize].len() >= 3
+                && !e.market
+                && length(&e.shape) < apart
+        });
+        if let Some(i) = close.filter(|_| gone.is_none()) {
+            let (a, b) = (edges[i].a, edges[i].b);
+            let weight = |n: u32| out[n as usize].iter().map(|h| rank(h.1)).max();
+            let (keep, drop) = if weight(b) > weight(a) { (b, a) } else { (a, b) };
+            let (at, old) = (nodes[keep as usize], nodes[drop as usize]);
+            // The streets of the other junction, each with its new course:
+            // points near the old end go, so the street runs over to the
+            // junction in one piece.
+            let moved: Vec<(usize, Vec<P>)> = edges
+                .iter()
+                .enumerate()
+                .filter(|&(k, e)| k != i && (e.a == drop || e.b == drop))
+                .map(|(k, e)| {
+                    let n = e.shape.len();
+                    let mid = e.shape[1..n - 1]
+                        .iter()
+                        .copied()
+                        .filter(|&q| dist2(q, old) > apart * apart * 2);
+                    let mut shape = vec![if e.a == drop { at } else { e.shape[0] }];
+                    shape.extend(mid);
+                    shape.push(if e.b == drop { at } else { e.shape[n - 1] });
+                    (k, shape)
+                })
+                .collect();
+            // Only if no street then crosses another.
+            let clear = moved.iter().all(|(k, shape)| {
+                edges.iter().enumerate().all(|(j, e)| {
+                    let other = moved.iter().find(|m| m.0 == j).map_or(&e.shape, |m| &m.1);
+                    j == *k
+                        || j == i
+                        || shape.windows(2).all(|w| {
+                            other.windows(2).all(|v| {
+                                crossing(w[0], w[1], v[0], v[1])
+                                    .is_none_or(|x| dist2(x, at) < 4 || x == v[0] || x == v[1])
+                            })
+                        })
+                })
+            });
+            if clear {
+                for (k, shape) in moved {
+                    let e = &mut edges[k];
+                    if e.a == drop {
+                        e.a = keep;
+                    }
+                    if e.b == drop {
+                        e.b = keep;
+                    }
+                    e.shape = shape;
+                }
+                edges.remove(i);
+                edges.retain(|e| e.a != e.b);
                 continue;
             }
-            if let Some(side) = oa
+            // Otherwise one of the two loses its lesser side street.
+            if let Some(side) = out[a as usize]
                 .iter()
-                .chain(ob)
+                .chain(&out[b as usize])
                 .map(|h| h.1)
                 .filter(|&s| s != i && !rank(s).0)
                 .min_by_key(|&s| rank(s))
             {
-                take(side);
+                edges.remove(side);
+                continue;
             }
+            // Two main roads: they stay as they are.
+            edges[i].market = true;
+            continue;
         }
         let Some(gone) = gone else {
             break;

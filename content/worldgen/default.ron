@@ -148,7 +148,7 @@ WorldGen(
         // Kreuzungen: näher beieinander verschmelzen sie, spitzer als dieser Winkel mündet keine Straße ein (Keith, 08.12.2026).
         junction_min_m: 16,
         junction_min_deg: 60,
-        junction_apart_m: 28,
+        junction_apart_m: 24,
         // Knicke werden zu Bögen gerundet und in Stücken von höchstens so vielen Grad ausgegeben.
         bend_tangent_m: 14,
         bend_step_deg: 6,

@@ -1506,7 +1506,7 @@ struct Odd {
     bent: usize,
 }
 
-fn oddities(st: &CityStreets, marks: &mut Vec<(i32, i32)>) -> Odd {
+fn oddities(st: &CityStreets, apart_dm: f64, marks: &mut Vec<(i32, i32)>) -> Odd {
     let n = st.nodes.len();
     let mut next: Vec<Vec<u32>> = vec![Vec::new(); n];
     for s in st.segments.iter().filter(|s| s.built) {
@@ -1564,7 +1564,7 @@ fn oddities(st: &CityStreets, marks: &mut Vec<(i32, i32)>) -> Odd {
             });
             headings.push(((far.1 - o.1).atan2(far.0 - o.0).to_degrees(), main));
             let ends = next[cur as usize].len();
-            if ends >= 3 && cur > j && len < 280.0 {
+            if ends >= 3 && cur > j && len < apart_dm {
                 odd.close += 1;
                 mark(j);
             }
@@ -1595,7 +1595,8 @@ fn oddities(st: &CityStreets, marks: &mut Vec<(i32, i32)>) -> Odd {
 fn streets_have_no_odd_junctions() {
     let g = game(5, 4, 60_000);
     for (i, st) in g.state().streets.iter().enumerate() {
-        let odd = oddities(st, &mut Vec::new());
+        let apart = f64::from(g.worldgen().streets.junction_apart_m) * 10.0;
+        let odd = oddities(st, apart, &mut Vec::new());
         println!("city {i}: {odd:?}");
         assert!(odd.junctions >= 40, "city {i}: {odd:?}");
         assert_eq!(odd.close, 0, "city {i}: junctions too close: {odd:?}");

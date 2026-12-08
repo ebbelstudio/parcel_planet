@@ -164,3 +164,14 @@ Gemessen (`docs/berichte/stadtmuster-gewerbe.md`): Gewerbeblöcke etwa 120 × 21
 - Innerhalb gelten `estate_spacing_m`, `estate_block_m` und `estate_split_room_m` als Paare für (Gewerbe, Industrie) statt der Werte für Kern und außen.
 - Die Zonenvergabe beginnt am Block, der dem Sitz am nächsten liegt. So fallen die großen Blöcke und die Zone zusammen.
 - Offen bei der Stadtgenerierung: Grundstücke im Gebiet müssen tiefer werden (30 × 55 m bis 85 × 140 m), sonst bleibt die Blockmitte leer.
+
+### Keine komischen Kreuzungen (Keith, 08.12.2026)
+
+Keith zu einem Bild aus dem Gewerbegebiet: „komische straßen wie diese darf es auch nicht geben“. Der Straßengraph räumt deshalb nach dem Verschmelzen auf (`crates/sim/src/town/graph.rs`):
+
+- Verlassen zwei Straßen eine Kreuzung mit weniger als `streets.junction_min_deg` (60°) zwischen sich, fällt die geringere weg (Gasse vor Straße, bei gleicher Klasse die kürzere). Der Keil dazwischen wird Teil des Blocks. Hauptstraßen und der Markt bleiben.
+- Liegen zwei Kreuzungen an einer Straße näher als `streets.junction_apart_m` (24 m) beieinander, werden sie zu einer: Die Straßen der schwächeren schwenken zur stärkeren hinüber. Würde dabei eine Straße eine andere kreuzen, verliert stattdessen eine der beiden ihre geringere Seitenstraße.
+- Tiefe Blöcke im Kern (Mitte weiter als `streets.net.split_room_m.0` = 45 m von jeder Straße) teilt immer eine Gasse, damit die Grundstücke im Zentrum klein bleiben.
+- Wächter: `streets_have_no_odd_junctions` in `crates/sim/tests/town.rs` (keine nahen Kreuzungen, keine Stummel, kein Knick an der Kreuzung, höchstens 1 % spitze Einmündungen; zwei Hauptstraßen dürfen sich gabeln).
+- Offen: Sackgassen ab `dead_end_min_m` gibt es außerhalb des Kerns weiter (echte Orte: 13 bis 20 % der Straßenenden). Eine Wendefläche muss die Darstellung zeichnen.
+
