@@ -40,7 +40,13 @@ fn find(parent: &mut [u32], mut i: u32) -> u32 {
     i
 }
 
-pub fn build(lines: &[Line], centre: P, half: i64, merge: i64) -> Graph {
+pub fn build(
+    lines: &[Line],
+    centre: P,
+    half: i64,
+    merge: i64,
+    keep_dead_end: impl Fn(&[P]) -> bool,
+) -> Graph {
     // Where every line is cut: (segment, distance² from its start, point).
     let mut cuts: Vec<Vec<(usize, i64, P)>> = lines
         .iter()
@@ -164,7 +170,8 @@ pub fn build(lines: &[Line], centre: P, half: i64, merge: i64) -> Graph {
         true
     });
 
-    // Dead ends go, except main roads leading out of town.
+    // Dead ends go, except main roads leading out of town and the
+    // streets the caller wants as culs-de-sac.
     loop {
         let mut degree = vec![0u32; nodes.len()];
         for e in &edges {
@@ -174,7 +181,9 @@ pub fn build(lines: &[Line], centre: P, half: i64, merge: i64) -> Graph {
         let before = edges.len();
         edges.retain(|e| {
             let dead = degree[e.a as usize] == 1 || degree[e.b as usize] == 1;
-            !dead || (e.class == RoadClass::Main && length(&e.shape) >= MAIN_STUB_DM)
+            !dead
+                || (e.class == RoadClass::Main && length(&e.shape) >= MAIN_STUB_DM)
+                || keep_dead_end(&e.shape)
         });
         if edges.len() == before {
             break;

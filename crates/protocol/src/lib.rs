@@ -27,6 +27,10 @@ pub use reject::{ArgValue, Reject, RejectCode};
 pub use replay::{GameSettings, Replay, ReplayCheckpoint};
 pub use units::{Cents, Tick};
 
+/// Error codes of the game (`E-SIM-…`, `E-CLIENT-…`, …). Every program adds them to the
+/// engine catalog at start: `telemetry::Catalog::add_codes(protocol::ERROR_CODES)`.
+pub const ERROR_CODES: &str = include_str!("../error-codes.ron");
+
 /// Encode any protocol value into the compact binary format.
 pub fn to_binary<T: serde::Serialize>(value: &T) -> Result<Vec<u8>, postcard::Error> {
     postcard::to_stdvec(value)

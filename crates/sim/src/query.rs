@@ -233,6 +233,7 @@ impl Game {
                 }))
             }
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
+            "city.cars" => self.q_city_cars(arg_u64(args, "city")?),
             "money.supply" => Ok(self.q_money_supply()),
             "perf.counts" => Ok(json!({
                 "tick": self.state.tick,
@@ -1186,6 +1187,39 @@ impl Game {
         }))
     }
 
+    /// Private cars of a city's citizens: parked at a building, or on the
+    /// road with their owner (from, to, departure and arrival tick).
+    fn q_city_cars(&self, id: u64) -> Result<Value, QueryError> {
+        if id >= self.state.cities.len() as u64 {
+            return Err(QueryError::NotFound { kind: "city", id });
+        }
+        let (cars, cit) = (&self.state.cars, &self.state.citizens);
+        let list: Vec<Value> = (0..cars.len())
+            .filter(|&car| u64::from(cit.city[cars.owner[car] as usize]) == id)
+            .map(|car| {
+                let owner = cars.owner[car] as usize;
+                let class = ["poor", "middle", "wealthy"][cit.class[owner] as usize];
+                if cars.parked_at[car] != crate::citizens::NO_BUILDING {
+                    json!({
+                        "car": car, "owner": owner, "class": class,
+                        "parked_at": cars.parked_at[car],
+                    })
+                } else {
+                    json!({
+                        "car": car, "owner": owner, "class": class,
+                        "driving": {
+                            "from": cars.from[car],
+                            "to": cit.location[owner],
+                            "depart_tick": cars.depart_tick[car],
+                            "arrival_tick": cit.next_tick[owner],
+                        },
+                    })
+                }
+            })
+            .collect();
+        Ok(json!({ "city": id, "cars": list }))
+    }
+
     fn q_citizen(&self, id: u64) -> Result<Value, QueryError> {
         let c = &self.state.citizens;
         let i = id as usize;
@@ -1219,6 +1253,7 @@ impl Game {
             "location": c.location[i],
             "purpose": purpose_from_u8(c.purpose[i]),
             "travel_mode": c.travel_mode(id as u32, &self.rules.modes),
+            "car": c.car_of(id as u32),
             "next_event": {"tick": c.next_tick[i], "kind": next},
         }))
     }

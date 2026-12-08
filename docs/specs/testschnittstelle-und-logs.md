@@ -65,7 +65,7 @@ Zusätzlich zur eigenen Schnittstelle kann im Entwicklermodus das Bevy Remote Pr
 
 - Transport: eine JSON-RPC-2.0-Nachricht je Zeile, auch Stapel (Arrays). Fehler tragen ihren festen Code immer in `error.data.code`. Ablehnungen von Kommandos sind normale Ergebnisse (`rejected`), keine Fehler.
 - Der Steuerport bindet nur an 127.0.0.1. `--control-port 0` wählt einen freien Port und meldet ihn auf stderr.
-- Fehlercodes: Systemname aus Großbuchstaben und Ziffern, erster Buchstabe Pflicht (`E-L10N-0001`). Katalog in `crates/telemetry/error-codes.ron`, abrufbar über `errors.explain` und `pp-cli explain`.
+- Fehlercodes: Systemname aus Großbuchstaben und Ziffern, erster Buchstabe Pflicht (`E-L10N-0001`). Katalog des Spiels in `crates/protocol/error-codes.ron`, Codes der Engine-Crates in `engine/telemetry/error-codes.ron`, abrufbar über `errors.explain` und `pp-cli explain`.
 - Absturz einer Methode beendet `pp-headless` nicht. Die Antwort nennt den Berichtsordner, danach lehnen Spielmethoden ab, bis `game.new` oder `game.load` aufgerufen wird.
 - Ein Absturzbericht enthält das Replay bis zum Beginn des abgestürzten Aufrufs und den Aufruf selbst. `replay.run` auf den Ordner spielt das Replay mit Prüfsummen ab und führt den Aufruf erneut aus. Das Ergebnis `crash.reproduced` sagt, ob derselbe Absturz wieder auftritt.
 - `time.advance` nimmt `ticks`, `hours`, `days` oder `until` (Event-Name oder `bereich.*`) mit `max_ticks`, höchstens 10.000.000 Ticks je Aufruf.

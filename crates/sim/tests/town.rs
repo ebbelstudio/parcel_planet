@@ -164,6 +164,14 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
     for (x, y) in misses {
         out += &format!("<circle cx='{x:.0}' cy='{y:.0}' r='9' fill='#e0206a'/>\n");
     }
+    let mut marks = Vec::new();
+    if debug {
+        frontage(st, widths, &mut marks);
+    }
+    for (x, y, back) in marks {
+        let fill = if back { "#111111" } else { "#ff00ff" };
+        out += &format!("<circle cx='{x:.0}' cy='{y:.0}' r='16' fill='{fill}'/>\n");
+    }
     out += "</g></svg>\n";
     out
 }
@@ -187,6 +195,96 @@ fn dump_city_plans() {
             st.plots.len(),
             st.plots.iter().filter(|p| p.building.is_some()).count()
         );
+    }
+}
+
+/// Generated cities in the sample format of `tools/city-samples`, so the
+/// same script that measures real towns (`analyze.py`) measures ours.
+/// Coordinates are metres written as degrees around latitude 0.
+#[test]
+#[ignore = "writes generated cities to PP_SAMPLES_DIR for tools/city-samples/analyze.py"]
+fn dump_city_samples() {
+    use serde_json::json;
+    let dir = std::env::var("PP_SAMPLES_DIR").expect("set PP_SAMPLES_DIR");
+    let ll = |x_dm: f64, y_dm: f64| json!([y_dm / 10.0 / 110_540.0, x_dm / 10.0 / 111_320.0]);
+    for (seed, cities, citizens) in [(5, 4, 60_000), (6, 4, 60_000), (7, 4, 24_000), (8, 4, 24_000), (9, 4, 8_000), (10, 4, 8_000)] {
+        let g = game(seed, cities, citizens);
+        for (i, st) in g.state().streets.iter().enumerate() {
+            let m = st.nodes[0];
+            let rel = |x: i32, y: i32| ll(f64::from(x - m.x_dm), f64::from(y - m.y_dm));
+            let population = g.state().cities[i].population;
+            let class = match population {
+                0..2_000 => "village",
+                2_000..10_000 => "small_town",
+                10_000..50_000 => "town",
+                _ => "city",
+            };
+            let reach = st
+                .segments
+                .iter()
+                .filter(|s| s.built)
+                .flat_map(|s| [s.a, s.b])
+                .map(|n| {
+                    let n = st.nodes[n as usize];
+                    f64::from(n.x_dm - m.x_dm).hypot(f64::from(n.y_dm - m.y_dm)) / 10.0
+                })
+                .fold(0.0, f64::max);
+            let roads: Vec<_> = st
+                .segments
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| s.built)
+                .map(|(k, s)| {
+                    let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+                    let highway = match s.class {
+                        RoadClass::Main => "secondary",
+                        RoadClass::Street => "residential",
+                        RoadClass::Lane => "living_street",
+                    };
+                    json!({"id": k, "tags": {"highway": highway}, "nodes": [s.a, s.b],
+                           "pts": [rel(a.x_dm, a.y_dm), rel(b.x_dm, b.y_dm)]})
+                })
+                .collect();
+            let buildings: Vec<_> = st
+                .plots
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.house.is_some())
+                .map(|(k, p)| {
+                    let mut ring: Vec<_> = house_corners(p)
+                        .iter()
+                        .map(|c| ll(c.0 - f64::from(m.x_dm), c.1 - f64::from(m.y_dm)))
+                        .collect();
+                    ring.push(ring[0].clone());
+                    let tags = if p.landmark { json!({"building": "yes", "amenity": "townhall"}) } else { json!({"building": "yes"}) };
+                    json!({"id": k, "tags": tags, "pts": ring})
+                })
+                .collect();
+            let features: Vec<_> = st
+                .blocks
+                .iter()
+                .enumerate()
+                .filter_map(|(k, b)| {
+                    let tags = match b.kind {
+                        BlockKind::Market => json!({"place": "square"}),
+                        BlockKind::Park => json!({"leisure": "park"}),
+                        BlockKind::Green => json!({"landuse": "grass"}),
+                        BlockKind::Housing => return None,
+                    };
+                    let mut ring: Vec<_> = b.outline.iter().map(|q| rel(q.0, q.1)).collect();
+                    ring.push(ring[0].clone());
+                    Some(json!({"id": k, "tags": tags, "pts": ring}))
+                })
+                .collect();
+            let sample = json!({
+                "place": {"id": i, "name": format!("gen-{seed}-{i}"), "place": "town", "population": population,
+                          "class": class, "radius_m": (reach + 60.0).round(), "lat": 0.0, "lon": 0.0},
+                "region": "generator", "source": "sim::town",
+                "roads": roads, "buildings": buildings, "features": features, "nodes": [],
+            });
+            std::fs::write(format!("{dir}/generator__{seed}_{i}.json"), sample.to_string()).unwrap();
+            println!("gen-{seed}-{i}: pop {population} reach {reach:.0} m houses {}", st.plots.iter().filter(|p| p.house.is_some()).count());
+        }
     }
 }
 
@@ -389,6 +487,15 @@ fn cities_get_streets_blocks_plots_and_houses() {
             holes <= 30,
             "{holes} per mille of the plots in town are empty"
         );
+        // In the centre houses face the street on both sides: few street
+        // sides show backs of plots or no plot at all (Keith, 08.12.2026).
+        if layout.centre_radius_dm > 0 {
+            let widths = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
+                .map(|c| CityStreets::width_dm(sg, c));
+            let (front, back, none) = frontage(layout, widths, &mut Vec::new());
+            println!("frontage {front} {back} {none}");
+            assert!(front >= 760, "front {front}, back {back}, none {none}");
+        }
     }
     // Not every house has a garden: garages and parking spaces as well.
     for yard in [Yard::Garden, Yard::Garage, Yard::Parking, Yard::Paved] {
@@ -676,10 +783,154 @@ fn built_blocks_are_full_of_plots() {
     }
 }
 
+/// Along the built streets of the centre: per mille of the street sides
+/// with a house facing them, with a plot that turns its back or side to
+/// them, and with no plot at all. Parks and the market do not count.
+/// `marks` gets the places without a front (true: a back, false: nothing).
+fn frontage(
+    st: &CityStreets,
+    widths: [u32; 3],
+    marks: &mut Vec<(f64, f64, bool)>,
+) -> (i64, i64, i64) {
+    let mut cells: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    for (i, p) in st.plots.iter().enumerate() {
+        let c = p.corners();
+        let (x0, x1) = (
+            c.iter().map(|q| q.0).min().unwrap(),
+            c.iter().map(|q| q.0).max().unwrap(),
+        );
+        let (y0, y1) = (
+            c.iter().map(|q| q.1).min().unwrap(),
+            c.iter().map(|q| q.1).max().unwrap(),
+        );
+        for cx in x0.div_euclid(400)..=x1.div_euclid(400) {
+            for cy in y0.div_euclid(400)..=y1.div_euclid(400) {
+                cells.entry((cx, cy)).or_default().push(i);
+            }
+        }
+    }
+    let open: Vec<Vec<(f64, f64)>> = st
+        .blocks
+        .iter()
+        .filter(|b| b.kind != BlockKind::Housing)
+        .map(|b| {
+            b.outline
+                .iter()
+                .map(|q| (f64::from(q.0), f64::from(q.1)))
+                .collect()
+        })
+        .collect();
+    let inside = |o: &[(f64, f64)], x: f64, y: f64| {
+        let mut odd = false;
+        for i in 0..o.len() {
+            let (a, b) = (o[i], o[(i + 1) % o.len()]);
+            if (a.1 > y) != (b.1 > y) && x < a.0 + (y - a.1) / (b.1 - a.1) * (b.0 - a.0) {
+                odd = !odd;
+            }
+        }
+        odd
+    };
+    let m = st.nodes[0];
+    let core = f64::from(st.centre_radius_dm) * 0.8;
+    let (mut front, mut back, mut none) = (0i64, 0i64, 0i64);
+    let roads: Vec<(f64, f64, f64, f64, f64)> = st
+        .segments
+        .iter()
+        .map(|s| {
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            (
+                f64::from(a.x_dm),
+                f64::from(a.y_dm),
+                f64::from(b.x_dm),
+                f64::from(b.y_dm),
+                f64::from(widths[s.class.index()]) / 2.0,
+            )
+        })
+        .collect();
+    let mut runs = [0i64; 3];
+    for s in st.segments.iter().filter(|s| s.built) {
+        let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+        let (ax, ay) = (f64::from(a.x_dm), f64::from(a.y_dm));
+        let (dx, dy) = (f64::from(b.x_dm) - ax, f64::from(b.y_dm) - ay);
+        let len = dx.hypot(dy);
+        let off = f64::from(widths[s.class.index()]) / 2.0 + 30.0;
+        for side in [-1.0, 1.0] {
+            let mut run = 0;
+            let mut t = 20.0;
+            while t < len - 20.0 {
+                t += 40.0;
+                {
+                    let t = t - 40.0;
+                    let (x, y) = (
+                        ax + dx / len * t - dy / len * off * side,
+                        ay + dy / len * t + dx / len * off * side,
+                    );
+                    if (x - f64::from(m.x_dm)).hypot(y - f64::from(m.y_dm)) > core
+                        || open.iter().any(|o| inside(o, x, y))
+                        || roads.iter().any(|&(px, py, qx, qy, half)| {
+                            let (ex, ey) = (qx - px, qy - py);
+                            let u = (((x - px) * ex + (y - py) * ey)
+                                / (ex * ex + ey * ey).max(1.0))
+                            .clamp(0.0, 1.0);
+                            (x - px - u * ex).hypot(y - py - u * ey) < half + 10.0
+                        })
+                    {
+                        run = 0;
+                        continue;
+                    }
+                    let plot = cells
+                        .get(&((x as i32).div_euclid(400), (y as i32).div_euclid(400)))
+                        .and_then(|l| {
+                            l.iter()
+                                .find(|&&i| within(&st.plots[i].corners(), (x, y), 3.0))
+                        });
+                    match plot {
+                        Some(&i) => {
+                            let c = st.plots[i].corners();
+                            let (fx, fy) = (f64::from(c[0].0), f64::from(c[0].1));
+                            let (ex, ey) = (f64::from(c[1].0) - fx, f64::from(c[1].1) - fy);
+                            let d = (ex * (y - fy) - ey * (x - fx)).abs() / ex.hypot(ey).max(1.0);
+                            if d < 60.0 || st.plots[i].corner {
+                                front += 1;
+                            } else {
+                                back += 1;
+                                marks.push((x, y, true));
+                            }
+                        }
+                        None => {
+                            none += 1;
+                            run += 1;
+                            runs[match run {
+                                1 => 0,
+                                2..=3 => 1,
+                                _ => 2,
+                            }] += 1;
+                            marks.push((x, y, false));
+                            continue;
+                        }
+                    }
+                    run = 0;
+                }
+            }
+        }
+    }
+    if std::env::var_os("PP_RUNS").is_some() {
+        println!(
+            "none runs: first {} 2nd-3rd {} later {}",
+            runs[0], runs[1], runs[2]
+        );
+    }
+    let all = (front + back + none).max(1);
+    (front * 1000 / all, back * 1000 / all, none * 1000 / all)
+}
+
 #[test]
 #[ignore = "prints how full the blocks of some cities are"]
 fn dump_fullness() {
     let g = game(5, 4, 60_000);
+    let sg = &g.worldgen().streets;
+    let widths =
+        [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|c| CityStreets::width_dm(sg, c));
     for (i, st) in g.state().streets.iter().enumerate() {
         let built = st.plots.iter().filter(|p| p.building.is_some()).count();
         let on_built = st
@@ -688,11 +939,62 @@ fn dump_fullness() {
             .filter(|p| st.segments[p.segment as usize].built)
             .count();
         println!(
-            "city {i}: {:?} {:?} plots {} with house {built} on built streets {on_built}",
+            "city {i}: {:?} {:?} front/back/none {:?} plots {} with house {built} on built streets {on_built}",
             fullness(st, &mut Vec::new()),
             density(st),
+            frontage(st, widths, &mut Vec::new()),
             st.plots.len()
         );
+    }
+}
+
+/// Junctions of the built net: how many, how many with four arms or more,
+/// how many with two arms closer than 50 degrees, and the dead ends.
+fn junctions(st: &CityStreets) -> (usize, usize, usize, usize) {
+    let n = st.nodes.len();
+    let mut out: Vec<Vec<f64>> = vec![Vec::new(); n];
+    for s in st.segments.iter().filter(|s| s.built) {
+        let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+        let ang = f64::from(b.y_dm - a.y_dm)
+            .atan2(f64::from(b.x_dm - a.x_dm))
+            .to_degrees();
+        out[s.a as usize].push(ang);
+        out[s.b as usize].push(ang + 180.0);
+    }
+    let (mut dead, mut junctions, mut acute, mut four) = (0, 0, 0, 0);
+    for o in &mut out {
+        match o.len() {
+            0 | 2 => continue,
+            1 => {
+                dead += 1;
+                continue;
+            }
+            _ => {}
+        }
+        junctions += 1;
+        four += usize::from(o.len() >= 4);
+        for a in o.iter_mut() {
+            *a = a.rem_euclid(360.0);
+        }
+        o.sort_by(f64::total_cmp);
+        let k = o.len();
+        let least = (0..k)
+            .map(|j| (o[(j + 1) % k] - o[j]).rem_euclid(360.0))
+            .fold(f64::MAX, f64::min);
+        acute += usize::from(least < 50.0);
+    }
+    (junctions, four, acute, dead)
+}
+
+/// Real towns meet in T-junctions close to a right angle
+/// (docs/berichte/stadtmuster-osm.md, rules 2 and 3).
+#[test]
+fn streets_meet_in_junctions_close_to_square() {
+    let g = game(5, 4, 60_000);
+    for st in &g.state().streets {
+        let (junctions, four, acute, _) = junctions(st);
+        assert!(four * 100 <= junctions * 18, "{four} of {junctions} junctions have four arms");
+        assert!(acute * 100 <= junctions * 10, "{acute} of {junctions} junctions are acute");
     }
 }
 
@@ -701,38 +1003,7 @@ fn dump_fullness() {
 fn dump_net() {
     let g = game(5, 4, 60_000);
     for (i, st) in g.state().streets.iter().enumerate() {
-        let n = st.nodes.len();
-        let mut out: Vec<Vec<f64>> = vec![Vec::new(); n];
-        for s in st.segments.iter().filter(|s| s.built) {
-            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
-            let ang = f64::from(b.y_dm - a.y_dm)
-                .atan2(f64::from(b.x_dm - a.x_dm))
-                .to_degrees();
-            out[s.a as usize].push(ang);
-            out[s.b as usize].push(ang + 180.0);
-        }
-        let (mut dead, mut junctions, mut acute, mut four) = (0, 0, 0, 0);
-        for o in &mut out {
-            match o.len() {
-                0 | 2 => continue,
-                1 => {
-                    dead += 1;
-                    continue;
-                }
-                _ => {}
-            }
-            junctions += 1;
-            four += usize::from(o.len() >= 4);
-            for a in o.iter_mut() {
-                *a = a.rem_euclid(360.0);
-            }
-            o.sort_by(f64::total_cmp);
-            let k = o.len();
-            let least = (0..k)
-                .map(|j| (o[(j + 1) % k] - o[j]).rem_euclid(360.0))
-                .fold(f64::MAX, f64::min);
-            acute += usize::from(least < 50.0);
-        }
+        let (junctions, four, acute, dead) = junctions(st);
         let mut depths: Vec<(i64, bool)> = st
             .blocks
             .iter()

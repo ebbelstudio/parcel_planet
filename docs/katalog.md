@@ -472,10 +472,18 @@ Every building of one city: id, type, kind, position, residents and workers.
 
 ### `query.citizen.get`
 
-One citizen: home, workplace, class, wealth, location and next planned event.
+One citizen: home, workplace, class, wealth, location, own car and next planned event.
 
 ```json
 {"citizen": 0}
+```
+
+### `query.city.cars`
+
+Private cars of a city: owner, wealth class, and the building where each is parked or the trip it is on.
+
+```json
+{"city": 0}
 ```
 
 ### `query.money.supply`

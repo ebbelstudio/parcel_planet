@@ -2566,6 +2566,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "det"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "dispatch"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4740,6 +4747,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 name = "planet"
 version = "0.1.0"
 dependencies = [
+ "det",
  "png",
 ]
 
@@ -4844,6 +4852,7 @@ name = "procgen"
 version = "0.1.0"
 dependencies = [
  "content",
+ "det",
  "ron",
  "serde",
  "serde_json",
@@ -4863,6 +4872,7 @@ dependencies = [
  "postcard",
  "serde",
  "serde_json",
+ "telemetry",
  "xxhash-rust",
 ]
 
@@ -5251,6 +5261,7 @@ name = "sim"
 version = "0.1.0"
 dependencies = [
  "content",
+ "det",
  "memory-stats",
  "planet",
  "postcard",
@@ -5706,6 +5717,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "control",
+ "protocol",
  "serde_json",
  "telemetry",
  "tempfile",

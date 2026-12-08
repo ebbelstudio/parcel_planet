@@ -1455,6 +1455,7 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
         st.area_per_building_m2,
         st.citizens_per_park,
         st.max_attempts,
+        st.dead_end_min_m,
         st.drive_m,
         st.passage_house_m,
         st.centre.exit_m,
@@ -1499,6 +1500,9 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
             || 2 * style.side_min_m >= narrowest
             || style.pair_permille > 1000
             || style.townhouse_permille > 1000
+            || style.wide_permille > 1000
+            || style.reach_min_permille > 1000
+            || style.strip_min_m >= style.depth_min_m
             || style.yard_permille.0 + style.yard_permille.1 + style.yard_permille.2 > 1000
         {
             bad.push("plot styles need widths above twice the side garden, gardens shallower than the plot and rising ranges");
@@ -1575,12 +1579,20 @@ fn validate_balance(ctx: &mut Ctx<'_>, c: &ContentSet, [time_src, cit_src, price
             err(ctx, cit_src, field, "must not exceed 1000".into());
         }
     }
-    if b.travel_mode.iter().any(|m| *m > 2) {
+    if b.travel_mode.iter().any(|m| *m > 1) {
         err(
             ctx,
             cit_src,
             "travel_mode",
-            "use 0 (walk), 1 (bus) or 2 (car)".into(),
+            "use 0 (walk) or 1 (bus); only car owners drive".into(),
+        );
+    }
+    if b.car_owner_permille.iter().any(|m| *m > 1000) {
+        err(
+            ctx,
+            cit_src,
+            "car_owner_permille",
+            "shares are permille, at most 1000".into(),
         );
     }
     if b.walk_speed_kmh == 0 || b.bus_speed_kmh == 0 || b.car_speed_kmh == 0 {

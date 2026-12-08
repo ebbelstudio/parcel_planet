@@ -149,9 +149,11 @@ WorldGen(
         max_slope_permille: 160,
         main_roads: (3, 6),
         street_length_m: (180, 520),
-        cross_stops: (1, 3),
-        main_stop_permille: 500,
+        cross_stops: (1, 1),
+        main_stop_permille: 800,
         ring_min_population: 6000,
+        // Außerhalb des Kerns dürfen Straßen ab dieser Länge als Sackgasse enden.
+        dead_end_min_m: 40,
         ring_radius_permille: 380,
         // Der Ring ist kein Kreis: so weit weicht er vom Radius ab.
         ring_swing_permille: 220,
@@ -164,13 +166,28 @@ WorldGen(
             market: (700, 60),
             contour: (8, 900),
         ),
+        // Netz der Nebenstraßen, gemessen an echten Orten (docs/berichte/stadtmuster-osm.md). Paare gelten für (Kern, außen).
+        net: (
+            // Abstand gleichlaufender Straßen und Abstand der Querstraßen, jeweils (kleinster, größter).
+            spacing_m: ((55, 90), (75, 115)),
+            block_m: ((90, 170), (130, 260)),
+            // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
+            split_room_m: (50, 60),
+            // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
+            kink_every_m: (40, 110),
+            kink_max_deg: 15,
+            kink_min_deg: 2,
+            kink_jitter_deg: 4,
+            // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
+            lobe_permille: 300,
+        ),
         area_per_building_m2: 720,
         reserve_permille: 1050,
         grow_permille: 1120,
         max_attempts: 10,
         stage_m: 100,
-        citizens_per_park: 6000,
-        park_radius_m: (35, 80),
+        citizens_per_park: 2500,
+        park_radius_m: (18, 80),
         centre: (
             min_population: 400,
             radius_permille: 450,
@@ -189,6 +206,9 @@ WorldGen(
                 depth_max_m: 27,
                 // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
                 reach_m: 60,
+                reach_min_permille: 300,
+                // Schmale Streifen zwischen zwei Straßen bekommen Häuser, die von Straße zu Straße reichen.
+                strip_min_m: 9,
                 front_m: (0, 0),
                 back_min_m: 3,
                 side_min_m: 0,
@@ -200,7 +220,7 @@ WorldGen(
                 yard_permille: (120, 60, 160),
             ),
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
-            landmark_plot_m: (24, 28),
+            landmark_plot_m: (32, 34),
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (
@@ -212,6 +232,9 @@ WorldGen(
             depth_max_m: 30,
             // Gärten wachsen in das, was in der Blockmitte übrig bleibt.
             reach_m: 70,
+            // Grundstücke sind nicht alle gleich: manche doppelt so breit, jedes mit eigener Tiefe.
+            wide_permille: 220,
+            reach_min_permille: 350,
             front_m: (2, 4),
             back_min_m: 4,
             side_min_m: 1,

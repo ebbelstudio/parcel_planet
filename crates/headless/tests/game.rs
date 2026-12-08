@@ -215,7 +215,7 @@ fn intentional_crash_is_reproduced_from_its_report() {
 /// Every self-check code of `sim` is explained in the error catalog.
 #[test]
 fn sim_rule_codes_are_in_the_catalog() {
-    let catalog = telemetry::Catalog::builtin();
+    let catalog = telemetry::Catalog::parse(protocol::ERROR_CODES).unwrap();
     for (code, rule) in sim::RULES {
         let entry = catalog
             .get(code)

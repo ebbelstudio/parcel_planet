@@ -1,4 +1,4 @@
-//! Control interface of Parcel Planet: JSON-RPC 2.0, one message per line, over stdin/stdout
+//! Control interface of a game (engine crate, no game knowledge): JSON-RPC 2.0, one message per line, over stdin/stdout
 //! (`pp-headless`) or a localhost port (`pp-client --control-port`, `pp-headless --control-port`).
 //!
 //! - [`rpc`]: message types and fixed error codes in `error.data.code`.

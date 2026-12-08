@@ -2,7 +2,7 @@
 //! error code. Violations are logged as errors and returned to the caller,
 //! who attaches the replay.
 
-use crate::citizens::NO_BUILDING;
+use crate::citizens::{NO_BUILDING, State as CitizenState};
 use crate::game::Game;
 use content::BuildingKind;
 use protocol::Account;
@@ -26,6 +26,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0003", "vehicle.registry_consistent"),
     ("E-SIM-0004", "citizen.has_one_pending_event"),
     ("E-SIM-0005", "building.capacity_respected"),
+    ("E-SIM-0006", "car.with_its_owner"),
 ];
 
 impl Game {
@@ -37,6 +38,7 @@ impl Game {
         self.check_vehicles(&mut out);
         self.check_schedule(&mut out);
         self.check_capacity(&mut out);
+        self.check_cars(&mut out);
         for v in &out {
             tracing::error!(
                 system = "sim",
@@ -182,6 +184,48 @@ impl Game {
                     self.queued_events(),
                     c.len()
                 ),
+            );
+        }
+    }
+
+    /// Every car has exactly one owner and is where the owner is: parked
+    /// at the owner's building, or on the road with them.
+    fn check_cars(&self, out: &mut Vec<InvariantViolation>) {
+        let cars = &self.state.cars;
+        let cit = &self.state.citizens;
+        let mut bad = 0usize;
+        let mut first = String::new();
+        for car in 0..cars.len() {
+            let owner = cars.owner[car] as usize;
+            let travelling = cit.state.get(owner) == Some(&(CitizenState::Travelling as u8));
+            let ok = cit.car.get(owner) == Some(&(car as u32))
+                && if travelling {
+                    cars.parked_at[car] == NO_BUILDING
+                } else {
+                    cars.parked_at[car] == cit.location[owner]
+                };
+            if !ok {
+                bad += 1;
+                if first.is_empty() {
+                    first = format!("car {car} of citizen {owner}");
+                }
+            }
+        }
+        let owners = cit
+            .car
+            .iter()
+            .filter(|&&c| c != crate::cars::NO_CAR)
+            .count();
+        if owners != cars.len() {
+            bad += 1;
+            first = format!("{owners} owners for {} cars", cars.len());
+        }
+        if bad > 0 {
+            self.violation(
+                out,
+                "E-SIM-0006",
+                "car.with_its_owner",
+                format!("{bad} cars are not with their owner, first: {first}"),
             );
         }
     }

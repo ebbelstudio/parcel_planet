@@ -1,0 +1,202 @@
+[
+ {
+  "path": "europe/luxembourg",
+  "quota": 8
+ },
+ {
+  "path": "europe/netherlands",
+  "quota": 110
+ },
+ {
+  "path": "europe/belgium",
+  "quota": 60
+ },
+ {
+  "path": "europe/denmark",
+  "quota": 45
+ },
+ {
+  "path": "europe/germany/schleswig-holstein",
+  "quota": 30
+ },
+ {
+  "path": "europe/germany/hamburg",
+  "quota": 2
+ },
+ {
+  "path": "europe/germany/bremen",
+  "quota": 2
+ },
+ {
+  "path": "europe/germany/niedersachsen",
+  "quota": 45
+ },
+ {
+  "path": "europe/germany/nordrhein-westfalen",
+  "quota": 55
+ },
+ {
+  "path": "europe/germany/mecklenburg-vorpommern",
+  "quota": 20
+ },
+ {
+  "path": "europe/germany/brandenburg",
+  "quota": 20
+ },
+ {
+  "path": "europe/germany/sachsen",
+  "quota": 25
+ },
+ {
+  "path": "europe/germany/bayern",
+  "quota": 40
+ },
+ {
+  "path": "europe/germany/baden-wuerttemberg",
+  "quota": 30
+ },
+ {
+  "path": "europe/germany/hessen",
+  "quota": 20
+ },
+ {
+  "path": "europe/germany/thueringen",
+  "quota": 12
+ },
+ {
+  "path": "europe/germany/sachsen-anhalt",
+  "quota": 12
+ },
+ {
+  "path": "europe/germany/rheinland-pfalz",
+  "quota": 12
+ },
+ {
+  "path": "europe/great-britain",
+  "quota": 90
+ },
+ {
+  "path": "europe/ireland-and-northern-ireland",
+  "quota": 20
+ },
+ {
+  "path": "europe/france/ile-de-france",
+  "quota": 12
+ },
+ {
+  "path": "europe/france/bretagne",
+  "quota": 20
+ },
+ {
+  "path": "europe/france/nord-pas-de-calais",
+  "quota": 20
+ },
+ {
+  "path": "europe/france/alsace",
+  "quota": 15
+ },
+ {
+  "path": "europe/france/provence-alpes-cote-d-azur",
+  "quota": 15
+ },
+ {
+  "path": "europe/france/midi-pyrenees",
+  "quota": 15
+ },
+ {
+  "path": "europe/france/bourgogne",
+  "quota": 12
+ },
+ {
+  "path": "europe/france/aquitaine",
+  "quota": 12
+ },
+ {
+  "path": "europe/france/rhone-alpes",
+  "quota": 15
+ },
+ {
+  "path": "europe/italy/nord-est",
+  "quota": 25
+ },
+ {
+  "path": "europe/italy/centro",
+  "quota": 25
+ },
+ {
+  "path": "europe/italy/sud",
+  "quota": 20
+ },
+ {
+  "path": "europe/italy/nord-ovest",
+  "quota": 20
+ },
+ {
+  "path": "europe/spain",
+  "quota": 50
+ },
+ {
+  "path": "europe/portugal",
+  "quota": 20
+ },
+ {
+  "path": "europe/austria",
+  "quota": 30
+ },
+ {
+  "path": "europe/switzerland",
+  "quota": 25
+ },
+ {
+  "path": "europe/czech-republic",
+  "quota": 35
+ },
+ {
+  "path": "europe/poland",
+  "quota": 50
+ },
+ {
+  "path": "europe/hungary",
+  "quota": 15
+ },
+ {
+  "path": "europe/slovakia",
+  "quota": 12
+ },
+ {
+  "path": "europe/slovenia",
+  "quota": 10
+ },
+ {
+  "path": "europe/croatia",
+  "quota": 15
+ },
+ {
+  "path": "europe/sweden",
+  "quota": 30
+ },
+ {
+  "path": "europe/estonia",
+  "quota": 8
+ },
+ {
+  "path": "europe/latvia",
+  "quota": 8
+ },
+ {
+  "path": "europe/lithuania",
+  "quota": 10
+ },
+ {
+  "path": "europe/greece",
+  "quota": 12
+ },
+ {
+  "path": "europe/romania",
+  "quota": 15
+ },
+ {
+  "path": "europe/bulgaria",
+  "quota": 8
+ }
+]

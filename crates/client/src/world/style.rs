@@ -9,6 +9,10 @@ use std::path::Path;
 #[derive(Resource, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldStyle {
+    /// Building models the view leaves out of a type's choice (a model with
+    /// a fault waiting for a replacement); the type's other models stand in.
+    #[serde(default)]
+    pub hidden_models: Vec<String>,
     pub sun_color: String,
     pub sun_illuminance: f32,
     pub sun_elevation_deg: f32,
@@ -42,6 +46,9 @@ pub struct WorldStyle {
     pub curb_radius_m: f32,
     /// Centre-line radius that rounds a sharp bend between two street pieces.
     pub bend_radius_m: f32,
+    /// How far the turning circle at the end of a blind street reaches past
+    /// the carriageway edge, metres.
+    pub turning_extra_m: f32,
     pub car_colors: Vec<String>,
     pub bus_color: String,
     pub start_hour: u64,
@@ -283,10 +290,11 @@ pub struct PlotStyle {
     pub garden_lift_m: f32,
     /// Garage: width, depth, height (metres).
     pub garage_m: [f32; 3],
-    /// Cars parked in driveways and bays.
-    pub cars: Vec<String>,
-    /// Chance per bay or driveway that a car stands there, per mille.
-    pub car_permille: u32,
+    /// Cars of a house without room on its plot park at the kerb: distance
+    /// of the car's middle in front of the plot, spacing, at most so many.
+    pub kerb_park_m: f32,
+    pub kerb_spacing_m: f32,
+    pub kerb_cars_max: usize,
     /// Models that furnish green yards; `front_prop` (an index) goes into
     /// deep front gardens.
     pub garden_props: Vec<String>,
@@ -420,6 +428,10 @@ mod tests {
             assert!(id == "bike_rack" || id == "ad_column" || exists(id), "{id}");
         }
         assert!(style.plots.front_prop < style.plots.garden_props.len());
+        // hidden building models are real building models
+        for id in &style.hidden_models {
+            assert!(root.join("assets/models/bld").read_dir().unwrap().any(|f| f.unwrap().file_name().to_string_lossy().starts_with(&format!("{id}_v"))), "{id}");
+        }
         used.extend(style.car_colors.iter());
         used.extend(style.plots.end_wall_colors.iter());
         let m = &style.minimap;

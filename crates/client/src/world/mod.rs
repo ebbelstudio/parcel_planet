@@ -21,6 +21,7 @@ pub mod cover;
 pub mod frame;
 pub mod minimap;
 pub mod models;
+pub mod parked;
 pub mod roads;
 pub mod sea;
 pub mod plots;
@@ -114,6 +115,10 @@ pub struct CityView {
     /// Street furniture: props for the scatter, advertising spaces.
     pub street_props: Vec<(String, Transform)>,
     pub adverts: Vec<(furniture::Item, Vec3)>,
+    /// Lamps left out because they would stand on a carriageway (scene x, z).
+    pub lamps_dropped: Vec<[f32; 2]>,
+    /// Ends of blind streets (scene x, z).
+    pub dead_ends: Vec<[f32; 2]>,
     /// Street props and advertising spaces placed along the streets.
     pub furniture_placed: (usize, usize),
     /// Plots with a drive and with a gateway (`city.plots` access).
@@ -220,6 +225,7 @@ impl Plugin for WorldPlugin {
                     models::finish_loading,
                     models::spawn_waiting,
                     build_end_walls.after(models::spawn_waiting),
+                    parked::follow.after(advance_sim),
                     daylight::update.after(advance_sim),
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
@@ -663,6 +669,7 @@ fn start_game(
         lift: style.road_lift_m,
         curb_radius: style.curb_radius_m,
         bend_radius: style.bend_radius_m,
+        turning_extra: style.turning_extra_m,
     };
     let streets = streets::build(&kit, &layout, &net, &grid, &frame, &style.furniture);
     let cover_started = std::time::Instant::now();
@@ -696,6 +703,8 @@ fn start_game(
         end_walls: 0,
         street_props: streets.props,
         adverts: streets.adverts,
+        lamps_dropped: streets.lamps_dropped,
+        dead_ends: streets.dead_ends,
         cover: cover.chunks,
         gardens: HashMap::default(),
         flowers: cover.flowers,
@@ -764,7 +773,12 @@ fn populate(
         if ty.models.is_empty() {
             continue;
         }
-        let model = ty.models[id as usize % ty.models.len()].to_string();
+        // models the style hides are left out while others remain
+        let mut shown: Vec<&str> = ty.models.iter().map(|m| m.as_str()).filter(|m| !style.hidden_models.iter().any(|h| h == m)).collect();
+        if shown.is_empty() {
+            shown = ty.models.iter().map(|m| m.as_str()).collect();
+        }
+        let model = shown[id as usize % shown.len()].to_string();
         let (fw, fd) = (ty.footprint_m.0 as f32, ty.footprint_m.1 as f32);
         let plot = by_building.get(&id).copied();
         // On its plot the house stands at the plot's house place, front to the street.
@@ -826,12 +840,19 @@ fn populate(
     // cars and garden props of the yards, for the scatter
     let mut yard_models: Vec<(String, (f64, f64), f32)> = Vec::new();
     let housed: Vec<&plots::Plot> = plot_list.iter().filter(|p| p.house.is_some()).collect();
-    for (n, p) in housed.iter().enumerate() {
+    // where the cars of each house park: on its plot, then at the kerb
+    let mut car_places = parked::Places::default();
+    for p in housed.iter() {
         let parts = plots::yard(&kit, seed, p, &style.plots);
         drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
-        for (at, turn) in parts.cars {
-            let model = &style.plots.cars[(p.id as usize + n) % style.plots.cars.len().max(1)];
-            yard_models.push((model.clone(), p.face(at), p.yaw() + turn));
+        if let Some(building) = p.building {
+            let s = &style.plots;
+            let kerb = plots::kerb_places(p, s.kerb_park_m, s.kerb_spacing_m, s.kerb_cars_max);
+            let places = parts.cars.iter().chain(&kerb).map(|&(at, turn)| {
+                let (x, y) = p.face(at);
+                Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y))).with_rotation(Quat::from_rotation_y(p.yaw() + turn))
+            });
+            car_places.by_building.insert(building, places.collect());
         }
         for (i, at, turn) in parts.props {
             yard_models.push((style.plots.garden_props[i].clone(), p.face(at), p.yaw() + turn));
@@ -840,6 +861,7 @@ fn populate(
             keepout.add_polygon(&p.outline);
         }
     }
+    world.insert_resource(parked::ParkedCars::new(car_places));
     for (i, mesh) in plots::fences(&kit, seed, &housed) {
         drape.put(grid, &frame, style.chunk_cells, housed[i].centre, &mesh, housed[i].yaw());
     }
@@ -1101,6 +1123,8 @@ pub fn stats(world: &mut World) -> Value {
         "plots_with_drive": view.plot_access.0,
         "plots_with_gateway": view.plot_access.1,
         "end_walls": view.end_walls,
+        "lamps_dropped": view.lamps_dropped,
+        "dead_ends": view.dead_ends,
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,
@@ -1121,6 +1145,7 @@ pub fn stats(world: &mut World) -> Value {
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
     let link = world.resource::<GameLink>();
     let local_time = json!({"utc_offset_minutes": link.utc_offset_minutes, "hour": link.hour()});
+    let parked_cars = world.get_resource::<parked::ParkedCars>().map(|p| json!({"parked": p.parked(), "without_place": p.unplaced}));
     let perf = link.session.perf_stats();
     let time = link.query("world.summary", &json!({})).unwrap_or_default();
     let entities = world.entities().count_spawned();
@@ -1143,6 +1168,7 @@ pub fn stats(world: &mut World) -> Value {
         "daylight": daylight::state(world),
         "adverts": adverts,
         "local_time": local_time,
+        "cars": parked_cars,
         "sim": {"tick": perf.tick, "mean_tick_ms": perf.mean_tick_ms, "max_tick_ms": perf.max_tick_ms, "day": time["day"], "hour": time["hour"], "minute": time["minute"]},
         "entities": entities,
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,

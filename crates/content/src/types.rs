@@ -343,6 +343,8 @@ pub struct StreetGen {
     /// Cities from this many citizens get a ring road, at this share of
     /// the city radius.
     pub ring_min_population: u32,
+    /// Outside the centre a street of at least this length may end blind.
+    pub dead_end_min_m: u32,
     pub ring_radius_permille: u32,
     /// How far the ring road swings in and out of its radius.
     pub ring_swing_permille: u32,
@@ -350,6 +352,8 @@ pub struct StreetGen {
     pub edge_noise_permille: u32,
     /// Weights of the direction field.
     pub field: FieldGen,
+    /// Spacing and course of the side streets.
+    pub net: NetGen,
     /// First guess of land per building (plot plus share of the street),
     /// for the starting radius.
     pub area_per_building_m2: u32,
@@ -369,6 +373,30 @@ pub struct StreetGen {
     pub centre: CentreGen,
     /// Plots outside the centre (and in towns without one).
     pub plots: PlotStyle,
+}
+
+/// Spacing and course of the side streets, measured on real towns
+/// (`docs/berichte/stadtmuster-osm.md`). Pairs are (centre, outside).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetGen {
+    /// Distance between streets that run the same way: (least, most).
+    /// It changes slowly from place to place, so blocks differ in depth.
+    pub spacing_m: ((u32, u32), (u32, u32)),
+    /// Distance between cross streets: (least, most).
+    pub block_m: ((u32, u32), (u32, u32)),
+    /// A block is split when its middle lies further from every street.
+    pub split_room_m: (u32, u32),
+    /// Streets run straight and turn only at kinks this far apart, by at
+    /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
+    pub kink_every_m: (u32, u32),
+    pub kink_max_deg: u32,
+    pub kink_min_deg: u32,
+    /// Every kink also turns by up to this much by chance.
+    pub kink_jitter_deg: u32,
+    /// The town reaches out along its main roads and falls back between
+    /// them, by this share of the radius in all.
+    pub lobe_permille: u32,
 }
 
 /// Direction field of the side streets: each source pulls the street
@@ -437,6 +465,20 @@ pub struct PlotStyle {
     /// yard (town houses), per mille.
     #[serde(default)]
     pub townhouse_permille: u32,
+    /// Share of garden plots that take up to twice the frontage their
+    /// house needs: plots are not all of one size.
+    #[serde(default)]
+    pub wide_permille: u32,
+    /// Gardens reach into the block by this share of `reach_m` at least;
+    /// each plot draws its own depth between this and the whole. 0 gives
+    /// every plot the whole reach.
+    #[serde(default)]
+    pub reach_min_permille: u32,
+    /// A strip between two streets that is too shallow for a plot still
+    /// takes houses from this depth on; they reach from street to street.
+    /// 0: such strips stay empty.
+    #[serde(default)]
+    pub strip_min_m: u32,
     /// Share of semi-detached pairs among detached houses.
     pub pair_permille: u32,
     /// What lies behind and beside the house, per mille of the plots:
@@ -882,8 +924,11 @@ pub struct CitizenBalance {
     /// Minute of day at which citizens without work go shopping (plus spread).
     pub errand_earliest_minute: u32,
     pub errand_spread_minutes: u32,
-    /// 0 = walk, 1 = bus, 2 = car.
+    /// How citizens without a car travel: 0 = walk, 1 = bus.
     pub travel_mode: PerClass<u8>,
+    /// Share of citizens who own a car, per wealth class. Owners always
+    /// drive it; every car belongs to one citizen.
+    pub car_owner_permille: PerClass<u32>,
     pub walk_speed_kmh: u32,
     pub bus_speed_kmh: u32,
     pub car_speed_kmh: u32,

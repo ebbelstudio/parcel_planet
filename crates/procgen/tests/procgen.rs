@@ -643,3 +643,117 @@ fn boom_gate_closes_the_lane_and_stands_upright_when_open() {
     assert!(side(3) < 0.0 && side(5) > 0.0);
     assert!(crossing_sign(kit(), 3).socket_named("socket_text").is_some());
 }
+
+// ---------------------------------------------------------------- houses
+
+use procgen::building::{self, Design, Lot, Roof, Use};
+
+/// A spread of lots: every use and wealth, widths 5 to 14 m, depths 8 to 14 m.
+fn lots() -> Vec<Lot> {
+    (0..240u64)
+        .map(|k| {
+            let usage = [Use::Home, Use::HomeShop, Use::Shop][(k % 3) as usize];
+            let lot = Lot::new(5.0 + (k % 10) as f32, 8.0 + (k % 4) as f32 * 2.0, usage, (k / 3 % 3) as u8, k);
+            Lot { open_left: k % 4 == 0, open_right: k % 8 < 2, passage: k % 11 == 0, ..lot }
+        })
+        .collect()
+}
+
+#[test]
+fn houses_differ_by_key_and_repeat_by_seed() {
+    let designs: Vec<Design> = lots().iter().map(|l| Design::roll(kit(), 7, l)).collect();
+    let count = |f: &dyn Fn(&Design) -> u64| designs.iter().map(f).collect::<std::collections::BTreeSet<_>>().len();
+    assert_eq!(count(&|d| d.roof as u64), 6, "every roof form turns up");
+    assert!(count(&|d| u64::from(d.facade)) >= 8, "fronts in many colours");
+    assert!(count(&|d| u64::from(d.storeys)) >= 3);
+    assert!(designs.iter().any(|d| d.oriel.is_some()) && designs.iter().any(|d| d.dormers > 0));
+    assert!(designs.iter().all(|d| d.roof != Roof::Hip || (d.lot.open_left && d.lot.open_right)), "hipped roofs only on detached houses");
+    let lot = lots()[5];
+    let (a, b) = (building::house(kit(), 7, &lot), building::house(kit(), 7, &lot));
+    assert_eq!(a.positions, b.positions);
+    assert_ne!(a.positions, building::house(kit(), 8, &lot).positions);
+}
+
+#[test]
+fn party_walls_are_flush_and_rows_stand_wall_to_wall() {
+    for lot in lots() {
+        let m = building::house(kit(), 7, &lot);
+        let b = m.bounds().expect("not empty");
+        let hw = lot.w / 2.0;
+        if !lot.open_left {
+            assert!((b.max[0] - hw).abs() < 1e-4, "key {}: +X side at {}", lot.key, b.max[0]);
+        }
+        if !lot.open_right {
+            assert!((b.min[0] + hw).abs() < 1e-4, "key {}: -X side at {}", lot.key, b.min[0]);
+        }
+        assert!(b.min[1] >= -1e-4, "key {} reaches below the ground", lot.key);
+    }
+    let row: Vec<Lot> = lots().into_iter().take(6).collect();
+    let total: f32 = row.iter().map(|l| l.w).sum();
+    let b = building::row(kit(), 7, &row).bounds().expect("not empty");
+    assert!(b.size()[0] >= total - 1e-3 && b.size()[0] <= total + 1.0, "row of {total} m is {} m wide", b.size()[0]);
+}
+
+#[test]
+fn houses_stay_inside_the_building_budget_and_fronts_have_relief() {
+    for lot in lots() {
+        let m = building::house(kit(), 7, &lot);
+        // art style: homes up to 2000 triangles, shops and large houses up to 4000
+        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 2000 } else { 4000 };
+        assert!(m.triangle_count() <= limit, "key {}: {} triangles", lot.key, m.triangle_count());
+        let front = lot.d / 2.0;
+        let relief = m.positions.iter().filter(|p| p[2] > front + 0.05).count();
+        assert!(relief >= 60, "key {}: the front is flat", lot.key);
+    }
+}
+
+#[test]
+fn corner_houses_dress_the_side_on_the_second_street() {
+    for lot in lots().into_iter().take(60) {
+        let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 + 0.05 && p[1] < 8.0).count();
+        let (plain, corner) = (Lot { open_left: true, ..lot }, lot.corner(true));
+        assert!(relief(&corner) >= 60 && relief(&corner) > relief(&plain), "key {}: {} against {}", lot.key, relief(&corner), relief(&plain));
+        let m = building::house(kit(), 7, &corner);
+        assert_eq!(m.sockets.iter().filter(|s| s.name == "socket_door").count(), 1, "one door, on the main front");
+        assert!(m.triangle_count() <= 4000, "key {}: {} triangles", lot.key, m.triangle_count());
+        assert!((m.bounds().expect("not empty").min[0] + lot.w / 2.0).abs() < 1e-4, "the other side stays a party wall");
+    }
+}
+
+#[test]
+fn houses_have_door_and_mailbox_and_shops_a_sign() {
+    for lot in lots() {
+        let m = building::house(kit(), 7, &lot);
+        let door = m.socket_named("socket_door").unwrap_or_else(|| panic!("key {}: no door", lot.key));
+        assert!(near(door.normal, [0.0, 0.0, 1.0]) && (door.pos[2] - lot.d / 2.0).abs() < 1e-4 && door.pos[0].abs() < lot.w / 2.0);
+        assert!(m.socket_named("socket_mailbox").is_some());
+        let shop = lot.usage != Use::Home;
+        assert_eq!(m.socket_named("socket_sign").is_some(), shop, "key {}", lot.key);
+        assert_eq!(m.socket_named("socket_partner_2").is_some(), shop, "key {}", lot.key);
+    }
+}
+
+#[test]
+fn lamps_stand_beside_a_line_with_repeated_points() {
+    // a repeated point has no direction; the lamps must still stand at the
+    // side of the line, spread along it, not piled up on its first point
+    let line = [[0.0, 0.0], [0.0, 0.0], [40.0, 0.0], [40.0, 0.0]];
+    let spots = procgen::linear::lamp_spots(kit(), &line, 4.0);
+    assert!(spots.len() >= 2);
+    for (at, _) in &spots {
+        assert!(at[1].abs() < 1e-6, "on the ground: {at:?}");
+        assert!((at[2].abs() - 4.0).abs() < 1e-4, "set back from the line: {at:?}");
+    }
+    assert!(spots.windows(2).all(|w| w[1].0[0] > w[0].0[0]), "spread along the line");
+}
+
+#[test]
+fn roads_lie_flat_over_repeated_points() {
+    // a repeated point once turned the cross-section upright: a wall of
+    // asphalt stood up out of the street
+    let line = [[0.0, 0.0], [10.0, 0.0], [10.0, 0.0], [20.0, 5.0]];
+    let m = procgen::roads::along(kit(), 1, RoadClass::Street, RoadState::Finished, &line, 1.0, 7);
+    assert!(!m.positions.is_empty());
+    let top = m.positions.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+    assert!(top < 0.5, "highest point {top} m");
+}
