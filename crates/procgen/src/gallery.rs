@@ -209,5 +209,33 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             s.mesh
         });
     }
+    // houses: one per use and wealth, detached and inside a row, and whole rows
+    {
+        use crate::building::{house, row, Lot, Use};
+        let uses = [(Use::Home, "home"), (Use::HomeShop, "homeshop"), (Use::Shop, "shop")];
+        let mut key = 100;
+        for (usage, name) in uses {
+            for wealth in 0..3u8 {
+                let wk = ["poor", "mid", "rich"][usize::from(wealth)];
+                let w = [6.0, 8.0, 10.0][usize::from(wealth)];
+                key += 1;
+                add(format!("pg_house_{name}_{wk}_row"), &|| house(kit, seed, &Lot::new(w, 12.0, usage, wealth, key).attached()));
+                key += 1;
+                add(format!("pg_house_{name}_{wk}_free"), &|| house(kit, seed, &Lot::new(w + 2.0, 9.0, usage, wealth, key)));
+            }
+        }
+        for (r, wealth) in [(0u64, 0u8), (1, 1), (2, 2)] {
+            add(format!("pg_houserow_{}", ["poor", "mid", "rich"][usize::from(wealth)]), &|| {
+                let lots: Vec<Lot> = (0..8u64)
+                    .map(|i| {
+                        let k = 1000 + r * 100 + i;
+                        let usage = if crate::rng::mix(seed ^ k).is_multiple_of(3) { Use::HomeShop } else { Use::Home };
+                        Lot::new(6.0 + (crate::rng::mix(k) % 4) as f32 * 1.5, 12.0, usage, wealth, k)
+                    })
+                    .collect();
+                row(kit, seed, &lots)
+            });
+        }
+    }
     out
 }

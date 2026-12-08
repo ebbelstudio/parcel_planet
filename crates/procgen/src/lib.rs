@@ -4,7 +4,8 @@
 //! follows rules: roads, boundaries, poles and lamps, track, fields, ground
 //! cover, rivers and bridges, sorting-centre conveyors, building sites and decay overlays, parcels and
 //! containers, terminal and airport ground works, clouds, smoke, rain, sea
-//! and ship motion.
+//! and ship motion; and whole houses and shops, detached or in rows
+//! ([`building`]).
 //!
 //! Rules:
 //! - Engine-free: plain mesh data ([`mesh::Mesh`]), the view turns it into
@@ -34,6 +35,7 @@
 #![allow(clippy::too_many_arguments)]
 
 pub mod border;
+pub mod building;
 pub mod cargo;
 pub mod conveyor;
 pub mod gallery;
