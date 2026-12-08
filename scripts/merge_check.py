@@ -75,6 +75,8 @@ def features():
 def main():
     base, head = sys.argv[1], sys.argv[2]
     os.chdir(git("rev-parse", "--show-toplevel").strip())
+    if subprocess.run(["git", "merge-base", "--is-ancestor", base, head]).returncode != 0:
+        sys.exit(f"merge_check: {base} is not merged into {head} yet; merge it first (the gate does)")
     messages = git("log", "--format=%B", f"{base}..{head}")
     failed = False
 
