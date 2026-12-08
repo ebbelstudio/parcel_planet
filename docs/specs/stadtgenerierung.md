@@ -72,6 +72,10 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Richtungsfeld:** Der Markt richtet nur noch seine nächste Umgebung aus (`field.market`), damit der Kern nicht in Kreisringen um den Markt liegt.
 - **Wahrzeichen:** Das Grundstück für Rathaus und Kirche ist 24 × 28 m, damit beide auch auf schiefem Grund Platz finden.
 
+- **Kernrand:** Der Rand des Kerns ist kein Kreis (`centre.edge_swing_permille`). Reihenhäuser reichen an manchen Straßen weiter hinaus, Gärten an anderen weiter hinein.
+- **Lücken:** Ein Gartengrundstück nimmt in einer Kurve mehr Straßenfront, bis das Haus hinten seine Breite hat; ein Fächer in enger Kurve geht an die Nachbarn. In der bebauten Fläche bleiben höchstens 3 Prozent der Grundstücke leer. (Test: `cities_get_streets_blocks_plots_and_houses`)
+- **Blockinneres:** Land eines bewohnten Blocks, das keinem Grundstück gehört, ist sein gemeinsames Inneres: im Kern gepflasterter Hof, außerhalb Wiese mit Bäumen. Gärten wachsen bis `reach_m` (70 m) in den Block. Grundstücke ohne Haus jenseits der bebauten Fläche sind Reserve und sehen aus wie das umliegende Land.
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.

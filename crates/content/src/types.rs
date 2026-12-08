@@ -396,6 +396,8 @@ pub struct CentreGen {
     pub min_population: u32,
     /// Radius of the centre, per mille of the city radius.
     pub radius_permille: u32,
+    /// The edge of the centre is no circle: so far it swings in and out.
+    pub edge_swing_permille: u32,
     pub square_radius_m: u32,
     /// Main roads leave the market along its sides and run straight for
     /// this far, so that the blocks next to the square have right angles.
