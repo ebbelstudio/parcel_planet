@@ -764,7 +764,12 @@ fn populate(
         if ty.models.is_empty() {
             continue;
         }
-        let model = ty.models[id as usize % ty.models.len()].to_string();
+        // models the style hides are left out while others remain
+        let mut shown: Vec<&str> = ty.models.iter().map(|m| m.as_str()).filter(|m| !style.hidden_models.iter().any(|h| h == m)).collect();
+        if shown.is_empty() {
+            shown = ty.models.iter().map(|m| m.as_str()).collect();
+        }
+        let model = shown[id as usize % shown.len()].to_string();
         let (fw, fd) = (ty.footprint_m.0 as f32, ty.footprint_m.1 as f32);
         let plot = by_building.get(&id).copied();
         // On its plot the house stands at the plot's house place, front to the street.
