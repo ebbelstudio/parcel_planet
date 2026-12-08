@@ -142,6 +142,9 @@ pub struct CityView {
     pub outbuildings: usize,
     /// Shops, kiosks and workshops drawn in the ground floor of a house.
     pub ground_trades: usize,
+    /// Halls built by the kit, and the car parks on their plots.
+    pub halls: usize,
+    pub forecourts: usize,
     /// Self-check: objects that would have stood in a street's space
     /// (carriageway, parking, sidewalk), by source; trees, sheds and props
     /// are left out there, buildings only counted.
@@ -764,6 +767,8 @@ fn start_game(
         code_houses: 0,
         outbuildings: 0,
         ground_trades: 0,
+        halls: 0,
+        forecourts: 0,
         in_street: Default::default(),
         asphalt: streets.asphalt,
         cover: cover.chunks,
@@ -916,6 +921,35 @@ fn populate(
         else {
             continue;
         };
+        // halls are built by the kit on their plot (its yard draws the car park)
+        if let (Some(trade), Some(p)) = (ty.hall, by_building.get(&id).copied())
+            && let Some(((x, y), w, d)) = p.house
+        {
+            {
+                use procgen::industry::{Hall, Trade};
+                let trade = match trade {
+                    content::HallTrade::Workshop => Trade::Workshop,
+                    content::HallTrade::Warehouse => Trade::Warehouse,
+                    content::HallTrade::Factory => Trade::Factory,
+                    content::HallTrade::Market => Trade::Market,
+                };
+                let hall = Hall::new(w, d, trade, id).yard(p.hall_yard.unwrap_or(procgen::industry::Side::Back));
+                let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
+                keepout.add_polygon(&p.outline);
+                let (dx, dy) = p.front();
+                if let Some((i, j)) = grid.cell_of(x, y) {
+                    let at = frame.to_scene(x, y, h);
+                    let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
+                    code_houses
+                        .entry((i / style.chunk_cells, j / style.chunk_cells))
+                        .or_default()
+                        .extend_placed(&procgen::industry::hall(&kit, seed, &hall), &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+                }
+                view.halls += 1;
+                spawned += 1;
+                continue;
+            }
+        }
         if ty.models.is_empty() {
             continue;
         }
@@ -1060,6 +1094,7 @@ fn populate(
     let mut kerb_wanted: Vec<(u64, [f32; 2], usize)> = Vec::new();
     for p in housed.iter() {
         let parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
+        view.forecourts += parts.car_parks;
         drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
         if let Some(building) = p.building {
             let places = parts.cars.iter().map(|&(at, turn)| {
@@ -1406,6 +1441,8 @@ pub fn stats(world: &mut World) -> Value {
         "code_houses": view.code_houses,
         "outbuildings": view.outbuildings,
         "ground_trades": view.ground_trades,
+        "halls": view.halls,
+        "forecourts": view.forecourts,
         "in_street": view.in_street,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,

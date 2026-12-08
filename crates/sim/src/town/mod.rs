@@ -168,6 +168,10 @@ pub struct Plot {
     /// seen from the street.
     #[serde(default)]
     pub hall_yard: Option<content::HallYard>,
+    /// Parking spaces in the yard of a business, for staff and
+    /// customers.
+    #[serde(default)]
+    pub stalls: u16,
 }
 
 impl Plot {
@@ -736,15 +740,13 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
     if !matches!(plot.yard, Yard::Garage | Yard::Parking) {
         return;
     }
-    let free = plot.width_dm.saturating_sub(house.width_dm);
-    let beside = if plot.house_side == 0 { free / 2 } else { free };
     plot.access = if plot.attached {
         if house.width_dm >= p.passage_house_m * 10 && house.depth_dm < plot.depth_dm {
             Access::Passage
         } else {
             Access::None
         }
-    } else if beside >= p.drive_m * 10 {
+    } else if drive_fits(plot, p) {
         Access::Drive
     } else {
         Access::None
@@ -756,6 +758,16 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
             Yard::Garden
         };
     }
+}
+
+/// A drive fits beside the house of a detached plot.
+pub fn drive_fits(plot: &Plot, p: &StreetGen) -> bool {
+    let Some(house) = plot.house else {
+        return false;
+    };
+    let free = plot.width_dm.saturating_sub(house.width_dm);
+    let beside = if plot.house_side == 0 { free / 2 } else { free };
+    beside >= p.drive_m * 10
 }
 
 /// Some yards have a shed at the back, deep plots now and then a second

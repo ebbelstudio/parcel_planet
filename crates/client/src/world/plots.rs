@@ -101,11 +101,29 @@ pub struct Plot {
     pub ground_building: Option<u64>,
     /// Storeys the game gives the house; 0 without one.
     pub storeys: u8,
+    /// A hall stands here: the side with its loading yard, in the kit's
+    /// frame (the game gives it seen from the street).
+    pub hall_yard: Option<procgen::industry::Side>,
+    /// Depth between the street and the house front, metres.
+    pub front_m: f32,
     /// House centre (face metres), width along the street, depth.
     pub house: Option<((f64, f64), f32, f32)>,
     /// Shed or rear house at the back, facing the street like the house:
     /// whether it is a rear house, centre (face metres), width, depth.
     pub outbuilding: Option<(bool, (f64, f64), f32, f32)>,
+}
+
+/// The kit's side of a hall from the game's side seen from the street:
+/// left seen from the street is the kit's right (-X).
+pub fn hall_side(key: Option<&str>) -> Option<procgen::industry::Side> {
+    use procgen::industry::Side;
+    Some(match key? {
+        "front" => Side::Front,
+        "back" => Side::Back,
+        "left" => Side::Right,
+        "right" => Side::Left,
+        _ => return None,
+    })
 }
 
 impl Plot {
@@ -140,6 +158,8 @@ impl Plot {
                 building: p["building"].as_u64(),
                 ground_building: p["ground_building"].as_u64(),
                 storeys: p["storeys"].as_u64().unwrap_or(0).min(u64::from(u8::MAX)) as u8,
+                hall_yard: hall_side(p["hall_yard"].as_str()),
+                front_m: m(&p["front_dm"]) as f32,
                 house: p["house"].is_object().then(|| {
                     let h = &p["house"];
                     ((m(&h["x_dm"]), m(&h["y_dm"])), m(&h["width_dm"]) as f32, m(&h["depth_dm"]) as f32)
@@ -370,6 +390,8 @@ pub struct YardParts {
     pub props: Vec<(usize, [f32; 2], f32)>,
     /// Trees on the back lawn: place in the plot frame and a pick.
     pub trees: Vec<([f32; 2], usize)>,
+    /// Car parks drawn on a hall's plot.
+    pub car_parks: usize,
 }
 
 /// The yard of a plot in the plot frame, from the outline and the house:
@@ -393,6 +415,10 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
     let hd = plot.depth / 2.0;
     let lawn_y = kit.num("garden.lawn_height");
     let mut rng = SmallRng(seed ^ plot.id.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    if let Some(side) = plot.hall_yard {
+        hall_yard(kit, seed, plot, style, (h0, h1), side, &mut out);
+        return out;
+    }
     let door_x = (h0[0] + h1[0]) / 2.0;
     let front_room = hd - h1[1];
     // garages and parking need a way in from the street; without one the
@@ -491,6 +517,69 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
         }
     }
     out
+}
+
+/// Where the car park of a hall plot lies: a strip between the hall and
+/// the plot edge, as (min x, min z, max x, max z) in the plot frame, and
+/// its side. The forecourt if it is deep enough, else the largest other
+/// strip; on the side of the loading yard only beyond room for trucks.
+pub fn hall_car_park(plot: &Plot, house: ([f32; 2], [f32; 2]), yard: procgen::industry::Side, style: &PlotStyle) -> Option<([f32; 4], procgen::industry::Side)> {
+    use procgen::industry::Side;
+    let (h0, h1) = house;
+    let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
+    let gap = |s: Side| style.forecourt_inset_m + if s == yard { style.truck_yard_m } else { 0.0 };
+    let strips = [
+        (Side::Front, [-hw, h1[1] + gap(Side::Front), hw, hd]),
+        (Side::Left, [h1[0] + gap(Side::Left), -hd, hw, hd]),
+        (Side::Right, [-hw, -hd, h0[0] - gap(Side::Right), hd]),
+        (Side::Back, [-hw, -hd, hw, h0[1] - gap(Side::Back)]),
+    ];
+    // one row of bays at least: as deep as a bay with its margins, and
+    // long enough for a few bays
+    let fits = |r: &[f32; 4]| {
+        let (a, b) = (r[2] - r[0], r[3] - r[1]);
+        a.min(b) >= style.forecourt_min_m && a.max(b) >= style.car_park_min_len_m
+    };
+    let area = |r: &[f32; 4]| (r[2] - r[0]) * (r[3] - r[1]);
+    // the market's glazed front opens onto its car park
+    let front = strips[0];
+    if fits(&front.1) && (front.0 != yard || yard == Side::Front) {
+        return Some((front.1, Side::Front));
+    }
+    strips
+        .iter()
+        .filter(|(_, r)| fits(r))
+        .max_by(|a, b| area(&a.1).total_cmp(&area(&b.1)))
+        .map(|&(s, r)| (r, s))
+}
+
+/// A hall's plot: paved all over, no garden, and a car park for customers
+/// and staff where there is room (`hall_car_park`).
+fn hall_yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), yard: procgen::industry::Side, out: &mut YardParts) {
+    use procgen::industry::Side;
+    let outline = plot.outline_local();
+    let y = kit.num("garden.lawn_height") * 0.5;
+    let park = hall_car_park(plot, house, yard, style);
+    // the paving leaves the car park free, so that the two never overlap
+    let paved = match park {
+        Some((r, Side::Front)) => poly::below(&outline, r[1]),
+        Some((r, Side::Back)) => poly::above(&outline, r[3]),
+        Some((r, Side::Left)) => poly::left_of(&outline, r[0]),
+        Some((r, Side::Right)) => poly::right_of(&outline, r[2]),
+        None => outline.to_vec(),
+    };
+    poly::fill(&mut out.mesh, &paved, y, kit.color("road.sidewalk"));
+    if let Some((r, _)) = park {
+        // rows of bays run along the strip's long side
+        let (w, d) = (r[2] - r[0], r[3] - r[1]);
+        let at = Place::at([(r[0] + r[2]) / 2.0, 0.0, (r[1] + r[3]) / 2.0]);
+        if w >= d {
+            out.mesh.extend_placed(&procgen::town::parking_lot(kit, seed, w, d, 0, plot.id), &at);
+        } else {
+            out.mesh.extend_placed(&procgen::town::parking_lot(kit, seed, d, w, 0, plot.id), &at.yaw(std::f32::consts::FRAC_PI_2));
+        }
+        out.car_parks += 1;
+    }
 }
 
 /// Furniture of a green yard so that no lawn stays empty: behind the house
@@ -670,6 +759,10 @@ pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot], hedge_percent: u8) -> Vec<(
     let mut done: HashSet<EdgeKey> = HashSet::default();
     let mut out = Vec::new();
     for (i, p) in plots.iter().enumerate() {
+        // a hall's plot is paved to its edges, without hedge or fence
+        if p.hall_yard.is_some() {
+            continue;
+        }
         let mut m = procgen::Mesh::new();
         let hedged = !p.yard.green() || (p.id.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40) % 100 < u64::from(hedge_percent);
         let kind = if hedged { Boundary::Hedge } else { Boundary::Picket };
@@ -947,6 +1040,29 @@ mod tests {
         // a row in front; behind the house the drive takes part of the width
         assert!(cars.len() > 5 && cars.len() <= 10, "{}", cars.len());
         assert!(cars.iter().all(|(c, _)| c[0].abs() < 7.0 && c[1].abs() < 15.0), "cars stand on the plot");
+    }
+
+    #[test]
+    fn hall_plots_are_paved_with_a_car_park_where_there_is_room() {
+        use procgen::industry::Side;
+        let (kit, style) = (kit(), style());
+        // supermarket: a deep forecourt becomes its car park
+        let mut p = Plot { width: 70.0, depth: 70.0, hall_yard: Some(Side::Back), ..Default::default() };
+        let hall = ([-20.0, -20.0], [20.0, 5.0]);
+        let (r, side) = hall_car_park(&p, hall, Side::Back, &style).expect("car park");
+        assert_eq!(side, Side::Front);
+        assert!(r[1] > hall.1[1] && r[3] <= 35.0, "between hall and street: {r:?}");
+        // no room in front: beside the hall, never in the trucks' yard
+        let hall = ([-10.0, -20.0], [10.0, 34.0]);
+        let (_, side) = hall_car_park(&p, hall, Side::Back, &style).expect("car park");
+        assert!(side == Side::Left || side == Side::Right);
+        // a small workshop filling its plot gets none, but no garden either
+        (p.width, p.depth) = (14.0, 40.0);
+        assert!(hall_car_park(&p, ([-6.0, -14.0], [6.0, 18.0]), Side::Back, &style).is_none());
+        p.house = Some(((0.0, 2.0), 12.0, 32.0));
+        let parts = yard_with(&kit, 1, &p, &style, None);
+        assert!(parts.trees.is_empty() && parts.props.is_empty(), "no garden on a hall plot");
+        assert!(fences(&kit, 1, &[&p], 100).is_empty(), "no hedge round a hall plot");
     }
 
     #[test]

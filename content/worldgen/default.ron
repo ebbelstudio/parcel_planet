@@ -165,6 +165,10 @@ WorldGen(
         hall_margin_permille: (250, 500),
         // Auf einem zu kleinen Grundstück wird die Halle kleiner gebaut, bis zu diesem Anteil ihrer Breite und Tiefe.
         hall_min_permille: 500,
+        // Stellplätze für Angestellte auf dem Grundstück eines Betriebs je tausend Arbeitsplätze; für Kunden nennt sie der Gebäudetyp (customer_stalls).
+        staff_stall_permille: 500,
+        // Hoffläche je Stellplatz samt Anteil an der Fahrgasse; mehr Stellplätze, als der Hof fasst, gibt es nicht.
+        stall_m2: 25,
         bridge_max_m: 80,
         width_m: (10, 16, 18),
         slope_cost: 300,
