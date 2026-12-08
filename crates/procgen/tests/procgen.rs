@@ -1112,3 +1112,43 @@ fn kit_templates_match_the_grid() {
         assert!(t["triangles"][1].as_u64().expect("budget") as usize <= 400 && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
     }
 }
+
+#[test]
+fn parking_bays_lie_between_the_painted_lines_also_in_bends() {
+    use procgen::roads::{parking_bays, Section};
+    let k = kit();
+    let sec = Section::of(k, RoadClass::Street);
+    assert!(sec.parking > 0.0);
+    let (bay, w) = (k.num("road.bay_length"), k.num("road.marking_width"));
+    let off = sec.carriageway / 2.0 + sec.parking / 2.0;
+    // straight along +Z: whole bays on both sides, cars facing their traffic
+    let bays = parking_bays(k, sec, &[[0.0, 0.0], [0.0, 31.0]]);
+    assert_eq!(bays.len(), 2 * (31.0 / bay).floor() as usize);
+    for b in &bays {
+        assert!((b.at[0].abs() - off).abs() < 1e-4, "in the middle of the strip: {b:?}");
+        let into = (b.at[1] - w - (bay - w) / 2.0) / bay;
+        assert!((into - into.round()).abs() < 1e-4, "between two lines: {b:?}");
+        assert!((b.length - (bay - w)).abs() < 1e-4);
+        assert!(b.dir[0].abs() < 1e-6 && b.dir[1].abs() > 0.999);
+    }
+    let right = bays.iter().filter(|b| b.dir[1] > 0.0).count();
+    assert_eq!(right * 2, bays.len(), "half the bays face each way");
+    // a bend of radius 30 m: a 4.5 m car on the middle of a bay stays in its strip
+    let r = 30.0;
+    let arc: Vec<[f32; 2]> = (0..=24).map(|i| {
+        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 24.0;
+        [r - r * a.cos(), r * a.sin()]
+    }).collect();
+    let bays = parking_bays(k, sec, &arc);
+    assert!(bays.len() >= 8);
+    for b in &bays {
+        for end in [-2.25f32, 2.25] {
+            let p = [b.at[0] + b.dir[0] * end, b.at[1] + b.dir[1] * end];
+            let d = ((p[0] - r).powi(2) + p[1].powi(2)).sqrt();
+            let strip = (d - r).abs();
+            assert!(strip > sec.carriageway / 2.0 && strip < sec.carriageway / 2.0 + sec.parking, "car end off the strip: {b:?}, {strip}");
+        }
+    }
+    // no strip, no bays
+    assert!(parking_bays(k, Section::of(k, RoadClass::Lane), &[[0.0, 0.0], [0.0, 30.0]]).is_empty());
+}

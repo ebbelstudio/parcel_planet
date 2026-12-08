@@ -342,6 +342,7 @@ pub fn build(
     // lamps wait until every carriageway is known, so that none stands on one
     let mut lamps: Vec<Lamp> = Vec::new();
     let mut signal_heads: Vec<SignalHead> = Vec::new();
+    let mut bays: Vec<procgen::roads::ParkingBay> = Vec::new();
     // with their bounds (min x, min z, max x, max z)
     let mut roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)> = Vec::new();
     let mut plates: Vec<([f32; 4], Vec<[f32; 2]>)> = Vec::new();
@@ -379,6 +380,12 @@ pub fn build(
         put(centre, &mesh, Place::default());
         roads.push((bounds(&pts), pts.clone(), sec.curb()));
         road_widths.push(s.width as f32 / 2.0);
+        // parking bays, none on the crossing and the stop line at the ends
+        let length = super::poly::length(&pts);
+        bays.extend(procgen::roads::parking_bays(kit, sec, &pts).into_iter().filter(|b| {
+            let along = super::poly::distance_along(&pts, b.at);
+            along > LAMP_START_M && along < length - LAMP_START_M
+        }));
         // lamps on one side of lanes and streets, on both sides of main roads
         // lamps start clear of the zebra crossings
         let lit = super::poly::cut(&pts, LAMP_START_M, LAMP_START_M);
@@ -547,7 +554,7 @@ pub fn build(
             .collect()
     };
     let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, signal_heads, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, signal_heads, bays, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
@@ -572,6 +579,8 @@ pub struct Streets {
     /// `SHARP_JUNCTION_RAD`: scene x, z and the angle in degrees.
     pub sharp: Vec<[f32; 3]>,
     pub signal_heads: Vec<SignalHead>,
+    /// Parking bays of the streets (scene x, z), clear of the crossings.
+    pub bays: Vec<procgen::roads::ParkingBay>,
     pub asphalt: Asphalt,
 }
 

@@ -353,18 +353,10 @@ pub fn side_profile(points: &[[f32; 3]], w: f32, d: f32, side: f32, tol: f32, st
     Some(out)
 }
 
-/// Places at the kerb in front of a plot for cars of a house without room
-/// on its plot: parallel to the street, `kerb_m` in front of the plot's
-/// front edge, `spacing` apart, centred on the front (plot frame).
-pub fn kerb_places(plot: &Plot, kerb_m: f32, spacing: f32, count: usize) -> Vec<([f32; 2], f32)> {
-    let hd = plot.depth / 2.0;
-    let fit = ((plot.width / spacing).floor() as usize).clamp(1, count.max(1));
-    (0..fit)
-        .map(|i| {
-            let x = (i as f32 - (fit - 1) as f32 / 2.0) * spacing;
-            ([x, hd + kerb_m], std::f32::consts::FRAC_PI_2)
-        })
-        .collect()
+/// How many cars of a house may park at the kerb in front of it: one per
+/// `spacing` metres of plot width, at least one, at most `count`.
+pub fn kerb_cars(plot: &Plot, spacing: f32, count: usize) -> usize {
+    ((plot.width / spacing).floor() as usize).clamp(1, count.max(1))
 }
 
 /// What a yard brings besides its draped mesh: places where the cars of the
