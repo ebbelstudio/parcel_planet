@@ -119,6 +119,8 @@ pub struct CityView {
     pub lamps_dropped: Vec<[f32; 2]>,
     /// Ends of blind streets (scene x, z).
     pub dead_ends: Vec<[f32; 2]>,
+    /// Houses built by the procedural building kit.
+    pub code_houses: usize,
     /// Street props and advertising spaces placed along the streets.
     pub furniture_placed: (usize, usize),
     /// Plots with a drive and with a gateway (`city.plots` access).
@@ -705,6 +707,7 @@ fn start_game(
         adverts: streets.adverts,
         lamps_dropped: streets.lamps_dropped,
         dead_ends: streets.dead_ends,
+        code_houses: 0,
         cover: cover.chunks,
         gardens: HashMap::default(),
         flowers: cover.flowers,
@@ -731,6 +734,32 @@ fn start_game(
         utc_offset_minutes: info["utc_offset_minutes"].as_i64().unwrap_or(0) as i32,
     };
     Ok((link, view, frame, grid))
+}
+
+/// The lot for the building kit if building `id` (type `ty`) on plot `p`
+/// is one of the row and corner homes the kit builds: `percent` of them,
+/// picked by building id. None for every other building.
+fn code_lot(ty: &content::Building, p: &plots::Plot, id: u64, percent: u32) -> Option<procgen::building::Lot> {
+    use procgen::building::{Lot, Use};
+    let row = matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner);
+    let ((_, _), w, d) = p.house?;
+    let picked = (id.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 32) % 100 < u64::from(percent);
+    if !(row && ty.kind == content::BuildingKind::Home && picked) {
+        return None;
+    }
+    let wealth = match ty.wealth {
+        Some(content::Wealth::Rich) => 2,
+        Some(content::Wealth::Mid) => 1,
+        _ => 0,
+    };
+    let corner = ty.form == content::BuildingForm::Corner;
+    let mut lot = Lot::new(w, d, Use::Home, wealth, id);
+    lot.open_left = p.open_left || !p.attached;
+    lot.open_right = p.open_right || !p.attached;
+    lot.street_left = corner && p.open_left;
+    lot.street_right = corner && p.open_right;
+    lot.passage = p.access == plots::Access::Passage;
+    Some(lot)
 }
 
 /// Buildings and scatter objects as model instances. Returns the number of
@@ -761,6 +790,11 @@ fn populate(
     let mut keepout = plots::Keepout::default();
     let mut footprints: HashMap<u64, plots::Footprint> = HashMap::default();
     let mut spawned = 0usize;
+    // houses of the building kit, merged per terrain chunk, and the gateway
+    // each one builds for its yard lane (by plot)
+    let mut code_houses: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
+    let mut gates: HashMap<u64, (f32, f32)> = HashMap::default();
+    let mut code_count = 0usize;
     for b in list["buildings"].as_array().into_iter().flatten() {
         let id = b["building"].as_u64().unwrap_or(0);
         let Some(ty) = b["type"]
@@ -797,6 +831,34 @@ fn populate(
                 (pos, WorldFrame::facing(dx, dy), (1.0, 1.0))
             }
         };
+        // row and corner homes on a plot: some are built by the kit
+        if let Some((p, lot)) = plot.and_then(|p| Some((p, code_lot(ty, p, id, style.code_house_percent)?))) {
+            let ((x, y), w, d) = p.house.expect("code_lot needs a house place");
+            let design = procgen::building::Design::roll(&kit, seed, &lot);
+            let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
+            keepout.add((x, y), f64::from(w.hypot(d)) / 2.0 + 1.0);
+            let (dx, dy) = p.front();
+            let (fx, fy) = (f64::from(dx), f64::from(dy));
+            let (hw, hd) = (f64::from(w) / 2.0, f64::from(d) / 2.0);
+            let corner = |u: f64, v: f64| (x + fy * u + fx * v, y - fx * u + fy * v);
+            if p.attached {
+                footprints.insert(p.id, plots::Footprint { corners: [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)], centre: (x, y), base: h, height: design.wall_height() });
+            }
+            if let Some(gate) = design.passage_opening() {
+                gates.insert(p.id, gate);
+            }
+            if let Some((i, j)) = grid.cell_of(x, y) {
+                let at = frame.to_scene(x, y, h);
+                let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
+                code_houses
+                    .entry((i / style.chunk_cells, j / style.chunk_cells))
+                    .or_default()
+                    .extend_placed(&procgen::building::build(&kit, seed, &design), &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+            }
+            code_count += 1;
+            spawned += 1;
+            continue;
+        }
         let h = grid.min_height(x, y, f64::from(fw * sx) / 2.0, f64::from(fd * sz) / 2.0);
         keepout.add((x, y), f64::from((fw * sx).hypot(fd * sz)) / 2.0 + 1.0);
         if let Some(p) = plot.filter(|p| p.attached) {
@@ -835,6 +897,14 @@ fn populate(
         }
         spawned += 1;
     }
+    view.code_houses = code_count;
+    if !code_houses.is_empty() {
+        let material = world.resource::<WorldMaterials>().road.clone();
+        for (chunk, mesh) in code_houses {
+            let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&mesh, &kit));
+            world.spawn((Mesh3d(mesh), MeshMaterial3d(material.clone()), Transform::IDENTITY, Name::new(format!("code houses {chunk:?}"))));
+        }
+    }
     // Yards and fences on the plots, walls in the wedges of curved rows.
     let gardens_started = std::time::Instant::now();
     // cars and garden props of the yards, for the scatter
@@ -843,7 +913,7 @@ fn populate(
     // where the cars of each house park: on its plot, then at the kerb
     let mut car_places = parked::Places::default();
     for p in housed.iter() {
-        let parts = plots::yard(&kit, seed, p, &style.plots);
+        let parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
         drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
         if let Some(building) = p.building {
             let s = &style.plots;
@@ -1123,6 +1193,7 @@ pub fn stats(world: &mut World) -> Value {
         "plots_with_drive": view.plot_access.0,
         "plots_with_gateway": view.plot_access.1,
         "end_walls": view.end_walls,
+        "code_houses": view.code_houses,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
         "cover_pieces": view.cover_pieces,

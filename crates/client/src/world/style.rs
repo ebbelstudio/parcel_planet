@@ -13,6 +13,9 @@ pub struct WorldStyle {
     /// a fault waiting for a replacement); the type's other models stand in.
     #[serde(default)]
     pub hidden_models: Vec<String>,
+    /// Share (percent) of row and corner houses built by the procedural
+    /// building kit instead of a Meshy model.
+    pub code_house_percent: u32,
     pub sun_color: String,
     pub sun_illuminance: f32,
     pub sun_elevation_deg: f32,

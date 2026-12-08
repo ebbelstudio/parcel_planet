@@ -333,6 +333,13 @@ pub struct YardParts {
 /// parking bays with cars on asphalt, or paving. Fences come separately
 /// (`fences`), because neighbours share them.
 pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
+    yard_with(kit, seed, plot, style, None)
+}
+
+/// As `yard`, for a house that builds its own gateway: `gate` is its centre
+/// (x from the house centre, in the plot frame) and clear width; the lane
+/// runs through it and no gateway is painted on the facade.
+pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Option<(f32, f32)>) -> YardParts {
     let mut out = YardParts::default();
     let Some((h0, h1)) = plot.house_local() else {
         return out;
@@ -355,7 +362,7 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
         }
         (y, _) => y,
     };
-    let lane = way_in(kit, plot, style, (h0, h1), &mut out);
+    let lane = way_in(kit, plot, style, (h0, h1), gate, &mut out);
     let hw = plot.width / 2.0;
     match kind {
         Yard::Garden | Yard::Garage => {
@@ -501,7 +508,7 @@ fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
 /// `drive_m` wide on the free side of a detached house from the front edge
 /// to behind the house, or for a row house a gateway in the middle of the
 /// front with a paved lane through to the back. Returns the lane's x range.
-fn way_in(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out: &mut YardParts) -> Option<(f32, f32)> {
+fn way_in(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), gate: Option<(f32, f32)>, out: &mut YardParts) -> Option<(f32, f32)> {
     let (h0, h1) = house;
     let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
     let w = style.drive_m;
@@ -520,14 +527,19 @@ fn way_in(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
             (a, b)
         }
         Access::Passage => {
-            let mid = (h0[0] + h1[0]) / 2.0;
-            let (a, b) = (mid - w / 2.0, mid + w / 2.0);
-            // the gateway: a dark opening in the facade under a lintel
-            let (top, z) = (style.passage_height_m, h1[1] + 0.03);
-            let c = [mid, top / 2.0, z - 1.0];
-            out.mesh.convex_quad([[a, 0.02, z], [b, 0.02, z], [b, top, z], [a, top, z]], c, kit.color("street.gateway"));
-            out.mesh.convex_quad([[a - 0.25, top, z], [b + 0.25, top, z], [b + 0.25, top + 0.3, z], [a - 0.25, top + 0.3, z]], c, kit.color("street.lintel"));
-            (a, b)
+            if let Some((x, gw)) = gate {
+                let mid = (h0[0] + h1[0]) / 2.0 + x;
+                (mid - gw / 2.0, mid + gw / 2.0)
+            } else {
+                let mid = (h0[0] + h1[0]) / 2.0;
+                let (a, b) = (mid - w / 2.0, mid + w / 2.0);
+                // the gateway: a dark opening in the facade under a lintel
+                let (top, z) = (style.passage_height_m, h1[1] + 0.03);
+                let c = [mid, top / 2.0, z - 1.0];
+                out.mesh.convex_quad([[a, 0.02, z], [b, 0.02, z], [b, top, z], [a, top, z]], c, kit.color("street.gateway"));
+                out.mesh.convex_quad([[a - 0.25, top, z], [b + 0.25, top, z], [b + 0.25, top + 0.3, z], [a - 0.25, top + 0.3, z]], c, kit.color("street.lintel"));
+                (a, b)
+            }
         }
     };
     let (a, b) = lane;
