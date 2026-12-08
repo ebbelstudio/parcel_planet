@@ -63,8 +63,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Straßennetz nach Stadtmustern
 - Thread: Stadtmuster
 - Spec: `docs/specs/stadtgenerierung.md`, Bericht `docs/berichte/stadtmuster-osm.md`
-- Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt `net`), `tools/city-samples/`
-- Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; Blockmaße kommen aus `streets.net`; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
+- Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt streets.net), `tools/city-samples/`
+- Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; Blockmaße kommen aus streets.net; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
 - Wächter: `streets_meet_in_junctions_close_to_square`
 
 ## Wetter
