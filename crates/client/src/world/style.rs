@@ -322,6 +322,9 @@ pub struct PlotStyle {
     pub parking_back_m: f32,
     /// Garden trees stand at least this far behind the house.
     pub yard_tree_from_house_m: f32,
+    /// Grid and share of the trees on back lawns.
+    pub yard_tree_spacing_m: f32,
+    pub yard_tree_percent: u8,
     pub front_prop: usize,
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,

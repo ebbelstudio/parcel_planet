@@ -56,7 +56,7 @@ WorldStyle(
         garden_props: ["prop_flowerbed_a", "prop_garden_set_a", "nat_bush_a", "prop_shed_a", "nat_bush_b", "prop_planter_a", "prop_doghouse_a", "nat_tree_c"],
         garden_props_max: 3,
         drive_m: 3.0,
-        inside_tree_spacing_m: 12.0,
+        inside_tree_spacing_m: 9.0,
         inside_tree_percent: 45,
         inside_tree_clear_m: 3.0,
         courtyard_row_m: 0.5,
@@ -69,6 +69,8 @@ WorldStyle(
         parking_back_m: 11.0,
         // trees on deep back lawns, like the inside of a block, this far behind the house
         yard_tree_from_house_m: 6.0,
+        yard_tree_spacing_m: 7.0,
+        yard_tree_percent: 55,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,
