@@ -163,10 +163,9 @@ pub struct CityView {
     pub gardens: HashMap<(usize, usize), Mesh>,
     pub flowers: Vec<(Transform, Color)>,
     pub cover_pieces: usize,
-    /// Sideways offset from the street centre line: walkers on the sidewalk,
-    /// vehicles in their lane (from the street class).
+    /// Sideways offset of walkers from the street centre line (on the
+    /// sidewalk); vehicles take theirs from each street (`agents::drive_path`).
     pub walk_offset_m: f32,
-    pub drive_offset_m: f32,
     /// Height above the ground of figures on the sidewalk and on the
     /// carriageway (crossings).
     pub sidewalk_y_m: f32,
@@ -776,7 +775,6 @@ fn start_game(
         flowers: cover.flowers,
         cover_pieces: cover.pieces,
         walk_offset_m: (carriageway + sidewalk) / 2.0,
-        drive_offset_m: carriageway / 4.0,
         sidewalk_y_m: style.road_lift_m + kit.num("road.curb_height"),
         carriageway_y_m: style.road_lift_m + kit.num("road.surface_height"),
         buildings,
@@ -1526,6 +1524,12 @@ const BLOCK_MAX_TURN_DEG: f32 = 120.0;
 fn lane_check(world: &mut World) -> Value {
     const LANE_TOLERANCE_M: f32 = 0.3;
     let travellers: Vec<_> = world.query::<&agents::Traveller>().iter(world).filter_map(|t| t.trip.clone()).collect();
+    let driven: Vec<(Vec<(f64, f64)>, bool)> = world
+        .query::<&agents::Traveller>()
+        .iter(world)
+        .filter(|t| t.trip.is_none() && t.mode != protocol::TravelMode::Walk)
+        .map(|t| (t.path.clone(), t.mode == protocol::TravelMode::Bus))
+        .collect();
     let Some(view) = world.get_resource::<CityView>() else {
         return json!(null);
     };
@@ -1548,7 +1552,37 @@ fn lane_check(world: &mut World) -> Value {
             }
         }
     }
-    json!({"trips": trips, "points": points, "off_asphalt": off, "worst_off_m": worst.0, "worst_at": worst.1})
+    // vehicles without a plan (buses): both sides of the vehicle on the asphalt
+    let style = world.resource::<WorldStyle>();
+    let (mut paths, mut sides, mut sides_off) = (0usize, 0usize, 0usize);
+    let mut side_worst: (f32, [f64; 2]) = (0.0, [0.0; 2]);
+    for (path, half) in &driven {
+        let half = if *half { style.bus_half_width_m } else { style.car_half_width_m };
+        paths += 1;
+        for w in path.windows(2) {
+            let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let l = dx.hypot(dy);
+            if l < 1e-6 {
+                continue;
+            }
+            let (rx, ry) = (dy / l * f64::from(half), -dx / l * f64::from(half));
+            for (x, y) in [(w[0].0 + rx, w[0].1 + ry), (w[0].0 - rx, w[0].1 - ry)] {
+                let s = frame.to_scene(x, y, 0.0);
+                let d = view.asphalt.off([s.x, s.z]);
+                sides += 1;
+                if d > LANE_TOLERANCE_M {
+                    sides_off += 1;
+                }
+                if d > side_worst.0 {
+                    side_worst = (d, [f64::from(s.x), f64::from(s.z)]);
+                }
+            }
+        }
+    }
+    json!({
+        "trips": trips, "points": points, "off_asphalt": off, "worst_off_m": worst.0, "worst_at": worst.1,
+        "paths": {"vehicles": paths, "sides": sides, "off_asphalt": sides_off, "worst_off_m": side_worst.0, "worst_at_scene": side_worst.1},
+    })
 }
 
 /// Pause or resume the game clock of the view (client command `world.pause`).

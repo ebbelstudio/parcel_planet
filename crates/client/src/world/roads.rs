@@ -157,6 +157,11 @@ impl StreetNet {
         route
     }
 
+    /// The street between two neighbouring nodes.
+    pub fn link(&self, a: usize, b: usize) -> Option<&Segment> {
+        self.links.get(a)?.iter().find(|l| l.1 == b).map(|l| &self.segments[l.0])
+    }
+
     /// Farthest a street reaches from (cx, cy), metres.
     pub fn reach(&self, cx: f64, cy: f64) -> f64 {
         self.segments
