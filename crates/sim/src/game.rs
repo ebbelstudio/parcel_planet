@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 12;
+pub const SAVE_FORMAT_VERSION: u16 = 13;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -128,6 +128,8 @@ pub struct State {
     pub ledger: Ledger,
     /// Open markets and postal licences abroad.
     pub licensing: Licensing,
+    /// Land bought with the lot tool (`estate`), by id.
+    pub lots: Vec<crate::estate::Lot>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -319,6 +321,7 @@ impl Game {
             vehicles: Vec::new(),
             ledger: Ledger::default(),
             licensing: Licensing::default(),
+            lots: Vec::new(),
         };
         state.cars = Cars::assign(
             &mut state.citizens,
@@ -808,6 +811,42 @@ impl Game {
                         firm,
                         country,
                         price,
+                    },
+                );
+            }
+            Command::LotBuy { city, frame, rects } => {
+                if city.index() >= self.state.cities.len() {
+                    return Err(Reject::new(RejectCode::LotBuyUnknownCity)
+                        .arg("city", i64::from(city.0)));
+                }
+                let (lot, _) = self.buy_lot(firm, city.index(), *frame, rects.clone(), tick)?;
+                let treasury = Account::Country(lot.country);
+                self.state
+                    .ledger
+                    .transfer(&Account::Firm(firm), &treasury, lot.price);
+                let mut em = Emitter {
+                    next_id: &mut self.state.next_event_id,
+                    tick,
+                    out: &mut events,
+                };
+                em.emit(
+                    cause.clone(),
+                    Event::MoneyTransferred {
+                        from: Account::Firm(firm),
+                        to: treasury,
+                        amount: lot.price,
+                        reason: MoneyReason::LandPurchase,
+                    },
+                );
+                em.emit(
+                    cause,
+                    Event::LotBought {
+                        firm,
+                        lot: lot.id,
+                        city: lot.city,
+                        country: lot.country,
+                        area_m2: lot.area_m2,
+                        price: lot.price,
                     },
                 );
             }

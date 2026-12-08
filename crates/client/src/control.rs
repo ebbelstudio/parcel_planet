@@ -450,6 +450,16 @@ struct MinimapClickParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct LotDragParams {
+    drags: Vec<[i64; 4]>,
+    #[serde(default)]
+    turn: i64,
+    #[serde(default)]
+    fine: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CameraParams {
     preset: String,
     focus_x: Option<f32>,
@@ -558,6 +568,21 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
             "world.stats",
             "World view: city, buildings, scatter objects, terrain chunks, models, travellers, game time; ready once everything is drawn.",
             |world: &mut World, _: Empty| Ok(crate::world::stats(world)),
+        )
+        .typed(
+            "lot.drag",
+            "Lot tool as if dragged with the mouse: opens the tool and the buy panel, drags [[x0, y0, x1, y1], ...] in chart metres of the shown city (the first is the main rectangle), turn in 15° steps, fine snapping. Answers the lot.preview of the simulation; buy with ui.click on hud.lot.panel.buy.",
+            |world: &mut World, p: LotDragParams| {
+                let link = world
+                    .get_resource::<crate::world::GameLink>()
+                    .ok_or_else(|| RpcError::game("E-CLIENT-0003", "lot.drag needs the world view"))?;
+                let mut tool = crate::world::lots::LotTool::with_drags(p.drags, p.turn, p.fine);
+                let preview = crate::world::lots::preview(link, &tool)
+                    .map_err(RpcError::invalid_params)?;
+                tool.preview = Some(preview.clone());
+                world.insert_resource(tool);
+                Ok(preview)
+            },
         )
         .typed(
             "world.pause",

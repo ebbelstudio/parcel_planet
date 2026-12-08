@@ -1,0 +1,33 @@
+// Grundstückskauf (Keith 08.12.2026, docs/konzepte/grundstueckskauf.md). Startwerte für das Balancing.
+// Beträge in Hundertsteln Coins, Längen in Metern, Höhen in Dezimetern.
+LandBalance(
+    // Rechtecke rasten auf das grobe Feld des Baurasters ein, mit Feinschritt auf das Grundmodul.
+    cell_m: 8,
+    fine_m: 2,
+    // Kürzeste Seite eines Grundstücks, längste Seite eines Rechtecks, Rechtecke je Grundstück.
+    min_side_m: 16,
+    max_side_m: 2000,
+    max_rects: 8,
+    // Eine Straße in diesem Abstand dreht das Grundstück parallel zu ihr.
+    road_snap_m: 40,
+    // Ohne Straße folgt das Grundstück ab dieser Hangneigung den Höhenlinien, sonst zeigt es nach Norden.
+    slope_align_permille: 50,
+    // Abstand der Prüfpunkte für Wasser, Straßen und Höhe.
+    sample_m: 4,
+    // Bodenpreis fern der Städte je m², Aufschlag in der Stadtmitte (fällt bis centre_radius_m auf 0).
+    price_cents_per_m2: 50,
+    centre_extra_permille: 5000,
+    centre_radius_m: 2000,
+    // Aufschlag, wenn eine Straße höchstens road_near_m entfernt ist.
+    road_extra_permille: 500,
+    road_near_m: 40,
+    // Geschätzte Planierkosten je m³ Erde; bezahlt wird erst beim Bauen.
+    levelling_cents_per_m3: 400,
+    // Eignung je Anlagentyp (stilisierte Maße). Pflichtgebäude folgen später.
+    sites: [
+        SiteRule(id: "depot", name_key: "site-depot", min_length_m: 48, min_width_m: 32, max_rise_dm: 40, shore_m: 0, road_m: 40),
+        SiteRule(id: "parcel_centre", name_key: "site-parcel-centre", min_length_m: 160, min_width_m: 96, max_rise_dm: 60, shore_m: 0, road_m: 40),
+        SiteRule(id: "seaport", name_key: "site-seaport", min_length_m: 200, min_width_m: 120, max_rise_dm: 50, shore_m: 120, road_m: 40),
+        SiteRule(id: "cargo_airport", name_key: "site-cargo-airport", min_length_m: 1200, min_width_m: 300, max_rise_dm: 100, shore_m: 0, road_m: 200),
+    ],
+)

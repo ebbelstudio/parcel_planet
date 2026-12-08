@@ -3,7 +3,7 @@
 //! `docs/katalog.md` is generated from this module by the test
 //! `catalog_file_is_current` (run with `UPDATE_CATALOG=1` to rewrite it).
 
-use crate::command::{Command, ServiceRef};
+use crate::command::{Command, LotFrame, LotRect, ServiceRef};
 use crate::event::{Account, CitizenActivity, Event, LicenseIssue, MoneyReason, TravelMode};
 use crate::ids::*;
 use crate::reject::RejectCode;
@@ -236,6 +236,16 @@ pub const QUERIES: &[QueryInfo] = &[
         description: "Object counts and estimated simulation memory.",
         example_args: r#"{}"#,
     },
+    QueryInfo {
+        name: "lot.preview",
+        description: "The lot tool: from drags on the chart of a city (from and to in metres east and north of the chart centre, the first drag is the main rectangle) it gives the frame (turned along a street within road_snap_m, else along the contour lines of a slope, else north; turn adds 15° steps, deg sets the heading outright; each side at least min_side_m), the snapped rectangles (fine=true snaps to fine_m instead of cell_m), area, price (ground, levelling estimate), country, street distance, height difference, problems with points (water, street, plot, lot, outside, shape, country, licence) and suitability per facility kind with the reasons. ok=true means command (a lot.buy) can be sent as it is.",
+        example_args: r#"{"firm": 0, "city": 0, "drags": [[2400, -800, 2496, -736], [2496, -800, 2544, -768]], "turn": 0, "fine": false}"#,
+    },
+    QueryInfo {
+        name: "firm.lots",
+        description: "Lots a firm owns: city, country, frame, rectangles, area, price paid and the tick of the purchase.",
+        example_args: r#"{"firm": 0}"#,
+    },
 ];
 
 /// One example of every command.
@@ -259,6 +269,31 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
                 country: CountryId(1),
             },
             "Buy the postal licence of a foreign country whose state post is gone. The price rises with every earlier revocation there.",
+        ),
+        (
+            Command::LotBuy {
+                city: CityId(0),
+                frame: LotFrame {
+                    x_dm: 24_000,
+                    y_dm: -8_000,
+                    deg: 90,
+                },
+                rects: vec![
+                    LotRect {
+                        u_m: 0,
+                        v_m: 0,
+                        len_m: 96,
+                        wid_m: 64,
+                    },
+                    LotRect {
+                        u_m: 96,
+                        v_m: 0,
+                        len_m: 48,
+                        wid_m: 32,
+                    },
+                ],
+            },
+            "Buy land: joined rectangles in one frame on the chart of a city. The lot must not touch water, streets, town plots or other lots and must lie in one country (abroad only with a licence there). lot.preview gives the frame, the rectangles, the price and the problems.",
         ),
     ]
 }
@@ -306,6 +341,14 @@ pub fn event_examples() -> Vec<Event> {
             country: CountryId(1),
             price: Cents(2_500_000),
         },
+        Event::LotBought {
+            firm: FirmId(0),
+            lot: LotId(0),
+            city: CityId(0),
+            country: CountryId(0),
+            area_m2: 7_680,
+            price: Cents(1_536_000),
+        },
         Event::LicenseWarned {
             firm: FirmId(0),
             country: CountryId(1),
@@ -339,7 +382,10 @@ pub fn event_examples() -> Vec<Event> {
 #[allow(dead_code)]
 fn exhaustive(c: &Command, e: &Event) {
     match c {
-        Command::VehicleBuy { .. } | Command::PriceSetTier { .. } | Command::LicenseBuy { .. } => {}
+        Command::VehicleBuy { .. }
+        | Command::PriceSetTier { .. }
+        | Command::LicenseBuy { .. }
+        | Command::LotBuy { .. } => {}
     }
     match e {
         Event::GameStarted { .. }
@@ -350,6 +396,7 @@ fn exhaustive(c: &Command, e: &Event) {
         | Event::VehiclePurchased { .. }
         | Event::PriceTierChanged { .. }
         | Event::LicenseBought { .. }
+        | Event::LotBought { .. }
         | Event::LicenseWarned { .. }
         | Event::LicenseRevoked { .. }
         | Event::CitizenDeparted { .. }

@@ -91,6 +91,7 @@ ui-ranking-gap = …
 ui-balance-title = Bilanz
 ui-balance-cash = Kasse
 ui-balance-vehicles = Fahrzeuge (Zeitwert)
+ui-balance-land = Grundstücke (Kaufpreis)
 ui-balance-assets = Vermögen
 ui-balance-liabilities = Schulden
 ui-balance-equity = Unternehmenswert
@@ -119,6 +120,7 @@ ui-hud-speed-1 = Normales Tempo
 ui-hud-speed-2 = Doppeltes Tempo
 ui-hud-speed-3 = Dreifaches Tempo
 ui-hud-menu-build = Bauen (kommt bald)
+ui-hud-menu-land = Grundstück kaufen
 ui-hud-menu-routes = Routen (kommt bald)
 ui-hud-menu-staff = Personal (kommt bald)
 ui-hud-menu-finance = Finanzen und Bilanz
@@ -131,3 +133,41 @@ ui-minimap-zoom-out = Weiter weg
 ui-minimap-collapse = Karte ein- oder ausklappen
 # Tooltip des Knopfs, der Straßen, Gleise, Seewege und Grenzübergänge auf der Karte zeigt.
 ui-minimap-network = Fernnetz zeigen oder verbergen
+
+# Werkzeug „Grundstück kaufen“: schmales Panel rechts (Kaufdialog), Werte in drei Spalten: Beschriftungen höchstens 14 Zeichen. „Planieren“ ist eine Schätzung, bezahlt wird beim Bauen.
+ui-lot-title = Grundstück kaufen
+ui-lot-hint = Ziehen · Umschalt: anfügen · T: drehen · Alt: fein · Esc: neu
+ui-lot-area = Fläche
+ui-lot-price = Kaufpreis
+ui-lot-levelling = Planieren
+ui-lot-rise = Gefälle
+ui-lot-road = Zur Straße
+ui-lot-shore = Meeresufer
+ui-lot-buy = Kaufen
+ui-lot-cancel = Abbrechen
+# $m2 ist eine formatierte Zahl.
+ui-lot-square-metres = { $m2 } m²
+# $m ist eine formatierte Zahl.
+ui-lot-metres = { $m } m
+# $dm ist eine formatierte Zahl in Dezimetern.
+ui-lot-decimetres = { $dm } dm
+ui-lot-none = keine
+ui-lot-fits = geeignet
+# $first ist der fehlende Punkt.
+ui-lot-lacks = fehlt: { $first }
+# $first ist der erste fehlende Punkt, $more die Zahl der weiteren (mindestens 1).
+ui-lot-lacks-more = fehlt: { $first } und { $more } mehr
+ui-lot-missing-size = Größe
+ui-lot-missing-slope = ebenes Gelände
+ui-lot-missing-shore = Ufer
+ui-lot-missing-road = Zufahrt
+ui-lot-ready = Kann gekauft werden.
+ui-lot-bought = Grundstück gekauft.
+ui-lot-problem-shape = Flächen zu klein, zu groß oder nicht aneinander.
+ui-lot-problem-outside = Außerhalb des bebaubaren Gebiets.
+ui-lot-problem-water = Ein Teil liegt im Wasser.
+ui-lot-problem-street = Eine Straße liegt auf der Fläche.
+ui-lot-problem-plot = Grundstücke der Stadt liegen auf der Fläche.
+ui-lot-problem-lot = Ein anderes Grundstück liegt auf der Fläche.
+ui-lot-problem-country = Niemandsland oder mehr als ein Staat.
+ui-lot-problem-license = Ohne Zulassung in diesem Staat kein Kauf.

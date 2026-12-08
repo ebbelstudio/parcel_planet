@@ -46,6 +46,37 @@ Buy the postal licence of a foreign country whose state post is gone. The price 
 }
 ```
 
+### `lot.buy`
+
+Buy land: joined rectangles in one frame on the chart of a city. The lot must not touch water, streets, town plots or other lots and must lie in one country (abroad only with a licence there). lot.preview gives the frame, the rectangles, the price and the problems.
+
+```json
+{
+  "lot.buy": {
+    "city": 0,
+    "frame": {
+      "x_dm": 24000,
+      "y_dm": -8000,
+      "deg": 90
+    },
+    "rects": [
+      {
+        "u_m": 0,
+        "v_m": 0,
+        "len_m": 96,
+        "wid_m": 64
+      },
+      {
+        "u_m": 96,
+        "v_m": 0,
+        "len_m": 48,
+        "wid_m": 32
+      }
+    ]
+  }
+}
+```
+
 ## Ablehnungen
 
 | Code | Text-Schlüssel |
@@ -63,6 +94,14 @@ Buy the postal licence of a foreign country whose state post is gone. The price 
 | `license.buy.already_licensed` | `reject-license-buy-already-licensed` |
 | `license.buy.locked` | `reject-license-buy-locked` |
 | `license.buy.insufficient_funds` | `reject-license-buy-insufficient-funds` |
+| `lot.buy.unknown_city` | `reject-lot-buy-unknown-city` |
+| `lot.buy.bad_shape` | `reject-lot-buy-bad-shape` |
+| `lot.buy.outside_map` | `reject-lot-buy-outside-map` |
+| `lot.buy.water` | `reject-lot-buy-water` |
+| `lot.buy.blocked` | `reject-lot-buy-blocked` |
+| `lot.buy.no_country` | `reject-lot-buy-no-country` |
+| `lot.buy.no_license` | `reject-lot-buy-no-license` |
+| `lot.buy.insufficient_funds` | `reject-lot-buy-insufficient-funds` |
 
 ## Events
 
@@ -169,6 +208,21 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
     "firm": 0,
     "country": 1,
     "price": 2500000
+  }
+}
+```
+
+### `lot.bought`
+
+```json
+{
+  "lot.bought": {
+    "firm": 0,
+    "lot": 0,
+    "city": 0,
+    "country": 0,
+    "area_m2": 7680,
+    "price": 1536000
   }
 }
 ```
@@ -572,5 +626,21 @@ Object counts and estimated simulation memory.
 
 ```json
 {}
+```
+
+### `query.lot.preview`
+
+The lot tool: from drags on the chart of a city (from and to in metres east and north of the chart centre, the first drag is the main rectangle) it gives the frame (turned along a street within road_snap_m, else along the contour lines of a slope, else north; turn adds 15° steps, deg sets the heading outright; each side at least min_side_m), the snapped rectangles (fine=true snaps to fine_m instead of cell_m), area, price (ground, levelling estimate), country, street distance, height difference, problems with points (water, street, plot, lot, outside, shape, country, licence) and suitability per facility kind with the reasons. ok=true means command (a lot.buy) can be sent as it is.
+
+```json
+{"firm": 0, "city": 0, "drags": [[2400, -800, 2496, -736], [2496, -800, 2544, -768]], "turn": 0, "fine": false}
+```
+
+### `query.firm.lots`
+
+Lots a firm owns: city, country, frame, rectangles, area, price paid and the tick of the purchase.
+
+```json
+{"firm": 0}
 ```
 

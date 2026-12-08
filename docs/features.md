@@ -262,3 +262,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/house_doors.rs`, `crates/client/src/world/walk.rs`
 - Darf nicht kaputtgehen: jedes Code-Haus, das ein Gebäude der Simulation ist, hat ein eigenes Haupttürblatt; es sitzt geschlossen genau dort, wo es im zusammengeführten Haus säße, und schwingt um sein Scharnier, wenn ein Einwohner aus- oder eintritt; nur die Haupttür öffnet sich.
 - Wächter: `only_the_main_door_of_a_game_building_opens`, `an_open_door_turns_about_its_hinge_in_the_house_frame`, `figures_follow_their_legs_and_wait_facing_the_crossing`
+
+## Grundstücke kaufen
+- Thread: Grundstückskauf
+- Konzept: `docs/konzepte/grundstueckskauf.md`
+- Dateien: `crates/sim/src/estate.rs`, `crates/sim/src/query_lots.rs`, `balance/land.ron`, `crates/client/src/world/lots.rs`
+- Darf nicht kaputtgehen: ein Grundstück sind rechteckige Flächen auf dem Bauraster, die Kante an Kante hängen; nie über Wasser, Straßen, Stadtgrundstücken, fremden Grundstücken, Niemandsland oder ohne Zulassung; nahe einer Straße liegt es parallel und bündig an ihr; der Kauf zahlt an die Staatskasse und lässt das Eigenkapital gleich; derselbe Boden wird nie zweimal verkauft; der Dialog nennt Preis und Eignung je Anlagentyp.
+- Wächter: `land_is_bought_once_and_keeps_its_value`, `joined_rectangles_make_one_lot_and_apart_they_do_not`, `water_streets_and_town_plots_cannot_be_bought`, `a_lot_near_a_street_turns_along_it_and_starts_at_its_edge`, `land_lies_wholly_in_one_country`, `land_costs_money_the_firm_must_have`, `the_dialog_says_what_a_lot_is_good_for`, `land_balance_must_be_consistent`, `panel_names_the_first_problem_and_what_sites_lack`

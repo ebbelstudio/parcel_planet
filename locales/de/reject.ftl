@@ -16,3 +16,13 @@ reject-license-buy-already-licensed = Das Unternehmen hat hier schon eine Zulass
 reject-license-buy-locked = Die Zulassung wurde entzogen. Neukauf ab Tag { $day }.
 # $needed und $available sind formatierte Geldbeträge.
 reject-license-buy-insufficient-funds = Nicht genug Geld: { $needed } nötig, { $available } verfügbar.
+# Grundstückskauf (Werkzeug „Grundstück kaufen“). $x und $y sind Meter auf der Stadtkarte, $problems die Zahl der Problemstellen.
+reject-lot-buy-unknown-city = Diese Stadt gibt es nicht.
+reject-lot-buy-bad-shape = Die Fläche passt nicht: Rechtecke zu klein, zu groß, überlappend oder nicht aneinander.
+reject-lot-buy-outside-map = Die Fläche reicht über das Gebiet hinaus, in dem gebaut werden kann.
+reject-lot-buy-water = Ein Teil der Fläche liegt im Wasser.
+reject-lot-buy-blocked = Auf der Fläche liegen Straßen, Grundstücke der Stadt oder ein anderes Grundstück.
+reject-lot-buy-no-country = Die Fläche liegt im Niemandsland oder in mehr als einem Staat.
+reject-lot-buy-no-license = In diesem Staat darf das Unternehmen ohne Zulassung kein Land kaufen.
+# $needed und $available sind formatierte Geldbeträge.
+reject-lot-buy-insufficient-funds = Nicht genug Geld: { $needed } nötig, { $available } verfügbar.

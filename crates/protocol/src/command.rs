@@ -1,7 +1,7 @@
 //! Commands: the only way to change the game state.
 
 use crate::event::EventEnvelope;
-use crate::ids::{AddOnId, CountryId, FirmId, ParcelTierId, PriceTierId, VehicleModelId};
+use crate::ids::{AddOnId, CityId, CountryId, FirmId, ParcelTierId, PriceTierId, VehicleModelId};
 use crate::reject::Reject;
 use crate::units::Tick;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,25 @@ pub const COMMAND_VERSION: u16 = 1;
 pub enum ServiceRef {
     Parcel(ParcelTierId),
     AddOn(AddOnId),
+}
+
+/// The local raster of a lot on the chart of a city: origin in decimetres
+/// east and north of the chart's centre, `deg` the compass heading of the
+/// length axis (u). The width axis (v) points 90 degrees clockwise of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LotFrame {
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub deg: u16,
+}
+
+/// One rectangle of a lot in its frame, in whole metres.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct LotRect {
+    pub u_m: i32,
+    pub v_m: i32,
+    pub len_m: u32,
+    pub wid_m: u32,
 }
 
 /// A game command. Names follow `<area>.<verb>`. Every command is something
@@ -36,6 +55,14 @@ pub enum Command {
     /// Buy the postal licence of a country whose state post is gone.
     #[serde(rename = "license.buy")]
     LicenseBuy { country: CountryId },
+    /// Buy land: one or more joined rectangles in one frame on the chart
+    /// of a city. `lot.preview` gives a valid frame and rectangles.
+    #[serde(rename = "lot.buy")]
+    LotBuy {
+        city: CityId,
+        frame: LotFrame,
+        rects: Vec<LotRect>,
+    },
 }
 
 impl Command {
@@ -45,6 +72,7 @@ impl Command {
             Command::VehicleBuy { .. } => "vehicle.buy",
             Command::PriceSetTier { .. } => "price.set_tier",
             Command::LicenseBuy { .. } => "license.buy",
+            Command::LotBuy { .. } => "lot.buy",
         }
     }
 }

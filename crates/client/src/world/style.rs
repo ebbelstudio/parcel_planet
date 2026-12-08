@@ -49,6 +49,8 @@ pub struct WorldStyle {
     pub cover_radius_m: f64,
     pub flower_radius_m: f64,
     pub water_fill_m: f32,
+    /// Lines of the lot tool (`world/lots.rs`).
+    pub lot_tool: LotToolStyle,
     pub water_alpha: f32,
     pub water_flow_m_per_s: f32,
     pub road_class: String,
@@ -230,6 +232,16 @@ pub struct MinimapStyle {
     /// reaches around a city.
     pub radius_m: f32,
     pub land_deg: f32,
+}
+
+/// Outline and problem marks of the lot tool: line width in pixels, height
+/// above the ground, half size of a problem cross.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LotToolStyle {
+    pub line_px: f32,
+    pub lift_m: f32,
+    pub cross_m: f32,
 }
 
 /// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.

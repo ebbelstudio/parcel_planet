@@ -87,6 +87,7 @@ impl ContentSet {
         keys.extend(self.biomes.values().map(|b| b.name_key.clone()));
         keys.extend(self.resources.values().map(|r| r.name_key.clone()));
         keys.extend(self.industries.values().map(|i| i.name_key.clone()));
+        keys.extend(self.balance.land.sites.iter().map(|s| s.name_key.clone()));
         for p in self.grid_parts.values() {
             keys.insert(p.name_key.clone());
             keys.insert(p.desc_key.clone());

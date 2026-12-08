@@ -571,3 +571,35 @@ fn a_hall_needs_a_zone_and_only_a_hall_has_a_forecourt() {
         );
     }
 }
+
+#[test]
+fn land_balance_must_be_consistent() {
+    let root = scratch("land");
+    let path = root.join("balance/land.ron");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let edits = [
+        // A coarse raster that is no multiple of the fine one, a site twice,
+        // a site wider than it is long.
+        ("cell_m: 8,", "cell_m: 7,"),
+        ("SiteRule(id: \"parcel_centre\"", "SiteRule(id: \"depot\""),
+        ("min_length_m: 48, min_width_m: 32", "min_length_m: 32, min_width_m: 48"),
+    ];
+    let mut broken = text.clone();
+    for (from, to) in edits {
+        assert!(broken.contains(from), "{from}");
+        broken = broken.replacen(from, to, 1);
+    }
+    std::fs::write(&path, broken).unwrap();
+    let errors = errors_for(&root);
+    let err = |field: &str, part: &str| {
+        errors.iter().any(|e| {
+            e.entry.as_deref() == Some("land")
+                && e.field.as_deref() == Some(field)
+                && e.message.contains(part)
+        })
+    };
+    assert!(err("cell_m", "multiple"), "{errors:?}");
+    assert!(err("sites", "twice"), "{errors:?}");
+    assert!(err("sites", "min_width_m"), "{errors:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}

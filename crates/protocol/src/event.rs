@@ -5,6 +5,7 @@
 
 use crate::command::ServiceRef;
 use crate::ids::{
+    LotId,
     BuildingId, CitizenId, CityId, CountryId, FirmId, ManufacturerId, PriceTierId, VehicleId,
     VehicleModelId,
 };
@@ -58,6 +59,7 @@ pub enum MoneyReason {
     VehicleMaintenance,
     LicensePurchase,
     LicenseFee,
+    LandPurchase,
 }
 
 /// Why a postal licence was warned or revoked.
@@ -167,6 +169,16 @@ pub enum Event {
         country: CountryId,
         price: Cents,
     },
+    /// A firm bought land; the price went to the treasury of `country`.
+    #[serde(rename = "lot.bought")]
+    LotBought {
+        firm: FirmId,
+        lot: LotId,
+        city: CityId,
+        country: CountryId,
+        area_m2: u32,
+        price: Cents,
+    },
     /// A licence breach: `warnings` now count within the warning period.
     #[serde(rename = "license.warned")]
     LicenseWarned {
@@ -214,6 +226,7 @@ impl Event {
             Event::VehiclePurchased { .. } => "vehicle.purchased",
             Event::PriceTierChanged { .. } => "price.tier_changed",
             Event::LicenseBought { .. } => "license.bought",
+            Event::LotBought { .. } => "lot.bought",
             Event::LicenseWarned { .. } => "license.warned",
             Event::LicenseRevoked { .. } => "license.revoked",
             Event::CitizenDeparted { .. } => "citizen.departed",
