@@ -1,0 +1,23 @@
+{
+  "id": "bld_kit_dormer",
+  "object": "small roof dormer without the roof around it, one window in the front, little gable roof in terracotta tiles with a small overhang, cream plaster cheeks",
+  "suffix": "single modular facade piece for a building kit, seen from the front, flat back, straight left and right edges, no ground, no roof, nothing else around it",
+  "size_m": [
+    1.3,
+    1.4,
+    null
+  ],
+  "fit_axis": "box",
+  "target_polycount": 400,
+  "triangles": [
+    40,
+    400
+  ],
+  "kit": {
+    "kind": "roof",
+    "cells": 1,
+    "height_m": 1.4
+  },
+  "_doc": "Module of the modular house kit (stage 1). After the pipeline, tools/asset-pipeline/blender/kit_fit.py fits it to the grid of assets/pipeline/kit.json and writes assets/models/kit/. The stand-in until then: procgen::modkit::placeholder.",
+  "version": 1
+}

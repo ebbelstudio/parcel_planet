@@ -1,0 +1,23 @@
+{
+  "id": "bld_kit_cornice",
+  "object": "short straight piece of a stone cornice, two rounded steps, white stone",
+  "suffix": "single modular facade piece for a building kit, seen from the front, flat back, straight left and right edges, no ground, no roof, nothing else around it",
+  "size_m": [
+    2.0,
+    null,
+    null
+  ],
+  "fit_axis": "x",
+  "target_polycount": 200,
+  "triangles": [
+    40,
+    400
+  ],
+  "kit": {
+    "kind": "overlay",
+    "cells": 1,
+    "height_m": 0.3
+  },
+  "_doc": "Module of the modular house kit (stage 1). After the pipeline, tools/asset-pipeline/blender/kit_fit.py fits it to the grid of assets/pipeline/kit.json and writes assets/models/kit/. The stand-in until then: procgen::modkit::placeholder.",
+  "version": 1
+}
