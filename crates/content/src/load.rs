@@ -1471,8 +1471,8 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     if st.reserve_permille < 1000 || st.grow_permille <= 1000 {
         bad.push("reserve_permille must be at least 1000, grow_permille above 1000");
     }
-    if st.ring_swing_permille > 400 {
-        bad.push("ring_swing_permille is at most 400");
+    if st.ring_swing_permille > 400 || st.centre.edge_swing_permille > 400 {
+        bad.push("ring_swing_permille and edge_swing_permille are at most 400");
     }
     if st.centre.radius_permille > 1000
         || st.ring_radius_permille > 1000

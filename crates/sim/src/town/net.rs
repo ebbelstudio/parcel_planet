@@ -3,8 +3,8 @@
 //! that follow the direction field.
 
 use super::geom::{
-    Grid, P, along, angle_diff, crossing, dist, dist2, inside, length, project, resample, simplify,
-    smooth, step,
+    Grid, P, along, angle_diff, crossing, dist, dist2, in_core, inside, length, project, resample,
+    simplify, smooth, step,
 };
 use super::graph;
 use super::site::{BANK, DRY, RIVER, SEA, SiteMap};
@@ -120,7 +120,12 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     }
 
     fn central(&self, q: P) -> bool {
-        dist2(q, self.m) < self.centre_radius * self.centre_radius
+        in_core(
+            q,
+            self.m,
+            self.centre_radius,
+            self.p.centre.edge_swing_permille,
+        )
     }
 
     /// Distance between streets along the field: two plot depths and the

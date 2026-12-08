@@ -212,7 +212,7 @@ WorldStyle(
     minimap: (
         size_px: 240.0,
         margin_px: 12.0,
-        grid_n: 64,
+        grid_n: 128,
         fov_deg: 30.0,
         distance: 5.2,
         min_distance: 2.4,
@@ -223,7 +223,9 @@ WorldStyle(
         click_px: 4.0,
         pick_deg: 8.0,
         relief: 0.03,
-        light_lux: 9000.0,
+        night: "shadow",
+        night_alpha: 0.16,
+        night_scale: 1.04,
         biomes: {
             "ocean": "water_deep",
             "lake": "water_shallow",
@@ -253,17 +255,30 @@ WorldStyle(
         capital_scale: 1.4,
         here_scale: 1.8,
         atmosphere: "sky_blue",
-        atmosphere_alpha: 0.3,
+        atmosphere_alpha: 0.12,
         atmosphere_scale: 1.08,
         // country colours by colour index, as the flags (procgen.ron country.main)
-        countries: ["coral", "roof_slate", "mustard", "conifer", "wood", "mint"],
-        country_mix: 0.7,
-        border: "light",
-        border_width: 0.012,
+        countries: ["coral", "sky_blue", "mustard", "meadow", "lilac", "rose"],
+        // the political map: countries as pastel areas (this share of the
+        // light colour mixed in), land without a country and the sea in
+        // paper colours, dark borders, a finer coast line
+        country_pastel: 0.25,
+        sea_pastel: 0.55,
+        map_light: "light",
+        map_land: "plaster_cream",
+        map_sea: "glass",
+        border: "shadow",
+        border_width: 0.01,
         border_lift: 0.004,
-        border_level: 2,
+        border_level: 1,
+        coast: "roof_slate",
+        coast_width: 0.005,
+        // sea routes always show, as dashes and gaps of this many degrees
+        sea_route: "water_deep",
+        sea_width: 0.006,
+        sea_dash_deg: 1.2,
         // air routes have no line of their own: they follow the great circle
-        network: {"road": "asphalt", "rail": "shadow", "sea": "glass"},
+        network: {"road": "asphalt", "rail": "shadow"},
         network_width: 0.008,
         crossing: "light",
         crossing_radius: 0.014,

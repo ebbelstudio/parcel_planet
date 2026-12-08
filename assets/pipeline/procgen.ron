@@ -193,7 +193,7 @@
         "garden.rim_stones": ["rock", "concrete", "rock"],
         "roof.chimney_plaster": ["plaster_cream", "plaster_peach"],
         // the fixed country colours (one per country) and the neutral beside them on a flag
-        "country.main": ["coral", "roof_slate", "mustard", "conifer", "wood", "mint"],
+        "country.main": ["coral", "sky_blue", "mustard", "meadow", "lilac", "rose"],
         "flag.second": ["light", "plaster_cream"],
     },
     numbers: {

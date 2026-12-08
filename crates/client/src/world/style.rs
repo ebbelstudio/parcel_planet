@@ -123,7 +123,11 @@ pub struct MinimapStyle {
     pub pick_deg: f32,
     /// Height of the highest land above the sea, globe radii.
     pub relief: f32,
-    pub light_lux: f32,
+    /// The night side: a shade of this colour and strength over the map,
+    /// this much larger than the globe.
+    pub night: String,
+    pub night_alpha: f32,
+    pub night_scale: f32,
     /// Biome key to palette id.
     pub biomes: std::collections::BTreeMap<String, String>,
     /// Letter of `world.globe` rows to biome key.
@@ -142,8 +146,15 @@ pub struct MinimapStyle {
     /// The six country colours by colour index of `world.countries`, the
     /// same palette ids as the set `country.main` of the flags.
     pub countries: Vec<String>,
-    /// Share of the country colour in the land colour of its cells.
-    pub country_mix: f32,
+    /// The political map: countries are pastel areas (this share of
+    /// `map_light` mixed into the country colour), land without a country
+    /// is `map_land`, sea and lakes are `map_sea`.
+    pub country_pastel: f32,
+    /// The same for the sea.
+    pub sea_pastel: f32,
+    pub map_light: String,
+    pub map_land: String,
+    pub map_sea: String,
     /// Border lines between countries: colour, width in globe radii, how
     /// far they float above the relief, and the level asked of
     /// `world.borders` (each level keeps every second point).
@@ -151,6 +162,14 @@ pub struct MinimapStyle {
     pub border_width: f32,
     pub border_lift: f32,
     pub border_level: u64,
+    /// Coast line of the political map.
+    pub coast: String,
+    pub coast_width: f32,
+    /// Sea routes of the network, always shown as dashes: colour and the
+    /// width, and the length of a dash and of a gap in degrees on the globe.
+    pub sea_route: String,
+    pub sea_width: f32,
+    pub sea_dash_deg: f32,
     /// Long-distance network, switched on with the network button: colour
     /// per mode of `world.network` (modes without a colour are not drawn),
     /// line width, and the dots of the border crossings.
@@ -396,7 +415,7 @@ mod tests {
         used.extend(style.plots.end_wall_colors.iter());
         let m = &style.minimap;
         used.extend(m.biomes.values());
-        used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere]);
+        used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere, &m.night]);
         for biome in m.letters.values() {
             assert!(m.biomes.contains_key(biome), "letter for unknown biome {biome}");
         }

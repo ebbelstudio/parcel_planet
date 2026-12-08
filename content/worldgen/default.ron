@@ -172,6 +172,8 @@ WorldGen(
         centre: (
             min_population: 400,
             radius_permille: 450,
+            // Der Rand des Kerns ist kein Kreis.
+            edge_swing_permille: 200,
             square_radius_m: 22,
             // Hauptstraßen verlassen den Markt in Verlängerung seiner Seiten.
             exit_m: 56,
@@ -207,7 +209,7 @@ WorldGen(
             depth_min_m: 20,
             depth_max_m: 30,
             // Gärten wachsen in das, was in der Blockmitte übrig bleibt.
-            reach_m: 40,
+            reach_m: 70,
             front_m: (2, 4),
             back_min_m: 4,
             side_min_m: 1,

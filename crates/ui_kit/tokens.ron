@@ -26,9 +26,9 @@
             "#5D6A7A", "#8DBF5A", "#F2B98B", "#A4704A",
         ],
         // The six country colours by colour index of world.countries: the
-        // palette colours coral, roof_slate, mustard, conifer, wood, mint,
+        // palette colours coral, sky_blue, mustard, meadow, lilac, rose,
         // as on flags and the minimap.
-        country: ["#EE6C4D", "#5D6A7A", "#F2B33D", "#3D6B4C", "#A4704A", "#7FD1AE"],
+        country: ["#EE6C4D", "#6BA8E0", "#F2B33D", "#8DBF5A", "#A88BD0", "#E78FB3"],
     ),
     // How interaction states change a fill: mix towards text_primary by these shares.
     state: (
