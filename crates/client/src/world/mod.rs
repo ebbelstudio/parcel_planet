@@ -939,7 +939,7 @@ fn populate(
         }
         let house = world.spawn((
             Transform::from_translation(frame.to_scene(x, y, h))
-                .with_rotation(rotation)
+                .with_rotation(rotation * Quat::from_rotation_y(f32::from(style.model_turn_deg.get(&model).copied().unwrap_or(0)).to_radians()))
                 .with_scale(Vec3::new(sx, 1.0, sz)),
             Visibility::default(),
             WantsModel { id: model.clone() },
@@ -1019,7 +1019,7 @@ fn populate(
         }
     }
     world.insert_resource(parked::ParkedCars::new(car_places));
-    for (i, mesh) in plots::fences(&kit, seed, &housed) {
+    for (i, mesh) in plots::fences(&kit, seed, &housed, style.plots.hedge_percent) {
         drape.put(grid, &frame, style.chunk_cells, housed[i].centre, &mesh, housed[i].yaw());
     }
     let mut wedges = procgen::Mesh::new();
