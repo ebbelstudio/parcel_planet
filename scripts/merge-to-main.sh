@@ -86,3 +86,5 @@ echo "$head" > "$common/pp-merge-gate"
 git -C "$main_dir" merge --ff-only "$head"
 echo "$(date '+%Y-%m-%d %H:%M:%S') $branch $head" >> "$common/pp-merge-gate.log"
 echo "== main is now $branch ($(git log -1 --format='%h %s' "$head"))"
+# Clean up behind the merge: old build units and incremental of this worktree.
+"$wt/scripts/clean-targets.sh" --after-merge "$wt" || true
