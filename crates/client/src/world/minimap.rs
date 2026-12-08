@@ -1130,13 +1130,53 @@ pub fn sun_dir(here: Vec3, hour: f32) -> Vec3 {
     Quat::from_rotation_y(-(hour - 12.0) * 15f32.to_radians()) * flat
 }
 
-/// Turns the globe's night shade with the time of day, so the line between day
-/// and night shows on the minimap.
-pub fn sun(map: Res<Minimap>, day: Res<super::daylight::Daylight>, mut lights: Query<&mut Transform, With<GlobeSun>>) {
-    let Some(here) = map.current.and_then(|c| map.globe.cities.iter().find(|g| g.id == c)).map(|g| g.dir) else {
+/// Direction to the sun in the scene frame of the globe, from the game
+/// (`world.summary` sun_dir, planet frame in millionths). Read a few times a
+/// second, it moves 15° an hour.
+#[derive(Resource, Default)]
+pub struct SunFromGame(pub Option<Vec3>);
+
+pub fn follow_sun(
+    time: Res<Time>,
+    link: Option<Res<super::GameLink>>,
+    mut sun: ResMut<SunFromGame>,
+    mut since: Local<f32>,
+) {
+    *since += time.delta_secs();
+    if *since < SUN_READ_S && sun.0.is_some() {
+        return;
+    }
+    *since = 0.0;
+    let Some(link) = link else {
         return;
     };
-    let towards = sun_dir(here, day.hour);
+    let summary = link.query("world.summary", &serde_json::json!({})).unwrap_or_default();
+    let k = |i: usize| summary["sun_dir"][i].as_f64().map(|v| v as f32 / 1_000_000.0);
+    sun.0 = (|| Some(scene([k(0)?, k(1)?, k(2)?]).normalize_or_zero()))().filter(|d| d.length_squared() > 0.5);
+}
+
+/// Seconds between two readings of the sun's direction from the game.
+const SUN_READ_S: f32 = 0.5;
+
+/// Turns the globe's night shade with the time of day, so the line between
+/// day and night shows on the minimap: the game's sun, or while the view is
+/// held at an hour (`world.daylight`) the sun of that local hour.
+pub fn sun(
+    map: Res<Minimap>,
+    day: Res<super::daylight::Daylight>,
+    game: Res<SunFromGame>,
+    mut lights: Query<&mut Transform, With<GlobeSun>>,
+) {
+    let held = day.hour_override.is_some();
+    let towards = match game.0 {
+        Some(d) if !held => d,
+        _ => {
+            let Some(here) = map.current.and_then(|c| map.globe.cities.iter().find(|g| g.id == c)).map(|g| g.dir) else {
+                return;
+            };
+            sun_dir(here, day.hour)
+        }
+    };
     for mut t in &mut lights {
         t.rotation = Transform::default().looking_to(-towards, Vec3::Y).rotation;
     }

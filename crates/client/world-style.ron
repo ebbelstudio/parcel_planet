@@ -34,6 +34,8 @@ WorldStyle(
     plots: (
         end_wall_m: 0.3,
         end_wall_eave: 0.8,
+        end_wall_tolerance_m: 0.3,
+        end_wall_step_m: 0.5,
         end_wall_colors: ["plaster_cream", "brick", "plaster_peach"],
         park_trees: ["nat_tree_a", "nat_tree_c", "nat_tree_e"],
         park_props: ["prop_fountain_a", "prop_playground_a"],

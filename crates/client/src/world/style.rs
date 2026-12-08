@@ -273,6 +273,10 @@ pub struct CargoStyle {
 pub struct PlotStyle {
     pub end_wall_m: f32,
     pub end_wall_eave: f32,
+    /// Firewalls follow the model's side: points this close to the side
+    /// plane count, the highest per piece of depth this long.
+    pub end_wall_tolerance_m: f32,
+    pub end_wall_step_m: f32,
     pub end_wall_colors: Vec<String>,
     pub park_trees: Vec<String>,
     pub park_props: Vec<String>,
