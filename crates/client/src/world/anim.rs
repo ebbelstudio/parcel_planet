@@ -421,6 +421,8 @@ pub fn drive(
 /// `docs/specs/fussgaenger.md`): `ms_in_leg` of `leg_ms` game milliseconds
 /// have passed, `walked_m` metres were covered on foot. Doors and getting in
 /// or out stretch their clip over the whole leg.
+// the view of the city takes these up when it draws boarding (agents.rs)
+#[allow(dead_code)]
 pub fn leg_motion(library: &FigureLibrary, leg: &str, ms_in_leg: f32, leg_ms: f32, walked_m: f32, bag: bool) -> Motion {
     let share = if leg_ms > 0.0 { (ms_in_leg / leg_ms).clamp(0.0, 1.0) } else { 1.0 };
     let stretched = |clip: &'static str| Motion { clip, time: share * library.table.get(clip).map_or(0.0, |c| c.length_s) };
@@ -440,6 +442,8 @@ pub fn leg_motion(library: &FigureLibrary, leg: &str, ms_in_leg: f32, leg_ms: f3
 /// How far a door stands open (0 shut, 1 open) on a leg: the house door
 /// while stepping out or in, the car door while getting in or out. It opens
 /// over the first quarter of the leg and shuts over the last.
+// the view of the city takes these up when it draws boarding (agents.rs)
+#[allow(dead_code)]
 pub fn door_open(leg: &str, ms_in_leg: f32, leg_ms: f32) -> f32 {
     if !matches!(leg, "exit" | "enter" | "board" | "alight") || leg_ms <= 0.0 {
         return 0.0;
