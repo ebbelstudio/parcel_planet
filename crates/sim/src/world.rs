@@ -236,14 +236,20 @@ fn assign_plots(
                 // the trade.)
                 t.kind != BuildingKind::Home && (!first || t.zone.is_some_and(|z| z <= zone))
             }
-            _ => t.zone != Some(content::Zone::Industry),
+            // (A hall stands in an estate only.)
+            _ => t.zone != Some(content::Zone::Industry) && t.hall.is_none(),
         }
     };
-    let estate_first: Vec<(i64, u32)> = order
+    // In the estates the largest plots come first, for the largest halls.
+    let mut estate_first: Vec<(i64, u32)> = order
         .iter()
         .copied()
         .filter(|&(_, pi)| zones[pi as usize] >= content::Zone::Trade)
         .collect();
+    estate_first.sort_by_key(|&(d, pi)| {
+        let (mw, md) = layout.plots[pi as usize].house_max_dm;
+        (std::cmp::Reverse(u64::from(mw) * u64::from(md)), d, pi)
+    });
     let firsts = estate_first.len();
     let order: Vec<(i64, u32)> = estate_first.into_iter().chain(order).collect();
     let mut placed = vec![u32::MAX; planned.len()];
@@ -269,7 +275,16 @@ fn assign_plots(
         let (mw, md) = plot.house_max_dm;
         let fits = |ti: u16, exact: bool| {
             let (fw, fd) = ty(ti).footprint_m;
+            if ty(ti).hall.is_some() {
+                // A hall is built as large as the plot lets it.
+                let least = streets.hall_min_permille;
+                return mw * 100 >= fw * least && md * 100 >= fd * least;
+            }
             (if exact { fw * 10 == mw } else { fw * 10 <= mw }) && fd * 10 <= md
+        };
+        let whole = |ti: u16| {
+            let (fw, fd) = ty(ti).footprint_m;
+            fw * 10 <= mw && fd * 10 <= md
         };
         let mut ground: Option<u16> = None;
         let (i, ti) = if plot.attached {
@@ -374,6 +389,7 @@ fn assign_plots(
                                 let t = ty(ti);
                                 let moves_in = t.kind == BuildingKind::Shop || t.ground.is_some();
                                 moves_in
+                                    && t.hall.is_none()
                                     && t.form == BuildingForm::Detached
                                     && !queues[ti as usize].is_empty()
                                     && fits(ti, false)
@@ -414,7 +430,12 @@ fn assign_plots(
                 .filter(|&ti| {
                     !queues[ti as usize].is_empty() && fits(ti, false) && allowed(ti, zone, first)
                 })
-                .min_by_key(|&ti| (flats[ti as usize], std::cmp::Reverse(ty(ti).footprint_m.0)))
+                .min_by_key(|&ti| {
+                    let (fw, fd) = ty(ti).footprint_m;
+                    // (In an estate the largest hall the plot holds whole.)
+                    let size = if zone >= content::Zone::Trade { fw * fd } else { fw };
+                    (flats[ti as usize], !whole(ti), std::cmp::Reverse(size))
+                })
             else {
                 continue;
             };
@@ -423,11 +444,23 @@ fn assign_plots(
         let (fw, fd) = ty(ti).footprint_m;
         // Attached houses fill the plot width so that rows close up.
         let w = if plot.attached { mw } else { fw * 10 };
-        town::place_house(plot, (w, fd * 10));
-        town::settle_yard(plot, streets);
-        // A yard to work in, not a garden, in an estate.
-        if zone >= content::Zone::Trade && plot.yard == town::Yard::Garden {
+        if let Some(trade) = ty(ti).hall {
+            // A hall is as large as the plot lets it be, and has a yard
+            // to load in: a supermarket faces its car park, its gates are
+            // at the back.
+            town::place_house(plot, ((fw * 10).min(mw), (fd * 10).min(md)));
             plot.yard = town::Yard::Paved;
+            plot.hall_yard = Some(match trade {
+                content::HallTrade::Market => content::HallYard::Front,
+                _ => content::HallYard::Back,
+            });
+        } else {
+            town::place_house(plot, (w, fd * 10));
+            town::settle_yard(plot, streets);
+            // A yard to work in, not a garden, in an estate.
+            if zone >= content::Zone::Trade && plot.yard == town::Yard::Garden {
+                plot.yard = town::Yard::Paved;
+            }
         }
         plot.building = Some(first_building + i as u32);
         plot.storeys = storeys(ty(ti), pi);
@@ -781,16 +814,26 @@ pub fn generate(
                 planned.push((type_index(bt), b.kind, b.residents, 0));
             }
         }
+        // Some types come with the size of the town only.
+        let for_town = |list: &[(BuildingTypeId, u32)]| -> Vec<(BuildingTypeId, u32)> {
+            let fit: Vec<_> = list
+                .iter()
+                .filter(|(bt, _)| content.buildings[bt].min_population <= pop)
+                .cloned()
+                .collect();
+            if fit.is_empty() { list.to_vec() } else { fit }
+        };
+        let (shop_types, work_types) = (for_town(&wg.shops), for_town(&wg.workplaces));
         let shops = (pop / wg.citizens_per_shop).max(1);
         let mut jobs = 0u32;
         for _ in 0..shops {
-            let (bt, _) = &wg.shops[rng.weighted(&wg.shops)];
+            let (bt, _) = &shop_types[rng.weighted(&shop_types)];
             let b = &content.buildings[bt];
             jobs += b.jobs;
             planned.push((type_index(bt), b.kind, 0, b.jobs));
         }
         while jobs < employed {
-            let (bt, _) = &wg.workplaces[rng.weighted(&wg.workplaces)];
+            let (bt, _) = &work_types[rng.weighted(&work_types)];
             let b = &content.buildings[bt];
             jobs += b.jobs;
             planned.push((type_index(bt), b.kind, 0, b.jobs));
@@ -822,16 +865,41 @@ pub fn generate(
         let fronts: Vec<u32> = planned
             .iter()
             .map(|p| &content.buildings[type_ids[p.0 as usize]])
-            .filter(|b| b.form == BuildingForm::Detached)
+            .filter(|b| b.form == BuildingForm::Detached && b.hall.is_none())
             // (Two metres more: sides that run askew take from the house.)
             .map(|b| b.footprint_m.0.max(8) + 2 * st.plots.side_min_m + 2)
             .collect();
         let estate_fronts: Vec<u32> = planned
             .iter()
             .map(|p| &content.buildings[type_ids[p.0 as usize]])
-            .filter(|b| b.zone.is_some())
+            .filter(|b| b.zone.is_some() && b.hall.is_none())
             .map(|b| b.footprint_m.0 + 2 * st.plots.side_min_m + 2)
             .collect();
+        // The plot of a hall: land to its sides, a forecourt before it
+        // and a yard behind it; the largest first.
+        let hall_plot = |b: &content::Building| {
+            let (fw, fd) = b.footprint_m;
+            let side = fw * st.hall_margin_permille.0 / 1000;
+            let extra = fd * st.hall_margin_permille.1 / 1000;
+            let front = b.forecourt_m + extra / 3;
+            let back = extra - extra / 3;
+            let least = fd * st.hall_min_permille / 1000;
+            town::HallPlot {
+                width_m: fw + 2 * side,
+                depth_m: front + fd + back,
+                depth_min_m: front + least + back,
+                front_m: front,
+                side_m: side,
+                back_m: back,
+            }
+        };
+        let mut hall_plots: Vec<town::HallPlot> = planned
+            .iter()
+            .map(|p| &content.buildings[type_ids[p.0 as usize]])
+            .filter(|b| b.hall.is_some())
+            .map(hall_plot)
+            .collect();
+        hall_plots.sort_by_key(|h| std::cmp::Reverse((h.width_m * h.depth_m, h.width_m)));
         // Row plots as wide as what will stand in the rows: flats, shops
         // and offices as they are, small homes as the row houses of
         // their wealth.
@@ -847,7 +915,7 @@ pub fn generate(
             .enumerate()
             .filter_map(|(i, p)| {
                 let t = &content.buildings[type_ids[p.0 as usize]];
-                if t.form != BuildingForm::Detached {
+                if t.form != BuildingForm::Detached || t.hall.is_some() {
                     return None;
                 }
                 if t.kind == BuildingKind::Home && !flats[p.0 as usize] {
@@ -877,7 +945,15 @@ pub fn generate(
                 .iter()
                 .map(|p| &content.buildings[type_ids[p.0 as usize]])
                 .filter(|b| b.zone == Some(zone))
-                .map(|b| u64::from(b.footprint_m.0 * b.footprint_m.1))
+                .map(|b| {
+                    if b.hall.is_some() {
+                        let h = hall_plot(b);
+                        u64::from(h.width_m * h.depth_m)
+                    } else {
+                        let w = b.footprint_m.0 + 2 * st.plots.side_min_m + 2;
+                        u64::from(w * st.plots.depth_m)
+                    }
+                })
                 .sum::<u64>()
                 * u64::from(st.zone_plot_permille)
                 / 1000
@@ -913,8 +989,9 @@ pub fn generate(
                     // (An estate grows with a town laid out again larger.)
                     estates_m2: (
                         estates_m2.0 * radius * radius / (first_radius * first_radius),
-                        estates_m2.1,
+                        estates_m2.1 * radius * radius / (first_radius * first_radius),
                     ),
+                    hall_plots: &hall_plots,
                 };
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(

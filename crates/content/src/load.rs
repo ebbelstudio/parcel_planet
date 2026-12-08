@@ -741,8 +741,14 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             }
             _ => {}
         }
-        if b.models.is_empty() {
+        if b.models.is_empty() && b.hall.is_none() {
             ctx.entry_error("building", id, "models", "needs at least one model");
+        }
+        if b.hall.is_some() && (b.zone.is_none() || b.form != BuildingForm::Detached) {
+            ctx.entry_error("building", id, "hall", "a hall stands free in an estate: needs a zone");
+        }
+        if b.forecourt_m > 0 && b.hall.is_none() {
+            ctx.entry_error("building", id, "forecourt_m", "only halls have a forecourt");
         }
         match b.form {
             BuildingForm::Row | BuildingForm::Corner if b.kind != BuildingKind::Home => {

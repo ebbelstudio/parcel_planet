@@ -312,6 +312,40 @@ pub struct Building {
     /// (mixed zone) a trade building may still stand in a row.
     #[serde(default)]
     pub zone: Option<Zone>,
+    /// A hall built by code instead of a model (`models` stays empty):
+    /// what it is used for. A hall stands in an estate only, and its
+    /// footprint is the size it has on a plot that is large enough; on a
+    /// smaller plot the hall is smaller (see `hall_min_permille`).
+    #[serde(default)]
+    pub hall: Option<HallTrade>,
+    /// Halls: depth of the forecourt between street and building, the
+    /// car park of a supermarket.
+    #[serde(default)]
+    pub forecourt_m: u32,
+    /// Towns with fewer inhabitants get no building of this type.
+    #[serde(default)]
+    pub min_population: u32,
+}
+
+/// What a hall is used for; the look follows from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HallTrade {
+    Workshop,
+    Warehouse,
+    Factory,
+    /// Supermarket: glazed front to the car park, loading at the back.
+    Market,
+}
+
+/// Side of a hall with the loading gates and ramps, seen from the street.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HallYard {
+    Front,
+    Left,
+    Back,
+    Right,
 }
 
 /// Parameters of world and city generation.
@@ -428,9 +462,9 @@ pub struct StreetGen {
     pub ground_trade_busy_permille: u32,
     #[serde(default)]
     pub ground_trade_permille: u32,
-    /// Land a trade or industrial estate sets aside for each of its
-    /// buildings, per mille of the footprint (measured: a plot is two to
-    /// three times its hall). 0: no estates, such buildings stand anywhere.
+    /// Land of a trade or industrial estate, per mille of the plots its
+    /// buildings ask for (streets and odd ends come on top). 0: no
+    /// estates, such buildings stand anywhere.
     #[serde(default)]
     pub zone_plot_permille: u32,
     /// Where the estate lies, per mille of the town radius: no nearer to
@@ -438,6 +472,15 @@ pub struct StreetGen {
     /// (measured: on a main road at half to two thirds of the radius).
     #[serde(default)]
     pub zone_ring_permille: (u32, u32),
+    /// Land round a hall on its plot, per mille of the hall: to each side
+    /// of its width, and before and behind its depth together (a third
+    /// of it lies before the hall, the rest is the yard behind).
+    #[serde(default)]
+    pub hall_margin_permille: (u32, u32),
+    /// A hall on a plot too small for its footprint is built smaller,
+    /// down to this share of its width and depth.
+    #[serde(default)]
+    pub hall_min_permille: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.

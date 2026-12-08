@@ -164,6 +164,10 @@ pub struct Plot {
     /// above: a building of its own (global index) on the same plot.
     #[serde(default)]
     pub ground_building: Option<u32>,
+    /// A hall stands here: the side with its loading gates and ramps,
+    /// seen from the street.
+    #[serde(default)]
+    pub hall_yard: Option<content::HallYard>,
 }
 
 impl Plot {
@@ -290,6 +294,21 @@ pub struct Site<'a> {
     pub estates_m2: (u64, u64),
     /// Frontage the buildings of the estates ask for.
     pub estate_fronts_m: &'a [u32],
+    /// Plots the halls of the estates ask for, the largest first.
+    pub hall_plots: &'a [HallPlot],
+}
+
+/// The plot a hall asks for, in metres: width and depth, the least depth
+/// it makes do with, and the land that stays free before the hall, to
+/// each side of it and behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HallPlot {
+    pub width_m: u32,
+    pub depth_m: u32,
+    pub depth_min_m: u32,
+    pub front_m: u32,
+    pub side_m: u32,
+    pub back_m: u32,
 }
 
 /// Rivers farther away than this never matter for a town.
@@ -480,6 +499,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             fronts_m: site.fronts_m,
             row_fronts_m: site.row_fronts_m,
             estate_fronts_m: site.estate_fronts_m,
+            hall_plots: site.hall_plots,
             module_m: site.module_m,
         },
         &mut map,
