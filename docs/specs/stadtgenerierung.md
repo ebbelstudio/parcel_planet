@@ -160,6 +160,7 @@ Keith hat die neun Fragen des Konzepts nicht einzeln beantwortet. Mit der Freiga
 - **Grundstücke bleiben im Block:** Beim Wachsen nach hinten bleibt jede Ecke im Umriss des Blocks (Wächter `plots_stay_inside_their_block`); in Blöcken, die zum Land offen sind, wuchsen Grundstücke sonst ohne Ende.
 - **Stadtparks im Kern (Keith, 08.12.2026):** Zusätzlich zu den Parks der Stadt (einer je 2.500 Einwohner, irgendwo) wird je 15.000 Einwohnern ein Block im dichten Kern zum Park (`centre.citizens_per_park`), und zwar der größte, der als Park in Frage kommt: Das wären sonst die Blöcke mit den tiefsten Höfen. Wächter: mindestens ein Park im Kern.
 - **Werkstatt in der Zeile zählt nicht als verirrt:** Eine Werkstatt im Erdgeschoss oder in einer Häuserzeile der Stadt ist dort zu Hause. Der Wächter für die Gebiete zählt nur freistehende Betriebe (334 von 349 im Gebiet).
+- **Keine Spitzen (Keith, 08.12.2026):** Ein Grundstück im Block ist hinten mindestens halb so breit wie vorn (`taper_min_permille`) und keine Seite mehr als doppelt so tief wie die andere. An der Innenseite eines Straßenbogens endet es also, bevor es spitz zuläuft; den Rest nimmt die Gegenseite beim Wachsen. Wächter: höchstens 1 % Spitzen (`plots_stay_inside_their_block`). Parks im Kern sind höchstens so groß wie der größte Parkkreis (rund 2 Hektar).
 
 ### Netz im Gewerbe- und Industriegebiet (08.12.2026)
 

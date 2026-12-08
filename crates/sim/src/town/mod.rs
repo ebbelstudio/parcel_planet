@@ -498,7 +498,10 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     let mut core: Vec<u32> = park_candidates
         .iter()
         .copied()
-        .filter(|&b| blocks[b as usize].central)
+        .filter(|&b| {
+            let b = &blocks[b as usize];
+            b.central && i64::from(b.area_m2) * 100 <= park_area(park_hi)
+        })
         .collect();
     core.sort_by_key(|&b| (std::cmp::Reverse(blocks[b as usize].area_m2), b));
     let want_core = match p.centre.citizens_per_park {
