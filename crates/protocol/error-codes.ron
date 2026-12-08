@@ -210,6 +210,12 @@
         details: "Ein Auto fährt an einer Ampelkreuzung außerhalb der Grünphase seines Arms ein oder räumt die Kreuzung nicht vor deren Ende. Ampelphasen in crates/sim/src/roads.rs (signal_car), Planung in crates/sim/src/traffic.rs prüfen.",
     ),
     (
+        code: "E-SIM-0011",
+        system: "sim",
+        summary: "Parkendes Auto nicht auf seinem Stellplatz (parking.stand).",
+        details: "Ein Stellplatz liegt auf der Fahrbahn, zwei Autos stehen auf einem Stellplatz, ein Auto steht auf einer Busbucht oder im Hof bzw. in der Garage eines fremden Hauses, oder Auto und Stellplatz verweisen nicht aufeinander. Stellplätze in crates/sim/src/parking.rs, Vergabe in crates/sim/src/game.rs (take_stand) prüfen.",
+    ),
+    (
         code: "E-UI-0001",
         system: "ui",
         summary: "Bedienelement ohne feste UI-ID.",

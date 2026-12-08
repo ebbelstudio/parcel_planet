@@ -2,7 +2,10 @@
 
 use crate::game::Game;
 use crate::query::QueryError;
-use crate::roads::{Elem, P, RoadNet};
+use crate::roads::{Elem, P, RoadNet, dist, point_at, smooth, unit};
+
+/// Points of the curve between a parking place and the lane.
+const DRIVE_STEPS: i64 = 8;
 use crate::traffic::{self, Trip, hop_elem, hop_kmh};
 use serde_json::{Value, json};
 
@@ -91,24 +94,92 @@ impl Game {
             self.state.buildings[trip.from as usize].plot,
             self.state.buildings[trip.to as usize].plot,
         );
-        let lane_start = match trip.hops.first().map(|_| hop_elem(net, trip, 0)) {
-            Some(Elem::Cell { dir, k }) => Some(net.bound_point(dir, k)),
-            _ => None,
+        // where the drive joins the lanes, with the lane's heading
+        let on_lane = |i: usize, end: bool| -> Option<(P, P)> {
+            let Elem::Cell { dir, k } = hop_elem(net, trip, i) else {
+                return None;
+            };
+            let d = &net.dirs[dir as usize];
+            let s = d.bounds[(k + u32::from(end)) as usize];
+            let len = d.cum.last().copied().unwrap_or(0);
+            let u = unit(
+                point_at(&d.lane, &d.cum, (s - 10).max(0)),
+                point_at(&d.lane, &d.cum, (s + 10).min(len)),
+            );
+            Some((net.bound_point(dir, k + u32::from(end)), u))
         };
-        let lane_end = match trip
-            .hops
-            .last()
-            .map(|_| hop_elem(net, trip, trip.hops.len() - 1))
-        {
-            Some(Elem::Cell { dir, k }) => Some(net.bound_point(dir, k + 1)),
-            _ => None,
-        };
-        let drive = |plot: u32, lane: Option<P>, out: bool| -> Vec<[i64; 2]> {
-            let mut v = vec![self.house_point(trip.city, plot)];
-            if let Some(a) = net.access.get(plot as usize).copied().flatten() {
-                v.push(a.front);
-            }
-            v.extend(lane);
+        let lane_start = trip.hops.first().and_then(|_| on_lane(0, false));
+        let lane_end = trip.hops.last().and_then(|_| on_lane(trip.hops.len() - 1, true));
+        // from the stand (or the house) to the lane in a curve, never with
+        // a corner: a street stand pulls out in an S, a car on a plot rolls
+        // to the plot front and turns into the lane
+        let drive = |plot: u32, stand: u32, lane: Option<(P, P)>, out: bool| -> Vec<[i64; 2]> {
+            // heading on the plot: from the car to the front, unless that
+            // is too short to tell or points away from the lane
+            let toward = |a: P, b: P, lane: P| {
+                let u = unit(a, b);
+                let to_lane = unit(b, lane);
+                if dist(a, b) < 30 || u.0 * to_lane.0 + u.1 * to_lane.1 < 0 {
+                    to_lane
+                } else {
+                    u
+                }
+            };
+            let mut v = match net.stands.list.get(stand as usize) {
+                // in the street, or on a plot without a drive (stalls before
+                // the house): straight from the lane in a curve
+                Some(st)
+                    if st.way != crate::roads::NONE
+                        || self.state.streets[usize::from(trip.city)].plots[st.plot as usize].access
+                            == crate::town::Access::None =>
+                {
+                    let (sn, cs) = crate::trig::dir(st.heading_deg);
+                    let mut h = (sn * crate::roads::S / 1024, cs * crate::roads::S / 1024);
+                    // a car stands either way round: it drives in nose first
+                    if let Some((l, _)) = lane {
+                        let u = if out { unit(st.at, l) } else { unit(l, st.at) };
+                        if h.0 * u.0 + h.1 * u.1 < 0 {
+                            h = (-h.0, -h.1);
+                        }
+                    }
+                    match lane {
+                        Some((l, ul)) if out => smooth(st.at, h, l, ul, DRIVE_STEPS),
+                        Some((l, ul)) => {
+                            let mut v = smooth(l, ul, st.at, h, DRIVE_STEPS);
+                            v.reverse();
+                            v
+                        }
+                        None => vec![st.at],
+                    }
+                }
+                found => {
+                    // without a stand the car stands at the plot front
+                    let front = net.access.get(plot as usize).copied().flatten().map(|a| a.front);
+                    let park = found
+                        .map(|st| st.at)
+                        .or(front)
+                        .unwrap_or_else(|| self.house_point(trip.city, plot));
+                    let mut v = vec![park];
+                    if let Some(a) = net.access.get(plot as usize).copied().flatten() {
+                        match lane {
+                            Some((l, ul)) if out => {
+                                v.extend(smooth(a.front, toward(park, a.front, l), l, ul, DRIVE_STEPS))
+                            }
+                            Some((l, ul)) => {
+                                let back = toward(park, a.front, l);
+                                let mut c = smooth(l, ul, a.front, (-back.0, -back.1), DRIVE_STEPS);
+                                c.reverse();
+                                v.extend(c);
+                            }
+                            None => v.push(a.front),
+                        }
+                    } else {
+                        v.extend(lane.map(|(l, _)| l));
+                    }
+                    v
+                }
+            };
+            v.dedup();
             if !out {
                 v.reverse();
             }
@@ -124,8 +195,8 @@ impl Game {
             "arrive_ms": trip.arrive_ms,
             "now_ms": self.now_ms(),
             "slowdown": net.slow,
-            "drive_out": drive(pa, lane_start, true),
-            "drive_in": drive(pb, lane_end, false),
+            "drive_out": drive(pa, trip.from_stand, lane_start, true),
+            "drive_in": drive(pb, trip.to_stand, lane_end, false),
             "hops": hops,
         })
     }
