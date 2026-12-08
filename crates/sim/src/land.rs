@@ -36,6 +36,7 @@ pub fn net_params(n: &content::NetworkGen) -> NetParams {
         rail_stations: n.rail_stations as usize,
         airport_ring_m: (i64::from(n.airport_ring_m.0), i64::from(n.airport_ring_m.1)),
         second_airport_road_m: i64::from(n.second_airport_road_m),
+        second_airport_min_towns: n.second_airport_min_towns as usize,
         lane_reuse_permille: n.lane_reuse_permille,
         shallow_cost_permille: n.shallow_cost_permille,
         speed_kmh: [n.road_kmh, n.rail_kmh, n.sea_kmh, n.air_kmh],
