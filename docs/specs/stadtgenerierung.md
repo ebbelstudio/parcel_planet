@@ -158,6 +158,8 @@ Keith hat die neun Fragen des Konzepts nicht einzeln beantwortet. Mit der Freiga
 - **Parkplatz der Hallen:** Stellplätze einer Halle zählen nur vor und neben ihr, der Hof dahinter gehört den Lastwagen. Offen: Hallengrundstücke um die fehlende Parkfläche größer schneiden (ein erster Versuch hat die Gebietsgrößen aus dem Gleichgewicht gebracht).
 - **Gebiete füllen sich zuerst:** Die Grundstücke der Gebiete werden in zwei Runden vergeben, bevor die Stadt dran ist: erst was in genau dieses Gebiet gehört, dann jeder Betrieb, der in irgendein Gebiet gehört. Erst was dann noch übrig ist, steht in der Stadt (Industrie nie). So bleibt kein Gebiet halb leer, während seine Betriebe zwischen Wohnhäusern stehen.
 - **Grundstücke bleiben im Block:** Beim Wachsen nach hinten bleibt jede Ecke im Umriss des Blocks (Wächter `plots_stay_inside_their_block`); in Blöcken, die zum Land offen sind, wuchsen Grundstücke sonst ohne Ende.
+- **Stadtparks im Kern (Keith, 08.12.2026):** Zusätzlich zu den Parks der Stadt (einer je 2.500 Einwohner, irgendwo) wird je 15.000 Einwohnern ein Block im dichten Kern zum Park (`centre.citizens_per_park`), und zwar der größte, der als Park in Frage kommt: Das wären sonst die Blöcke mit den tiefsten Höfen. Wächter: mindestens ein Park im Kern.
+- **Werkstatt in der Zeile zählt nicht als verirrt:** Eine Werkstatt im Erdgeschoss oder in einer Häuserzeile der Stadt ist dort zu Hause. Der Wächter für die Gebiete zählt nur freistehende Betriebe (334 von 349 im Gebiet).
 
 ### Netz im Gewerbe- und Industriegebiet (08.12.2026)
 

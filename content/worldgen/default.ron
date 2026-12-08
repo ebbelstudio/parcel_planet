@@ -266,6 +266,8 @@ WorldGen(
             // Die Innenstadt ist versiegelt: so viele Promille der Gärten sind stattdessen gepflasterte Höfe,
             // bis zu diesem Abstand von der Mitte in Promille des Kernradius. Gärten nehmen nach außen zu.
             sealed_rings: [(400, 950), (800, 850), (1100, 600), (1500, 300)],
+            // Stadtparks im dichten Kern: je so vielen Einwohnern wird ein Block des Kerns zusätzlich zum Park.
+            citizens_per_park: 15000,
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (
