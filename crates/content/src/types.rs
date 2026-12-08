@@ -475,6 +475,8 @@ pub struct PlanetGen {
     pub coast_reach_m: u32,
     /// Towns closer than this get a direct road.
     pub shortcut_m: u32,
+    /// A town keeps this distance from the border to another country.
+    pub border_clearance_m: u32,
     pub country_area_km2: u32,
     pub lead_biome_km2: u32,
     /// Height of the highest peak.

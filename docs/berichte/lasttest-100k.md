@@ -82,9 +82,11 @@
   - Seit dem 08.12.2026 übernimmt ein Staat ein fehlendes Leitbiom, statt dass der Planet verworfen wird
     (Keith). Über die Startwerte 1 bis 30 sind es damit 34 statt 50 Versuche, die meisten Startwerte
     brauchen nur einen. Deshalb laufen nur noch zwei Versuche nebeneinander; die Speicherspitze sinkt auf
-    164 MB. Die Zeiten dieses Stands sind noch nicht sauber gemessen: Beim Lauf am 08.12.2026 war der
-    Rechner durch andere Builds ausgelastet (Lastmittel über 30), die Werte lagen beim Drei- bis Vierfachen.
-    Der Lasttest misst jetzt die Startwerte 1, 7, 19 und 21.
+    170 MB. Gemessen am 08.12.2026 auf ruhigem Rechner, mit Exklaven-Bereinigung, Grenzabstand und
+    Postbezirken (zusammen rund 25 ms je Versuch): Welt erzeugen 1,77 s, Planet suchen 0,91 s und Planet
+    beim Laden 0,89 s für jeden der Startwerte 1, 7, 19 und 21, Spielstand laden im selben Prozess 220 ms.
+    Ein Versuch kostete in dieser Messung 0,89 s statt 0,73 s am Vortag; der Rechner lief insgesamt rund
+    ein Fünftel langsamer (auch das Laden), am Generator liegt davon nur der genannte Anteil.
 - **Ereignisse:** 3,4 Einwohner-Ereignisse je Einwohner und Tag (Arbeitsweg hin und zurück, Einkauf,
   Tagesplanung).
 

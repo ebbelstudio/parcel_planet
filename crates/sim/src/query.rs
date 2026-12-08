@@ -6,7 +6,7 @@ use crate::game::{Game, VehicleRecord};
 use crate::score::{self, Score, WindowStats};
 use crate::town::{CityStreets, RoadClass};
 use content::BuildingKind;
-use protocol::{Account, Cents, FirmId};
+use protocol::{Account, Cents, CountryId, FirmId};
 use serde_json::{Value, json};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -112,6 +112,8 @@ impl Game {
                 }))
             }
             "world.globe" => self.q_globe(args),
+            "world.countries" => Ok(self.q_world_countries()),
+            "world.borders" => self.q_borders(args),
             "terrain.patch" => self.q_terrain_patch(args),
             "terrain.scatter" => self.q_terrain_scatter(args),
             "terrain.rivers" => {
@@ -277,6 +279,171 @@ impl Game {
         })
     }
 
+    /// Game country of each country of the planet; `None` where no city
+    /// of the country is in this game.
+    fn planet_countries(&self) -> Vec<Option<CountryId>> {
+        let world = &self.land.world;
+        let mut map = vec![None; world.lead_biome.len()];
+        for c in &self.state.cities {
+            let town = &world.cities[usize::from(self.land.towns[c.id.index()])];
+            map[usize::from(town.country)] = Some(c.country);
+        }
+        map
+    }
+
+    /// Three letters per country, unique: the start of the name, then
+    /// later letters in place of the third.
+    fn country_codes(&self) -> Vec<String> {
+        let mut codes: Vec<String> = Vec::new();
+        for c in &self.state.countries {
+            let letters: Vec<char> = c
+                .name
+                .chars()
+                .filter(|ch| ch.is_alphabetic())
+                .flat_map(char::to_uppercase)
+                .collect();
+            let pick = |third: usize| -> String {
+                [0, 1, third]
+                    .iter()
+                    .map(|&i| letters.get(i).copied().unwrap_or('X'))
+                    .collect()
+            };
+            let code = (2..letters.len().max(3))
+                .map(pick)
+                .find(|code| !codes.contains(code))
+                .unwrap_or_else(|| format!("C{:02}", c.id.0 % 100));
+            codes.push(code);
+        }
+        codes
+    }
+
+    /// Countries as the map shows them: code, colour, capital, neighbours,
+    /// area, people and the postal districts of their cities.
+    fn q_world_countries(&self) -> Value {
+        let world = &self.land.world;
+        let map = self.planet_countries();
+        let codes = self.country_codes();
+        let count = world.lead_biome.len().max(1) as u64;
+        // Colours are dealt from the seed; every country has its own.
+        let shift = crate::rng::splitmix64(self.state.settings.seed ^ 0xC0_10) % count;
+        let mut area_km2 = vec![0u64; world.lead_biome.len()];
+        let mut masses: Vec<std::collections::BTreeSet<u32>> =
+            vec![Default::default(); world.lead_biome.len()];
+        for c in 0..world.grid.cells() {
+            let pc = world.country[c];
+            if pc != planet::generate::NO_COUNTRY {
+                area_km2[usize::from(pc)] += u64::from(world.grid.area[c]);
+                masses[usize::from(pc)].insert(world.landmass[c]);
+            }
+        }
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                let pc = map
+                    .iter()
+                    .position(|m| *m == Some(c.id))
+                    .expect("every game country is on the planet");
+                let mut rank = 0;
+                let mut cities = Vec::new();
+                let mut capital = None;
+                for (t, town) in world.cities.iter().enumerate() {
+                    if usize::from(town.country) != pc {
+                        continue;
+                    }
+                    rank += 1;
+                    if let Some(city) = self.land.towns.iter().position(|&x| usize::from(x) == t) {
+                        if town.capital {
+                            capital = Some(city);
+                        }
+                        cities.push(json!({"city": city, "district": rank}));
+                    }
+                }
+                let population: u64 = self
+                    .state
+                    .cities
+                    .iter()
+                    .filter(|city| city.country == c.id)
+                    .map(|city| u64::from(city.population))
+                    .sum();
+                json!({
+                    "country": c.id,
+                    "name": c.name,
+                    "code": codes[c.id.index()],
+                    "colour": (pc as u64 + shift) % count,
+                    "biome": c.biome,
+                    "capital": capital,
+                    "neighbours": world.neighbours[pc].iter()
+                        .filter_map(|&n| map[usize::from(n)]).collect::<Vec<_>>(),
+                    "land_masses": masses[pc].len(),
+                    "area_km2": area_km2[pc] / 1000,
+                    "population": population,
+                    "cities": cities,
+                })
+            })
+            .collect();
+        json!({"colours": count, "countries": countries})
+    }
+
+    /// Border lines of the countries as smoothed lines on the globe.
+    fn q_borders(&self, args: &Value) -> Result<Value, QueryError> {
+        let level = match args.get("level") {
+            None | Some(Value::Null) => 0,
+            Some(_) => arg_u64(args, "level")?,
+        };
+        if level > 4 {
+            return Err(QueryError::InvalidArgument {
+                name: "level".into(),
+                message: "0 (every point) to 4 (every sixteenth)".into(),
+            });
+        }
+        let coast = args.get("coast").and_then(Value::as_bool).unwrap_or(false);
+        let only = match args.get("country") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let id = arg_u64(args, "country")?;
+                if id >= self.state.countries.len() as u64 {
+                    return Err(QueryError::NotFound {
+                        kind: "country",
+                        id,
+                    });
+                }
+                Some(CountryId(id as u16))
+            }
+        };
+        let map = self.planet_countries();
+        let side = |pc: u8| match pc {
+            planet::borders::SEA => json!("sea"),
+            planet::borders::WILDERNESS => json!("wilderness"),
+            pc => json!(map[usize::from(pc)]),
+        };
+        let game = |pc: u8| map.get(usize::from(pc)).copied().flatten();
+        let millionths = |v: i64| v * 1_000_000 / planet::UNIT;
+        let lines: Vec<Value> =
+            planet::borders::border_lines(&self.land.world, level as u32, coast)
+                .iter()
+                .filter(|l| {
+                    only.is_none_or(|c| game(l.country) == Some(c) || game(l.other) == Some(c))
+                })
+                .map(|l| {
+                    json!({
+                        "country": side(l.country),
+                        "other": side(l.other),
+                        "closed": l.closed,
+                        "length_m": l.length_m,
+                        "sections": l.sections.iter().map(|s| json!({
+                            "kind": s.kind.name(),
+                            "points": s.points.iter()
+                                .map(|p| [millionths(p[0]), millionths(p[1]), millionths(p[2])])
+                                .collect::<Vec<_>>(),
+                        })).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+        Ok(json!({"radius_m": self.land.world.grid.radius_m, "level": level, "lines": lines}))
+    }
+
     /// The planet on a grid coarse enough for a globe view.
     fn q_globe(&self, args: &Value) -> Result<Value, QueryError> {
         let n = match args.get("n") {
@@ -290,6 +457,14 @@ impl Game {
             });
         }
         let n = n as usize;
+        let layer = args.get("layer").and_then(Value::as_str).unwrap_or("biome");
+        if !["biome", "country", "district"].contains(&layer) {
+            return Err(QueryError::InvalidArgument {
+                name: "layer".into(),
+                message: "biome, country or district".into(),
+            });
+        }
+        let map = self.planet_countries();
         let world = &self.land.world;
         let view = planet::Grid::new(n, world.grid.radius_m);
         let letter = |b: planet::Biome| match b {
@@ -312,7 +487,19 @@ impl Game {
                     rows.push(
                         cells
                             .iter()
-                            .map(|&c| letter(world.biome[c]))
+                            .map(|&c| match layer {
+                                "country" => match world.country[c] {
+                                    planet::generate::NO_COUNTRY => '.',
+                                    pc => map[usize::from(pc)].map_or('x', |id| {
+                                        char::from_digit(u32::from(id.0), 36).unwrap_or('x')
+                                    }),
+                                },
+                                "district" => match world.district[c] {
+                                    u8::MAX => '.',
+                                    r => char::from_digit(u32::from(r) + 1, 36).unwrap_or('x'),
+                                },
+                                _ => letter(world.biome[c]),
+                            })
                             .collect::<String>(),
                     );
                     heights.push(
@@ -524,12 +711,15 @@ impl Game {
     fn vehicle_values(&self, firm: FirmId) -> impl Iterator<Item = (&VehicleRecord, i64, i64)> {
         let today = self.rules.clock.day(self.state.tick);
         let economy = &self.content.balance.economy;
-        self.state.firms[firm.index()].vehicles.iter().map(move |v| {
-            let r = &self.state.vehicles[v.index()];
-            let price = self.content.vehicles[&r.model].price_cents;
-            let age = today.saturating_sub(self.rules.clock.day(r.purchased));
-            (r, price, score::vehicle_value(economy, price, age))
-        })
+        self.state.firms[firm.index()]
+            .vehicles
+            .iter()
+            .map(move |v| {
+                let r = &self.state.vehicles[v.index()];
+                let price = self.content.vehicles[&r.model].price_cents;
+                let age = today.saturating_sub(self.rules.clock.day(r.purchased));
+                (r, price, score::vehicle_value(economy, price, age))
+            })
     }
 
     /// Company value = equity of the balance sheet: cash plus vehicles at book

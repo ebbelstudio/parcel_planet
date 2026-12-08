@@ -38,6 +38,7 @@ pub fn planet_params(g: &PlanetGen) -> Params {
         capital_region_m: i64::from(g.capital_region_m),
         coast_reach_m: i64::from(g.coast_reach_m),
         shortcut_m: i64::from(g.shortcut_m),
+        border_clearance_m: i64::from(g.border_clearance_m),
         country_area_km2: u64::from(g.country_area_km2),
         lead_biome_km2: g.lead_biome_km2,
         peak_dm: g.peak_dm as i32,
