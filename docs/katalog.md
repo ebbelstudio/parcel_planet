@@ -416,7 +416,7 @@ Street network of a city: nodes (dm), segments with class (lane, street, main), 
 
 ### `query.city.plots`
 
-Plots of a city: outline as four corners along the street (dm; front start, front end, back end, back start), block, yard (garden, garage, parking, paved), access for cars to a garage or parking in the yard (none, drive beside the house, passage through the house), centre and size of the rectangle on the front, direction the front faces, front garden, house area and the house standing there, building, growth stage.
+Plots of a city: outline as four corners along the street (dm; front start, front end, back end, back start), block, yard (garden, garage, parking, paved), access for cars to a garage or parking in the yard (none, drive beside the house, passage through the house), centre and size of the rectangle on the front, direction the front faces, front garden, house area and the house standing there, building, growth stage, parking spaces for staff and customers in the yard of a business (stalls).
 
 ```json
 {"city": 0}

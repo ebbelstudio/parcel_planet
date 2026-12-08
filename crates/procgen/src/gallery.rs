@@ -14,7 +14,7 @@ use crate::sea::SeaSurface;
 use crate::site::{construction, decay, scaffold, Footprint, SiteStage};
 use crate::sky::{cloud, puff, raindrop};
 use crate::town::{
-    ac_unit, chimney, flat_roof, gap_filler, garden_path, junction_lights, lawn, parapet, parking_bays, parking_lot, paving_joints, pond, pool, stop_line, terrace, traffic_light, turn_arrow, utility_box, vent, Arrow, Bays, Chimney,
+    ac_unit, chimney, flat_roof, gap_filler, garden_path, junction_lights, lawn, parapet, parking_bays, parking_lot, paving_joints, pond, pool, stop_line, terrace, traffic_light, traffic_light_dark, turn_arrow, utility_box, veg_bed, vent, washing_line, Arrow, Bays, Chimney,
 };
 use crate::mesh::Place;
 use crate::water::{bridge, rail_bridge, river};
@@ -92,6 +92,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
         m
     });
     add("pg_traffic_light".into(), &|| traffic_light(kit));
+    add("pg_traffic_light_dark".into(), &|| traffic_light_dark(kit));
     add("pg_utility_box_grey".into(), &|| utility_box(kit, false));
     add("pg_utility_box_green".into(), &|| utility_box(kit, true));
     add("pg_road_street_cross_lights".into(), &|| {
@@ -102,6 +103,8 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     });
     add("pg_lawn".into(), &|| lawn(kit, 8.0, 6.0));
     add("pg_garden_path".into(), &|| garden_path(kit, seed, &[[0.0, -4.0], [1.0, 0.0], [-0.5, 4.0]], 1));
+    add("pg_veg_bed".into(), &|| veg_bed(kit, seed, 3.0, 1.6, 1));
+    add("pg_washing_line".into(), &|| washing_line(kit, seed, 4.0, 1));
     add("pg_terrace".into(), &|| terrace(kit, 4.0, 3.0));
     add("pg_pond".into(), &|| pond(kit, seed, 2.0, 1));
     add("pg_pool".into(), &|| pool(kit, 6.0, 3.5));

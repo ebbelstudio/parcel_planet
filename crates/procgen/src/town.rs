@@ -210,6 +210,16 @@ pub fn paving_joints(kit: &Kit, w: f32, d: f32, y: f32) -> Mesh {
 /// Traffic light on a post, signal head facing +Z (towards the traffic it
 /// controls), sockets `socket_light_red`, `_amber`, `_green` for the lit lamp.
 pub fn traffic_light(kit: &Kit) -> Mesh {
+    signal_post(kit, true)
+}
+
+/// The same light with dark lenses (`signal.off`), for a view that lights
+/// the lamp of the current phase at the sockets itself.
+pub fn traffic_light_dark(kit: &Kit) -> Mesh {
+    signal_post(kit, false)
+}
+
+fn signal_post(kit: &Kit, coloured: bool) -> Mesh {
     let mut m = Mesh::new();
     let post = kit.color("signal.post");
     let h = kit.num("signal.height");
@@ -229,7 +239,7 @@ pub fn traffic_light(kit: &Kit) -> Mesh {
             [lamp_r * a.cos(), y + lamp_r * a.sin(), z]
         }).collect();
         for k in 1..5 {
-            m.convex_tri(ring[0], ring[k], ring[k + 1], [0.0, y, z - 1.0], kit.color(role));
+            m.convex_tri(ring[0], ring[k], ring[k + 1], [0.0, y, z - 1.0], kit.color(if coloured { role } else { "signal.off" }));
         }
         m.socket(name, [0.0, y, hd + 0.02], [0.0, 0.0, 1.0]);
     }
@@ -346,6 +356,64 @@ pub fn lawn(kit: &Kit, w: f32, d: f32) -> Mesh {
     m.bevel_box([w / 2.0 - e, 0.0, -d / 2.0 + e], [w / 2.0, eh, d / 2.0 - e], 0.015, edge, false);
     m
 }
+
+/// Vegetable bed `w` by `d` (centred, long side along X): a low timber
+/// frame on dark soil with rows of plants along X.
+pub fn veg_bed(kit: &Kit, seed: u64, w: f32, d: f32, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "veg_bed", &[key]);
+    let (rim, h, t) = (kit.num("garden.bed_rim"), kit.num("garden.bed_height"), kit.num("garden.board"));
+    let (hw, hd) = (w / 2.0, d / 2.0);
+    m.cuboid([-hw + t, 0.0, -hd + t], [hw - t, h - 0.02, hd - t], kit.color("garden.soil"), false);
+    let wood = kit.color("garden.deck");
+    m.cuboid([-hw, 0.0, -hd], [hw, h, -hd + t], wood, false);
+    m.cuboid([-hw, 0.0, hd - t], [hw, h, hd], wood, false);
+    m.cuboid([-hw, 0.0, -hd + t], [-hw + t, h, hd - t], wood, false);
+    m.cuboid([hw - t, 0.0, -hd + t], [hw, h, hd - t], wood, false);
+    let plants = kit.colors("garden.crops");
+    let rows = ((d - 2.0 * rim) / kit.num("garden.bed_row")).floor().max(1.0) as usize;
+    for r in 0..rows {
+        let z = -hd + rim + (r as f32 + 0.5) * (d - 2.0 * rim) / rows as f32;
+        let c = plants[rng.below(plants.len().max(1)) % plants.len().max(1)];
+        let n = ((w - 2.0 * rim) / kit.num("garden.bed_plant")).floor().max(1.0) as usize;
+        for k in 0..n {
+            let x = -hw + rim + (k as f32 + 0.5) * (w - 2.0 * rim) / n as f32;
+            let s = kit.num("garden.bed_plant") * rng.range(0.3, 0.45);
+            let top = h + s * rng.range(0.8, 1.4);
+            m.cuboid([x - s, h - 0.02, z - s], [x + s, top, z + s], c, false);
+        }
+    }
+    m
+}
+
+/// Washing line `len` long along X between two posts, with a few pieces of
+/// laundry in colours from `garden.laundry`.
+pub fn washing_line(kit: &Kit, seed: u64, len: f32, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "washing_line", &[key]);
+    let h = kit.num("garden.line_height");
+    let post = kit.color("garden.line_post");
+    let half = len / 2.0;
+    for x in [-half, half] {
+        m.beam([x, 0.0, 0.0], [x, h + 0.1, 0.0], 0.06, post);
+        m.beam([x, h, -0.3], [x, h, 0.3], 0.04, post);
+    }
+    m.beam([-half, h, 0.0], [half, h, 0.0], 0.015, kit.color("garden.line"));
+    let colors = kit.colors("garden.laundry");
+    let mut x = -half + 0.3;
+    while x < half - 0.6 {
+        let wide = rng.range(0.35, 0.9);
+        let drop = rng.range(0.4, 0.8);
+        if x + wide > half - 0.2 {
+            break;
+        }
+        let c = colors[rng.below(colors.len().max(1)) % colors.len().max(1)];
+        m.cuboid([x, h - drop, -0.01], [x + wide, h - 0.02, 0.01], c, false);
+        x += wide + rng.range(0.15, 0.45);
+    }
+    m
+}
+
 
 /// Garden path of stepping slabs along `points` (x, z).
 pub fn garden_path(kit: &Kit, seed: u64, points: &[[f32; 2]], key: u64) -> Mesh {

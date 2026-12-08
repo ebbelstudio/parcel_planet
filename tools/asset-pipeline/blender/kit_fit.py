@@ -8,7 +8,8 @@
 #
 # Result, in the frame of procgen::modkit (glTF: +Y up, +Z out of the house):
 #   wall     x from -width/2 to +width/2 with flat side edges, y from 0 to the
-#            module height, wall surface at z = 0, nothing behind the wall
+#            module height, wall surface at z = 0, glass and doors at most
+#            recess_m behind it
 #   overlay  centred in x, its back on z = 0 (balcony, cornice)
 #   roof     centred in x, its front on z = 0, body behind it (dormer)
 # Every face gets the material role_<name> of the nearest role colour.
@@ -40,6 +41,7 @@ kind = TEMPLATE["kit"]["kind"]
 W = KIT["grid_m"] * TEMPLATE["kit"]["cells"]
 H = TEMPLATE["kit"]["height_m"]
 SNAP = KIT["snap_m"]
+RECESS = KIT["recess_m"]
 BUDGET = TEMPLATE["triangles"][1]
 
 
@@ -130,12 +132,21 @@ for v in bm.verts:
 lo, hi = bounds()
 if kind == "wall":
     # the depth at which most of the area that looks to the front lies
+    # (area, area * depth) per 2 cm bin; the plane is the mean depth of the
+    # winning bin, not its rounded key: the key is up to 1 cm off and the cut
+    # below keeps only 5 mm behind the plane (a Tripo module lost its wall).
     bins = {}
     for f in bm.faces:
         if f.normal.y < -0.7:
-            key = round(f.calc_center_median().y / 0.02)
-            bins[key] = bins.get(key, 0.0) + f.calc_area()
-    plane = max(bins, key=bins.get) * 0.02 if bins else hi[1]
+            y, a = f.calc_center_median().y, f.calc_area()
+            key = round(y / 0.02)
+            area, moment = bins.get(key, (0.0, 0.0))
+            bins[key] = (area + a, moment + a * y)
+    if bins:
+        area, moment = max(bins.values())
+        plane = moment / area
+    else:
+        plane = hi[1]
 elif kind == "overlay":
     plane = hi[1]
 else:
@@ -160,13 +171,18 @@ def snap():
                 v.co.z = 0.0
             if v.co.z > H - SNAP:
                 v.co.z = H
+            v.co.y = min(v.co.y, RECESS)
+        # decimation may push a vertex out of the cell again
+        if kind != "roof":
+            v.co.x = max(-W / 2, min(W / 2, v.co.x))
 
 
 if kind == "wall":
-    # nothing behind the wall, and the wall itself becomes one flat surface
-    cut(Vector((0, 0.005, 0)), Vector((0, 1, 0)))
+    # glass and doors may lie up to RECESS behind the wall surface; nothing
+    # reaches further back, and the wall itself becomes one flat surface
+    cut(Vector((0, RECESS, 0)), Vector((0, 1, 0)))
     for v in bm.verts:
-        if v.co.y > -0.02:
+        if abs(v.co.y) < 0.02:
             v.co.y = 0.0
 if kind != "roof":
     cut(Vector((W / 2, 0, 0)), Vector((1, 0, 0)))
@@ -177,6 +193,18 @@ bm.to_mesh(mesh)
 bm.free()
 
 # ---- triangle budget
+if len(mesh.polygons) > BUDGET:
+    # flat areas first: they give up triangles without changing the shape
+    planar = obj.modifiers.new("planar", "DECIMATE")
+    planar.decimate_type = "DISSOLVE"
+    planar.angle_limit = math.radians(8)
+    planar.delimit = {"NORMAL"}
+    bpy.ops.object.modifier_apply(modifier=planar.name)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(mesh)
+    bm.free()
 if len(mesh.polygons) > BUDGET:
     mod = obj.modifiers.new("budget", "DECIMATE")
     mod.ratio = BUDGET / len(mesh.polygons)

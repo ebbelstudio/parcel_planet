@@ -57,8 +57,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Stadtgenerierung
 - Spec: `docs/specs/stadtgenerierung.md`
 - Dateien: `crates/sim/src/town/`, `crates/sim/src/world.rs`, `crates/sim/src/trig.rs`
-- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; Stadtpläne sind deterministisch; bebaute Blöcke sind voll.
-- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`
+- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
+- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`
 
 ## Straßennetz nach Stadtmustern
 - Thread: Stadtmuster
@@ -92,15 +92,22 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Welt
 - Spec: `docs/specs/stadtgenerierung.md`
 - Dateien: `crates/client/src/world/streets.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/roads.rs`, `crates/client/src/world/poly.rs`, `crates/client/src/world/parked.rs`, `crates/client/src/world/trip.rs`
-- Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes; fahrende Autos folgen `car.trip`; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
-- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `corners_a_street_bends_round_are_brought_back_inside_the_curve`, `unfolding_drops_spikes_and_crowded_points`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
+- Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes, am Straßenrand mittig in einer eigenen Parkbucht längs zur Fahrtrichtung; fahrende Autos folgen `car.trip`; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
+- Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `corners_a_street_bends_round_are_brought_back_inside_the_curve`, `unfolding_drops_spikes_and_crowded_points`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `every_kerb_car_gets_a_bay_of_its_own_near_its_house`, `parking_bays_lie_between_the_painted_lines_also_in_bends`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
+
+## Stadtansicht: Fußgänger und Ampeln
+- Thread: Welt
+- Spec: `docs/specs/strassenverkehr.md`
+- Dateien: `crates/client/src/world/walk.rs`, `crates/client/src/world/agents.rs`, `crates/client/src/world/signals.rs`
+- Darf nicht kaputtgehen: Fußgänger folgen den Abschnitten aus `citizen.walk` (aus der Tür, Gehweg, Warten an der Ampel mit Blick über die Straße, Zebrastreifen, zum Auto, hinein); im Auto ist die Figur unsichtbar und das Auto fährt; Fahrer und Busfahrgäste gehen zu Fuß zum Fahrzeug und vom Fahrzeug; jede gezeichnete Ampel folgt dem Phasenplan aus `junction.signals` ihres Arms (rot, gelb am Ende der Grünzeit, grün), Selbstprüfung `world.stats` → `view.signals` (`drawn` gleich `following`).
+- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_then_red_by_the_plan`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/client/src/world/mod.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/cover.rs`, `crates/client/world-style.ron`
-- Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; gepflasterte und Parkhöfe enden wenige Meter hinter dem Haus; jedes Meshy-Gebäude zeigt mit der Tür zur Straße (geprüft in `fronts_checked` oder gedreht über `model_turn_deg`); auch gepflasterte und Parkhöfe sind zu den Nachbarn mit Hecken abgegrenzt; kein Baum, Schuppen oder Requisit steht im Straßenraum (Haus- zu Hauslinie), Selbstprüfung `world.stats` → `in_street`; ein Laden, Kiosk oder eine Werkstatt im Erdgeschoss (`ground_building` des Grundstücks) ist kein eigenes Haus, das Wohnhaus darüber baut der Baukasten mit Laden unten (`ground_trades` in `world.stats`).
-- Wächter: `street_space_holds_the_whole_width_and_nothing_beside_it` (Straßenraum), `style_parses_and_uses_only_palette_colours` (Fronten), `neighbours_share_one_fence_and_houses_cut_it` (Hecken), `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`, `a_row_house_beside_a_detached_neighbour_opens_that_side`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `a_line_cuts_a_polygon_into_two_parts_that_add_up`
+- Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; gepflasterte und Parkhöfe enden wenige Meter hinter dem Haus; jedes Meshy-Gebäude zeigt mit der Tür zur Straße (geprüft in `fronts_checked` oder gedreht über `model_turn_deg`); auch gepflasterte und Parkhöfe sind zu den Nachbarn mit Hecken abgegrenzt; kein Baum, Schuppen oder Requisit steht im Straßenraum (Haus- zu Hauslinie), Selbstprüfung `world.stats` → `in_street`; ein Laden, Kiosk oder eine Werkstatt im Erdgeschoss (`ground_building` des Grundstücks) ist kein eigenes Haus, das Wohnhaus darüber baut der Baukasten mit Laden unten (`ground_trades` in `world.stats`); Hallen (Werkstatt, Lager, Fabrik, Supermarkt) baut der Baukasten mit Ladehof zur Seite aus `hall_yard`, ihr Grundstück ist gepflastert ohne Garten und Hecke, mit Parkplatz wo Platz ist (Supermarkt vor der Glasfront; `halls`, `forecourts` in `world.stats`); Gärten und die langen Gärten hinter gepflasterten Höfen reichen bis zur Hinterkante des Grundstücks und tragen Alltagsdinge ohne Überlappung: Mülltonnen an der Hintertür, Wäscheleine, Gemüsebeete in tiefen Gärten, Holzstapel am hinteren Zaun.
+- Wächter: `long_back_gardens_get_bins_a_washing_line_and_beds_inside_the_plot` (Hinterhöfe), `hall_plots_are_paved_with_a_car_park_where_there_is_room` (Hallen), `street_space_holds_the_whole_width_and_nothing_beside_it` (Straßenraum), `style_parses_and_uses_only_palette_colours` (Fronten), `neighbours_share_one_fence_and_houses_cut_it` (Hecken), `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`, `a_row_house_beside_a_detached_neighbour_opens_that_side`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `a_line_cuts_a_polygon_into_two_parts_that_add_up`
 
 ## Meer, Seegang und Schiffe
 - Thread: Wasser
@@ -241,3 +248,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/sim/src/parking.rs`, `crates/sim/src/game.rs`, `crates/sim/src/cars.rs`, `balance/traffic.ron`
 - Darf nicht kaputtgehen: kein parkendes Auto auf der Fahrbahn oder in einer Busbucht; Garagen nur für die Bewohner; fast jedes Auto findet einen Stellplatz; Fahrer steigen am Stellplatz ein und aus.
 - Wächter: `street_stands_lie_beside_the_carriageway`, `every_car_has_a_stand_and_none_takes_a_bus_bay`, `drivers_get_in_and_out_where_the_car_stands`, `parking_survives_save_and_load`
+
+## Autotüren und Clips je Wegabschnitt
+- Thread: Pop-Animationen
+- Spec: `docs/specs/animation.md` (Fahrzeuge und Anlagen)
+- Dateien: `crates/client/src/world/doors.rs`, `crates/client/src/world/anim.rs` (leg_motion, door_open), `assets/pipeline/doors.json`, `tools/asset-pipeline/src/doors.mjs`, `assets/models/veh/` (alle veh_car_*)
+- Darf nicht kaputtgehen: jedes Auto hat eine eigene Fahrertür `door_fl`, die zur Fahrerseite (+X) aufschwingt; jeder Abschnitt eines Wegs zeigt seinen Clip, Türen stehen nur bei Aus-, Ein-, Zu- und Absteigen offen.
+- Wächter: `every_car_model_has_the_doors_of_the_plan`, `car_doors_swing_out_on_the_drivers_side`, `legs_of_a_way_choose_their_clip`

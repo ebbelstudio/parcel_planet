@@ -505,7 +505,69 @@ fn build_grid_steps_must_nest() {
     std::fs::write(&path, &text).unwrap();
     let errors = errors_for(&root);
     assert!(
-        errors.iter().any(|e| e.field.as_deref() == Some("build_grid")),
+        errors
+            .iter()
+            .any(|e| e.field.as_deref() == Some("build_grid")),
         "{errors:?}"
     );
+}
+
+/// Building zones: only trade and industry are named, and never for homes.
+#[test]
+fn a_zone_is_trade_or_industry_and_not_for_homes() {
+    for (name, from, to) in [
+        ("zone_kind", "zone: Some(trade)", "zone: Some(mixed)"),
+        (
+            "zone_home",
+            "footprint_m: (12, 12), wealth: Some(Poor),",
+            "footprint_m: (12, 12), wealth: Some(Poor), zone: Some(industry),",
+        ),
+    ] {
+        let root = scratch(name);
+        let path = root.join("content/buildings/buildings.ron");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{from}");
+        std::fs::write(&path, text.replace(from, to)).unwrap();
+        let errors = errors_for(&root);
+        assert!(
+            errors.iter().any(|e| e.field.as_deref() == Some("zone")),
+            "{errors:?}"
+        );
+    }
+}
+
+/// A hall is built by code: it needs no model, but an estate to stand in.
+#[test]
+fn a_hall_needs_a_zone_and_only_a_hall_has_a_forecourt() {
+    for (name, from, to, field) in [
+        (
+            "hall_zone",
+            "zone: Some(trade), hall: Some(workshop)",
+            "hall: Some(workshop)",
+            "hall",
+        ),
+        (
+            "hall_court",
+            "ground: Some(kiosk)",
+            "ground: Some(kiosk), forecourt_m: 5",
+            "forecourt_m",
+        ),
+        (
+            "hall_models",
+            "models: [], storeys: (1, 1), zone: Some(trade), hall: Some(workshop)",
+            "models: [], storeys: (1, 1)",
+            "models",
+        ),
+    ] {
+        let root = scratch(name);
+        let path = root.join("content/buildings/buildings.ron");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{from}");
+        std::fs::write(&path, text.replace(from, to)).unwrap();
+        let errors = errors_for(&root);
+        assert!(
+            errors.iter().any(|e| e.field.as_deref() == Some(field)),
+            "{field}: {errors:?}"
+        );
+    }
 }
