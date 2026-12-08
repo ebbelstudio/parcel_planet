@@ -38,13 +38,15 @@ const HOME: &str = "hud.minimap.home";
 const ZOOM_IN: &str = "hud.minimap.zoom_in";
 const ZOOM_OUT: &str = "hud.minimap.zoom_out";
 const COLLAPSE: &str = "hud.minimap.collapse";
+pub const NETWORK: &str = "hud.minimap.network";
 /// Flag icon in the country's colour and name with code of the country
 /// the shown city lies in.
 pub const COUNTRY_FLAG: &str = "hud.minimap.country_flag";
 pub const COUNTRY: &str = "hud.minimap.country";
 
 /// Client commands handled here.
-pub const COMMANDS: [&str; 4] = ["minimap.home", "minimap.zoom_in", "minimap.zoom_out", "minimap.collapse"];
+pub const COMMANDS: [&str; 5] =
+    ["minimap.home", "minimap.zoom_in", "minimap.zoom_out", "minimap.collapse", "minimap.network"];
 
 /// Render layer of the globe, its dots and its light.
 const LAYER: usize = 7;
@@ -100,6 +102,10 @@ pub struct Globe {
     pub countries: Vec<GlobeCountry>,
     /// Border lines between countries: unit vectors, scene axes.
     pub borders: Vec<Vec<Vec3>>,
+    /// Lines of the long-distance network with their mode.
+    pub network: Vec<(String, Vec<Vec3>)>,
+    /// Border crossings of the network.
+    pub crossings: Vec<Vec3>,
 }
 
 /// A country as the minimap shows it.
@@ -286,11 +292,50 @@ impl Globe {
         self
     }
 
+    /// Adds the long-distance network from `world.network`: the lines of
+    /// the modes the style has a colour for, and the border crossings.
+    pub fn with_network(mut self, net: &Value, style: &MinimapStyle) -> Globe {
+        let dir = |p: &Value| {
+            let k = |i: usize| p.get(i).and_then(Value::as_f64).map(|v| v as f32);
+            Some(scene([k(0)?, k(1)?, k(2)?]).normalize_or_zero())
+        };
+        self.network = net["edges"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| {
+                let mode = e["mode"].as_str().filter(|m| style.network.contains_key(*m))?;
+                let line: Vec<Vec3> = e["points"].as_array()?.iter().filter_map(dir).collect();
+                (line.len() >= 2).then(|| (mode.to_owned(), line))
+            })
+            .collect();
+        self.crossings = net["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|n| n["kind"] == "crossing")
+            .filter_map(|n| dir(&n["dir"]))
+            .collect();
+        self
+    }
+
     /// The border lines as flat ribbons of `width` on a sphere of `radius`.
     pub fn border_mesh(&self, radius: f32, width: f32) -> Mesh {
+        ribbons(self.borders.iter(), radius, width)
+    }
+
+    /// The network lines of one mode as ribbons.
+    pub fn network_mesh(&self, mode: &str, radius: f32, width: f32) -> Mesh {
+        ribbons(self.network.iter().filter(|(m, _)| m == mode).map(|(_, l)| l), radius, width)
+    }
+}
+
+/// Lines on the globe as flat ribbons of `width` on a sphere of `radius`.
+fn ribbons<'a>(lines: impl Iterator<Item = &'a Vec<Vec3>>, radius: f32, width: f32) -> Mesh {
+    {
         let mut positions: Vec<[f32; 3]> = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
-        for line in &self.borders {
+        for line in lines {
             for pair in line.windows(2) {
                 let (a, b) = (pair[0], pair[1]);
                 let side = a.cross(b - a).normalize_or_zero() * (width / 2.0);
@@ -316,7 +361,9 @@ impl Globe {
             .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
             .with_inserted_indices(Indices::U32(indices))
     }
+}
 
+impl Globe {
     /// Sphere of the cells with vertex colours, radius 1 plus relief. Land
     /// of a country takes `country_mix` of the country's colour.
     pub fn mesh(&self, palette: &Palette, relief: f32, country_mix: f32) -> Mesh {
@@ -390,6 +437,8 @@ pub struct Minimap {
     pub pitch_deg: f32,
     pub distance: f32,
     pub collapsed: bool,
+    /// Whether the long-distance network shows.
+    pub network: bool,
     /// The image the globe camera draws into (screenshot target `minimap`).
     pub image: Handle<Image>,
     pub globe: Globe,
@@ -413,6 +462,10 @@ pub struct GlobeCamera;
 /// Globe meshes of the running game, rebuilt with it.
 #[derive(Component)]
 struct GlobePart;
+
+/// Lines and crossings of the network: shown with `Minimap::network`.
+#[derive(Component)]
+pub struct NetworkPart;
 
 /// What a click on the globe does.
 #[derive(Clone, Debug, PartialEq)]
@@ -504,6 +557,9 @@ impl Minimap {
                 "country": c.id, "name": c.name, "code": c.code, "colour": c.colour,
             })).collect::<Vec<_>>(),
             "political": !self.globe.country.is_empty(),
+            "network": self.network,
+            "network_lines": self.globe.network.len(),
+            "crossings": self.globe.crossings.len(),
             "border_lines": self.globe.borders.len(),
         })
     }
@@ -543,6 +599,7 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
         pitch_deg: 20.0,
         distance: s.distance,
         collapsed: false,
+        network: false,
         image: image.clone(),
         globe: Globe::default(),
         current: None,
@@ -605,6 +662,7 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
                 r.spawn(icon_button(ui_id(HOME), "crosshair", t("ui-minimap-home"), client("minimap.home")));
                 r.spawn(icon_button(ui_id(ZOOM_IN), "plus", t("ui-minimap-zoom-in"), client("minimap.zoom_in")));
                 r.spawn(icon_button(ui_id(ZOOM_OUT), "minus", t("ui-minimap-zoom-out"), client("minimap.zoom_out")));
+                r.spawn(icon_button(ui_id(NETWORK), "path", t("ui-minimap-network"), client("minimap.network")));
                 r.spawn(icon_button(ui_id(COLLAPSE), "globe-hemisphere-east", t("ui-minimap-collapse"), client("minimap.collapse")));
             });
             p.spawn(row()).with_children(|r| {
@@ -652,9 +710,11 @@ pub fn rebuild(world: &mut World) {
             &ask("world.borders", json!({"level": style.border_level})),
             &style,
         )
+        .with_network(&ask("world.network", json!({})), &style)
     } else {
         globe
     };
+    let show_network = world.get_resource::<Minimap>().is_some_and(|m| m.network);
     let old: Vec<Entity> = world.query_filtered::<Entity, With<GlobePart>>().iter(world).collect();
     for e in old {
         world.entity_mut(e).despawn();
@@ -680,6 +740,7 @@ pub fn rebuild(world: &mut World) {
     let dot = unlit(&mut materials, &style.city, 1.0);
     let here = unlit(&mut materials, &style.city_here, 1.0);
     let border = unlit(&mut materials, &style.border, 1.0);
+    let crossing = unlit(&mut materials, &style.crossing, 1.0);
     let mut air = StandardMaterial {
         base_color: palette.get(&style.atmosphere).with_alpha(style.atmosphere_alpha),
         unlit: true,
@@ -693,6 +754,32 @@ pub fn rebuild(world: &mut World) {
     let sphere = meshes.add(Sphere::new(1.0).mesh().uv(48, 24));
     let layer = RenderLayers::layer(LAYER);
     world.spawn((Mesh3d(mesh), MeshMaterial3d(ground), Transform::IDENTITY, layer.clone(), GlobePart, KeepOnRestart, Name::new("minimap globe")));
+    let shown = if show_network { Visibility::Inherited } else { Visibility::Hidden };
+    let lift = 1.0 + style.relief + style.border_lift * 2.0;
+    for (mode, colour) in &style.network {
+        if !globe.network.iter().any(|(m, _)| m == mode) {
+            continue;
+        }
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(globe.network_mesh(mode, lift, style.network_width));
+        let mat = world.resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial {
+            base_color: palette.get(colour),
+            unlit: true,
+            ..default()
+        });
+        world.spawn((Mesh3d(mesh), MeshMaterial3d(mat), Transform::IDENTITY, shown, layer.clone(), GlobePart, NetworkPart, KeepOnRestart, Name::new(format!("minimap network {mode}"))));
+    }
+    for c in &globe.crossings {
+        world.spawn((
+            Mesh3d(sphere.clone()),
+            MeshMaterial3d(crossing.clone()),
+            Transform::from_translation(*c * lift).with_scale(Vec3::splat(style.crossing_radius)),
+            shown,
+            layer.clone(),
+            GlobePart,
+            NetworkPart,
+            KeepOnRestart,
+        ));
+    }
     if !globe.borders.is_empty() {
         world.spawn((Mesh3d(lines), MeshMaterial3d(border), Transform::IDENTITY, layer.clone(), GlobePart, KeepOnRestart, Name::new("minimap borders")));
     }
@@ -796,6 +883,7 @@ pub fn commands(
     style: Res<WorldStyle>,
     mut map: ResMut<Minimap>,
     mut nodes: Query<(&UiElement, &mut Node)>,
+    mut network: Query<&mut Visibility, With<NetworkPart>>,
 ) {
     let s = &style.minimap;
     for UiActivatedMsg(a) in activated.read() {
@@ -812,6 +900,12 @@ pub fn commands(
             }
             "minimap.zoom_in" => map.distance = (map.distance / s.zoom_step).max(s.min_distance),
             "minimap.zoom_out" => map.distance = (map.distance * s.zoom_step).min(s.max_distance),
+            "minimap.network" => {
+                map.network = !map.network;
+                for mut v in &mut network {
+                    *v = if map.network { Visibility::Inherited } else { Visibility::Hidden };
+                }
+            }
             "minimap.collapse" => {
                 map.collapsed = !map.collapsed;
                 let body = ui_id(BODY);
@@ -917,6 +1011,7 @@ mod tests {
             pitch_deg: 0.0,
             distance: style().distance,
             collapsed: false,
+            network: false,
             image: Handle::default(),
             globe,
             current: Some(0),
@@ -1003,6 +1098,19 @@ mod tests {
             assert!((b - a).cross(c - a).dot(a) > 0.0);
             assert!((a.length() - 1.01).abs() < 1e-4);
         }
+        // the network: lines of the modes with a colour, crossings as dots
+        let net = json!({"nodes": [
+                {"kind": "town", "dir": [1_000_000, 0, 0]},
+                {"kind": "crossing", "dir": [0, 1_000_000, 0]}],
+            "edges": [
+                {"mode": "road", "points": [[1_000_000, 0, 0], [0, 1_000_000, 0]]},
+                {"mode": "rail", "points": [[1_000_000, 0, 0], [900_000, 0, 300_000], [0, 0, 1_000_000]]},
+                {"mode": "air"}]});
+        let g = g.with_network(&net, &s);
+        assert_eq!((g.network.len(), g.crossings.len()), (2, 1));
+        assert!(g.crossings[0].abs_diff_eq(scene([0.0, 1.0, 0.0]), 1e-6));
+        assert_eq!(g.network_mesh("rail", 1.0, 0.01).count_vertices(), 8);
+        assert_eq!(g.network_mesh("air", 1.0, 0.01).count_vertices(), 0);
         // a layer of another size is ignored instead of colouring wrong cells
         let off = plain.with_countries(&countries, &json!({"n": 4, "faces": []}), &json!({}), &s);
         assert!(off.country.is_empty() && off.borders.is_empty());

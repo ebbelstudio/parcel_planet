@@ -128,3 +128,5 @@ ui-minimap-home = Zur gezeigten Stadt
 ui-minimap-zoom-in = Näher heran
 ui-minimap-zoom-out = Weiter weg
 ui-minimap-collapse = Karte ein- oder ausklappen
+# Tooltip des Knopfs, der Straßen, Gleise, Seewege und Grenzübergänge auf der Karte zeigt.
+ui-minimap-network = Fernnetz zeigen oder verbergen
