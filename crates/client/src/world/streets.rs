@@ -548,13 +548,18 @@ pub struct Streets {
     pub asphalt: Asphalt,
 }
 
+/// A street's carriageway: bounds, centre line and half width.
+type RoadBand = ([f32; 4], Vec<[f32; 2]>, f32);
+/// A junction plate or turning circle: bounds and outline.
+type Plate = ([f32; 4], Vec<[f32; 2]>);
+
 /// Where the view draws asphalt: the carriageway of every street (centre
 /// line and half width) and every junction plate and turning circle, with
 /// their bounds (min x, min z, max x, max z), in the scene.
 #[derive(Default)]
 pub struct Asphalt {
-    roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)>,
-    plates: Vec<([f32; 4], Vec<[f32; 2]>)>,
+    roads: Vec<RoadBand>,
+    plates: Vec<Plate>,
     /// Half the whole width (sidewalks included) of each road.
     half_widths: Vec<f32>,
 }
@@ -634,7 +639,7 @@ struct Lamp {
 /// Where two streets lie in each other away from any junction plate: a
 /// point of one whose distance to the other's centre line is less than both
 /// half widths together. One place per pair of streets.
-fn overlapping_streets(roads: &[([f32; 4], Vec<[f32; 2]>, f32)], half_widths: &[f32], plates: &[([f32; 4], Vec<[f32; 2]>)]) -> Vec<[f32; 2]> {
+fn overlapping_streets(roads: &[RoadBand], half_widths: &[f32], plates: &[Plate]) -> Vec<[f32; 2]> {
     const CLEAR_OF_PLATES_M: f32 = 2.0;
     let near_plate = |p: [f32; 2]| {
         plates.iter().any(|(b, poly)| {
