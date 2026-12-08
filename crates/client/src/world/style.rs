@@ -89,6 +89,12 @@ pub struct FurnitureStyle {
     pub billboard_sidewalk_m: f32,
     pub billboard_back_m: f32,
     pub billboard_clear_m: f32,
+    /// Utility cabinets: distance from each street end, share of the ends
+    /// that get one, least sidewalk, from the house line to its middle.
+    pub cabinet_from_end_m: f32,
+    pub cabinet_percent: u8,
+    pub cabinet_sidewalk_m: f32,
+    pub cabinet_back_m: f32,
 }
 
 /// Day and night (`world::daylight`): hours of the game clock, angles in
