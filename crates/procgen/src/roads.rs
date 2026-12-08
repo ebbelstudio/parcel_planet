@@ -247,6 +247,38 @@ pub fn centre_line_pieces(kit: &Kit, path: &[PathPoint]) -> Vec<(f32, f32, bool)
             _ => merged.push((a, b)),
         }
     }
+    // dashed stretches hold whole dashes only, on the dash rhythm of the
+    // whole line (dashes start at multiples of dash + gap); the rest of a
+    // cut dash goes to the solid piece beside it
+    let (on, off) = (kit.num("road.dash_length"), kit.num("road.dash_gap"));
+    let period = on + off;
+    let mut solid = vec![];
+    let mut at = 0.0;
+    for (a, b) in merged.iter().copied().chain(std::iter::once((len, len))) {
+        if a > at {
+            // the dashed stretch at..a: from the first dash starting in it
+            // to the end of the last dash ending in it
+            let first = (at / period).ceil() * period;
+            let last = ((a - on) / period).floor() * period + on;
+            if last > first {
+                solid.push((at, first));
+                solid.push((last, a));
+            } else {
+                solid.push((at, a));
+            }
+        }
+        solid.push((a, b));
+        at = at.max(b);
+    }
+    solid.retain(|(a, b)| b > a);
+    solid.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut merged: Vec<(f32, f32)> = Vec::new();
+    for (a, b) in solid {
+        match merged.last_mut() {
+            Some(m) if a <= m.1 + 1e-4 => m.1 = m.1.max(b),
+            _ => merged.push((a, b)),
+        }
+    }
     let mut pieces = Vec::new();
     let mut at = 0.0;
     for (a, b) in merged {
@@ -276,6 +308,15 @@ fn sub_path(path: &[PathPoint], from: f32, to: f32) -> Vec<PathPoint> {
     out.extend(path.iter().filter(|p| p.dist > from && p.dist < to).copied());
     out.push(point(to));
     out
+}
+
+/// Path distances from the start of the first to the end of the last bay
+/// on a side, with their end lines.
+fn bay_span(bays: &[BayMark], side: f32) -> Option<(f32, f32)> {
+    let w = bays.iter().filter(|b| b.side == side);
+    let a = w.clone().map(|b| b.dist - b.length / 2.0).reduce(f32::min)?;
+    let b = w.map(|b| b.dist + b.length / 2.0).reduce(f32::max)?;
+    Some((a - 0.15, b + 0.15))
 }
 
 /// Paints the centre line: all solid, or dashed with solid pieces where
@@ -328,7 +369,16 @@ fn markings(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], class: RoadClass, se
     if sec.parking > 0.0 {
         let bay = kit.num("road.bay_length");
         for side in [-1.0f32, 1.0] {
-            paint(mesh, path, side * (cw + w / 2.0), w, y, color, None, &mut keep);
+            let edge = match bays {
+                None => path.to_vec(),
+                Some(bays) => match bay_span(bays, side) {
+                    Some((a, b)) => sub_path(path, a.max(0.0), b.min(path.last().map_or(0.0, |p| p.dist))),
+                    None => Vec::new(),
+                },
+            };
+            if edge.len() >= 2 {
+                paint(mesh, &edge, side * (cw + w / 2.0), w, y, color, None, &mut keep);
+            }
             match bays {
                 // every bay_length along the strip
                 None => paint(mesh, path, side * (cw + sec.parking / 2.0), sec.parking - w, y, color, Some((w, bay - w)), &mut keep),
