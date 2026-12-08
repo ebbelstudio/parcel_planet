@@ -1199,3 +1199,32 @@ fn main_roads_have_a_single_centre_line_not_a_double_one() {
     assert!(!xs.is_empty());
     assert!(xs.iter().all(|x| (x.abs() - w / 2.0).abs() < 1e-3), "one line on the middle: {xs:?}");
 }
+
+/// Keith, 08.12.2026: estates look lived in. The yard of a hall holds a
+/// truck at the docks and stock along the fence, every piece inside the
+/// yard and off the drive, the same for the same seed.
+#[test]
+fn estate_yards_hold_trucks_and_stock_inside_and_off_the_drive() {
+    use procgen::estate::{yard, YardPlan};
+    let plan = YardPlan { x0: -20.0, x1: 20.0, depth: 26.0, docks: vec![(-12.0, 2.4), (-7.5, 2.4), (-3.0, 2.4)], gates: vec![(5.0, 4.0)], keep_free: vec![[12.0, 0.0, 20.0, 26.0]], factory: true, busy: 0.8, key: 7 };
+    let a = yard(kit(), 3, &plan);
+    assert!(a.trucks >= 1 && a.props >= 3, "{} trucks, {} props", a.trucks, a.props);
+    assert_eq!(a.mesh.positions, yard(kit(), 3, &plan).mesh.positions, "same seed, same yard");
+    for r in &a.taken {
+        assert!(r[0] >= plan.x0 - 1e-3 && r[2] <= plan.x1 + 1e-3 && r[1] >= -1e-3 && r[3] <= plan.depth + 0.6, "outside: {r:?}");
+        assert!(r[0] >= 12.0 - 1e-3 || r[2] <= 12.0 + 1e-3, "on the drive: {r:?}");
+    }
+    // a shallow yard takes box trucks or none, never a semi sticking out
+    let shallow = YardPlan { depth: 10.0, ..plan };
+    let b = yard(kit(), 3, &shallow);
+    assert!(b.taken.iter().all(|r| r[3] <= 10.6), "{:?}", b.taken);
+}
+
+#[test]
+fn estate_pieces_stay_small() {
+    for p in gallery().into_iter().filter(|p| p.id.starts_with("pg_estate_") && p.id != "pg_estate_yard") {
+        let limit = if p.id.contains("semi") || p.id.contains("trailer") || p.id.contains("truck") || p.id.contains("fence") || p.id.contains("gate") { 1200 } else { 600 };
+        assert!(p.mesh.triangle_count() <= limit, "{}: {} triangles", p.id, p.mesh.triangle_count());
+        assert!(p.mesh.bounds().unwrap().min[1] >= -1e-3, "{} below the ground", p.id);
+    }
+}

@@ -313,10 +313,18 @@
         "estate.cab_len": 2.3,
         "estate.cab_h": 3.6,
         "estate.box_truck_len": 8.0,
+        "estate.van_len": 5.6,
         "estate.compactor_len": 6.0,
         "estate.silo_r": 1.4,
         "estate.silo_h": 8.0,
         "estate.solar_row": 2.6,
+        // laying out an estate plot in the city view
+        "estate.drive_w": 8.0,
+        "estate.drive_min_w": 3.4,
+        "estate.fence_inset": 0.3,
+        "estate.front_green_m": 3.0,
+        "estate.tree_spacing_m": 8.0,
+        "estate.works_area": 3000.0,
         // modular house kit (crates/procgen/src/modkit.rs): grid and module sizes
         "kit.grid": 2.0,
         "kit.storey_h": 3.0,

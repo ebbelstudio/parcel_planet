@@ -271,14 +271,14 @@ pub fn trailer(kit: &Kit, seed: u64, key: u64) -> Mesh {
 
 /// Rigid box truck (7.5 t) for small yards: box doors at z = 0, the cab
 /// towards +Z, `box_truck_len` long.
-pub fn box_truck(kit: &Kit, seed: u64, key: u64) -> Mesh {
+pub fn box_truck(kit: &Kit, seed: u64, key: u64, total: f32) -> Mesh {
     let mut m = Mesh::new();
     let mut rng = Rng::for_object(seed, "box_truck", &[key]);
     let (paint, stripe, cab) = truck_colours(kit, &mut rng);
-    let total = kit.num("estate.box_truck_len");
     let w = 2.4;
     let hw = w / 2.0;
-    let (bl, bh) = (total - 2.2, 3.4);
+    // a short van has a lower box
+    let (bl, bh) = (total - 2.2, (2.0 + total * 0.18).min(3.4));
     let chassis = kit.color("estate.chassis");
     m.bevel_box([-hw, 1.0, 0.0], [hw, bh, bl], 0.08, paint, true);
     for s in [-1.0_f32, 1.0] {
@@ -291,7 +291,7 @@ pub fn box_truck(kit: &Kit, seed: u64, key: u64) -> Mesh {
     let r = kit.num("estate.wheel_r") * 0.9;
     axle(&mut m, kit, 1.4, hw - 0.05, r, true);
     axle(&mut m, kit, total - 1.0, hw - 0.05, r, false);
-    let (z0, z1, top) = (bl + 0.1, total, 2.9);
+    let (z0, z1, top) = (bl + 0.1, total, 2.9_f32.min(bh - 0.1));
     m.bevel_box([-hw + 0.05, 0.9, z0], [hw - 0.05, top, z1], 0.14, cab, true);
     m.cuboid([-hw + 0.2, top * 0.6, z1], [hw - 0.2, top * 0.88, z1 + 0.02], kit.color("hall.glass"), false);
     m.bevel_box([-hw + 0.05, 0.5, z1 - 0.1], [hw - 0.05, 0.95, z1 + 0.1], 0.06, chassis, false);
@@ -531,6 +531,7 @@ pub fn yard(kit: &Kit, seed: u64, plan: &YardPlan) -> YardLayout {
     let inside = |r: [f32; 4]| r[0] >= x0 - 1e-3 && r[2] <= x1 + 1e-3 && r[1] >= -1e-3 && r[3] <= depth + 1e-3;
     let semi = kit.num("estate.trailer_len") + kit.num("estate.cab_len") + 1.0;
     let rigid = kit.num("estate.box_truck_len");
+    let van = kit.num("estate.van_len");
     let tw = kit.num("estate.trailer_w") / 2.0 + 0.1;
     let busy = plan.busy.clamp(0.0, 1.0);
     let mut key = plan.key.wrapping_mul(97);
@@ -548,7 +549,9 @@ pub fn yard(kit: &Kit, seed: u64, plan: &YardPlan) -> YardLayout {
         let (mesh, l) = if room >= semi {
             (semi_truck(kit, seed, next()), semi)
         } else if room >= rigid {
-            (box_truck(kit, seed, next()), rigid)
+            (box_truck(kit, seed, next(), rigid), rigid)
+        } else if room >= van {
+            (box_truck(kit, seed, next(), van), van)
         } else {
             continue;
         };
@@ -562,6 +565,18 @@ pub fn yard(kit: &Kit, seed: u64, plan: &YardPlan) -> YardLayout {
         out.mesh.extend_placed(&mesh, &Place::at([x, 0.0, reach]));
         out.taken.push(r);
         out.trucks += 1;
+    }
+    // a yard without docks: a van or lorry loading at a gate
+    if plan.docks.is_empty() && !plan.gates.is_empty() && rng.chance(0.4 + 0.5 * busy) {
+        let (x, _) = plan.gates[rng.below(plan.gates.len())];
+        let room = depth - 0.6;
+        let l = if room >= rigid + 4.0 { rigid } else { van };
+        let r = [x - tw, 0.3, x + tw, 0.3 + l];
+        if room >= l && inside(r) && out.free(r, &plan.keep_free) {
+            out.mesh.extend_placed(&box_truck(kit, seed, next(), l), &Place::at([x, 0.0, 0.3]));
+            out.taken.push(r);
+            out.trucks += 1;
+        }
     }
     // before every dock and gate the yard stays clear for trucks to turn
     let lane = if plan.docks.is_empty() { 8.0 } else { semi.min(depth * 0.7) };
