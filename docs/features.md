@@ -213,3 +213,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/guards/tests/build_grid.rs`, `crates/content/src/types.rs`, `content/worldgen/default.ron`
 - Darf nicht kaputtgehen: Grundstücks-, Fluchtlinien- und Straßenraummaße in `content/worldgen` sind ganze 2-m-Module; die Liste der noch abweichenden Maße wird nur kürzer; die Stufen 1, 2 und 8 m teilen einander.
 - Wächter: `world_measures_are_whole_modules`, `build_grid_steps_must_nest`
+
+## Animierte Figuren mit Detailstufen
+- Thread: Pop-Animationen
+- Spec: `docs/specs/animation.md`
+- Dateien: `crates/client/src/world/anim.rs`, `crates/client/src/figures.rs`, `assets/anim/chr/`, `assets/pipeline/animation.json`, `assets/models/chr/`, `tools/asset-pipeline/src/rig.mjs`, `tools/asset-pipeline/src/clips.mjs`, `tools/asset-pipeline/src/skin.mjs`
+- Darf nicht kaputtgehen: alle Figuren tragen das Skelett der gemeinsamen Clips und stehen mit den Füßen auf dem Boden; Gehclips laufen nach der Strecke; ab 80 m zeigen Figuren vorberechnete Posen ohne Skelett; geriggte Modelle als einfache Teile werden ohne Hautgewichte gezeichnet; 2.000 Figuren halten 60 Bilder pro Sekunde (`--view figures --crowd 2000`, `docs/berichte/figuren-lasttest.md`).
+- Wächter: `every_figure_model_is_rigged_with_the_clip_skeleton`, `clip_names_match_the_pipeline_table`, `walk_time_follows_the_distance`, `detail_level_follows_the_distance_without_flicker`, `pose_frames_spread_over_the_clip`, `baked_pose_follows_the_joints`
