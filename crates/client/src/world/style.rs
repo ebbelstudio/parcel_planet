@@ -367,6 +367,14 @@ pub struct PlotStyle {
     /// Trees, props and sheds keep this far out of a street's space
     /// (house line to house line), metres.
     pub street_clear_m: f32,
+    /// Car park on a hall's plot (Keith: parking instead of a garden): this
+    /// far from the hall, and only where at least `forecourt_min_m` both ways.
+    pub forecourt_inset_m: f32,
+    pub forecourt_min_m: f32,
+    pub car_park_min_len_m: f32,
+    /// Room for trucks before the loading yard of a hall; a car park on
+    /// that side lies beyond it.
+    pub truck_yard_m: f32,
     pub front_prop: usize,
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,

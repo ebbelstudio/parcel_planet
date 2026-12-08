@@ -402,6 +402,16 @@ pub fn below(pts: &[[f32; 2]], at: f32) -> Vec<[f32; 2]> {
 }
 
 /// Sutherland–Hodgman against one line: keeps the side where `side` ≥ 0.
+/// The part of a polygon with x at most `at`.
+pub fn left_of(pts: &[[f32; 2]], at: f32) -> Vec<[f32; 2]> {
+    half(pts, |p| at - p[0])
+}
+
+/// The part of a polygon with x at least `at`.
+pub fn right_of(pts: &[[f32; 2]], at: f32) -> Vec<[f32; 2]> {
+    half(pts, |p| p[0] - at)
+}
+
 fn half(pts: &[[f32; 2]], side: impl Fn([f32; 2]) -> f32) -> Vec<[f32; 2]> {
     let mut out = Vec::new();
     for i in 0..pts.len() {

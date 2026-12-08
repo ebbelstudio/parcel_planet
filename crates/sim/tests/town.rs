@@ -1019,10 +1019,41 @@ fn zones_keep_homes_and_industry_apart() {
         // supermarket keeps its car park before the door.
         let sg = &g.worldgen().streets;
         let mut halls = std::collections::BTreeSet::new();
-        for b in &st.buildings {
+        let mut stalls = (0u32, 0u32, 0u32);
+        for (bi, b) in st.buildings.iter().enumerate() {
             let t = types[b.type_index as usize];
             let layout = &st.streets[b.city.index()];
             let plot = &layout.plots[b.plot as usize];
+            // Businesses on their own plot: a yard with parking spaces
+            // for staff and customers, never a garden around a hall or
+            // a workshop, and no more spaces than the yard holds.
+            let own = plot.building == Some(bi as u32) && !plot.attached;
+            let works = t.hall.is_some() || t.ground == Some(content::GroundUse::Workshop);
+            if own && works {
+                assert!(
+                    !matches!(plot.yard, Yard::Garden | Yard::Garage),
+                    "{} {plot:?}",
+                    t.id
+                );
+                stalls.0 += u32::from(plot.stalls);
+                stalls.1 += u32::from(plot.stalls > 0);
+                stalls.2 += 1;
+            }
+            if t.kind == content::BuildingKind::Home || plot.attached {
+                assert_eq!(plot.stalls, 0, "{} {plot:?}", t.id);
+            }
+            if let Some(h) = plot.house {
+                let yard = (plot.width_dm * plot.depth_dm - h.width_dm * h.depth_dm)
+                    .max(plot.width_dm * plot.front_dm);
+                assert!(
+                    u32::from(plot.stalls) * sg.stall_m2 * 100 <= yard,
+                    "{} {plot:?}",
+                    t.id
+                );
+            }
+            if t.hall == Some(content::HallTrade::Market) {
+                assert!(plot.stalls >= 20, "a supermarket has a car park: {plot:?}");
+            }
             let Some(trade) = t.hall else {
                 assert!(plot.hall_yard.is_none(), "{} {plot:?}", t.id);
                 continue;
@@ -1058,6 +1089,14 @@ fn zones_keep_homes_and_industry_apart() {
             "workshop, warehouse, factory and supermarket: {halls:?}"
         );
         println!("halls built {halls:?}");
+        println!(
+            "halls and workshops on their own plot {}, with parking {}, spaces {}",
+            stalls.2, stalls.1, stalls.0
+        );
+        assert!(
+            stalls.1 * 10 >= stalls.2 * 9,
+            "nearly every hall and workshop has parking spaces"
+        );
         println!(
             "buildings on trade land {trade}, on industrial land \
              {industrial}; {home} of {zoned} zoned buildings stand in their estate"
