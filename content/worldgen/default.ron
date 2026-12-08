@@ -178,7 +178,7 @@ WorldGen(
         // Netz der Nebenstraßen, gemessen an echten Orten (docs/berichte/stadtmuster-osm.md). Paare gelten für (Kern, außen).
         net: (
             // Abstand gleichlaufender Straßen und Abstand der Querstraßen, jeweils (kleinster, größter).
-            spacing_m: ((55, 90), (75, 115)),
+            spacing_m: ((60, 94), (82, 122)),
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),

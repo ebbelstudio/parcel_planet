@@ -101,6 +101,8 @@ Grundlage ist die Auswertung von 462 echten Orten in `docs/berichte/stadtmuster-
 
 Der Straßenraum von Grundstücksgrenze zu Grundstücksgrenze ist 10 m beim Wohnweg, 16 m bei der Straße und 18 m bei der Hauptstraße (`streets.width_m` in content/worldgen, vorher 5, 8 und 12 m). Darin liegen Fahrbahn, Parkstreifen und Gehwege: Wohnweg 4,0 m Fahrbahn und 2,5 m Gehweg je Seite plus 0,5 m Rand, Straße 6,0 m plus 2,0 m Parkstreifen und 3,0 m Gehweg je Seite, Hauptstraße 7,0 m plus 2,0 m und 3,5 m je Seite. Die Breiten sind Vielfache des 2-m-Baurasters. Gemessen passt das zu echten Städten: Hausfronten stehen im Kern 6 bis 9 m von der Straßenachse (`docs/berichte/stadtmuster-ganze-staedte.md`). Die Abstände im Netz zählen von Achse zu Achse und bleiben unverändert, die Blöcke werden je Seite 2 bis 4 m schmaler. Die Aufteilung des Querschnitts zeichnet der Client, zuständig ist der Thread Straßenverkehr.
 
+Damit die Grundstücke ihre Tiefe behalten, sind die Abstände gleichlaufender Straßen (`streets.net.spacing_m`, von Achse zu Achse gemessen) um die Mehrbreite gewachsen: im Kern 60 bis 94 m, außen 82 bis 122 m. Die Blockkurzseite außen liegt damit bei 100 m, echte Orte haben 94 bis 99 m.
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
