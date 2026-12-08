@@ -18,8 +18,6 @@ pub mod invariants;
 pub mod land;
 pub mod license;
 pub mod localtime;
-pub mod pedestrians;
-pub mod parking;
 mod query;
 mod query_grid;
 mod query_roads;
@@ -33,6 +31,8 @@ pub mod town;
 pub mod traffic;
 pub mod trig;
 pub mod walkways;
+pub mod pedestrians;
+pub mod parking;
 pub mod weather;
 pub mod world;
 
