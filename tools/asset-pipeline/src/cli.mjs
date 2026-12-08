@@ -7,6 +7,10 @@
 //   sheet     render the contact sheet
 //   decals    render assets/decals/src/*.svg to palette PNGs
 //   terrain   render tileable ground textures to assets/terrain/<type>.png
+//   rig       Meshy rigging of figures (chr_) into assets/raw/<id>/rig/ (--force rigs again)
+//   clips     carry the reference clips over to every rigged figure -> assets/anim/chr/<id>.glb
+//   animsheet animation contact sheet: figures x clips (default: the gallery figures)
+//   animate   Meshy library clips of assets/pipeline/animation.json on the reference figure
 import { listModelIds } from './config.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -65,6 +69,35 @@ switch (cmd) {
   case 'terrain': {
     const { loadTerrain, renderTerrain } = await import('./terrain.mjs');
     for (const type of ids.length ? ids : Object.keys(loadTerrain().types)) console.log(await renderTerrain(type));
+    break;
+  }
+  case 'rig': {
+    const { rigModel } = await import('./rig.mjs');
+    const figures = ids.length ? ids : targets.filter((id) => id.startsWith('chr_'));
+    // a few at a time: Meshy limits the tasks that run at once
+    const queue = [...figures];
+    const worker = async () => {
+      for (let id; (id = queue.shift()); ) {
+        try { await rigModel(id, { force: flags.force === 'true' }); } catch (e) { console.error(`[${id}] FAILED: ${e.message}`); process.exitCode = 1; }
+      }
+    };
+    await Promise.all(Array.from({ length: Number(flags.parallel ?? 4) }, worker));
+    break;
+  }
+  case 'animate': {
+    const { animateReference } = await import('./rig.mjs');
+    console.log((await animateReference()).join('\n'));
+    break;
+  }
+  case 'clips': {
+    const { buildClips } = await import('./clips.mjs');
+    const figures = ids.length ? ids : targets.filter((id) => id.startsWith('chr_'));
+    console.log((await buildClips(figures)).join('\n'));
+    break;
+  }
+  case 'animsheet': {
+    const { renderAnimSheet } = await import('./animsheet.mjs');
+    console.log(await renderAnimSheet(ids.length ? ids : undefined, { hold: Number(flags.hold ?? 0.35), out: flags.out }));
     break;
   }
   case 'sheet': {

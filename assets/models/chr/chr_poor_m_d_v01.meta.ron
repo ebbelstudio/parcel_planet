@@ -3,7 +3,7 @@
     id: "chr_poor_m_d",
     version: 1,
     prompt: "young man, curly hair, headphones around the neck with oversized head, head about one fifth of body height, worn simple clothes in muted colors, small patch on the trousers, work jacket, shoes, full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
-    meshy_tasks: [(stage: "concept", task_id: "01a25193-9186-7298-9b85-7fc8eb0efa3b", credits: 6), (stage: "restyle", task_id: "01a25194-7f0b-7736-849e-6419973dfd80", credits: 6), (stage: "model", task_id: "01a25196-72ec-76ea-b613-37823876b119", credits: 15)],
+    meshy_tasks: [(stage: "concept", task_id: "01a25193-9186-7298-9b85-7fc8eb0efa3b", credits: 6), (stage: "restyle", task_id: "01a25194-7f0b-7736-849e-6419973dfd80", credits: 6), (stage: "model", task_id: "01a25196-72ec-76ea-b613-37823876b119", credits: 15), (stage: "rig", task_id: "01a255d0-8c2e-70b9-b5d3-e2b14f27a144", credits: 5)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",
     post: (rotate_y_deg: 0, scale: (1.8704, 1.8704, 1.8704)),

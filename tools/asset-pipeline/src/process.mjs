@@ -17,6 +17,15 @@ export function outputPath(model) {
   return join(MODELS_DIR, model.id.split('_')[0], `${model.id}_v${v}.glb`);
 }
 
+/**
+ * Where processing writes its result. Rigged categories (figures) get their game file
+ * from the rig stage (pp-assets rig, then clips), so processing keeps the unrigged
+ * model in assets/raw/<id>/static.glb as the input of the rigging.
+ */
+export function processedPath(model) {
+  return model.category.rigged ? join(RAW_DIR, model.id, 'static.glb') : outputPath(model);
+}
+
 const srgbToLinear = (c) => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 
 /**
@@ -237,7 +246,7 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
     root.addChild(doc.createNode(name).setTranslation([fb.center[0] + fx * fb.size[0], fb.min[1] + fy * fb.size[1], fb.center[2] + fz * fb.size[2]]));
   }
 
-  const out = outputPath(model);
+  const out = processedPath(model);
   mkdirSync(join(out, '..'), { recursive: true });
   await io().write(out, doc);
   writeMeta(model, { rotate_y_deg: rot, scale: s });
