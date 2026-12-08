@@ -260,6 +260,39 @@ fn assign_plots(
             break;
         }
         let first = n < firsts;
+        if n == firsts {
+            // A hall that found no plot in the estate (a town without
+            // one, or with blocks too shallow) becomes ordinary buildings
+            // of its kind, those with the most jobs.
+            for ti in 0..queues.len() {
+                let t = ty(ti as u16);
+                if t.hall.is_none() || queues[ti].is_empty() {
+                    continue;
+                }
+                let sub = (0..type_ids.len() as u16)
+                    .filter(|&s| {
+                        let o = ty(s);
+                        o.hall.is_none() && o.kind == t.kind && o.form == BuildingForm::Detached
+                    })
+                    .max_by_key(|&s| (ty(s).jobs, std::cmp::Reverse(s)));
+                let Some(sub) = sub else {
+                    continue;
+                };
+                // (As many of them as hold its jobs: no job is lost.)
+                let jobs = ty(sub).jobs.max(1);
+                for i in std::mem::take(&mut queues[ti]) {
+                    let kind = planned[i].1;
+                    planned[i] = (sub, kind, 0, jobs);
+                    queues[sub as usize].push(i);
+                    for _ in 1..t.jobs.div_ceil(jobs) {
+                        queues[sub as usize].push(planned.len());
+                        planned.push((sub, kind, 0, jobs));
+                        placed.push(u32::MAX);
+                        left += 1;
+                    }
+                }
+            }
+        }
         let busy = {
             let p = &layout.plots[pi as usize];
             layout.segments[p.segment as usize].class == RoadClass::Main || p.stage == 0
@@ -273,18 +306,19 @@ fn assign_plots(
             continue;
         }
         let (mw, md) = plot.house_max_dm;
+        let court = plot.front_dm;
         let fits = |ti: u16, exact: bool| {
             let (fw, fd) = ty(ti).footprint_m;
             if ty(ti).hall.is_some() {
+                // A car park needs its room before the door.
+                if court < ty(ti).forecourt_m * 10 {
+                    return false;
+                }
                 // A hall is built as large as the plot lets it.
                 let least = streets.hall_min_permille;
                 return mw * 100 >= fw * least && md * 100 >= fd * least;
             }
             (if exact { fw * 10 == mw } else { fw * 10 <= mw }) && fd * 10 <= md
-        };
-        let whole = |ti: u16| {
-            let (fw, fd) = ty(ti).footprint_m;
-            fw * 10 <= mw && fd * 10 <= md
         };
         let mut ground: Option<u16> = None;
         let (i, ti) = if plot.attached {
@@ -432,9 +466,17 @@ fn assign_plots(
                 })
                 .min_by_key(|&ti| {
                     let (fw, fd) = ty(ti).footprint_m;
-                    // (In an estate the largest hall the plot holds whole.)
-                    let size = if zone >= content::Zone::Trade { fw * fd } else { fw };
-                    (flats[ti as usize], !whole(ti), std::cmp::Reverse(size))
+                    // (In an estate what covers most of the plot.)
+                    let size = if zone >= content::Zone::Trade {
+                        (fw * 10).min(mw) * (fd * 10).min(md)
+                    } else {
+                        fw
+                    };
+                    (
+                        flats[ti as usize],
+                        std::cmp::Reverse(size),
+                        std::cmp::Reverse(fw * fd),
+                    )
                 })
             else {
                 continue;
@@ -951,7 +993,8 @@ pub fn generate(
                         u64::from(h.width_m * h.depth_m)
                     } else {
                         let w = b.footprint_m.0 + 2 * st.plots.side_min_m + 2;
-                        u64::from(w * st.plots.depth_m)
+                        // (Its plot reaches the middle of a deep block.)
+                        u64::from(w * st.plots.depth_m * 2)
                     }
                 })
                 .sum::<u64>()

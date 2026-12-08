@@ -161,7 +161,13 @@ impl<'i> Placer<'i, '_, '_, '_> {
         );
         // Plots reach the middle of the block: blocks deeper than this
         // were split when the streets were laid out.
-        let deep = max.max(2 * min + 100);
+        // (In an estate they reach it however deep the block is: the
+        // yards of the trade fill its middle.)
+        let deep = if self.estate {
+            i64::from(u16::MAX)
+        } else {
+            max.max(2 * min + 100)
+        };
         let from = step(f, back_deg, TOL_DM);
         let to = step(f, back_deg, 2 * deep + 300);
         let ray = dir(back_deg);
@@ -795,7 +801,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 s += 20;
                 continue;
             }
-            if self.estate && let Some((id, took)) = self.place_hall(rng, ch, block, s, b, prev) {
+            if self.estate
+                && let Some((id, took)) = self.place_hall(rng, ch, block, s, b, prev)
+            {
                 prev = Some(id);
                 last = prev;
                 misses = 0;

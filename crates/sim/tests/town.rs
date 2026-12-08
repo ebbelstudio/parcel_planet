@@ -424,7 +424,12 @@ fn cities_get_streets_blocks_plots_and_houses() {
             let dot = i64::from(s0.0) * i64::from(s1.0) + i64::from(s0.1) * i64::from(s1.1);
             bent += usize::from(cr.abs() * 20 > dot.abs());
         }
-        for p in layout.plots.iter().filter(|p| !p.landmark) {
+        // (The plots of an estate are as deep as its halls need them.)
+        let estate = |p: &sim::town::Plot| {
+            p.block
+                .is_some_and(|b| layout.blocks[b as usize].zone >= content::Zone::Trade)
+        };
+        for p in layout.plots.iter().filter(|p| !p.landmark && !estate(p)) {
             // Rows stand in the centre only.
             let style = if p.attached {
                 &sg.centre.plots
@@ -526,7 +531,12 @@ fn cities_get_streets_blocks_plots_and_houses() {
         );
         // Some yards have a shed, some deep plots a rear house; each
         // stands on its plot, behind the house (Stadtmuster, 08.12.2026).
-        let houses = layout.plots.iter().filter(|p| p.house.is_some()).count();
+        // (A hall has its yard and no shed.)
+        let houses = layout
+            .plots
+            .iter()
+            .filter(|p| p.house.is_some() && p.hall_yard.is_none())
+            .count();
         let (mut sheds, mut rear) = (0, 0);
         for p in &layout.plots {
             let Some(o) = p.outbuilding else { continue };
@@ -944,17 +954,8 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
 #[test]
 fn zones_keep_homes_and_industry_apart() {
     use content::{BuildingKind, Zone};
-    // The default world has a trade estate only; with the workshops as
-    // industry there is an industrial estate to see as well.
-    for industry in [false, true] {
-        let mut c = (*content()).clone();
-        if industry {
-            let w = c
-                .buildings
-                .values_mut()
-                .find(|b| b.id.as_str() == "work_workshop");
-            w.expect("workshops exist").zone = Some(Zone::Industry);
-        }
+    {
+        let c = (*content()).clone();
         let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
         s.cities = Some(3);
         s.citizens = Some(45_000);
@@ -1013,15 +1014,55 @@ fn zones_keep_homes_and_industry_apart() {
                 }
             }
         }
+        // Halls: in an estate only, as large as the plot lets them be
+        // but never below their least size, with a side to load on; a
+        // supermarket keeps its car park before the door.
+        let sg = &g.worldgen().streets;
+        let mut halls = std::collections::BTreeSet::new();
+        for b in &st.buildings {
+            let t = types[b.type_index as usize];
+            let layout = &st.streets[b.city.index()];
+            let plot = &layout.plots[b.plot as usize];
+            let Some(trade) = t.hall else {
+                assert!(plot.hall_yard.is_none(), "{} {plot:?}", t.id);
+                continue;
+            };
+            halls.insert(trade);
+            let zone = plot.block.map(|k| layout.blocks[k as usize].zone);
+            assert!(zone >= Some(Zone::Trade), "{} outside the estates", t.id);
+            let h = plot.house.expect("a hall stands");
+            let (fw, fd) = t.footprint_m;
+            let least = sg.hall_min_permille;
+            assert!(
+                h.width_dm <= fw * 10 && h.width_dm * 100 >= fw * least,
+                "{} {h:?}",
+                t.id
+            );
+            assert!(
+                h.depth_dm <= fd * 10 && h.depth_dm * 100 >= fd * least,
+                "{} {h:?}",
+                t.id
+            );
+            assert!(plot.front_dm >= t.forecourt_m * 10, "{} {plot:?}", t.id);
+            let market = trade == content::HallTrade::Market;
+            let yard = if market {
+                content::HallYard::Front
+            } else {
+                content::HallYard::Back
+            };
+            assert_eq!(plot.hall_yard, Some(yard));
+        }
+        assert_eq!(
+            halls.len(),
+            4,
+            "workshop, warehouse, factory and supermarket: {halls:?}"
+        );
+        println!("halls built {halls:?}");
         println!(
-            "industry {industry}: buildings on trade land {trade}, on industrial land \
+            "buildings on trade land {trade}, on industrial land \
              {industrial}; {home} of {zoned} zoned buildings stand in their estate"
         );
-        assert!(if industry {
-            industrial > 0
-        } else {
-            trade > 0 && industrial == 0
-        });
+        assert!(trade > 0 && industrial > 0);
         assert!(home * 3 >= zoned * 2, "{home} of {zoned} in the estate");
     }
 }
@@ -1326,7 +1367,11 @@ fn estates_have_larger_blocks() {
     let g = Game::new(s, Arc::new(c)).expect("game starts").0;
     let (mut estate, mut core) = ((0u64, 0u64), (0u64, 0u64));
     for layout in &g.state().streets {
-        for b in layout.blocks.iter().filter(|b| b.kind == BlockKind::Housing) {
+        for b in layout
+            .blocks
+            .iter()
+            .filter(|b| b.kind == BlockKind::Housing)
+        {
             let sum = if b.zone >= Zone::Trade {
                 &mut estate
             } else if b.central {

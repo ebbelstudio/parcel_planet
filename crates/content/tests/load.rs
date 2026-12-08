@@ -535,3 +535,39 @@ fn a_zone_is_trade_or_industry_and_not_for_homes() {
         );
     }
 }
+
+/// A hall is built by code: it needs no model, but an estate to stand in.
+#[test]
+fn a_hall_needs_a_zone_and_only_a_hall_has_a_forecourt() {
+    for (name, from, to, field) in [
+        (
+            "hall_zone",
+            "zone: Some(trade), hall: Some(workshop)",
+            "hall: Some(workshop)",
+            "hall",
+        ),
+        (
+            "hall_court",
+            "ground: Some(kiosk)",
+            "ground: Some(kiosk), forecourt_m: 5",
+            "forecourt_m",
+        ),
+        (
+            "hall_models",
+            "models: [], storeys: (1, 1), zone: Some(trade), hall: Some(workshop)",
+            "models: [], storeys: (1, 1)",
+            "models",
+        ),
+    ] {
+        let root = scratch(name);
+        let path = root.join("content/buildings/buildings.ron");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{from}");
+        std::fs::write(&path, text.replace(from, to)).unwrap();
+        let errors = errors_for(&root);
+        assert!(
+            errors.iter().any(|e| e.field.as_deref() == Some(field)),
+            "{field}: {errors:?}"
+        );
+    }
+}
