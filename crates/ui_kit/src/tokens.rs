@@ -115,6 +115,8 @@ pub enum ColorToken {
     FocusRing,
     /// Company color 1..=12 (stored 0-based).
     Firm(u8),
+    /// Country colour by the colour index of `world.countries`.
+    Country(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -177,6 +179,7 @@ struct ColorFile {
     border: String,
     focus_ring: String,
     firm: Vec<String>,
+    country: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -318,6 +321,7 @@ pub struct ScaleTokens {
 pub struct Tokens {
     colors: [Rgba; 15],
     firm: Vec<Rgba>,
+    country: Vec<Rgba>,
     pub state: StateTokens,
     space: [u16; 8],
     pub radius: RadiusTokens,
@@ -337,6 +341,7 @@ pub struct Tokens {
 pub const MIN_TEXT_PX: u16 = 14;
 /// Number of company colors.
 pub const FIRM_COLORS: usize = 12;
+pub const COUNTRY_COLORS: usize = 6;
 
 impl Tokens {
     /// The tokens shipped with the game. Panics only if the embedded file is
@@ -388,6 +393,12 @@ impl Tokens {
             .enumerate()
             .map(|(i, v)| parse_color(&format!("firm.{}", i + 1), v))
             .collect::<Result<Vec<_>, _>>()?;
+        let country = c
+            .country
+            .iter()
+            .enumerate()
+            .map(|(i, v)| parse_color(&format!("country.{}", i + 1), v))
+            .collect::<Result<Vec<_>, _>>()?;
         let shadow = |name: &str, s: &ShadowFile| -> Result<Shadow, TokenError> {
             Ok(Shadow {
                 color: parse_color(name, &s.color)?,
@@ -400,6 +411,7 @@ impl Tokens {
         let tokens = Self {
             colors,
             firm,
+            country,
             state: file.state,
             space: file
                 .space
@@ -437,6 +449,11 @@ impl Tokens {
         rule(
             self.firm.len() == FIRM_COLORS,
             "there must be exactly 12 company colors",
+        )?;
+        rule(
+            self.country.len() == COUNTRY_COLORS
+                && (0..COUNTRY_COLORS).all(|i| !self.country[..i].contains(&self.country[i])),
+            "there must be exactly 6 different country colors",
         )?;
         rule(
             self.space.windows(2).all(|w| w[0] < w[1]),
@@ -492,6 +509,7 @@ impl Tokens {
             ColorToken::Border => 13,
             ColorToken::FocusRing => 14,
             ColorToken::Firm(n) => return self.firm[usize::from(n) % FIRM_COLORS],
+            ColorToken::Country(n) => return self.country[usize::from(n) % COUNTRY_COLORS],
         };
         self.colors[i]
     }
@@ -587,6 +605,8 @@ mod tests {
         assert_eq!(t.space(Space::S1), 4);
         assert_eq!(t.space(Space::S8), 64);
         assert_eq!(t.color(ColorToken::Firm(12)), t.color(ColorToken::Firm(0)));
+        assert_eq!(t.color(ColorToken::Country(6)), t.color(ColorToken::Country(0)));
+        assert_ne!(t.color(ColorToken::Country(1)), t.color(ColorToken::Country(0)));
     }
 
     #[test]

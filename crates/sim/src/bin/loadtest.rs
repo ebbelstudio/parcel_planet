@@ -59,16 +59,16 @@ fn mb(b: u64) -> f64 {
     b as f64 / (1024.0 * 1024.0)
 }
 
-/// Seeds for the planet timing: 1 is the default of the load test, 19 and 23
-/// needed the most attempts among the seeds 1 to 30 (2026-12-07).
-const PLANET_SEEDS: [u64; 4] = [1, 7, 19, 23];
+/// Seeds for the planet timing: 1 is the default of the load test, 19 and 21
+/// need the most attempts among the seeds 1 to 30 (four each, 2026-12-08).
+const PLANET_SEEDS: [u64; 4] = [1, 7, 19, 21];
 
 /// Time to find the planet of a seed and to rebuild it as a save game does.
 fn planet_rows(content: &ContentSet) -> String {
     let wg = &content.worldgen["default"].planets["standard"];
     let params = sim::land::planet_params(wg);
     let mut out = String::from(
-        "\n| Startwert | Versuch | Planet suchen (neues Spiel) | Planet bauen (Laden) |\n| --- | --- | --- | --- |\n",
+        "\n| Startwert | Versuch | Planet suchen (neues Spiel) | Planet bauen (Laden) | Fernnetz (erste Abfrage) |\n| --- | --- | --- | --- | --- |\n",
     );
     for seed in PLANET_SEEDS {
         let t = Instant::now();
@@ -79,12 +79,17 @@ fn planet_rows(content: &ContentSet) -> String {
         let t = Instant::now();
         let again = planet::generate::attempt_world(seed, attempt, &params);
         let rebuild = t.elapsed();
+        let t = Instant::now();
+        let net = planet::network::Network::build(&again, &sim::land::net_params(&wg.network));
+        let network = t.elapsed();
+        assert!(net.checks.valid(), "seed {seed}: {:?}", net.checks);
         let _ = writeln!(
             out,
-            "| {seed} | {} | {:.0} ms | {:.0} ms |",
+            "| {seed} | {} | {:.0} ms | {:.0} ms | {:.0} ms |",
             again.attempt + 1,
             ms(search),
-            ms(rebuild)
+            ms(rebuild),
+            ms(network)
         );
     }
     out

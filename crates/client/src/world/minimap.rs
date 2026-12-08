@@ -27,8 +27,9 @@ use bevy::ui::RelativeCursorPosition;
 use serde_json::{Value, json};
 use ui_kit::model::{ComponentKind as K, Intent};
 use ui_kit::widgets::build::*;
-use ui_kit::widgets::{Styled, UiActivatedMsg, UiElement};
-use ui_kit::{t, ui_id};
+use ui_kit::tokens::{ColorToken, FontSize};
+use ui_kit::widgets::{Styled, UiActivatedMsg, UiElement, UiIcon, UiText};
+use ui_kit::{Label, t, ui_id};
 
 pub const PANEL: &str = "hud.minimap.panel";
 pub const GLOBE: &str = "hud.minimap.globe";
@@ -37,9 +38,15 @@ const HOME: &str = "hud.minimap.home";
 const ZOOM_IN: &str = "hud.minimap.zoom_in";
 const ZOOM_OUT: &str = "hud.minimap.zoom_out";
 const COLLAPSE: &str = "hud.minimap.collapse";
+pub const NETWORK: &str = "hud.minimap.network";
+/// Flag icon in the country's colour and name with code of the country
+/// the shown city lies in.
+pub const COUNTRY_FLAG: &str = "hud.minimap.country_flag";
+pub const COUNTRY: &str = "hud.minimap.country";
 
 /// Client commands handled here.
-pub const COMMANDS: [&str; 4] = ["minimap.home", "minimap.zoom_in", "minimap.zoom_out", "minimap.collapse"];
+pub const COMMANDS: [&str; 5] =
+    ["minimap.home", "minimap.zoom_in", "minimap.zoom_out", "minimap.collapse", "minimap.network"];
 
 /// Render layer of the globe, its dots and its light.
 const LAYER: usize = 7;
@@ -76,6 +83,7 @@ pub struct GlobeCity {
     /// Unit vector, scene axes.
     pub dir: Vec3,
     pub capital: bool,
+    pub country: Option<u64>,
 }
 
 /// The planet as the minimap draws it: `n` × `n` cells per cube face, a
@@ -88,6 +96,27 @@ pub struct Globe {
     pub cities: Vec<GlobeCity>,
     /// `world.globe` or `city.list` (built from the cities).
     pub source: &'static str,
+    /// Per cell the palette id of its country's colour, `None` for sea
+    /// and wilderness. Empty while the game names no countries.
+    pub country: Vec<Option<String>>,
+    pub countries: Vec<GlobeCountry>,
+    /// Border lines between countries: unit vectors, scene axes.
+    pub borders: Vec<Vec<Vec3>>,
+    /// Lines of the long-distance network with their mode.
+    pub network: Vec<(String, Vec<Vec3>)>,
+    /// Border crossings of the network.
+    pub crossings: Vec<Vec3>,
+}
+
+/// A country as the minimap shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GlobeCountry {
+    pub id: u64,
+    pub name: String,
+    pub code: String,
+    /// Colour index of `world.countries` and the palette id it stands for.
+    pub index: u8,
+    pub colour: String,
 }
 
 impl Globe {
@@ -134,10 +163,11 @@ impl Globe {
                     name: c["name"].as_str().unwrap_or_default().to_owned(),
                     dir: scene([p(0), p(1), p(2)]).normalize_or_zero(),
                     capital: c["capital"].as_bool().unwrap_or(false),
+                    country: c["country"].as_u64(),
                 })
             })
             .collect();
-        Some(Globe { n, cells, cities, source: "world.globe" })
+        Some(Globe { n, cells, cities, source: "world.globe", ..Globe::default() })
     }
 
     /// Stand-in until the game answers `world.globe`: the cities of
@@ -166,6 +196,7 @@ impl Globe {
                 name: c["name"].as_str().unwrap_or_default().to_owned(),
                 dir,
                 capital: false,
+                country: c["country"].as_u64(),
             });
         }
         let n = style.grid_n;
@@ -196,17 +227,161 @@ impl Globe {
                 }
             }
         }
-        Globe { n, cells, cities: list, source: "city.list" }
+        Globe { n, cells, cities: list, source: "city.list", ..Globe::default() }
     }
 
-    /// Sphere of the cells with vertex colours, radius 1 plus relief.
-    pub fn mesh(&self, palette: &Palette, relief: f32) -> Mesh {
+    /// Adds the political view: `countries` is the answer of
+    /// `world.countries` (colour index per country), `layer` that of
+    /// `world.globe` with layer "country" (one base-36 digit per cell, a
+    /// dot outside the countries), `borders` that of `world.borders`.
+    /// Lines to the sea are left out: the coast already shows them.
+    pub fn with_countries(mut self, countries: &Value, layer: &Value, borders: &Value, style: &MinimapStyle) -> Globe {
+        self.countries = countries["countries"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| {
+                let index = c["colour"].as_u64()? as usize % style.countries.len().max(1);
+                let colour = style.countries.get(index)?;
+                Some(GlobeCountry {
+                    index: index as u8,
+                    id: c["country"].as_u64()?,
+                    name: c["name"].as_str().unwrap_or_default().to_owned(),
+                    code: c["code"].as_str().unwrap_or_default().to_owned(),
+                    colour: colour.clone(),
+                })
+            })
+            .collect();
+        let n = self.n;
+        let rows: Vec<&str> = layer["faces"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|f| f["rows"].as_array().into_iter().flatten())
+            .filter_map(Value::as_str)
+            .collect();
+        if layer["n"].as_u64() == Some(n as u64) && rows.len() == 6 * n && !self.countries.is_empty() {
+            self.country = rows
+                .iter()
+                .flat_map(|row| row.chars().chain(std::iter::repeat('.')).take(n))
+                .map(|ch| {
+                    let id = u64::from(ch.to_digit(36)?);
+                    self.countries.iter().find(|c| c.id == id).map(|c| c.colour.clone())
+                })
+                .collect();
+        }
+        self.borders = borders["lines"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|l| l["other"] != "sea")
+            .flat_map(|l| l["sections"].as_array().into_iter().flatten())
+            .filter(|s| s["kind"] != "coast")
+            .filter_map(|s| {
+                let line: Vec<Vec3> = s["points"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|p| {
+                        let k = |i: usize| p.get(i).and_then(Value::as_f64).map(|v| v as f32);
+                        Some(scene([k(0)?, k(1)?, k(2)?]).normalize_or_zero())
+                    })
+                    .collect();
+                (line.len() >= 2).then_some(line)
+            })
+            .collect();
+        self
+    }
+
+    /// Adds the long-distance network from `world.network`: the lines of
+    /// the modes the style has a colour for, and the border crossings.
+    pub fn with_network(mut self, net: &Value, style: &MinimapStyle) -> Globe {
+        let dir = |p: &Value| {
+            let k = |i: usize| p.get(i).and_then(Value::as_f64).map(|v| v as f32);
+            Some(scene([k(0)?, k(1)?, k(2)?]).normalize_or_zero())
+        };
+        self.network = net["edges"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| {
+                let mode = e["mode"].as_str().filter(|m| style.network.contains_key(*m))?;
+                let line: Vec<Vec3> = e["points"].as_array()?.iter().filter_map(dir).collect();
+                (line.len() >= 2).then(|| (mode.to_owned(), line))
+            })
+            .collect();
+        self.crossings = net["nodes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|n| n["kind"] == "crossing")
+            .filter_map(|n| dir(&n["dir"]))
+            .collect();
+        self
+    }
+
+    /// The border lines as flat ribbons of `width` on a sphere of `radius`.
+    pub fn border_mesh(&self, radius: f32, width: f32) -> Mesh {
+        ribbons(self.borders.iter(), radius, width)
+    }
+
+    /// The network lines of one mode as ribbons.
+    pub fn network_mesh(&self, mode: &str, radius: f32, width: f32) -> Mesh {
+        ribbons(self.network.iter().filter(|(m, _)| m == mode).map(|(_, l)| l), radius, width)
+    }
+}
+
+/// Lines on the globe as flat ribbons of `width` on a sphere of `radius`.
+fn ribbons<'a>(lines: impl Iterator<Item = &'a Vec<Vec3>>, radius: f32, width: f32) -> Mesh {
+    {
+        let mut positions: Vec<[f32; 3]> = Vec::new();
+        let mut indices: Vec<u32> = Vec::new();
+        for line in lines {
+            for pair in line.windows(2) {
+                let (a, b) = (pair[0], pair[1]);
+                let side = a.cross(b - a).normalize_or_zero() * (width / 2.0);
+                if side == Vec3::ZERO {
+                    continue;
+                }
+                let base = positions.len() as u32;
+                for p in [a - side, a + side, b + side, b - side] {
+                    positions.push((p.normalize() * radius).to_array());
+                }
+                // counter-clockwise seen from outside
+                let (p0, p1, p2) = (a - side, a + side, b + side);
+                if (p1 - p0).cross(p2 - p0).dot(a) > 0.0 {
+                    indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+                } else {
+                    indices.extend([base, base + 2, base + 1, base, base + 3, base + 2]);
+                }
+            }
+        }
+        let normals: Vec<[f32; 3]> = positions.iter().map(|p| Vec3::from(*p).normalize().to_array()).collect();
+        Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+            .with_inserted_indices(Indices::U32(indices))
+    }
+}
+
+impl Globe {
+    /// Sphere of the cells with vertex colours, radius 1 plus relief. Land
+    /// of a country takes `country_mix` of the country's colour.
+    pub fn mesh(&self, palette: &Palette, relief: f32, country_mix: f32) -> Mesh {
         let n = self.n;
         let mut positions = Vec::with_capacity(6 * (n + 1) * (n + 1));
         let mut normals = Vec::with_capacity(positions.capacity());
         let mut colors = Vec::with_capacity(positions.capacity());
         let mut indices: Vec<u32> = Vec::with_capacity(6 * n * n * 6);
-        let cell = |f: usize, j: usize, i: usize| &self.cells[f * n * n + j.min(n - 1) * n + i.min(n - 1)];
+        let cell = |f: usize, j: usize, i: usize| {
+            let k = f * n * n + j.min(n - 1) * n + i.min(n - 1);
+            let (id, height) = &self.cells[k];
+            let biome = palette.get(id).to_linear().to_vec4();
+            let colour = match self.country.get(k) {
+                Some(Some(c)) => biome.lerp(palette.get(c).to_linear().to_vec4(), country_mix),
+                _ => biome,
+            };
+            (colour, *height)
+        };
         for f in 0..6 {
             let base = positions.len() as u32;
             for j in 0..=n {
@@ -222,9 +397,9 @@ impl Globe {
                     ];
                     let mut c = Vec4::ZERO;
                     let mut h: f32 = 0.0;
-                    for (id, height) in around {
-                        c += palette.get(id).to_linear().to_vec4();
-                        h = h.max(*height);
+                    for (colour, height) in around {
+                        c += colour;
+                        h = h.max(height);
                     }
                     positions.push((d * (1.0 + relief * h)).to_array());
                     normals.push(d.to_array());
@@ -262,6 +437,8 @@ pub struct Minimap {
     pub pitch_deg: f32,
     pub distance: f32,
     pub collapsed: bool,
+    /// Whether the long-distance network shows.
+    pub network: bool,
     /// The image the globe camera draws into (screenshot target `minimap`).
     pub image: Handle<Image>,
     pub globe: Globe,
@@ -285,6 +462,10 @@ pub struct GlobeCamera;
 /// Globe meshes of the running game, rebuilt with it.
 #[derive(Component)]
 struct GlobePart;
+
+/// Lines and crossings of the network: shown with `Minimap::network`.
+#[derive(Component)]
+pub struct NetworkPart;
 
 /// What a click on the globe does.
 #[derive(Clone, Debug, PartialEq)]
@@ -372,6 +553,14 @@ impl Minimap {
             "current": self.current,
             "source": self.globe.source,
             "cities": cities,
+            "countries": self.globe.countries.iter().map(|c| json!({
+                "country": c.id, "name": c.name, "code": c.code, "colour": c.colour,
+            })).collect::<Vec<_>>(),
+            "political": !self.globe.country.is_empty(),
+            "network": self.network,
+            "network_lines": self.globe.network.len(),
+            "crossings": self.globe.crossings.len(),
+            "border_lines": self.globe.borders.len(),
         })
     }
 }
@@ -410,6 +599,7 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
         pitch_deg: 20.0,
         distance: s.distance,
         collapsed: false,
+        network: false,
         image: image.clone(),
         globe: Globe::default(),
         current: None,
@@ -472,7 +662,12 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
                 r.spawn(icon_button(ui_id(HOME), "crosshair", t("ui-minimap-home"), client("minimap.home")));
                 r.spawn(icon_button(ui_id(ZOOM_IN), "plus", t("ui-minimap-zoom-in"), client("minimap.zoom_in")));
                 r.spawn(icon_button(ui_id(ZOOM_OUT), "minus", t("ui-minimap-zoom-out"), client("minimap.zoom_out")));
+                r.spawn(icon_button(ui_id(NETWORK), "path", t("ui-minimap-network"), client("minimap.network")));
                 r.spawn(icon_button(ui_id(COLLAPSE), "globe-hemisphere-east", t("ui-minimap-collapse"), client("minimap.collapse")));
+            });
+            p.spawn(row()).with_children(|r| {
+                r.spawn((UiElement::new(ui_id(COUNTRY_FLAG), K::Label), icon("flag", ColorToken::Country(0))));
+                r.spawn(named_text(ui_id(COUNTRY), UiText::new(Label::Name(String::new())).size(FontSize::Xs)));
             });
             p.spawn((UiElement::new(ui_id(BODY), K::Panel), Node::default())).with_children(|b| {
                 b.spawn((
@@ -506,11 +701,28 @@ pub fn rebuild(world: &mut World) {
             &style,
         ),
     };
+    // the minimap globe always shows the political view
+    let globe = if globe.source == "world.globe" {
+        let ask = |name: &str, args: Value| link.query(name, &args).unwrap_or_default();
+        globe.with_countries(
+            &ask("world.countries", json!({})),
+            &ask("world.globe", json!({"n": style.grid_n, "layer": "country"})),
+            &ask("world.borders", json!({"level": style.border_level})),
+            &style,
+        )
+        .with_network(&ask("world.network", json!({})), &style)
+    } else {
+        globe
+    };
+    let show_network = world.get_resource::<Minimap>().is_some_and(|m| m.network);
     let old: Vec<Entity> = world.query_filtered::<Entity, With<GlobePart>>().iter(world).collect();
     for e in old {
         world.entity_mut(e).despawn();
     }
-    let mesh = world.resource_mut::<Assets<Mesh>>().add(globe.mesh(&palette, style.relief));
+    let mesh = world.resource_mut::<Assets<Mesh>>().add(globe.mesh(&palette, style.relief, style.country_mix));
+    let lines = world
+        .resource_mut::<Assets<Mesh>>()
+        .add(globe.border_mesh(1.0 + style.relief + style.border_lift, style.border_width));
     let mut materials = world.resource_mut::<Assets<StandardMaterial>>();
     let ground = materials.add(StandardMaterial {
         base_color: Color::WHITE,
@@ -527,6 +739,8 @@ pub fn rebuild(world: &mut World) {
     };
     let dot = unlit(&mut materials, &style.city, 1.0);
     let here = unlit(&mut materials, &style.city_here, 1.0);
+    let border = unlit(&mut materials, &style.border, 1.0);
+    let crossing = unlit(&mut materials, &style.crossing, 1.0);
     let mut air = StandardMaterial {
         base_color: palette.get(&style.atmosphere).with_alpha(style.atmosphere_alpha),
         unlit: true,
@@ -540,6 +754,35 @@ pub fn rebuild(world: &mut World) {
     let sphere = meshes.add(Sphere::new(1.0).mesh().uv(48, 24));
     let layer = RenderLayers::layer(LAYER);
     world.spawn((Mesh3d(mesh), MeshMaterial3d(ground), Transform::IDENTITY, layer.clone(), GlobePart, KeepOnRestart, Name::new("minimap globe")));
+    let shown = if show_network { Visibility::Inherited } else { Visibility::Hidden };
+    let lift = 1.0 + style.relief + style.border_lift * 2.0;
+    for (mode, colour) in &style.network {
+        if !globe.network.iter().any(|(m, _)| m == mode) {
+            continue;
+        }
+        let mesh = world.resource_mut::<Assets<Mesh>>().add(globe.network_mesh(mode, lift, style.network_width));
+        let mat = world.resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial {
+            base_color: palette.get(colour),
+            unlit: true,
+            ..default()
+        });
+        world.spawn((Mesh3d(mesh), MeshMaterial3d(mat), Transform::IDENTITY, shown, layer.clone(), GlobePart, NetworkPart, KeepOnRestart, Name::new(format!("minimap network {mode}"))));
+    }
+    for c in &globe.crossings {
+        world.spawn((
+            Mesh3d(sphere.clone()),
+            MeshMaterial3d(crossing.clone()),
+            Transform::from_translation(*c * lift).with_scale(Vec3::splat(style.crossing_radius)),
+            shown,
+            layer.clone(),
+            GlobePart,
+            NetworkPart,
+            KeepOnRestart,
+        ));
+    }
+    if !globe.borders.is_empty() {
+        world.spawn((Mesh3d(lines), MeshMaterial3d(border), Transform::IDENTITY, layer.clone(), GlobePart, KeepOnRestart, Name::new("minimap borders")));
+    }
     world.spawn((
         Mesh3d(sphere.clone()),
         MeshMaterial3d(air),
@@ -562,6 +805,26 @@ pub fn rebuild(world: &mut World) {
         ));
     }
     let here_dir = globe.cities.iter().find(|c| c.id == current).map(|c| c.dir);
+    // name, code and colour of the country the shown city lies in
+    let home = globe
+        .cities
+        .iter()
+        .find(|c| c.id == current)
+        .and_then(|c| globe.countries.iter().find(|k| Some(k.id) == c.country))
+        .cloned();
+    let label = Label::Name(home.as_ref().map(|c| format!("{} · {}", c.name, c.code)).unwrap_or_default());
+    let mut texts = world.query::<(&UiElement, &mut UiText)>();
+    for (el, mut text) in texts.iter_mut(world) {
+        if el.id.as_ref() == Some(&ui_id(COUNTRY)) && text.label != label {
+            text.label = label.clone();
+        }
+    }
+    let mut icons = world.query::<(&UiElement, &mut UiIcon)>();
+    for (el, mut icon) in icons.iter_mut(world) {
+        if el.id.as_ref() == Some(&ui_id(COUNTRY_FLAG)) {
+            icon.color = home.as_ref().map_or(ColorToken::TextSecondary, |c| ColorToken::Country(c.index));
+        }
+    }
     let mut map = world.resource_mut::<Minimap>();
     map.globe = globe;
     map.current = Some(current);
@@ -620,6 +883,7 @@ pub fn commands(
     style: Res<WorldStyle>,
     mut map: ResMut<Minimap>,
     mut nodes: Query<(&UiElement, &mut Node)>,
+    mut network: Query<&mut Visibility, With<NetworkPart>>,
 ) {
     let s = &style.minimap;
     for UiActivatedMsg(a) in activated.read() {
@@ -636,6 +900,12 @@ pub fn commands(
             }
             "minimap.zoom_in" => map.distance = (map.distance / s.zoom_step).max(s.min_distance),
             "minimap.zoom_out" => map.distance = (map.distance * s.zoom_step).min(s.max_distance),
+            "minimap.network" => {
+                map.network = !map.network;
+                for mut v in &mut network {
+                    *v = if map.network { Visibility::Inherited } else { Visibility::Hidden };
+                }
+            }
             "minimap.collapse" => {
                 map.collapsed = !map.collapsed;
                 let body = ui_id(BODY);
@@ -741,6 +1011,7 @@ mod tests {
             pitch_deg: 0.0,
             distance: style().distance,
             collapsed: false,
+            network: false,
             image: Handle::default(),
             globe,
             current: Some(0),
@@ -780,6 +1051,72 @@ mod tests {
     }
 
     #[test]
+    fn countries_tint_their_land_and_borders_become_ribbons_facing_outwards() {
+        let s = style();
+        let palette = Palette::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let rows: Vec<String> = (0..2).map(|_| "ot".to_owned()).collect();
+        let faces: Vec<Value> = (0..6).map(|_| json!({"rows": rows})).collect();
+        let layer_rows: Vec<String> = (0..2).map(|_| ".1".to_owned()).collect();
+        let layer: Vec<Value> = (0..6).map(|_| json!({"rows": layer_rows})).collect();
+        let countries = json!({"colours": 6, "countries": [
+            {"country": 0, "name": "Aa", "code": "AAA", "colour": 4},
+            {"country": 1, "name": "Bb", "code": "BBB", "colour": 2}]});
+        let borders = json!({"lines": [
+            {"country": 0, "other": 1, "sections": [
+                {"kind": "open", "points": [[1_000_000, 0, 0], [900_000, 300_000, 0], [800_000, 500_000, 100_000]]},
+                {"kind": "coast", "points": [[0, 1_000_000, 0], [0, 900_000, 300_000]]}]},
+            {"country": 0, "other": "sea", "sections": [{"kind": "open", "points": [[0, 0, 1_000_000], [0, 300_000, 900_000]]}]}]});
+        let plain = Globe::from_query(&json!({"n": 2, "faces": faces}), &s).expect("globe");
+        let g = plain.clone().with_countries(&countries, &json!({"n": 2, "faces": layer}), &borders, &s);
+        assert_eq!((g.countries[1].index, &g.countries[1].colour), (2, &s.countries[2]));
+        // the UI tokens name the same six colours as the palette ids here
+        let tokens = ui_kit::Tokens::builtin();
+        for (i, id) in s.countries.iter().enumerate() {
+            let c = palette.get(id).to_srgba();
+            let t = tokens.color(ColorToken::Country(i as u8));
+            let byte = |v: f32| (v * 255.0).round() as u8;
+            assert_eq!((byte(c.red), byte(c.green), byte(c.blue)), (t.r, t.g, t.b), "country colour {i} ({id})");
+        }
+        assert_eq!(g.country.len(), 24);
+        assert_eq!((&g.country[0], &g.country[1]), (&None, &Some(s.countries[2].clone())));
+        // only the land border stays, not the coast and not the line to the sea
+        assert_eq!(g.borders.len(), 1);
+        assert_eq!(g.borders[0].len(), 3);
+        let colours = |g: &Globe| match g.mesh(&palette, 0.0, s.country_mix).attribute(Mesh::ATTRIBUTE_COLOR) {
+            Some(bevy::mesh::VertexAttributeValues::Float32x4(c)) => c.clone(),
+            _ => panic!("colours"),
+        };
+        assert_ne!(colours(&plain), colours(&g), "country colours show on the land");
+        let m = g.border_mesh(1.01, s.border_width);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(p)) = m.attribute(Mesh::ATTRIBUTE_POSITION) else {
+            panic!("positions")
+        };
+        let Some(Indices::U32(idx)) = m.indices() else { panic!("indices") };
+        assert_eq!((p.len(), idx.len()), (8, 12));
+        for t in idx.chunks(3) {
+            let (a, b, c) = (Vec3::from(p[t[0] as usize]), Vec3::from(p[t[1] as usize]), Vec3::from(p[t[2] as usize]));
+            assert!((b - a).cross(c - a).dot(a) > 0.0);
+            assert!((a.length() - 1.01).abs() < 1e-4);
+        }
+        // the network: lines of the modes with a colour, crossings as dots
+        let net = json!({"nodes": [
+                {"kind": "town", "dir": [1_000_000, 0, 0]},
+                {"kind": "crossing", "dir": [0, 1_000_000, 0]}],
+            "edges": [
+                {"mode": "road", "points": [[1_000_000, 0, 0], [0, 1_000_000, 0]]},
+                {"mode": "rail", "points": [[1_000_000, 0, 0], [900_000, 0, 300_000], [0, 0, 1_000_000]]},
+                {"mode": "air"}]});
+        let g = g.with_network(&net, &s);
+        assert_eq!((g.network.len(), g.crossings.len()), (2, 1));
+        assert!(g.crossings[0].abs_diff_eq(scene([0.0, 1.0, 0.0]), 1e-6));
+        assert_eq!(g.network_mesh("rail", 1.0, 0.01).count_vertices(), 8);
+        assert_eq!(g.network_mesh("air", 1.0, 0.01).count_vertices(), 0);
+        // a layer of another size is ignored instead of colouring wrong cells
+        let off = plain.with_countries(&countries, &json!({"n": 4, "faces": []}), &json!({}), &s);
+        assert!(off.country.is_empty() && off.borders.is_empty());
+    }
+
+    #[test]
     fn the_sun_stands_over_the_city_at_noon_and_moves_west() {
         let here = Vec3::new(0.0, 0.5, -1.0).normalize();
         assert!(sun_dir(here, 12.0).distance(Vec3::new(0.0, 0.0, -1.0)) < 1e-5);
@@ -793,7 +1130,7 @@ mod tests {
         let s = style();
         let palette = Palette::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
         let g = Globe::from_cities(&json!({"cities": []}), &json!({}), &s);
-        let m = g.mesh(&palette, 0.0);
+        let m = g.mesh(&palette, 0.0, 0.5);
         let Some(bevy::mesh::VertexAttributeValues::Float32x3(p)) = m.attribute(Mesh::ATTRIBUTE_POSITION) else {
             panic!("positions")
         };
@@ -810,8 +1147,8 @@ mod tests {
         let near = face_dir(0, 0.1, 0.0);
         let globe = Globe {
             cities: vec![
-                GlobeCity { id: 0, name: "A".into(), dir: Vec3::Z, capital: false },
-                GlobeCity { id: 5, name: "B".into(), dir: near, capital: false },
+                GlobeCity { id: 0, name: "A".into(), dir: Vec3::Z, capital: false, country: None },
+                GlobeCity { id: 5, name: "B".into(), dir: near, capital: false, country: None },
             ],
             ..Globe::default()
         };

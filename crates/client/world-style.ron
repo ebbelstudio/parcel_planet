@@ -252,6 +252,18 @@ WorldStyle(
         atmosphere: "sky_blue",
         atmosphere_alpha: 0.3,
         atmosphere_scale: 1.08,
+        // country colours by colour index, as the flags (procgen.ron country.main)
+        countries: ["coral", "roof_slate", "mustard", "conifer", "wood", "mint"],
+        country_mix: 0.7,
+        border: "light",
+        border_width: 0.012,
+        border_lift: 0.004,
+        border_level: 2,
+        // air routes have no line of their own: they follow the great circle
+        network: {"road": "asphalt", "rail": "shadow", "sea": "glass"},
+        network_width: 0.008,
+        crossing: "light",
+        crossing_radius: 0.014,
         radius_m: 350000.0,
         land_deg: 22.0,
     ),

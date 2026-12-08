@@ -126,3 +126,4 @@ ui-minimap-home = Back to the shown city
 ui-minimap-zoom-in = Zoom in
 ui-minimap-zoom-out = Zoom out
 ui-minimap-collapse = Show or hide the map
+ui-minimap-network = Show or hide the long-distance network

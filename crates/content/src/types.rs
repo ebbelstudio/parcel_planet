@@ -454,6 +454,32 @@ pub struct OceanGen {
     pub port_step_m: u32,
 }
 
+/// The public long-distance network of a planet: rail, airports, sea
+/// lanes and the speeds that give the travel times of `world.route`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkGen {
+    /// Steepest rail line.
+    pub rail_max_rise_permille: u32,
+    /// The trunk line takes a town along for at most this much detour.
+    pub rail_detour_percent: u32,
+    /// Stations a country gets, if it has that many towns.
+    pub rail_stations: u32,
+    /// An airport lies this far outside its town (least, most).
+    pub airport_ring_m: (u32, u32),
+    /// A town further than this by road from its capital gets the second
+    /// airport of its country.
+    pub second_airport_road_m: u32,
+    /// Cost of sea that already carries a lane, and of sea next to land.
+    pub lane_reuse_permille: u32,
+    pub shallow_cost_permille: u32,
+    /// Speeds on the public network.
+    pub road_kmh: u32,
+    pub rail_kmh: u32,
+    pub sea_kmh: u32,
+    pub air_kmh: u32,
+}
+
 /// One planet: size, grid and the rules for land, countries and towns
 /// (`docs/specs/weltkugel.md`). The planet is computed from the seed and
 /// never stored.
@@ -477,6 +503,14 @@ pub struct PlanetGen {
     pub coast_reach_m: u32,
     /// Towns closer than this get a direct road.
     pub shortcut_m: u32,
+    /// A town keeps this distance from the border to another country.
+    pub border_clearance_m: u32,
+    /// One road crossing per this length of a land border, at least one
+    /// and at most `crossings_max`, `crossing_spacing_m` apart.
+    pub crossing_per_border_m: u32,
+    pub crossings_max: u32,
+    pub crossing_spacing_m: u32,
+    pub network: NetworkGen,
     pub country_area_km2: u32,
     pub lead_biome_km2: u32,
     /// Height of the highest peak.
@@ -866,6 +900,7 @@ pub struct Balance {
     pub prices: PriceBalance,
     pub economy: EconomyBalance,
     pub licenses: LicenseBalance,
+    pub customs: CustomsBalance,
     pub ranking: RankingBalance,
     pub fleet: FleetBalance,
 }
@@ -960,6 +995,36 @@ pub struct LicenseBalance {
     pub warning_days: u32,
     /// Days after a revocation before the licence can be bought again.
     pub lockout_days: u32,
+}
+
+/// `balance/customs.ron`: customs on entering the destination country.
+/// A truck clears at the road crossing; rail, ship and plane clear at the
+/// station, harbour or airport they arrive at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomsBalance {
+    /// Clearance without a queue, per kind of customs post.
+    pub road_minutes: u32,
+    pub rail_minutes: u32,
+    pub sea_minutes: u32,
+    pub air_minutes: u32,
+    /// Check when passing through a country that is not the destination.
+    pub transit_check_minutes: u32,
+    /// Share of the clearance time a known shipper needs, in permille.
+    pub trusted_time_permille: u32,
+    /// Shipments per hour the public lane of a post clears.
+    pub road_per_hour: u32,
+    pub rail_per_hour: u32,
+    pub sea_per_hour: u32,
+    pub air_per_hour: u32,
+    /// Fee per shipment by parcel tier.
+    pub fee_cents: Vec<(ParcelTierId, i64)>,
+    /// Every country has its own rate within this range, in permille of
+    /// the fee.
+    pub country_rate_min_permille: u32,
+    pub country_rate_max_permille: u32,
+    /// Share of shipments customs inspects for contraband, in permille.
+    pub inspect_permille: u32,
 }
 
 /// `balance/economy.ron`.

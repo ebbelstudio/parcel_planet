@@ -6,10 +6,11 @@ use crate::world::WorldError;
 use content::{ContentSet, FineGen, PlanetGen, TerrainGen};
 use planet::chart::compass_deg;
 use planet::fine::{Fine, FineParams, Spot};
+use planet::network::{NetParams, Network};
 use planet::site::ChartPos;
 use planet::{Biome, Params, World};
 use protocol::ids::BiomeId;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub struct Land {
     pub world: Arc<World>,
@@ -17,12 +18,29 @@ pub struct Land {
     pub towns: Vec<u16>,
     /// Fine ground per city; the city's `face` is its index here.
     pub charts: Vec<Fine>,
+    net_params: NetParams,
+    /// The long-distance network, built when it is first asked for.
+    net: OnceLock<Network>,
 }
 
 /// The planet built last in this process: a reload and the tests ask for
 /// the same one again. Only one is kept, so the planet of an earlier game
 /// does not stay in memory.
 static BUILT: Mutex<Option<(u64, PlanetGen, Arc<World>)>> = Mutex::new(None);
+
+/// Values of the long-distance network from `content/worldgen`.
+pub fn net_params(n: &content::NetworkGen) -> NetParams {
+    NetParams {
+        rail_max_rise_permille: n.rail_max_rise_permille,
+        rail_detour_percent: n.rail_detour_percent,
+        rail_stations: n.rail_stations as usize,
+        airport_ring_m: (i64::from(n.airport_ring_m.0), i64::from(n.airport_ring_m.1)),
+        second_airport_road_m: i64::from(n.second_airport_road_m),
+        lane_reuse_permille: n.lane_reuse_permille,
+        shallow_cost_permille: n.shallow_cost_permille,
+        speed_kmh: [n.road_kmh, n.rail_kmh, n.sea_kmh, n.air_kmh],
+    }
+}
 
 /// Generator parameters of a planet from `content/worldgen`.
 pub fn planet_params(g: &PlanetGen) -> Params {
@@ -38,6 +56,10 @@ pub fn planet_params(g: &PlanetGen) -> Params {
         capital_region_m: i64::from(g.capital_region_m),
         coast_reach_m: i64::from(g.coast_reach_m),
         shortcut_m: i64::from(g.shortcut_m),
+        border_clearance_m: i64::from(g.border_clearance_m),
+        crossing_per_border_m: i64::from(g.crossing_per_border_m),
+        crossings_max: g.crossings_max as usize,
+        crossing_spacing_m: i64::from(g.crossing_spacing_m),
         country_area_km2: u64::from(g.country_area_km2),
         lead_biome_km2: g.lead_biome_km2,
         peak_dm: g.peak_dm as i32,
@@ -170,11 +192,21 @@ impl Land {
                 Fine::new(&world, town.cell, &fine_params(&wg.terrain, amp))
             })
             .collect();
+        let n = &gen_params.network;
         Ok(Land {
             world,
             towns,
             charts,
+            net_params: net_params(n),
+            net: OnceLock::new(),
         })
+    }
+
+    /// Roads, rails, sea lanes and air routes of the planet. They follow
+    /// from the world alone, so they are built on demand and never stored.
+    pub fn network(&self) -> &Network {
+        self.net
+            .get_or_init(|| Network::build(&self.world, &self.net_params))
     }
 
     fn at(x_m: i64, y_m: i64) -> ChartPos {

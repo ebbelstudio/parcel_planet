@@ -139,6 +139,25 @@ pub struct MinimapStyle {
     pub atmosphere: String,
     pub atmosphere_alpha: f32,
     pub atmosphere_scale: f32,
+    /// The six country colours by colour index of `world.countries`, the
+    /// same palette ids as the set `country.main` of the flags.
+    pub countries: Vec<String>,
+    /// Share of the country colour in the land colour of its cells.
+    pub country_mix: f32,
+    /// Border lines between countries: colour, width in globe radii, how
+    /// far they float above the relief, and the level asked of
+    /// `world.borders` (each level keeps every second point).
+    pub border: String,
+    pub border_width: f32,
+    pub border_lift: f32,
+    pub border_level: u64,
+    /// Long-distance network, switched on with the network button: colour
+    /// per mode of `world.network` (modes without a colour are not drawn),
+    /// line width, and the dots of the border crossings.
+    pub network: std::collections::BTreeMap<String, String>,
+    pub network_width: f32,
+    pub crossing: String,
+    pub crossing_radius: f32,
     /// Stand-in globe: planet radius for metres on a face, and how far land
     /// reaches around a city.
     pub radius_m: f32,

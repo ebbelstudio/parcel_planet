@@ -54,8 +54,8 @@ fn every_gallery_piece_is_valid_mesh_data() {
 fn small_pieces_stay_inside_the_prop_budget() {
     // art style: props 50 to 400 triangles; containers count as a large prop
     for p in gallery() {
-        let small = ["pg_lamp", "pg_smoke_puff", "pg_traffic_light", "pg_ac_unit", "pg_vent_box", "pg_vent_pipe"];
-        let limit = if p.id.starts_with("pg_parcel") || p.id.starts_with("pg_cover") || p.id.starts_with("pg_chimney") || small.contains(&p.id.as_str()) {
+        let small = ["pg_lamp", "pg_smoke_puff", "pg_traffic_light", "pg_ac_unit", "pg_vent_box", "pg_vent_pipe", "pg_border_stone", "pg_border_gate_closed", "pg_border_gate_open", "pg_border_sign"];
+        let limit = if p.id.starts_with("pg_parcel") || p.id.starts_with("pg_flag") || p.id.starts_with("pg_cover") || p.id.starts_with("pg_chimney") || small.contains(&p.id.as_str()) {
             400
         } else if p.id.starts_with("pg_container") || p.id.starts_with("pg_cloud") {
             1500
@@ -588,4 +588,58 @@ fn sorter_chutes_drop_to_the_floor_beside_the_belt() {
     }
     let d = conveyor::diverter(k, 0, false);
     assert!(d.moving.iter().any(|m| m.name == "pusher") && d.mesh.sockets.iter().any(|s| s.name == "socket_out_right"));
+}
+
+#[test]
+fn every_country_gets_its_own_colour_and_a_flag_that_shows_it() {
+    use procgen::border::{country_color, flag_cloth, flag_design};
+    for seed in [1u64, 7, 99] {
+        let mut seen = Vec::new();
+        for c in 0..6u8 {
+            // the simulation deals every country its own colour index
+            let colour = (c + seed as u8) % 6;
+            let main = country_color(kit(), colour);
+            assert!(!seen.contains(&main), "two colour indices share a colour");
+            seen.push(main);
+            let d = flag_design(kit(), seed, c, colour, usize::from(c) % 5);
+            assert_eq!(d, flag_design(kit(), seed, c, colour, usize::from(c) % 5), "same seed, same flag");
+            assert_eq!(d.main, main);
+            assert_ne!(d.main, d.second, "fields must differ");
+            let cloth = flag_cloth(kit(), &d, 2.4, 1.5, 0.0, 0.0);
+            assert!(cloth.colors.contains(&d.main) && cloth.colors.contains(&d.second), "both fields show");
+            assert!(cloth.colors.contains(&d.emblem_color));
+        }
+    }
+}
+
+#[test]
+fn flags_wave_with_time_but_stay_on_the_pole() {
+    use procgen::border::{flag_cloth, flag_design};
+    let d = flag_design(kit(), 7, 0, 0, 0);
+    let calm = flag_cloth(kit(), &d, 2.4, 1.5, 0.0, 3.0);
+    let lift = kit().num("flag.thickness") / 2.0 + kit().num("flag.emblem_lift") * 2.0;
+    assert!(calm.positions.iter().all(|p| p[2].abs() <= lift + 1e-5), "no wind, flat cloth");
+    let (a, b) = (flag_cloth(kit(), &d, 2.4, 1.5, 1.0, 0.0), flag_cloth(kit(), &d, 2.4, 1.5, 1.0, 0.4));
+    assert_ne!(a.positions, b.positions, "the cloth moves");
+    assert_eq!(a.positions, flag_cloth(kit(), &d, 2.4, 1.5, 1.0, 0.0).positions, "stateless in t");
+    for m in [&a, &b] {
+        assert!(m.positions.iter().filter(|p| p[0] == 0.0).all(|p| p[2].abs() <= lift + 1e-5), "hoist edge stays on the pole");
+        let s = size(m);
+        assert!((s[0] - 2.4).abs() < 1e-4 && (s[1] - 1.5).abs() < 1e-4, "waving keeps width and height");
+    }
+}
+
+#[test]
+fn boom_gate_closes_the_lane_and_stands_upright_when_open() {
+    use procgen::border::{boom_gate, border_stone, crossing_sign};
+    let tip = |open: f32| boom_gate(kit(), 4.0, open).socket_named("socket_tip").expect("tip").pos;
+    let (down, up) = (tip(0.0), tip(1.0));
+    assert!((down[0] - 4.0).abs() < 1e-4, "closed boom spans the lane");
+    assert!(up[0].abs() < 1e-3 && (up[1] - down[1] - 4.0).abs() < 1e-3, "open boom points up");
+    assert_eq!(tip(2.0), up, "open is clamped");
+    // the stone shows each country's colour on its own side
+    let stone = border_stone(kit(), 3, 5);
+    let side = |color: u8| stone.positions.iter().zip(&stone.colors).filter(|(_, c)| **c == color).map(|(p, _)| p[2]).fold(0.0f32, |a, z| a + z);
+    assert!(side(3) < 0.0 && side(5) > 0.0);
+    assert!(crossing_sign(kit(), 3).socket_named("socket_text").is_some());
 }

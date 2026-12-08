@@ -25,7 +25,7 @@ fn mix(a: [u8; 3], b: [u8; 3], t: f64) -> [u8; 3] {
     std::array::from_fn(|k| (f64::from(a[k]) * (1.0 - t) + f64::from(b[k]) * t) as u8)
 }
 
-fn cell_colours(w: &World) -> Vec<[u8; 3]> {
+fn cell_colours(w: &World, political: bool) -> Vec<[u8; 3]> {
     let g = &w.grid;
     let mut out = Vec::with_capacity(g.cells());
     for c in 0..g.cells() {
@@ -89,7 +89,16 @@ fn cell_colours(w: &World) -> Vec<[u8; 3]> {
                 mix(col, [255, 252, 240], -s)
             };
             if w.country[c] != NO_COUNTRY {
-                col = mix(col, COUNTRY_TINT[w.country[c] as usize % 8], 0.22);
+                let tint = if political { 0.6 } else { 0.22 };
+                col = mix(col, COUNTRY_TINT[w.country[c] as usize % 8], tint);
+                // Postal districts as a thin light line.
+                let other_district = [0, 2].iter().any(|&k| {
+                    let n = g.nbr[c][k] as usize;
+                    w.country[n] == w.country[c] && w.district[n] != w.district[c]
+                });
+                if political && other_district {
+                    col = mix(col, [255, 255, 255], 0.55);
+                }
             }
             if w.river[c] {
                 let big = f64::from(w.flow[c]).log10() / 6.5;
@@ -101,12 +110,33 @@ fn cell_colours(w: &World) -> Vec<[u8; 3]> {
             for k in [0, 2] {
                 let n = g.nbr[c][k] as usize;
                 let (a, b) = (w.country[c], w.country[n]);
-                if a != b && w.height_dm[n] > 0 && (a != NO_COUNTRY || b != NO_COUNTRY) {
+                if !political
+                    && a != b
+                    && w.height_dm[n] > 0
+                    && (a != NO_COUNTRY || b != NO_COUNTRY)
+                {
                     col = [70, 30, 34];
                 }
             }
         }
         out.push(col);
+    }
+    if political {
+        // The smoothed border lines, coloured by what they run along.
+        for line in planet::borders::border_lines(w, 0, false) {
+            for section in &line.sections {
+                let col = match section.kind {
+                    planet::borders::BorderKind::River => [20, 70, 170],
+                    planet::borders::BorderKind::Ridge => [90, 50, 20],
+                    planet::borders::BorderKind::Open => [150, 20, 30],
+                    planet::borders::BorderKind::Wilderness => [110, 110, 110],
+                    planet::borders::BorderKind::Coast => [30, 30, 30],
+                };
+                for &p in &section.points {
+                    out[g.cell_of(p) as usize] = col;
+                }
+            }
+        }
     }
     for city in &w.cities {
         let (r, col) = if city.capital {
@@ -217,6 +247,10 @@ fn chart_image(w: &World, city: usize, out: &str, half_m: Option<i64>) {
     println!("wrote {out}");
 }
 
+fn g_of(w: &World) -> &planet::cube::Grid {
+    &w.grid
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let arg = |name: &str| {
@@ -233,9 +267,69 @@ fn main() {
         params.cells = n;
     }
 
+    if let Some(count) = arg("--netstats").and_then(|s| s.parse::<u64>().ok()) {
+        // Promises of the network over many seeds, on the world the game
+        // would take.
+        use planet::network::{Mode, NetParams, Network};
+        let net_params = NetParams::standard();
+        let mut failed: std::collections::BTreeMap<&str, u32> = Default::default();
+        let (mut worst_ms, mut whole) = (0, 0);
+        for seed in 1..=count {
+            let w = planet::generate(seed, &params, attempts);
+            let t = Instant::now();
+            let net = Network::build(&w, &net_params);
+            let ms = t.elapsed().as_millis();
+            worst_ms = worst_ms.max(ms);
+            whole += u32::from(net.checks.valid());
+            let bad: Vec<&str> = net
+                .checks
+                .list()
+                .into_iter()
+                .filter(|c| !c.1)
+                .map(|c| c.0)
+                .collect();
+            for name in &bad {
+                *failed.entry(name).or_default() += 1;
+            }
+            let count_of = |m: Mode| net.edges.iter().filter(|e| e.mode == m).count();
+            let pairs = w.neighbours.iter().map(|n| n.len()).sum::<usize>() / 2;
+            let towns = w.cities.len() as u16;
+            let mut routes = [0u32; 5];
+            for a in 0..towns {
+                for b in 0..towns {
+                    if a != b {
+                        routes[4] += u32::from(net.route(&w, a, b, None).is_some());
+                        for (i, m) in Mode::ALL.into_iter().enumerate() {
+                            routes[i] += u32::from(net.route(&w, a, b, Some(m)).is_some());
+                        }
+                    }
+                }
+            }
+            println!(
+                "seed {seed}: {ms} ms | nodes {} edges road {} rail {} sea {} air {} | borders {pairs} crossings {} | stations {} airports {} | routes of {} [road rail sea air any] {routes:?} | failed {bad:?}",
+                net.nodes.len(),
+                count_of(Mode::Road),
+                count_of(Mode::Rail),
+                count_of(Mode::Sea),
+                count_of(Mode::Air),
+                w.crossings.len(),
+                net.station.iter().filter(|&&s| s).count(),
+                net.facilities
+                    .iter()
+                    .filter(|f| f.kind == planet::network::FacilityKind::Airport)
+                    .count(),
+                u32::from(towns) * (u32::from(towns) - 1),
+            );
+        }
+        println!(
+            "{whole} of {count} networks keep every promise; slowest {worst_ms} ms; failed {failed:?}"
+        );
+        return;
+    }
+
     if let Some(count) = arg("--stats").and_then(|s| s.parse::<u64>().ok()) {
         // Validity over many seeds: attempts needed and which checks fail.
-        let (mut total, mut fails) = (0u32, [0u32; 6]);
+        let (mut total, mut fails) = (0u32, [0u32; 7]);
         let (mut no_site, mut not_lead) = ([0u32; 5], [0u32; 5]);
         for seed in 1..=count {
             let mut used = attempts;
@@ -260,6 +354,7 @@ fn main() {
                     c.lead_biomes < 5,
                     !c.every_country_has_port,
                     !c.every_country_has_cities,
+                    !c.towns_clear_of_borders,
                 ];
                 for (f, &x) in fails.iter_mut().zip(&failed) {
                     *f += u32::from(x);
@@ -279,7 +374,7 @@ fn main() {
             "[temperate boreal arid tropical alpine] no capital site {no_site:?}, not leading {not_lead:?}"
         );
         println!(
-            "attempts {total} for {count} seeds; failed checks [continents border island biomes port cities] {fails:?}"
+            "attempts {total} for {count} seeds; failed checks [continents border island biomes port cities clearance] {fails:?}"
         );
         return;
     }
@@ -357,7 +452,45 @@ fn main() {
         "  wanted {:?}\n  km2 [temperate boreal arid tropical alpine] {:?}",
         w.wanted_biome, w.biome_km2
     );
-    let colours = cell_colours(&w);
+    let mut colours = cell_colours(&w, std::env::args().any(|a| a == "--political"));
+    if std::env::args().any(|a| a == "--network") {
+        use planet::network::{Mode, NetParams, Network, NodeKind};
+        let net = Network::build(&w, &NetParams::standard());
+        println!("  network {:?}", net.checks);
+        // Sea lanes below, then roads, rails on top.
+        for mode in [Mode::Sea, Mode::Road, Mode::Rail] {
+            for e in net.edges.iter().filter(|e| e.mode == mode) {
+                let col = match (mode, e.expressway) {
+                    (Mode::Sea, _) => [235, 240, 250],
+                    (Mode::Road, false) => [70, 62, 52],
+                    (Mode::Road, true) => [240, 130, 20],
+                    _ => [20, 20, 24],
+                };
+                for (i, &c) in e.path.iter().enumerate() {
+                    // Rails are dashed, so the road below shows.
+                    if mode != Mode::Rail || i % 3 != 2 {
+                        colours[c as usize] = col;
+                    }
+                }
+            }
+        }
+        for node in &net.nodes {
+            match node.kind {
+                NodeKind::Crossing(_) => {
+                    for (n, _) in planet::generate::ring(g_of(&w), node.cell, 1) {
+                        colours[n as usize] = [255, 255, 255];
+                    }
+                    colours[node.cell as usize] = [200, 24, 36];
+                }
+                NodeKind::Airport(_) => {
+                    for (n, _) in planet::generate::ring(g_of(&w), node.cell, 1) {
+                        colours[n as usize] = [40, 200, 255];
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
     let (mw, mh, gw) = (1440usize, 720usize, 360usize);
     let width = mw + gw;
     let mut img = vec![18u8; width * mh * 3];

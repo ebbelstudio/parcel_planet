@@ -2,11 +2,12 @@
 //! internal data. With a `viewer` firm only what that firm may see is returned.
 
 use crate::citizens::{NextKind, State as CitizenState, purpose_from_u8};
+use crate::customs::{self, Mode};
 use crate::game::{Game, VehicleRecord};
 use crate::score::{self, Score, WindowStats};
 use crate::town::{CityStreets, RoadClass};
 use content::BuildingKind;
-use protocol::{Account, Cents, FirmId};
+use protocol::{Account, Cents, CityId, CountryId, FirmId};
 use serde_json::{Value, json};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -89,6 +90,15 @@ impl Game {
                 }
                 Ok(self.q_firm_licenses(firm))
             }
+            "firm.rights" => {
+                let firm = self.firm_arg(args)?;
+                if viewer.is_some_and(|v| v != firm) {
+                    return Err(QueryError::NotVisible(viewer.map_or(0, |v| v.0)));
+                }
+                Ok(self.q_firm_rights(firm))
+            }
+            "customs.rates" => Ok(self.q_customs_rates()),
+            "customs.plan" => self.q_customs_plan(args),
             "city.list" => Ok(json!({
                 "cities": self.state.cities.iter().map(|c| json!({
                     "city": c.id, "country": c.country, "name": c.name,
@@ -112,6 +122,11 @@ impl Game {
                 }))
             }
             "world.globe" => self.q_globe(args),
+            "world.countries" => Ok(self.q_world_countries()),
+            "world.borders" => self.q_borders(args),
+            "world.network" => self.q_network(args),
+            "world.route" => self.q_route(args),
+            "world.facilities" => self.q_facilities(args),
             "terrain.patch" => self.q_terrain_patch(args),
             "terrain.scatter" => self.q_terrain_scatter(args),
             "terrain.rivers" => {
@@ -277,6 +292,458 @@ impl Game {
         })
     }
 
+    /// Game country of each country of the planet; `None` where no city
+    /// of the country is in this game.
+    fn planet_countries(&self) -> Vec<Option<CountryId>> {
+        let world = &self.land.world;
+        let mut map = vec![None; world.lead_biome.len()];
+        for c in &self.state.cities {
+            let town = &world.cities[usize::from(self.land.towns[c.id.index()])];
+            map[usize::from(town.country)] = Some(c.country);
+        }
+        map
+    }
+
+    /// Three letters per country, unique: the start of the name, then
+    /// later letters in place of the third.
+    fn country_codes(&self) -> Vec<String> {
+        let mut codes: Vec<String> = Vec::new();
+        for c in &self.state.countries {
+            let letters: Vec<char> = c
+                .name
+                .chars()
+                .filter(|ch| ch.is_alphabetic())
+                .flat_map(char::to_uppercase)
+                .collect();
+            let pick = |third: usize| -> String {
+                [0, 1, third]
+                    .iter()
+                    .map(|&i| letters.get(i).copied().unwrap_or('X'))
+                    .collect()
+            };
+            let code = (2..letters.len().max(3))
+                .map(pick)
+                .find(|code| !codes.contains(code))
+                .unwrap_or_else(|| format!("C{:02}", c.id.0 % 100));
+            codes.push(code);
+        }
+        codes
+    }
+
+    /// Countries as the map shows them: code, colour, capital, neighbours,
+    /// area, people and the postal districts of their cities.
+    fn q_world_countries(&self) -> Value {
+        let world = &self.land.world;
+        let map = self.planet_countries();
+        let codes = self.country_codes();
+        let count = world.lead_biome.len().max(1) as u64;
+        // Colours are dealt from the seed; every country has its own.
+        let shift = crate::rng::splitmix64(self.state.settings.seed ^ 0xC0_10) % count;
+        let mut area_km2 = vec![0u64; world.lead_biome.len()];
+        let mut masses: Vec<std::collections::BTreeSet<u32>> =
+            vec![Default::default(); world.lead_biome.len()];
+        for c in 0..world.grid.cells() {
+            let pc = world.country[c];
+            if pc != planet::generate::NO_COUNTRY {
+                area_km2[usize::from(pc)] += u64::from(world.grid.area[c]);
+                masses[usize::from(pc)].insert(world.landmass[c]);
+            }
+        }
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                let pc = map
+                    .iter()
+                    .position(|m| *m == Some(c.id))
+                    .expect("every game country is on the planet");
+                let mut rank = 0;
+                let mut cities = Vec::new();
+                let mut capital = None;
+                for (t, town) in world.cities.iter().enumerate() {
+                    if usize::from(town.country) != pc {
+                        continue;
+                    }
+                    rank += 1;
+                    if let Some(city) = self.land.towns.iter().position(|&x| usize::from(x) == t) {
+                        if town.capital {
+                            capital = Some(city);
+                        }
+                        cities.push(json!({"city": city, "district": rank}));
+                    }
+                }
+                let population: u64 = self
+                    .state
+                    .cities
+                    .iter()
+                    .filter(|city| city.country == c.id)
+                    .map(|city| u64::from(city.population))
+                    .sum();
+                json!({
+                    "country": c.id,
+                    "name": c.name,
+                    "code": codes[c.id.index()],
+                    "colour": (pc as u64 + shift) % count,
+                    "biome": c.biome,
+                    "capital": capital,
+                    "neighbours": world.neighbours[pc].iter()
+                        .filter_map(|&n| map[usize::from(n)]).collect::<Vec<_>>(),
+                    "land_masses": masses[pc].len(),
+                    "area_km2": area_km2[pc] / 1000,
+                    "population": population,
+                    "cities": cities,
+                })
+            })
+            .collect();
+        json!({"colours": count, "countries": countries})
+    }
+
+    /// Border lines of the countries as smoothed lines on the globe.
+    fn q_borders(&self, args: &Value) -> Result<Value, QueryError> {
+        let level = match args.get("level") {
+            None | Some(Value::Null) => 0,
+            Some(_) => arg_u64(args, "level")?,
+        };
+        if level > 4 {
+            return Err(QueryError::InvalidArgument {
+                name: "level".into(),
+                message: "0 (every point) to 4 (every sixteenth)".into(),
+            });
+        }
+        let coast = args.get("coast").and_then(Value::as_bool).unwrap_or(false);
+        let only = match args.get("country") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let id = arg_u64(args, "country")?;
+                if id >= self.state.countries.len() as u64 {
+                    return Err(QueryError::NotFound {
+                        kind: "country",
+                        id,
+                    });
+                }
+                Some(CountryId(id as u16))
+            }
+        };
+        let map = self.planet_countries();
+        let side = |pc: u8| match pc {
+            planet::borders::SEA => json!("sea"),
+            planet::borders::WILDERNESS => json!("wilderness"),
+            pc => json!(map[usize::from(pc)]),
+        };
+        let game = |pc: u8| map.get(usize::from(pc)).copied().flatten();
+        let millionths = |v: i64| v * 1_000_000 / planet::UNIT;
+        let lines: Vec<Value> =
+            planet::borders::border_lines(&self.land.world, level as u32, coast)
+                .iter()
+                .filter(|l| {
+                    only.is_none_or(|c| game(l.country) == Some(c) || game(l.other) == Some(c))
+                })
+                .map(|l| {
+                    json!({
+                        "country": side(l.country),
+                        "other": side(l.other),
+                        "closed": l.closed,
+                        "length_m": l.length_m,
+                        "sections": l.sections.iter().map(|s| json!({
+                            "kind": s.kind.name(),
+                            "points": s.points.iter()
+                                .map(|p| [millionths(p[0]), millionths(p[1]), millionths(p[2])])
+                                .collect::<Vec<_>>(),
+                        })).collect::<Vec<_>>(),
+                    })
+                })
+                .collect();
+        Ok(json!({"radius_m": self.land.world.grid.radius_m, "level": level, "lines": lines}))
+    }
+
+    fn mode_arg(args: &Value) -> Result<Option<planet::network::Mode>, QueryError> {
+        match args.get("mode") {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => v
+                .as_str()
+                .and_then(planet::network::Mode::parse)
+                .map(Some)
+                .ok_or(QueryError::InvalidArgument {
+                    name: "mode".into(),
+                    message: "road, rail, sea or air".into(),
+                }),
+        }
+    }
+
+    /// A country of the planet as the game names it.
+    fn net_country(&self, map: &[Option<CountryId>], pc: u8) -> Value {
+        if pc == planet::generate::NO_COUNTRY {
+            json!("wilderness")
+        } else {
+            json!(map[usize::from(pc)])
+        }
+    }
+
+    /// City of the game per town of the planet.
+    fn town_cities(&self) -> Vec<Option<CityId>> {
+        let mut map = vec![None; self.land.world.cities.len()];
+        for c in &self.state.cities {
+            map[usize::from(self.land.towns[c.id.index()])] = Some(c.id);
+        }
+        map
+    }
+
+    fn net_node(&self, id: usize, map: &[Option<CountryId>], cities: &[Option<CityId>]) -> Value {
+        use planet::network::NodeKind;
+        let world = &self.land.world;
+        let node = &self.land.network().nodes[id];
+        let millionths = |v: i64| v * 1_000_000 / planet::UNIT;
+        let d = world.grid.dirs[node.cell as usize];
+        let (town, crossing) = match node.kind {
+            NodeKind::Town(t) | NodeKind::Airport(t) => (Some(t), None),
+            NodeKind::Crossing(x) => (None, Some(x)),
+            NodeKind::Junction => (None, None),
+        };
+        json!({
+            "id": id,
+            "kind": node.kind.name(),
+            "city": town.and_then(|t| cities[usize::from(t)]),
+            "crossing": crossing,
+            "country": self.net_country(map, node.country),
+            "other": crossing.map(|x| {
+                let pair = world.crossings[usize::from(x)].countries;
+                self.net_country(map, if pair.0 == node.country { pair.1 } else { pair.0 })
+            }),
+            "wilderness": crossing.map(|x| world.crossings[usize::from(x)].wild),
+            "dir": [millionths(d[0]), millionths(d[1]), millionths(d[2])],
+        })
+    }
+
+    /// The public long-distance network: nodes and edges of all modes.
+    fn q_network(&self, args: &Value) -> Result<Value, QueryError> {
+        let mode = Self::mode_arg(args)?;
+        let only = match args.get("country") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let id = arg_u64(args, "country")?;
+                if id >= self.state.countries.len() as u64 {
+                    return Err(QueryError::NotFound {
+                        kind: "country",
+                        id,
+                    });
+                }
+                Some(CountryId(id as u16))
+            }
+        };
+        let with_points = args.get("points").and_then(Value::as_bool).unwrap_or(true);
+        let world = &self.land.world;
+        let net = self.land.network();
+        let map = self.planet_countries();
+        let cities = self.town_cities();
+        let game = |pc: u8| map.get(usize::from(pc)).copied().flatten();
+        let millionths = |v: i64| v * 1_000_000 / planet::UNIT;
+        let mut used = vec![false; net.nodes.len()];
+        let edges: Vec<Value> = net
+            .edges
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| mode.is_none_or(|m| m == e.mode))
+            .filter(|(_, e)| only.is_none_or(|c| e.countries.iter().any(|&pc| game(pc) == Some(c))))
+            .map(|(i, e)| {
+                used[usize::from(e.from)] = true;
+                used[usize::from(e.to)] = true;
+                let class = (e.mode == planet::network::Mode::Road).then_some(if e.expressway {
+                    "expressway"
+                } else {
+                    "highway"
+                });
+                let mut edge = json!({
+                    "id": i,
+                    "mode": e.mode.name(),
+                    "class": class,
+                    "from": e.from,
+                    "to": e.to,
+                    "length_m": e.length_m,
+                    "minutes": (net.seconds(e) + 59) / 60,
+                    "crosses_border": e.countries.len() > 1,
+                    "countries": e.countries.iter()
+                        .map(|&pc| self.net_country(&map, pc)).collect::<Vec<_>>(),
+                });
+                if with_points {
+                    edge["points"] = e
+                        .path
+                        .iter()
+                        .map(|&c| {
+                            let d = world.grid.dirs[c as usize];
+                            json!([millionths(d[0]), millionths(d[1]), millionths(d[2])])
+                        })
+                        .collect();
+                }
+                edge
+            })
+            .collect();
+        let nodes: Vec<Value> = (0..net.nodes.len())
+            .filter(|&i| used[i])
+            .map(|i| self.net_node(i, &map, &cities))
+            .collect();
+        let checks: serde_json::Map<String, Value> = net
+            .checks
+            .list()
+            .into_iter()
+            .map(|(name, ok)| (name.to_string(), json!(ok)))
+            .collect();
+        Ok(json!({
+            "radius_m": world.grid.radius_m,
+            "nodes": nodes,
+            "edges": edges,
+            "promises": checks,
+        }))
+    }
+
+    /// Fastest route between two cities over the public network.
+    fn q_route(&self, args: &Value) -> Result<Value, QueryError> {
+        let mode = Self::mode_arg(args)?;
+        let mut ends = [0u16; 2];
+        for (end, name) in ends.iter_mut().zip(["from", "to"]) {
+            let id = arg_u64(args, name)?;
+            if id >= self.state.cities.len() as u64 {
+                return Err(QueryError::NotFound { kind: "city", id });
+            }
+            *end = self.land.towns[id as usize];
+        }
+        let world = &self.land.world;
+        let net = self.land.network();
+        let Some(route) = net.route(world, ends[0], ends[1], mode) else {
+            return Ok(json!({"found": false}));
+        };
+        let map = self.planet_countries();
+        let cities = self.town_cities();
+        let legs: Vec<Value> = route
+            .legs
+            .iter()
+            .map(|&(ei, forward)| {
+                let e = &net.edges[ei as usize];
+                let (from, to) = if forward {
+                    (e.from, e.to)
+                } else {
+                    (e.to, e.from)
+                };
+                json!({
+                    "edge": ei,
+                    "mode": e.mode.name(),
+                    "from": from,
+                    "to": to,
+                    "length_m": e.length_m,
+                    "minutes": (net.seconds(e) + 59) / 60,
+                })
+            })
+            .collect();
+        let borders: Vec<Value> = route
+            .borders
+            .iter()
+            .map(|b| {
+                json!({
+                    "from": self.net_country(&map, b.from),
+                    "to": self.net_country(&map, b.to),
+                    "at": self.net_node(usize::from(b.node), &map, &cities),
+                    "customs": b.customs,
+                })
+            })
+            .collect();
+        let customs = route
+            .borders
+            .iter()
+            .find(|b| b.customs)
+            .map(|b| self.net_node(usize::from(b.node), &map, &cities));
+        // Expected customs along the way: checks and the one clearance
+        // without a queue; the fee with a tier, the firm's shorter time and
+        // its way of delivery with a firm.
+        let home = self.state.cities[arg_u64(args, "from")? as usize].country;
+        let path: Vec<CountryId> = std::iter::once(home)
+            .chain(route.borders.iter().filter_map(|b| map.get(usize::from(b.to)).copied().flatten()))
+            .collect();
+        let post = route.borders.iter().find(|b| b.customs).map_or(Mode::Road, |b| {
+            match net.nodes[usize::from(b.node)].kind {
+                planet::network::NodeKind::Crossing(_) | planet::network::NodeKind::Junction => Mode::Road,
+                planet::network::NodeKind::Airport(_) => Mode::Air,
+                planet::network::NodeKind::Town(_) => {
+                    let sea = route.legs.iter().any(|&(e, _)| net.edges[e as usize].mode == planet::network::Mode::Sea);
+                    if sea { Mode::Sea } else { Mode::Rail }
+                }
+            }
+        });
+        let tier = match args.get("tier") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(
+                v.as_str()
+                    .and_then(|t| self.content.parcel_tiers.keys().find(|k| k.as_str() == t))
+                    .ok_or(QueryError::InvalidArgument {
+                        name: "tier".into(),
+                        message: "expected a parcel tier".into(),
+                    })?,
+            ),
+        };
+        let rights = match args.get("firm") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let firm = self.firm_arg(args)?;
+                Some(customs::rights(&self.state.licensing, firm, self.home_country(firm), path[path.len() - 1]))
+            }
+        };
+        let b = &self.content.balance.customs;
+        let seed = self.state.settings.seed;
+        let known = rights.is_some_and(|r| r.known_shipper);
+        // any tier gives the same steps and minutes; the fee needs the real one
+        let any = self.content.parcel_tiers.keys().next();
+        let steps = tier.or(any).map_or(Vec::new(), |t| customs::plan(b, seed, &path, post, t, known));
+        let customs_minutes: i64 = steps.iter().map(|s| i64::from(s.minutes)).sum();
+        Ok(json!({
+            "found": true,
+            "length_m": route.length_m,
+            "minutes": route.minutes,
+            "transfers": route.transfers,
+            "legs": legs,
+            "borders": borders,
+            "customs_at": customs,
+            "customs": {
+                "post": post,
+                "minutes": customs_minutes,
+                "fee_cents": tier.map(|_| steps.iter().map(|s| s.fee_cents).sum::<i64>()),
+                "delivery": rights.map(|r| r.delivery),
+            },
+            "minutes_with_customs": route.minutes + customs_minutes,
+        }))
+    }
+
+    /// Harbours, stations, airports and border crossings of the planet.
+    fn q_facilities(&self, args: &Value) -> Result<Value, QueryError> {
+        let kinds = ["port", "station", "airport", "crossing", "rail_crossing"];
+        let kind = match args.get("kind") {
+            None | Some(Value::Null) => None,
+            Some(v) => Some(v.as_str().filter(|k| kinds.contains(k)).ok_or(
+                QueryError::InvalidArgument {
+                    name: "kind".into(),
+                    message: kinds.join(", "),
+                },
+            )?),
+        };
+        let net = self.land.network();
+        let map = self.planet_countries();
+        let cities = self.town_cities();
+        let list: Vec<Value> = net
+            .facilities
+            .iter()
+            .filter(|f| kind.is_none_or(|k| k == f.kind.name()))
+            .map(|f| {
+                let mut v = self.net_node(usize::from(f.node), &map, &cities);
+                v["node"] = v["id"].take();
+                v["kind"] = json!(f.kind.name());
+                if let Some(t) = f.town {
+                    v["city"] = json!(cities[usize::from(t)]);
+                }
+                v["owner"] = json!("public");
+                v
+            })
+            .collect();
+        Ok(json!({"facilities": list}))
+    }
+
     /// The planet on a grid coarse enough for a globe view.
     fn q_globe(&self, args: &Value) -> Result<Value, QueryError> {
         let n = match args.get("n") {
@@ -290,6 +757,14 @@ impl Game {
             });
         }
         let n = n as usize;
+        let layer = args.get("layer").and_then(Value::as_str).unwrap_or("biome");
+        if !["biome", "country", "district"].contains(&layer) {
+            return Err(QueryError::InvalidArgument {
+                name: "layer".into(),
+                message: "biome, country or district".into(),
+            });
+        }
+        let map = self.planet_countries();
         let world = &self.land.world;
         let view = planet::Grid::new(n, world.grid.radius_m);
         let letter = |b: planet::Biome| match b {
@@ -312,7 +787,19 @@ impl Game {
                     rows.push(
                         cells
                             .iter()
-                            .map(|&c| letter(world.biome[c]))
+                            .map(|&c| match layer {
+                                "country" => match world.country[c] {
+                                    planet::generate::NO_COUNTRY => '.',
+                                    pc => map[usize::from(pc)].map_or('x', |id| {
+                                        char::from_digit(u32::from(id.0), 36).unwrap_or('x')
+                                    }),
+                                },
+                                "district" => match world.district[c] {
+                                    u8::MAX => '.',
+                                    r => char::from_digit(u32::from(r) + 1, 36).unwrap_or('x'),
+                                },
+                                _ => letter(world.biome[c]),
+                            })
                             .collect::<String>(),
                     );
                     heights.push(
@@ -746,6 +1233,120 @@ impl Game {
             })
             .collect();
         json!({"firm": firm, "day": day, "countries": countries})
+    }
+
+    fn q_firm_rights(&self, firm: FirmId) -> Value {
+        let home = self.home_country(firm);
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                let r = customs::rights(&self.state.licensing, firm, home, c.id);
+                json!({
+                    "country": c.id, "standing": r.standing,
+                    "transit": r.transit, "handling": r.handling,
+                    "own_terminal": r.own_terminal, "known_shipper": r.known_shipper,
+                    "delivery": r.delivery,
+                })
+            })
+            .collect();
+        json!({"firm": firm, "countries": countries})
+    }
+
+    fn q_customs_rates(&self) -> Value {
+        let b = &self.content.balance.customs;
+        let seed = self.state.settings.seed;
+        let mut tiers: Vec<_> = self.content.parcel_tiers.values().collect();
+        tiers.sort_by_key(|t| t.order);
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                json!({
+                    "country": c.id,
+                    "rate_permille": customs::rate_permille(b, seed, c.id),
+                    "fees": tiers.iter().map(|t| json!({
+                        "tier": t.id,
+                        "fee_cents": customs::fee_cents(b, seed, c.id, &t.id),
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        json!({
+            "posts": Mode::ALL.iter().map(|m| json!({
+                "mode": m,
+                "clearance_minutes": m.clearance_minutes(b),
+                "public_per_hour": m.per_hour(b),
+            })).collect::<Vec<_>>(),
+            "transit_check_minutes": b.transit_check_minutes,
+            "known_shipper_time_permille": b.trusted_time_permille,
+            "inspect_permille": b.inspect_permille,
+            "countries": countries,
+        })
+    }
+
+    /// Customs steps of one shipment along a path of countries.
+    fn q_customs_plan(&self, args: &Value) -> Result<Value, QueryError> {
+        let invalid = |name: &str, message: &str| QueryError::InvalidArgument {
+            name: name.into(),
+            message: message.into(),
+        };
+        let path = args
+            .get("path")
+            .and_then(Value::as_array)
+            .filter(|p| !p.is_empty())
+            .ok_or_else(|| invalid("path", "expected a list of countries, origin first"))?
+            .iter()
+            .map(|v| match v.as_u64() {
+                Some(id) if id < self.state.countries.len() as u64 => Ok(CountryId(id as u16)),
+                Some(id) => Err(QueryError::NotFound {
+                    kind: "country",
+                    id,
+                }),
+                None => Err(invalid("path", "expected country ids")),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let mode = args
+            .get("mode")
+            .and_then(Value::as_str)
+            .and_then(Mode::parse)
+            .ok_or_else(|| invalid("mode", "expected road, rail, sea or air"))?;
+        let tier = args
+            .get("tier")
+            .and_then(Value::as_str)
+            .and_then(|t| self.content.parcel_tiers.keys().find(|k| k.as_str() == t))
+            .ok_or_else(|| invalid("tier", "expected a parcel tier"))?;
+        let dest = path[path.len() - 1];
+        let rights = match args.get("firm") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let firm = self.firm_arg(args)?;
+                Some(customs::rights(
+                    &self.state.licensing,
+                    firm,
+                    self.home_country(firm),
+                    dest,
+                ))
+            }
+        };
+        let b = &self.content.balance.customs;
+        let known = rights.is_some_and(|r| r.known_shipper);
+        let steps = customs::plan(b, self.state.settings.seed, &path, mode, tier, known);
+        Ok(json!({
+            "mode": mode,
+            "tier": tier,
+            "minutes": steps.iter().map(|s| u64::from(s.minutes)).sum::<u64>(),
+            "fee_cents": steps.iter().map(|s| s.fee_cents).sum::<i64>(),
+            "delivery": rights.map(|r| r.delivery),
+            "steps": steps.iter().map(|s| json!({
+                "country": s.country, "kind": s.kind,
+                // a truck is checked at the road crossing, the others where they arrive
+                "post": mode,
+                "minutes": s.minutes, "fee_cents": s.fee_cents,
+            })).collect::<Vec<_>>(),
+        }))
     }
 
     fn q_money_supply(&self) -> Value {

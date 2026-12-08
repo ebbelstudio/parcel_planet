@@ -57,6 +57,21 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"firm": 0}"#,
     },
     QueryInfo {
+        name: "firm.rights",
+        description: "What a firm may do per country: standing (home, licensed, revoked, foreign), passing through, handling, own terminals, known shipper at customs, and delivery (own, handover to the state post, no_route). Private to the firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "customs.rates",
+        description: "Customs values: clearance time and public throughput per kind of post (road crossing, station, harbour, airport), transit check, and per country its rate and the fee per parcel tier.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "customs.plan",
+        description: "Customs steps of one shipment along a path of countries (origin first, destination last) by road, rail, sea or air: transit checks and the one clearance with minutes and fee. With a firm: its shorter time as a known shipper and how the shipment is delivered at the destination.",
+        example_args: r#"{"path": [0, 1], "mode": "road", "tier": "m", "firm": 0}"#,
+    },
+    QueryInfo {
         name: "city.list",
         description: "All cities with country, population and position: face is the chart of the city (its own index), x and y metres east and north of its anchor.",
         example_args: r#"{}"#,
@@ -68,8 +83,33 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "world.globe",
-        description: "The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.",
+        description: "The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend; with layer=\"country\" the country number, with layer=\"district\" the digit of the postal district, a dot outside the countries) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.",
         example_args: r#"{"n": 32}"#,
+    },
+    QueryInfo {
+        name: "world.countries",
+        description: "Countries for maps: name, three-letter code, colour index (0 to colours-1, dealt from the seed), lead biome, capital city, neighbours with a land border, number of land masses, area, population and cities with the digit of their postal district.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "world.borders",
+        description: "Border lines of the countries on the globe: per line the country, the other side (country, \"wilderness\" or with coast=true \"sea\"; null for a country without a city in this game), whether it is closed, its length and sections by kind (river, ridge, open, coast, wilderness) with points as directions from the planet centre in millionths. level 0 keeps every point, each further level (up to 4) every second of the one before; country limits the lines to one country.",
+        example_args: r#"{"level": 2, "coast": false}"#,
+    },
+    QueryInfo {
+        name: "world.network",
+        description: "The public long-distance network of the planet: nodes (town, junction, crossing, airport; with city, country, at a crossing the other country and whether it is a checkpoint at the edge of the wilderness, and direction from the planet centre in millionths) and edges (mode road, rail, sea or air; road class expressway or highway; length, travel minutes, the countries along the way, whether a border is crossed, points along the way, none for air routes on the great circle), and the promises of the network with whether each holds. mode and country limit the edges, points=false leaves the lines out.",
+        example_args: r#"{"mode": "rail", "points": false}"#,
+    },
+    QueryInfo {
+        name: "world.route",
+        description: "Fastest route between two cities over the public network. Without mode any means of transport; road: roads only; rail, sea or air: that mode carries the shipment and roads feed it. Gives found, length, travel minutes without handling and customs, changes of mode, the legs, every change of country with the node where it is checked, and customs_at: the node where customs are due (the crossing on the road, else the station, harbour or airport of arrival in the country of destination; null within a country). customs gives the expected time at the border without a queue (transit checks and the one clearance) and the kind of post; with tier also the fee, with firm its shorter time as a known shipper and how the shipment is delivered (own, handover, no_route). minutes_with_customs adds that time to the travel time.",
+        example_args: r#"{"from": 0, "to": 1, "mode": "road"}"#,
+    },
+    QueryInfo {
+        name: "world.facilities",
+        description: "Harbours, stations, airports, road crossings and rail crossings of the planet with node, city, country (other: the second country of a crossing), direction and owner. kind limits the list.",
+        example_args: r#"{"kind": "airport"}"#,
     },
     QueryInfo {
         name: "terrain.sample",
