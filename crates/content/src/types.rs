@@ -1209,12 +1209,20 @@ pub struct TrafficBalance {
     pub car_length_dm: u32,
     pub gap_dm: u32,
     pub car_width_dm: u32,
+    /// Fixed lane widths (Keith, 08.12.2026: every vehicle fits, side by
+    /// side they never touch): per town road class (lane, street, main);
+    /// every road has one lane each way, so the carriageway is two lanes.
+    /// Vehicles drive in the middle of their lane.
+    pub lane_width_cm: (u32, u32, u32),
+    /// Lanes of the roads between towns: country road and motorway.
+    pub country_lane_width_cm: u32,
+    pub motorway_lane_width_cm: u32,
+    /// Room a vehicle keeps to each edge of its lane at least.
+    pub lane_margin_cm: u32,
     /// Cross-section per road class (lane, street, main) as the client
-    /// draws it: carriageway, one parking strip and one sidewalk; house
-    /// line to house line is carriageway + 2 parking + 2 sidewalks. A lane
-    /// lies in the middle of its half of the carriageway; the kerb lies
-    /// behind the parking strip.
-    pub carriageway_dm: (u32, u32, u32),
+    /// draws it: two lanes, one parking strip and one sidewalk; house line
+    /// to house line is the carriageway + 2 parking + 2 sidewalks. The kerb
+    /// lies behind the parking strip.
     pub parking_dm: (u32, u32, u32),
     pub sidewalk_dm: (u32, u32, u32),
     /// Parking stands in the parking strip: length of one marked bay, and
@@ -1253,6 +1261,15 @@ pub struct TrafficBalance {
     /// believable speed on screen. All street times above count in street
     /// time.
     pub street_slowdown: u32,
+}
+
+impl TrafficBalance {
+    /// Carriageway of a town road class (0 lane, 1 street, 2 main) in dm:
+    /// one lane each way.
+    pub fn carriageway_dm(&self, class: usize) -> u32 {
+        let l = self.lane_width_cm;
+        [l.0, l.1, l.2][class] * 2 / 10
+    }
 }
 
 impl TrafficBalance {

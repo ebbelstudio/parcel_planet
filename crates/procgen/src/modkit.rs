@@ -119,13 +119,13 @@ impl Module {
     }
 
     /// Triangle budget of the finished module (Keith, 08.12.2026: 1,500 per
-    /// wall module, rounded shapes tear below that; overlays and dormers 400). The
+    /// wall module, rounded shapes tear below that; overlays and dormers 1,200, they tear at 400). The
     /// placeholders stay far below it and serve as the distant level of detail.
     pub fn budget(self) -> usize {
         if self.is_wall() {
             1500
         } else {
-            400
+            1200
         }
     }
 }

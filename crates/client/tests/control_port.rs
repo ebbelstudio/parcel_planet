@@ -19,6 +19,44 @@ fn panel_visible(client: &mut Client, id: &str) -> bool {
         .unwrap()
 }
 
+/// Kills the client if the test takes longer than `limit` (the client hangs
+/// under load, a call never returns) and when the test ends or panics, so
+/// that a stuck client fails the test instead of blocking the run.
+struct Watchdog {
+    pid: u32,
+    done: Option<std::sync::mpsc::Sender<()>>,
+}
+
+impl Watchdog {
+    fn start(pid: u32, limit: std::time::Duration) -> Self {
+        let (done, wait) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            if wait.recv_timeout(limit).is_err() {
+                eprintln!("pp-client did not finish within {limit:?}: killing it");
+                kill(pid);
+            }
+        });
+        Self { pid, done: Some(done) }
+    }
+}
+
+impl Drop for Watchdog {
+    fn drop(&mut self) {
+        if let Some(done) = self.done.take() {
+            let _ = done.send(());
+        }
+        // a client that already exited is gone; otherwise end it now
+        kill(self.pid);
+    }
+}
+
+fn kill(pid: u32) {
+    let _ = Command::new("kill").args(["-9", &pid.to_string()]).stderr(Stdio::null()).status();
+}
+
+/// Time the whole conversation with the client may take.
+const LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+
 fn game_code(err: CallError) -> String {
     match err {
         CallError::Rpc(err) => err.error_code().unwrap_or_default().to_owned(),
@@ -38,6 +76,7 @@ fn finance_panel_opens_by_click_over_the_control_port() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
+    let _watchdog = Watchdog::start(child.id(), LIMIT);
     let stderr = BufReader::new(child.stderr.take().unwrap());
     let mut lines = stderr.lines();
     let addr = lines

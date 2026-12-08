@@ -378,12 +378,6 @@ pub fn side_profile(points: &[[f32; 3]], w: f32, d: f32, side: f32, tol: f32, st
     Some(out)
 }
 
-/// How many cars of a house may park at the kerb in front of it: one per
-/// `spacing` metres of plot width, at least one, at most `count`.
-pub fn kerb_cars(plot: &Plot, spacing: f32, count: usize) -> usize {
-    ((plot.width / spacing).floor() as usize).clamp(1, count.max(1))
-}
-
 /// What a yard brings besides its draped mesh: places where the cars of the
 /// house can park (plot frame position and yaw; `city.cars` says which
 /// cars stand there).
