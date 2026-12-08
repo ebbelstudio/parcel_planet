@@ -596,11 +596,13 @@ fn every_country_gets_its_own_colour_and_a_flag_that_shows_it() {
     for seed in [1u64, 7, 99] {
         let mut seen = Vec::new();
         for c in 0..6u8 {
-            let main = country_color(kit(), seed, c);
-            assert!(!seen.contains(&main), "seed {seed}: two countries share a colour");
+            // the simulation deals every country its own colour index
+            let colour = (c + seed as u8) % 6;
+            let main = country_color(kit(), colour);
+            assert!(!seen.contains(&main), "two colour indices share a colour");
             seen.push(main);
-            let d = flag_design(kit(), seed, c, usize::from(c) % 5);
-            assert_eq!(d, flag_design(kit(), seed, c, usize::from(c) % 5), "same seed, same flag");
+            let d = flag_design(kit(), seed, c, colour, usize::from(c) % 5);
+            assert_eq!(d, flag_design(kit(), seed, c, colour, usize::from(c) % 5), "same seed, same flag");
             assert_eq!(d.main, main);
             assert_ne!(d.main, d.second, "fields must differ");
             let cloth = flag_cloth(kit(), &d, 2.4, 1.5, 0.0, 0.0);
@@ -613,7 +615,7 @@ fn every_country_gets_its_own_colour_and_a_flag_that_shows_it() {
 #[test]
 fn flags_wave_with_time_but_stay_on_the_pole() {
     use procgen::border::{flag_cloth, flag_design};
-    let d = flag_design(kit(), 7, 0, 0);
+    let d = flag_design(kit(), 7, 0, 0, 0);
     let calm = flag_cloth(kit(), &d, 2.4, 1.5, 0.0, 3.0);
     let lift = kit().num("flag.thickness") / 2.0 + kit().num("flag.emblem_lift") * 2.0;
     assert!(calm.positions.iter().all(|p| p[2].abs() <= lift + 1e-5), "no wind, flat cloth");

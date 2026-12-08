@@ -66,21 +66,20 @@ pub struct FlagDesign {
     pub emblem_color: u8,
 }
 
-/// The country colour of country number `country`: one of the fixed
-/// colours of the set `country.main`, each used once for up to that many
-/// countries. The world seed turns the order.
-pub fn country_color(kit: &Kit, seed: u64, country: u8) -> u8 {
+/// The country colour with index `colour`: one of the fixed colours of
+/// the set `country.main`. The simulation deals the indices from the seed
+/// (`world.countries`, field `colour`), each country its own.
+pub fn country_color(kit: &Kit, colour: u8) -> u8 {
     let set = kit.colors("country.main");
-    let turn = Rng::for_object(seed, "country_colors", &[]).below(set.len());
-    set[(usize::from(country) + turn) % set.len()]
+    set[usize::from(colour) % set.len()]
 }
 
-/// Flag of country `country` with lead biome `biome` (index into the
-/// caller's biome list).
-pub fn flag_design(kit: &Kit, seed: u64, country: u8, biome: usize) -> FlagDesign {
+/// Flag of country `country` with colour index `colour` and lead biome
+/// `biome` (index into the caller's biome list).
+pub fn flag_design(kit: &Kit, seed: u64, country: u8, colour: u8, biome: usize) -> FlagDesign {
     let mut rng = Rng::for_object(seed, "flag", &[u64::from(country)]);
     let layout = *rng.pick(&Layout::ALL);
-    let main = country_color(kit, seed, country);
+    let main = country_color(kit, colour);
     let second = *rng.pick(kit.colors("flag.second"));
     // the emblem sits in the middle: on the second colour for bands and
     // pales, on the main colour otherwise
