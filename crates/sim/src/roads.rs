@@ -380,6 +380,24 @@ fn clear_of(centre: &[P], line: Vec<P>, min: i64) -> Vec<P> {
         .collect()
 }
 
+/// Least distance in dm over which the direction at a lane end is taken.
+const DIR_REACH: i64 = 20;
+
+/// The first of `pts` at least `DIR_REACH` from `from`, else the last one
+/// that differs from it.
+fn reach(pts: impl Iterator<Item = P>, from: P) -> P {
+    let mut last = from;
+    for p in pts {
+        if p != from {
+            last = p;
+            if dist(p, from) >= DIR_REACH {
+                break;
+            }
+        }
+    }
+    last
+}
+
 /// One direction of a way: a lane on the right.
 #[derive(Clone, Debug)]
 pub struct Dir {
@@ -426,13 +444,17 @@ impl Dir {
     }
 
     /// Unit direction at the start and at the end of the lane.
+    /// Direction at the start, towards the first point at least
+    /// `DIR_REACH` away (short pieces at the ends do not tilt it).
     fn start_dir(&self) -> P {
-        unit(self.lane[0], self.lane[1])
+        let a = self.lane[0];
+        unit(a, reach(self.lane.iter().copied(), a))
     }
 
+    /// Direction at the end, from the last point at least `DIR_REACH` away.
     fn end_dir(&self) -> P {
-        let n = self.lane.len();
-        unit(self.lane[n - 2], self.lane[n - 1])
+        let b = *self.lane.last().expect("lane has points");
+        unit(reach(self.lane.iter().rev().copied(), b), b)
     }
 }
 
