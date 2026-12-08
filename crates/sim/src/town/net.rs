@@ -483,13 +483,27 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let (i, j) = (k as i64 % gn, k as i64 / gn);
             (m.0 - half + i * sc + sc / 2, m.1 - half + j * sc + sc / 2)
         };
+        // Each main road leaves the market at a corner, as the extension
+        // of one of its sides, and no two take the same way out.
+        let mut exits: Vec<(P, i64)> = Vec::new();
+        for (k, (su, sv)) in [(1, 1), (-1, 1), (-1, -1), (1, -1)].into_iter().enumerate() {
+            if let Some(&c) = corners.get(k) {
+                exits.push((c, if su > 0 { base } else { base + 180 }));
+                exits.push((c, if sv > 0 { base + 90 } else { base + 270 }));
+            }
+        }
+        let exit_dm = i64::from(p.centre.exit_m) * 10;
         for &h in &headings {
-            let d = dir(h);
-            let start = corners
-                .iter()
-                .copied()
-                .max_by_key(|c| ((c.0 - m.0) * d.0 + (c.1 - m.1) * d.1, *c))
-                .unwrap_or(m);
+            let way = (0..exits.len())
+                .min_by_key(|&k| (angle_diff(exits[k].1, h), k))
+                .map(|k| exits.swap_remove(k));
+            let (corner, start) = match way {
+                Some((c, a)) => {
+                    let q = step(c, a, exit_dm);
+                    (Some(c), if self.site.kind(q) == DRY { q } else { c })
+                }
+                None => (None, m),
+            };
             let mut out = reach;
             while out > self.radius / 3 && self.site.kind(step(m, h, out)) == SEA {
                 out -= sc;
@@ -516,6 +530,9 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 let mut raw: Vec<P> = path[first..i].iter().map(|&k| centre(k)).collect();
                 if first == 0 {
                     raw[0] = start;
+                    if let Some(c) = corner.filter(|&c| c != start) {
+                        raw.insert(0, c);
+                    }
                 } else {
                     raw.insert(0, centre(path[first - 1]));
                 }

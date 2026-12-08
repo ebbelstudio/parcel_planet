@@ -315,6 +315,11 @@ pub struct StreetGen {
     /// before the bend, in pieces that turn at most `bend_step_deg`.
     pub bend_tangent_m: u32,
     pub bend_step_deg: u32,
+    /// A garage or parking in the yard needs a way in: a drive this wide
+    /// beside a detached house, or a gateway through a row house at least
+    /// this wide.
+    pub drive_m: u32,
+    pub passage_house_m: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.
@@ -390,6 +395,9 @@ pub struct CentreGen {
     /// Radius of the centre, per mille of the city radius.
     pub radius_permille: u32,
     pub square_radius_m: u32,
+    /// Main roads leave the market along its sides and run straight for
+    /// this far, so that the blocks next to the square have right angles.
+    pub exit_m: u32,
     pub plots: PlotStyle,
     /// Plot of a landmark facing the square (width, depth).
     pub landmark_plot_m: (u32, u32),
@@ -467,6 +475,8 @@ pub struct PlanetGen {
     pub coast_reach_m: u32,
     /// Towns closer than this get a direct road.
     pub shortcut_m: u32,
+    /// A town keeps this distance from the border to another country.
+    pub border_clearance_m: u32,
     pub country_area_km2: u32,
     pub lead_biome_km2: u32,
     /// Height of the highest peak.

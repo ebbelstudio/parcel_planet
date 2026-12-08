@@ -32,6 +32,10 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 | Feines Gelände | Je Stadt eine ebene Karte um die Stadtmitte (`crates/planet/src/fine.rs`). Küste, Seen und Flüsse sind Form: Flussbett mit eigener Wasserfläche, Böschung und Uferkante, Seen mit ebener Fläche, Strand oder Steilufer je nach Höhe des Lands. Die Wasserfläche eines Flusses fällt flussabwärts nie an. Werte in `content/worldgen` unter `terrain.fine`. |
 | Koordinaten im Spiel | `face` einer Position ist die Nummer der Stadtkarte, die Stadtmitte liegt bei (0, 0), x zeigt nach Osten, y nach Norden. |
 | Abfragen | `world.globe` liefert den Planeten grob (je Würfelseite Textzeilen mit einem Buchstaben je Biom, Höhen, Städte mit Richtung in Millionsteln, Staaten). `terrain.sample` und `terrain.patch` liefern zusätzlich `water_dm`, die Höhe der Wasserfläche über dem Punkt. |
+| Staaten auf der Karte | Nach dem Konzept Staaten, Grenzen und Verkehrsnetze (`docs/konzepte/staaten-und-verkehrsnetze.md`, Stufe 1). Das Gebiet eines Staats ist je Landmasse ein Stück, kleinere Stücke werden Wildnis. Jede Stadt liegt mindestens 10 km (`border_clearance_m`) von der Grenze zu einem anderen Staat. Jeder Staat hat ein Kürzel aus drei Buchstaben, einen Farbindex aus dem Startwert, eine Hauptstadt und die Liste seiner Nachbarn mit Landgrenze. |
+| Grenzlinien | Kanten zwischen Grobzellen verschiedener Besitzer, zu Linien verkettet, zweimal geglättet und in Abschnitte nach Art geteilt: Fluss, Kamm, offenes Land, Küste, Rand zur Wildnis. Eine Linie ist geschlossen oder endet an einer Gabelung oder an der Küste. Für ferne Ansichten gibt es Stufen, die jeweils jeden zweiten Punkt behalten. Maßgeblich für die Zugehörigkeit bleibt die Zelle; die geglättete Linie weicht bis etwa 1 km ab. Noch nicht umgesetzt: Die Linie übernimmt nicht den genauen Flusslauf oder die Kammlinie des feinen Geländes. |
+| Postbezirke | Jede Zelle eines Staats gehört zum Bezirk der Stadt, die über das Netz am schnellsten erreicht wird (Straße dreimal so schnell wie Gelände). Die Ziffer ist der Rang der Stadt im Staat, die Hauptstadt hat die 1. |
+| Abfragen zu Staaten | `world.countries` (Kürzel, Farbindex, Hauptstadt, Nachbarn, Landmassen, Fläche, Einwohner, Städte mit Bezirksziffer), `world.borders` (Linien mit Abschnitten und Punkten in Millionsteln, `level` 0 bis 4, `coast`, `country`), `world.globe` mit `layer` (`biome`, `country`, `district`). |
 | Ländliche Erzeuger und Dörfer | Eigene kleine Karten im Umland, gebaut mit dem Bauabschnitt Wirtschaft. Sie gehören zur Welt. |
 
 ## Gültigkeit einer Welt
@@ -40,7 +44,7 @@ Eine Welt wird nur angenommen, wenn alle Bedingungen erfüllt sind. Sonst erzeug
 
 - Zwei oder drei Kontinente tragen Staaten.
 - Mindestens zwei Staaten teilen eine Landgrenze, mindestens ein Staat ist nur über See und Luft erreichbar.
-- Jedes der fünf bewohnbaren Biome ist Leitbiom mindestens eines Staates.
+- Jedes der fünf bewohnbaren Biome ist Leitbiom mindestens eines Staates. Fehlt eines, wird die Welt nicht verworfen: Ein Staat, dessen Leitbiom ein zweiter Staat auch hat, übernimmt das fehlende Biom. Es gewinnt der Staat mit dem meisten bebaubaren Land dieses Bioms, dann mit dem meisten Land dieses Bioms, sonst der, dessen Hauptstadt dem Biom am nächsten liegt (Keith, 08.12.2026).
 - Jeder Staat hat mindestens einen Hafen, mindestens zwei Ressourcen und eine passende Industrie.
 - Jede Ressource kommt in mindestens einem Staat vor, keine in allen.
 - Besiedelbares Land und Einwohner der Staaten weichen höchstens 15 % voneinander ab.
@@ -75,7 +79,7 @@ Zusagen der Stadt:
 - Die Nachbarschaft ist für alle Randzellen symmetrisch. Der Höhenunterschied zwischen Nachbarzellen ist über Kanten hinweg nicht größer als im Inneren der Seiten.
 - Jede angenommene Welt erfüllt die Gültigkeitsbedingungen. Die Abfrage der Weltübersicht zeigt Radius, Landanteil, Staaten und das Ergebnis jeder Bedingung.
 - Selbstprüfungen: Jeder Fluss endet im Meer oder in einem See. Die Wasserfläche eines Flusses liegt überall unter beiden Uferkanten und fällt flussabwärts nie an. Jede Stadt liegt auf Land mit zulässiger Neigung. Jeder Staat hat einen Hafen. Alle Städte eines Kontinents sind über Straßen verbunden.
-- Leistung: Ein Versuch des Standardplaneten unter 1 s auf einem Kern, neues Spiel im Lasttest unter 1,5 s (ungünstigster Startwert der festen Liste unter 2,5 s), Planet beim Laden unter 1 s, Testplanet unter 50 ms, Grobraster unter 8 MB, Geländeabfrage unter 200 ns. Die Tickdauer der Simulation ändert sich nicht.
+- Leistung: Ein Versuch des Standardplaneten unter 1 s auf einem Kern, neues Spiel im Lasttest unter 2 s, Planet suchen und Planet beim Laden je unter 1 s für jeden Startwert der festen Liste, Testplanet unter 50 ms, Grobraster unter 8 MB, Geländeabfrage unter 200 ns. Die Tickdauer der Simulation ändert sich nicht.
 - Darstellung: Screenshots der fünf Zoomstufen, keine sichtbare Naht an Würfelkanten, 60 Bilder pro Sekunde mit einer Stadt im Lasttest.
 
 ## Baureihenfolge

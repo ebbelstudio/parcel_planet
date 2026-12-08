@@ -5,7 +5,7 @@ use crate::land::{Land, biome_id};
 use crate::rng::Rng;
 use crate::terrain::{Coast, DIRS, Terrain};
 use crate::town::{self, CityStreets, RoadClass};
-use content::{BuildingForm, BuildingKind, ContentSet, Setup, Wealth, WorldGen};
+use content::{BuildingForm, BuildingKind, ContentSet, Setup, StreetGen, Wealth, WorldGen};
 use protocol::ids::{BiomeId, BuildingTypeId, CityId, CountryId, IndustryId, PortId};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -125,8 +125,13 @@ type Planned = (u16, BuildingKind, u32, u32);
 /// lost that way come back as extra small homes on free detached plots. Landmarks go on the plots at the square; those that
 /// find none are left out. Returns the final plan with the plot of each
 /// building, or None if some planned building found no plot.
+/// A building in a row may be this much narrower than its plot.
+const ROW_SLACK_DM: u32 = 20;
+
+#[allow(clippy::too_many_arguments)]
 fn assign_plots(
     content: &ContentSet,
+    streets: &StreetGen,
     type_ids: &[&BuildingTypeId],
     by_density: &[u16],
     planned: &[Planned],
@@ -234,6 +239,9 @@ fn assign_plots(
                         && t.form == BuildingForm::Detached
                         && !queues[ti as usize].is_empty()
                         && fits(ti, false)
+                        // A shop in a row is as wide as its plot: no kiosk
+                        // alone on the ground of a town house.
+                        && t.footprint_m.0 * 10 + ROW_SLACK_DM >= mw
                 })
                 .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0));
             match (found, trade) {
@@ -269,6 +277,7 @@ fn assign_plots(
         // Attached houses fill the plot width so that rows close up.
         let w = if plot.attached { mw } else { fw * 10 };
         town::place_house(plot, (w, fd * 10));
+        town::settle_yard(plot, streets);
         plot.building = Some(first_building + i as u32);
         placed[i] = pi;
         left -= 1;
@@ -299,6 +308,7 @@ fn assign_plots(
             })?;
             let plot = &mut layout.plots[pi as usize];
             town::place_house(plot, (fw * 10, fd * 10));
+            town::settle_yard(plot, streets);
             plot.building = Some(first_building + planned.len() as u32);
             planned.push((h, BuildingKind::Home, ty(h).residents, 0));
             placed.push(pi);
@@ -319,6 +329,7 @@ fn assign_plots(
         };
         let plot = &mut layout.plots[pi as usize];
         town::place_house(plot, (fw * 10, fd * 10));
+        town::settle_yard(plot, streets);
         plot.building = Some(first_building + planned.len() as u32);
         planned.push((ti, t.kind, t.residents, t.jobs));
         placed.push(pi);
@@ -671,6 +682,7 @@ pub fn generate(
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(
                     content,
+                    st,
                     &type_ids,
                     &by_density,
                     &planned,

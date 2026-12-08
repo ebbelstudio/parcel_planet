@@ -79,8 +79,14 @@
   - Speicher: Die Spitze liegt bei 292 MB, weil vier Versuche gleichzeitig je einen Planeten halten; belegt
     bleiben rund 60 MB. Nächste Hebel: Richtungen der Zellen als 32-Bit-Werte (rund 4,7 MB), Zwischenfelder
     eines Versuchs früher freigeben, bei wenig Arbeitsspeicher nur zwei Versuche nebeneinander.
-  - Offen ist die Designfrage, ob ein Staat mit fehlendem Leitbiom umgefärbt werden darf, statt den
-    Planeten zu verwerfen. Dann bräuchte fast jeder Startwert nur einen Versuch.
+  - Seit dem 08.12.2026 übernimmt ein Staat ein fehlendes Leitbiom, statt dass der Planet verworfen wird
+    (Keith). Über die Startwerte 1 bis 30 sind es damit 34 statt 50 Versuche, die meisten Startwerte
+    brauchen nur einen. Deshalb laufen nur noch zwei Versuche nebeneinander; die Speicherspitze sinkt auf
+    170 MB. Gemessen am 08.12.2026 auf ruhigem Rechner, mit Exklaven-Bereinigung, Grenzabstand und
+    Postbezirken (zusammen rund 25 ms je Versuch): Welt erzeugen 1,77 s, Planet suchen 0,91 s und Planet
+    beim Laden 0,89 s für jeden der Startwerte 1, 7, 19 und 21, Spielstand laden im selben Prozess 220 ms.
+    Ein Versuch kostete in dieser Messung 0,89 s statt 0,73 s am Vortag; der Rechner lief insgesamt rund
+    ein Fünftel langsamer (auch das Laden), am Generator liegt davon nur der genannte Anteil.
 - **Ereignisse:** 3,4 Einwohner-Ereignisse je Einwohner und Tag (Arbeitsweg hin und zurück, Einkauf,
   Tagesplanung).
 

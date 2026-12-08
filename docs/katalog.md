@@ -328,10 +328,26 @@ Countries with biome, resources, favoured industry and cities.
 
 ### `query.world.globe`
 
-The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.
+The planet for a globe view: n cells per cube face edge (8 to 128, default 64), radius, per face text rows with one letter per biome (legend; with layer="country" the country number, with layer="district" the digit of the postal district, a dot outside the countries) and heights in dm, in the order of the planet grid (face, row, column); cities with their direction from the planet centre in millionths; countries with their lead biome.
 
 ```json
 {"n": 32}
+```
+
+### `query.world.countries`
+
+Countries for maps: name, three-letter code, colour index (0 to colours-1, dealt from the seed), lead biome, capital city, neighbours with a land border, number of land masses, area, population and cities with the digit of their postal district.
+
+```json
+{}
+```
+
+### `query.world.borders`
+
+Border lines of the countries on the globe: per line the country, the other side (country, "wilderness" or with coast=true "sea"; null for a country without a city in this game), whether it is closed, its length and sections by kind (river, ridge, open, coast, wilderness) with points as directions from the planet centre in millionths. level 0 keeps every point, each further level (up to 4) every second of the one before; country limits the lines to one country.
+
+```json
+{"level": 2, "coast": false}
 ```
 
 ### `query.terrain.sample`
@@ -376,7 +392,7 @@ Street network of a city: nodes (dm), segments with class (lane, street, main), 
 
 ### `query.city.plots`
 
-Plots of a city: outline as four corners along the street (dm; front start, front end, back end, back start), block, yard (garden, garage, parking, paved), centre and size of the rectangle on the front, direction the front faces, front garden, house area and the house standing there, building, growth stage.
+Plots of a city: outline as four corners along the street (dm; front start, front end, back end, back start), block, yard (garden, garage, parking, paved), access for cars to a garage or parking in the yard (none, drive beside the house, passage through the house), centre and size of the rectangle on the front, direction the front faces, front garden, house area and the house standing there, building, growth stage.
 
 ```json
 {"city": 0}

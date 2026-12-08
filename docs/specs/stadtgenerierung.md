@@ -58,6 +58,13 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
   - Geplant: Häuserzeilen per Code in `crates/procgen` (durchgehende Fassaden entlang der Straße), Meshy-Modelle nur noch für Besonderes.
 - Offen aus dieser Stufe: Ring nur wo das Gelände ihn trägt, weniger offene Zeilenenden im Kern (heute 35 bis 70 je 100 Reihenhäuser).
 
+### Markt, Hofzufahrt und bebaute Straßen (Keith, 07.12.2026 abends)
+
+- **Markt:** Jede Hauptstraße verlässt den Markt an einer Ecke in Verlängerung einer Marktseite und läuft `centre.exit_m` weit gerade. Keine zwei Hauptstraßen nehmen denselben Ausgang. So treffen sich am Markt keine Straßen im spitzen Winkel. Die Marktseiten werden vor allen anderen Straßen mit Grundstücken besetzt, Rathaus und Kirche in der Mitte einer Seite. (Test: `cities_get_streets_blocks_plots_and_houses`)
+- **Zufahrt:** Garage oder Stellplätze im Hof gibt es nur mit Weg zur Straße. `city.plots` meldet `access`: `drive` (Fahrweg neben dem freistehenden Haus, mindestens `drive_m` breit), `passage` (Durchfahrt durch das Reihenhaus, ab `passage_house_m` Hausbreite) oder `none`. Ohne möglichen Weg wird der Hof gepflastert oder Garten. (Test: `cities_get_streets_blocks_plots_and_houses`)
+- **Läden in der Zeile:** Ein Laden oder Betrieb steht nur dann in einer Häuserzeile, wenn er das Grundstück in der Breite füllt. Kein Kiosk allein auf dem Grund eines Stadthauses.
+- **Bebaute Straßen:** Eine Straße gilt von Kreuzung zu Kreuzung als gebaut, nicht nur bis zum letzten Haus. Das beseitigt Stummel, die im Bild als Sackgassen endeten.
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
