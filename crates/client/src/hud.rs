@@ -315,7 +315,7 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                 });
             // Spawned last so it is drawn over the plates.
             block
-                .spawn(hud_badge("package", ColorToken::Firm(PLAYER_FIRM as u8)))
+                .spawn(hud_badge("package", ColorToken::Team(PLAYER_FIRM as u8)))
                 .entry::<Node>()
                 .and_modify(|mut n| {
                     n.position_type = PositionType::Absolute;
@@ -1029,7 +1029,7 @@ fn refresh(
     }
     for (dot, mut bg) in &mut parts.p1() {
         if let Some(row) = &data.rows[dot.0] {
-            let c = color(theme.tokens.color(ColorToken::Firm(row.firm as u8)));
+            let c = color(theme.tokens.color(ColorToken::Team(row.firm as u8)));
             if bg.0 != c {
                 bg.0 = c;
             }

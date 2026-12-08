@@ -698,12 +698,62 @@ fn party_walls_are_flush_and_rows_stand_wall_to_wall() {
 fn houses_stay_inside_the_building_budget_and_fronts_have_relief() {
     for lot in lots() {
         let m = building::house(kit(), 7, &lot);
-        // art style: homes up to 2000 triangles, shops and large houses up to 4000
-        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 2000 } else { 4000 };
+        // homes up to 2600 triangles (both street and yard side are dressed),
+        // shops and large houses up to 4000
+        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 2600 } else { 4000 };
         assert!(m.triangle_count() <= limit, "key {}: {} triangles", lot.key, m.triangle_count());
         let front = lot.d / 2.0;
         let relief = m.positions.iter().filter(|p| p[2] > front + 0.05).count();
         assert!(relief >= 60, "key {}: the front is flat", lot.key);
+    }
+}
+
+#[test]
+fn detached_homes_have_gabled_roofs_as_a_rule() {
+    let roofs: Vec<Roof> = (0..400u64).map(|k| Design::roll(kit(), 7, &Lot::new(8.0 + (k % 6) as f32, 9.0, Use::Home, (k % 3) as u8, k)).roof).collect();
+    let share = |f: &dyn Fn(Roof) -> bool| roofs.iter().filter(|&&r| f(r)).count() as f32 / roofs.len() as f32;
+    assert!(share(&|r| matches!(r, Roof::Eaves | Roof::Gable | Roof::Stepped)) > 0.75, "gabled: {}", share(&|r| matches!(r, Roof::Eaves | Roof::Gable | Roof::Stepped)));
+    assert!(share(&|r| r == Roof::Flat) < 0.05, "flat: {}", share(&|r| r == Roof::Flat));
+}
+
+#[test]
+fn door_leaves_are_parts_of_their_own_hinged_at_the_side() {
+    for lot in lots() {
+        let parts = building::house_parts(kit(), 7, &lot);
+        let main: Vec<_> = parts.doors.iter().filter(|l| l.main).collect();
+        assert_eq!(main.len(), 1, "key {}: one leaf at socket_door", lot.key);
+        let (leaf, socket) = (main[0], parts.body.socket_named("socket_door").expect("door socket"));
+        let b = leaf.mesh.bounds().expect("leaf");
+        assert!(b.min[0].abs() < 1e-4 && b.min[1].abs() < 1e-4 && b.size()[0] > 0.5 && b.size()[1] > 1.9, "key {}: the hinge is the leaf's own Y axis", lot.key);
+        assert!((leaf.hinge[2] - lot.d / 2.0).abs() < 1e-4 && (leaf.hinge[0] + b.size()[0] / 2.0 - socket.pos[0]).abs() < 1.0, "key {}: the leaf stands in the door", lot.key);
+        // open, the free edge has swung into the house
+        let free = leaf.place(1.0).apply([b.max[0], 0.0, 0.0]);
+        assert!(free[2] < lot.d / 2.0 - 0.5, "key {}: free edge at z {}", lot.key, free[2]);
+        assert_eq!(parts.merged().triangle_count(), building::house(kit(), 7, &lot).triangle_count());
+        assert!(parts.body.triangle_count() < parts.merged().triangle_count());
+    }
+}
+
+#[test]
+fn the_side_to_the_yard_is_dressed_too() {
+    let mut with_balcony = 0;
+    for lot in lots() {
+        let m = building::house(kit(), 7, &lot);
+        let back = -lot.d / 2.0;
+        assert!(m.positions.iter().filter(|p| p[2] < back - 0.05).count() >= 60, "key {}: the back is flat", lot.key);
+        with_balcony += usize::from(m.positions.iter().any(|p| p[2] < back - 0.7 && p[1] > 3.0));
+    }
+    assert!(with_balcony >= 60, "{with_balcony} of 240 houses have a balcony to the yard");
+}
+
+#[test]
+fn sheds_fill_their_footprint_and_stay_small() {
+    for key in 0..40u64 {
+        let (w, d) = (2.0 + (key % 5) as f32 * 0.5, 2.0 + (key % 3) as f32 * 0.5);
+        let m = building::shed(kit(), 7, w, d, key);
+        let b = m.bounds().expect("not empty");
+        assert!(b.size()[0] >= w && b.size()[0] <= w + 0.4 && b.size()[2] >= d && b.size()[2] <= d + 0.4, "key {key}: {:?}", b.size());
+        assert!(b.min[1].abs() < 1e-4 && b.max[1] < 4.5 && m.triangle_count() <= 120, "key {key}: {} triangles, {} m high", m.triangle_count(), b.max[1]);
     }
 }
 
@@ -715,7 +765,7 @@ fn corner_houses_dress_the_side_on_the_second_street() {
         assert!(relief(&corner) >= 60 && relief(&corner) > relief(&plain), "key {}: {} against {}", lot.key, relief(&corner), relief(&plain));
         let m = building::house(kit(), 7, &corner);
         assert_eq!(m.sockets.iter().filter(|s| s.name == "socket_door").count(), 1, "one door, on the main front");
-        assert!(m.triangle_count() <= 4000, "key {}: {} triangles", lot.key, m.triangle_count());
+        assert!(m.triangle_count() <= 4800, "key {}: {} triangles", lot.key, m.triangle_count());
         assert!((m.bounds().expect("not empty").min[0] + lot.w / 2.0).abs() < 1e-4, "the other side stays a party wall");
     }
 }

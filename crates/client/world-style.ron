@@ -1,9 +1,15 @@
 // Look of the 3D world view (pp-client). Colours are palette ids from
 // assets/pipeline/palette.json (art style spec); no colour values in code.
 WorldStyle(
-    // bld_row_mid_b: its side walls stand 3.7 m above the flat roof
-    // (Keith 08.12.2026, no replacement for now)
-    hidden_models: ["bld_row_mid_b"],
+    // bld_row_mid_b: its side walls stand 3.7 m above the flat roof, so do
+    // bld_row_rich_e's (Keith 08.12.2026, no replacement for now; shops,
+    // offices and warehouses with such walls stay)
+    hidden_models: ["bld_row_mid_b", "bld_row_rich_e"],
+    // Row and corner houses: this share (percent) is built by the procedural
+    // building kit, the rest are Meshy models; mixed per building (Keith, 08.12.2026).
+    // Storeys from the residents of the type: living space per resident
+    // (poor, mid, rich) over the footprint, at least 2, at most 5 storeys.
+    code_houses: (percent: 70, m2_per_resident: (34.0, 50.0, 90.0), storeys: (2, 5)),
     // Warm late-afternoon sun with long shadows and warm fill light, as in
     // Keith's reference pictures (07.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
     sun_color: "plaster_cream",
@@ -50,12 +56,21 @@ WorldStyle(
         garden_props: ["prop_flowerbed_a", "prop_garden_set_a", "nat_bush_a", "prop_shed_a", "nat_bush_b", "prop_planter_a", "prop_doghouse_a", "nat_tree_c"],
         garden_props_max: 3,
         drive_m: 3.0,
-        inside_tree_spacing_m: 12.0,
+        inside_tree_spacing_m: 9.0,
         inside_tree_percent: 45,
         inside_tree_clear_m: 3.0,
+        courtyard_row_m: 0.5,
         drive_past_m: 4.0,
         passage_height_m: 3.4,
         garden_prop_margin_m: 1.5,
+        // paved yards: paving this far behind the house, lawn beyond it
+        paved_back_m: 7.0,
+        // asphalt behind the house on parking plots: a row of bays and its aisle
+        parking_back_m: 11.0,
+        // trees on deep back lawns, like the inside of a block, this far behind the house
+        yard_tree_from_house_m: 6.0,
+        yard_tree_spacing_m: 7.0,
+        yard_tree_percent: 55,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,

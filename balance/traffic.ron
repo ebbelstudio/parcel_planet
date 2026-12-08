@@ -1,0 +1,21 @@
+// Straßenverkehr in den Städten (Keith, 08.12.2026): Fahrzeuge fahren auf ihrer rechten Spur,
+// halten Abstand und fahren nie durcheinander hindurch. Startwerte für das Balancing.
+TrafficBalance(
+    // Höchstgeschwindigkeit je Straßenklasse (Gasse, Straße, Hauptstraße) und beim Abbiegen.
+    speed_kmh: (30, 40, 50),
+    junction_speed_kmh: 15,
+    // Länge eines Autos und Mindestabstand zum Vordermann. Zusammen ergeben sie die kürzeste
+    // Zelle einer Spur: In jeder Zelle ist höchstens ein Fahrzeug.
+    car_length_dm: 45,
+    gap_dm: 25,
+    car_width_dm: 18,
+    // Fahrbahn je Klasse als Anteil der Straßenbreite (Fahrbahn / (Fahrbahn + 2 Gehwege), wie der
+    // Client sie zeichnet: assets/pipeline/procgen.ron road.*.carriageway und road.*.sidewalk).
+    // Die Spur liegt in der Mitte der rechten Fahrbahnhälfte.
+    carriageway_permille: (500, 583, 750),
+    // Straßenform wie im Client (crates/client/world-style.ron): Kurvenradius der Mittellinie,
+    // Bordsteinradius an Kreuzungen, Wendekreis an Sackgassen (über die Fahrbahn hinaus).
+    bend_radius_dm: 140,
+    curb_radius_dm: 50,
+    turning_extra_dm: 25,
+)

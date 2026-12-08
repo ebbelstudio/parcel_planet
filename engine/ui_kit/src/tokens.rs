@@ -1,14 +1,15 @@
-//! Design tokens loaded from `crates/ui_kit/tokens.ron`.
+//! Design tokens: every color, size, spacing and duration of the UI.
 //!
-//! Every color, size, spacing and duration of the UI comes from here. The
-//! file is embedded at compile time, so the game always has valid tokens;
-//! [`Tokens::load`] reads another file for tests and live tuning.
+//! The game owns its token file (Parcel Planet: `crates/client/tokens.ron`),
+//! embeds it and hands the parsed [`Tokens`] to the kit; [`Tokens::load`]
+//! reads another file for tests and live tuning.
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-/// The token file shipped with the game.
-pub const DEFAULT_TOKENS: &str = include_str!("../tokens.ron");
+/// Token file for the kit's own tests (a copy of a real game's look).
+#[cfg(test)]
+const FIXTURE_TOKENS: &str = include_str!("../fixtures/tokens.ron");
 
 #[derive(Debug, thiserror::Error)]
 pub enum TokenError {
@@ -113,10 +114,11 @@ pub enum ColorToken {
     StatusInfo,
     Border,
     FocusRing,
-    /// Company color 1..=12 (stored 0-based).
-    Firm(u8),
-    /// Country colour by the colour index of `world.countries`.
-    Country(u8),
+    /// Team color by index from 0 (Parcel Planet: one per company); wraps around.
+    Team(u8),
+    /// Region color by index from 0 (Parcel Planet: the colour index of
+    /// `world.countries`); wraps around.
+    Region(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -178,8 +180,12 @@ struct ColorFile {
     status_info: String,
     border: String,
     focus_ring: String,
-    firm: Vec<String>,
-    country: Vec<String>,
+    /// Team colors (companies, players), indexed from 0.
+    #[serde(alias = "firm")]
+    team: Vec<String>,
+    /// Region colors (countries, territories): all different.
+    #[serde(alias = "country")]
+    region: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -320,8 +326,8 @@ pub struct ScaleTokens {
 #[derive(Clone, Debug)]
 pub struct Tokens {
     colors: [Rgba; 15],
-    firm: Vec<Rgba>,
-    country: Vec<Rgba>,
+    team: Vec<Rgba>,
+    region: Vec<Rgba>,
     pub state: StateTokens,
     space: [u16; 8],
     pub radius: RadiusTokens,
@@ -339,17 +345,8 @@ pub struct Tokens {
 
 /// Smallest text size in px at 100 % scale (spec: 14 px at 1080p).
 pub const MIN_TEXT_PX: u16 = 14;
-/// Number of company colors.
-pub const FIRM_COLORS: usize = 12;
-pub const COUNTRY_COLORS: usize = 6;
 
 impl Tokens {
-    /// The tokens shipped with the game. Panics only if the embedded file is
-    /// broken, which the test suite rules out.
-    pub fn builtin() -> Self {
-        Self::parse(DEFAULT_TOKENS).expect("embedded tokens.ron is valid")
-    }
-
     pub fn load(path: &Path) -> Result<Self, TokenError> {
         let text = std::fs::read_to_string(path).map_err(|source| TokenError::Io {
             path: path.display().to_string(),
@@ -387,17 +384,17 @@ impl Tokens {
         for (slot, (name, value)) in colors.iter_mut().zip(named) {
             *slot = parse_color(name, value)?;
         }
-        let firm = c
-            .firm
+        let team = c
+            .team
             .iter()
             .enumerate()
-            .map(|(i, v)| parse_color(&format!("firm.{}", i + 1), v))
+            .map(|(i, v)| parse_color(&format!("team.{}", i + 1), v))
             .collect::<Result<Vec<_>, _>>()?;
-        let country = c
-            .country
+        let region = c
+            .region
             .iter()
             .enumerate()
-            .map(|(i, v)| parse_color(&format!("country.{}", i + 1), v))
+            .map(|(i, v)| parse_color(&format!("region.{}", i + 1), v))
             .collect::<Result<Vec<_>, _>>()?;
         let shadow = |name: &str, s: &ShadowFile| -> Result<Shadow, TokenError> {
             Ok(Shadow {
@@ -410,8 +407,8 @@ impl Tokens {
         };
         let tokens = Self {
             colors,
-            firm,
-            country,
+            team,
+            region,
             state: file.state,
             space: file
                 .space
@@ -446,14 +443,11 @@ impl Tokens {
             self.hud.slant_deg < 45,
             "hud.slant_deg must be below 45",
         )?;
+        rule(!self.team.is_empty(), "there must be at least one team color")?;
         rule(
-            self.firm.len() == FIRM_COLORS,
-            "there must be exactly 12 company colors",
-        )?;
-        rule(
-            self.country.len() == COUNTRY_COLORS
-                && (0..COUNTRY_COLORS).all(|i| !self.country[..i].contains(&self.country[i])),
-            "there must be exactly 6 different country colors",
+            !self.region.is_empty()
+                && (0..self.region.len()).all(|i| !self.region[..i].contains(&self.region[i])),
+            "there must be at least one region color, all different",
         )?;
         rule(
             self.space.windows(2).all(|w| w[0] < w[1]),
@@ -508,8 +502,8 @@ impl Tokens {
             ColorToken::StatusInfo => 12,
             ColorToken::Border => 13,
             ColorToken::FocusRing => 14,
-            ColorToken::Firm(n) => return self.firm[usize::from(n) % FIRM_COLORS],
-            ColorToken::Country(n) => return self.country[usize::from(n) % COUNTRY_COLORS],
+            ColorToken::Team(n) => return self.team[usize::from(n) % self.team.len()],
+            ColorToken::Region(n) => return self.region[usize::from(n) % self.region.len()],
         };
         self.colors[i]
     }
@@ -595,55 +589,34 @@ fn parse_color(name: &str, value: &str) -> Result<Rgba, TokenError> {
 mod tests {
     use super::*;
 
+    fn fixture() -> Tokens {
+        Tokens::parse(FIXTURE_TOKENS).expect("fixture tokens are valid")
+    }
+
     #[test]
-    fn builtin_tokens_are_valid() {
-        let t = Tokens::builtin();
-        assert_eq!(
-            t.color(ColorToken::AccentPrimary),
-            Rgba::parse("#EE6C4D").unwrap()
-        );
+    fn team_and_region_colors_wrap_around() {
+        let t = fixture();
         assert_eq!(t.space(Space::S1), 4);
         assert_eq!(t.space(Space::S8), 64);
-        assert_eq!(t.color(ColorToken::Firm(12)), t.color(ColorToken::Firm(0)));
-        assert_eq!(t.color(ColorToken::Country(6)), t.color(ColorToken::Country(0)));
-        assert_ne!(t.color(ColorToken::Country(1)), t.color(ColorToken::Country(0)));
+        assert_eq!(t.color(ColorToken::Team(12)), t.color(ColorToken::Team(0)));
+        assert_eq!(t.color(ColorToken::Region(6)), t.color(ColorToken::Region(0)));
+        assert_ne!(t.color(ColorToken::Region(1)), t.color(ColorToken::Region(0)));
     }
 
     #[test]
-    fn spec_colors_match() {
-        let t = Tokens::builtin();
-        for (token, hex) in [
-            (ColorToken::SurfaceBase, "#FFF8EC"),
-            (ColorToken::SurfaceSunken, "#F3E6CF"),
-            (ColorToken::TextPrimary, "#3B2F3A"),
-            (ColorToken::TextSecondary, "#6E5F68"),
-            (ColorToken::AccentSecondary, "#F2B33D"),
-        ] {
-            assert_eq!(t.color(token), Rgba::parse(hex).unwrap(), "{token:?}");
-        }
-    }
-
-    #[test]
-    fn body_text_is_readable() {
-        // WCAG AA: 4.5:1 for normal text on every surface.
-        let t = Tokens::builtin();
-        for surface in [
-            ColorToken::SurfaceBase,
-            ColorToken::SurfaceRaised,
-            ColorToken::SurfaceSunken,
-        ] {
-            for text in [ColorToken::TextPrimary, ColorToken::TextSecondary] {
-                let ratio = t.color(text).contrast(t.color(surface));
-                assert!(ratio >= 4.5, "{text:?} on {surface:?}: {ratio:.2}");
-            }
-        }
+    fn old_key_names_still_parse() {
+        let old = FIXTURE_TOKENS.replace("team:", "firm:").replace("region:", "country:");
+        assert_eq!(
+            Tokens::parse(&old).unwrap().color(ColorToken::Team(1)),
+            fixture().color(ColorToken::Team(1))
+        );
     }
 
     #[test]
     fn rejects_broken_rules() {
-        let broken = DEFAULT_TOKENS.replace("font: (xs: 14", "font: (xs: 12");
+        let broken = FIXTURE_TOKENS.replace("font: (xs: 14", "font: (xs: 12");
         assert!(matches!(Tokens::parse(&broken), Err(TokenError::Rule(_))));
-        let bad_color = DEFAULT_TOKENS.replace("\"#FFF8EC\"", "\"#FFF8E\"");
+        let bad_color = FIXTURE_TOKENS.replace("\"#FFF8EC\"", "\"#FFF8E\"");
         assert!(matches!(
             Tokens::parse(&bad_color),
             Err(TokenError::Color { .. })
@@ -652,7 +625,7 @@ mod tests {
 
     #[test]
     fn scale_is_clamped() {
-        let t = Tokens::builtin();
+        let t = fixture();
         assert_eq!(t.clamp_scale(0.5), 0.75);
         assert_eq!(t.clamp_scale(3.0), 2.0);
         assert_eq!(t.clamp_scale(f32::NAN), 1.0);
@@ -660,7 +633,7 @@ mod tests {
 
     #[test]
     fn state_colors_differ() {
-        let t = Tokens::builtin();
+        let t = fixture();
         let base = t.color(ColorToken::AccentPrimary);
         assert_ne!(t.state_color(base, Interaction::Hover), base);
         assert_ne!(

@@ -156,6 +156,20 @@ fn assign_plots(
         .filter(|&ti| ty(ti).kind == BuildingKind::Home && ty(ti).form == BuildingForm::Detached)
         .collect();
     small_homes.sort_by_key(|&ti| (ty(ti).residents, ti));
+    // A block of flats holds more people than the smallest free-standing
+    // home of its wealth. It belongs into a row; the edge of town is for
+    // single-family houses (Keith 08.12.2026).
+    let flats: Vec<bool> = (0..type_ids.len() as u16)
+        .map(|ti| {
+            let t = ty(ti);
+            t.kind == BuildingKind::Home
+                && t.form == BuildingForm::Detached
+                && small_homes
+                    .iter()
+                    .find(|&&h| ty(h).wealth == t.wealth)
+                    .is_some_and(|&h| ty(h).residents < t.residents)
+        })
+        .collect();
 
     let (cx, cy) = layout
         .square
@@ -229,13 +243,18 @@ fn assign_plots(
             // Shops and workshops stand in the row as well: first choice
             // on main roads and around the market, elsewhere where no
             // home is left for the plot.
+            let rank = |ti: u16| match ty(ti).kind {
+                BuildingKind::Shop if busy => 0,
+                _ if flats[ti as usize] => 1,
+                _ => 2,
+            };
             let trade = by_density
                 .iter()
                 .copied()
                 .filter(|&ti| {
                     let t = ty(ti);
-                    !plot.corner
-                        && t.kind != BuildingKind::Home
+                    // Only a block of flats takes a corner of the rows.
+                    (!plot.corner || flats[ti as usize])
                         && t.form == BuildingForm::Detached
                         && !queues[ti as usize].is_empty()
                         && fits(ti, false)
@@ -243,9 +262,14 @@ fn assign_plots(
                         // alone on the ground of a town house.
                         && t.footprint_m.0 * 10 + ROW_SLACK_DM >= mw
                 })
-                .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0));
+                // Shops first on busy streets, then blocks of flats, then
+                // the widest.
+                .min_by_key(|&ti| (rank(ti), std::cmp::Reverse(ty(ti).footprint_m.0)));
+            // A block of flats fills its plot in the row just as well as
+            // row houses do (closed streets, Keith 08.12.2026); workshops,
+            // offices and large houses come where no home is left.
             match (found, trade) {
-                (_, Some(ti)) if busy || found.is_none() => {
+                (_, Some(ti)) if rank(ti) < 2 || found.is_none() => {
                     (queues[ti as usize].pop().expect("checked non-empty"), ti)
                 }
                 (Some((h, ti)), _) => {
@@ -263,11 +287,12 @@ fn assign_plots(
             // The widest building that fits takes the plot, so that small
             // plots stay free for small houses and none stays empty; among
             // equals the denser type stands nearer the centre.
+            // Flats stand free only where nothing else is left to build.
             let Some(ti) = by_density
                 .iter()
                 .copied()
                 .filter(|&ti| !queues[ti as usize].is_empty() && fits(ti, false))
-                .min_by_key(|&ti| std::cmp::Reverse(ty(ti).footprint_m.0))
+                .min_by_key(|&ti| (flats[ti as usize], std::cmp::Reverse(ty(ti).footprint_m.0)))
             else {
                 continue;
             };

@@ -196,7 +196,10 @@ fn features_register_is_valid() {
         assert!(!files.is_empty(), "feature {name}: no `- Dateien:` line");
         assert!(!guards.is_empty(), "feature {name}: no guard test");
         for f in files.iter().chain(&field("Spec")) {
-            assert!(root().join(f).exists(), "feature {name}: `{f}` does not exist");
+            assert!(
+                root().join(f).exists(),
+                "feature {name}: `{f}` does not exist"
+            );
         }
         for g in guards {
             assert!(
@@ -227,7 +230,10 @@ fn merge_gate_is_wired() {
             "scripts/githooks/reference-transaction",
             "scripts/install-hooks.sh",
         ] {
-            let mode = std::fs::metadata(root().join(f)).expect(f).permissions().mode();
+            let mode = std::fs::metadata(root().join(f))
+                .expect(f)
+                .permissions()
+                .mode();
             assert!(mode & 0o111 != 0, "{f} is not executable");
         }
     }
@@ -250,8 +256,64 @@ fn engine_crates_do_not_depend_on_game_crates() {
     for name in engine {
         let manifest = format!("engine/{name}/Cargo.toml");
         for dep in dependencies(&manifest) {
-            assert!(!game.contains(&dep), "{manifest} depends on game crate {dep}");
+            assert!(
+                !game.contains(&dep),
+                "{manifest} depends on game crate {dep}"
+            );
         }
     }
 }
 
+/// Number after `key` in a RON text (`key: 1.5` or `"key": 1.5`).
+fn ron_number(text: &str, key: &str) -> f64 {
+    let at = text.find(key).unwrap_or_else(|| panic!("{key} missing"));
+    let rest = text[at + key.len()..]
+        .trim_start_matches(|c: char| c == '"' || c == ':' || c.is_whitespace());
+    let end = rest
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(rest.len());
+    rest[..end].parse().unwrap_or_else(|e| panic!("{key}: {e}"))
+}
+
+/// The lanes of the simulation follow the streets the client draws
+/// (Keith, 08.12.2026: vehicles drive on the road): carriageway shares,
+/// bend, curb and turning circle radii in `balance/traffic.ron` match the
+/// client's style and street kit.
+#[test]
+fn traffic_lanes_match_the_drawn_streets() {
+    let traffic = read("balance/traffic.ron");
+    let style = read("crates/client/world-style.ron");
+    let kit = read("assets/pipeline/procgen.ron");
+    for (sim, client) in [
+        ("bend_radius_dm", "bend_radius_m"),
+        ("curb_radius_dm", "curb_radius_m"),
+        ("turning_extra_dm", "turning_extra_m"),
+    ] {
+        let (a, b) = (ron_number(&traffic, sim), ron_number(&style, client) * 10.0);
+        assert!(
+            (a - b).abs() < 0.5,
+            "{sim} = {a} but the client draws {client} = {b} dm"
+        );
+    }
+    let shares = {
+        let at = traffic
+            .find("carriageway_permille:")
+            .expect("carriageway_permille");
+        let rest = &traffic[at..];
+        let inner = &rest[rest.find('(').unwrap() + 1..rest.find(')').unwrap()];
+        inner
+            .split(',')
+            .map(|x| x.trim().parse::<f64>().unwrap())
+            .collect::<Vec<_>>()
+    };
+    for (i, class) in ["lane", "street", "main"].iter().enumerate() {
+        let c = ron_number(&kit, &format!("road.{class}.carriageway\""));
+        let w = ron_number(&kit, &format!("road.{class}.sidewalk\""));
+        let want = (c / (c + 2.0 * w) * 1000.0).round();
+        assert!(
+            (shares[i] - want).abs() <= 1.0,
+            "{class}: {} permille, the kit draws {want}",
+            shares[i]
+        );
+    }
+}

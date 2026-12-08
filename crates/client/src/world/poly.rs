@@ -320,6 +320,33 @@ pub fn fillet(pts: &[[f32; 2]], radius: f32, min_deg: f32, step_deg: f32) -> Vec
 }
 
 /// Flat polygon at height `y`, facing up.
+/// The part of the convex polygon `pts` with y at least `at`.
+pub fn above(pts: &[[f32; 2]], at: f32) -> Vec<[f32; 2]> {
+    half(pts, |p| p[1] - at)
+}
+
+/// The part of the convex polygon `pts` with y at most `at`.
+pub fn below(pts: &[[f32; 2]], at: f32) -> Vec<[f32; 2]> {
+    half(pts, |p| at - p[1])
+}
+
+/// Sutherland–Hodgman against one line: keeps the side where `side` ≥ 0.
+fn half(pts: &[[f32; 2]], side: impl Fn([f32; 2]) -> f32) -> Vec<[f32; 2]> {
+    let mut out = Vec::new();
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        let (sa, sb) = (side(a), side(b));
+        if sa >= 0.0 {
+            out.push(a);
+        }
+        if (sa >= 0.0) != (sb >= 0.0) {
+            let t = sa / (sa - sb);
+            out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
+    }
+    out
+}
+
 pub fn fill(m: &mut procgen::Mesh, pts: &[[f32; 2]], y: f32, color: u8) {
     for [a, b, c] in triangulate(pts) {
         super::streets::up_tri(m, [pts[a][0], y, pts[a][1]], [pts[b][0], y, pts[b][1]], [pts[c][0], y, pts[c][1]], color);
@@ -331,6 +358,15 @@ mod tests {
     use super::*;
 
     const L: [[f32; 2]; 6] = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0]];
+
+    #[test]
+    fn a_line_cuts_a_polygon_into_two_parts_that_add_up() {
+        let sq = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]];
+        let (a, b) = (above(&sq, 1.0), below(&sq, 1.0));
+        assert!((area2(&a).abs() - 2.0 * 12.0).abs() < 1e-4 && (area2(&b).abs() - 2.0 * 4.0).abs() < 1e-4);
+        assert!(a.iter().all(|p| p[1] >= 1.0 - 1e-5) && b.iter().all(|p| p[1] <= 1.0 + 1e-5));
+        assert!(below(&sq, -1.0).is_empty());
+    }
 
     #[test]
     fn concave_polygons_triangulate_into_their_area() {

@@ -447,12 +447,14 @@ pub fn build(
             // right of the incoming traffic (+X is left)
             let right = Vec2::new(-yaw.cos(), yaw.sin());
             let mut back = t + 0.5;
+            // people cross here on every arm (the game's walkers); lanes get
+            // no zebra, but their cars stop at the same line
             if class != RoadClass::Lane {
                 let p = c + arm.dir * (back + depth / 2.0);
                 let zebra = procgen::town::crosswalk(kit, arm.half_road * 2.0 - 0.4, marking_y);
                 put(c, &zebra, Place::at([p.x, 0.0, p.y]).yaw(yaw));
-                back += depth + 0.5;
             }
+            back += depth + 0.5;
             if arm.half_width < biggest || signals {
                 let p = c + arm.dir * back + right * (arm.half_road / 2.0);
                 let line = procgen::town::stop_line(kit, arm.half_road * 0.9, marking_y);
@@ -507,7 +509,7 @@ pub fn build(
             .collect()
     };
     let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends }
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, asphalt: Asphalt { roads, plates } }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
@@ -525,6 +527,40 @@ pub struct Streets {
     pub lamps_dropped: Vec<[f32; 2]>,
     /// Ends of blind streets (scene x, z).
     pub dead_ends: Vec<[f32; 2]>,
+    pub asphalt: Asphalt,
+}
+
+/// Where the view draws asphalt: the carriageway of every street (centre
+/// line and half width) and every junction plate and turning circle, with
+/// their bounds (min x, min z, max x, max z), in the scene.
+#[derive(Default)]
+pub struct Asphalt {
+    roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)>,
+    plates: Vec<([f32; 4], Vec<[f32; 2]>)>,
+}
+
+impl Asphalt {
+    /// How far (m) `p` lies outside the drawn asphalt; 0 on it.
+    pub fn off(&self, p: [f32; 2]) -> f32 {
+        let near = |b: &[f32; 4], m: f32| p[0] >= b[0] - m && p[0] <= b[2] + m && p[1] >= b[1] - m && p[1] <= b[3] + m;
+        if self.plates.iter().any(|(b, poly)| near(b, 0.0) && super::poly::contains(poly, p)) {
+            return 0.0;
+        }
+        let mut best = f32::INFINITY;
+        for (b, line, half) in &self.roads {
+            if near(b, half + best.min(50.0)) {
+                best = best.min((super::poly::distance_to(line, p) - half).max(0.0));
+            }
+        }
+        for (b, poly) in &self.plates {
+            if near(b, best.min(50.0)) {
+                let mut ring = poly.clone();
+                ring.extend(poly.first().copied());
+                best = best.min(super::poly::distance_to(&ring, p));
+            }
+        }
+        best
+    }
 }
 
 /// A lamp waiting for its place: the road it belongs to (an index into the

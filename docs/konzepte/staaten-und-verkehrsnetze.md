@@ -346,7 +346,7 @@ Ereignisse mit Ursache: `customs.cleared` (Sendungen, Zollstelle, Gebühr, Warte
 
 - `content/worldgen/network.ron`: Übergänge je Grenzlänge, Schwellen für Bahn und zweiten Flughafen, Abstand zur Grenze, Kosten der Wegsuche.
 - `balance/customs.ron`: Abfertigungszeiten, Durchsätze, Gebühren je Paketstufe, Prüfanteil.
-- `crates/ui_kit/tokens.ron`: sechs Staatsfarben, Linienstärken und Saumbreiten je Zoomstufe.
+- `crates/client/tokens.ron`: sechs Staatsfarben, Linienstärken und Saumbreiten je Zoomstufe.
 - `locales/`: alle Bezeichnungen für Klassen, Anlagen, Rollen und Zollschritte auf Deutsch und Englisch.
 
 ### Determinismus
