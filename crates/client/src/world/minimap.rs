@@ -28,7 +28,7 @@ use serde_json::{Value, json};
 use ui_kit::model::{ComponentKind as K, Intent};
 use ui_kit::widgets::build::*;
 use ui_kit::tokens::{ColorToken, FontSize, FontWeight};
-use ui_kit::widgets::{Styled, UiActivatedMsg, UiElement, UiIcon, UiText};
+use ui_kit::widgets::{HudTone, SlantSide, UiActivatedMsg, UiElement, UiIcon, UiText};
 use ui_kit::{Label, t, ui_id};
 
 pub const PANEL: &str = "hud.minimap.panel";
@@ -703,6 +703,8 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
         ;
     commands.insert_resource(map);
 
+    // HUD style like the ranking: dark title plate with the country, slanted
+    // to the left, over a light body.
     commands
         .spawn((
             UiElement::new(ui_id(PANEL), K::Panel),
@@ -711,38 +713,44 @@ pub fn spawn(mut commands: Commands, style: Res<WorldStyle>, mut images: ResMut<
                 right: Val::Px(s.margin_px),
                 bottom: Val::Px(s.margin_px),
                 flex_direction: FlexDirection::Column,
+                align_items: AlignItems::FlexEnd,
                 ..default()
             },
-            Styled::Panel,
-            BackgroundColor::default(),
-            BorderColor::default(),
-            BoxShadow::default(),
         ))
         .with_children(|p| {
-            p.spawn(row()).with_children(|r| {
-                r.spawn(icon_button(ui_id(HOME), "crosshair", t("ui-minimap-home"), client("minimap.home")));
-                r.spawn(icon_button(ui_id(ZOOM_IN), "plus", t("ui-minimap-zoom-in"), client("minimap.zoom_in")));
-                r.spawn(icon_button(ui_id(ZOOM_OUT), "minus", t("ui-minimap-zoom-out"), client("minimap.zoom_out")));
-                r.spawn(icon_button(ui_id(NETWORK), "path", t("ui-minimap-network"), client("minimap.network")));
-                r.spawn(icon_button(ui_id(COLLAPSE), "globe-hemisphere-east", t("ui-minimap-collapse"), client("minimap.collapse")));
-            });
-            p.spawn(row()).with_children(|r| {
+            p.spawn(hud_plate(HudTone::Dark)).with_children(|r| {
+                r.spawn(hud_slant(HudTone::Dark, SlantSide::Left));
                 r.spawn((UiElement::new(ui_id(COUNTRY_FLAG), K::Label), icon("flag", ColorToken::Country(0))));
-                r.spawn(named_text(ui_id(COUNTRY), UiText::new(Label::Name(String::new())).size(FontSize::Xs)));
+                r.spawn(hud_text(Some(ui_id(COUNTRY)), HudTone::Dark, Label::Name(String::new()), FontSize::M, FontWeight::Bold));
             });
-            p.spawn((UiElement::new(ui_id(BODY), K::Panel), Node::default())).with_children(|b| {
-                b.spawn((
-                    UiElement::new(ui_id(GLOBE), K::Chart),
-                    ImageNode::new(image),
-                    Node {
-                        width: Val::Px(s.size_px),
-                        height: Val::Px(s.size_px),
-                        ..default()
-                    },
-                    RelativeCursorPosition::default(),
-                    GlobeImage,
-                ));
-            });
+            // Like the ranking: a light body under the title, globe (folds
+            // away) above a row of round buttons.
+            p.spawn(hud_plate(HudTone::Light))
+                .entry::<Node>()
+                .and_modify(|mut n| n.flex_direction = FlexDirection::Column)
+                .entity()
+                .with_children(|body| {
+                    body.spawn((UiElement::new(ui_id(BODY), K::Panel), Node::default())).with_children(|b| {
+                        b.spawn((
+                            UiElement::new(ui_id(GLOBE), K::Chart),
+                            ImageNode::new(image),
+                            Node {
+                                width: Val::Px(s.size_px),
+                                height: Val::Px(s.size_px),
+                                ..default()
+                            },
+                            RelativeCursorPosition::default(),
+                            GlobeImage,
+                        ));
+                    });
+                    body.spawn(row()).with_children(|r| {
+                        r.spawn(hud_button(ui_id(HOME), "crosshair", t("ui-minimap-home"), client("minimap.home")));
+                        r.spawn(hud_button(ui_id(ZOOM_IN), "plus", t("ui-minimap-zoom-in"), client("minimap.zoom_in")));
+                        r.spawn(hud_button(ui_id(ZOOM_OUT), "minus", t("ui-minimap-zoom-out"), client("minimap.zoom_out")));
+                        r.spawn(hud_button(ui_id(NETWORK), "path", t("ui-minimap-network"), client("minimap.network")));
+                        r.spawn(hud_button(ui_id(COLLAPSE), "globe-hemisphere-east", t("ui-minimap-collapse"), client("minimap.collapse")));
+                    });
+                });
         });
 }
 
@@ -999,6 +1007,8 @@ pub fn commands(
     mut map: ResMut<Minimap>,
     mut nodes: Query<(&UiElement, &mut Node)>,
     mut network: Query<&mut Visibility, With<NetworkPart>>,
+    buttons: Query<(Entity, &UiElement)>,
+    mut cmd: Commands,
 ) {
     let s = &style.minimap;
     for UiActivatedMsg(a) in activated.read() {
@@ -1019,6 +1029,17 @@ pub fn commands(
                 map.network = !map.network;
                 for mut v in &mut network {
                     *v = if map.network { Visibility::Inherited } else { Visibility::Hidden };
+                }
+                // The button stays highlighted while the network is shown.
+                let id = ui_id(NETWORK);
+                for (e, el) in &buttons {
+                    if el.id.as_ref() == Some(&id) {
+                        if map.network {
+                            cmd.entity(e).try_insert(bevy::ui::Checked);
+                        } else {
+                            cmd.entity(e).try_remove::<bevy::ui::Checked>();
+                        }
+                    }
                 }
             }
             "minimap.collapse" => {

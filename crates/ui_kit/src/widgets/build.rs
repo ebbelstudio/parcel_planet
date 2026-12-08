@@ -739,6 +739,22 @@ pub fn hud_badge(icon_name: &str, color: ColorToken) -> impl Bundle {
 }
 
 /// Round HUD menu button with a large icon; `label` is the tooltip.
+/// Accent pill for a key figure that opens more on a click (the balance);
+/// children: icon and text.
+pub fn hud_pill(id: UiId, label: impl Into<Label>, intent: Intent) -> impl Bundle {
+    (
+        UiElement::new(id, K::Button),
+        Button,
+        Hovered::default(),
+        UiIntent(intent),
+        Node::default(),
+        Styled::HudPill,
+        BackgroundColor::default(),
+        BorderColor::default(),
+        Explain(label.into()),
+    )
+}
+
 pub fn hud_button(id: UiId, icon_name: &str, label: impl Into<Label>, intent: Intent) -> impl Bundle {
     (
         UiElement::new(id, K::IconButton),

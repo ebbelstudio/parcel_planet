@@ -212,6 +212,10 @@ fn spawn_gallery(
             s.spawn(heading(t("ui-gallery-hud")));
             s.spawn(row()).with_children(|r| {
                 r.spawn(hud_badge("package", ColorToken::AccentPrimary));
+                r.spawn(hud_pill(ui_id("gallery.hud.pill"), t("ui-hud-balance-explain"), Intent::Local)).with_children(|b| {
+                    b.spawn(icon("coins", ColorToken::TextPrimary));
+                    b.spawn(hud_text(None, HudTone::Accent, Label::Money(1_234_567), FontSize::M, FontWeight::Bold));
+                });
                 for (tone, key) in [
                     (HudTone::Dark, "ui-gallery-hud-dark"),
                     (HudTone::Light, "ui-gallery-hud-light"),
