@@ -708,6 +708,19 @@ fn houses_stay_inside_the_building_budget_and_fronts_have_relief() {
 }
 
 #[test]
+fn corner_houses_dress_the_side_on_the_second_street() {
+    for lot in lots().into_iter().take(60) {
+        let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 + 0.05 && p[1] < 8.0).count();
+        let (plain, corner) = (Lot { open_left: true, ..lot }, lot.corner(true));
+        assert!(relief(&corner) >= 60 && relief(&corner) > relief(&plain), "key {}: {} against {}", lot.key, relief(&corner), relief(&plain));
+        let m = building::house(kit(), 7, &corner);
+        assert_eq!(m.sockets.iter().filter(|s| s.name == "socket_door").count(), 1, "one door, on the main front");
+        assert!(m.triangle_count() <= 4000, "key {}: {} triangles", lot.key, m.triangle_count());
+        assert!((m.bounds().expect("not empty").min[0] + lot.w / 2.0).abs() < 1e-4, "the other side stays a party wall");
+    }
+}
+
+#[test]
 fn houses_have_door_and_mailbox_and_shops_a_sign() {
     for lot in lots() {
         let m = building::house(kit(), 7, &lot);

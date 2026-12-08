@@ -78,8 +78,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: HUD
 - Spec: `docs/specs/ui-designsystem.md`
 - Dateien: `crates/client/src/hud.rs`, `crates/sim/src/score.rs`, `balance/ranking.ron`
-- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt.
-- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`
+- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt; die Uhr zeigt die Ortszeit der gezeigten Stadt mit Zeitzone, darunter die Weltzeit.
+- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`, `the_clock_shows_the_local_time_of_the_shown_city`
 
 ## Minimap als politische Karte
 - Thread: Staaten
@@ -114,7 +114,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/procgen/src/building.rs`, `tools/procgen-sheet/street.mjs`
 - Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild.
-- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`
+- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets

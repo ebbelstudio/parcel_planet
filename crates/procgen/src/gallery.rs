@@ -224,6 +224,10 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                 add(format!("pg_house_{name}_{wk}_free"), &|| house(kit, seed, &Lot::new(w + 2.0, 9.0, usage, wealth, key)));
             }
         }
+        for (usage, name) in uses {
+            key += 1;
+            add(format!("pg_house_{name}_corner"), &|| house(kit, seed, &Lot::new(12.0, 12.0, usage, 1, key).corner(true)));
+        }
         for (r, wealth) in [(0u64, 0u8), (1, 1), (2, 2)] {
             add(format!("pg_houserow_{}", ["poor", "mid", "rich"][usize::from(wealth)]), &|| {
                 let lots: Vec<Lot> = (0..8u64)
