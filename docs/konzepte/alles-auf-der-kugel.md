@@ -76,10 +76,10 @@ Zoom, Drehen und Pol-Sperre gehören zu Stufe 2, Symbole zu Stufe 3, Bild im Bil
 
 ## Fragen an Keith
 
-1. **Flach rechnen, gekrümmt zeigen.** Die Simulation rechnet je Stadt weiter flach, der Client legt alles auf die Kugel. Empfehlung: ja. Du siehst davon nur die Kugel.
-2. **Eine Kamera vom Orbit bis zur Straße**, statt Stadtwechsel per Minimap. Empfehlung: ja, die Minimap bleibt als Übersicht und Sprungziel.
-3. **Planetengröße bleibt 350 km Radius.** Die Krümmung sieht man dann erst ab etwa 20 km Höhe, in der Stadt wirkt der Boden eben. Ein kleinerer Planet würde die Krümmung schon in der Stadt zeigen, aber alle Entfernungen und Fahrzeiten ändern. Empfehlung: 350 km behalten.
-4. **Land zwischen den Städten zuerst ohne Dörfer und Höfe:** Gelände, Wasser, Wald, Fernstraßen, Gleise. Dörfer und Erzeuger folgen mit dem Bauabschnitt Wirtschaft. Empfehlung: ja.
-5. **Simuliert werden weiter alle Städte, gezeichnet nur, was nah ist.** Ferne Städte erscheinen vereinfacht. Empfehlung: ja, sonst reichen Bildrate und Speicher nicht.
-6. **Reihenfolge:** erst die Stadt auf der Kugel mit stufenlosem Zoom (Stufen 1 und 2), dann das Land dazwischen, dann sichtbarer Fernverkehr. Empfehlung: ja.
-7. **Navigation wie in Planetary Annihilation:** entschieden von Keith am 08.12.2026, siehe Abschnitt Navigation. Offen ist nur, ob die Pol-Sperre als Standard an ist. Empfehlung: an.
+1. **Flach rechnen, gekrümmt zeigen.** Die Simulation rechnet je Stadt weiter flach, der Client legt alles auf die Kugel. Empfehlung: ja. Du siehst davon nur die Kugel. Ruht seit dem 08.12.2026: Keith lässt ein Bauraster wie in Dyson Sphere Program planen, das entscheidet diesen Punkt.
+2. **Eine Kamera vom Orbit bis zur Straße**, statt Stadtwechsel per Minimap. Entschieden: ja (Keith, 08.12.2026), die Minimap bleibt als Übersicht und Sprungziel.
+3. **Planetengröße bleibt 350 km Radius.** Die Krümmung sieht man dann erst ab etwa 20 km Höhe, in der Stadt wirkt der Boden eben. Ein kleinerer Planet würde die Krümmung schon in der Stadt zeigen, aber alle Entfernungen und Fahrzeiten ändern. Empfehlung: 350 km behalten. Ruht seit dem 08.12.2026: Die Planetengröße wird mit dem Bauraster wie in Dyson Sphere Program geprüft.
+4. **Land zwischen den Städten zuerst ohne Dörfer und Höfe:** Gelände, Wasser, Wald, Fernstraßen, Gleise. Dörfer und Erzeuger folgen mit dem Bauabschnitt Wirtschaft. Entschieden: ja (Keith, 08.12.2026).
+5. **Simuliert werden weiter alle Städte, gezeichnet nur, was nah ist.** Ferne Städte erscheinen vereinfacht. Entschieden: ja (Keith, 08.12.2026), sonst reichen Bildrate und Speicher nicht.
+6. **Reihenfolge:** erst die Stadt auf der Kugel mit stufenlosem Zoom (Stufen 1 und 2), dann das Land dazwischen, dann sichtbarer Fernverkehr. Entschieden: ja (Keith, 08.12.2026).
+7. **Navigation wie in Planetary Annihilation:** entschieden von Keith am 08.12.2026, siehe Abschnitt Navigation. Die Pol-Sperre ist als Standard an (Keith, 08.12.2026).
