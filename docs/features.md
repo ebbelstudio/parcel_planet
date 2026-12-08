@@ -60,6 +60,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; Stadtpläne sind deterministisch; bebaute Blöcke sind voll.
 - Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`
 
+## Straßennetz nach Stadtmustern
+- Thread: Stadtmuster
+- Spec: `docs/specs/stadtgenerierung.md`, Bericht `docs/berichte/stadtmuster-osm.md`
+- Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt streets.net), `tools/city-samples/`
+- Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; Blockmaße kommen aus streets.net; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
+- Wächter: `streets_meet_in_junctions_close_to_square`
+
 ## Wetter
 - Thread: Weltkonzept
 - Spec: `docs/specs/weltkugel.md`
@@ -71,8 +78,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: HUD
 - Spec: `docs/specs/ui-designsystem.md`
 - Dateien: `crates/client/src/hud.rs`, `crates/sim/src/score.rs`, `balance/ranking.ron`
-- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt.
-- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`
+- Darf nicht kaputtgehen: Rangliste nach bestätigter Formel; gehortete Pakete bringen nichts; der eigene Platz wird richtig gezeigt; die Uhr zeigt die Ortszeit der gezeigten Stadt mit Zeitzone, darunter die Weltzeit.
+- Wächter: `balance_sheet_and_ranking`, `hoarding_parcels_earns_nothing`, `own_place_below_the_top_three`, `progress_towards_the_next_place`, `the_clock_shows_the_local_time_of_the_shown_city`
 
 ## Minimap als politische Karte
 - Thread: Staaten
@@ -101,6 +108,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: alle Galerie-Teile sind gültige Meshes im Budget, Ausgabe deterministisch, Pakete in DIN-Größen, Container in ISO-Größen, Bänder und Laternen entlang von Linien mit doppelten Punkten liegen flach und stehen seitlich.
 - Wächter: `every_gallery_piece_is_valid_mesh_data`, `output_is_deterministic_per_seed`, `roads_lie_flat_over_repeated_points`, `lamps_stand_beside_a_line_with_repeated_points`, `parcels_have_exact_din_sizes_and_label_sockets`, `containers_have_iso_sizes`
+
+## Gebäudebaukasten
+- Thread: Gebäudebaukasten
+- Spec: `docs/specs/art-style-und-meshy.md`
+- Dateien: `crates/procgen/src/building.rs`, `tools/procgen-sheet/street.mjs`
+- Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild.
+- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets

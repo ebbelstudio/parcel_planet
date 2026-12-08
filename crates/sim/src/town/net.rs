@@ -33,10 +33,20 @@ struct Sample {
 
 /// Salt of the noise that lets main roads wander.
 const SALT_WANDER: u64 = 0x70_77;
+/// Salt and lattice of the noise that varies the street spacing.
+const SALT_SPACING: u64 = 0x73_70;
+const SPACING_CELL_M: u32 = 180;
 /// Streets end this far beyond the street they meet, so the two cross
 /// properly; the stub is removed with the dead ends.
 const OVERSHOOT_DM: i64 = 6;
 const MAX_LINES: usize = 6000;
+/// A street that meets another at less than JOIN_SQUARE_DEG turns square
+/// to it over its last JOIN_TURN_DM; below JOIN_MIN_DEG it is dropped if
+/// it cannot. Measured: half of all T-junctions are within 5 degrees of
+/// square, one in ten is below 60.
+const JOIN_SQUARE_DEG: i64 = 68;
+const JOIN_MIN_DEG: i64 = 50;
+const JOIN_TURN_DM: i64 = 280;
 /// Rounds of splitting blocks that are too deep, and the raster that finds
 /// their deepest point.
 const SPLIT_ROUNDS: u32 = 4;
@@ -59,6 +69,8 @@ pub struct Net<'s, 't, 'a> {
     /// Half sizes of the market square; None without one.
     pub square: Option<(i64, i64)>,
     phase: (i64, i64),
+    /// Headings of the main roads: the town reaches out along them.
+    lobes: Vec<i64>,
     step: i64,
     buf: Vec<u32>,
     /// Streets that split a block ignore the spacing to their neighbours.
@@ -86,6 +98,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             centre_radius,
             square: None,
             phase: (0, 0),
+            lobes: Vec::new(),
             step: i64::from(p.step_m) * 10,
             buf: Vec::new(),
             free: false,
@@ -110,12 +123,25 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         id
     }
 
-    /// Within the town edge, which swings in and out around the radius.
+    /// Within the town edge: it reaches out along the main roads, falls
+    /// back between them and swings in and out on top of that.
     fn inside(&self, q: P) -> bool {
         let e = i64::from(self.p.edge_noise_permille);
         let a = angle_of(q.0 - self.m.0, q.1 - self.m.1);
         let swing = dir(a + self.phase.0).0 * 6 + dir(2 * a + self.phase.1).0 * 4;
-        let limit = self.radius * (1000 * 10240 + e * swing) / (1000 * 10240);
+        // 0 between two main roads, 1024 on one: the cube of the cosine
+        // keeps the lobe narrow.
+        let lobe = self
+            .lobes
+            .iter()
+            .map(|&h| {
+                let c = dir(a - h).1.max(0);
+                c * c * c / (1024 * 1024)
+            })
+            .max()
+            .unwrap_or(512);
+        let reach = i64::from(self.p.net.lobe_permille) * (2 * lobe - 1024) / 2048;
+        let limit = self.radius * (1000 * 10240 + e * swing + reach * 10240) / (1000 * 10240);
         dist2(q, self.m) < limit * limit
     }
 
@@ -128,33 +154,28 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         )
     }
 
-    /// Distance between streets along the field: two plot depths and the
-    /// street itself.
+    /// A range of the net for the place: the centre or the outside pair.
+    fn pick(&self, q: P, pair: ((u32, u32), (u32, u32))) -> (i64, i64) {
+        let (lo, hi) = if self.central(q) { pair.0 } else { pair.1 };
+        (i64::from(lo) * 10, i64::from(hi) * 10)
+    }
+
+    /// Distance between streets along the field. It drifts from place to
+    /// place, so blocks differ in depth as they do in real towns.
     fn sep(&self, q: P) -> i64 {
-        let style = if self.central(q) {
-            &self.p.centre.plots
-        } else {
-            &self.p.plots
-        };
-        (i64::from(style.depth_m) * 2 + i64::from(self.p.width_m.1)) * 10
+        let (lo, hi) = self.pick(q, self.p.net.spacing_m);
+        let t = self.site.t;
+        let n = value_noise(t.seed, SALT_SPACING, self.site.face, q.0 / 10, q.1 / 10, SPACING_CELL_M);
+        lo + (hi - lo) * (n + 1024) / 2048
     }
 
     /// Distance between cross streets: (shortest, longest).
     fn block(&self, q: P) -> (i64, i64) {
-        let style = if self.central(q) {
-            &self.p.centre.plots
-        } else {
-            &self.p.plots
-        };
-        let w = i64::from(self.p.width_m.1) * 10;
-        (
-            i64::from(style.block_m.0) * 10 + w,
-            i64::from(style.block_m.1) * 10 + w,
-        )
+        self.pick(q, self.p.net.block_m)
     }
 
     /// First crossing of p-q with a street: the point and the line.
-    fn first_crossing(&mut self, p: P, q: P, ignore: Option<u32>) -> Option<(P, u32)> {
+    fn first_crossing(&mut self, p: P, q: P, ignore: Option<u32>) -> Option<(P, u32, u32)> {
         let mut near = std::mem::take(&mut self.buf);
         self.seg_grid.query(p, q, &mut near);
         let hit = near
@@ -165,11 +186,47 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     return None;
                 }
                 let pts = &self.lines[l as usize].pts;
-                crossing(p, q, pts[i as usize], pts[i as usize + 1]).map(|x| (dist2(p, x), x, l))
+                crossing(p, q, pts[i as usize], pts[i as usize + 1])
+                    .map(|x| (dist2(p, x), x, l, i))
             })
             .min();
         self.buf = near;
-        hit.map(|(_, x, l)| (x, l))
+        hit.map(|(_, x, l, i)| (x, l, i))
+    }
+
+    /// End a street on the street it meets at `x`. Streets meet about
+    /// square in real towns: one that comes in at a flat angle turns
+    /// towards the other over its last metres. False if that fails and
+    /// the angle is too flat to keep.
+    fn end_square(&mut self, pts: &mut Vec<P>, x: P, a: i64, at: (u32, u32), parent: Option<u32>) -> bool {
+        let lp = &self.lines[at.0 as usize].pts;
+        let (s0, s1) = (lp[at.1 as usize], lp[at.1 as usize + 1]);
+        let d = angle_of(s1.0 - s0.0, s1.1 - s0.1);
+        let flat = (a - d).rem_euclid(180);
+        let open = flat.min(180 - flat);
+        if open >= JOIN_SQUARE_DEG {
+            pts.push(step(x, a, OVERSHOOT_DM));
+            return true;
+        }
+        let perp = if angle_diff(d + 90, a) <= 90 { d + 90 } else { d - 90 };
+        let mut k = pts.len() - 1;
+        while k > 0 && dist(pts[k], x) < JOIN_TURN_DM {
+            k -= 1;
+        }
+        let base = pts[k];
+        let far = step(base, perp, dist(base, x) * 2 + 100);
+        match self.first_crossing(base, far, parent.filter(|_| k < 3)) {
+            Some((y, l, _)) if l == at.0 => {
+                pts.truncate(k + 1);
+                pts.push(step(y, perp, OVERSHOOT_DM));
+                true
+            }
+            _ if open >= JOIN_MIN_DEG => {
+                pts.push(step(x, a, OVERSHOOT_DM));
+                true
+            }
+            _ => false,
+        }
     }
 
     /// A street of the family runs roughly the same way within `r`.
@@ -202,15 +259,30 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let mut pts = vec![start];
         let mut h = heading.rem_euclid(360);
         let (mut len, mut crossed) = (0, 0u32);
-        let mut last_cross: Option<(usize, P, i64)> = None;
+        let mut last_cross: Option<(usize, P, i64, (u32, u32))> = None;
         let max_slope = i64::from(self.p.max_slope_permille);
+        let net = &self.p.net;
+        let kink = (u64::from(net.kink_every_m.0), u64::from(net.kink_every_m.1));
+        let (kink_max, kink_min) = (i64::from(net.kink_max_deg), i64::from(net.kink_min_deg));
+        let kink_jitter = u64::from(net.kink_jitter_deg);
+        // Streets along the field start on it; cross streets leave their
+        // street square and find the field at the first kink.
+        let mut next_kink = rng.range_inclusive(kink.0, kink.1) as i64 * 10;
         while len < max_len {
             let p = pts[pts.len() - 1];
-            let f = self.site.field_deg(p) + if fam == 1 { 90 } else { 0 };
-            let a = if angle_diff(f, h) <= 90 { f } else { f + 180 };
-            // Turn gently, also where the field flips.
-            let turn = ((a - h + 180).rem_euclid(360) - 180).clamp(-25, 25);
-            let a = (h + turn).rem_euclid(360);
+            // Real streets run straight between junctions and turn only
+            // now and then, gently: follow the field at kinks alone.
+            if len >= next_kink {
+                let f = self.site.field_deg(p) + if fam == 1 { 90 } else { 0 };
+                let a = if angle_diff(f, h) <= 90 { f } else { f + 180 };
+                let jitter = rng.range_inclusive(0, 2 * kink_jitter) as i64 - kink_jitter as i64;
+                let turn = ((a - h + 180).rem_euclid(360) - 180).clamp(-kink_max, kink_max) + jitter;
+                if turn.abs() >= kink_min {
+                    h = (h + turn).rem_euclid(360);
+                }
+                next_kink = len + rng.range_inclusive(kink.0, kink.1) as i64 * 10;
+            }
+            let a = h;
             let q = step(p, a, self.step);
             if !self.inside(q) || self.site.kind(q) >= RIVER {
                 break;
@@ -222,7 +294,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 break;
             }
             let ignore = parent.filter(|_| pts.len() <= 3);
-            if let Some((x, l)) = self.first_crossing(p, q, ignore) {
+            if let Some((x, l, seg)) = self.first_crossing(p, q, ignore) {
                 crossed += 1;
                 let line = &self.lines[l as usize];
                 let stop = line.market
@@ -230,13 +302,15 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                         && (fam == 1 || rng.below(1000) < u64::from(self.p.main_stop_permille)))
                     || (stops > 0 && crossed >= stops);
                 if stop {
-                    pts.push(step(x, a, OVERSHOOT_DM));
+                    if !self.end_square(&mut pts, x, a, (l, seg), parent) {
+                        return (vec![start], false, 0);
+                    }
                     return (pts, true, crossed);
                 }
-                last_cross = Some((pts.len(), x, a));
+                last_cross = Some((pts.len(), x, a, (l, seg)));
             }
             let reach = if fam == 0 {
-                self.sep(q) * 55 / 100
+                self.sep(q) * 85 / 100
             } else {
                 self.block(q).0 * 35 / 100
             };
@@ -254,16 +328,17 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 break;
             }
             pts.push(q);
-            h = a;
             len += self.step;
         }
         // Cross streets that end in the open go back to the last street
         // they crossed.
         if fam == 1 {
             match last_cross {
-                Some((n, x, a)) => {
+                Some((n, x, a, at)) => {
                     pts.truncate(n);
-                    pts.push(step(x, a, OVERSHOOT_DM));
+                    if !self.end_square(&mut pts, x, a, at, parent) {
+                        return (vec![start], false, 0);
+                    }
                     return (pts, true, crossed);
                 }
                 None => return (pts, false, 0),
@@ -445,6 +520,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             headings.push((at + gap / 2 + swing).rem_euclid(360));
         }
         self.site.base_deg = base;
+        self.lobes = headings.clone();
         self.phase = (rng.below(360) as i64, rng.below(360) as i64);
 
         // The market square: four streets around an uneven rectangle.
@@ -722,9 +798,11 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let reach =
                 |rng: &mut Rng| (i64::from(lo) + rng.below(u64::from(hi - lo) + 1) as i64) * 10;
             let len = reach(rng);
-            let (ahead, _, _) = self.trace(rng, seed, f, 0, len, 0, None, &[]);
+            // Straight streets are not parallel for long: they end on the
+            // first street they meet instead of crossing it.
+            let (ahead, _, _) = self.trace(rng, seed, f, 0, len, 1, None, &[]);
             let len = reach(rng);
-            let (back, _, _) = self.trace(rng, seed, f + 180, 0, len, 0, None, &ahead);
+            let (back, _, _) = self.trace(rng, seed, f + 180, 0, len, 1, None, &ahead);
             let mut pts: Vec<P> = back.into_iter().rev().collect();
             pts.extend_from_slice(&ahead[1..]);
             if pts.len() < 5 {
@@ -863,13 +941,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     &self.p.plots
                 };
                 let lane = central && rng.below(2) == 0;
-                let width = i64::from(if lane {
-                    self.p.width_m.0
-                } else {
-                    self.p.width_m.1
-                }) * 10;
-                let limit = (i64::from(style.depth_min_m) * 20 + width / 2 + 2 * OVERSHOOT_DM)
-                    .max(i64::from(style.depth_max_m) * 10);
+                let room_m = if central { self.p.net.split_room_m.0 } else { self.p.net.split_room_m.1 };
+                let limit = (i64::from(room_m) * 10).max(i64::from(style.depth_max_m) * 10);
                 if room2 <= limit * limit || self.site.kind(c) != DRY {
                     continue;
                 }

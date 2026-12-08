@@ -1520,6 +1520,7 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
             || style.townhouse_permille > 1000
             || style.wide_permille > 1000
             || style.reach_min_permille > 1000
+            || style.strip_min_m >= style.depth_min_m
             || style.yard_permille.0 + style.yard_permille.1 + style.yard_permille.2 > 1000
         {
             bad.push("plot styles need widths above twice the side garden, gardens shallower than the plot and rising ranges");
