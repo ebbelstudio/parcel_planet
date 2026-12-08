@@ -106,6 +106,10 @@ pub struct Plot {
     pub hall_yard: Option<procgen::industry::Side>,
     /// Depth between the street and the house front, metres.
     pub front_m: f32,
+    /// Parking spaces for staff and customers of a business (`stalls`):
+    /// in a parking yard behind the house, else in front of it; on a
+    /// hall's paved yard.
+    pub stalls: u16,
     /// House centre (face metres), width along the street, depth.
     pub house: Option<((f64, f64), f32, f32)>,
     /// Shed or rear house at the back, facing the street like the house:
@@ -160,6 +164,7 @@ impl Plot {
                 storeys: p["storeys"].as_u64().unwrap_or(0).min(u64::from(u8::MAX)) as u8,
                 hall_yard: hall_side(p["hall_yard"].as_str()),
                 front_m: m(&p["front_dm"]) as f32,
+                stalls: p["stalls"].as_u64().unwrap_or(0).min(u64::from(u16::MAX)) as u16,
                 house: p["house"].is_object().then(|| {
                     let h = &p["house"];
                     ((m(&h["x_dm"]), m(&h["y_dm"])), m(&h["width_dm"]) as f32, m(&h["depth_dm"]) as f32)
@@ -392,6 +397,10 @@ pub struct YardParts {
     pub trees: Vec<([f32; 2], usize)>,
     /// Car parks drawn on a hall's plot.
     pub car_parks: usize,
+    /// Parking spaces drawn for staff and customers (`Plot::stalls`).
+    pub stalls: usize,
+    /// Drives from the street to a car park behind a hall.
+    pub drives: usize,
     /// Models of the back yard's everyday things (bins, log pile): model,
     /// place and turn in the plot frame.
     pub models: Vec<(String, [f32; 2], f32)>,
@@ -447,22 +456,27 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
     };
     let lane = way_in(kit, plot, style, (h0, h1), gate, &mut out);
     let hw = plot.width / 2.0;
+    // a business without a parking yard has its stalls in front of the house
+    // (perpendicular bays where the front is deep enough, else along the curb)
+    let bays = if front_room >= kit.num("town.bay_depth") + 0.3 { procgen::town::Bays::Perpendicular } else { procgen::town::Bays::Parallel };
+    let front_stalls = plot.stalls > 0 && kind != Yard::Parking && front_room >= bays.size(kit).0.min(kit.num("town.bay_depth")) + 0.3;
     match kind {
         Yard::Garden | Yard::Garage => {
             poly::fill(&mut out.mesh, &outline, lawn_y * 0.5, kit.color("garden.lawn"));
             out.mesh.extend(&procgen::town::lawn(kit, plot.width - 0.3, plot.depth - 0.3));
-            if front_room > 0.8 {
+            if front_room > 0.8 && !front_stalls {
                 out.mesh.extend(&procgen::town::garden_path(kit, seed, &[[door_x, h1[1] + 0.3], [door_x, hd]], plot.id));
             }
             if kind == Yard::Garage {
                 garage(kit, plot, style, (h0, h1), lane, &mut out);
             }
             yard_life(kit, seed, plot, style, (h0, h1), h0[1], &mut out, &mut rng);
-            garden_props(plot, style, (h0, h1), &mut out, &mut rng);
+            garden_props(plot, style, (h0, h1), !front_stalls, &mut out, &mut rng);
             if kind == Yard::Garden {
                 lawn_trees(&poly::below(&outline, h0[1] - style.yard_tree_from_house_m), plot, style, &mut out, &mut rng);
             }
         }
+        Yard::Parking if plot.stalls > 0 && business_lot(kit, seed, plot, style, (h0, h1), lane, &mut out) => {}
         Yard::Parking => {
             // asphalt in front of the house and `parking_back_m` behind it
             // (one row of bays and its aisle), the rest of a deep plot a lawn
@@ -474,14 +488,21 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
                 poly::fill(&mut out.mesh, &behind, lawn_y * 0.5, kit.color("garden.lawn"));
                 lawn_trees(&behind, plot, style, &mut out, &mut rng);
             }
-            let (bay_w, bay_d) = (kit.num("town.bay_w"), kit.num("town.bay_depth"));
+            let bay_d = kit.num("town.bay_depth");
             let back_room = h0[1] - back;
-            // bays in front of the house or behind it, wherever there is room
-            let rows: Vec<(f32, f32)> = [(front_room, 1.0), (back_room, -1.0)]
-                .into_iter()
-                .filter(|&(room, _)| room >= bay_d + 0.3)
-                .collect();
-            for (_, dir) in rows {
+            // bays behind the house or in front of it, wherever there is
+            // room; a business fills its stalls behind first
+            let mut left = if plot.stalls > 0 { usize::from(plot.stalls) } else { usize::MAX };
+            let parallel_d = procgen::town::Bays::Parallel.size(kit).0;
+            for (room, dir) in [(back_room, -1.0), (front_room, 1.0)] {
+                // a shallow front still takes bays along the curb
+                let kind = if room >= bay_d + 0.3 {
+                    procgen::town::Bays::Perpendicular
+                } else if dir > 0.0 && plot.stalls > 0 && room >= parallel_d + 0.3 {
+                    procgen::town::Bays::Parallel
+                } else {
+                    continue;
+                };
                 // behind the house the drive takes a strip of the width
                 let (lo, hi) = match lane {
                     Some((a, b)) if dir < 0.0 && plot.access == Access::Drive => {
@@ -489,27 +510,10 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
                     }
                     _ => (-hw + 0.3, hw - 0.3),
                 };
-                let count = ((hi - lo) / bay_w).floor().max(0.0) as usize;
-                if count == 0 {
-                    continue;
-                }
-                let mid = (lo + hi) / 2.0;
-                let x0 = mid - (count as f32) * bay_w / 2.0;
-                let paint = y + kit.num("road.paint_lift");
-                let bays = procgen::town::parking_bays(kit, procgen::town::Bays::Perpendicular, count, paint);
-                // the kit's curb runs along +Z with bays towards +X: turn it so
-                // the curb lies on the front (or back) edge, bays reaching inwards
-                let (anchor, yaw) = if dir > 0.0 {
-                    ([x0, hd], std::f32::consts::FRAC_PI_2)
-                } else {
-                    ([x0 + count as f32 * bay_w, back], -std::f32::consts::FRAC_PI_2)
-                };
-                out.mesh.extend_placed(&bays, &Place::at([anchor[0], 0.0, anchor[1]]).yaw(yaw));
-                for i in 0..count {
-                    let x = x0 + bay_w * (i as f32 + 0.5);
-                    let z = if dir > 0.0 { hd - bay_d / 2.0 } else { back + bay_d / 2.0 };
-                    let turn = if rng.permille() < 500 { 0.0 } else { std::f32::consts::PI };
-                    out.cars.push(([x, z], turn));
+                let n = bay_row(kit, plot, kind, (lo, hi), dir, back, left, &mut out, &mut rng);
+                left -= n;
+                if plot.stalls > 0 {
+                    out.stalls += n;
                 }
             }
         }
@@ -530,7 +534,89 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
             out.mesh.extend_placed(&joints, &Place::at([0.0, 0.0, (hd + edge) / 2.0]));
         }
     }
+    if front_stalls {
+        poly::fill(&mut out.mesh, &poly::above(&outline, h1[1] + 0.1), kit.num("road.surface_height"), kit.color("road.asphalt"));
+        out.stalls += bay_row(kit, plot, bays, (-hw + 0.3, hw - 0.3), 1.0, 0.0, usize::from(plot.stalls), &mut out, &mut rng);
+    }
     out
+}
+
+/// The yard of a business with a drive: a car park behind the house as
+/// deep as its `stalls` need (and the plot allows), asphalt to the street,
+/// the rest of the plot a lawn. False when not even one row fits.
+fn business_lot(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, (h0, _): ([f32; 2], [f32; 2]), lane: Option<(f32, f32)>, out: &mut YardParts) -> bool {
+    let outline = plot.outline_local();
+    let (bw, bd, aisle, margin) = (kit.num("town.bay_w"), kit.num("town.bay_depth"), kit.num("town.lot_aisle"), kit.num("town.lot_margin"));
+    let [x_lo, z_lo, x_hi] = back_area(plot);
+    // the drive beside the house keeps its strip
+    let (lo, hi) = match lane {
+        Some((a, b)) if plot.access == Access::Drive => {
+            if a > (x_lo + x_hi) / 2.0 { (x_lo + 0.3, a) } else { (b, x_hi - 0.3) }
+        }
+        _ => (x_lo + 0.3, x_hi - 0.3),
+    };
+    let cols = ((hi - lo - 2.0 * margin) / bw).floor().max(0.0) as usize;
+    let top = h0[1] - style.forecourt_inset_m;
+    let room = top - (z_lo + 0.3);
+    let depth = |k: usize| 2.0 * margin + k as f32 * bd + k.div_ceil(2) as f32 * aisle;
+    let mut rows = usize::from(plot.stalls).div_ceil(cols.max(1));
+    while rows > 0 && depth(rows) > room {
+        rows -= 1;
+    }
+    if cols == 0 || rows == 0 {
+        return false;
+    }
+    let d = depth(rows);
+    let y = kit.num("road.surface_height");
+    poly::fill(&mut out.mesh, &poly::above(&outline, top), y, kit.color("road.asphalt"));
+    let behind = poly::below(&outline, top - d);
+    let lawn_y = kit.num("garden.lawn_height");
+    if behind.len() >= 3 {
+        poly::fill(&mut out.mesh, &behind, lawn_y * 0.5, kit.color("garden.lawn"));
+    }
+    let w = hi - lo;
+    out.mesh.extend_placed(&procgen::town::parking_lot(kit, seed, w, d, 0, plot.id), &Place::at([(lo + hi) / 2.0, 0.0, top - d / 2.0]));
+    out.car_parks += 1;
+    out.stalls += cols * rows;
+    true
+}
+
+/// One row of perpendicular bays across the plot between `lo` and `hi`,
+/// at most `max`: along the front edge (`dir` > 0) or along `back` behind
+/// the house, a car in each. Returns the bays drawn.
+#[allow(clippy::too_many_arguments)]
+fn bay_row(kit: &Kit, plot: &Plot, kind: procgen::town::Bays, (lo, hi): (f32, f32), dir: f32, back: f32, max: usize, out: &mut YardParts, rng: &mut SmallRng) -> usize {
+    use procgen::town::Bays;
+    let (bay_d, bay_w) = match kind {
+        Bays::Parallel => kind.size(kit),
+        Bays::Perpendicular => (kit.num("town.bay_depth"), kit.num("town.bay_w")),
+    };
+    let hd = plot.depth / 2.0;
+    let y = kit.num("road.surface_height");
+    let count = (((hi - lo) / bay_w).floor().max(0.0) as usize).min(max);
+    if count == 0 {
+        return 0;
+    }
+    let mid = (lo + hi) / 2.0;
+    let x0 = mid - (count as f32) * bay_w / 2.0;
+    let paint = y + kit.num("road.paint_lift");
+    let bays = procgen::town::parking_bays(kit, kind, count, paint);
+    // the kit's curb runs along +Z with bays towards +X: turn it so
+    // the curb lies on the front (or back) edge, bays reaching inwards
+    let (anchor, yaw) = if dir > 0.0 {
+        ([x0, hd], std::f32::consts::FRAC_PI_2)
+    } else {
+        ([x0 + count as f32 * bay_w, back], -std::f32::consts::FRAC_PI_2)
+    };
+    out.mesh.extend_placed(&bays, &Place::at([anchor[0], 0.0, anchor[1]]).yaw(yaw));
+    for i in 0..count {
+        let x = x0 + bay_w * (i as f32 + 0.5);
+        let z = if dir > 0.0 { hd - bay_d / 2.0 } else { back + bay_d / 2.0 };
+        let flip = if rng.permille() < 500 { 0.0 } else { std::f32::consts::PI };
+        let turn = if kind == Bays::Parallel { std::f32::consts::FRAC_PI_2 + flip } else { flip };
+        out.cars.push(([x, z], turn));
+    }
+    count
 }
 
 /// Where the car park of a hall plot lies: a strip between the hall and
@@ -540,13 +626,15 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
 pub fn hall_car_park(plot: &Plot, house: ([f32; 2], [f32; 2]), yard: procgen::industry::Side, style: &PlotStyle) -> Option<([f32; 4], procgen::industry::Side)> {
     use procgen::industry::Side;
     let (h0, h1) = house;
-    let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
+    let hd = plot.depth / 2.0;
+    // the plot often reaches back far behind its front rectangle
+    let [x_lo, z_lo, x_hi] = back_area(plot);
     let gap = |s: Side| style.forecourt_inset_m + if s == yard { style.truck_yard_m } else { 0.0 };
     let strips = [
-        (Side::Front, [-hw, h1[1] + gap(Side::Front), hw, hd]),
-        (Side::Left, [h1[0] + gap(Side::Left), -hd, hw, hd]),
-        (Side::Right, [-hw, -hd, h0[0] - gap(Side::Right), hd]),
-        (Side::Back, [-hw, -hd, hw, h0[1] - gap(Side::Back)]),
+        (Side::Front, [x_lo, h1[1] + gap(Side::Front), x_hi, hd]),
+        (Side::Left, [h1[0] + gap(Side::Left), z_lo, x_hi, hd]),
+        (Side::Right, [x_lo, z_lo, h0[0] - gap(Side::Right), hd]),
+        (Side::Back, [x_lo, z_lo, x_hi, h0[1] - gap(Side::Back)]),
     ];
     // one row of bays at least: as deep as a bay with its margins, and
     // long enough for a few bays
@@ -573,27 +661,115 @@ fn hall_yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, house: ([f32;
     use procgen::industry::Side;
     let outline = plot.outline_local();
     let y = kit.num("garden.lawn_height") * 0.5;
-    let park = hall_car_park(plot, house, yard, style);
-    // the paving leaves the car park free, so that the two never overlap
-    let paved = match park {
-        Some((r, Side::Front)) => poly::below(&outline, r[1]),
-        Some((r, Side::Back)) => poly::above(&outline, r[3]),
-        Some((r, Side::Left)) => poly::left_of(&outline, r[0]),
-        Some((r, Side::Right)) => poly::right_of(&outline, r[2]),
-        None => outline.to_vec(),
+    let park = if plot.stalls > 0 { hall_car_park(plot, house, yard, style) } else { None };
+    // the paving leaves the car park strip free, so that the two never overlap
+    let (paved, tarmac) = match park {
+        Some((r, Side::Front)) => (poly::below(&outline, r[1]), poly::above(&outline, r[1])),
+        Some((r, Side::Back)) => (poly::above(&outline, r[3]), poly::below(&outline, r[3])),
+        Some((r, Side::Left)) => (poly::left_of(&outline, r[0]), poly::right_of(&outline, r[0])),
+        Some((r, Side::Right)) => (poly::right_of(&outline, r[2]), poly::left_of(&outline, r[2])),
+        None => (outline.to_vec(), Vec::new()),
     };
     poly::fill(&mut out.mesh, &paved, y, kit.color("road.sidewalk"));
-    if let Some((r, _)) = park {
-        // rows of bays run along the strip's long side
-        let (w, d) = (r[2] - r[0], r[3] - r[1]);
-        let at = Place::at([(r[0] + r[2]) / 2.0, 0.0, (r[1] + r[3]) / 2.0]);
-        if w >= d {
-            out.mesh.extend_placed(&procgen::town::parking_lot(kit, seed, w, d, 0, plot.id), &at);
-        } else {
-            out.mesh.extend_placed(&procgen::town::parking_lot(kit, seed, d, w, 0, plot.id), &at.yaw(std::f32::consts::FRAC_PI_2));
-        }
-        out.car_parks += 1;
+    // the car park's strip is asphalt to the plot's real edges, so that the
+    // lots of neighbours meet as one; a little under the lot's own pad
+    let road_y = kit.num("road.surface_height");
+    if tarmac.len() >= 3 {
+        poly::fill(&mut out.mesh, &tarmac, road_y - 0.005, kit.color("road.asphalt"));
     }
+    let Some((r, side)) = park else {
+        if plot.stalls > 0 {
+            out.stalls += side_bays(kit, plot, house, yard, style, out);
+        }
+        return;
+    };
+    // rows of bays run along the strip's long side; the lot is only as
+    // long as the stalls need, starting at the street end
+    let (bw, bd, aisle, margin) = (kit.num("town.bay_w"), kit.num("town.bay_depth"), kit.num("town.lot_aisle"), kit.num("town.lot_margin"));
+    let along_x = r[2] - r[0] >= r[3] - r[1];
+    let (long, short) = if along_x { (r[2] - r[0], r[3] - r[1]) } else { (r[3] - r[1], r[2] - r[0]) };
+    let rows = lot_rows(short - 2.0 * margin, bd, aisle).max(1);
+    let cols = (usize::from(plot.stalls)).div_ceil(rows);
+    let len = (cols as f32 * bw + 2.0 * margin).clamp(style.car_park_min_len_m.min(long), long);
+    // (the rest of the strip stays plain asphalt)
+    // the end of the strip towards the street (+Z) or, along x, the
+    // side away from the hall
+    let lot = if along_x {
+        let toward_hall_right = side == Side::Right;
+        if toward_hall_right { [r[2] - len, r[1], r[2], r[3]] } else { [r[0], r[1], r[0] + len, r[3]] }
+    } else {
+        [r[0], r[3] - len, r[2], r[3]]
+    };
+    // a car park behind the hall gets a drive to the street beside it
+    if side == Side::Back {
+        let (h0, h1) = house;
+        let [x_lo, _, x_hi] = back_area(plot);
+        let (right, left) = (h0[0] - x_lo, x_hi - h1[0]);
+        let w = style.drive_m.min(right.max(left) - 0.4);
+        if w >= style.drive_m * 0.6 {
+            let (a, b) = if left >= right { (h1[0] + 0.2, h1[0] + 0.2 + w) } else { (h0[0] - 0.2 - w, h0[0] - 0.2) };
+            let top = plot.depth / 2.0;
+            poly::fill(&mut out.mesh, &[[a, r[3] - 0.5], [b, r[3] - 0.5], [b, top], [a, top]], road_y - 0.002, kit.color("road.asphalt"));
+            out.drives += 1;
+        }
+    }
+    let (w, d) = (lot[2] - lot[0], lot[3] - lot[1]);
+    let at = Place::at([(lot[0] + lot[2]) / 2.0, 0.0, (lot[1] + lot[3]) / 2.0]);
+    let fit = ((if along_x { w } else { d }) - 2.0 * margin) / bw;
+    if along_x {
+        out.mesh.extend_placed(&procgen::town::parking_lot(kit, seed, w, d, 0, plot.id), &at);
+    } else {
+        out.mesh.extend_placed(&procgen::town::parking_lot(kit, seed, d, w, 0, plot.id), &at.yaw(std::f32::consts::FRAC_PI_2));
+    }
+    out.car_parks += 1;
+    out.stalls += fit.floor().max(0.0) as usize * rows;
+}
+
+/// Staff parking where a hall's plot has no room for a car park: bays
+/// along the curb of the strips beside the hall (not the loading side),
+/// cars parallel to the wall, as many as `stalls` and the strips hold.
+fn side_bays(kit: &Kit, plot: &Plot, house: ([f32; 2], [f32; 2]), yard: procgen::industry::Side, style: &PlotStyle, out: &mut YardParts) -> usize {
+    use procgen::industry::Side;
+    let (h0, h1) = house;
+    let [x_lo, _, x_hi] = back_area(plot);
+    let (across, along) = procgen::town::Bays::Parallel.size(kit);
+    let paint = kit.num("road.surface_height") + kit.num("road.paint_lift");
+    let (z0, z1) = (h0[1], plot.depth / 2.0 - style.forecourt_inset_m);
+    let mut left = usize::from(plot.stalls);
+    let mut drawn = 0;
+    // (side, width of the strip, outer edge x)
+    let mut sides = [(Side::Left, x_hi - h1[0], x_hi), (Side::Right, h0[0] - x_lo, x_lo)];
+    sides.sort_by(|a, b| b.1.total_cmp(&a.1));
+    for (side, room, edge) in sides {
+        let count = (((z1 - z0) / along).floor().max(0.0) as usize).min(left);
+        if side == yard || room < across + style.forecourt_inset_m || count == 0 {
+            continue;
+        }
+        let bays = procgen::town::parking_bays(kit, procgen::town::Bays::Parallel, count, paint);
+        // the kit's curb runs along +Z from z = 0 with bays towards +X
+        let place = if side == Side::Right {
+            Place::at([edge + 0.3, 0.0, z0])
+        } else {
+            Place::at([edge - 0.3, 0.0, z0 + count as f32 * along]).yaw(std::f32::consts::PI)
+        };
+        out.mesh.extend_placed(&bays, &place);
+        left -= count;
+        drawn += count;
+    }
+    drawn
+}
+
+/// Rows of bays a car park `inner` metres deep holds: back to back in
+/// pairs with an aisle between the pairs, as `procgen::town::parking_lot`
+/// lays them out.
+fn lot_rows(inner: f32, bay: f32, aisle: f32) -> usize {
+    let mut z = 0.0;
+    let mut rows = 0;
+    while z + bay <= inner + 1e-3 {
+        z += bay + if rows % 2 == 0 { aisle } else { 0.0 };
+        rows += 1;
+    }
+    rows
 }
 
 /// Everyday things in the back yard behind a house, as in a lived-in
@@ -681,7 +857,7 @@ fn back_area(plot: &Plot) -> [f32; 3] {
 /// Furniture of a green yard so that no lawn stays empty: behind the house
 /// up to `garden_props_max` pieces (seating, a flower bed, a shed, ...), in
 /// a deep front garden a bed or a bush beside the path.
-fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out: &mut YardParts, rng: &mut SmallRng) {
+fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), front_garden: bool, out: &mut YardParts, rng: &mut SmallRng) {
     let n = style.garden_props.len();
     if n == 0 {
         return;
@@ -705,7 +881,7 @@ fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out
         }
     }
     let front = hd - h1[1];
-    if front >= 2.0 * m + 1.0 {
+    if front_garden && front >= 2.0 * m + 1.0 {
         let door = (h0[0] + h1[0]) / 2.0;
         let x = if rng.permille().is_multiple_of(2) { door + 1.6 } else { door - 1.6 };
         if x.abs() < hw - m {
@@ -1169,11 +1345,47 @@ mod tests {
     }
 
     #[test]
+    fn business_stalls_are_drawn_behind_in_front_or_beside_the_hall_never_more_than_wanted() {
+        use procgen::industry::Side;
+        let (kit, style) = (kit(), style());
+        // a business with a drive: a car park behind the house
+        let mut p = Plot { width: 24.0, depth: 24.0, yard: Yard::Parking, access: Access::Drive, front_deg: 10.0, stalls: 14, ..Default::default() };
+        p.house = Some((p.face([3.0, 4.0]), 14.0, 10.0));
+        p.outline = [[-12.0, 12.0], [12.0, 12.0], [12.0, -30.0], [-12.0, -30.0]].map(|c| p.face(c));
+        let y = yard_with(&kit, 1, &p, &style, Some((-9.0, -5.0)));
+        assert!(y.car_parks == 1 && (8..=14).contains(&y.stalls), "{} stalls in {} lots", y.stalls, y.car_parks);
+        // a shop without a yard for cars: its stalls in front of the house
+        let mut g = Plot { width: 18.0, depth: 20.0, yard: Yard::Garden, stalls: 2, ..Default::default() };
+        g.house = Some((g.face([0.0, -1.0]), 16.0, 10.0));
+        g.outline = [[-9.0, 10.0], [9.0, 10.0], [9.0, -10.0], [-9.0, -10.0]].map(|c| g.face(c));
+        assert_eq!(yard_with(&kit, 1, &g, &style, None).stalls, 2, "front bays, no more than wanted");
+        // a hall without stalls gets no car park, a narrow one bays beside the hall
+        let mut h = Plot { width: 18.0, depth: 24.0, hall_yard: Some(Side::Back), ..Default::default() };
+        h.house = Some((h.face([0.0, 2.0]), 12.0, 16.0));
+        h.outline = [[-9.0, 12.0], [9.0, 12.0], [9.0, -12.0], [-9.0, -12.0]].map(|c| h.face(c));
+        assert_eq!(yard_with(&kit, 1, &h, &style, None).car_parks, 0);
+        h.stalls = 6;
+        let y = yard_with(&kit, 1, &h, &style, None);
+        assert!(y.car_parks == 0 && (1..=6).contains(&y.stalls), "{} side bays", y.stalls);
+        // a deep hall plot: the car park behind the trucks' yard, with a drive to the street
+        let mut h = Plot { width: 24.0, depth: 24.0, hall_yard: Some(Side::Back), stalls: 10, ..Default::default() };
+        h.house = Some((h.face([0.0, 2.0]), 12.0, 16.0));
+        h.outline = [[-12.0, 12.0], [12.0, 12.0], [12.0, -45.0], [-12.0, -45.0]].map(|c| h.face(c));
+        let y = yard_with(&kit, 1, &h, &style, None);
+        assert!(y.car_parks == 1 && y.drives == 1 && y.stalls >= 10, "{} stalls, {} drives", y.stalls, y.drives);
+    }
+
+    #[test]
     fn hall_plots_are_paved_with_a_car_park_where_there_is_room() {
         use procgen::industry::Side;
         let (kit, style) = (kit(), style());
         // supermarket: a deep forecourt becomes its car park
+        let rect = |p: &mut Plot| {
+            let (w, d) = (p.width / 2.0, p.depth / 2.0);
+            p.outline = [[-w, d], [w, d], [w, -d], [-w, -d]].map(|c| p.face(c));
+        };
         let mut p = Plot { width: 70.0, depth: 70.0, hall_yard: Some(Side::Back), ..Default::default() };
+        rect(&mut p);
         let hall = ([-20.0, -20.0], [20.0, 5.0]);
         let (r, side) = hall_car_park(&p, hall, Side::Back, &style).expect("car park");
         assert_eq!(side, Side::Front);
@@ -1184,6 +1396,7 @@ mod tests {
         assert!(side == Side::Left || side == Side::Right);
         // a small workshop filling its plot gets none, but no garden either
         (p.width, p.depth) = (14.0, 40.0);
+        rect(&mut p);
         assert!(hall_car_park(&p, ([-6.0, -14.0], [6.0, 18.0]), Side::Back, &style).is_none());
         p.house = Some(((0.0, 2.0), 12.0, 32.0));
         let parts = yard_with(&kit, 1, &p, &style, None);

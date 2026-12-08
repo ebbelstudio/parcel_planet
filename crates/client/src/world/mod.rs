@@ -146,6 +146,10 @@ pub struct CityView {
     /// Halls built by the kit, and the car parks on their plots.
     pub halls: usize,
     pub forecourts: usize,
+    /// Parking spaces of businesses: wanted by the game (`stalls`) and drawn.
+    pub stalls: (usize, usize),
+    /// Drives from the street to car parks behind halls.
+    pub drives: usize,
     /// Self-check: objects that would have stood in a street's space
     /// (carriageway, parking, sidewalk), by source; trees, sheds and props
     /// are left out there, buildings only counted.
@@ -771,6 +775,8 @@ fn start_game(
         ground_trades: 0,
         halls: 0,
         forecourts: 0,
+        stalls: (0, 0),
+        drives: 0,
         in_street: Default::default(),
         asphalt: streets.asphalt,
         cover: cover.chunks,
@@ -1096,6 +1102,9 @@ fn populate(
     for p in housed.iter() {
         let parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
         view.forecourts += parts.car_parks;
+        view.stalls.0 += usize::from(p.stalls);
+        view.stalls.1 += parts.stalls;
+        view.drives += parts.drives;
         drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
         if let Some(building) = p.building {
             let places = parts.cars.iter().map(|&(at, turn)| {
@@ -1447,6 +1456,7 @@ pub fn stats(world: &mut World) -> Value {
         "ground_trades": view.ground_trades,
         "halls": view.halls,
         "forecourts": view.forecourts,
+        "stalls": {"wanted": view.stalls.0, "drawn": view.stalls.1, "drives": view.drives},
         "in_street": view.in_street,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,

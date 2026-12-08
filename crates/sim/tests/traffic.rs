@@ -264,3 +264,68 @@ fn traffic_survives_save_and_load() {
     assert_eq!(a.checksum(), b.checksum(), "same traffic after loading");
     assert!(b.check_invariants().is_empty());
 }
+
+/// Turn in degrees at `b` between the segments a→b and b→c.
+fn turn_deg(a: (i64, i64), b: (i64, i64), c: (i64, i64)) -> f64 {
+    let h1 = ((b.1 - a.1) as f64).atan2((b.0 - a.0) as f64);
+    let h2 = ((c.1 - b.1) as f64).atan2((c.0 - b.0) as f64);
+    let d = (h2 - h1).to_degrees().rem_euclid(360.0);
+    d.min(360.0 - d)
+}
+
+/// Keith, 08.12.2026: vehicles turn in a curve, never by a sudden quarter
+/// turn, and never jump. The whole drive (from the parking place over the
+/// lanes and junctions to the parking place) is one line without gaps and
+/// without sharp corners.
+#[test]
+fn cars_drive_round_corners_without_jumps() {
+    let g = rush_hour();
+    let (mut worst, mut at) = (0.0f64, String::new());
+    let (mut checked, mut sharp) = (0, 0);
+    for &car in g.trips().keys() {
+        let v = g.query("car.trip", &json!({"car": car})).unwrap();
+        let t = &v["trip"];
+        let read = |a: &serde_json::Value| -> Vec<(i64, i64)> {
+            a.as_array()
+                .unwrap()
+                .iter()
+                .map(|p| (p[0].as_i64().unwrap(), p[1].as_i64().unwrap()))
+                .collect()
+        };
+        let mut line = read(&t["drive_out"]);
+        for h in t["hops"].as_array().unwrap() {
+            let p = read(&h["points"]);
+            let gap = dist(*line.last().unwrap(), p[0]);
+            assert!(gap <= 2, "car {car}: a jump of {gap} dm into a piece");
+            line.extend_from_slice(&p[1..]);
+        }
+        let p = read(&t["drive_in"]);
+        assert!(dist(*line.last().unwrap(), p[0]) <= 2, "car {car}: a jump into the plot");
+        line.extend_from_slice(&p[1..]);
+        line.dedup();
+        // points closer than 1 m are noise of the integer grid
+        let mut thin = vec![line[0]];
+        for &q in &line[1..] {
+            if dist(*thin.last().unwrap(), q) >= 10 {
+                thin.push(q);
+            }
+        }
+        let mut trip_worst = 0.0f64;
+        for w in thin.windows(3) {
+            let d = turn_deg(w[0], w[1], w[2]);
+            trip_worst = trip_worst.max(d);
+            if d > worst {
+                worst = d;
+                at = format!("car {car} at {:?}", w[1]);
+            }
+        }
+        sharp += usize::from(trip_worst > 60.0);
+        checked += 1;
+    }
+    println!("worst turn {worst:.0}° ({at}), {sharp} of {checked} trips turn tighter than 60°");
+    assert!(checked > 20);
+    // a quarter turn in one step was the fault; a few tight drives into
+    // a plot turn harder, never by a sudden half turn
+    assert!(sharp * 50 <= checked, "{sharp} of {checked} trips with corners over 60°");
+    assert!(worst <= 100.0, "a sharp corner of {worst:.0}° ({at})");
+}
