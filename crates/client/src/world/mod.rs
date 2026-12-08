@@ -74,6 +74,8 @@ pub struct GameLink {
     pub fraction: f32,
     pub paused: bool,
     pub city: u64,
+    /// The shown city's distance to world time (`city.list` utc_offset_minutes).
+    pub utc_offset_minutes: i32,
 }
 
 impl GameLink {
@@ -86,9 +88,10 @@ impl GameLink {
         self.session.tick().0 as f64 + f64::from(self.fraction)
     }
 
-    /// Hour of the game day, with fractions.
+    /// Local hour of the shown city, with fractions.
     pub fn hour(&self) -> f32 {
-        (self.now() * f64::from(self.seconds_per_tick) % 86_400.0 / 3600.0) as f32
+        let seconds = self.now() * f64::from(self.seconds_per_tick) + f64::from(self.utc_offset_minutes) * 60.0;
+        (seconds.rem_euclid(86_400.0) / 3600.0) as f32
     }
 }
 
@@ -174,6 +177,7 @@ impl Plugin for WorldPlugin {
             .insert_resource(style)
             .insert_resource(palette)
             .init_resource::<daylight::Daylight>()
+            .init_resource::<minimap::SunFromGame>()
             .insert_resource(ModelLibrary::new(&self.root))
             .insert_resource(WorldSetup {
                 root: self.root.clone(),
@@ -193,7 +197,7 @@ impl Plugin for WorldPlugin {
             )
             .add_systems(
                 Update,
-                ((minimap::input, minimap::commands, minimap::place_camera, minimap::labels).chain().before(camera::control), minimap::sun.after(daylight::update)),
+                ((minimap::input, minimap::commands, minimap::place_camera, minimap::labels).chain().before(camera::control), (minimap::follow_sun, minimap::sun).chain().after(daylight::update)),
             )
             .add_systems(
                 Update,
@@ -715,6 +719,7 @@ fn start_game(
         fraction: 0.0,
         paused: false,
         city,
+        utc_offset_minutes: info["utc_offset_minutes"].as_i64().unwrap_or(0) as i32,
     };
     Ok((link, view, frame, grid))
 }
@@ -1115,6 +1120,7 @@ pub fn stats(world: &mut World) -> Value {
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
     let link = world.resource::<GameLink>();
+    let local_time = json!({"utc_offset_minutes": link.utc_offset_minutes, "hour": link.hour()});
     let perf = link.session.perf_stats();
     let time = link.query("world.summary", &json!({})).unwrap_or_default();
     let entities = world.entities().count_spawned();
@@ -1136,6 +1142,7 @@ pub fn stats(world: &mut World) -> Value {
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
         "daylight": daylight::state(world),
         "adverts": adverts,
+        "local_time": local_time,
         "sim": {"tick": perf.tick, "mean_tick_ms": perf.mean_tick_ms, "max_tick_ms": perf.max_tick_ms, "day": time["day"], "hour": time["hour"], "minute": time["minute"]},
         "entities": entities,
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,
