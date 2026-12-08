@@ -381,6 +381,12 @@
         "road.marking_width": 0.15,
         "road.dash_length": 3.0,
         "road.dash_gap": 3.0,
+        // centre line: solid (no turning across, no overtaking) this far
+        // from each junction and around bends turning more than the angle
+        // within the window; dashed elsewhere
+        "road.solid_approach": 15.0,
+        "road.no_pass_window": 30.0,
+        "road.no_pass_turn_deg": 30.0,
         "road.zebra_stripe": 0.5,
         "road.segment_length": 4.0,
         "road.curve_segments": 8.0,

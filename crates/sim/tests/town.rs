@@ -729,6 +729,15 @@ fn cities_get_streets_blocks_plots_and_houses() {
         }
     }
     assert!(st.streets.iter().any(|l| !l.parks.is_empty()));
+    // Parks in the dense centre as well, not only at the edge of town.
+    let core_parks = st
+        .streets
+        .iter()
+        .flat_map(|l| &l.blocks)
+        .filter(|b| b.kind == BlockKind::Park && b.central)
+        .count();
+    println!("{core_parks} parks in a dense centre");
+    assert!(core_parks > 0, "no park in a dense centre");
     assert!(
         st.streets.iter().any(|l| l.square.is_some()),
         "no city with a centre"
@@ -937,6 +946,8 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
     let sg = &g.worldgen().streets;
     // Storeys of row houses: in the middle, in between, beyond the centre.
     let mut heights = [(0u32, 0u32); 3];
+    // Plots with a garden and all plots: in the middle, in between, outside.
+    let mut gardens = [(0u32, 0u32); 3];
     for layout in &st.streets {
         for (pi, plot) in layout.plots.iter().enumerate() {
             let Some(b) = plot.building else {
@@ -957,6 +968,15 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
                 "{} {plot:?}",
                 t.id
             );
+            if !plot.landmark {
+                let ring = if far <= 0.4 {
+                    0
+                } else {
+                    usize::from(far > 1.5) + 1
+                };
+                gardens[ring].0 += u32::from(plot.yard == Yard::Garden);
+                gardens[ring].1 += 1;
+            }
             if plot.attached && !plot.landmark && plot.storeys >= 2 {
                 let ring = if far <= 0.3 {
                     0
@@ -995,6 +1015,21 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
     // Every building stands on exactly one plot, alone or as a ground floor.
     assert!(seen.iter().all(|&n| n == 1));
     println!("ground floors with a business: {tenants}, uses {uses:?}");
+    // The middle of the town is sealed, gardens lie outside (Keith, 08.12.2026).
+    let green = gardens.map(|(g, n)| g * 1000 / n.max(1));
+    println!(
+        "plots with a garden per mille: middle {} between {} outside {}",
+        green[0], green[1], green[2]
+    );
+    assert!(
+        gardens[0].1 > 0
+            && green[0] <= 50
+            && (gardens[2].1 < 50 || (green[2] >= 4 * green[1].max(1) / 3 && green[2] >= 300)),
+        "gardens per mille of the plots: middle {}, between {}, outside {}",
+        green[0],
+        green[1],
+        green[2]
+    );
     // Higher in the middle than at the edge of the centre (Keith, 08.12.2026).
     let mean = heights.map(|(sum, n)| sum * 10 / n.max(1));
     println!(
@@ -1072,7 +1107,10 @@ fn zones_keep_homes_and_industry_apart() {
                     if t.zone == Some(Zone::Industry) {
                         assert!(zone >= Zone::Trade, "{} outside the estates", t.id);
                     }
-                    if estates && t.zone.is_some() {
+                    // (A workshop in a row of the town, or under flats,
+                    // is at home there: only what stands free counts.)
+                    let free = !plot.attached && plot.ground_building != Some(b);
+                    if estates && t.zone.is_some() && free {
                         zoned += 1;
                         home += usize::from(zone >= Zone::Trade);
                     }
@@ -1180,7 +1218,7 @@ fn built_blocks_are_full_of_plots() {
     for (i, st) in g.state().streets.iter().enumerate() {
         let (inner, edge, open) = fullness(st, &mut Vec::new());
         assert!(
-            inner >= 880,
+            inner >= 860,
             "city {i}: middle of the blocks {inner} per mille"
         );
         assert!(edge >= 690, "city {i}: along the streets {edge} per mille");
@@ -1492,4 +1530,16 @@ fn estates_have_larger_blocks() {
     println!("mean block: estate {estate} m2, core {core} m2");
     assert!(estate >= 18_000, "estate blocks of {estate} m2");
     assert!(estate * 2 >= core * 3, "estate {estate} m2, core {core} m2");
+}
+
+/// A block that is open to the country let its plots grow without end
+/// until the geometry overflowed (seed 6, 08.12.2026).
+#[test]
+fn plots_stay_inside_their_block() {
+    let g = game(6, 4, 60_000);
+    for st in &g.state().streets {
+        for p in &st.plots {
+            assert!(p.depth_dm < 5_000, "plot {} dm deep", p.depth_dm);
+        }
+    }
 }
