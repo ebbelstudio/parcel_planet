@@ -66,7 +66,7 @@ Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele 
 | `engine/control/` | JSON-RPC 2.0: Router, stdio- und Port-Transport, Event-Abos, Client |
 | `crates/headless/` | `pp-headless`: Spiel ohne Fenster mit allen Spielmethoden |
 | `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
-| `crates/ui_kit/` | UI-Kit: Tokens `crates/ui_kit/tokens.ron`, UiId, Komponenten auf Bevy UI, UI-Baum |
+| `engine/ui_kit/` | UI-Kit: Tokens, UiId, Komponenten auf Bevy UI, UI-Baum; die Tokens des Spiels liegen in `crates/client/tokens.ron` |
 | `crates/client/` | `pp-client`: Bevy-Client mit Komponenten-Galerie, Skript-Steuerung, Screenshots |
 | `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Häuser und Läden, Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
 | `engine/det/` | Hashes, Zufallsströme, Kompass-Tabelle |

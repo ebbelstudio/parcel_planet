@@ -228,6 +228,9 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             key += 1;
             add(format!("pg_house_{name}_corner"), &|| house(kit, seed, &Lot::new(12.0, 12.0, usage, 1, key).corner(true)));
         }
+        for (i, (w, d)) in [(2.5, 2.0), (3.5, 2.5), (4.0, 3.0)].into_iter().enumerate() {
+            add(format!("pg_shed_{i}"), &|| crate::building::shed(kit, seed, w, d, 40 + i as u64));
+        }
         for (r, wealth) in [(0u64, 0u8), (1, 1), (2, 2)] {
             add(format!("pg_houserow_{}", ["poor", "mid", "rich"][usize::from(wealth)]), &|| {
                 let lots: Vec<Lot> = (0..8u64)
