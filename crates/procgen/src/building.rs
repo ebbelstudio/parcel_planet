@@ -382,6 +382,13 @@ impl Design {
         self.ground_h + f32::from(self.storeys - 1) * self.storey_h + 0.3
     }
 
+    /// Centre (x) and clear width of the gateway through the ground floor,
+    /// if the house has one; the yard lane runs through it.
+    pub fn passage_opening(&self) -> Option<(f32, f32)> {
+        let (x, bw) = self.bay(self.passage_bay?);
+        Some((x, 2.0 * passage_half_width(bw)))
+    }
+
     /// Floor level of storey `s` (0 is the ground floor).
     fn floor(&self, s: u8) -> f32 {
         if s == 0 { 0.0 } else { self.ground_h + f32::from(s - 1) * self.storey_h }
@@ -774,8 +781,12 @@ fn door(f: &mut Facade, d: &Design, c: &Paint, x: f32, rich: bool) -> f32 {
 }
 
 /// Gateway to the yard.
+fn passage_half_width(bay_w: f32) -> f32 {
+    (bay_w * 0.45).min(1.6)
+}
+
 fn passage(f: &mut Facade, d: &Design, c: &Paint, x: f32, bw: f32) {
-    let hw = (bw * 0.45).min(1.6);
+    let hw = passage_half_width(bw);
     let (x0, x1, h) = (x - hw, x + hw, 2.6);
     f.poly(&[[x0, 0.0], [x1, 0.0], [x1, h], [x1 - hw * 0.35, h + 0.4], [x0 + hw * 0.35, h + 0.4], [x0, h]], 0.02, c.dark);
     for (xa, xb) in [(x0 - 0.2, x0), (x1, x1 + 0.2)] {
