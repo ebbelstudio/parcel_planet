@@ -220,7 +220,7 @@ impl WalkNet {
                 }
             };
             let arcs = [at_cross(d.from_j), len - at_cross(d.to_j)];
-            let off = (way.half_road_dm + way.half_width_dm) / 2;
+            let off = (way.kerb_dm + way.half_width_dm) / 2;
             let mut per_side = [[(NONE, 0i64); 2]; 2];
             for (k, side) in per_side.iter_mut().enumerate() {
                 let sw = &way.sidewalk[k];
@@ -292,7 +292,7 @@ impl WalkNet {
                 pb.reverse();
                 let mut pts = pa;
                 if let Some((c, _)) = j.turn {
-                    let (hr, hw) = (way.half_road_dm, way.half_width_dm);
+                    let (hr, hw) = (way.kerb_dm, way.half_width_dm);
                     let r = hr + extra + (hw - hr) / 2;
                     let off = (hr + hw) / 2;
                     let phi0 = if off < r {

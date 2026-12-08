@@ -178,6 +178,7 @@ impl Game {
             "ways": net.ways.iter().map(|w| json!({
                 "class": w.class,
                 "half_road_dm": w.half_road_dm,
+                "kerb_dm": w.kerb_dm,
                 "centre": pts(&w.centre),
                 "lanes": w.dirs,
             })).collect::<Vec<_>>(),

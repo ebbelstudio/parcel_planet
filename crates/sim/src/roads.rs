@@ -565,6 +565,8 @@ pub struct Way {
     pub centre: Vec<P>,
     /// Half the carriageway and half the whole street.
     pub half_road_dm: i64,
+    /// Kerb line: half carriageway and the parking strip.
+    pub kerb_dm: i64,
     pub half_width_dm: i64,
     /// Forward and backward direction.
     pub dirs: [u32; 2],
@@ -746,10 +748,10 @@ impl RoadNet {
             let p = st.nodes[n as usize];
             (i64::from(p.x_dm), i64::from(p.y_dm))
         };
-        let half_road = |c: RoadClass| -> i64 {
-            let (l, s, m) = t.carriageway_permille;
-            i64::from(widths_dm[c.index()]) * i64::from([l, s, m][c.index()]) / 2000
-        };
+        let pick = |v: (u32, u32, u32), c: RoadClass| i64::from([v.0, v.1, v.2][c.index()]);
+        let half_road = |c: RoadClass| pick(t.carriageway_dm, c) / 2;
+        // the kerb: behind the parking strip
+        let kerb = |c: RoadClass| half_road(c) + pick(t.parking_dm, c);
         let half_width = |c: RoadClass| i64::from(widths_dm[c.index()]) / 2;
         // arms per node: (segment, other node)
         let mut arms: Vec<Vec<u32>> = vec![Vec::new(); nn];
@@ -843,7 +845,7 @@ impl RoadNet {
             let n = j.node as usize;
             let list = &outward[n];
             if list.len() == 1 {
-                let hr = half_road(class_of(list[0].0 as usize));
+                let hr = kerb(class_of(list[0].0 as usize));
                 let r = hr + extra;
                 j.trim_dm = extra + (r * r - hr * hr).isqrt();
                 let u = unit(list[0].1[0], list[0].1[1]);
@@ -857,7 +859,7 @@ impl RoadNet {
                 let arms: Vec<(P, i64, i64)> = (0..list.len())
                     .map(|k| {
                         let c = class_of(list[k].0 as usize);
-                        (dirs[k], half_road(c), half_width(c))
+                        (dirs[k], kerb(c), half_width(c))
                     })
                     .collect();
                 tr = trim(&arms, curb);
@@ -889,6 +891,7 @@ impl RoadNet {
             let cut = clip(&thin(&line, 20), trim_of(a), trim_of(b));
             let centre = thin(&fillet(&cut, radius), 5);
             let hr = half_road(class);
+            let hk = kerb(class);
             let hw = half_width(class);
             let w = ways.len() as u32;
             for &s in segs {
@@ -953,21 +956,22 @@ impl RoadNet {
             };
             let f = make(true);
             let r = make(false);
-            let off = (hr + hw) / 2;
-            let band = (off - (off - hr) / 2, off + (hw - off) / 2);
+            let off = (hk + hw) / 2;
+            let band = (off - (off - hk) / 2, off + (hw - off) / 2);
             let right_side = band_line(&centre, offset_right(&centre, off), off, band);
             let rev: Vec<P> = centre.iter().rev().copied().collect();
             let mut left_side = band_line(&centre, offset_right(&rev, off), off, band);
             left_side.reverse();
             let tight = [
-                squeezed(&centre, &right_side, (hr, hw)),
-                squeezed(&centre, &left_side, (hr, hw)),
+                squeezed(&centre, &right_side, (hk, hw)),
+                squeezed(&centre, &left_side, (hk, hw)),
             ];
             ways.push(Way {
                 class,
                 segments: segs.clone(),
                 centre,
                 half_road_dm: hr,
+                kerb_dm: hk,
                 half_width_dm: hw,
                 dirs: [f, r],
                 squeezed: tight,

@@ -57,9 +57,9 @@ fn sidewalks_run_on_both_sides_of_every_street() {
                 for &p in &edge.pts {
                     let (d, s) = lateral(&way.centre, p);
                     assert!(
-                        d >= way.half_road_dm && d <= way.half_width_dm,
+                        d >= way.kerb_dm && d <= way.half_width_dm,
                         "way {wi} side {side}: {p:?} {d} dm from the centre, sidewalk from {} to {}",
-                        way.half_road_dm,
+                        way.kerb_dm,
                         way.half_width_dm
                     );
                     assert_eq!(s, if side == 0 { 1 } else { -1 }, "way {wi} side {side}");
