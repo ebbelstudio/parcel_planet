@@ -171,14 +171,64 @@ pub fn length(pts: &[[f32; 2]]) -> f32 {
 /// (arc length). Empty when nothing is left.
 /// Shortest distance from `p` to the polyline `pts`.
 pub fn distance_to(pts: &[[f32; 2]], p: [f32; 2]) -> f32 {
+    closest_on(pts, p).map_or(f32::INFINITY, |(c, _)| Vec2::from(c).distance(Vec2::from(p)))
+}
+
+/// The point of the polyline `pts` closest to `p`, with the direction of
+/// the polyline there (unit).
+pub fn closest_on(pts: &[[f32; 2]], p: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
+    let q = Vec2::from(p);
     pts.windows(2)
-        .map(|w| {
+        .filter_map(|w| {
             let (a, b) = (Vec2::from(w[0]), Vec2::from(w[1]));
-            let (ab, q) = (b - a, Vec2::from(p));
-            let t = ((q - a).dot(ab) / ab.length_squared().max(1e-9)).clamp(0.0, 1.0);
-            q.distance(a + ab * t)
+            let ab = b - a;
+            let dir = ab.try_normalize()?;
+            let t = ((q - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0);
+            Some((a + ab * t, dir))
         })
-        .fold(f32::INFINITY, f32::min)
+        .min_by(|x, y| x.0.distance_squared(q).total_cmp(&y.0.distance_squared(q)))
+        .map(|(c, d)| (c.to_array(), d.to_array()))
+}
+
+/// The closed outline `pts` without folds: drops points closer than
+/// `min_edge` to the previous one and points where the outline turns back
+/// sharply (a spike out and back, more than `max_turn_deg`), until none is
+/// left. Moving points of an outline (onto a curve) can fold it like that.
+pub fn unfold_ring(pts: &[[f32; 2]], min_edge: f32, max_turn_deg: f32) -> Vec<[f32; 2]> {
+    let mut out = pts.to_vec();
+    let cos_max = max_turn_deg.to_radians().cos();
+    loop {
+        let n = out.len();
+        if n <= 3 {
+            return out;
+        }
+        let bad = (0..n).find(|&i| {
+            let (p, a, b) = (Vec2::from(out[(i + n - 1) % n]), Vec2::from(out[i]), Vec2::from(out[(i + 1) % n]));
+            let (u, v) = (a - p, b - a);
+            u.length() < min_edge || (u.length() > 1e-6 && v.length() > 1e-6 && u.normalize().dot(v.normalize()) < cos_max)
+        });
+        match bad {
+            Some(i) => {
+                out.remove(i);
+            }
+            None => return out,
+        }
+    }
+}
+
+/// The closed outline `pts` with points added so that no side is longer
+/// than `step`.
+pub fn densify_ring(pts: &[(f64, f64)], step: f64) -> Vec<(f64, f64)> {
+    let mut out = Vec::new();
+    for (i, &a) in pts.iter().enumerate() {
+        let b = pts[(i + 1) % pts.len()];
+        let n = ((a.0 - b.0).hypot(a.1 - b.1) / step.max(1e-3)).ceil().max(1.0) as usize;
+        out.extend((0..n).map(|k| {
+            let t = k as f64 / n as f64;
+            (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+        }));
+    }
+    out
 }
 
 pub fn cut(pts: &[[f32; 2]], from_start: f32, from_end: f32) -> Vec<[f32; 2]> {
@@ -331,6 +381,17 @@ mod tests {
     use super::*;
 
     const L: [[f32; 2]; 6] = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0]];
+
+    #[test]
+    fn unfolding_drops_spikes_and_crowded_points() {
+        let spike = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [2.0, 4.0], [2.1, 9.0], [1.9, 4.0], [1.95, 4.0], [0.0, 4.0]];
+        let out = unfold_ring(&spike, 0.5, 120.0);
+        assert!(out.iter().all(|p| p[1] <= 4.0), "the spike is gone: {out:?}");
+        assert!(out.iter().all(|p| !(p[0] == 1.95 && p[1] == 4.0)), "the crowded point is gone");
+        assert_eq!(unfold_ring(&L, 0.5, 120.0), L.to_vec(), "right angles stay");
+        let ring = densify_ring(&[(0.0, 0.0), (4.0, 0.0), (4.0, 2.0)], 1.0);
+        assert_eq!(ring.len(), 4 + 2 + 5, "no side longer than a metre");
+    }
 
     #[test]
     fn concave_polygons_triangulate_into_their_area() {

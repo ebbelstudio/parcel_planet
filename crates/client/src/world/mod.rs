@@ -120,6 +120,10 @@ pub struct CityView {
     pub lamps_dropped: Vec<[f32; 2]>,
     /// Ends of blind streets (scene x, z).
     pub dead_ends: Vec<[f32; 2]>,
+    /// Places where two streets run into each other away from a junction.
+    pub street_overlaps: Vec<[f32; 2]>,
+    /// Junctions with arms meeting at a sharp angle: x, z, degrees.
+    pub sharp_junctions: Vec<[f32; 3]>,
     /// Where asphalt is drawn, to check the lanes of the game against it.
     pub asphalt: streets::Asphalt,
     /// Street props and advertising spaces placed along the streets.
@@ -708,6 +712,8 @@ fn start_game(
         adverts: streets.adverts,
         lamps_dropped: streets.lamps_dropped,
         dead_ends: streets.dead_ends,
+        street_overlaps: streets.overlaps,
+        sharp_junctions: streets.sharp,
         asphalt: streets.asphalt,
         cover: cover.chunks,
         gardens: HashMap::default(),
@@ -902,6 +908,24 @@ fn populate(
     let block_list = blocks::Block::list(&link.query("city.blocks", &json!({"city": link.city})).unwrap_or_default());
     let lots: Vec<[(f64, f64); 4]> = plot_list.iter().map(|p| p.outline).collect();
     for (n, block) in block_list.iter().enumerate() {
+        // the outline follows the street edges, also round a bend that
+        // cuts a corner of the block
+        let mut block = block.clone();
+        let ring: Vec<[f32; 2]> = poly::densify_ring(&block.outline, BLOCK_EDGE_STEP_M)
+            .into_iter()
+            .map(|(x, y)| {
+                let s = frame.to_scene(x, y, 0.0);
+                [s.x, s.z]
+            })
+            .collect();
+        let inside = poly::centroid(&ring);
+        let margin = if block.kind == blocks::Kind::Market { style.plots.market_inset_m } else { style.plots.block_inset_m };
+        let pushed: Vec<[f32; 2]> = ring.iter().map(|&p| view.asphalt.push_out(p, inside, margin)).collect();
+        block.outline = poly::unfold_ring(&pushed, BLOCK_MIN_EDGE_M, BLOCK_MAX_TURN_DEG)
+            .into_iter()
+            .map(|[px, pz]| frame.to_face(Vec3::new(px, 0.0, pz)))
+            .collect();
+        let block = &block;
         let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain, &lots);
         if !parts.mesh.is_empty() {
             drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
@@ -1129,6 +1153,8 @@ pub fn stats(world: &mut World) -> Value {
         "end_walls": view.end_walls,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
+        "street_overlaps": view.street_overlaps,
+        "sharp_junctions": view.sharp_junctions,
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,
@@ -1180,6 +1206,13 @@ pub fn stats(world: &mut World) -> Value {
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,
     })
 }
+
+/// Longest side (m) of a block outline before it is fitted to the streets.
+const BLOCK_EDGE_STEP_M: f64 = 2.0;
+/// Shortest side (m) and sharpest turn (degrees) of a block outline fitted
+/// to the streets; closer points and sharper turns are folds of the fit.
+const BLOCK_MIN_EDGE_M: f32 = 0.5;
+const BLOCK_MAX_TURN_DEG: f32 = 120.0;
 
 /// Checks the planned drives of the cars on the streets (`car.trip`)
 /// against the asphalt the view draws: every point of every lane and

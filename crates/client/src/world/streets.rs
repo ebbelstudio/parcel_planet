@@ -333,6 +333,8 @@ pub fn build(
     // with their bounds (min x, min z, max x, max z)
     let mut roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)> = Vec::new();
     let mut plates: Vec<([f32; 4], Vec<[f32; 2]>)> = Vec::new();
+    let mut road_widths: Vec<f32> = Vec::new();
+    let mut sharp: Vec<[f32; 3]> = Vec::new();
     for chain in chain_list {
         let s = &net.segments[chain.segments[0]];
         let line: Vec<[f32; 2]> = chain.nodes.iter().map(|&n| scene(n).to_array()).collect();
@@ -364,6 +366,7 @@ pub fn build(
         let mesh = procgen::roads::along(kit, seed, s.class, RoadState::Finished, &pts, k, key);
         put(centre, &mesh, Place::default());
         roads.push((bounds(&pts), pts.clone(), s.class.carriageway(kit) / 2.0 * k));
+        road_widths.push(s.width as f32 / 2.0);
         // lamps on one side of lanes and streets, on both sides of main roads
         // lamps start clear of the zebra crossings
         let lit = super::poly::cut(&pts, LAMP_START_M, LAMP_START_M);
@@ -427,6 +430,11 @@ pub fn build(
         let c = scene(node);
         let a: Vec<Arm> = list.iter().map(|x| x.1).collect();
         let t = trims[node];
+        // the smallest angle between neighbouring arms, for the stats
+        let sharpest = (0..a.len()).map(|i| angle_between(a[i].dir, a[(i + 1) % a.len()].dir)).fold(f32::MAX, f32::min);
+        if sharpest < SHARP_JUNCTION_RAD {
+            sharp.push([c.x, c.y, sharpest.to_degrees()]);
+        }
         let (plate, road) = junction_plate(kit, &a, t, curb_radius);
         put(c, &plate, Place::at([c.x, 0.0, c.y]));
         let road: Vec<[f32; 2]> = road.iter().map(|p| [p[0] + c.x, p[1] + c.y]).collect();
@@ -470,6 +478,7 @@ pub fn build(
     }
     // a lamp of one street can come to stand on another street or on a
     // junction near its own end (in bends, at squares): those stay away
+    let overlaps = overlapping_streets(&roads, &road_widths, &plates);
     let mut lamps_dropped = Vec::new();
     for l in &lamps {
         let p = [l.at[0], l.at[2]];
@@ -509,7 +518,7 @@ pub fn build(
             .collect()
     };
     let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, asphalt: Asphalt { roads, plates } }
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
@@ -527,6 +536,12 @@ pub struct Streets {
     pub lamps_dropped: Vec<[f32; 2]>,
     /// Ends of blind streets (scene x, z).
     pub dead_ends: Vec<[f32; 2]>,
+    /// Places where two streets run into each other away from a junction
+    /// (scene x, z), one per pair.
+    pub overlaps: Vec<[f32; 2]>,
+    /// Junctions whose neighbouring arms meet at less than
+    /// `SHARP_JUNCTION_RAD`: scene x, z and the angle in degrees.
+    pub sharp: Vec<[f32; 3]>,
     pub asphalt: Asphalt,
 }
 
@@ -537,9 +552,48 @@ pub struct Streets {
 pub struct Asphalt {
     roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)>,
     plates: Vec<([f32; 4], Vec<[f32; 2]>)>,
+    /// Half the whole width (sidewalks included) of each road.
+    half_widths: Vec<f32>,
 }
 
+/// How far (m) beyond a street band a point of a surface may lie on the
+/// wrong side and still be brought back across it (a corner the street cuts).
+const ACROSS_REACH_M: f32 = 6.0;
+
 impl Asphalt {
+    /// `p` moved out of every street band to `margin` (m) short of the
+    /// band's edge, on the side of `inside`. Outlines of the town's blocks
+    /// run along the street centre lines and are inset by about the band's
+    /// half-width afterwards; where a street bends round a corner of such an
+    /// outline, the corner lies across the curve and is brought back to it,
+    /// so that the inset surface follows the curb and never reaches into
+    /// the street.
+    pub fn push_out(&self, p: [f32; 2], inside: [f32; 2], margin: f32) -> [f32; 2] {
+        let cross = |d: [f32; 2], c: [f32; 2], q: [f32; 2]| d[0] * (q[1] - c[1]) - d[1] * (q[0] - c[0]);
+        let mut p = p;
+        for _ in 0..2 {
+            for ((b, line, _), &band) in self.roads.iter().zip(&self.half_widths) {
+                let hw = (band - margin).max(0.0);
+                let r = band + ACROSS_REACH_M;
+                if p[0] < b[0] - r || p[0] > b[2] + r || p[1] < b[1] - r || p[1] > b[3] + r {
+                    continue;
+                }
+                let Some((c, d)) = super::poly::closest_on(line, p) else { continue };
+                let away = (p[0] - c[0]).hypot(p[1] - c[1]);
+                let side = cross(d, c, inside);
+                // beside the band on the right side, or far across it
+                let across = cross(d, c, p) * side < 0.0;
+                if (away >= hw && !across) || (across && away > band + ACROSS_REACH_M) {
+                    continue;
+                }
+                // left normal, turned to the side of `inside`
+                let s = if side >= 0.0 { 1.0 } else { -1.0 };
+                p = [c[0] - d[1] * hw * s, c[1] + d[0] * hw * s];
+            }
+        }
+        p
+    }
+
     /// How far (m) `p` lies outside the drawn asphalt; 0 on it.
     pub fn off(&self, p: [f32; 2]) -> f32 {
         let near = |b: &[f32; 4], m: f32| p[0] >= b[0] - m && p[0] <= b[2] + m && p[1] >= b[1] - m && p[1] <= b[3] + m;
@@ -574,10 +628,47 @@ struct Lamp {
     key: u64,
 }
 
+/// Where two streets lie in each other away from any junction plate: a
+/// point of one whose distance to the other's centre line is less than both
+/// half widths together. One place per pair of streets.
+fn overlapping_streets(roads: &[([f32; 4], Vec<[f32; 2]>, f32)], half_widths: &[f32], plates: &[([f32; 4], Vec<[f32; 2]>)]) -> Vec<[f32; 2]> {
+    const CLEAR_OF_PLATES_M: f32 = 2.0;
+    let near_plate = |p: [f32; 2]| {
+        plates.iter().any(|(b, poly)| {
+            p[0] >= b[0] - CLEAR_OF_PLATES_M && p[0] <= b[2] + CLEAR_OF_PLATES_M && p[1] >= b[1] - CLEAR_OF_PLATES_M && p[1] <= b[3] + CLEAR_OF_PLATES_M && {
+                let mut ring = poly.clone();
+                ring.extend(poly.first().copied());
+                super::poly::contains(poly, p) || super::poly::distance_to(&ring, p) < CLEAR_OF_PLATES_M
+            }
+        })
+    };
+    let mut out = Vec::new();
+    for i in 0..roads.len() {
+        let (bi, line, _) = &roads[i];
+        for j in i + 1..roads.len() {
+            let (bj, other, _) = &roads[j];
+            let reach = half_widths[i] + half_widths[j];
+            if bi[0] > bj[2] + reach || bj[0] > bi[2] + reach || bi[1] > bj[3] + reach || bj[1] > bi[3] + reach {
+                continue;
+            }
+            let hit = line.windows(2).flat_map(|w| (0..4).map(move |k| {
+                let t = k as f32 / 4.0;
+                [w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]
+            }))
+            .find(|&p| super::poly::distance_to(other, p) < reach - 0.3 && !near_plate(p));
+            out.extend(hit);
+        }
+    }
+    out
+}
+
 /// Bounds of a polyline: min x, min z, max x, max z.
 fn bounds(pts: &[[f32; 2]]) -> [f32; 4] {
     pts.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])])
 }
+
+/// Arms closer than this (radians, 30°) make a sharp junction.
+const SHARP_JUNCTION_RAD: f32 = 0.52;
 
 /// Clearance (m) between a lamp and the edge of another carriageway.
 const LAMP_CLEAR_M: f32 = 0.3;
@@ -670,6 +761,24 @@ mod tests {
     fn arm(deg: f32, hw: f32) -> Arm {
         let a = deg.to_radians();
         Arm { dir: Vec2::new(a.cos(), a.sin()), half_road: hw / 2.0, half_width: hw }
+    }
+
+    #[test]
+    fn corners_a_street_bends_round_are_brought_back_inside_the_curve() {
+        // a quarter circle of radius 20 m round the origin, 8 m wide
+        let line: Vec<[f32; 2]> = (0..=18).map(|k| (k as f32 * 5.0).to_radians()).map(|a| [20.0 * a.cos(), 20.0 * a.sin()]).collect();
+        let asphalt = Asphalt { roads: vec![([0.0, 0.0, 20.0, 20.0], line, 2.0)], plates: Vec::new(), half_widths: vec![4.0] };
+        let inside = [5.0, 5.0];
+        // the corner of a block whose outline runs along the centre lines
+        // lies across the curve and comes back onto it
+        let p = asphalt.push_out([19.0, 19.0], inside, 4.0);
+        assert!((p[0].hypot(p[1]) - 20.0).abs() < 0.1 && (p[0] - p[1]).abs() < 0.5, "{p:?}");
+        // with no inset afterwards it stops at the band's inner edge
+        let p = asphalt.push_out([19.0, 19.0], inside, 0.0);
+        assert!((p[0].hypot(p[1]) - 16.0).abs() < 0.1, "{p:?}");
+        // points inside the curve stay where they are
+        assert_eq!(asphalt.push_out([5.0, 5.0], inside, 4.0), [5.0, 5.0]);
+        assert_eq!(asphalt.push_out([10.0, 2.0], inside, 0.0), [10.0, 2.0]);
     }
 
     #[test]
