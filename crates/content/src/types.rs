@@ -259,6 +259,24 @@ pub enum GroundUse {
     Workshop,
 }
 
+/// Building zones of a town, as European towns keep them apart: no home
+/// stands between factories. Ordered from quiet to loud.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Zone {
+    /// Homes, with the shops a neighbourhood needs.
+    #[default]
+    Housing,
+    /// The core: homes, shops, offices and small workshops side by side.
+    Mixed,
+    /// Trade estate: workshops, halls, markets; no homes.
+    Trade,
+    /// Industrial estate: factories and large halls; no homes.
+    Industry,
+}
+
 fn one_storey() -> (u8, u8) {
     (1, 1)
 }
@@ -289,6 +307,11 @@ pub struct Building {
     /// a workplace without it never moves into a ground floor.
     #[serde(default)]
     pub ground: Option<GroundUse>,
+    /// Workplaces that belong into a trade or industrial estate (`trade`,
+    /// `industry`): they stand there and not among homes. In the core
+    /// (mixed zone) a trade building may still stand in a row.
+    #[serde(default)]
+    pub zone: Option<Zone>,
 }
 
 /// Parameters of world and city generation.
@@ -405,6 +428,16 @@ pub struct StreetGen {
     pub ground_trade_busy_permille: u32,
     #[serde(default)]
     pub ground_trade_permille: u32,
+    /// Land a trade or industrial estate sets aside for each of its
+    /// buildings, per mille of the footprint (measured: a plot is two to
+    /// three times its hall). 0: no estates, such buildings stand anywhere.
+    #[serde(default)]
+    pub zone_plot_permille: u32,
+    /// Where the estate lies, per mille of the town radius: no nearer to
+    /// the centre than the first, its first block nearest the second
+    /// (measured: on a main road at half to two thirds of the radius).
+    #[serde(default)]
+    pub zone_ring_permille: (u32, u32),
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
     /// Road width including pavements.

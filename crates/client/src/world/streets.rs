@@ -308,6 +308,8 @@ pub fn build(
     let mut glow: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
     let mut lights: HashMap<(usize, usize), Vec<Vec3>> = HashMap::default();
     let light_color = kit.color("lamp.light");
+    // lenses of the traffic light just placed (red, amber, green), scene
+    let lenses: std::cell::RefCell<Vec<(String, Vec3)>> = Default::default();
     let mut put = |centre: Vec2, mesh: &procgen::Mesh, place: Place| {
         let Some(chunk) = chunk_of(centre) else {
             return;
@@ -315,6 +317,9 @@ pub fn build(
         let at = chunks.entry(chunk).or_default();
         let first = at.sockets.len();
         at.extend_placed(mesh, &place);
+        lenses.borrow_mut().extend(
+            at.sockets[first..].iter().filter(|s| s.name.starts_with("socket_light_")).map(|s| (s.name.clone(), Vec3::from_array(s.pos))),
+        );
         // every lamp head gets a glowing disc (lit at night) and a pool of
         // light on the ground below it
         for socket in at.sockets.drain(first..).filter(|s| s.name == "socket_light") {
@@ -336,6 +341,7 @@ pub fn build(
     let mut adverts: Vec<(furniture::Item, Vec3)> = Vec::new();
     // lamps wait until every carriageway is known, so that none stands on one
     let mut lamps: Vec<Lamp> = Vec::new();
+    let mut signal_heads: Vec<SignalHead> = Vec::new();
     // with their bounds (min x, min z, max x, max z)
     let mut roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)> = Vec::new();
     let mut plates: Vec<([f32; 4], Vec<[f32; 2]>)> = Vec::new();
@@ -482,8 +488,20 @@ pub fn build(
             if signals {
                 // on the sidewalk at the stop line, the head facing the traffic
                 let p = c + arm.dir * back + right * (arm.half_road + kit.num("signal.setback"));
-                let light = procgen::town::traffic_light(kit);
+                let light = procgen::town::traffic_light_dark(kit);
+                lenses.borrow_mut().clear();
                 put(c, &light, Place::at([p.x, kit.num("road.curb_height"), p.y]).yaw(arm.dir.x.atan2(arm.dir.y)));
+                let found = lenses.borrow();
+                // the street mesh is draped over the ground later; the lamps follow it
+                let lens = |n: &str| {
+                    found.iter().find(|l| l.0 == n).map(|l| {
+                        let (fx, fy) = frame.to_face(l.1);
+                        l.1 + Vec3::Y * (grid.height_at(fx, fy) + lift)
+                    })
+                };
+                if let (Some(red), Some(amber), Some(green)) = (lens("socket_light_red"), lens("socket_light_amber"), lens("socket_light_green")) {
+                    signal_heads.push(SignalHead { junction: c, arm: arm.dir, lamps: [red, amber, green] });
+                }
             }
         }
     }
@@ -529,7 +547,7 @@ pub fn build(
             .collect()
     };
     let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, signal_heads, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
@@ -553,7 +571,18 @@ pub struct Streets {
     /// Junctions whose neighbouring arms meet at less than
     /// `SHARP_JUNCTION_RAD`: scene x, z and the angle in degrees.
     pub sharp: Vec<[f32; 3]>,
+    pub signal_heads: Vec<SignalHead>,
     pub asphalt: Asphalt,
+}
+
+/// A traffic light as drawn: the junction centre and the arm it stands on
+/// (scene x, z, unit direction away from the junction) and its three lamps
+/// (red, amber, green) in the scene.
+#[derive(Clone, Debug)]
+pub struct SignalHead {
+    pub junction: Vec2,
+    pub arm: Vec2,
+    pub lamps: [Vec3; 3],
 }
 
 /// A street's carriageway: bounds, centre line and half width.

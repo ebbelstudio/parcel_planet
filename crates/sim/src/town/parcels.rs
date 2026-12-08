@@ -36,6 +36,8 @@ pub struct Input<'i> {
     pub fronts_m: &'i [u32],
     /// The same for the buildings in rows; empty: the centre widths.
     pub row_fronts_m: &'i [u32],
+    /// The same for the buildings of the trade and industrial estates.
+    pub estate_fronts_m: &'i [u32],
     /// Module of the building grid (docs/konzepte/bauraster.md).
     pub module_m: u32,
 }
@@ -55,6 +57,8 @@ struct Placer<'i, 's, 't, 'a> {
     inp: &'i Input<'i>,
     map: &'s mut SiteMap<'t, 'a>,
     plots: Vec<Plot>,
+    /// The block in work belongs to a trade or industrial estate.
+    estate: bool,
     quads: Vec<[P; 4]>,
     grid: Grid,
     /// Road segments as (a, b, half width).
@@ -123,12 +127,14 @@ impl<'i> Placer<'i, '_, '_, '_> {
     }
 
     fn central(&self, q: P) -> bool {
-        in_core(
-            q,
-            self.inp.m,
-            self.inp.centre_radius,
-            self.inp.p.centre.edge_swing_permille,
-        )
+        // No rows in a trade or industrial estate.
+        !self.estate
+            && in_core(
+                q,
+                self.inp.m,
+                self.inp.centre_radius,
+                self.inp.p.centre.edge_swing_permille,
+            )
     }
 
     /// Room behind the frontage at `f`: how deep a plot may be so that it
@@ -822,7 +828,10 @@ impl<'i> Placer<'i, '_, '_, '_> {
             }
             row.clear();
             // As wide as one of the buildings that look for a plot.
-            let wanted = if self.inp.fronts_m.is_empty() {
+            let estate = self.estate;
+            let wanted = if estate && !self.inp.estate_fronts_m.is_empty() {
+                self.inp.estate_fronts_m
+            } else if self.inp.fronts_m.is_empty() {
                 &style.widths_m[..]
             } else {
                 self.inp.fronts_m
@@ -848,7 +857,10 @@ impl<'i> Placer<'i, '_, '_, '_> {
             }
             let side = if pair_next {
                 1
-            } else if rng.below(1000) < u64::from(style.pair_permille) && left - w >= narrow {
+            } else if !estate
+                && rng.below(1000) < u64::from(style.pair_permille)
+                && left - w >= narrow
+            {
                 -1
             } else {
                 0
@@ -996,6 +1008,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         inp,
         map,
         plots: Vec::new(),
+        estate: false,
         quads: Vec::new(),
         grid: Grid::new(inp.m.0, inp.m.1, half, 300),
         roads: Vec::new(),
@@ -1066,6 +1079,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         {
             continue;
         }
+        pl.estate = block.is_some_and(|b| inp.blocks[b as usize].zone >= content::Zone::Trade);
         let n = f.edges.len();
         let shapes: Vec<Vec<P>> = f.edges.iter().map(|&h| g.shape(h)).collect();
         let dir_in = |i: usize| {

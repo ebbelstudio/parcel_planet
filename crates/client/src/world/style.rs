@@ -70,6 +70,24 @@ pub struct WorldStyle {
     pub minimap: MinimapStyle,
     pub daylight: DaylightStyle,
     pub furniture: FurnitureStyle,
+    pub signals: SignalStyle,
+}
+
+/// Lamps of the traffic lights (`world::signals`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalStyle {
+    /// Palette ids of the red, amber and green lamp.
+    pub colors: [String; 3],
+    /// Emissive strength of a lit lamp.
+    pub glow: f32,
+    pub lamp_radius_m: f32,
+    /// Share of the green time at its end that shows amber.
+    pub amber_share: f32,
+    /// How far (m) the game's junction may lie from the drawn one, and how
+    /// far (degrees) its arm from the drawn arm, for a light to follow it.
+    pub match_m: f32,
+    pub match_deg: f32,
 }
 
 /// Street furniture (`world::furniture`): distances in metres.

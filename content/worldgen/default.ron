@@ -152,9 +152,12 @@ WorldGen(
         passage_house_m: 8,
         // Laden, Kiosk oder kleine Werkstatt im Erdgeschoss eines Reihenhauses mit Wohnungen darüber:
         // Promille der Wohnhäuser in Zeilen an belebten Straßen bzw. sonst, solange ein solcher Betrieb einen Platz sucht.
-        // Noch aus (0): erst einschalten (vorgesehen 600 und 60), wenn die Stadtansicht Betriebe im Erdgeschoss nicht mehr als eigenes Haus zeichnet.
-        ground_trade_busy_permille: 0,
-        ground_trade_permille: 0,
+        ground_trade_busy_permille: 600,
+        ground_trade_permille: 60,
+        // Gewerbe- und Industriegebiet: Fläche je Betrieb in Promille seiner Grundfläche (gemessen: Grundstück = zwei- bis dreimal die Halle).
+        zone_plot_permille: 11000,
+        // Lage des Gebiets in Promille des Stadtradius: nicht näher an der Mitte als der erste Wert, der erste Block möglichst nah am zweiten (gemessen: an der Hauptstraße bei der Hälfte bis zwei Dritteln des Radius).
+        zone_ring_permille: (500, 667),
         bridge_max_m: 80,
         width_m: (10, 16, 18),
         slope_cost: 300,
