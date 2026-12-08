@@ -95,6 +95,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Straßen aus `city.streets` mit runden Bordsteinecken; blinde Straßen enden im Wendekreis; kein Gelände scheint durch Straßen und Höfe; geparkte Autos nur aus `city.cars` auf freien Plätzen ihres Gebäudes; fahrende Autos folgen `car.trip`; Nachbarn teilen einen Zaun; Blockinneres ist Wiese mit Bäumen.
 - Wächter: `curb_corners_are_arcs_from_edge_to_edge`, `turning_circles_leave_the_way_in_open`, `refined_faces_keep_their_area_and_stay_small`, `cars_take_free_places_and_give_them_back`, `cars_follow_their_planned_pieces_and_wait_at_the_end`, `only_parked_cars_stand`, `neighbours_share_one_fence_and_houses_cut_it`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `network_reads_metres_widths_and_skips_planned_streets`
 
+## Code-Häuser im Stadtbild
+- Thread: Stadtbild
+- Spec: `docs/specs/art-style-und-meshy.md`
+- Dateien: `crates/client/src/world/mod.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/cover.rs`, `crates/client/world-style.ron`
+- Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; gepflasterte und Parkhöfe enden wenige Meter hinter dem Haus.
+- Wächter: `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`, `a_row_house_beside_a_detached_neighbour_opens_that_side`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `a_line_cuts_a_polygon_into_two_parts_that_add_up`
+
 ## Meer, Seegang und Schiffe
 - Thread: Wasser
 - Spec: `docs/specs/art-style-und-meshy.md`
@@ -114,7 +121,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/procgen/src/building.rs`, `tools/procgen-sheet/street.mjs`
 - Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild.
-- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`
+- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`, `the_side_to_the_yard_is_dressed_too`, `houses_work_at_the_sizes_measured_in_real_towns`, `sheds_fill_their_footprint_and_stay_small`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets
@@ -192,3 +199,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `balance/fleet.ron`, `content/grid_parts/fleet.ron`
 - Darf nicht kaputtgehen: Verbrauch, Tank, Reichweite, Wartungsintervall und Preise der Fahrzeuge passen zusammen; eigene Tankstellen und Werkstätten sind günstiger als öffentliche.
 - Wächter: `fuel_and_service_values_must_be_consistent`
+
+## Bauraster: Maßkette und Modulprüfung
+- Thread: Bauraster
+- Spec: `docs/konzepte/bauraster.md`
+- Dateien: `crates/guards/tests/build_grid.rs`, `crates/content/src/types.rs`, `content/worldgen/default.ron`
+- Darf nicht kaputtgehen: Grundstücks-, Fluchtlinien- und Straßenraummaße in `content/worldgen` sind ganze 2-m-Module; die Liste der noch abweichenden Maße wird nur kürzer; die Stufen 1, 2 und 8 m teilen einander.
+- Wächter: `world_measures_are_whole_modules`, `build_grid_steps_must_nest`

@@ -1,11 +1,12 @@
 """Measure a whole town cut out by city_full.py: how houses stand along the
 streets, where rows end and detached houses begin, where the green lies.
 
-Usage: city_full_analyze.py <city.json.gz> <out.json> [map.png] [parcels.json.gz]
+Usage: city_full_analyze.py <city.json.gz> <out.json> [map.png or -] [parcels.json.gz]
 """
 import gzip
 import json
 import math
+import os
 import sys
 from collections import Counter, defaultdict
 
@@ -20,6 +21,9 @@ AUX = {"garage", "garages", "shed", "carport", "hut", "roof", "greenhouse", "kio
 STREETS = {"residential", "living_street", "unclassified", "tertiary", "secondary", "primary", "pedestrian"}
 GREEN_KINDS = ["park", "cemetery", "allotments", "forest", "field", "grass", "sport", "water"]
 CELL = 100.0
+FRONT_REACH = 30.0
+HOMES = {"apartments", "residential", "house", "detached", "semidetached_house", "terrace"}
+POSITIONS = ["normal", "corner", "through", "flag", "back"]
 
 
 def band_of(d):
@@ -54,6 +58,7 @@ def main():
     area = shapely.area(geoms)
     main = np.array([(k not in AUX) and a >= 35 for k, a in zip(kinds, area)])
     geoms, area = geoms[main], area[main]
+    tags = np.array(kinds)[main]
     n = len(geoms)
     cent = shapely.get_coordinates(shapely.centroid(geoms))
     dist = np.hypot(cent[:, 0], cent[:, 1])
@@ -299,12 +304,13 @@ def main():
     if len(sys.argv) > 4:
         cad = json.load(gzip.open(sys.argv[4]))
         tangent_of = {int(i): tangent[k] for k, i in enumerate(bi.tolist())}
+        width_of = {int(i): float(width[k]) for k, i in enumerate(bi.tolist())}
         plots, uses = [], []
         for use, rings in cad["parcels"]:
             if len(rings[0]) >= 4:
                 q = Polygon(rings[0])
                 if q.is_valid and 40 <= q.area <= 6000:
-                    plots.append(q)
+                    plots.append(shapely.geometry.polygon.orient(q.simplify(1.0)))
                     uses.append(use.split(";")[0])
         plots = np.array(plots, dtype=object)
         plot_tree = STRtree(plots)
@@ -312,36 +318,158 @@ def main():
         houses = defaultdict(list)
         for i, q in zip(hb.tolist(), hp.tolist()):
             houses[q].append(i)
+        # Without a land use in the cadastre, a plot counts as a home plot
+        # when it lies in a residential area of the map.
+        living = [Polygon(pts) for k, pts, _h in data["areas"] if k == "residential" and len(pts) >= 4]
+        living = [p if p.is_valid else p.buffer(0) for p in living]
+        in_living = np.zeros(len(plots), dtype=bool)
+        if living:
+            in_living[STRtree(living).query(shapely.centroid(plots), predicate="within")[0]] = True
+        built = np.zeros(len(plots), dtype=bool)
+        built[list(houses)] = True
+        lived = np.zeros(len(plots), dtype=bool)
+        for q, mine in houses.items():
+            lived[q] = any(tags[j] in HOMES or (tags[j] == "yes" and kind[j] != "large") for j in mine)
+        home = np.array([(u.startswith("Wohnbau") or "gemischt" in u) if u else bool(in_living[q] or lived[q]) for q, u in enumerate(uses)])
+
+        # Which edges of a plot lie on a street: close to a street line, about
+        # parallel to it, and with no built plot in between.
+        ring_xy, ring_of = shapely.get_coordinates(shapely.get_exterior_ring(plots), return_index=True)
+        same = ring_of[1:] == ring_of[:-1]
+        e0, e1, eplot = ring_xy[:-1][same], ring_xy[1:][same], ring_of[:-1][same]
+        evec = e1 - e0
+        elen = np.hypot(evec[:, 0], evec[:, 1])
+        use_e = (elen >= 2.0) & built[eplot]
+        e0, e1, eplot, evec, elen = e0[use_e], e1[use_e], eplot[use_e], evec[use_e], elen[use_e]
+        edir = evec / elen[:, None]
+        mid = (e0 + e1) / 2
+        mids = shapely.points(mid)
+        (ei, er), ed = road_tree.query_nearest(mids, max_distance=FRONT_REACH, return_distance=True, all_matches=False)
+        rpos = shapely.line_locate_point(lines[er], mids[ei])
+        ra = shapely.get_coordinates(shapely.line_interpolate_point(lines[er], np.maximum(rpos - 2, 0)))
+        rb = shapely.get_coordinates(shapely.line_interpolate_point(lines[er], rpos + 2))
+        rt = rb - ra
+        rt /= np.maximum(np.hypot(rt[:, 0], rt[:, 1]), 1e-6)[:, None]
+        parallel = np.abs(np.einsum("ij,ij->i", rt, edir[ei])) >= math.cos(math.radians(35))
+        ei, ed = ei[parallel], ed[parallel]
+        normal = np.stack([edir[ei, 1], -edir[ei, 0]], axis=1)
+        way = shapely.get_coordinates(shapely.line_interpolate_point(lines[er[parallel]], rpos[parallel])) - mid[ei]
+        # The street must lie on the outer side, and the way to it must not
+        # cross another built plot. A lane running along the boundary counts.
+        blocked = (np.einsum("ij,ij->i", way, normal) <= 0) & (ed > 3)
+        for probe in (mid[ei] + 2.0 * normal, mid[ei] + way / 3, mid[ei] + way * 2 / 3):
+            oi, oq = plot_tree.query(shapely.points(probe), predicate="within")
+            hit = built[oq] & (oq != eplot[ei[oi]]) & (ed[oi] > 3)
+            blocked[oi[hit]] = True
+        front = np.zeros(len(elen), dtype=bool)
+        front[ei[~blocked]] = True
+        edges_of = defaultdict(list)
+        for k, q in enumerate(eplot.tolist()):
+            edges_of[q].append(k)
+        street_d = np.full(n, 999.0)
+        (si, _sr), sd = road_tree.query_nearest(geoms, max_distance=200, return_distance=True, all_matches=False)
+        street_d[si] = sd
+
+        drives = np.array([LineString(pts) for k, _s, pts in data["roads"] if k == "service" and len(pts) >= 2], dtype=object)
+        drive_tree = STRtree(drives) if len(drives) else None
         stats = defaultdict(lambda: defaultdict(list))
-        empty = Counter()
+        empty, where, rear = Counter(), Counter(), Counter()
+        back_far, back_drive = [], []
+        where_of = {}
         for q, plot in enumerate(plots):
-            home = uses[q].startswith("Wohnbau") or "gemischt" in uses[q]
             mine = houses.get(q, [])
-            centre_d = math.hypot(plot.centroid.x, plot.centroid.y)
-            band = band_of(centre_d)
+            band = band_of(math.hypot(plot.centroid.x, plot.centroid.y))
             if not mine:
-                if home and band:
+                if home[q] and band:
                     empty[(band, "empty")] += 1
                 continue
-            if band:
+            if band and home[q]:
                 empty[(band, "built")] += 1
             i = max(mine, key=lambda j: area[j])
+            if not home[q]:
+                continue
+            box = np.asarray(plot.minimum_rotated_rectangle.exterior.coords)
+            longest = max(math.dist(box[0], box[1]), math.dist(box[1], box[2]))
+            # Position in the block from the edges on a street.
+            ks = edges_of[q]
+            fk = [k for k in ks if front[k]]
+            frontage = float(elen[fk].sum()) if fk else 0.0
+            where_q = "normal"
+            if frontage < 2.5:
+                where_q = "back"
+                back_far.append(float(lines[road_tree.nearest(plot)].distance(plot)))
+                if drive_tree is not None:
+                    back_drive.append(float(drives[drive_tree.nearest(plot)].distance(plot)))
+            else:
+                lead = max(fk, key=lambda k: elen[k])
+                turned = [k for k in fk if abs(float(edir[k] @ edir[lead])) < math.cos(math.radians(45))]
+                across = [abs(float((mid[k] - mid[lead]) @ np.array([-edir[lead][1], edir[lead][0]]))) for k in fk if k not in turned]
+                if turned and float(elen[turned].sum()) >= 5:
+                    where_q = "corner"
+                elif across and max(across) >= 12:
+                    where_q = "through"
+                elif frontage < 6 and longest >= 2.2 * frontage and plot.area >= 250:
+                    where_q = "flag"
+                sides = [k for k in ks if not front[k] and elen[k] >= 8 and abs(float(edir[k] @ edir[lead])) < math.cos(math.radians(45))]
+                if sides and where_q == "normal":
+                    dev = [abs(90 - math.degrees(math.acos(min(abs(float(edir[k] @ edir[lead])), 1.0)))) for k in sides]
+                    stats[kind[i]]["side_off_square"].append(float(np.average(dev, weights=elen[sides])))
+            where_of[q] = where_q
+            if band:
+                where[(band, where_q)] += 1
+                where[(kind[i], where_q)] += 1
+                near = min(street_d[j] for j in mine)
+                for j in mine:
+                    rear[(band, where_q in ("back", "flag") or street_d[j] >= near + 12)] += 1
             t = tangent_of.get(i)
-            if t is None or not home:
+            if t is None:
                 continue
             xy = np.asarray(plot.exterior.coords)
             al, ac = xy @ t, xy @ np.array([-t[1], t[0]])
             w, d = al.max() - al.min(), ac.max() - ac.min()
-            for key in (kind[i], kind[i] + "|" + (band or "")):
+            for key in (kind[i], kind[i] + "|" + (band or ""), kind[i] + "/" + where_q):
                 st = stats[key]
                 st["width"].append(w)
                 st["depth"].append(d)
                 st["area"].append(plot.area)
+                st["frontage"].append(frontage)
                 st["fill"].append(100 * plot.area / max(w * d, 1))
-                st["corners"].append(len(plot.simplify(1.0).exterior.coords) - 1)
+                st["corners"].append(len(plot.exterior.coords) - 1)
                 st["coverage"].append(100 * float(area[mine].sum()) / plot.area)
-                st["house_share_of_width"].append(100 * min(float(width[np.where(bi == i)[0][0]]) / max(w, 1), 1.0))
-        out["parcels"] = {"source": cad["source"], "count": len(plots), "kinds": {}, "empty_home_plots": {}}
+                st["house_share_of_width"].append(100 * min(width_of[i] / max(w, 1), 1.0))
+        out["parcels"] = {"source": cad["source"], "count": len(plots), "kinds": {}, "empty_home_plots": {}, "position": {}, "rear_houses": {}}
+        if os.environ.get("CITY_DEBUG"):
+            # CITY_DEBUG="x,y,half,file.png": draw plots, street edges and back plots there.
+            import matplotlib
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+            cx, cy, half, name = os.environ["CITY_DEBUG"].split(",")
+            if cx.startswith("b"):
+                # "b8-12,40,...": the 40th back plot of that ring.
+                pick = [q for q, w in where_of.items() if w == "back" and band_of(math.hypot(plots[q].centroid.x, plots[q].centroid.y)) == cx[1:]][int(cy)]
+                cx, cy = plots[pick].centroid.x, plots[pick].centroid.y
+            cx, cy, half = float(cx), float(cy), float(half)
+            box = shapely.box(cx - half, cy - half, cx + half, cy + half)
+            fig, ax = plt.subplots(figsize=(14, 14), dpi=110)
+            for q in plot_tree.query(box):
+                x, y = plots[q].exterior.xy
+                ax.fill(x, y, fc="#f3c6c0" if where_of.get(q) == "back" else "#ffe9b0" if where_of.get(q) == "corner" else "#d8ecd0" if where_of.get(q) == "through" else "#c9b6f0" if where_of.get(q) == "flag" else "#fff", ec="#999", lw=0.5)
+            for i in tree.query(box):
+                ax.fill(*geoms[i].exterior.xy, fc="#555", ec="none")
+            for r in road_tree.query(box):
+                ax.plot(*lines[r].xy, color="#1f5fbf", lw=1.2)
+            if drive_tree is not None:
+                for r in drive_tree.query(box):
+                    ax.plot(*drives[r].xy, color="#1f5fbf", lw=0.8, ls=":")
+            for k in np.where(front)[0]:
+                if abs(mid[k][0] - cx) < half and abs(mid[k][1] - cy) < half:
+                    ax.plot([e0[k][0], e1[k][0]], [e0[k][1], e1[k][1]], color="#0a0", lw=2.5)
+            ax.set_xlim(cx - half, cx + half)
+            ax.set_ylim(cy - half, cy + half)
+            ax.set_aspect("equal")
+            fig.savefig(name)
+        out["parcels"]["back_plot_to_street_m"] = pct(back_far)
+        out["parcels"]["back_plot_to_driveway_m"] = pct(back_drive)
         for key, st in sorted(stats.items()):
             if len(st["width"]) >= 20:
                 row = {"n": len(st["width"])}
@@ -350,16 +478,24 @@ def main():
                 c = np.asarray(st["corners"])
                 row["four_corners"] = round(float((c == 4).mean()), 3)
                 row["five_plus"] = round(float((c >= 5).mean()), 3)
+                if st.get("side_off_square"):
+                    row["sides_square_within_10deg"] = round(float((np.asarray(st["side_off_square"]) <= 10).mean()), 3)
                 out["parcels"]["kinds"][key] = row
+        for group in list(out["bands"]) + ["row", "pair", "single", "large"]:
+            total = sum(where[(group, p)] for p in POSITIONS)
+            if total >= 30:
+                out["parcels"]["position"][group] = {p: round(where[(group, p)] / total, 3) for p in POSITIONS} | {"n": total}
         for band in out["bands"]:
-            built, none = empty[(band, "built")], empty[(band, "empty")]
-            if built + none >= 30:
-                out["parcels"]["empty_home_plots"][band] = round(none / (built + none), 3)
+            done, none = empty[(band, "built")], empty[(band, "empty")]
+            if done + none >= 30:
+                out["parcels"]["empty_home_plots"][band] = round(none / (done + none), 3)
+            if rear[(band, True)] + rear[(band, False)] >= 30:
+                out["parcels"]["rear_houses"][band] = round(rear[(band, True)] / (rear[(band, True)] + rear[(band, False)]), 3)
 
     json.dump(out, open(sys.argv[2], "w"), indent=1)
     print(data["name"], n, "main buildings", {k: round(float((kind == k).mean()), 2) for k in ("row", "pair", "single", "large")})
 
-    if len(sys.argv) > 3:
+    if len(sys.argv) > 3 and sys.argv[3] != "-":
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
