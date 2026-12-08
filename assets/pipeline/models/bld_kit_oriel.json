@@ -1,0 +1,23 @@
+{
+  "id": "bld_kit_oriel",
+  "object": "one storey high wall segment with a bay window standing out of the wall on a stone corbel, three glazed sides, small rounded lid on top, cream plaster wall, white stone trim, light blue glass",
+  "suffix": "single modular facade piece for a building kit, seen from the front, flat back, straight left and right edges, no ground, no roof, nothing else around it",
+  "size_m": [
+    2.0,
+    3.0,
+    null
+  ],
+  "fit_axis": "box",
+  "target_polycount": 400,
+  "triangles": [
+    40,
+    400
+  ],
+  "kit": {
+    "kind": "wall",
+    "cells": 1,
+    "height_m": 3.0
+  },
+  "_doc": "Module of the modular house kit (stage 1). After the pipeline, tools/asset-pipeline/blender/kit_fit.py fits it to the grid of assets/pipeline/kit.json and writes assets/models/kit/. The stand-in until then: procgen::modkit::placeholder.",
+  "version": 1
+}

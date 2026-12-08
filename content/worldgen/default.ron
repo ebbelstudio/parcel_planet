@@ -150,6 +150,11 @@ WorldGen(
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
         passage_house_m: 8,
+        // Laden, Kiosk oder kleine Werkstatt im Erdgeschoss eines Reihenhauses mit Wohnungen darüber:
+        // Promille der Wohnhäuser in Zeilen an belebten Straßen bzw. sonst, solange ein solcher Betrieb einen Platz sucht.
+        // Noch aus (0): erst einschalten (vorgesehen 600 und 60), wenn die Stadtansicht Betriebe im Erdgeschoss nicht mehr als eigenes Haus zeichnet.
+        ground_trade_busy_permille: 0,
+        ground_trade_permille: 0,
         bridge_max_m: 80,
         width_m: (10, 16, 18),
         slope_cost: 300,
@@ -214,8 +219,8 @@ WorldGen(
                 widths_m: [6, 8, 8, 10, 12, 12, 14],
                 corner_m: 12,
                 depth_m: 18,
-                depth_min_m: 15,
-                depth_max_m: 27,
+                depth_min_m: 16,
+                depth_max_m: 28,
                 // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
                 reach_m: 110,
                 reach_min_permille: 700,

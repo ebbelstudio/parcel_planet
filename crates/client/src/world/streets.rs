@@ -57,8 +57,11 @@ const CLIP_LEAD_M: f32 = 0.6;
 #[derive(Clone, Copy, Debug)]
 struct Arm {
     dir: Vec2,
+    /// From the centre line to the curb (carriageway and parking strip).
     half_road: f32,
     half_width: f32,
+    /// Half the carriageway cars drive on.
+    half_drive: f32,
 }
 
 /// Least distance (m) of a lamp post from the carriageway edge.
@@ -239,11 +242,12 @@ pub fn build(
     // Arms of every node.
     let mut arms: Vec<Vec<(usize, Arm)>> = vec![Vec::new(); net.nodes.len()];
     for (si, s) in net.segments.iter().enumerate() {
-        let half_road = section(kit, s.class, s.width).carriageway / 2.0;
+        let sec = section(kit, s.class, s.width);
+        let (half_road, half_drive) = (sec.curb(), sec.carriageway / 2.0);
         let half_width = s.width as f32 / 2.0;
         let d = (scene(s.b) - scene(s.a)).normalize_or_zero();
-        arms[s.a].push((si, Arm { dir: d, half_road, half_width }));
-        arms[s.b].push((si, Arm { dir: -d, half_road, half_width }));
+        arms[s.a].push((si, Arm { dir: d, half_road, half_width, half_drive }));
+        arms[s.b].push((si, Arm { dir: -d, half_road, half_width, half_drive }));
     }
     for a in &mut arms {
         a.sort_by(|x, y| x.1.dir.y.atan2(x.1.dir.x).total_cmp(&y.1.dir.y.atan2(y.1.dir.x)));
@@ -367,7 +371,7 @@ pub fn build(
         let key = chain.segments[0] as u64;
         let mesh = procgen::roads::along_section(kit, seed, s.class, sec, RoadState::Finished, &pts, key);
         put(centre, &mesh, Place::default());
-        roads.push((bounds(&pts), pts.clone(), sec.carriageway / 2.0));
+        roads.push((bounds(&pts), pts.clone(), sec.curb()));
         road_widths.push(s.width as f32 / 2.0);
         // lamps on one side of lanes and streets, on both sides of main roads
         // lamps start clear of the zebra crossings
@@ -376,7 +380,7 @@ pub fn build(
         let mut lamp_at: Vec<f32> = Vec::new();
         if lit_len > 2.0 {
             // behind the curb, also on a narrow sidewalk
-            let offset = (s.width as f32 / 2.0 - 0.6).max(sec.carriageway / 2.0 + LAMP_BEHIND_CURB_M);
+            let offset = (s.width as f32 / 2.0 - 0.6).max(sec.curb() + LAMP_BEHIND_CURB_M);
             let mut sides = vec![lit.clone()];
             if !matches!(s.class, RoadClass::Lane | RoadClass::Street) {
                 sides.push(lit.iter().rev().copied().collect());
@@ -398,7 +402,7 @@ pub fn build(
         }
         let side = furniture::Side {
             line: &pts,
-            half_road: sec.carriageway / 2.0,
+            half_road: sec.curb(),
             half_width: s.width as f32 / 2.0,
             main: matches!(s.class, RoadClass::Main | RoadClass::Avenue),
             lamps: &lamp_at,
@@ -471,8 +475,8 @@ pub fn build(
             }
             back += depth + 0.5;
             if arm.half_width < biggest || signals {
-                let p = c + arm.dir * back + right * (arm.half_road / 2.0);
-                let line = procgen::town::stop_line(kit, arm.half_road * 0.9, marking_y);
+                let p = c + arm.dir * back + right * (arm.half_drive / 2.0);
+                let line = procgen::town::stop_line(kit, arm.half_drive * 0.9, marking_y);
                 put(c, &line, Place::at([p.x, 0.0, p.y]).yaw(yaw));
             }
             if signals {
@@ -571,6 +575,8 @@ pub struct Asphalt {
 /// How far (m) beyond a street band a point of a surface may lie on the
 /// wrong side and still be brought back across it (a corner the street cuts).
 const ACROSS_REACH_M: f32 = 6.0;
+/// Step (m) by which a surface point is walked off a junction plate.
+const PLATE_STEP_M: f32 = 0.5;
 
 impl Asphalt {
     /// `p` moved out of every street band to `margin` (m) short of the
@@ -602,6 +608,15 @@ impl Asphalt {
                 let s = if side >= 0.0 { 1.0 } else { -1.0 };
                 p = [c[0] - d[1] * hw * s, c[1] + d[0] * hw * s];
             }
+        }
+        // out of junction plates, towards `inside`
+        let to_inside = Vec2::from(inside) - Vec2::from(p);
+        let step = to_inside.normalize_or_zero() * PLATE_STEP_M;
+        let on_plate = |q: [f32; 2]| self.plates.iter().any(|(b, poly)| q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3] && super::poly::contains(poly, q));
+        let mut n = 0;
+        while on_plate(p) && n < (to_inside.length() / PLATE_STEP_M) as usize {
+            p = (Vec2::from(p) + step).to_array();
+            n += 1;
         }
         p
     }
@@ -772,7 +787,7 @@ mod tests {
 
     fn arm(deg: f32, hw: f32) -> Arm {
         let a = deg.to_radians();
-        Arm { dir: Vec2::new(a.cos(), a.sin()), half_road: hw / 2.0, half_width: hw }
+        Arm { dir: Vec2::new(a.cos(), a.sin()), half_road: hw / 2.0, half_width: hw, half_drive: hw / 2.0 }
     }
 
     #[test]

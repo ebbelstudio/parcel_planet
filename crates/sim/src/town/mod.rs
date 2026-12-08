@@ -154,6 +154,16 @@ pub struct Plot {
     /// A shed or rear house behind the house (set with the house).
     #[serde(default)]
     pub outbuilding: Option<Outbuilding>,
+    /// Storeys of the house (0 while no house stands here).
+    #[serde(default)]
+    pub storeys: u8,
+    /// What the ground floor of the house is used for.
+    #[serde(default)]
+    pub ground_use: content::GroundUse,
+    /// The shop or workshop in the ground floor of a house with flats
+    /// above: a building of its own (global index) on the same plot.
+    #[serde(default)]
+    pub ground_building: Option<u32>,
 }
 
 impl Plot {
@@ -271,6 +281,8 @@ pub struct Site<'a> {
     /// Frontage the buildings ask for that stand in rows; empty: the
     /// widths of the centre style.
     pub row_fronts_m: &'a [u32],
+    /// Module of the building grid in metres.
+    pub module_m: u32,
 }
 
 /// Rivers farther away than this never matter for a town.
@@ -448,6 +460,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             landmarks: site.landmarks,
             fronts_m: site.fronts_m,
             row_fronts_m: site.row_fronts_m,
+            module_m: site.module_m,
         },
         &mut map,
         rng,

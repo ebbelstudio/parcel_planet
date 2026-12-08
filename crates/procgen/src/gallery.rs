@@ -246,6 +246,32 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             });
         }
     }
+    // modular house kit: every module as its placeholder, houses and rows
+    {
+        use crate::modkit::{assemble, placeholder, plan, row, GroundUse, KitLot, Module};
+        let uses = [(GroundUse::Home, "home"), (GroundUse::Shop, "shop"), (GroundUse::Kiosk, "kiosk"), (GroundUse::Workshop, "workshop")];
+        let tint = plan(kit, seed, &KitLot::new(8.0, 10.0, 2, GroundUse::Home, 1)).tint;
+        for module in Module::ALL {
+            add(format!("pg_kit_{}", format!("{module:?}").to_lowercase()), &|| placeholder(kit, module, &tint));
+        }
+        for (i, (ground, name)) in uses.into_iter().enumerate() {
+            let lot = KitLot::new(6.0 + 2.0 * i as f32, 10.0, 2 + (i % 3) as u8, ground, 700 + i as u64).open(true, true);
+            add(format!("pg_kithouse_{name}"), &|| assemble(kit, &plan(kit, seed, &lot)));
+        }
+        for r in 0..6u64 {
+            add(format!("pg_kitrow_{r}"), &|| {
+                let lots: Vec<KitLot> = (0..3u64)
+                    .map(|i| {
+                        let k = 800 + r * 50 + i;
+                        let x = crate::rng::mix(seed ^ k);
+                        let ground = [GroundUse::Home, GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop][(x % 5) as usize];
+                        KitLot::new(6.0 + ((x >> 8) % 4) as f32 * 2.0, 11.0, 2 + ((x >> 16) % 3) as u8, ground, k)
+                    })
+                    .collect();
+                row(kit, seed, &lots)
+            });
+        }
+    }
     // halls for trade and industry: every trade small, medium and large
     {
         use crate::industry::{hall, pallet, trolley_shelter, Hall, Side, Trade};
