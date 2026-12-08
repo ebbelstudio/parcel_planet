@@ -351,6 +351,7 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<sea::WaveUpload>();
     world.remove_resource::<models::StaticInstances>();
     world.insert_resource(agents::Travellers::default());
+    world.insert_resource(house_doors::HouseDoors::default());
     world.insert_resource(SimEvents::default());
     world.insert_resource(setup);
     build_world(world, running);
@@ -1004,10 +1005,10 @@ fn populate(
             if let Some((i, j)) = grid.cell_of(x, y) {
                 let at = frame.to_scene(x, y, h);
                 let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
-                code_houses
-                    .entry((i / style.chunk_cells, j / style.chunk_cells))
-                    .or_default()
-                    .extend_placed(&procgen::building::build(&kit, seed, &design), &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+                // the main door is a part of its own, so citizens open it
+                let house = procgen::building::build_parts(&kit, seed, &design);
+                let chunk = code_houses.entry((i / style.chunk_cells, j / style.chunk_cells)).or_default();
+                house_doors::place_house(world, chunk, &kit, &house, Some(id), at, yaw);
             }
             code_count += 1;
             spawned += 1;

@@ -17,8 +17,6 @@ use procgen::Kit;
 /// A door leaf of a house in the view.
 #[derive(Component, Clone, Debug)]
 pub struct HouseDoor {
-    pub building: u64,
-    pub door: u32,
     /// Where the house stands in the scene.
     house: Transform,
     hinge: Vec3,
@@ -59,7 +57,6 @@ pub fn split(house: &House, building: Option<u64>) -> (procgen::Mesh, Vec<(u32, 
 
 /// Puts a code-built house into the view: its body into `chunk` (merged with
 /// the other houses of the chunk), its main door as an entity of its own.
-#[allow(clippy::too_many_arguments)]
 pub fn place_house(world: &mut World, chunk: &mut procgen::Mesh, kit: &Kit, house: &House, building: Option<u64>, at: Vec3, yaw: f32) {
     let (body, leaves) = split(house, building);
     chunk.extend_placed(&body, &Place::at([at.x, at.y, at.z]).yaw(yaw));
@@ -71,7 +68,7 @@ pub fn place_house(world: &mut World, chunk: &mut procgen::Mesh, kit: &Kit, hous
     let house_at = Transform::from_translation(at).with_rotation(Quat::from_rotation_y(yaw));
     for (door, leaf) in leaves {
         let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&leaf.mesh, kit));
-        let part = HouseDoor { building, door, house: house_at, hinge: Vec3::from(leaf.hinge), yaw: leaf.yaw, open_yaw: leaf.open_yaw };
+        let part = HouseDoor { house: house_at, hinge: Vec3::from(leaf.hinge), yaw: leaf.yaw, open_yaw: leaf.open_yaw };
         let entity = world.spawn((Mesh3d(mesh), MeshMaterial3d(material.clone()), part.transform(0.0), part, Name::new(format!("door {building}/{door}")))).id();
         world.get_resource_or_init::<HouseDoors>().by_door.insert((building, door), entity);
     }
@@ -99,17 +96,18 @@ pub fn open_house_doors(
         }
     }
     for (&entity, &was) in open.iter() {
-        if !now.contains_key(&entity) && was > 0.0 {
-            if let Ok((door, mut t)) = leaves.get_mut(entity) {
-                *t = door.transform(0.0);
-            }
+        if !now.contains_key(&entity)
+            && was > 0.0
+            && let Ok((door, mut t)) = leaves.get_mut(entity)
+        {
+            *t = door.transform(0.0);
         }
     }
     for (&entity, &share) in now.iter() {
-        if open.get(&entity) != Some(&share) {
-            if let Ok((door, mut t)) = leaves.get_mut(entity) {
-                *t = door.transform(share);
-            }
+        if open.get(&entity) != Some(&share)
+            && let Ok((door, mut t)) = leaves.get_mut(entity)
+        {
+            *t = door.transform(share);
         }
     }
     *open = now;
@@ -151,7 +149,7 @@ mod tests {
     fn an_open_door_turns_about_its_hinge_in_the_house_frame() {
         let l = leaf(true);
         let house = Transform::from_xyz(10.0, 0.0, 0.0).with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
-        let d = HouseDoor { building: 1, door: 0, house, hinge: Vec3::from(l.hinge), yaw: l.yaw, open_yaw: l.open_yaw };
+        let d = HouseDoor { house, hinge: Vec3::from(l.hinge), yaw: l.yaw, open_yaw: l.open_yaw };
         // the shut leaf sits where procgen puts it in a merged house
         let shut = d.transform(0.0);
         let mut merged = procgen::Mesh::new();
