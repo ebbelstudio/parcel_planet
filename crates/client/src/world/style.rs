@@ -287,10 +287,11 @@ pub struct PlotStyle {
     pub garden_lift_m: f32,
     /// Garage: width, depth, height (metres).
     pub garage_m: [f32; 3],
-    /// Cars parked in driveways and bays.
-    pub cars: Vec<String>,
-    /// Chance per bay or driveway that a car stands there, per mille.
-    pub car_permille: u32,
+    /// Cars of a house without room on its plot park at the kerb: distance
+    /// of the car's middle in front of the plot, spacing, at most so many.
+    pub kerb_park_m: f32,
+    pub kerb_spacing_m: f32,
+    pub kerb_cars_max: usize,
     /// Models that furnish green yards; `front_prop` (an index) goes into
     /// deep front gardens.
     pub garden_props: Vec<String>,

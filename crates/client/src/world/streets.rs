@@ -411,7 +411,13 @@ pub fn build(
     }
     let drape = |map: HashMap<(usize, usize), procgen::Mesh>| -> HashMap<(usize, usize), Mesh> {
         map.into_iter()
-            .map(|(chunk, mut mesh)| {
+            .map(|(chunk, mesh)| {
+                // split faces where the ground bends under them, so the
+                // surface follows it and the terrain never shows through
+                let mut mesh = super::plots::refine(&mesh, super::plots::REFINE_MIN_EDGE_M, super::plots::REFINE_TOL_M, |x, z| {
+                    let (fx, fy) = frame.to_face(Vec3::new(x, 0.0, z));
+                    grid.height_at(fx, fy)
+                });
                 mesh.deform(|p| {
                     let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
                     [p[0], p[1] + grid.height_at(fx, fy) + lift, p[2]]
