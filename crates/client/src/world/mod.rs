@@ -21,6 +21,7 @@ pub mod furniture;
 pub mod camera;
 pub mod cover;
 pub mod frame;
+pub mod house_doors;
 pub mod minimap;
 pub mod models;
 pub mod parked;
@@ -163,10 +164,9 @@ pub struct CityView {
     pub gardens: HashMap<(usize, usize), Mesh>,
     pub flowers: Vec<(Transform, Color)>,
     pub cover_pieces: usize,
-    /// Sideways offset from the street centre line: walkers on the sidewalk,
-    /// vehicles in their lane (from the street class).
+    /// Sideways offset of walkers from the street centre line (on the
+    /// sidewalk); vehicles take theirs from each street (`agents::drive_path`).
     pub walk_offset_m: f32,
-    pub drive_offset_m: f32,
     /// Height above the ground of figures on the sidewalk and on the
     /// carriageway (crossings).
     pub sidewalk_y_m: f32,
@@ -249,6 +249,7 @@ impl Plugin for WorldPlugin {
                     agents::handle_events,
                     agents::move_travellers.before(anim::choose_lod),
                     agents::move_walkers.before(anim::choose_lod),
+                    house_doors::open_house_doors,
                     signals::switch,
                     agents::drop_stale,
                 )
@@ -349,6 +350,7 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<sea::WaveUpload>();
     world.remove_resource::<models::StaticInstances>();
     world.insert_resource(agents::Travellers::default());
+    world.insert_resource(house_doors::HouseDoors::default());
     world.insert_resource(SimEvents::default());
     world.insert_resource(setup);
     build_world(world, running);
@@ -776,7 +778,6 @@ fn start_game(
         flowers: cover.flowers,
         cover_pieces: cover.pieces,
         walk_offset_m: (carriageway + sidewalk) / 2.0,
-        drive_offset_m: carriageway / 4.0,
         sidewalk_y_m: style.road_lift_m + kit.num("road.curb_height"),
         carriageway_y_m: style.road_lift_m + kit.num("road.surface_height"),
         buildings,
@@ -1002,10 +1003,10 @@ fn populate(
             if let Some((i, j)) = grid.cell_of(x, y) {
                 let at = frame.to_scene(x, y, h);
                 let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
-                code_houses
-                    .entry((i / style.chunk_cells, j / style.chunk_cells))
-                    .or_default()
-                    .extend_placed(&procgen::building::build(&kit, seed, &design), &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+                // the main door is a part of its own, so citizens open it
+                let house = procgen::building::build_parts(&kit, seed, &design);
+                let chunk = code_houses.entry((i / style.chunk_cells, j / style.chunk_cells)).or_default();
+                house_doors::place_house(world, chunk, &kit, &house, Some(id), at, yaw);
             }
             code_count += 1;
             spawned += 1;
@@ -1475,6 +1476,7 @@ pub fn stats(world: &mut World) -> Value {
             .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
     let figures = anim::stats(world);
+    let house_doors = house_doors::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
@@ -1501,6 +1503,7 @@ pub fn stats(world: &mut World) -> Value {
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
         "figures": figures,
+        "house_doors": house_doors,
         "daylight": daylight::state(world),
         "adverts": adverts,
         "local_time": local_time,
@@ -1526,6 +1529,12 @@ const BLOCK_MAX_TURN_DEG: f32 = 120.0;
 fn lane_check(world: &mut World) -> Value {
     const LANE_TOLERANCE_M: f32 = 0.3;
     let travellers: Vec<_> = world.query::<&agents::Traveller>().iter(world).filter_map(|t| t.trip.clone()).collect();
+    let driven: Vec<(Vec<(f64, f64)>, bool)> = world
+        .query::<&agents::Traveller>()
+        .iter(world)
+        .filter(|t| t.trip.is_none() && t.mode != protocol::TravelMode::Walk)
+        .map(|t| (t.path.clone(), t.mode == protocol::TravelMode::Bus))
+        .collect();
     let Some(view) = world.get_resource::<CityView>() else {
         return json!(null);
     };
@@ -1548,7 +1557,37 @@ fn lane_check(world: &mut World) -> Value {
             }
         }
     }
-    json!({"trips": trips, "points": points, "off_asphalt": off, "worst_off_m": worst.0, "worst_at": worst.1})
+    // vehicles without a plan (buses): both sides of the vehicle on the asphalt
+    let style = world.resource::<WorldStyle>();
+    let (mut paths, mut sides, mut sides_off) = (0usize, 0usize, 0usize);
+    let mut side_worst: (f32, [f64; 2]) = (0.0, [0.0; 2]);
+    for (path, half) in &driven {
+        let half = if *half { style.bus_half_width_m } else { style.car_half_width_m };
+        paths += 1;
+        for w in path.windows(2) {
+            let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1);
+            let l = dx.hypot(dy);
+            if l < 1e-6 {
+                continue;
+            }
+            let (rx, ry) = (dy / l * f64::from(half), -dx / l * f64::from(half));
+            for (x, y) in [(w[0].0 + rx, w[0].1 + ry), (w[0].0 - rx, w[0].1 - ry)] {
+                let s = frame.to_scene(x, y, 0.0);
+                let d = view.asphalt.off([s.x, s.z]);
+                sides += 1;
+                if d > LANE_TOLERANCE_M {
+                    sides_off += 1;
+                }
+                if d > side_worst.0 {
+                    side_worst = (d, [f64::from(s.x), f64::from(s.z)]);
+                }
+            }
+        }
+    }
+    json!({
+        "trips": trips, "points": points, "off_asphalt": off, "worst_off_m": worst.0, "worst_at": worst.1,
+        "paths": {"vehicles": paths, "sides": sides, "off_asphalt": sides_off, "worst_off_m": side_worst.0, "worst_at_scene": side_worst.1},
+    })
 }
 
 /// Pause or resume the game clock of the view (client command `world.pause`).
