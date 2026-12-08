@@ -343,6 +343,8 @@ pub struct StreetGen {
     /// Cities from this many citizens get a ring road, at this share of
     /// the city radius.
     pub ring_min_population: u32,
+    /// Outside the centre a street of at least this length may end blind.
+    pub dead_end_min_m: u32,
     pub ring_radius_permille: u32,
     /// How far the ring road swings in and out of its radius.
     pub ring_swing_permille: u32,
@@ -437,6 +439,15 @@ pub struct PlotStyle {
     /// yard (town houses), per mille.
     #[serde(default)]
     pub townhouse_permille: u32,
+    /// Share of garden plots that take up to twice the frontage their
+    /// house needs: plots are not all of one size.
+    #[serde(default)]
+    pub wide_permille: u32,
+    /// Gardens reach into the block by this share of `reach_m` at least;
+    /// each plot draws its own depth between this and the whole. 0 gives
+    /// every plot the whole reach.
+    #[serde(default)]
+    pub reach_min_permille: u32,
     /// Share of semi-detached pairs among detached houses.
     pub pair_permille: u32,
     /// What lies behind and beside the house, per mille of the plots:
