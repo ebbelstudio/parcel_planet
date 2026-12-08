@@ -9,7 +9,7 @@ use procgen::nature::{scatter_cover, Ground};
 use procgen::roads::{straight, RoadClass, RoadState};
 use procgen::sea::{wind_vector, Hull, Ocean, ShipBody};
 use procgen::site::{construction, Footprint, SiteStage};
-use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, turn_arrow, Arrow, Bays, Chimney};
+use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, traffic_light_dark, turn_arrow, Arrow, Bays, Chimney};
 use procgen::water::BridgeKind;
 use procgen::Kit;
 use std::sync::OnceLock;
@@ -440,6 +440,17 @@ fn traffic_light_has_three_lamp_sockets_facing_traffic() {
     }
     let y = |n: &str| m.socket_named(n).unwrap().pos[1];
     assert!(y("socket_light_red") > y("socket_light_amber") && y("socket_light_amber") > y("socket_light_green"));
+}
+
+#[test]
+fn dark_traffic_light_has_the_same_sockets_and_no_lit_lens() {
+    let (lit, dark) = (traffic_light(kit()), traffic_light_dark(kit()));
+    assert_eq!(lit.sockets, dark.sockets);
+    assert_eq!(lit.positions.len(), dark.positions.len());
+    for role in ["signal.red", "signal.amber", "signal.green"] {
+        let c = kit().color(role);
+        assert!(lit.colors.contains(&c) && !dark.colors.contains(&c), "{role}");
+    }
 }
 
 #[test]

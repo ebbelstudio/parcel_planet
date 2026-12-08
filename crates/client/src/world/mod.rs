@@ -30,7 +30,9 @@ pub mod poly;
 pub mod streets;
 pub mod style;
 pub mod terrain;
+pub mod signals;
 pub mod trip;
+pub mod walk;
 
 use bevy::asset::embedded_asset;
 use bevy::light::CascadeShadowConfigBuilder;
@@ -125,6 +127,8 @@ pub struct CityView {
     pub street_overlaps: Vec<[f32; 2]>,
     /// Junctions with arms meeting at a sharp angle: x, z, degrees.
     pub sharp_junctions: Vec<[f32; 3]>,
+    /// Traffic lights as drawn, until their lamps are lit (`signals`).
+    pub signal_heads: Vec<streets::SignalHead>,
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
     /// Sheds and rear houses at the back of the yards.
@@ -153,6 +157,10 @@ pub struct CityView {
     /// vehicles in their lane (from the street class).
     pub walk_offset_m: f32,
     pub drive_offset_m: f32,
+    /// Height above the ground of figures on the sidewalk and on the
+    /// carriageway (crossings).
+    pub sidewalk_y_m: f32,
+    pub carriageway_y_m: f32,
     /// Building id -> face position (metres).
     pub buildings: HashMap<u64, (i64, i64)>,
     /// Half the side of the square that holds all buildings, metres.
@@ -229,6 +237,8 @@ impl Plugin for WorldPlugin {
                     advance_sim,
                     agents::handle_events,
                     agents::move_travellers.before(anim::choose_lod),
+                    agents::move_walkers.before(anim::choose_lod),
+                    signals::switch,
                     agents::drop_stale,
                 )
                     .chain()
@@ -740,6 +750,7 @@ fn start_game(
         dead_ends: streets.dead_ends,
         street_overlaps: streets.overlaps,
         sharp_junctions: streets.sharp,
+        signal_heads: streets.signal_heads,
         code_houses: 0,
         outbuildings: 0,
         ground_trades: 0,
@@ -751,6 +762,8 @@ fn start_game(
         cover_pieces: cover.pieces,
         walk_offset_m: (carriageway + sidewalk) / 2.0,
         drive_offset_m: carriageway / 4.0,
+        sidewalk_y_m: style.road_lift_m + kit.num("road.curb_height"),
+        carriageway_y_m: style.road_lift_m + kit.num("road.surface_height"),
         buildings,
         extent_m: reach as f32,
         chunks_total: chunk_queue.len(),
@@ -1168,6 +1181,7 @@ fn populate(
             Name::new(if board { "poster board" } else { "advertising column" }),
         ));
     }
+    signals::spawn(world, link, std::mem::take(&mut view.signal_heads), frame, &style.signals);
     let trees = park_trees.len();
     for (n, (model, (x, y), rot)) in park_trees.into_iter().chain(yard_models).enumerate() {
         if street.contains(x, y, clear) {
@@ -1364,6 +1378,7 @@ pub fn stats(world: &mut World) -> Value {
         "dead_ends": view.dead_ends,
         "street_overlaps": view.street_overlaps,
         "sharp_junctions": view.sharp_junctions,
+        "signals": world.get_resource::<signals::SignalStats>().map(|s| json!({"drawn": s.drawn, "following": s.following, "junctions": s.junctions})),
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,

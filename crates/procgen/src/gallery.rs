@@ -14,7 +14,7 @@ use crate::sea::SeaSurface;
 use crate::site::{construction, decay, scaffold, Footprint, SiteStage};
 use crate::sky::{cloud, puff, raindrop};
 use crate::town::{
-    ac_unit, chimney, flat_roof, gap_filler, garden_path, junction_lights, lawn, parapet, parking_bays, parking_lot, paving_joints, pond, pool, stop_line, terrace, traffic_light, turn_arrow, utility_box, vent, Arrow, Bays, Chimney,
+    ac_unit, chimney, flat_roof, gap_filler, garden_path, junction_lights, lawn, parapet, parking_bays, parking_lot, paving_joints, pond, pool, stop_line, terrace, traffic_light, traffic_light_dark, turn_arrow, utility_box, vent, Arrow, Bays, Chimney,
 };
 use crate::mesh::Place;
 use crate::water::{bridge, rail_bridge, river};
@@ -92,6 +92,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
         m
     });
     add("pg_traffic_light".into(), &|| traffic_light(kit));
+    add("pg_traffic_light_dark".into(), &|| traffic_light_dark(kit));
     add("pg_utility_box_grey".into(), &|| utility_box(kit, false));
     add("pg_utility_box_green".into(), &|| utility_box(kit, true));
     add("pg_road_street_cross_lights".into(), &|| {

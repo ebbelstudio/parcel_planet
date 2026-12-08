@@ -243,6 +243,9 @@ WorldStyle(
         pool_radius_m: 7.0,
         pool_strength: 0.35,
     ),
+    // Traffic lights follow the game's signal plan (junction.signals): the
+    // lamp of the current phase glows; amber at the end of the green.
+    signals: (colors: ("coral", "mustard", "mint"), glow: 4.0, lamp_radius_m: 0.11, amber_share: 0.2, match_m: 4.0, match_deg: 25.0),
     furniture: (
         spacing_m: 13.0,
         fill_percent: 70,
