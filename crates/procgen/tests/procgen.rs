@@ -853,3 +853,125 @@ fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
     assert!(near(manhole, cw / 2.0, 0.5) + near(manhole, -cw / 2.0, 0.5) > 0, "manhole in a lane");
     assert_eq!(near(manhole, 0.0, 0.5), 0, "not on the centre line");
 }
+
+/// Sizes measured in real towns (docs/berichte/stadtmuster-ganze-staedte.md): row houses 11 to 14 m
+/// wide and 12 m deep, big-city blocks 20 by 23 m, detached houses 12 by 12 m, semi-detached 9 to 11 m.
+#[test]
+fn houses_work_at_the_sizes_measured_in_real_towns() {
+    let sizes: [(f32, f32, bool, bool); 8] = [
+        (11.0, 12.0, false, false),
+        (14.0, 12.0, false, false),
+        (20.0, 23.0, false, false),
+        (12.0, 12.0, true, true),
+        (9.0, 12.0, true, false),
+        (11.0, 12.0, false, true),
+        (14.0, 14.0, true, false),
+        (20.0, 23.0, true, false),
+    ];
+    for (i, (w, d, open_left, open_right)) in sizes.into_iter().enumerate() {
+        for k in 0..40u64 {
+            let usage = [Use::Home, Use::HomeShop, Use::Shop][(k % 3) as usize];
+            let lot = Lot { open_left, open_right, ..Lot::new(w, d, usage, (k / 3 % 3) as u8, 1000 * i as u64 + k) };
+            let design = Design::roll(kit(), 7, &lot);
+            let m = building::build(kit(), 7, &design);
+            let b = m.bounds().expect("not empty");
+            assert!(m.triangle_count() <= if w > 14.0 { 5200 } else { 4000 }, "{w} x {d} m, key {}: {} triangles", lot.key, m.triangle_count());
+            assert!(b.max[2] <= d / 2.0 + 1.6 && b.min[2] >= -d / 2.0 - 1.6, "{w} x {d} m: depth {} to {}", b.min[2], b.max[2]);
+            if !open_left {
+                assert!((b.max[0] - w / 2.0).abs() < 1e-4);
+            }
+            if !open_right {
+                assert!((b.min[0] + w / 2.0).abs() < 1e-4);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- halls
+
+use procgen::industry::{self, Hall, HallDesign, HallRoof, Side, Trade};
+
+/// Halls of every trade, 8 by 13 m to 110 by 200 m, with the yard on every side.
+fn halls() -> Vec<Hall> {
+    // measured in real towns (docs/berichte/stadtmuster-gewerbe.md): shed, small, medium, large and very
+    // large hall, supermarket, DIY store; and a wide shallow one
+    let sizes = [(8.0, 13.0), (16.0, 30.0), (32.0, 60.0), (60.0, 108.0), (110.0, 200.0), (31.0, 56.0), (75.0, 150.0), (30.0, 14.0)];
+    (0..192u64)
+        .map(|k| {
+            let trade = [Trade::Workshop, Trade::Warehouse, Trade::Factory, Trade::Market][(k % 4) as usize];
+            let (w, d) = sizes[(k / 4 % 8) as usize];
+            Hall::new(w, d, trade, k).yard(Side::ALL[(k / 32 % 4) as usize])
+        })
+        .collect()
+}
+
+#[test]
+fn halls_differ_by_key_and_repeat_by_seed() {
+    let designs: Vec<HallDesign> = halls().iter().map(|h| HallDesign::roll(kit(), 7, h)).collect();
+    for roof in [HallRoof::Flat, HallRoof::Sawtooth, HallRoof::Gable, HallRoof::Barrel] {
+        assert!(designs.iter().any(|d| d.roof == roof), "{roof:?} turns up");
+    }
+    assert!(designs.iter().map(|d| d.wall).collect::<std::collections::BTreeSet<_>>().len() >= 6, "walls in many colours");
+    assert!((0..3).all(|s| designs.iter().any(|d| d.size == s)), "small, medium and large");
+    assert!(designs.iter().any(|d| d.ramp && d.docks > 0) && designs.iter().any(|d| !d.ramp && d.docks > 0), "ramps and dock shelters");
+    let h = halls()[9];
+    let (a, b) = (industry::hall(kit(), 7, &h), industry::hall(kit(), 7, &h));
+    assert_eq!(a.positions, b.positions);
+    assert_ne!(a.positions, industry::hall(kit(), 8, &h).positions);
+}
+
+#[test]
+fn halls_fill_their_footprint_and_stay_inside_the_budget() {
+    let reach = kit().num("hall.ramp_reach") + 0.5;
+    for h in halls() {
+        let d = HallDesign::roll(kit(), 7, &h);
+        let m = industry::build(kit(), 7, &d);
+        let b = m.bounds().expect("not empty");
+        let (hw, hd) = (h.w / 2.0, h.d / 2.0);
+        // outwards per side: front, left, back, right
+        let out = [b.max[2] - hd, b.max[0] - hw, -hd - b.min[2], -hw - b.min[0]];
+        for (side, o) in Side::ALL.into_iter().zip(out) {
+            let limit = if side == d.dock_side() {
+                reach.max(1.8)
+            } else if side == Side::Front {
+                1.8
+            } else {
+                0.9
+            };
+            assert!((-1e-4..=limit).contains(&o), "key {} {:?}: reaches {o} m out on {side:?}", h.key, h.trade);
+        }
+        assert!(b.min[1] >= -1e-4, "key {} reaches below the ground", h.key);
+        let limit = [1500, 3000, 4500][usize::from(d.size)];
+        assert!(m.triangle_count() <= limit, "key {} {:?} {} x {} m: {} triangles", h.key, h.trade, h.w, h.d, m.triangle_count());
+        assert!(m.triangle_count() >= 150, "key {}: a bare box", h.key);
+    }
+}
+
+#[test]
+fn halls_have_door_sign_and_places_for_trucks() {
+    for h in halls() {
+        let d = HallDesign::roll(kit(), 7, &h);
+        let m = industry::build(kit(), 7, &d);
+        assert!(m.socket_named("socket_door").is_some() && m.socket_named("socket_sign").is_some(), "key {}", h.key);
+        if h.trade != Trade::Market {
+            assert!(m.socket_named("socket_dock_0").is_some() || m.socket_named("socket_gate_0").is_some(), "key {} {:?}: no gate", h.key, h.trade);
+        }
+        if h.trade == Trade::Warehouse && d.dock_side().len(h.w, h.d) >= 14.0 {
+            assert!(m.socket_named("socket_dock_0").is_some(), "key {}: warehouse without a dock", h.key);
+        }
+        assert_eq!(m.socket_named("socket_smoke").is_some(), h.trade == Trade::Factory, "key {}", h.key);
+        // trucks stand outside the wall on the side of the yard
+        if let Some(s) = m.socket_named("socket_dock_0") {
+            let place = d.dock_side().place(h.w, h.d);
+            let out = (s.pos[0] - place.at[0]) * s.normal[0] + (s.pos[2] - place.at[2]) * s.normal[2];
+            assert!(out > 0.3 && s.pos[1].abs() < 1e-4, "key {}: dock socket {out} m out", h.key);
+        }
+    }
+    for i in 0..20 {
+        let p = industry::pallet(kit(), 7, i);
+        assert!(p.triangle_count() <= 100);
+        let b = p.bounds().expect("not empty");
+        assert!(b.size()[0] <= 1.2 + 1e-4 && b.size()[2] <= 0.8 + 1e-4, "pallets are 1.2 by 0.8 m");
+    }
+    assert!(industry::trolley_shelter(kit()).triangle_count() <= 400);
+}

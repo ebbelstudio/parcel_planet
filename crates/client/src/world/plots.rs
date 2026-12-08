@@ -649,11 +649,12 @@ fn way_in(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
 /// An edge between two points rounded to 20 cm, the same from both ends.
 type EdgeKey = ((i64, i64), (i64, i64));
 
-/// Fences and hedges along the sides and backs of green yards, once per
+/// Fences and hedges along the sides and backs of all yards, once per
 /// shared edge, cut where a house stands on it, and a low front fence with
-/// a gap for the path. Returns each fence mesh with the plot whose frame it
-/// is in.
-pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot]) -> Vec<(usize, procgen::Mesh)> {
+/// a gap for the path in front gardens. Paved and parking yards are hedged,
+/// green yards hedged by `hedge_percent`. Returns each fence mesh with the
+/// plot whose frame it is in.
+pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot], hedge_percent: u8) -> Vec<(usize, procgen::Mesh)> {
     let key = |p: (f64, f64)| ((p.0 * 5.0).round() as i64, (p.1 * 5.0).round() as i64);
     let edge_key = |a: (f64, f64), b: (f64, f64)| {
         let (ka, kb) = (key(a), key(b));
@@ -670,11 +671,9 @@ pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot]) -> Vec<(usize, procgen::Mes
     let mut done: HashSet<EdgeKey> = HashSet::default();
     let mut out = Vec::new();
     for (i, p) in plots.iter().enumerate() {
-        if !p.yard.green() {
-            continue;
-        }
         let mut m = procgen::Mesh::new();
-        let kind = if p.id.is_multiple_of(3) { Boundary::Hedge } else { Boundary::Picket };
+        let hedged = !p.yard.green() || (p.id.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40) % 100 < u64::from(hedge_percent);
+        let kind = if hedged { Boundary::Hedge } else { Boundary::Picket };
         let o = p.outline;
         for (n, (a, b)) in [(o[0], o[3]), (o[3], o[2]), (o[2], o[1])].into_iter().enumerate() {
             let k = edge_key(a, b);
@@ -706,7 +705,7 @@ pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot]) -> Vec<(usize, procgen::Mes
             }
         }
         // front fence with a gap for the path, where there is a front garden
-        if let Some((h0, h1)) = p.house_local() {
+        if let Some((h0, h1)) = p.house_local().filter(|_| p.yard.green()) {
             let (hw, hd) = (p.width / 2.0, p.depth / 2.0);
             if hd - h1[1] > 1.5 {
                 let gap = 0.9;
@@ -963,12 +962,16 @@ mod tests {
         }
         b.centre.0 -= 14.0;
         b.house = Some(((b.centre.0 + 3.0, b.centre.1 + 3.0), 7.0, 10.0));
-        let one = fences(&kit, 1, &[&a]);
-        let two = fences(&kit, 1, &[&a, &b]);
+        let one = fences(&kit, 1, &[&a], 0);
+        let two = fences(&kit, 1, &[&a, &b], 0);
         assert_eq!(one.len(), 1);
         assert_eq!(two.len(), 2);
         let tris = |f: &[(usize, procgen::Mesh)]| f.iter().map(|x| x.1.triangle_count()).sum::<usize>();
         assert!(tris(&two) < 2 * tris(&one), "the shared edge is fenced once");
+        // paved yards are hedged towards their neighbours too
+        let mut paved = plot(0.0);
+        paved.yard = Yard::Paved;
+        assert_eq!(fences(&kit, 1, &[&paved], 0).len(), 1);
     }
 
     #[test]

@@ -5,7 +5,7 @@
 //! cover, rivers and bridges, sorting-centre conveyors, building sites and decay overlays, parcels and
 //! containers, terminal and airport ground works, clouds, smoke, rain, sea
 //! and ship motion; and whole houses and shops, detached or in rows
-//! ([`building`]).
+//! ([`building`]) and halls for trade and industry ([`industry`]).
 //!
 //! Rules:
 //! - Engine-free: plain mesh data ([`mesh::Mesh`]), the view turns it into
@@ -40,6 +40,7 @@ pub mod cargo;
 pub mod conveyor;
 pub mod gallery;
 pub mod glb;
+pub mod industry;
 pub mod infra;
 pub mod kit;
 pub mod linear;

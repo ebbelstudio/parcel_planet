@@ -5,6 +5,27 @@ WorldStyle(
     // bld_row_rich_e's (Keith 08.12.2026, no replacement for now; shops,
     // offices and warehouses with such walls stay)
     hidden_models: ["bld_row_mid_b", "bld_row_rich_e"],
+    // Fronts of the Meshy building models, looked at from all four sides
+    // (08.12.2026): the front with the door must face +Z, the street (Keith:
+    // "die häuser müssen auch zur straße ausgerichtet sein"). A new model is
+    // added here once its front is checked, or to model_turn_deg if it faces
+    // another side. Row and corner homes are built by the kit and not shown.
+    fronts_checked: [
+        "bld_church_a", "bld_house_mid_a", "bld_house_mid_b", "bld_house_mid_c", "bld_house_mid_d",
+        "bld_house_mid_e", "bld_house_mid_f", "bld_house_poor_a", "bld_house_poor_b", "bld_house_poor_d",
+        "bld_house_poor_e", "bld_house_poor_f", "bld_house_rich_a", "bld_house_rich_b", "bld_house_rich_c",
+        "bld_house_rich_e", "bld_house_rich_f", "bld_kiosk_a", "bld_kiosk_b", "bld_kiosk_c", "bld_market_a",
+        "bld_market_b", "bld_market_c", "bld_office_c", "bld_pharmacy_a", "bld_pharmacy_b", "bld_pharmacy_c",
+        "bld_row_corner_mid_a", "bld_row_corner_rich_a", "bld_row_mid_a", "bld_row_mid_b", "bld_row_mid_c",
+        "bld_row_mid_d", "bld_row_mid_e", "bld_row_mid_f", "bld_row_poor_a", "bld_row_poor_b",
+        "bld_row_poor_c", "bld_row_poor_d", "bld_row_poor_e", "bld_row_poor_f", "bld_row_rich_a",
+        "bld_row_rich_b", "bld_row_rich_c", "bld_row_rich_d", "bld_row_rich_e", "bld_row_rich_f",
+        "bld_shop_a", "bld_shop_b", "bld_shop_c", "bld_shop_d", "bld_shop_e", "bld_townhall_a",
+        "bld_townhall_b", "bld_townhall_c", "bld_townhall_d", "bld_workshop_a", "bld_workshop_b",
+        "bld_workshop_c",
+    ],
+    // These four have their door on the +X side: turned so it meets the street.
+    model_turn_deg: {"bld_house_poor_c": 270, "bld_house_rich_d": 270, "bld_office_a": 270, "bld_office_b": 270},
     // Row and corner houses: this share (percent) is built by the procedural
     // building kit, the rest are Meshy models; mixed per building (Keith, 08.12.2026).
     // Storeys from the residents of the type: living space per resident
@@ -71,6 +92,10 @@ WorldStyle(
         yard_tree_from_house_m: 6.0,
         yard_tree_spacing_m: 7.0,
         yard_tree_percent: 55,
+        // green between neighbours (Keith: more trees and hedges between the plots)
+        hedge_percent: 60,
+        // no tree, prop or shed in a street's space, with room for a crown or trunk
+        street_clear_m: 1.0,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,
