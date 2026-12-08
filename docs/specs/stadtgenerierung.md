@@ -97,6 +97,10 @@ Grundlage ist die Auswertung von 462 echten Orten in `docs/berichte/stadtmuster-
 - **Sackgassen:** Echte Orte haben 16 % Sackgassen im Kern und 20 % außen. Die Grenze von 2 % aus Stufe 2 gilt deshalb nur noch für Stummel ohne Haus, nicht für bebaute Stichstraßen.
 - **Offen:** dreieckige Blöcke (34 bis 38 % statt 14 bis 25 %), Kern zu gerade, geschlossene Zeilen im Kern und die Zone mit Reihenhäusern dazwischen (Grundstücke).
 
+### Straßenbreiten (Keith, 08.12.2026)
+
+Der Straßenraum von Grundstücksgrenze zu Grundstücksgrenze ist 10 m beim Wohnweg, 16 m bei der Straße und 18 m bei der Hauptstraße (`streets.width_m` in content/worldgen, vorher 5, 8 und 12 m). Darin liegen Fahrbahn, Parkstreifen und Gehwege: Wohnweg 4,0 m Fahrbahn und 2,5 m Gehweg je Seite plus 0,5 m Rand, Straße 6,0 m plus 2,0 m Parkstreifen und 3,0 m Gehweg je Seite, Hauptstraße 7,0 m plus 2,0 m und 3,5 m je Seite. Die Breiten sind Vielfache des 2-m-Baurasters. Gemessen passt das zu echten Städten: Hausfronten stehen im Kern 6 bis 9 m von der Straßenachse (`docs/berichte/stadtmuster-ganze-staedte.md`). Die Abstände im Netz zählen von Achse zu Achse und bleiben unverändert, die Blöcke werden je Seite 2 bis 4 m schmaler. Die Aufteilung des Querschnitts zeichnet der Client, zuständig ist der Thread Straßenverkehr.
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
