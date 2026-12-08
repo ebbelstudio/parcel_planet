@@ -21,6 +21,7 @@ pub mod furniture;
 pub mod camera;
 pub mod cover;
 pub mod frame;
+pub mod house_doors;
 pub mod minimap;
 pub mod models;
 pub mod parked;
@@ -246,6 +247,7 @@ impl Plugin for WorldPlugin {
                     agents::handle_events,
                     agents::move_travellers.before(anim::choose_lod),
                     agents::move_walkers.before(anim::choose_lod),
+                    house_doors::open_house_doors,
                     signals::switch,
                     agents::drop_stale,
                 )
@@ -1435,6 +1437,7 @@ pub fn stats(world: &mut World) -> Value {
             .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
     let figures = anim::stats(world);
+    let house_doors = house_doors::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
@@ -1461,6 +1464,7 @@ pub fn stats(world: &mut World) -> Value {
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
         "figures": figures,
+        "house_doors": house_doors,
         "daylight": daylight::state(world),
         "adverts": adverts,
         "local_time": local_time,
