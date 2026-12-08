@@ -778,6 +778,15 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             );
         }
         validate_streets(ctx, id, &w.streets);
+        let g = w.build_grid;
+        if g.fine_m == 0 || g.module_m % g.fine_m != 0 || g.coarse_m % g.module_m.max(1) != 0 {
+            ctx.entry_error(
+                "worldgen",
+                id,
+                "build_grid",
+                "fine_m must be above 0 and divide module_m, module_m must divide coarse_m",
+            );
+        }
         if w.citizens_per_shop == 0 {
             ctx.entry_error(
                 "worldgen",

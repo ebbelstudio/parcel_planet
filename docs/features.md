@@ -199,3 +199,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `balance/fleet.ron`, `content/grid_parts/fleet.ron`
 - Darf nicht kaputtgehen: Verbrauch, Tank, Reichweite, Wartungsintervall und Preise der Fahrzeuge passen zusammen; eigene Tankstellen und Werkstätten sind günstiger als öffentliche.
 - Wächter: `fuel_and_service_values_must_be_consistent`
+
+## Bauraster: Maßkette und Modulprüfung
+- Thread: Bauraster
+- Spec: `docs/konzepte/bauraster.md`
+- Dateien: `crates/guards/tests/build_grid.rs`, `crates/content/src/types.rs`, `content/worldgen/default.ron`
+- Darf nicht kaputtgehen: Grundstücks-, Fluchtlinien- und Straßenraummaße in `content/worldgen` sind ganze 2-m-Module; die Liste der noch abweichenden Maße wird nur kürzer; die Stufen 1, 2 und 8 m teilen einander.
+- Wächter: `world_measures_are_whole_modules`, `build_grid_steps_must_nest`
