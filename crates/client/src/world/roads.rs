@@ -218,6 +218,56 @@ impl RoadCells {
     }
 }
 
+type Point = (f64, f64);
+
+/// The street space of every built street (house line to house line:
+/// carriageway, parking and sidewalks) for quick point tests, in buckets of
+/// `StreetSpace::CELL` metres.
+#[derive(Clone, Debug, Default)]
+pub struct StreetSpace {
+    buckets: std::collections::HashMap<(i64, i64), Vec<usize>>,
+    /// Centre line ends and half width.
+    lines: Vec<(Point, Point, f64)>,
+}
+
+impl StreetSpace {
+    const CELL: f64 = 32.0;
+
+    pub fn new(net: &StreetNet) -> Self {
+        let mut space = Self::default();
+        let k = |v: f64| (v / Self::CELL).floor() as i64;
+        for s in &net.segments {
+            let (p, q, half) = (net.nodes[s.a], net.nodes[s.b], s.width / 2.0);
+            let n = space.lines.len();
+            space.lines.push((p, q, half));
+            for i in k(p.0.min(q.0) - half)..=k(p.0.max(q.0) + half) {
+                for j in k(p.1.min(q.1) - half)..=k(p.1.max(q.1) + half) {
+                    space.buckets.entry((i, j)).or_default().push(n);
+                }
+            }
+        }
+        space
+    }
+
+    /// Whether (x, y) lies in a street's space, or closer than `margin` to it.
+    pub fn contains(&self, x: f64, y: f64, margin: f64) -> bool {
+        let k = |v: f64| (v / Self::CELL).floor() as i64;
+        let (i0, i1, j0, j1) = (k(x - margin), k(x + margin), k(y - margin), k(y + margin));
+        (i0..=i1).any(|i| {
+            (j0..=j1).any(|j| {
+                self.buckets
+                    .get(&(i, j))
+                    .into_iter()
+                    .flatten()
+                    .any(|&n| {
+                        let (p, q, half) = self.lines[n];
+                        distance_to_segment((x, y), p, q) < half + margin
+                    })
+            })
+        })
+    }
+}
+
 /// Distance from point `c` to the segment p-q.
 pub fn distance_to_segment(c: (f64, f64), p: (f64, f64), q: (f64, f64)) -> f64 {
     let (dx, dy) = (q.0 - p.0, q.1 - p.1);
@@ -292,6 +342,19 @@ mod tests {
         let (c, r) = net.square.unwrap();
         assert_eq!(c, (15.0, 15.0));
         assert!((r - 8.0).abs() < 1e-9, "{r}");
+    }
+
+    #[test]
+    fn street_space_holds_the_whole_width_and_nothing_beside_it() {
+        let net = sample();
+        let space = StreetSpace::new(&net);
+        // main road 0-1 along y = 0, 14 m wide: 6.9 m off is inside, 7.1 m not
+        assert!(space.contains(15.0, 6.9, 0.0));
+        assert!(!space.contains(15.0, 7.1, 0.0));
+        assert!(space.contains(15.0, 7.1, 0.5), "a trunk's margin reaches in");
+        assert!(!space.contains(15.0, 15.0, 0.5), "the middle of the block is clear");
+        // the planned street 1-4 is not built
+        assert!(!space.contains(45.0, 0.0, 0.0));
     }
 
     #[test]

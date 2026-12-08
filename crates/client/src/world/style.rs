@@ -337,6 +337,9 @@ pub struct PlotStyle {
     /// Share of garden boundaries that are hedges instead of picket fences;
     /// paved and parking yards are always hedged.
     pub hedge_percent: u8,
+    /// Trees, props and sheds keep this far out of a street's space
+    /// (house line to house line), metres.
+    pub street_clear_m: f32,
     pub front_prop: usize,
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,

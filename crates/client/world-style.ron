@@ -94,6 +94,8 @@ WorldStyle(
         yard_tree_percent: 55,
         // green between neighbours (Keith: more trees and hedges between the plots)
         hedge_percent: 60,
+        // no tree, prop or shed in a street's space, with room for a crown or trunk
+        street_clear_m: 1.0,
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,
