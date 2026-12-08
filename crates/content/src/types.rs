@@ -856,6 +856,7 @@ pub struct Balance {
     pub prices: PriceBalance,
     pub economy: EconomyBalance,
     pub licenses: LicenseBalance,
+    pub customs: CustomsBalance,
     pub ranking: RankingBalance,
     pub fleet: FleetBalance,
 }
@@ -950,6 +951,36 @@ pub struct LicenseBalance {
     pub warning_days: u32,
     /// Days after a revocation before the licence can be bought again.
     pub lockout_days: u32,
+}
+
+/// `balance/customs.ron`: customs on entering the destination country.
+/// A truck clears at the road crossing; rail, ship and plane clear at the
+/// station, harbour or airport they arrive at.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomsBalance {
+    /// Clearance without a queue, per kind of customs post.
+    pub road_minutes: u32,
+    pub rail_minutes: u32,
+    pub sea_minutes: u32,
+    pub air_minutes: u32,
+    /// Check when passing through a country that is not the destination.
+    pub transit_check_minutes: u32,
+    /// Share of the clearance time a known shipper needs, in permille.
+    pub trusted_time_permille: u32,
+    /// Shipments per hour the public lane of a post clears.
+    pub road_per_hour: u32,
+    pub rail_per_hour: u32,
+    pub sea_per_hour: u32,
+    pub air_per_hour: u32,
+    /// Fee per shipment by parcel tier.
+    pub fee_cents: Vec<(ParcelTierId, i64)>,
+    /// Every country has its own rate within this range, in permille of
+    /// the fee.
+    pub country_rate_min_permille: u32,
+    pub country_rate_max_permille: u32,
+    /// Share of shipments customs inspects for contraband, in permille.
+    pub inspect_permille: u32,
 }
 
 /// `balance/economy.ron`.

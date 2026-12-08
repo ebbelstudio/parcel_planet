@@ -426,6 +426,43 @@ fn fuel_and_service_values_must_be_consistent() {
 }
 
 #[test]
+fn customs_values_must_be_consistent() {
+    let root = scratch("customs");
+    let path = root.join("balance/customs.ron");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let edits = [
+        // A transit check as long as a clearance, a letter dearer than a
+        // parcel, a tier without a fee, a rate range upside down.
+        ("transit_check_minutes: 10", "transit_check_minutes: 60"),
+        ("(\"letter\", 10)", "(\"letter\", 50)"),
+        ("        (\"xl\", 200),\n", ""),
+        (
+            "country_rate_min_permille: 800",
+            "country_rate_min_permille: 1_400",
+        ),
+    ];
+    let mut broken = text.clone();
+    for (from, to) in edits {
+        assert!(broken.contains(from), "{from}");
+        broken = broken.replace(from, to);
+    }
+    std::fs::write(&path, broken).unwrap();
+    let errors = errors_for(&root);
+    let err = |field: &str, part: &str| {
+        errors.iter().any(|e| {
+            e.entry.as_deref() == Some("customs")
+                && e.field.as_deref() == Some(field)
+                && e.message.contains(part)
+        })
+    };
+    assert!(err("transit_check_minutes", "shorter"), "{errors:?}");
+    assert!(err("fee_cents", "tier xs"), "{errors:?}");
+    assert!(err("fee_cents", "tier xl needs"), "{errors:?}");
+    assert!(err("country_rate_min_permille", ""), "{errors:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn planes_are_the_fastest_vehicles() {
     let root = scratch("planes");
     std::fs::write(

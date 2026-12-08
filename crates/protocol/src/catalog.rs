@@ -57,6 +57,21 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"firm": 0}"#,
     },
     QueryInfo {
+        name: "firm.rights",
+        description: "What a firm may do per country: standing (home, licensed, revoked, foreign), passing through, handling, own terminals, known shipper at customs, and delivery (own, handover to the state post, no_route). Private to the firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "customs.rates",
+        description: "Customs values: clearance time and public throughput per kind of post (road crossing, station, harbour, airport), transit check, and per country its rate and the fee per parcel tier.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "customs.plan",
+        description: "Customs steps of one shipment along a path of countries (origin first, destination last) by road, rail, sea or air: transit checks and the one clearance with minutes and fee. With a firm: its shorter time as a known shipper and how the shipment is delivered at the destination.",
+        example_args: r#"{"path": [0, 1], "mode": "road", "tier": "m", "firm": 0}"#,
+    },
+    QueryInfo {
         name: "city.list",
         description: "All cities with country, population and position: face is the chart of the city (its own index), x and y metres east and north of its anchor.",
         example_args: r#"{}"#,

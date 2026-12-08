@@ -2,11 +2,12 @@
 //! internal data. With a `viewer` firm only what that firm may see is returned.
 
 use crate::citizens::{NextKind, State as CitizenState, purpose_from_u8};
+use crate::customs::{self, Mode};
 use crate::game::{Game, VehicleRecord};
 use crate::score::{self, Score, WindowStats};
 use crate::town::{CityStreets, RoadClass};
 use content::BuildingKind;
-use protocol::{Account, Cents, FirmId};
+use protocol::{Account, Cents, CountryId, FirmId};
 use serde_json::{Value, json};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -89,6 +90,15 @@ impl Game {
                 }
                 Ok(self.q_firm_licenses(firm))
             }
+            "firm.rights" => {
+                let firm = self.firm_arg(args)?;
+                if viewer.is_some_and(|v| v != firm) {
+                    return Err(QueryError::NotVisible(viewer.map_or(0, |v| v.0)));
+                }
+                Ok(self.q_firm_rights(firm))
+            }
+            "customs.rates" => Ok(self.q_customs_rates()),
+            "customs.plan" => self.q_customs_plan(args),
             "city.list" => Ok(json!({
                 "cities": self.state.cities.iter().map(|c| json!({
                     "city": c.id, "country": c.country, "name": c.name,
@@ -524,12 +534,15 @@ impl Game {
     fn vehicle_values(&self, firm: FirmId) -> impl Iterator<Item = (&VehicleRecord, i64, i64)> {
         let today = self.rules.clock.day(self.state.tick);
         let economy = &self.content.balance.economy;
-        self.state.firms[firm.index()].vehicles.iter().map(move |v| {
-            let r = &self.state.vehicles[v.index()];
-            let price = self.content.vehicles[&r.model].price_cents;
-            let age = today.saturating_sub(self.rules.clock.day(r.purchased));
-            (r, price, score::vehicle_value(economy, price, age))
-        })
+        self.state.firms[firm.index()]
+            .vehicles
+            .iter()
+            .map(move |v| {
+                let r = &self.state.vehicles[v.index()];
+                let price = self.content.vehicles[&r.model].price_cents;
+                let age = today.saturating_sub(self.rules.clock.day(r.purchased));
+                (r, price, score::vehicle_value(economy, price, age))
+            })
     }
 
     /// Company value = equity of the balance sheet: cash plus vehicles at book
@@ -743,6 +756,120 @@ impl Game {
             })
             .collect();
         json!({"firm": firm, "day": day, "countries": countries})
+    }
+
+    fn q_firm_rights(&self, firm: FirmId) -> Value {
+        let home = self.home_country(firm);
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                let r = customs::rights(&self.state.licensing, firm, home, c.id);
+                json!({
+                    "country": c.id, "standing": r.standing,
+                    "transit": r.transit, "handling": r.handling,
+                    "own_terminal": r.own_terminal, "known_shipper": r.known_shipper,
+                    "delivery": r.delivery,
+                })
+            })
+            .collect();
+        json!({"firm": firm, "countries": countries})
+    }
+
+    fn q_customs_rates(&self) -> Value {
+        let b = &self.content.balance.customs;
+        let seed = self.state.settings.seed;
+        let mut tiers: Vec<_> = self.content.parcel_tiers.values().collect();
+        tiers.sort_by_key(|t| t.order);
+        let countries: Vec<Value> = self
+            .state
+            .countries
+            .iter()
+            .map(|c| {
+                json!({
+                    "country": c.id,
+                    "rate_permille": customs::rate_permille(b, seed, c.id),
+                    "fees": tiers.iter().map(|t| json!({
+                        "tier": t.id,
+                        "fee_cents": customs::fee_cents(b, seed, c.id, &t.id),
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        json!({
+            "posts": Mode::ALL.iter().map(|m| json!({
+                "mode": m,
+                "clearance_minutes": m.clearance_minutes(b),
+                "public_per_hour": m.per_hour(b),
+            })).collect::<Vec<_>>(),
+            "transit_check_minutes": b.transit_check_minutes,
+            "known_shipper_time_permille": b.trusted_time_permille,
+            "inspect_permille": b.inspect_permille,
+            "countries": countries,
+        })
+    }
+
+    /// Customs steps of one shipment along a path of countries.
+    fn q_customs_plan(&self, args: &Value) -> Result<Value, QueryError> {
+        let invalid = |name: &str, message: &str| QueryError::InvalidArgument {
+            name: name.into(),
+            message: message.into(),
+        };
+        let path = args
+            .get("path")
+            .and_then(Value::as_array)
+            .filter(|p| !p.is_empty())
+            .ok_or_else(|| invalid("path", "expected a list of countries, origin first"))?
+            .iter()
+            .map(|v| match v.as_u64() {
+                Some(id) if id < self.state.countries.len() as u64 => Ok(CountryId(id as u16)),
+                Some(id) => Err(QueryError::NotFound {
+                    kind: "country",
+                    id,
+                }),
+                None => Err(invalid("path", "expected country ids")),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let mode = args
+            .get("mode")
+            .and_then(Value::as_str)
+            .and_then(Mode::parse)
+            .ok_or_else(|| invalid("mode", "expected road, rail, sea or air"))?;
+        let tier = args
+            .get("tier")
+            .and_then(Value::as_str)
+            .and_then(|t| self.content.parcel_tiers.keys().find(|k| k.as_str() == t))
+            .ok_or_else(|| invalid("tier", "expected a parcel tier"))?;
+        let dest = path[path.len() - 1];
+        let rights = match args.get("firm") {
+            None | Some(Value::Null) => None,
+            Some(_) => {
+                let firm = self.firm_arg(args)?;
+                Some(customs::rights(
+                    &self.state.licensing,
+                    firm,
+                    self.home_country(firm),
+                    dest,
+                ))
+            }
+        };
+        let b = &self.content.balance.customs;
+        let known = rights.is_some_and(|r| r.known_shipper);
+        let steps = customs::plan(b, self.state.settings.seed, &path, mode, tier, known);
+        Ok(json!({
+            "mode": mode,
+            "tier": tier,
+            "minutes": steps.iter().map(|s| u64::from(s.minutes)).sum::<u64>(),
+            "fee_cents": steps.iter().map(|s| s.fee_cents).sum::<i64>(),
+            "delivery": rights.map(|r| r.delivery),
+            "steps": steps.iter().map(|s| json!({
+                "country": s.country, "kind": s.kind,
+                // a truck is checked at the road crossing, the others where they arrive
+                "post": mode,
+                "minutes": s.minutes, "fee_cents": s.fee_cents,
+            })).collect::<Vec<_>>(),
+        }))
     }
 
     fn q_money_supply(&self) -> Value {

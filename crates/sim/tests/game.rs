@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "2a0bb1cc59de1d7e";
+const GOLDEN: &str = "4ffb1d350035ae3b";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -504,6 +504,104 @@ fn licences_are_sold_only_abroad_in_open_markets() {
     assert!(g.check_invariants().is_empty());
 }
 
+/// Customs and rights through the queries: one clearance per shipment,
+/// handover while the state post works, no route where it is gone, own
+/// delivery and the shorter time with a licence.
+#[test]
+fn customs_clears_once_and_rights_follow_the_licence() {
+    let b = &content().balance.customs;
+    let plan = |g: &Game, path: &[u16], mode: &str| {
+        g.query(
+            "customs.plan",
+            &json!({"path": path, "mode": mode, "tier": "m", "firm": 0}),
+        )
+        .unwrap()
+    };
+    let rights = |g: &Game, country: usize| {
+        g.query("firm.rights", &json!({"firm": 0})).unwrap()["countries"][country].clone()
+    };
+
+    // State posts at work: pass through, hand over at the foreign post office.
+    let closed = new_game(3);
+    assert_eq!(rights(&closed, 0)["delivery"], "own");
+    assert_eq!(rights(&closed, 1)["delivery"], "handover");
+    assert_eq!(rights(&closed, 1)["transit"], true);
+    assert_eq!(plan(&closed, &[0, 1], "road")["delivery"], "handover");
+
+    let mut g = markets_game(3);
+    let rates = g.query("customs.rates", &json!({})).unwrap();
+    let fee = |country: usize, tier: usize| {
+        rates["countries"][country]["fees"][tier]["fee_cents"]
+            .as_i64()
+            .unwrap()
+    };
+    for c in 0..rates["countries"].as_array().unwrap().len() {
+        assert!(
+            (1..6).all(|t| fee(c, t - 1) <= fee(c, t)),
+            "fees rise with the tier"
+        );
+    }
+
+    // Home: no customs at all. Abroad without a licence and without a
+    // state post: no delivery route.
+    assert_eq!(plan(&g, &[0, 0], "sea")["fee_cents"], 0);
+    assert_eq!(plan(&g, &[0], "road")["steps"].as_array().unwrap().len(), 0);
+    let p = plan(&g, &[0, 1], "road");
+    assert_eq!(p["delivery"], "no_route");
+    assert_eq!(p["minutes"], b.road_minutes);
+    assert_eq!(p["fee_cents"], fee(1, 3));
+    assert_eq!(rights(&g, 1)["standing"], "foreign");
+    assert_eq!(rights(&g, 1)["own_terminal"], false);
+
+    // Rail, ship and plane take their own time at the place they arrive.
+    assert_eq!(plan(&g, &[0, 1], "rail")["minutes"], b.rail_minutes);
+    assert_eq!(plan(&g, &[0, 1], "sea")["minutes"], b.sea_minutes);
+    assert_eq!(plan(&g, &[0, 1], "air")["minutes"], b.air_minutes);
+
+    // With a licence the firm delivers itself and clears faster; the fee stays.
+    let env = license_buy(&g, 0, 1);
+    assert!(g.apply(&env).is_accepted());
+    let p = plan(&g, &[0, 1], "road");
+    assert_eq!(p["delivery"], "own");
+    assert_eq!(
+        p["minutes"],
+        (b.road_minutes * b.trusted_time_permille).div_ceil(1000)
+    );
+    assert_eq!(p["fee_cents"], fee(1, 3));
+    assert_eq!(rights(&g, 1)["standing"], "licensed");
+
+    // Bad arguments are refused, other firms see nothing.
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [], "mode": "road", "tier": "m"})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [0, 99], "mode": "road", "tier": "m"})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [0, 1], "mode": "bike", "tier": "m"})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query(
+            "customs.plan",
+            &json!({"path": [0, 1], "mode": "road", "tier": "xxl"})
+        )
+        .is_err()
+    );
+    assert!(g.check_invariants().is_empty());
+}
+
 #[test]
 fn unpaid_fees_revoke_the_licence_and_rebuying_costs_more() {
     let b = content().balance.licenses.clone();
@@ -628,6 +726,9 @@ fn balance_sheet_and_ranking() {
     assert!(value(&g, 0) < before);
     let r = g.query("firm.ranking", &json!({"top": 5})).unwrap();
     assert_eq!(r["top"][4]["firm"], 0);
-    assert!(r["top"][0].get("parts").is_some(), "no viewer sees everything");
+    assert!(
+        r["top"][0].get("parts").is_some(),
+        "no viewer sees everything"
+    );
     assert_eq!(r["own"], json!(null));
 }
