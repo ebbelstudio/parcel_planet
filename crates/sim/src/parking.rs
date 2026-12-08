@@ -132,9 +132,22 @@ impl Stands {
             for (kind, (along, back), heading_deg) in spots {
                 let via = match house {
                     Some((a0, a1, b0, _)) if back > b0 => {
-                        let x = if along * 2 >= a0 + a1 { a1 + 10 } else { a0 - 10 };
-                        let x = x.clamp(-half_w + 5, half_w - 5);
-                        vec![at(x, b0 - 10), at(x, back)]
+                        // the side of the house nearer the car, where there
+                        // is room to pass (1 m)
+                        let (left, right) = (a0 + half_w >= 15, half_w - a1 >= 15);
+                        let near_right = along * 2 >= a0 + a1;
+                        let x = match (left, right) {
+                            (_, true) if near_right || !left => Some((a1 + 10).min(half_w - 5)),
+                            (true, _) => Some((a0 - 10).max(-half_w + 5)),
+                            _ => None,
+                        };
+                        if let Some(x) = x {
+                            vec![at(x, b0 - 10), at(x, back)]
+                        } else {
+                            // the house fills the plot's width: through
+                            // the house (back door, gateway)
+                            Vec::new()
+                        }
                     }
                     _ => Vec::new(),
                 };

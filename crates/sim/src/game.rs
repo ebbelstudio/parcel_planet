@@ -1455,9 +1455,15 @@ impl Game {
             }
         };
         let ((acc_a, spot_a), (acc_b, spot_b)) = (place(from_stand, pa)?, place(to_stand, pb)?);
-        // to a car in the street the driver walks on the sidewalk
+        // to a car in the street or on another plot the driver walks on
+        // the sidewalk (and on that plot round its house)
         let street_walk = |st: u32, plot: u32, sc: &mut crate::walkways::WalkScratch, out: bool| {
-            let sf = net.stands.list.get(st as usize)?.walk?;
+            let stand = net.stands.list.get(st as usize)?;
+            let sf = match stand.walk {
+                Some(f) => f,
+                None if stand.plot != plot => net.walk.fronts.get(stand.plot as usize).copied().flatten()?,
+                None => return None,
+            };
             let pf = net.walk.fronts.get(plot as usize).copied().flatten()?;
             let steps = if out {
                 net.walk.route(sc, pf, sf)?
@@ -1496,7 +1502,12 @@ impl Game {
             Some((pf, sf, steps)) => {
                 p.path(pf.door, pf.at);
                 p.steps(steps);
-                p.path(sf.at, spot_a);
+                let mut at = sf.at;
+                for &v in &net.stands.list[from_stand as usize].via {
+                    p.path(at, v);
+                    at = v;
+                }
+                p.path(at, spot_a);
             }
             None => {
                 let mut at = door_a;
@@ -1527,7 +1538,12 @@ impl Game {
         p.push(LegKind::Alight { car }, alight_ms);
         match &walk_b {
             Some((pf, sf, steps)) => {
-                p.path(spot_b, sf.at);
+                let mut at = spot_b;
+                for &v in net.stands.list[to_stand as usize].via.iter().rev() {
+                    p.path(at, v);
+                    at = v;
+                }
+                p.path(at, sf.at);
                 p.steps(steps);
                 p.path(pf.at, pf.door);
             }

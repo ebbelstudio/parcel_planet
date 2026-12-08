@@ -126,9 +126,22 @@ impl Game {
                 }
             };
             let mut v = match net.stands.list.get(stand as usize) {
-                Some(st) if st.way != crate::roads::NONE => {
+                // in the street, or on a plot without a drive (stalls before
+                // the house): straight from the lane in a curve
+                Some(st)
+                    if st.way != crate::roads::NONE
+                        || self.state.streets[usize::from(trip.city)].plots[st.plot as usize].access
+                            == crate::town::Access::None =>
+                {
                     let (sn, cs) = crate::trig::dir(st.heading_deg);
-                    let h = (sn * crate::roads::S / 1024, cs * crate::roads::S / 1024);
+                    let mut h = (sn * crate::roads::S / 1024, cs * crate::roads::S / 1024);
+                    // a car stands either way round: it drives in nose first
+                    if let Some((l, _)) = lane {
+                        let u = if out { unit(st.at, l) } else { unit(l, st.at) };
+                        if h.0 * u.0 + h.1 * u.1 < 0 {
+                            h = (-h.0, -h.1);
+                        }
+                    }
                     match lane {
                         Some((l, ul)) if out => smooth(st.at, h, l, ul, DRIVE_STEPS),
                         Some((l, ul)) => {

@@ -118,9 +118,11 @@ fn drivers_get_in_and_out_where_the_car_stands() {
         let plot = &g.state().streets[0].plots[g.state().buildings[w.to as usize].plot as usize];
         for l in &w.legs[i + 1..] {
             let LegKind::Path { from, to } = l.kind else { continue };
-            if stand.walk.is_some() {
-                assert!(dist(from, to) <= 400, "a straight walk of {} dm to the street", dist(from, to));
-            } else if let Some(h) = plot.house {
+            let foreign = stand.plot != g.state().buildings[w.to as usize].plot;
+            if stand.walk.is_some() || foreign {
+                assert!(dist(from, to) <= 400 || !foreign && stand.walk.is_none(), "a straight walk of {} dm", dist(from, to));
+            } else if let Some(h) = plot.house.filter(|h| h.width_dm + 40 <= plot.width_dm) {
+                // (a house as wide as its plot is crossed by a back door)
                 let (sn, cs) = sim::trig::dir(i64::from(plot.front_deg));
                 for k in 1..10 {
                     let q = (from.0 + (to.0 - from.0) * k / 10, from.1 + (to.1 - from.1) * k / 10);
@@ -129,9 +131,9 @@ fn drivers_get_in_and_out_where_the_car_stands() {
                     let side = (rel.0 * cs - rel.1 * sn).abs() / 1024;
                     assert!(
                         fwd + 5 >= i64::from(h.depth_dm) / 2 || side + 5 >= i64::from(h.width_dm) / 2,
-                        "the way from the {:?} stand runs through the house at {q:?} ({from:?} to {to:?}, house {h:?}, front {} deg)",
+                        "the way from the {:?} stand runs through the house at {q:?} ({from:?} to {to:?}, house {h:?}, front {} deg, via {:?}, plot {:?})",
                         stand.kind,
-                        plot.front_deg
+                        plot.front_deg, stand.via, (plot.x_dm, plot.y_dm, plot.width_dm, plot.depth_dm, plot.front_dm)
                     );
                 }
             }
