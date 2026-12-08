@@ -494,3 +494,18 @@ fn planes_are_the_fastest_vehicles() {
     );
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn build_grid_steps_must_nest() {
+    let root = scratch("build_grid");
+    let path = root.join("content/worldgen/default.ron");
+    let text = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("module_m: 2,", "module_m: 3,");
+    std::fs::write(&path, &text).unwrap();
+    let errors = errors_for(&root);
+    assert!(
+        errors.iter().any(|e| e.field.as_deref() == Some("build_grid")),
+        "{errors:?}"
+    );
+}

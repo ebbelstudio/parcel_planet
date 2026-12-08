@@ -121,10 +121,18 @@ pub struct CityView {
     pub lamps_dropped: Vec<[f32; 2]>,
     /// Ends of blind streets (scene x, z).
     pub dead_ends: Vec<[f32; 2]>,
+    /// Places where two streets run into each other away from a junction.
+    pub street_overlaps: Vec<[f32; 2]>,
+    /// Junctions with arms meeting at a sharp angle: x, z, degrees.
+    pub sharp_junctions: Vec<[f32; 3]>,
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
     /// Sheds and rear houses at the back of the yards.
     pub outbuildings: usize,
+    /// Self-check: objects that would have stood in a street's space
+    /// (carriageway, parking, sidewalk), by source; trees, sheds and props
+    /// are left out there, buildings only counted.
+    pub in_street: std::collections::BTreeMap<&'static str, usize>,
     /// Where asphalt is drawn, to check the lanes of the game against it.
     pub asphalt: streets::Asphalt,
     /// Street props and advertising spaces placed along the streets.
@@ -728,8 +736,11 @@ fn start_game(
         adverts: streets.adverts,
         lamps_dropped: streets.lamps_dropped,
         dead_ends: streets.dead_ends,
+        street_overlaps: streets.overlaps,
+        sharp_junctions: streets.sharp,
         code_houses: 0,
         outbuildings: 0,
+        in_street: Default::default(),
         asphalt: streets.asphalt,
         cover: cover.chunks,
         gardens: HashMap::default(),
@@ -846,6 +857,10 @@ fn populate(
     let palette_index = |id: &str| kit.palette.index(id).unwrap_or(0);
     let mut drape = plots::Drape::default();
     let mut keepout = plots::Keepout::default();
+    // nothing of the plots, blocks or nature stands in a street's space
+    let street = roads::StreetSpace::new(&view.net);
+    let clear = f64::from(style.plots.street_clear_m);
+    let mut in_street: std::collections::BTreeMap<&'static str, usize> = Default::default();
     let mut footprints: HashMap<u64, plots::Footprint> = HashMap::default();
     let mut spawned = 0usize;
     // houses of the building kit, merged per terrain chunk, and the gateway
@@ -874,6 +889,9 @@ fn populate(
         let model = shown[id as usize % shown.len()].to_string();
         let (fw, fd) = (ty.footprint_m.0 as f32, ty.footprint_m.1 as f32);
         let plot = by_building.get(&id).copied();
+        if plot.and_then(|p| p.house).is_some_and(|((x, y), _, _)| street.contains(x, y, 0.0)) {
+            *in_street.entry("buildings").or_default() += 1;
+        }
         if let Some(p) = plot {
             plot_wealth.insert(p.id, wealth_level(ty.wealth));
         }
@@ -941,7 +959,7 @@ fn populate(
         }
         let house = world.spawn((
             Transform::from_translation(frame.to_scene(x, y, h))
-                .with_rotation(rotation)
+                .with_rotation(rotation * Quat::from_rotation_y(f32::from(style.model_turn_deg.get(&model).copied().unwrap_or(0)).to_radians()))
                 .with_scale(Vec3::new(sx, 1.0, sz)),
             Visibility::default(),
             WantsModel { id: model.clone() },
@@ -964,6 +982,10 @@ fn populate(
         let Some((rear, (x, y), w, d)) = p.outbuilding else {
             continue;
         };
+        if street.contains(x, y, f64::from(w.hypot(d)) / 2.0) {
+            *in_street.entry("outbuildings").or_default() += 1;
+            continue;
+        }
         let key = p.id ^ 0x0b0b;
         let mesh = if rear {
             let wealth = plot_wealth.get(&p.id).copied().unwrap_or(0);
@@ -1021,7 +1043,7 @@ fn populate(
         }
     }
     world.insert_resource(parked::ParkedCars::new(car_places));
-    for (i, mesh) in plots::fences(&kit, seed, &housed) {
+    for (i, mesh) in plots::fences(&kit, seed, &housed, style.plots.hedge_percent) {
         drape.put(grid, &frame, style.chunk_cells, housed[i].centre, &mesh, housed[i].yaw());
     }
     let mut wedges = procgen::Mesh::new();
@@ -1059,6 +1081,24 @@ fn populate(
     // plot (reserve) is part of the block's green inside
     let lots: Vec<[(f64, f64); 4]> = plot_list.iter().filter(|p| p.house.is_some()).map(|p| p.outline).collect();
     for (n, block) in block_list.iter().enumerate() {
+        // the outline follows the street edges, also round a bend that
+        // cuts a corner of the block
+        let mut block = block.clone();
+        let ring: Vec<[f32; 2]> = poly::densify_ring(&block.outline, BLOCK_EDGE_STEP_M)
+            .into_iter()
+            .map(|(x, y)| {
+                let s = frame.to_scene(x, y, 0.0);
+                [s.x, s.z]
+            })
+            .collect();
+        let inside = poly::centroid(&ring);
+        let margin = if block.kind == blocks::Kind::Market { style.plots.market_inset_m } else { style.plots.block_inset_m };
+        let pushed: Vec<[f32; 2]> = ring.iter().map(|&p| view.asphalt.push_out(p, inside, margin)).collect();
+        block.outline = poly::unfold_ring(&pushed, BLOCK_MIN_EDGE_M, BLOCK_MAX_TURN_DEG)
+            .into_iter()
+            .map(|[px, pz]| frame.to_face(Vec3::new(px, 0.0, pz)))
+            .collect();
+        let block = &block;
         let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain, &lots);
         if !parts.mesh.is_empty() {
             drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
@@ -1070,6 +1110,10 @@ fn populate(
         }
         let lift = if block.kind == blocks::Kind::Market { kit.num("road.curb_height") } else { 0.0 };
         for (prop, (x, y)) in parts.props {
+            if street.contains(x, y, clear) {
+                *in_street.entry("block_props").or_default() += 1;
+                continue;
+            }
             world.spawn((
                 Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y) + lift)),
                 Visibility::default(),
@@ -1109,7 +1153,12 @@ fn populate(
             Name::new(if board { "poster board" } else { "advertising column" }),
         ));
     }
-    for (model, (x, y), rot) in park_trees.into_iter().chain(yard_models) {
+    let trees = park_trees.len();
+    for (n, (model, (x, y), rot)) in park_trees.into_iter().chain(yard_models).enumerate() {
+        if street.contains(x, y, clear) {
+            *in_street.entry(if n < trees { "park_trees" } else { "yard_models" }).or_default() += 1;
+            continue;
+        }
         scatter.by_model.entry(model).or_default().push(
             Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y)))
                 .with_rotation(Quat::from_rotation_y(rot)),
@@ -1142,6 +1191,10 @@ fn populate(
                         if view.roads.contains_point(grid, x, y) || grid.is_water(x, y) || keepout.contains(x, y) {
                             continue;
                         }
+                        if street.contains(x, y, clear) {
+                            *in_street.entry("scatter").or_default() += 1;
+                            continue;
+                        }
                         let model = it["model"].as_str().unwrap_or_default();
                         let r = ((x - frame.cx as f64).hypot(y - frame.cy as f64)) as f32;
                         let small = style.scatter_small.iter().any(|p| model.starts_with(p.as_str()));
@@ -1163,6 +1216,10 @@ fn populate(
         y0 += tile;
     }
     world.insert_resource(scatter);
+    if in_street.get("buildings").is_some_and(|&n| n > 0) {
+        debug!(system = "client", in_street = ?in_street, "houses stand in a street's space");
+    }
+    view.in_street = in_street;
     items
 }
 
@@ -1286,8 +1343,11 @@ pub fn stats(world: &mut World) -> Value {
         "end_walls": view.end_walls,
         "code_houses": view.code_houses,
         "outbuildings": view.outbuildings,
+        "in_street": view.in_street,
         "lamps_dropped": view.lamps_dropped,
         "dead_ends": view.dead_ends,
+        "street_overlaps": view.street_overlaps,
+        "sharp_junctions": view.sharp_junctions,
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,
@@ -1339,6 +1399,13 @@ pub fn stats(world: &mut World) -> Value {
         "ready": chunks_pending == 0 && models_loading == 0 && waiting == 0,
     })
 }
+
+/// Longest side (m) of a block outline before it is fitted to the streets.
+const BLOCK_EDGE_STEP_M: f64 = 2.0;
+/// Shortest side (m) and sharpest turn (degrees) of a block outline fitted
+/// to the streets; closer points and sharper turns are folds of the fit.
+const BLOCK_MIN_EDGE_M: f32 = 0.5;
+const BLOCK_MAX_TURN_DEG: f32 = 120.0;
 
 /// Checks the planned drives of the cars on the streets (`car.trip`)
 /// against the asphalt the view draws: every point of every lane and

@@ -128,6 +128,15 @@ WorldGen(
             river_jitter_permille: 300,
         ),
     ),
+    // Bauraster des ganzen Planeten (docs/konzepte/bauraster.md, Keith 08.12.2026): kein Gitter über die Kugel,
+    // jede Stadt und jedes Baufeld misst auf der eigenen flachen Karte. Das Raster folgt der Straße:
+    // Grundstücksgrenzen in ganzen Modulen entlang der Straße, Fluchtlinie und Tiefen in ganzen Modulen quer dazu.
+    // fein: Sortierzentrum, Knoten der Straßen; Modul: Grundstücke, Häuser, Straßenraum; grob: Terminalplätze (8 × 8 m).
+    build_grid: (
+        fine_m: 1,
+        module_m: 2,
+        coarse_m: 8,
+    ),
     // Straßen und Grundstücke: Straßen wachsen vom Zentrum aus dem Gelände folgend, die Straßenfront wird in Parzellen zerlegt.
     // Dreiergruppen gelten für (Wohnweg/Gasse, Straße, Hauptstraße).
     streets: (
@@ -142,7 +151,7 @@ WorldGen(
         drive_m: 3,
         passage_house_m: 8,
         bridge_max_m: 80,
-        width_m: (5, 8, 12),
+        width_m: (10, 16, 18),
         slope_cost: 300,
         bridge_cost: 8,
         reuse_permille: 400,
@@ -169,7 +178,7 @@ WorldGen(
         // Netz der Nebenstraßen, gemessen an echten Orten (docs/berichte/stadtmuster-osm.md). Paare gelten für (Kern, außen).
         net: (
             // Abstand gleichlaufender Straßen und Abstand der Querstraßen, jeweils (kleinster, größter).
-            spacing_m: ((55, 90), (75, 115)),
+            spacing_m: ((60, 94), (82, 122)),
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
             split_room_m: (50, 60),
@@ -193,7 +202,7 @@ WorldGen(
         park_radius_m: (18, 80),
         centre: (
             min_population: 400,
-            radius_permille: 900,
+            radius_permille: 700,
             // Der Rand des Kerns ist kein Kreis.
             edge_swing_permille: 200,
             square_radius_m: 22,

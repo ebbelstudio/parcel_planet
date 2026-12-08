@@ -3144,6 +3144,7 @@ version = "0.1.0"
 name = "guards"
 version = "0.1.0"
 dependencies = [
+ "content",
  "l10n",
 ]
 

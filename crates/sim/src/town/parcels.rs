@@ -34,6 +34,8 @@ pub struct Input<'i> {
     /// Frontage the detached buildings of the town ask for, one entry
     /// each; empty: the widths of the plot style.
     pub fronts_m: &'i [u32],
+    /// The same for the buildings in rows; empty: the centre widths.
+    pub row_fronts_m: &'i [u32],
 }
 
 /// Overlap between plots and with roads that still counts as touching.
@@ -63,8 +65,8 @@ struct Placer<'i, 's, 't, 'a> {
     skip: Option<u32>,
     /// Plot widths in dm, sorted, without doubles: outside and centre.
     widths: [Vec<i64>; 2],
-    /// Row widths of the centre in dm as listed: a width named twice
-    /// is drawn twice as often.
+    /// Row widths in dm to draw from: one for each building that looks
+    /// for a place in a row, else the centre widths as listed.
     row_picks: Vec<i64>,
 }
 
@@ -989,14 +991,14 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         near: Vec::new(),
         fixed: Vec::new(),
         skip: None,
-        row_picks: inp
-            .p
-            .centre
-            .plots
-            .widths_m
-            .iter()
-            .map(|&w| i64::from(w) * 10)
-            .collect(),
+        row_picks: if inp.row_fronts_m.is_empty() {
+            &inp.p.centre.plots.widths_m[..]
+        } else {
+            inp.row_fronts_m
+        }
+        .iter()
+        .map(|&w| i64::from(w) * 10)
+        .collect(),
         widths: [
             if inp.fronts_m.is_empty() {
                 &inp.p.plots.widths_m[..]
