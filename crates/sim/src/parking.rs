@@ -131,10 +131,10 @@ impl Stands {
             let house = house_box(p, (a, f, c));
             for (kind, (along, back), heading_deg) in spots {
                 let via = match house {
-                    Some((a0, a1, b0, _)) if back > b0 && along > a0 - 10 && along < a1 + 10 => {
+                    Some((a0, a1, b0, _)) if back > b0 => {
                         let x = if along * 2 >= a0 + a1 { a1 + 10 } else { a0 - 10 };
                         let x = x.clamp(-half_w + 5, half_w - 5);
-                        vec![at(x, (b0 - 10).max(0)), at(x, back)]
+                        vec![at(x, b0 - 10), at(x, back)]
                     }
                     _ => Vec::new(),
                 };

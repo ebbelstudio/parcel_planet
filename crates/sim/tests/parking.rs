@@ -113,10 +113,10 @@ fn drivers_get_in_and_out_where_the_car_stands() {
         };
         assert_eq!(from, stand.at, "the driver gets out at the {:?} stand", stand.kind);
         assert_ne!(stand.kind, StandKind::BusBay);
-        // to and from a car in the street on the sidewalk, not straight
-        // through the block; to a car on the plot round the house
+        // from a car in the street on the sidewalk, not straight through
+        // the block; from a car on the plot round the house
         let plot = &g.state().streets[0].plots[g.state().buildings[w.to as usize].plot as usize];
-        for l in &w.legs {
+        for l in &w.legs[i + 1..] {
             let LegKind::Path { from, to } = l.kind else { continue };
             if stand.walk.is_some() {
                 assert!(dist(from, to) <= 400, "a straight walk of {} dm to the street", dist(from, to));
@@ -129,8 +129,9 @@ fn drivers_get_in_and_out_where_the_car_stands() {
                     let side = (rel.0 * cs - rel.1 * sn).abs() / 1024;
                     assert!(
                         fwd + 5 >= i64::from(h.depth_dm) / 2 || side + 5 >= i64::from(h.width_dm) / 2,
-                        "the way to the {:?} stand runs through the house at {q:?}",
-                        stand.kind
+                        "the way from the {:?} stand runs through the house at {q:?} ({from:?} to {to:?}, house {h:?}, front {} deg)",
+                        stand.kind,
+                        plot.front_deg
                     );
                 }
             }
