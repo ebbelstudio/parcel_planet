@@ -67,20 +67,20 @@ Vergleichswerte sind echte Klein- und Mittelstädte. Abstände 0–150, 150–30
 
 | Kennzahl | echt (Klein- / Mittelstadt) | Generator vorher | Generator nachher |
 | --- | --- | --- | --- |
-| Straße km je km² | 6,6 / 9,4 | 15,1 | 11,0 |
-| Blockfläche Median m² | 7.040–12.270 / 5.580–12.540 | 3.810 / 4.930 / 5.240 | 5.470 / 8.500 / 11.550 |
-| Blocktiefe Median m | 75–94 / 66–99 | 53 / 63 / 67 | 70 / 86 / 100 |
-| Blocklänge Median m | 114–173 / 110–168 | 92 / 100 / 107 | 111 / 128 / 161 |
-| Vierarmige Knoten % | 7–9 / 12–14 | 22 / 19 / 17 | 16 / 12 / 8 |
-| Krümmung °/100 m, Median | 10 / 11–16 | 0 / 7 / 11 | 0 / 8 / 9 |
-| Krümmung °/100 m, p90 | 65–76 / 70–89 | 111 / 109 / 110 | 66 / 59 / 57 |
-| Weglänge zu Luftlinie, p90 | 1,04–1,09 / 1,05–1,06 | 1,14 / 1,22 / 1,33 | 1,10 / 1,07 / 1,11 |
-| Abschnitt p90 m | 135–209 / 126–191 | 103 / 124 / 136 | 115 / 148 / 169 |
-| Dreieckige Blöcke % | 17–25 / 14–18 | 33 / 26 / 37 | 38 / 34 / 37 |
-| Blockecken unter 60° % | 2–3 / 2 | 5 / 3 / 2 | 6 / 5 / 5 |
-| Blockfläche ohne Gebäude % | 0–1 / 1 | 6 / 2 / 7 | 8 / 8 / 8 |
-| Geschlossene Blöcke bis 150 m % | 47 / 83 | 22 | 0 |
-| Offene Blöcke 300–500 m % | 47 / 28 | 86 | 58 |
+| Straße km je km² | 6,6 / 9,4 | 15,1 | 10,2 |
+| Blockfläche Median m² | 7.040–12.270 / 5.580–12.540 | 3.810 / 4.930 / 5.240 | 5.350 / 9.480 / 14.120 |
+| Blocktiefe Median m | 75–94 / 66–99 | 53 / 63 / 67 | 76 / 90 / 110 |
+| Blocklänge Median m | 114–173 / 110–168 | 92 / 100 / 107 | 112 / 156 / 166 |
+| Vierarmige Knoten % | 7–9 / 12–14 | 22 / 19 / 17 | 17 / 12 / 7 |
+| Krümmung °/100 m, Median | 10 / 11–16 | 0 / 7 / 11 | 0 / 9 / 9 |
+| Krümmung °/100 m, p90 | 65–76 / 70–89 | 111 / 109 / 110 | 78 / 65 / 63 |
+| Weglänge zu Luftlinie, p90 | 1,04–1,09 / 1,05–1,06 | 1,14 / 1,22 / 1,33 | 1,10 / 1,09 / 1,17 |
+| Abschnitt p90 m | 135–209 / 126–191 | 103 / 124 / 136 | 124 / 167 / 186 |
+| Dreieckige Blöcke % | 17–25 / 14–18 | 33 / 26 / 37 | 40 / 35 / 32 |
+| Blockecken unter 60° % | 2–3 / 2 | 5 / 3 / 2 | 7 / 7 / 4 |
+| Blockfläche ohne Gebäude % | 0–1 / 1 | 6 / 2 / 7 | 10 / 2 / 9 |
+| Geschlossene Blöcke bis 150 m % | 47 / 83 | 22 | 29 |
+| Offene Blöcke 300–500 m % | 47 / 28 | 86 | 73 |
 
 **Was sich am Netz geändert hat** (`crates/sim/src/town/net.rs`, Werte in `content/worldgen/default.ron`, Abschnitt `net`):
 

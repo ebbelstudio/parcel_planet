@@ -207,6 +207,8 @@ WorldGen(
                 // Hinterhöfe wachsen in das, was in der Blockmitte übrig bleibt.
                 reach_m: 60,
                 reach_min_permille: 300,
+                // Schmale Streifen zwischen zwei Straßen bekommen Häuser, die von Straße zu Straße reichen.
+                strip_min_m: 9,
                 front_m: (0, 0),
                 back_min_m: 3,
                 side_min_m: 0,
@@ -218,7 +220,7 @@ WorldGen(
                 yard_permille: (120, 60, 160),
             ),
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
-            landmark_plot_m: (24, 28),
+            landmark_plot_m: (32, 34),
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (

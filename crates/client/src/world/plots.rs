@@ -16,7 +16,7 @@ use super::terrain::HeightGrid;
 use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use procgen::linear::Boundary;
-use procgen::mesh::Place;
+use procgen::mesh::{Place, V3};
 use procgen::Kit;
 use serde_json::Value;
 
@@ -303,8 +303,23 @@ pub fn side_profile(points: &[[f32; 3]], w: f32, d: f32, side: f32, tol: f32, st
     Some(out)
 }
 
-/// What a yard brings besides its draped mesh: cars to place as models
-/// (plot frame position and yaw).
+/// Places at the kerb in front of a plot for cars of a house without room
+/// on its plot: parallel to the street, `kerb_m` in front of the plot's
+/// front edge, `spacing` apart, centred on the front (plot frame).
+pub fn kerb_places(plot: &Plot, kerb_m: f32, spacing: f32, count: usize) -> Vec<([f32; 2], f32)> {
+    let hd = plot.depth / 2.0;
+    let fit = ((plot.width / spacing).floor() as usize).clamp(1, count.max(1));
+    (0..fit)
+        .map(|i| {
+            let x = (i as f32 - (fit - 1) as f32 / 2.0) * spacing;
+            ([x, hd + kerb_m], std::f32::consts::FRAC_PI_2)
+        })
+        .collect()
+}
+
+/// What a yard brings besides its draped mesh: places where the cars of the
+/// house can park (plot frame position and yaw; `city.cars` says which
+/// cars stand there).
 #[derive(Default)]
 pub struct YardParts {
     pub mesh: procgen::Mesh,
@@ -350,7 +365,7 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
                 out.mesh.extend(&procgen::town::garden_path(kit, seed, &[[door_x, h1[1] + 0.3], [door_x, hd]], plot.id));
             }
             if kind == Yard::Garage {
-                garage(kit, plot, style, (h0, h1), lane, &mut out, &mut rng);
+                garage(kit, plot, style, (h0, h1), lane, &mut out);
             }
             garden_props(plot, style, (h0, h1), &mut out, &mut rng);
         }
@@ -389,12 +404,10 @@ pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
                 };
                 out.mesh.extend_placed(&bays, &Place::at([anchor[0], 0.0, anchor[1]]).yaw(yaw));
                 for i in 0..count {
-                    if rng.permille() < style.car_permille {
-                        let x = x0 + bay_w * (i as f32 + 0.5);
-                        let z = dir * (hd - bay_d / 2.0);
-                        let turn = if rng.permille() < 500 { 0.0 } else { std::f32::consts::PI };
-                        out.cars.push(([x, z], turn));
-                    }
+                    let x = x0 + bay_w * (i as f32 + 0.5);
+                    let z = dir * (hd - bay_d / 2.0);
+                    let turn = if rng.permille() < 500 { 0.0 } else { std::f32::consts::PI };
+                    out.cars.push(([x, z], turn));
                 }
             }
         }
@@ -442,7 +455,7 @@ fn garden_props(plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), out
 
 /// Garage beside the house where the plot leaves room (driveway to the
 /// street, a car on it), otherwise behind it; no garage if neither fits.
-fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), lane: Option<(f32, f32)>, out: &mut YardParts, rng: &mut SmallRng) {
+fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2]), lane: Option<(f32, f32)>, out: &mut YardParts) {
     let (h0, h1) = house;
     let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
     let [gw, gd, gh] = style.garage_m;
@@ -478,7 +491,7 @@ fn garage(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
         if hd - z1 > 0.3 {
             poly::fill(&mut out.mesh, &pad, y, kit.color("road.sidewalk"));
         }
-        if hd - z1 >= 5.0 && rng.permille() < style.car_permille {
+        if hd - z1 >= 5.0 {
             out.cars.push(([centre[0], z1 + 2.6], 0.0));
         }
     }
@@ -665,7 +678,13 @@ impl Drape {
     pub fn finish(self, kit: &Kit, grid: &HeightGrid, frame: &WorldFrame, lift: f32) -> HashMap<(usize, usize), Mesh> {
         self.chunks
             .into_iter()
-            .map(|(chunk, mut mesh)| {
+            .map(|(chunk, mesh)| {
+                // large faces get split first, so that they bend with the
+                // ground like the street surfaces and stay below them
+                let mut mesh = refine(&mesh, REFINE_MIN_EDGE_M, REFINE_TOL_M, |x, z| {
+                    let (fx, fy) = frame.to_face(Vec3::new(x, 0.0, z));
+                    grid.height_at(fx, fy)
+                });
                 mesh.deform(|p| {
                     let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
                     [p[0], p[1] + grid.height_at(fx, fy) + lift, p[2]]
@@ -676,10 +695,75 @@ impl Drape {
     }
 }
 
+/// The mesh with faces lying on the ground (normal mostly up) split into four
+/// at their edge midpoints where the ground under them bends: the terrain
+/// (`ground` at x, z) at an edge midpoint or the centre lies more than `tol`
+/// off the plane through its corners. Faces whose ground extent is at most
+/// `min_edge` stay. Draped afterwards, the surface follows the ground and
+/// the terrain never shows through; flat ground adds no faces.
+pub fn refine(mesh: &procgen::Mesh, min_edge: f32, tol: f32, ground: impl Fn(f32, f32) -> f32) -> procgen::Mesh {
+    let mut out = procgen::Mesh::new();
+    out.sockets = mesh.sockets.clone();
+    let flat = |a: V3, b: V3| (a[0] - b[0]).hypot(a[2] - b[2]);
+    let mid = |a: V3, b: V3| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0];
+    let h = |p: V3| ground(p[0], p[2]);
+    let mut todo: Vec<([V3; 3], V3, u8)> = mesh
+        .positions
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(mesh.normals.as_chunks::<3>().0)
+        .zip(mesh.colors.as_chunks::<3>().0)
+        .map(|((p, n), c)| (*p, n[0], c[0]))
+        .collect();
+    while let Some((t, n, c)) = todo.pop() {
+        let longest = flat(t[0], t[1]).max(flat(t[1], t[2])).max(flat(t[2], t[0]));
+        // only faces that lie on the ground; walls and curb sides keep theirs
+        let keep = longest <= min_edge || n[1] < 0.5 || out.positions.len() > MAX_REFINED_VERTICES || {
+            let (h0, h1, h2) = (h(t[0]), h(t[1]), h(t[2]));
+            let centre = [(t[0][0] + t[1][0] + t[2][0]) / 3.0, 0.0, (t[0][2] + t[1][2] + t[2][2]) / 3.0];
+            [(mid(t[0], t[1]), (h0 + h1) / 2.0), (mid(t[1], t[2]), (h1 + h2) / 2.0), (mid(t[2], t[0]), (h2 + h0) / 2.0), (centre, (h0 + h1 + h2) / 3.0)]
+                .iter()
+                .all(|(p, plane)| (h(*p) - plane).abs() <= tol)
+        };
+        if keep {
+            out.positions.extend(t);
+            out.normals.extend([n; 3]);
+            out.colors.extend([c; 3]);
+            continue;
+        }
+        let (ab, bc, ca) = (mid(t[0], t[1]), mid(t[1], t[2]), mid(t[2], t[0]));
+        todo.extend([([t[0], ab, ca], n, c), ([ab, t[1], bc], n, c), ([ca, bc, t[2]], n, c), ([ab, bc, ca], n, c)]);
+    }
+    out
+}
+
+/// Faces this short (m) are never split by `refine`.
+pub const REFINE_MIN_EDGE_M: f32 = 1.0;
+/// How far (m) the ground may bend away under a face before `refine` splits it.
+pub const REFINE_TOL_M: f32 = 0.03;
+
+/// Safety limit for `refine` per chunk.
+const MAX_REFINED_VERTICES: usize = 4_000_000;
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn refined_faces_keep_their_area_and_stay_small() {
+        let mut m = procgen::Mesh::new();
+        poly::fill(&mut m, &[[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]], 0.1, 3);
+        assert_eq!(refine(&m, 1.0, 0.03, |_, _| 0.0).positions.len(), m.positions.len(), "flat ground adds no faces");
+        let r = refine(&m, 4.0, 0.03, |x, z| (x * 0.7).sin() + (z * 0.4).cos());
+        let area = |m: &procgen::Mesh| -> f32 {
+            m.positions.as_chunks::<3>().0.iter().map(|t| ((t[1][0] - t[0][0]) * (t[2][2] - t[0][2]) - (t[2][0] - t[0][0]) * (t[1][2] - t[0][2])).abs() / 2.0).sum()
+        };
+        assert!((area(&r) - area(&m)).abs() < 1e-2);
+        assert!(r.positions.as_chunks::<3>().0.iter().all(|t| (t[0][0] - t[1][0]).hypot(t[0][2] - t[1][2]) <= 4.0 + 1e-4));
+        assert!(r.normals.iter().all(|n| n[1] > 0.99) && r.colors.iter().all(|&c| c == 3));
+    }
 
     fn plot(front_deg: f64) -> Plot {
         Plot::list(&json!({"plots": [{
@@ -752,7 +836,8 @@ mod tests {
         // parking: a row of five bays in front of the house and one behind it
         p.yard = Yard::Parking;
         let cars = yard(&kit, 5, &p, &style).cars;
-        assert!(!cars.is_empty() && cars.len() <= 10);
+        // a row in front; behind the house the drive takes part of the width
+        assert!(cars.len() > 5 && cars.len() <= 10, "{}", cars.len());
         assert!(cars.iter().all(|(c, _)| c[0].abs() < 7.0 && c[1].abs() < 15.0), "cars stand on the plot");
     }
 

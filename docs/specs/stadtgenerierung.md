@@ -70,7 +70,7 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Erst 2D, dann Weltkugel:** Das Stadtbild wird im flachen Plan geprüft und abgenommen (`PP_SVG_DIR=… cargo test -p sim --test town dump_city_plans -- --ignored`), erst danach im Spiel. Der Plan zeigt Gärten, gepflasterte Höfe, Stellplätze, unbebaute Grundstücke und Blockland ohne Grundstück in eigenen Farben; `PP_SVG_DEBUG` markiert offene Zeilenenden. Natürliches Aussehen hat Vorrang.
 - **Ring:** Die Ringstraße ist kein Kreis. Drei Wellen ziehen sie um bis zu `ring_swing_permille` nach innen und außen.
 - **Richtungsfeld:** Der Markt richtet nur noch seine nächste Umgebung aus (`field.market`), damit der Kern nicht in Kreisringen um den Markt liegt.
-- **Wahrzeichen:** Das Grundstück für Rathaus und Kirche ist 24 × 28 m, damit beide auch auf schiefem Grund Platz finden.
+- **Wahrzeichen:** Das Grundstück für Rathaus und Kirche war zuerst 24 × 28 m (jetzt 32 × 34 m, siehe Kirchplatz), damit beide auch auf schiefem Grund Platz finden.
 
 - **Kernrand:** Der Rand des Kerns ist kein Kreis (`centre.edge_swing_permille`). Reihenhäuser reichen an manchen Straßen weiter hinaus, Gärten an anderen weiter hinein.
 - **Lücken:** Ein Gartengrundstück nimmt in einer Kurve mehr Straßenfront, bis das Haus hinten seine Breite hat; ein Fächer in enger Kurve geht an die Nachbarn. In der bebauten Fläche bleiben höchstens 3 Prozent der Grundstücke leer. (Test: `cities_get_streets_blocks_plots_and_houses`)
@@ -79,6 +79,8 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Verästelte Außenbezirke (Keith, 08.12.2026):** Außerhalb des Kerns dürfen Straßen ab `dead_end_min_m` Länge blind enden. Die Außenbezirke sind damit kein geschlossenes Netz mehr, sondern haben Stichstraßen und Sackgassen und fransen nach außen aus. Im Kern bleibt jede Straße an beiden Enden angeschlossen.
 - **Parks (Keith, 08.12.2026):** Auf 2500 Einwohner kommt ein Park (`citizens_per_park`). Parks dürfen klein sein (ab 18 m Radius, `park_radius_m`) und auch im Kern liegen, nur nicht direkt am Markt (außerhalb eines Viertels des Kernradius).
 - **Ungleiche Grundstücke (Keith, 08.12.2026):** Grundstücke sind nicht alle gleich groß und nicht immer rechteckig. Etwa jedes fünfte Gartengrundstück nimmt 1,3 bis 2 mal so viel Straßenfront wie nötig (`wide_permille`), und jedes Grundstück reicht unterschiedlich tief in den Block, zwischen `reach_min_permille` und der ganzen Tiefe `reach_m`. Die Rückseiten der Gärten bilden so eine unregelmäßige Linie.
+- **Häuser an beiden Straßenseiten (Keith, 08.12.2026):** Im Kern soll an jeder Straßenseite eine Häuserfront stehen. Reihengrundstücke beginnen mit der kleinsten Tiefe und wachsen erst danach in den Block, damit die Zeile der Straße dahinter ihren Platz findet. Ein Block, der für zwei übliche Grundstückstiefen zu flach ist, bekommt trotzdem zwei Zeilen Rücken an Rücken mit kleinen Höfen (Stadthäuser). Ein schmaler Streifen zwischen zwei Straßen ab `strip_min_m` (9 m) bekommt Häuser, die von Straße zu Straße reichen. Parallele Straßen halten mindestens 85 Prozent des üblichen Abstands. Der Test misst im Kern den Anteil der Straßenseiten mit Hausfront (mindestens 76 Prozent, Ziel 90). (Test: `cities_get_streets_blocks_plots_and_houses`)
+- **Kirchplatz:** Rathaus und Kirche stehen auf einem Grundstück von 32 × 34 m mit Grün und wachsen wie Gärten in den Block, damit um sie keine leere Pflasterfläche bleibt.
 
 ### Straßennetz nach gemessenen Stadtmustern (Keith, 08.12.2026)
 

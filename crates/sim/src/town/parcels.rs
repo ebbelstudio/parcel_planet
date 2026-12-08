@@ -107,6 +107,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
         if central { &p.centre.plots } else { &p.plots }
     }
 
+    /// Least depth of a plot of either style, in decimetres.
+    fn least_depth(&self) -> u32 {
+        let p = self.inp.p;
+        p.centre.plots.depth_min_m.min(p.plots.depth_min_m) * 10
+    }
+
     fn central(&self, q: P) -> bool {
         in_core(
             q,
@@ -158,11 +164,22 @@ impl<'i> Placer<'i, '_, '_, '_> {
         // Both sides share the block; on a slanting road the border is
         // the line as far from one street as from the other.
         let shared = free * square / (1024 + square);
+        // A house and the least yard behind it.
+        let shallow = min - i64::from(style.back_min_m) * 10 + 10;
+        let half = (free - 2 * TOL_DM) / 2;
         if shared >= min {
             Some(shared.min(deep))
+        } else if style.attached && half >= shallow {
+            // Too shallow for two plots of the usual depth: both streets
+            // still get their row, with small yards back to back.
+            Some(half.min(min))
         } else if free - 2 * TOL_DM >= min {
             // A shallow block holds one row only.
             Some((free - 2 * TOL_DM).min(deep))
+        } else if style.strip_min_m > 0 && free - 2 * TOL_DM >= i64::from(style.strip_min_m) * 10 {
+            // A strip between two streets: its houses reach from one
+            // street to the other.
+            Some(free - 2 * TOL_DM)
         } else {
             None
         }
@@ -319,10 +336,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
         let (lo, hi) = bounds(&quad);
         self.grid.insert(id, lo, hi);
         self.quads.push(quad);
-        self.fixed.push(matches!(
-            kind,
-            Kind::Row { town: true } | Kind::Corner | Kind::Landmark
-        ));
+        self.fixed
+            .push(matches!(kind, Kind::Row { town: true } | Kind::Corner));
         let attached = matches!(kind, Kind::Row { .. } | Kind::Corner);
         let band = i64::from(p.stage_m.max(1)) * 10;
         let roll = rng.below(1000) as u32;
@@ -422,21 +437,29 @@ impl<'i> Placer<'i, '_, '_, '_> {
         }
         let (mut s1, narrowest) = found?;
         // A town house takes no more land than it stands on.
-        let town = matches!(kind, Kind::Row { town: true });
-        let (s0, _) = (
-            Side {
-                depth: if town {
-                    s0.depth.min(house_d + 10)
-                } else {
-                    s0.depth
-                },
-                ..s0
-            },
-            (),
-        );
-        if town {
-            s1.depth = s1.depth.min(house_d + 10);
+        // So does a row house on a plot of half a shallow block.
+        let least = i64::from(style.depth_min_m) * 10;
+        let town =
+            matches!(kind, Kind::Row { town: true }) || (row && s0.depth.min(s1.depth) < least);
+        let kind = if row { Kind::Row { town } } else { kind };
+        // Strips are for houses wall to wall only.
+        if !row && fixed.is_none() && s0.depth.min(s1.depth) < i64::from(self.least_depth()) {
+            return None;
         }
+        // Rows start with the least depth and grow later, so that the row
+        // of the street behind finds its room too.
+        let cap = if town {
+            house_d + 10
+        } else if row {
+            least
+        } else {
+            i64::MAX
+        };
+        let s0 = Side {
+            depth: s0.depth.min(cap),
+            ..s0
+        };
+        s1.depth = s1.depth.min(cap);
         let mut quad;
         let (mut d0, mut d1);
         loop {
@@ -469,9 +492,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 return None;
             }
             s1 = self.side(ch, s + w, fixed)?;
-            if town {
-                s1.depth = s1.depth.min(house_d + 10);
-            }
+            s1.depth = s1.depth.min(cap);
         }
         // Sides that cross before the back make no plot.
         let sound = |q: &[P; 4]| dist2(q[2], q[3]) >= 30 * 30 && convex(q);

@@ -643,3 +643,28 @@ fn boom_gate_closes_the_lane_and_stands_upright_when_open() {
     assert!(side(3) < 0.0 && side(5) > 0.0);
     assert!(crossing_sign(kit(), 3).socket_named("socket_text").is_some());
 }
+
+#[test]
+fn lamps_stand_beside_a_line_with_repeated_points() {
+    // a repeated point has no direction; the lamps must still stand at the
+    // side of the line, spread along it, not piled up on its first point
+    let line = [[0.0, 0.0], [0.0, 0.0], [40.0, 0.0], [40.0, 0.0]];
+    let spots = procgen::linear::lamp_spots(kit(), &line, 4.0);
+    assert!(spots.len() >= 2);
+    for (at, _) in &spots {
+        assert!(at[1].abs() < 1e-6, "on the ground: {at:?}");
+        assert!((at[2].abs() - 4.0).abs() < 1e-4, "set back from the line: {at:?}");
+    }
+    assert!(spots.windows(2).all(|w| w[1].0[0] > w[0].0[0]), "spread along the line");
+}
+
+#[test]
+fn roads_lie_flat_over_repeated_points() {
+    // a repeated point once turned the cross-section upright: a wall of
+    // asphalt stood up out of the street
+    let line = [[0.0, 0.0], [10.0, 0.0], [10.0, 0.0], [20.0, 5.0]];
+    let m = procgen::roads::along(kit(), 1, RoadClass::Street, RoadState::Finished, &line, 1.0, 7);
+    assert!(!m.positions.is_empty());
+    let top = m.positions.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+    assert!(top < 0.5, "highest point {top} m");
+}
