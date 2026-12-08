@@ -13,6 +13,7 @@
 //! The view never changes the game state: it advances time and reads.
 
 pub mod agents;
+pub mod anim;
 pub mod blocks;
 pub mod daylight;
 pub mod furniture;
@@ -185,6 +186,7 @@ impl Plugin for WorldPlugin {
         app.add_plugins((
             MaterialPlugin::<TerrainMaterial>::default(),
             MaterialPlugin::<sea::WaterMaterial>::default(),
+            anim::FigurePlugin { root: self.root.clone() },
         ))
             .insert_resource(style)
             .insert_resource(palette)

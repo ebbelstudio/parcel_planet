@@ -3,7 +3,7 @@
     id: "chr_mid_m_h",
     version: 1,
     prompt: "stocky man, round belly, short hair with oversized head, head about one fifth of body height, tidy casual clothes, hoodie, shoes, full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
-    meshy_tasks: [(stage: "concept", task_id: "01a25193-8cb0-70eb-9d83-63adf244f7fb", credits: 6), (stage: "restyle", task_id: "01a25194-62eb-73be-b5c7-eb3162618e91", credits: 6), (stage: "model", task_id: "01a25196-71f9-742b-a3f4-a12a30a9306f", credits: 15)],
+    meshy_tasks: [(stage: "concept", task_id: "01a25193-8cb0-70eb-9d83-63adf244f7fb", credits: 6), (stage: "restyle", task_id: "01a25194-62eb-73be-b5c7-eb3162618e91", credits: 6), (stage: "model", task_id: "01a25196-71f9-742b-a3f4-a12a30a9306f", credits: 15), (stage: "rig", task_id: "01a255cf-f7af-71de-b44f-121cba7d987a", credits: 5)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",
     post: (rotate_y_deg: 0, scale: (1.8293, 1.8293, 1.8293)),

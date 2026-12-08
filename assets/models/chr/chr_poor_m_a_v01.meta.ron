@@ -3,7 +3,7 @@
     id: "chr_poor_m_a",
     version: 1,
     prompt: "boy child about eight years old, messy short hair with oversized head, head about one fifth of body height, worn simple clothes in muted colors, small patch on the trousers, work jacket, shoes, full body character, A-pose, big head, simple clothing in plain colors, friendly face without detailed features, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
-    meshy_tasks: [(stage: "concept", task_id: "01a25193-8cdd-71cc-905e-85f0020cfe60", credits: 6), (stage: "restyle", task_id: "01a25194-3630-745f-9698-08e9dafa0ea5", credits: 6), (stage: "model", task_id: "01a25196-6d97-74aa-891d-463f3122a8cc", credits: 15)],
+    meshy_tasks: [(stage: "concept", task_id: "01a25193-8cdd-71cc-905e-85f0020cfe60", credits: 6), (stage: "restyle", task_id: "01a25194-3630-745f-9698-08e9dafa0ea5", credits: 6), (stage: "model", task_id: "01a25196-6d97-74aa-891d-463f3122a8cc", credits: 15), (stage: "rig", task_id: "01a255d0-7229-7284-a482-02be8e5502d6", credits: 5)],
     meshy_model: "meshy-t2.5",
     created: "2026-12-07",
     post: (rotate_y_deg: 0, scale: (1.3331, 1.3331, 1.3331)),

@@ -18,7 +18,8 @@ pub struct Args {
     pub control_port: Option<u16>,
     pub logs_dir: PathBuf,
     pub crashes_dir: PathBuf,
-    /// `world` (3D city of a local game, default) or `gallery` (UI components).
+    /// `world` (3D city of a local game, default), `gallery` (UI components) or
+    /// `figures` (animation gallery).
     pub view: View,
     pub seed: u64,
     pub setup: String,
@@ -33,6 +34,8 @@ pub struct Args {
 pub enum View {
     World,
     Gallery,
+    /// Animation gallery: every clip on a few figures.
+    Figures,
 }
 
 impl Default for Args {
@@ -94,7 +97,8 @@ impl Args {
                     a.view = match value()?.as_str() {
                         "world" => View::World,
                         "gallery" => View::Gallery,
-                        other => return Err(format!("--view: world or gallery, not {other}")),
+                        "figures" => View::Figures,
+                        other => return Err(format!("--view: world, gallery or figures, not {other}")),
                     }
                 }
                 "--seed" => a.seed = value()?.parse().map_err(|e| format!("--seed: {e}"))?,

@@ -1,0 +1,86 @@
+{
+  "_doc": "Figure animation plan (docs/specs/animation.md). Every figure is rigged on the same skeleton template, library clips are applied once to the reference figure and carried over to all figures by bone name. The game plays a clip by its 'name'. \"key\" is the clip name Meshy gives the library action in its files. Walking clips come with their travel; the pipeline measures it (cycle_m) and then removes it (in_place).",
+  "rig": {
+    "skeleton_template": "mixamo",
+    "height_m": 1.7
+  },
+  "reference": "chr_mid_f_a",
+  "crossfade_s": 0.2,
+  "resample_tolerance": 0.0005,
+  "standing_clip": "idle",
+  "clips": [
+    {
+      "name": "idle",
+      "source": "library",
+      "action_id": 0,
+      "key": "Idle",
+      "loop": true
+    },
+    {
+      "name": "walk",
+      "source": "library",
+      "action_id": 30,
+      "key": "Casual_Walk",
+      "loop": true,
+      "in_place": true
+    },
+    {
+      "name": "wait",
+      "source": "library",
+      "action_id": 338,
+      "key": "Short_Breathe_and_Look_Around",
+      "loop": true
+    },
+    {
+      "name": "door_open",
+      "source": "library",
+      "action_id": 285,
+      "key": "open_door",
+      "loop": false
+    },
+    {
+      "name": "walk_carry_bag",
+      "source": "library",
+      "action_id": 43,
+      "key": "Handbag_Walk",
+      "loop": true,
+      "in_place": true
+    },
+    {
+      "name": "walk_carry_box",
+      "source": "library",
+      "action_id": 551,
+      "key": "Carry_Heavy_Object_Walk",
+      "loop": true,
+      "in_place": true
+    },
+    {
+      "name": "sit",
+      "source": "library",
+      "action_id": 33,
+      "key": "Chair_Sit_Idle_M",
+      "loop": true
+    },
+    {
+      "name": "talk",
+      "source": "library",
+      "action_id": 56,
+      "key": "Stand_and_Chat",
+      "loop": true
+    },
+    {
+      "name": "sit_down",
+      "source": "library",
+      "action_id": 57,
+      "key": "Stand_to_Sit_Transition_M",
+      "loop": false
+    },
+    {
+      "name": "stand_up",
+      "source": "library",
+      "action_id": 53,
+      "key": "Sit_to_Stand_Transition_M",
+      "loop": false
+    }
+  ]
+}
