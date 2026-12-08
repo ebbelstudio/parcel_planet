@@ -84,6 +84,9 @@ WorldStyle(
     road_lift_m: 0.08,
     curb_radius_m: 5.0,
     bend_radius_m: 14.0,
+    // Blind streets end in a turning circle: asphalt this far past the
+    // carriageway edge, with the sidewalk running round it.
+    turning_extra_m: 2.5,
 
     // Paint of the vehicle models (material firm_primary): cars pick one per citizen,
     // buses use the operator colour (one operator until the game has bus companies).

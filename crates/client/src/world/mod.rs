@@ -115,6 +115,10 @@ pub struct CityView {
     /// Street furniture: props for the scatter, advertising spaces.
     pub street_props: Vec<(String, Transform)>,
     pub adverts: Vec<(furniture::Item, Vec3)>,
+    /// Lamps left out because they would stand on a carriageway (scene x, z).
+    pub lamps_dropped: Vec<[f32; 2]>,
+    /// Ends of blind streets (scene x, z).
+    pub dead_ends: Vec<[f32; 2]>,
     /// Street props and advertising spaces placed along the streets.
     pub furniture_placed: (usize, usize),
     /// Plots with a drive and with a gateway (`city.plots` access).
@@ -665,6 +669,7 @@ fn start_game(
         lift: style.road_lift_m,
         curb_radius: style.curb_radius_m,
         bend_radius: style.bend_radius_m,
+        turning_extra: style.turning_extra_m,
     };
     let streets = streets::build(&kit, &layout, &net, &grid, &frame, &style.furniture);
     let cover_started = std::time::Instant::now();
@@ -698,6 +703,8 @@ fn start_game(
         end_walls: 0,
         street_props: streets.props,
         adverts: streets.adverts,
+        lamps_dropped: streets.lamps_dropped,
+        dead_ends: streets.dead_ends,
         cover: cover.chunks,
         gardens: HashMap::default(),
         flowers: cover.flowers,
@@ -1116,6 +1123,8 @@ pub fn stats(world: &mut World) -> Value {
         "plots_with_drive": view.plot_access.0,
         "plots_with_gateway": view.plot_access.1,
         "end_walls": view.end_walls,
+        "lamps_dropped": view.lamps_dropped,
+        "dead_ends": view.dead_ends,
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,

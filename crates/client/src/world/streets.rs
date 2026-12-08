@@ -35,6 +35,8 @@ pub struct Layout {
     pub curb_radius: f32,
     /// Centre-line radius for sharp bends inside a street, metres.
     pub bend_radius: f32,
+    /// Turning circle at a blind end: radius past the carriageway edge, metres.
+    pub turning_extra: f32,
 }
 
 /// Street class from its key (`lane`, `street`, `main`, `avenue`).
@@ -149,8 +151,9 @@ pub fn up_tri(m: &mut procgen::Mesh, a: V3, b: V3, c: V3, color: u8) {
 
 /// Junction plate at the origin: asphalt between the carriageway ends of all
 /// arms with rounded curb corners, sidewalk between neighbouring arms up to
-/// where their house lines meet. Arms sorted by angle.
-fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> procgen::Mesh {
+/// where their house lines meet. Arms sorted by angle. Also gives the
+/// outline of its asphalt.
+fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen::Mesh, Vec<[f32; 2]>) {
     let mut m = procgen::Mesh::new();
     let road_y = kit.num("road.surface_height");
     let walk_y = kit.num("road.curb_height");
@@ -182,7 +185,31 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> procgen:
         super::poly::fill(&mut m, &walk_poly, walk_y, walk);
     }
     super::poly::fill(&mut m, &road, road_y, asphalt);
-    m
+    (m, road)
+}
+
+/// Turning circle at the blind end of a street (at the origin, the street
+/// leaving along `arm.dir`): asphalt of `radius`, the sidewalk running round
+/// it except where the street comes in. Also gives the asphalt outline.
+fn turning_circle(kit: &Kit, arm: &Arm, radius: f32) -> (procgen::Mesh, Vec<[f32; 2]>) {
+    const STEPS: usize = 32;
+    let mut m = procgen::Mesh::new();
+    let at = |r: f32, a: f32| [r * a.cos(), r * a.sin()];
+    let road: Vec<[f32; 2]> = (0..STEPS).map(|k| at(radius, std::f32::consts::TAU * k as f32 / STEPS as f32)).collect();
+    super::poly::fill(&mut m, &road, kit.num("road.surface_height"), kit.color("road.asphalt"));
+    // the sidewalk ring leaves a gap as wide as the carriageway for the street
+    let walk = arm.half_width - arm.half_road;
+    if walk > 0.05 {
+        let toward = arm.dir.y.atan2(arm.dir.x);
+        let gap = (arm.half_road / radius).clamp(0.0, 1.0).asin();
+        let (from, to) = (toward + gap, toward + std::f32::consts::TAU - gap);
+        let n = STEPS;
+        let arc = |r: f32| (0..=n).map(move |k| at(r, from + (to - from) * k as f32 / n as f32));
+        let mut ring: Vec<[f32; 2]> = arc(radius + walk).collect();
+        ring.extend(arc(radius).collect::<Vec<_>>().into_iter().rev());
+        super::poly::fill(&mut m, &ring, kit.num("road.curb_height"), kit.color("road.sidewalk"));
+    }
+    (m, road)
 }
 
 /// Where the line through `p` along `d` meets the line through `q` along
@@ -201,7 +228,7 @@ pub fn build(
     frame: &WorldFrame,
     furnish: &super::style::FurnitureStyle,
 ) -> Streets {
-    let Layout { seed, chunk_cells, lift, curb_radius, bend_radius } = *layout;
+    let Layout { seed, chunk_cells, lift, curb_radius, bend_radius, turning_extra } = *layout;
     let scene = |n: usize| {
         let p = frame.to_scene(net.nodes[n].0, net.nodes[n].1, 0.0);
         Vec2::new(p.x, p.z)
@@ -238,6 +265,16 @@ pub fn build(
         outward.insert((*chain.nodes.last().unwrap(), *chain.segments.last().unwrap()), line.into_iter().rev().collect());
     }
     let mut trims = vec![0.0f32; net.nodes.len()];
+    // a blind end: the band stops where its curbs meet the turning circle,
+    // whose centre lies `turning_extra` back along the street
+    for (node, list) in arms.iter().enumerate() {
+        if let [(_, a)] = list.as_slice() {
+            // the circle sits back along the street, so that it reaches past
+            // the end no further than the street itself would
+            let r = a.half_road + turning_extra;
+            trims[node] = turning_extra + (r * r - a.half_road * a.half_road).sqrt();
+        }
+    }
     for (node, list) in arms.iter_mut().enumerate() {
         if bend[node] || list.len() < 2 {
             continue;
@@ -291,6 +328,11 @@ pub fn build(
     };
     let mut props: Vec<(String, Transform)> = Vec::new();
     let mut adverts: Vec<(furniture::Item, Vec3)> = Vec::new();
+    // lamps wait until every carriageway is known, so that none stands on one
+    let mut lamps: Vec<Lamp> = Vec::new();
+    // with their bounds (min x, min z, max x, max z)
+    let mut roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)> = Vec::new();
+    let mut plates: Vec<([f32; 4], Vec<[f32; 2]>)> = Vec::new();
     for chain in chain_list {
         let s = &net.segments[chain.segments[0]];
         let line: Vec<[f32; 2]> = chain.nodes.iter().map(|&n| scene(n).to_array()).collect();
@@ -317,9 +359,11 @@ pub fn build(
         }
         let centre = Vec2::from(pts[pts.len() / 2]);
         let k = squeeze(kit, s.class, s.width);
+        let road_at = roads.len();
         let key = chain.segments[0] as u64;
         let mesh = procgen::roads::along(kit, seed, s.class, RoadState::Finished, &pts, k, key);
         put(centre, &mesh, Place::default());
+        roads.push((bounds(&pts), pts.clone(), s.class.carriageway(kit) / 2.0 * k));
         // lamps on one side of lanes and streets, on both sides of main roads
         // lamps start clear of the zebra crossings
         let lit = super::poly::cut(&pts, LAMP_START_M, LAMP_START_M);
@@ -340,8 +384,10 @@ pub fn build(
                 }
             }
             for (n, side) in sides.iter().enumerate() {
-                let lamps = procgen::linear::lamps_along(kit, seed, side, offset, key * 2 + n as u64);
-                put(centre, &lamps, Place::default());
+                let key = (key * 2 + n as u64).wrapping_mul(1000);
+                for (i, (at, yaw)) in procgen::linear::lamp_spots(kit, side, offset).into_iter().enumerate() {
+                    lamps.push(Lamp { road: road_at, offset, at, yaw, key: key.wrapping_add(i as u64) });
+                }
             }
         }
         let side = furniture::Side {
@@ -367,13 +413,24 @@ pub fn build(
         }
     }
     for (node, list) in arms.iter().enumerate() {
+        if let [(_, a)] = list.as_slice() {
+            let c = scene(node) + a.dir * turning_extra;
+            let (circle, road) = turning_circle(kit, a, a.half_road + turning_extra);
+            put(c, &circle, Place::at([c.x, 0.0, c.y]));
+            let road: Vec<[f32; 2]> = road.iter().map(|p| [p[0] + c.x, p[1] + c.y]).collect();
+            plates.push((bounds(&road), road));
+            continue;
+        }
         if list.len() < 2 || bend[node] {
             continue;
         }
         let c = scene(node);
         let a: Vec<Arm> = list.iter().map(|x| x.1).collect();
         let t = trims[node];
-        put(c, &junction_plate(kit, &a, t, curb_radius), Place::at([c.x, 0.0, c.y]));
+        let (plate, road) = junction_plate(kit, &a, t, curb_radius);
+        put(c, &plate, Place::at([c.x, 0.0, c.y]));
+        let road: Vec<[f32; 2]> = road.iter().map(|p| [p[0] + c.x, p[1] + c.y]).collect();
+        plates.push((bounds(&road), road));
         if a.len() < 3 {
             continue;
         }
@@ -409,6 +466,29 @@ pub fn build(
             }
         }
     }
+    // a lamp of one street can come to stand on another street or on a
+    // junction near its own end (in bends, at squares): those stay away
+    let mut lamps_dropped = Vec::new();
+    for l in &lamps {
+        let p = [l.at[0], l.at[2]];
+        let near = |b: &[f32; 4], m: f32| p[0] >= b[0] - m && p[0] <= b[2] + m && p[1] >= b[1] - m && p[1] <= b[3] + m;
+        let on_road = plates.iter().any(|(b, road)| near(b, 0.0) && super::poly::contains(road, p))
+            || roads.iter().enumerate().any(|(i, (b, line, half))| {
+                if !near(b, l.offset.max(*half) + LAMP_CLEAR_M) {
+                    return false;
+                }
+                let d = super::poly::distance_to(line, p);
+                // on its own street a lamp comes closer than its set-back only
+                // where the line bends tighter than that
+                if i == l.road { d < l.offset - LAMP_CLEAR_M } else { d < half + LAMP_CLEAR_M }
+            });
+        if on_road {
+            lamps_dropped.push(p);
+            continue;
+        }
+        let lamp = procgen::linear::lamp(kit, seed, l.key);
+        put(Vec2::new(p[0], p[1]), &lamp, Place::at(l.at).yaw(l.yaw));
+    }
     let drape = |map: HashMap<(usize, usize), procgen::Mesh>| -> HashMap<(usize, usize), Mesh> {
         map.into_iter()
             .map(|(chunk, mesh)| {
@@ -426,7 +506,8 @@ pub fn build(
             })
             .collect()
     };
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts }
+    let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
@@ -440,7 +521,30 @@ pub struct Streets {
     pub props: Vec<(String, Transform)>,
     /// Advertising columns and poster boards with their ground point.
     pub adverts: Vec<(furniture::Item, Vec3)>,
+    /// Lamps left out because they would stand on a carriageway (scene x, z).
+    pub lamps_dropped: Vec<[f32; 2]>,
+    /// Ends of blind streets (scene x, z).
+    pub dead_ends: Vec<[f32; 2]>,
 }
+
+/// A lamp waiting for its place: the road it belongs to (an index into the
+/// roads of `build`) and its set-back from that road's line, foot point,
+/// yaw and key.
+struct Lamp {
+    road: usize,
+    offset: f32,
+    at: [f32; 3],
+    yaw: f32,
+    key: u64,
+}
+
+/// Bounds of a polyline: min x, min z, max x, max z.
+fn bounds(pts: &[[f32; 2]]) -> [f32; 4] {
+    pts.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])])
+}
+
+/// Clearance (m) between a lamp and the edge of another carriageway.
+const LAMP_CLEAR_M: f32 = 0.3;
 
 /// Pools of lamp light on the ground: a disc of `radius` under every lamp,
 /// bright in the middle and fading out to its rim (vertex alpha), for an
@@ -560,10 +664,25 @@ mod tests {
         let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
         for r in [0.0, 5.0] {
             let arms = [arm(0.0, 5.0), arm(100.0, 4.0), arm(230.0, 6.0)];
-            let m = junction_plate(&kit, &arms, trim(&arms, r), r);
-            assert!(!m.is_empty());
+            let (m, road) = junction_plate(&kit, &arms, trim(&arms, r), r);
+            assert!(!m.is_empty() && road.len() >= 6);
             assert!(m.normals.iter().all(|n| n[1] > 0.99));
         }
+    }
+
+    #[test]
+    fn turning_circles_leave_the_way_in_open() {
+        let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let a = arm(0.0, 5.0);
+        let radius = a.half_road + 2.5;
+        let (m, road) = turning_circle(&kit, &a, radius);
+        assert!(m.normals.iter().all(|n| n[1] > 0.99), "faces up");
+        assert!(road.iter().all(|p| (Vec2::from(*p).length() - radius).abs() < 1e-3));
+        // no sidewalk where the street comes in (along +x, within its carriageway)
+        let walk_y = kit.num("road.curb_height");
+        let blocked = m.positions.iter().filter(|p| (p[1] - walk_y).abs() < 1e-4).any(|p| p[0] > 0.0 && p[2].abs() < a.half_road - 0.05);
+        assert!(!blocked);
+        assert!(m.positions.iter().any(|p| (p[1] - walk_y).abs() < 1e-4 && p[0] < -radius), "sidewalk round the far side");
     }
 
     #[test]

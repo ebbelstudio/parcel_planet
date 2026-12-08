@@ -46,6 +46,9 @@ pub struct WorldStyle {
     pub curb_radius_m: f32,
     /// Centre-line radius that rounds a sharp bend between two street pieces.
     pub bend_radius_m: f32,
+    /// How far the turning circle at the end of a blind street reaches past
+    /// the carriageway edge, metres.
+    pub turning_extra_m: f32,
     pub car_colors: Vec<String>,
     pub bus_color: String,
     pub start_hour: u64,
