@@ -87,9 +87,6 @@ impl Stands {
             let Some(acc) = net.access.get(pi).copied().flatten() else {
                 continue;
             };
-            if p.access == PlotAccess::None {
-                continue;
-            }
             let (c, fd) = ((i64::from(p.x_dm), i64::from(p.y_dm)), i64::from(p.front_deg));
             let (s, co) = crate::trig::dir(fd);
             let f = (s * crate::roads::S / 1024, co * crate::roads::S / 1024);
@@ -104,23 +101,33 @@ impl Stands {
             let side = if p.house_side == 0 { 1 } else { -i64::from(p.house_side) };
             let beside = side * (half_w - 15).max(0);
             let back = i64::from(p.depth_dm) / 2;
-            let spots: Vec<(StandKind, P)> = match p.yard {
-                Yard::Garage => vec![(StandKind::Garage, at(beside, back))],
-                Yard::Parking => vec![
-                    (StandKind::Lot, at(-15, back + 40)),
-                    (StandKind::Lot, at(15, back + 40)),
-                ],
-                // no way in from the street: the residents park outside
-                Yard::Paved | Yard::Garden => Vec::new(),
-            };
-            for (kind, at) in spots {
+            let mut spots: Vec<(StandKind, P, i64)> = Vec::new();
+            if p.stalls > 0 {
+                // a business: its staff and customer stalls in the yard
+                // or, without a drive, before the house
+                let yard = p.access != PlotAccess::None || p.hall_yard.is_some();
+                for (along, back, nose) in stalls(p, (a, f, c), yard) {
+                    spots.push((StandKind::Lot, at(along, back), (fd + nose).rem_euclid(360)));
+                }
+            } else if p.access != PlotAccess::None {
+                match p.yard {
+                    Yard::Garage => spots.push((StandKind::Garage, at(beside, back), fd)),
+                    Yard::Parking => {
+                        spots.push((StandKind::Lot, at(-15, back + 40), fd));
+                        spots.push((StandKind::Lot, at(15, back + 40), fd));
+                    }
+                    // no way in from the street: the residents park outside
+                    Yard::Paved | Yard::Garden => {}
+                }
+            }
+            for (kind, at, heading_deg) in spots {
                 on_plot[pi].push(list.len() as u32);
                 list.push(Stand {
                     kind,
                     plot: pi as u32,
                     way: NONE,
                     at,
-                    heading_deg: fd,
+                    heading_deg,
                     access: acc,
                 });
             }
@@ -204,6 +211,67 @@ impl Stands {
             + self.cells.iter().map(|v| v.capacity() * 4 + 24).sum::<usize>()
             + self.cell_of.capacity() * 4
     }
+}
+
+/// Width and length of a stall on a plot, and the aisle between rows.
+const STALL_W: i64 = 25;
+const STALL_L: i64 = 50;
+const AISLE: i64 = 60;
+
+/// Stalls of a business plot in its frame (along to the right of the
+/// front, back from the front line) with the turn of the car's nose from
+/// the front direction: in the yard in rows facing an aisle, from the back
+/// of the plot towards the house; without a drive in one row before the
+/// house (crosswise where the front garden is deep enough, else lengthwise).
+/// Never on the house, never outside the plot's rectangle.
+fn stalls(p: &crate::town::Plot, (a, f, c): (P, P, P), yard: bool) -> Vec<(i64, i64, i64)> {
+    let (w, d) = (i64::from(p.width_dm), i64::from(p.depth_dm));
+    let house = p.house.map(|h| {
+        let rel = (i64::from(h.x_dm) - c.0, i64::from(h.y_dm) - c.1);
+        let along = (rel.0 * a.0 + rel.1 * a.1) / crate::roads::S;
+        let back = -(rel.0 * f.0 + rel.1 * f.1) / crate::roads::S;
+        let (hw, hd) = (i64::from(h.width_dm) / 2, i64::from(h.depth_dm) / 2);
+        (along - hw, along + hw, back - hd, back + hd)
+    });
+    let clear = |along: i64, back: i64, half_a: i64, half_b: i64| {
+        along - half_a >= -w / 2
+            && along + half_a <= w / 2
+            && back - half_b >= 0
+            && back + half_b <= d
+            && house.is_none_or(|(a0, a1, b0, b1)| {
+                along + half_a <= a0 || along - half_a >= a1 || back + half_b <= b0 || back - half_b >= b1
+            })
+    };
+    let want = usize::from(p.stalls);
+    let mut out = Vec::new();
+    let row = |back: i64, half_a: i64, half_b: i64, nose: i64, out: &mut Vec<(i64, i64, i64)>| {
+        let step = 2 * half_a;
+        let mut along = -w / 2 + half_a;
+        while along + half_a <= w / 2 && out.len() < want {
+            if clear(along, back, half_a, half_b) {
+                out.push((along, back, nose));
+            }
+            along += step;
+        }
+    };
+    if yard {
+        // pairs of rows nose to the aisle, from the back
+        let mut back = d - STALL_L / 2;
+        let mut nose = 0;
+        while back - STALL_L / 2 >= 0 && out.len() < want {
+            row(back, STALL_W / 2, STALL_L / 2, nose, &mut out);
+            back -= if nose == 0 { STALL_L + AISLE } else { STALL_L };
+            nose = 180 - nose;
+        }
+    } else {
+        let front = i64::from(p.front_dm);
+        if front >= STALL_L {
+            row(STALL_L / 2, STALL_W / 2, STALL_L / 2, 180, &mut out);
+        } else if front >= STALL_W {
+            row(STALL_W / 2, 30, STALL_W / 2, 90, &mut out);
+        }
+    }
+    out
 }
 
 /// Stands in the parking strips of streets and main roads, one every

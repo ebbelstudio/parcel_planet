@@ -136,3 +136,40 @@ fn parking_survives_save_and_load() {
         b.query("city.parking", &json!({"city": 0})).unwrap()
     );
 }
+
+/// Businesses park their staff and customers on their own stalls (town
+/// generation gives the number, `Plot::stalls`): in the yard, or before
+/// the house without a drive; never on the house.
+#[test]
+fn business_stalls_are_lot_stands_off_the_house() {
+    let g = game(11, 6000);
+    let st = &g.state().streets[0];
+    let net = g.roads(0);
+    let (mut want, mut got) = (0usize, 0usize);
+    for (pi, p) in st.plots.iter().enumerate() {
+        if p.stalls == 0 {
+            continue;
+        }
+        want += usize::from(p.stalls);
+        let stands = &net.stands.on_plot[pi];
+        assert!(stands.len() <= usize::from(p.stalls), "plot {pi}: more stands than stalls");
+        got += stands.len();
+        let Some(h) = p.house else { continue };
+        for &i in stands {
+            let s = &net.stands.list[i as usize];
+            assert_eq!(s.kind, StandKind::Lot);
+            // the car's centre is not inside the house
+            let (s_deg, c_deg) = sim::trig::dir(i64::from(p.front_deg));
+            let rel = (s.at.0 - i64::from(h.x_dm), s.at.1 - i64::from(h.y_dm));
+            let fwd = (rel.0 * s_deg + rel.1 * c_deg).abs() / 1024;
+            let side = (rel.0 * c_deg - rel.1 * s_deg).abs() / 1024;
+            assert!(
+                fwd >= i64::from(h.depth_dm) / 2 || side >= i64::from(h.width_dm) / 2,
+                "plot {pi}: stall {:?} on the house",
+                s.at
+            );
+        }
+    }
+    assert!(want > 0, "the test town has businesses with stalls");
+    assert!(got * 10 >= want * 8, "{got} of {want} stalls laid out");
+}

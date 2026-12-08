@@ -11,7 +11,7 @@ Die Stellplätze werden aus dem Spurnetz und den Grundstücken abgeleitet und ni
 | Art | Wo | Wer |
 | --- | --- | --- |
 | `street_bay` | im Parkstreifen neben der Fahrbahn, alle 6 m (`bay_dm`) auf beiden Seiten | alle |
-| `lot` | zwei Stellplätze im Hof eines Grundstücks mit Parkplätzen, erreichbar über Zufahrt oder Durchfahrt (Hinterhof) | alle, zuerst die Bewohner |
+| `lot` | Betriebe: so viele Stellplätze wie `Plot::stalls` der Stadtgenerierung (Angestellte und Kunden), im Hof in Reihen 2,5 × 5 m mit 6 m Fahrgasse, ohne Zufahrt in einer Reihe vor dem Haus (quer ab 5 m Vorgarten, sonst längs); Wohnhäuser mit Parkplätzen im Hof: zwei, erreichbar über Zufahrt oder Durchfahrt (Hinterhof) | alle, zuerst die Bewohner |
 | `garage` | in der Garage neben dem Haus; das Auto ist nicht zu sehen | nur die Bewohner |
 | `bus_bay` | in der Mitte von Hauptstraßen ab 150 m (`bus_bay_min_way_dm`), 35 m lang (`bus_bay_dm`), 2,5 m tief | nur Busse |
 
@@ -28,6 +28,8 @@ Die Stellplätze werden aus dem Spurnetz und den Grundstücken abgeleitet und ni
 
 ## Fahrt und Fußweg
 
+- **Abbiegen in Kurven (Keith, 08.12.2026):** Ein Auto verlässt die Spur eine Wende (3 m) vor der Zufahrt oder dem Stellplatz und fädelt eine Wende danach ein, nur auf der Spur seiner Straßenseite. `drive_out` und `drive_in` in `car.trip` sind Bézier-Bögen in Fahrtrichtung, aus der Parklücke als S-Bogen; kein Rückwärtsfahren. Kreuzungsbögen und Wendekreise folgen den Tangenten der Spuren ohne Knick.
+
 - Der Fahrer geht von der Tür zum Stellplatz, steigt dort ein, fährt vom Zugang des Stellplatzes los, steigt am Stellplatz des Ziels aus und geht zur Tür.
 - Die Fahrt (`car.trip`) beginnt und endet an der Spur neben dem Stellplatz. Bei Stellplätzen auf dem Grundstück ist das die Spur vor der Zufahrt; den Weg über die Zufahrt zeigt die Darstellung.
 
@@ -41,5 +43,7 @@ Die Stellplätze werden aus dem Spurnetz und den Grundstücken abgeleitet und ni
 - **Tests in `crates/sim/tests/parking.rs`:**
   - Stellplätze an der Straße liegen neben der Fahrbahn, die Testwelt hat alle Arten außer Busbuchten.
   - Fast jedes parkende Auto hat einen Stellplatz, keines steht in einer Busbucht.
+  - Betriebe haben mindestens 80 % ihrer Stellplätze als `lot`, keiner auf dem Haus.
   - Fahrer steigen am Stellplatz aus.
+- **Wächter `cars_drive_round_corners_without_jumps`** (`crates/sim/tests/traffic.rs`): Die ganze Fahrt vom Stellplatz über Spuren und Kreuzungen zum Stellplatz hat keine Lücke und keine Ecke über 60° je Meter.
   - Laden und Speichern ändert nichts.
