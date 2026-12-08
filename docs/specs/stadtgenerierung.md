@@ -188,7 +188,7 @@ Keith zu einem Bild des Zentrums: Im dicht besiedelten Kern soll es keine große
 - Im Kern teilt eine 10 m breite Gasse jeden Block, dessen Mitte weiter als `streets.net.split_room_m.0` (44 m) von jeder Straße liegt, der also tiefer als etwa 88 m ist. Die Gasse läuft gerade und längs durch den Block; die Hälften werden erneut geprüft. Die Grenze ist so gewählt, dass in beiden Hälften noch zwei Reihen Grundstücke Rücken an Rücken Platz haben (je mindestens 16 m tief): Bei kleineren Werten zeigen zu viele Häuser der Gasse den Rücken (bei 35 m nur noch 65 % Fronten zur Straße statt über 84 %).
 - Die Gassen werden in das bereits aufgeräumte Netz gelegt (`Net::settle`): erst fallen spitze Einmündungen, nahe Kreuzungen und Sackgassen weg, dann kommen die Gassen. Vorher gingen viele Gassen beim Aufräumen wieder verloren, weil sie an einer Straße endeten, die danach wegfiel.
 - Eine Gasse endet nie näher als `streets.junction_apart_m` an einer bestehenden Kreuzung und nie flacher als `streets.junction_min_deg`. Passt die Mitte nicht, rückt sie bis zu 20 m zur Seite.
-- Gemessen an vier Städten (Startwert 5): Die Hälfte der Kernblöcke ist höchstens 66 m tief, 90 % höchstens 87 m (vorher 132 m), 98 % höchstens 118 m (vorher 223 m), der tiefste 128 m (vorher 226 m). Die Reste sind verwinkelte Blöcke, durch die keine gerade Gasse passt.
+- Gemessen an vier Städten (Startwert 5): Die Hälfte der Kernblöcke ist höchstens 66 m tief, 90 % höchstens 86 m (vorher 132 m), 98 % höchstens 149 m (vorher 223 m), der tiefste 164 m (vorher 226 m). Die Reste sind verwinkelte Blöcke, durch die keine gerade Gasse passt.
 - Wächter: `core_blocks_are_shallow` in `crates/sim/tests/town.rs`.
 
 ### Nutzung der Straßen (Keith, 08.12.2026)
