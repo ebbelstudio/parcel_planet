@@ -368,6 +368,7 @@ pub struct YardParts {
 /// a lawn with a path to the door, a garage with a driveway and a car,
 /// parking bays with cars on asphalt, or paving. Fences come separately
 /// (`fences`), because neighbours share them.
+#[cfg(test)]
 pub fn yard(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle) -> YardParts {
     yard_with(kit, seed, plot, style, None)
 }

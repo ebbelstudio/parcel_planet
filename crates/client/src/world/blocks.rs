@@ -234,7 +234,8 @@ fn courtyard_lawn(m: &mut procgen::Mesh, area: &[[f32; 2]], lots: &[Vec<[f32; 2]
         pts.iter().fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])]))
     };
     let (min, max) = bounds(area);
-    let lots: Vec<(&Vec<[f32; 2]>, ([f32; 2], [f32; 2]))> = lots.iter().map(|l| (l, bounds(l))).filter(|(_, (lo, hi))| hi[0] >= min[0] && lo[0] <= max[0] && hi[1] >= min[1] && lo[1] <= max[1]).collect();
+    type Boxed<'a> = (&'a Vec<[f32; 2]>, ([f32; 2], [f32; 2]));
+    let lots: Vec<Boxed> = lots.iter().map(|l| (l, bounds(l))).filter(|(_, (lo, hi))| hi[0] >= min[0] && lo[0] <= max[0] && hi[1] >= min[1] && lo[1] <= max[1]).collect();
     let mut z = min[1];
     while z < max[1] {
         let zc = z + row / 2.0;
