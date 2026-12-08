@@ -109,7 +109,6 @@ ui-balance-score-minutes = { $minutes } Min.
 ui-balance-score-per-km = Ø Zustellzeit je km
 ui-balance-score-per-km-value = { $minutes } Min. { $seconds } s
 ui-balance-score-none = noch keine Zustellungen
-ui-hud-balance = Kontostand
 ui-hud-place = Platz { $rank } von { $firms }
 ui-hud-place-explain = Platz in der Rangliste. Der Balken zeigt, wie nah du der Firma auf dem Platz davor bist.
 ui-hud-day = { $weekday } · Tag { $day }

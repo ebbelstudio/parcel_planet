@@ -100,11 +100,18 @@ impl Game {
             "customs.rates" => Ok(self.q_customs_rates()),
             "customs.plan" => self.q_customs_plan(args),
             "city.list" => Ok(json!({
-                "cities": self.state.cities.iter().map(|c| json!({
-                    "city": c.id, "country": c.country, "name": c.name,
-                    "population": c.population, "face": c.center.face,
-                    "x": c.center.x_m, "y": c.center.y_m,
-                })).collect::<Vec<_>>()
+                "cities": self.state.cities.iter().map(|c| {
+                    let ci = c.id.index();
+                    let t = self.local.time(&self.rules.clock, ci, self.state.tick);
+                    json!({
+                        "city": c.id, "country": c.country, "name": c.name,
+                        "population": c.population, "face": c.center.face,
+                        "x": c.center.x_m, "y": c.center.y_m,
+                        "utc_offset_minutes": self.local.offset_minutes(ci),
+                        "local": { "day": t.day, "weekday": t.weekday, "hour": t.hour, "minute": t.minute },
+                        "local_minute": u32::from(t.hour) * 60 + u32::from(t.minute),
+                    })
+                }).collect::<Vec<_>>()
             })),
             "country.list" => Ok(self.q_countries()),
             "terrain.sample" => {
@@ -995,6 +1002,8 @@ impl Game {
             "ticks_per_day": self.rules.clock.ticks_per_day,
             "days_per_week": self.rules.clock.days_per_week,
             "speeds_ticks_per_second": self.content.balance.time.speeds_ticks_per_second,
+            "sun_longitude_deg": self.local.sun_longitude_deg(self.state.tick),
+            "sun_dir": self.local.sun_dir(self.state.tick),
             "seed": self.state.settings.seed,
             "content_checksum": format!("{:016x}", self.state.content_checksum),
             "cities": self.state.cities.len(),
