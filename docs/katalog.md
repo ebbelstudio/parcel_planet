@@ -518,6 +518,38 @@ Road net of a city: ways with their drawn centre line, right-hand lanes with cel
 {"city": 0}
 ```
 
+### `query.city.sidewalks`
+
+Walk net of a city: sidewalks, corners and crossings (zebra or unmarked, with or without lights) with waypoints in dm, and where each plot meets the sidewalk.
+
+```json
+{"city": 0}
+```
+
+### `query.city.walkers`
+
+Every citizen on the way on foot now: position in dm, heading, what they do (walk, wait, cross, board, ...) and whether they carry a bag.
+
+```json
+{"city": 0}
+```
+
+### `query.junction.signals`
+
+Traffic lights of a city: cycle, offset and green phases per arm and for pedestrians, stop lines, and the state now.
+
+```json
+{"city": 0}
+```
+
+### `query.citizen.walk`
+
+Planned way of a citizen: legs with start and end in game ms (out of the door, paths, sidewalk, wait, cross, board, drive, alight, in), with waypoints.
+
+```json
+{"citizen": 0}
+```
+
 ### `query.money.supply`
 
 Money created so far and its distribution over account kinds.

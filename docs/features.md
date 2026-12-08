@@ -172,6 +172,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter.
 - Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`
 
+## Fußgänger, Ampeln, Ein- und Aussteigen, Straßenzeit
+- Thread: Fundament
+- Spec: `docs/specs/fussgaenger.md`
+- Dateien: `crates/sim/src/walkways.rs`, `crates/sim/src/pedestrians.rs`, `crates/sim/src/query_walks.rs`, `crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`, `balance/traffic.ron`
+- Darf nicht kaputtgehen: Fußgänger gehen auf dem Gehweg und queren nur an Kreuzungen mit drei oder mehr Armen; an Ampeln nur im Fußgängergrün, sonst nie, während ein Auto durch die Kreuzung fährt; Autos fahren an Ampeln nur bei Grün ein; Fahrer gehen zum Auto, steigen ein und am Ziel aus; Bewegungen in der Stadt zählen in Straßenzeit; Wege laufen nach dem Laden gleich weiter.
+- Wächter: `sidewalks_run_on_both_sides_of_every_street`, `walkers_keep_to_the_sidewalk_and_cross_safely`, `drivers_walk_to_their_car_get_in_and_out`, `cars_enter_junctions_with_lights_only_on_green`, `walk_queries_show_people_and_sidewalks`, `walks_survive_save_and_load`
+
 ## Ortszeit und wandernde Sonne
 - Thread: Fundament
 - Spec: `docs/specs/ortszeit.md`

@@ -1013,6 +1013,24 @@ pub struct TrafficBalance {
     pub bend_radius_dm: u32,
     pub curb_radius_dm: u32,
     pub turning_extra_dm: u32,
+    /// Pedestrian crossings at junctions of three or more arms: middle of
+    /// the crossing and the stop line behind it, from the edge of the
+    /// junction plate.
+    pub crossing_dm: u32,
+    pub stop_line_dm: u32,
+    /// Traffic lights where a main road meets: green per arm in turn, then
+    /// for all pedestrians.
+    pub signal_car_green_ms: u32,
+    pub signal_walk_green_ms: u32,
+    /// Stepping out of or into a building, getting into and out of a car.
+    pub door_ms: u32,
+    pub board_ms: u32,
+    pub alight_ms: u32,
+    /// Street time (Keith, 08.12.2026): movements in the cities run this
+    /// many times slower than the clock, so that cars and people move at a
+    /// believable speed on screen. All street times above count in street
+    /// time.
+    pub street_slowdown: u32,
 }
 
 impl TrafficBalance {

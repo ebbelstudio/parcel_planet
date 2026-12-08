@@ -1123,6 +1123,15 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     if t.car_length_dm < 20 || t.gap_dm == 0 {
         err("car_length_dm", "a car is at least 2 m long and keeps a gap");
     }
+    if t.crossing_dm == 0 || t.stop_line_dm <= t.crossing_dm {
+        err("stop_line_dm", "the stop line lies behind the crossing");
+    }
+    if t.signal_car_green_ms < 5000 || t.signal_walk_green_ms < 5000 {
+        err("signal_car_green_ms", "green phases last at least 5 s");
+    }
+    if t.street_slowdown == 0 || t.street_slowdown > 1000 {
+        err("street_slowdown", "must be between 1 and 1000");
+    }
 }
 
 fn validate_fleet(ctx: &mut Ctx<'_>, f: &FleetBalance) {

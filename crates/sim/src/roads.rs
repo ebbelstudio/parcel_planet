@@ -32,7 +32,7 @@ pub type P = (i64, i64);
 pub const NONE: u32 = u32::MAX;
 
 /// Scale of unit vectors.
-const S: i64 = 1 << 16;
+pub(crate) const S: i64 = 1 << 16;
 /// Bends of the centre line below this turn stay sharp (client: 10°),
 /// as tan(10°) in permille of the turn's cosine.
 const FILLET_MIN_TAN_PERMILLE: i64 = 176;
@@ -46,29 +46,29 @@ pub fn dist(a: P, b: P) -> i64 {
 }
 
 /// Unit vector from `a` to `b`, scaled by `S`.
-fn unit(a: P, b: P) -> P {
+pub(crate) fn unit(a: P, b: P) -> P {
     let l = dist(a, b).max(1);
     ((b.0 - a.0) * S / l, (b.1 - a.1) * S / l)
 }
 
-fn left(u: P) -> P {
+pub(crate) fn left(u: P) -> P {
     (-u.1, u.0)
 }
 
-fn right(u: P) -> P {
+pub(crate) fn right(u: P) -> P {
     (u.1, -u.0)
 }
 
 /// `p` moved `len` dm along the unit vector `u`.
-fn along(p: P, u: P, len: i64) -> P {
+pub(crate) fn along(p: P, u: P, len: i64) -> P {
     (p.0 + u.0 * len / S, p.1 + u.1 * len / S)
 }
 
-fn crs(a: P, b: P) -> i64 {
+pub(crate) fn crs(a: P, b: P) -> i64 {
     a.0 * b.1 - a.1 * b.0
 }
 
-fn dot(a: P, b: P) -> i64 {
+pub(crate) fn dot(a: P, b: P) -> i64 {
     a.0 * b.0 + a.1 * b.1
 }
 
@@ -84,7 +84,7 @@ pub fn covered_dm(ms: u64, kmh: u32) -> i64 {
 }
 
 /// Cumulative lengths along a polyline.
-fn cumulative(pts: &[P]) -> Vec<i64> {
+pub(crate) fn cumulative(pts: &[P]) -> Vec<i64> {
     let mut out = Vec::with_capacity(pts.len());
     let mut d = 0;
     for (i, p) in pts.iter().enumerate() {
@@ -97,7 +97,7 @@ fn cumulative(pts: &[P]) -> Vec<i64> {
 }
 
 /// Point at arc length `s` along a polyline with cumulative lengths `cum`.
-fn point_at(pts: &[P], cum: &[i64], s: i64) -> P {
+pub(crate) fn point_at(pts: &[P], cum: &[i64], s: i64) -> P {
     let s = s.clamp(0, *cum.last().unwrap_or(&0));
     let i = cum
         .partition_point(|&c| c <= s)
@@ -112,7 +112,7 @@ fn point_at(pts: &[P], cum: &[i64], s: i64) -> P {
 }
 
 /// The part of a polyline between arc lengths `a` and `b`.
-fn slice(pts: &[P], cum: &[i64], a: i64, b: i64) -> Vec<P> {
+pub(crate) fn slice(pts: &[P], cum: &[i64], a: i64, b: i64) -> Vec<P> {
     let mut out = vec![point_at(pts, cum, a)];
     for (i, &c) in cum.iter().enumerate() {
         if c > a && c < b {
@@ -124,7 +124,7 @@ fn slice(pts: &[P], cum: &[i64], a: i64, b: i64) -> Vec<P> {
 }
 
 /// Arc length of the point of the polyline nearest to `p`, and its distance.
-fn project(pts: &[P], cum: &[i64], p: P) -> (i64, i64) {
+pub(crate) fn project(pts: &[P], cum: &[i64], p: P) -> (i64, i64) {
     let mut best = (0, i64::MAX);
     for i in 1..pts.len() {
         let (a, b) = (pts[i - 1], pts[i]);
@@ -181,7 +181,7 @@ pub fn lateral(pts: &[P], p: P) -> (i64, i64) {
 }
 
 /// Points of a quadratic Bézier curve from `a` over control `c` to `b`.
-fn bezier(a: P, c: P, b: P, steps: i64) -> Vec<P> {
+pub(crate) fn bezier(a: P, c: P, b: P, steps: i64) -> Vec<P> {
     (0..=steps)
         .map(|k| {
             let (t, u) = (k, steps - k);
@@ -196,7 +196,7 @@ fn bezier(a: P, c: P, b: P, steps: i64) -> Vec<P> {
 
 /// Where the lines `a + s·ua` and `b + u·ub` cross, if they do not run
 /// (nearly) parallel.
-fn crossing(a: P, ua: P, b: P, ub: P) -> Option<(P, i64, i64)> {
+pub(crate) fn crossing(a: P, ua: P, b: P, ub: P) -> Option<(P, i64, i64)> {
     let det = crs(ua, ub);
     if det.abs() < S * S / 50 {
         return None;
@@ -380,6 +380,10 @@ pub struct Dir {
     pub from_slot: u32,
     pub to_slot: u32,
     pub speed_kmh: u32,
+    /// Arm of this lane's way at `from_j` and at `to_j`
+    /// (`Junction::arms`).
+    pub from_arm: u32,
+    pub to_arm: u32,
     pub lane: Vec<P>,
     pub cum: Vec<i64>,
     /// Cell boundaries as arc lengths: first 0, last the lane length.
@@ -427,10 +431,24 @@ pub struct Way {
     pub segments: Vec<u32>,
     /// Centre line as drawn (clipped and rounded), from the first node.
     pub centre: Vec<P>,
-    /// Half the carriageway.
+    /// Half the carriageway and half the whole street.
     pub half_road_dm: i64,
+    pub half_width_dm: i64,
     /// Forward and backward direction.
     pub dirs: [u32; 2],
+    /// Middle of the sidewalk on the right and on the left of the forward
+    /// direction, both from the first node.
+    pub sidewalk: [Vec<P>; 2],
+}
+
+/// A way that meets a junction.
+#[derive(Clone, Copy, Debug)]
+pub struct Arm {
+    pub way: u32,
+    /// The way begins here (its first node); else it ends here.
+    pub at_start: bool,
+    /// Unit direction away from the junction.
+    pub out: P,
 }
 
 /// A junction, a dead end or the closing point of a ring.
@@ -449,6 +467,17 @@ pub struct Junction {
     pub legs: Vec<u32>,
     /// Length of each leg in dm.
     pub leg_len: Vec<u32>,
+    /// The ways that meet here, counter-clockwise.
+    pub arms: Vec<Arm>,
+    /// People cross every arm here (three or more arms): zebra crossings,
+    /// unmarked on lanes.
+    pub crossings: bool,
+    /// Traffic lights (a main road takes part).
+    pub signal: bool,
+    /// Where the signal cycle of this junction starts (ms).
+    pub signal_offset_ms: u64,
+    /// With lights: first occupancy key of its arms (`RoadNet::hop_key`).
+    pub signal_key: u32,
 }
 
 /// Where a plot's drive meets its lanes.
@@ -539,11 +568,28 @@ pub struct RoadNet {
     pub junction_kmh: u32,
     pub spacing_dm: i64,
     max_kmh: u32,
+    /// Signal phases: green per arm in turn, then for pedestrians.
+    pub car_green_ms: u64,
+    pub walk_green_ms: u64,
+    /// Sidewalks, corners and crossings.
+    pub walk: crate::walkways::WalkNet,
+    /// Street time: movements take this many times longer on the clock.
+    pub slow: u64,
 }
 
 impl RoadNet {
     pub fn cells(&self) -> usize {
         self.cell_dir.len()
+    }
+
+    /// Game time in ms to move `len_dm` at `kmh` (street time).
+    pub fn street_ms(&self, len_dm: i64, kmh: u32) -> u64 {
+        ms(len_dm, kmh) * self.slow
+    }
+
+    /// Distance in dm moved in `t` ms of game time at `kmh`.
+    pub fn street_dm(&self, t: u64, kmh: u32) -> i64 {
+        covered_dm(t, kmh) / self.slow.max(1) as i64
     }
 
     /// Element index: cells first, then junctions.
@@ -640,6 +686,11 @@ impl RoadNet {
                     outs: Vec::new(),
                     legs: Vec::new(),
                     leg_len: Vec::new(),
+                    arms: Vec::new(),
+                    crossings: false,
+                    signal: false,
+                    signal_offset_ms: 0,
+                    signal_key: NONE,
                 });
             }
         }
@@ -691,6 +742,7 @@ impl RoadNet {
                 junctions[node_j[n as usize] as usize].trim_dm
             }
         };
+        let arm_count: Vec<usize> = outward.iter().map(Vec::len).collect();
         let radius = i64::from(t.bend_radius_dm);
         let mut ways = Vec::new();
         let mut dirs: Vec<Dir> = Vec::new();
@@ -702,17 +754,40 @@ impl RoadNet {
             let cut = clip(&thin(&line, 20), trim_of(a), trim_of(b));
             let centre = thin(&fillet(&cut, radius), 5);
             let hr = half_road(class);
+            let hw = half_width(class);
             let w = ways.len() as u32;
             for &s in segs {
                 seg_way[s as usize] = w;
             }
             let speed = t.speed_of(class.index());
+            // lanes end at the stop line where people cross
+            let clen = cumulative(&centre).last().copied().unwrap_or(0);
+            let stop = |n: u32| {
+                if arm_count[n as usize] >= 3 {
+                    i64::from(t.stop_line_dm).min(clen * 2 / 5)
+                } else {
+                    0
+                }
+            };
+            let (stop_a, stop_b) = (stop(a), stop(b));
             let mut make = |forward: bool| {
                 let mut c = centre.clone();
                 if !forward {
                     c.reverse();
                 }
-                let lane = offset_right(&c, hr / 2);
+                let full = offset_right(&c, hr / 2);
+                let fc = cumulative(&full);
+                let fl = fc.last().copied().unwrap_or(0);
+                let (s0, s1) = if forward {
+                    (stop_a, stop_b)
+                } else {
+                    (stop_b, stop_a)
+                };
+                let lane = if s0 + s1 > 0 {
+                    slice(&full, &fc, s0, (fl - s1).max(s0 + 1))
+                } else {
+                    full
+                };
                 let cum = cumulative(&lane);
                 let (fj, tj) = if forward {
                     (node_j[a as usize], node_j[b as usize])
@@ -727,6 +802,8 @@ impl RoadNet {
                     from_slot: 0,
                     to_slot: 0,
                     speed_kmh: speed,
+                    from_arm: 0,
+                    to_arm: 0,
                     lane,
                     cum,
                     bounds: Vec::new(),
@@ -736,13 +813,65 @@ impl RoadNet {
             };
             let f = make(true);
             let r = make(false);
+            let off = (hr + hw) / 2;
+            let right_side = offset_right(&centre, off);
+            let rev: Vec<P> = centre.iter().rev().copied().collect();
+            let mut left_side = offset_right(&rev, off);
+            left_side.reverse();
             ways.push(Way {
                 class,
                 segments: segs.clone(),
                 centre,
                 half_road_dm: hr,
+                half_width_dm: hw,
                 dirs: [f, r],
+                sidewalk: [right_side, left_side],
             });
+        }
+        // arms of the junctions, counter-clockwise
+        for (wi, w) in ways.iter().enumerate() {
+            let d = &dirs[w.dirs[0] as usize];
+            let cum = cumulative(&w.centre);
+            let len = cum.last().copied().unwrap_or(0);
+            let reach = len.min(60);
+            let first = w.centre[0];
+            let last = *w.centre.last().expect("centre");
+            let ends = [
+                (d.from_j, true, unit(first, point_at(&w.centre, &cum, reach))),
+                (d.to_j, false, unit(last, point_at(&w.centre, &cum, len - reach))),
+            ];
+            for (j, at_start, out) in ends {
+                junctions[j as usize].arms.push(Arm {
+                    way: wi as u32,
+                    at_start,
+                    out,
+                });
+            }
+        }
+        let cycle_seed = u64::from(t.signal_car_green_ms) * 7 + 3_001;
+        for (ji, j) in junctions.iter_mut().enumerate() {
+            j.arms.sort_by_key(|a| {
+                let deg = crate::trig::angle_of(a.out.0, a.out.1);
+                ((450 - deg).rem_euclid(360), a.way, a.at_start)
+            });
+            j.crossings = j.arms.len() >= 3;
+            j.signal = j.crossings
+                && j
+                    .arms
+                    .iter()
+                    .any(|a| ways[a.way as usize].class == RoadClass::Main);
+            j.signal_offset_ms = (ji as u64).wrapping_mul(cycle_seed);
+        }
+        for d in dirs.iter_mut() {
+            let arm_of = |j: u32, at_start: bool| {
+                junctions[j as usize]
+                    .arms
+                    .iter()
+                    .position(|a| a.way == d.way && a.at_start == at_start)
+                    .unwrap_or(0) as u32
+            };
+            d.from_arm = arm_of(d.from_j, d.forward);
+            d.to_arm = arm_of(d.to_j, !d.forward);
         }
         // junction slots
         for (di, d) in dirs.iter_mut().enumerate() {
@@ -837,6 +966,10 @@ impl RoadNet {
             junction_kmh: t.junction_speed_kmh,
             spacing_dm: spacing,
             max_kmh,
+            car_green_ms: u64::from(t.signal_car_green_ms) * u64::from(t.street_slowdown),
+            walk_green_ms: u64::from(t.signal_walk_green_ms) * u64::from(t.street_slowdown),
+            walk: Default::default(),
+            slow: u64::from(t.street_slowdown.max(1)),
         };
         // leg times
         for j in 0..net.junctions.len() {
@@ -854,14 +987,99 @@ impl RoadNet {
                     }
                     let pts = net.leg(j as u32, a, b);
                     let len = cumulative(&pts).last().copied().unwrap_or(0);
-                    legs[i * no + o] = ms(len, net.junction_kmh) as u32;
+                    legs[i * no + o] = net.street_ms(len, net.junction_kmh) as u32;
                     leg_len[i * no + o] = len as u32;
                 }
             }
             net.junctions[j].legs = legs;
             net.junctions[j].leg_len = leg_len;
         }
+        net.walk = crate::walkways::WalkNet::build(&net, st, t);
+        let mut key = net.elem_count() as u32;
+        for j in &mut net.junctions {
+            if j.signal {
+                j.signal_key = key;
+                key += j.arms.len() as u32;
+            }
+        }
         net
+    }
+
+    /// Occupancy key of a piece of a trip, and whether it is taken only
+    /// while entering. A junction with lights lets the cars of the arm with
+    /// green follow each other at the headway (only that arm drives), so
+    /// each arm has its own key there and a car takes it only as it enters.
+    pub fn hop_key(&self, e: Elem) -> (u32, bool) {
+        match e {
+            Elem::Junction { j, from, .. } if self.junctions[j as usize].signal => (
+                self.junctions[j as usize].signal_key + self.dirs[from as usize].to_arm,
+                true,
+            ),
+            _ => (self.elem_index(e), false),
+        }
+    }
+
+    /// Length of the signal cycle of junction `j`.
+    pub fn signal_cycle(&self, j: u32) -> u64 {
+        let n = self.junctions[j as usize].arms.len() as u64;
+        n * self.car_green_ms + self.walk_green_ms
+    }
+
+    /// Earliest start at or after `t` for something that takes `d` ms in
+    /// the window `[ws, ws + wl)` of every cycle of junction `j` (from the
+    /// window's start if it is shorter than `d`).
+    fn signal_next(&self, j: u32, ws: u64, wl: u64, t: u64, d: u64) -> u64 {
+        let cycle = self.signal_cycle(j).max(1);
+        let off = self.junctions[j as usize].signal_offset_ms % cycle;
+        let tt = t + off;
+        let base = tt - tt % cycle;
+        let s = base + ws;
+        let need = d.min(wl);
+        let next = if tt >= s && tt + need <= s + wl {
+            tt
+        } else if tt < s {
+            s
+        } else {
+            s + cycle
+        };
+        next - off
+    }
+
+    /// Earliest time at or after `t` a car from `arm` may enter junction
+    /// `j` and clear it (`d` ms) within its green; `t` where there is no
+    /// signal.
+    pub fn signal_car(&self, j: u32, arm: u32, t: u64, d: u64) -> u64 {
+        if !self.junctions[j as usize].signal {
+            return t;
+        }
+        let g = self.car_green_ms;
+        self.signal_next(j, u64::from(arm) * g, g, t, d)
+    }
+
+    /// Earliest time at or after `t` people may cross at junction `j`
+    /// within the pedestrian green (`d` ms to cross).
+    pub fn signal_walk(&self, j: u32, t: u64, d: u64) -> u64 {
+        if !self.junctions[j as usize].signal {
+            return t;
+        }
+        let n = self.junctions[j as usize].arms.len() as u64;
+        self.signal_next(j, n * self.car_green_ms, self.walk_green_ms, t, d)
+    }
+
+    /// Signal state of junction `j` at `t`: Some(arm) with green for cars,
+    /// None for the pedestrian green; and when this phase ends.
+    pub fn signal_state(&self, j: u32, t: u64) -> (Option<u32>, u64) {
+        let cycle = self.signal_cycle(j).max(1);
+        let off = self.junctions[j as usize].signal_offset_ms % cycle;
+        let p = (t + off) % cycle;
+        let n = self.junctions[j as usize].arms.len() as u64;
+        let g = self.car_green_ms.max(1);
+        if p < n * g {
+            let k = p / g;
+            (Some(k as u32), t + (k + 1) * g - p)
+        } else {
+            (None, t + cycle - p)
+        }
     }
 
     /// Path through junction `j` from the end of lane `a` to the start of
@@ -895,7 +1113,7 @@ impl RoadNet {
         }
         let ctrl = match crossing(p, da.end_dir(), q, db.start_dir()) {
             // the lanes must meet ahead of the end and behind the start
-            Some((x, s, u)) if s > 0 && u < 0 && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) => x,
+            Some((x, s, u)) if s > 0 && u < 0 && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) + 100 => x,
             _ => ((p.0 + q.0) / 2, (p.1 + q.1) / 2),
         };
         bezier(p, ctrl, q, CURVE_STEPS)
@@ -937,10 +1155,10 @@ impl RoadNet {
         let a = (*self.access.get(from_plot as usize)?)?;
         let b = (*self.access.get(to_plot as usize)?)?;
         let goal = b.front;
-        let time = |d: &Dir, from: i64, to: i64| ms(to - from, d.speed_kmh);
+        let time = |d: &Dir, from: i64, to: i64| self.street_ms(to - from, d.speed_kmh);
         let n = self.dirs.len();
         sc.reset(n);
-        let h = |di: u32| ms(dist(self.dirs[di as usize].end(), goal), self.max_kmh);
+        let h = |di: u32| self.street_ms(dist(self.dirs[di as usize].end(), goal), self.max_kmh);
         // best complete route: (time, last lane, its end boundary, lane
         // before it or NONE for a trip along one lane only)
         let mut best: Option<(u64, u32, u32, u32)> = None;
@@ -1059,12 +1277,14 @@ impl RoadNet {
             } else {
                 d.cells()
             };
+            // a car waits at red even where the cell is short
+            let red_ahead = i + 1 < r.dirs.len() && self.junctions[d.to_j as usize].signal;
             for k in a..b {
                 let len = d.bounds[k as usize + 1] - d.bounds[k as usize];
                 out.push((
                     Elem::Cell { dir: di, k },
-                    ms(len, d.speed_kmh),
-                    len >= self.spacing_dm,
+                    self.street_ms(len, d.speed_kmh),
+                    len >= self.spacing_dm || (red_ahead && k + 1 == d.cells()),
                 ));
             }
             if i + 1 < r.dirs.len() {

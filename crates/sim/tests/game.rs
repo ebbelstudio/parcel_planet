@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "230387a1ee7bb121";
+const GOLDEN: &str = "c5ad6a9e895c7665";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -770,9 +770,13 @@ fn citizens_keep_the_local_time_of_their_city() {
                 .unwrap()
         })
         .collect();
-    let earliest = 360;
-    let latest = earliest + 180;
+    // ways take street time now: red lights and jams in the rush hour make
+    // some late; nine in ten arrive within the window and a little margin
+    // (a wrong time zone shifts a sixth or more out of it)
+    let earliest = 360 - 15;
+    let latest = 360 + 180 + 30;
     let mut checked = [0u32; 2];
+    let mut outside = 0u32;
     // Day 0 is cut short in cities ahead of world time; look from day 1 on.
     let ticks = 3 * day(&g);
     for env in run(&mut g, ticks) {
@@ -792,13 +796,16 @@ fn citizens_keep_the_local_time_of_their_city() {
             continue;
         }
         assert!(
-            (earliest..=latest).contains(&local_minute),
+            (earliest - 60..=latest + 240).contains(&local_minute),
             "citizen {} in city {city} arrived at work at local minute {local_minute}",
             citizen.0
         );
+        outside += u32::from(!(earliest..=latest).contains(&local_minute));
         checked[usize::from(offsets[city] != offsets[0])] += 1;
     }
     assert!(checked.iter().all(|&n| n > 0), "{checked:?}");
+    let all: u32 = checked.iter().sum();
+    assert!(outside * 10 <= all, "{outside} of {all} outside the window");
 }
 
 /// Every car belongs to a citizen and goes where its owner goes (Keith,

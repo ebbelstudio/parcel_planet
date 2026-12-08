@@ -202,6 +202,26 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "city.sidewalks",
+        description: "Walk net of a city: sidewalks, corners and crossings (zebra or unmarked, with or without lights) with waypoints in dm, and where each plot meets the sidewalk.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "city.walkers",
+        description: "Every citizen on the way on foot now: position in dm, heading, what they do (walk, wait, cross, board, ...) and whether they carry a bag.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "junction.signals",
+        description: "Traffic lights of a city: cycle, offset and green phases per arm and for pedestrians, stop lines, and the state now.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
+        name: "citizen.walk",
+        description: "Planned way of a citizen: legs with start and end in game ms (out of the door, paths, sidewalk, wait, cross, board, drive, alight, in), with waypoints.",
+        example_args: r#"{"citizen": 0}"#,
+    },
+    QueryInfo {
         name: "money.supply",
         description: "Money created so far and its distribution over account kinds.",
         example_args: r#"{}"#,

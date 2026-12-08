@@ -316,4 +316,17 @@ fn traffic_lanes_match_the_drawn_streets() {
             shares[i]
         );
     }
+    // pedestrian crossings and stop lines (client world/streets.rs: the
+    // zebra after half a metre, the stop line half a metre behind it)
+    let depth = ron_number(&kit, "town.crosswalk_depth\"") * 10.0;
+    for (key, want) in [
+        ("crossing_dm", 5.0 + depth / 2.0),
+        ("stop_line_dm", 5.0 + depth + 5.0),
+    ] {
+        let got = ron_number(&traffic, key);
+        assert!(
+            (got - want).abs() < 0.5,
+            "{key} = {got} but the client draws it at {want} dm"
+        );
+    }
 }

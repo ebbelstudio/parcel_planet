@@ -198,6 +198,18 @@
         details: "Zwei Fahrzeuge auf derselben Spur sind sich näher als eine Wagenlänge, oder zwei Zeitfenster derselben Zelle oder Kreuzung überschneiden sich. Die Belegung in crates/sim/src/traffic.rs prüfen.",
     ),
     (
+        code: "E-SIM-0009",
+        system: "sim",
+        summary: "Fußgänger neben dem Gehweg oder gefährlich über die Straße (walk.safe).",
+        details: "Ein Einwohner zu Fuß ist außerhalb des Gehwegs, quert nicht an einer Querung, quert an einer Ampel außerhalb der Fußgänger-Grünphase oder während ein Auto durch die Kreuzung fährt. Gehwegnetz in crates/sim/src/walkways.rs, Fußwege in crates/sim/src/pedestrians.rs prüfen.",
+    ),
+    (
+        code: "E-SIM-0010",
+        system: "sim",
+        summary: "Auto fährt bei Rot in eine Kreuzung (traffic.red_light).",
+        details: "Ein Auto fährt an einer Ampelkreuzung außerhalb der Grünphase seines Arms ein oder räumt die Kreuzung nicht vor deren Ende. Ampelphasen in crates/sim/src/roads.rs (signal_car), Planung in crates/sim/src/traffic.rs prüfen.",
+    ),
+    (
         code: "E-UI-0001",
         system: "ui",
         summary: "Bedienelement ohne feste UI-ID.",

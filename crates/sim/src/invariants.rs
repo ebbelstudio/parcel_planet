@@ -29,6 +29,8 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0006", "car.with_its_owner"),
     ("E-SIM-0007", "traffic.on_road"),
     ("E-SIM-0008", "traffic.no_overlap"),
+    ("E-SIM-0009", "walk.safe"),
+    ("E-SIM-0010", "traffic.red_light"),
 ];
 
 impl Game {
@@ -42,6 +44,7 @@ impl Game {
         self.check_capacity(&mut out);
         self.check_cars(&mut out);
         self.check_traffic(&mut out);
+        self.check_walks(&mut out);
         for v in &out {
             tracing::error!(
                 system = "sim",
@@ -317,6 +320,96 @@ impl Game {
                 "E-SIM-0008",
                 "traffic.no_overlap",
                 format!("{close} pairs of cars too close, first: {first_close}"),
+            );
+        }
+    }
+
+    /// People on foot keep to the sidewalk and cross only at crossings,
+    /// in a gap between cars or in their green; cars enter junctions with
+    /// lights only on green.
+    fn check_walks(&self, out: &mut Vec<InvariantViolation>) {
+        use crate::pedestrians::{LegKind, crossing_ok};
+        use crate::roads::{Elem, lateral};
+        use crate::traffic::hop_elem;
+        use crate::walkways::EdgeKind;
+        let now = self.now_ms();
+        let (mut bad, mut first) = (0, String::new());
+        for (&c, w) in &self.state.walks {
+            let city = usize::from(w.city);
+            let net = &self.roads[city];
+            for l in &w.legs {
+                let wrong = match l.kind {
+                    LegKind::Cross { junction, edge, .. } => {
+                        net.walk.edges[edge as usize].kind != EdgeKind::Crossing
+                            || !crossing_ok(net, &self.occupancy[city], junction, l.in_ms, l.out_ms)
+                    }
+                    LegKind::Walk {
+                        edge, from_s, to_s, ..
+                    } if l.in_ms <= now && now < l.out_ms => {
+                        let e = &net.walk.edges[edge as usize];
+                        match e.kind {
+                            EdgeKind::Crossing => true,
+                            EdgeKind::Corner => false,
+                            EdgeKind::Sidewalk => {
+                                let way = &net.ways[e.way as usize];
+                                let d = (l.out_ms - l.in_ms).max(1);
+                                let s = from_s
+                                    + (to_s - from_s) * (now - l.in_ms) as i64 / d as i64;
+                                let (off, _) = lateral(&way.centre, e.point(s));
+                                off < way.half_road_dm || off > way.half_width_dm
+                            }
+                        }
+                    }
+                    _ => false,
+                };
+                if wrong {
+                    bad += 1;
+                    if first.is_empty() {
+                        first = format!(
+                            "citizen {c} in city {city}: {} from {} to {} ms",
+                            l.kind.name(),
+                            l.in_ms,
+                            l.out_ms
+                        );
+                    }
+                }
+            }
+        }
+        if bad > 0 {
+            self.violation(
+                out,
+                "E-SIM-0009",
+                "walk.safe",
+                format!("{bad} legs off the sidewalk or across against traffic, first: {first}"),
+            );
+        }
+        let headway = self.rules.headway_ms;
+        let (mut red, mut first_red) = (0, String::new());
+        for (&car, trip) in &self.state.cars.trips {
+            let net = &self.roads[usize::from(trip.city)];
+            for (i, h) in trip.hops.iter().enumerate() {
+                if let Elem::Junction { j, from, .. } = hop_elem(net, trip, i)
+                    && net.junctions[j as usize].signal
+                {
+                    let arm = net.dirs[from as usize].to_arm;
+                    if net.signal_car(j, arm, h.in_ms, h.out_ms + headway - h.in_ms) != h.in_ms {
+                        red += 1;
+                        if first_red.is_empty() {
+                            first_red = format!(
+                                "car {car} into junction {j} of city {} at {} ms",
+                                trip.city, h.in_ms
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        if red > 0 {
+            self.violation(
+                out,
+                "E-SIM-0010",
+                "traffic.red_light",
+                format!("{red} cars into a junction on red, first: {first_red}"),
             );
         }
     }

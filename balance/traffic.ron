@@ -18,4 +18,23 @@ TrafficBalance(
     bend_radius_dm: 140,
     curb_radius_dm: 50,
     turning_extra_dm: 25,
+    // Fußgänger (Keith, 08.12.2026): Querungen an Kreuzungen mit drei oder mehr Armen, Mitte der
+    // Querung und Haltelinie gemessen vom Rand der Kreuzungsfläche (Client: town.crosswalk_depth
+    // 3 m nach einem halben Meter, Haltelinie einen halben Meter dahinter).
+    crossing_dm: 20,
+    stop_line_dm: 40,
+    // Ampeln an Kreuzungen mit Hauptstraße: Grün je Arm nacheinander, dann alle Fußgänger.
+    signal_car_green_ms: 15000,
+    signal_walk_green_ms: 12000,
+    // Dauer der Übergänge: aus dem Haus treten bzw. hinein, ins Auto steigen, aussteigen.
+    door_ms: 1500,
+    board_ms: 2000,
+    alight_ms: 2000,
+    // Straßenzeit (Keith, 08.12.2026, Weg 1): Bewegungen in der Stadt laufen langsamer als die Uhr.
+    // Bei Normaltempo vergehen 120 Spielsekunden je echter Sekunde (balance/time.ron); alle Zeiten
+    // auf der Straße (Fahren, Gehen, Ampelphasen, Ein- und Aussteigen) zählen in Spielzeit so viel
+    // mal länger. 60 heißt: Autos und Fußgänger bewegen sich sichtbar in doppelter Echtgeschwindigkeit;
+    // 1 km Stadtfahrt mit 50 km/h dauert dann 72 s Straßenzeit, also 72 Spielminuten. Alle Zeiten
+    // oben (Ampel, Tür, Einsteigen) sind Straßenzeit.
+    street_slowdown: 60,
 )

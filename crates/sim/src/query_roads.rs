@@ -6,6 +6,13 @@ use crate::roads::{Elem, P, RoadNet};
 use crate::traffic::{self, Trip, hop_elem, hop_kmh};
 use serde_json::{Value, json};
 
+/// A number given in millionths as a JSON decimal (no float arithmetic).
+fn decimal(millionths: u64) -> Value {
+    format!("{}.{:06}", millionths / 1_000_000, millionths % 1_000_000)
+        .parse::<f64>()
+        .map_or(Value::Null, Value::from)
+}
+
 fn pts(v: &[P]) -> Vec<[i64; 2]> {
     v.iter().map(|p| [p.0, p.1]).collect()
 }
@@ -72,7 +79,10 @@ impl Game {
                     "elem": h.elem,
                     "in_ms": h.in_ms,
                     "out_ms": h.out_ms,
-                    "speed_kmh": hop_kmh(net, e),
+                    // on the game clock (street time runs `slowdown` times
+                    // slower); `street_kmh` is the speed as seen
+                    "speed_kmh": decimal(u64::from(hop_kmh(net, e)) * 1_000_000 / net.slow.max(1)),
+                    "street_kmh": hop_kmh(net, e),
                     "points": pts(&net.elem_points(e)),
                 })
             })
@@ -113,6 +123,7 @@ impl Game {
             "depart_ms": trip.depart_ms,
             "arrive_ms": trip.arrive_ms,
             "now_ms": self.now_ms(),
+            "slowdown": net.slow,
             "drive_out": drive(pa, lane_start, true),
             "drive_in": drive(pb, lane_end, false),
             "hops": hops,
