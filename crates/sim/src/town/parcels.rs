@@ -395,7 +395,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
         let mut w = house_w;
         let row = matches!(kind, Kind::Row { .. });
         let mut found = None;
-        for _ in 0..4 {
+        for round in 0..4 {
             if s + w > limit {
                 return None;
             }
@@ -407,11 +407,18 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 ((b.0 - a.0) * u.0 + (b.1 - a.1) * u.1) / 1024
             };
             let narrowest = width_at(0).min(width_at(house_d));
-            if narrowest >= house_w || !row {
+            // On the inside of a bend the sides close in: the plot takes
+            // more frontage until the house has its width at the back.
+            if narrowest >= house_w || kind == Kind::Landmark || (!row && round == 3) {
                 found = Some((s1, narrowest));
                 break;
             }
             w += house_w - narrowest + 1;
+            // A fan of a plot on a tight bend is no place for a house;
+            // the neighbours take the land.
+            if !row && w > house_w * 3 / 2 {
+                return None;
+            }
         }
         let (mut s1, narrowest) = found?;
         // A town house takes no more land than it stands on.
