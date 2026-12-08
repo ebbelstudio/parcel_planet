@@ -191,8 +191,19 @@ struct TokenFile {
     motion: MotionTokens,
     size: SizeTokens,
     layout: LayoutTokens,
+    hud: HudTokens,
     scale: ScaleTokens,
     toast_seconds: u16,
+}
+
+/// Sizes of the game HUD in px at 100 % UI scale.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub struct HudTokens {
+    pub badge: u16,
+    pub bar_height: u16,
+    pub button: u16,
+    pub slant_deg: u16,
+    pub timeline_width: u16,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -317,6 +328,7 @@ pub struct Tokens {
     pub motion: MotionTokens,
     pub size: SizeTokens,
     pub layout: LayoutTokens,
+    pub hud: HudTokens,
     pub scale: ScaleTokens,
     pub toast_seconds: u16,
 }
@@ -402,6 +414,7 @@ impl Tokens {
             motion: file.motion,
             size: file.size,
             layout: file.layout,
+            hud: file.hud,
             scale: file.scale,
             toast_seconds: file.toast_seconds,
         };
@@ -417,6 +430,10 @@ impl Tokens {
                 Err(TokenError::Rule(msg.to_string()))
             }
         };
+        rule(
+            self.hud.slant_deg < 45,
+            "hud.slant_deg must be below 45",
+        )?;
         rule(
             self.firm.len() == FIRM_COLORS,
             "there must be exactly 12 company colors",

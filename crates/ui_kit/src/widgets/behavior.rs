@@ -77,6 +77,7 @@ pub(super) fn register(app: &mut App) {
                 .in_set(UiKitSystems::Sync),
         )
         .add_systems(Update, super::style::restyle.in_set(UiKitSystems::Style))
+        .add_systems(Update, super::style::slant_rotation.in_set(UiKitSystems::Style))
         .add_systems(PostUpdate, dev_checks.after(bevy::ui::UiSystems::Layout));
 }
 

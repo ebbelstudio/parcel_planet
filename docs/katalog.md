@@ -262,6 +262,22 @@ Chosen price tier per service of a firm.
 {"firm": 0}
 ```
 
+### `query.firm.balance_sheet`
+
+Balance sheet of a firm: cash, vehicles at book value, assets, debts, equity (= company value) and running costs. Private to the firm.
+
+```json
+{"firm": 0}
+```
+
+### `query.firm.ranking`
+
+Firm ranking by score (company value, deliveries of the last days, shipments in transit, pace by distance): the best `top` places (default 3) and the viewer's own place. Score parts only for the viewer.
+
+```json
+{"viewer": 0, "top": 3}
+```
+
 ### `query.firm.licenses`
 
 Postal licences of a firm per country: home or bought, fee due day, unpaid fees, warnings, revocations and lockout.

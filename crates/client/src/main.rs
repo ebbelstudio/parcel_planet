@@ -4,11 +4,13 @@
 //! repeat), `--ui-tree <file>`, `--screenshot <file>`, `--exit`, `--hidden`,
 //! `--control-port <port>` (JSON-RPC test interface on 127.0.0.1, see `control.rs`),
 //! `--logs-dir`, `--crashes-dir`, `--view world|gallery` (default world: 3D city of a
-//! local game, see `world/`), `--setup <id>`, `--seed <n>`, `--city <id>`.
+//! local game, see `world/`), `--setup <id>`, `--seed <n>`, `--city <id>`,
+//! `--firms <n>` (player is firm 0, the others compete; default 4).
 
 mod args;
 mod control;
 mod gallery;
+mod hud;
 mod intents;
 mod new_game;
 mod script;
@@ -99,6 +101,7 @@ fn main() -> AppExit {
                 });
         }
         args::View::World => {
+            app.add_plugins(hud::HudPlugin);
             app.add_plugins(world::WorldPlugin {
                 root: root.clone(),
                 options: world::WorldOptions {
@@ -106,6 +109,7 @@ fn main() -> AppExit {
                     seed: args.seed,
                     city: args.city,
                     citizens: args.citizens,
+                    firms: args.firms,
                 },
             });
         }

@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "9b8333aa79192f31";
+const GOLDEN: &str = "2a0bb1cc59de1d7e";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -575,4 +575,59 @@ fn unpaid_fees_revoke_the_licence_and_rebuying_costs_more() {
         reject_of(g.apply(&env)),
         RejectCode::LicenseBuyInsufficientFunds
     );
+}
+
+/// Buying a van turns cash into a vehicle: the company value stays, the
+/// balance sheet adds up, and the ranking shows foreign firms without parts.
+#[test]
+fn balance_sheet_and_ranking() {
+    let mut s = settings(11);
+    s.firms = 5;
+    let mut g = Game::new(s, content()).unwrap().0;
+    let value = |g: &Game, f: u32| {
+        g.query("firm.balance_sheet", &json!({"firm": f})).unwrap()["equity_cents"]
+            .as_i64()
+            .unwrap()
+    };
+    let before = value(&g, 0);
+    assert!(g.apply(&buy(&g, 0)).is_accepted());
+    let sheet = g.query("firm.balance_sheet", &json!({"firm": 0})).unwrap();
+    assert_eq!(sheet["equity_cents"].as_i64().unwrap(), before);
+    assert_eq!(
+        sheet["assets_cents"].as_i64().unwrap(),
+        sheet["cash_cents"].as_i64().unwrap() + sheet["vehicles_value_cents"].as_i64().unwrap()
+    );
+    assert_eq!(sheet["liabilities_cents"], 0);
+    assert_eq!(
+        g.query("firm.balance_sheet", &json!({"firm": 0, "viewer": 1})),
+        Err(QueryError::NotVisible(1))
+    );
+
+    // Equal scores: firm order decides; the viewer's own place comes extra.
+    let r = g.query("firm.ranking", &json!({"viewer": 4})).unwrap();
+    let top = r["top"].as_array().unwrap();
+    assert_eq!(top.len(), 3);
+    assert_eq!(r["firms"], 5);
+    for (i, e) in top.iter().enumerate() {
+        assert_eq!(e["rank"], i + 1);
+        assert!(e.get("parts").is_none(), "foreign parts are private");
+    }
+    assert_eq!(r["own"]["firm"], 4);
+    assert_eq!(r["own"]["rank"], 5);
+    let parts = &r["own"]["parts"];
+    assert_eq!(parts["pace_permille"], 1000);
+    assert_eq!(parts["avg_delivery_minutes"], json!(null));
+    assert_eq!(
+        r["own"]["score"].as_i64().unwrap(),
+        parts["value_points"].as_i64().unwrap()
+    );
+
+    // The van loses value over time, so firm 0 falls behind the others.
+    let ticks = day(&g) * 3;
+    run(&mut g, ticks);
+    assert!(value(&g, 0) < before);
+    let r = g.query("firm.ranking", &json!({"top": 5})).unwrap();
+    assert_eq!(r["top"][4]["firm"], 0);
+    assert!(r["top"][0].get("parts").is_some(), "no viewer sees everything");
+    assert_eq!(r["own"], json!(null));
 }

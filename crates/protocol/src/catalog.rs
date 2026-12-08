@@ -42,6 +42,16 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"firm": 0}"#,
     },
     QueryInfo {
+        name: "firm.balance_sheet",
+        description: "Balance sheet of a firm: cash, vehicles at book value, assets, debts, equity (= company value) and running costs. Private to the firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "firm.ranking",
+        description: "Firm ranking by score (company value, deliveries of the last days, shipments in transit, pace by distance): the best `top` places (default 3) and the viewer's own place. Score parts only for the viewer.",
+        example_args: r#"{"viewer": 0, "top": 3}"#,
+    },
+    QueryInfo {
         name: "firm.licenses",
         description: "Postal licences of a firm per country: home or bought, fee due day, unpaid fees, warnings, revocations and lockout.",
         example_args: r#"{"firm": 0}"#,

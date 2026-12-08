@@ -31,6 +31,7 @@ pub fn code_keys() -> Vec<String> {
         "time-game".to_string(),
     ];
     keys.extend((0..7).map(|d| format!("time-weekday-{d}")));
+    keys.extend((0..7).map(|d| format!("time-weekday-short-{d}")));
     keys
 }
 

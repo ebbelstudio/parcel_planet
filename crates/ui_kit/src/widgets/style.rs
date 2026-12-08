@@ -83,6 +83,55 @@ pub enum Styled {
     Card,
     Input,
     InputPlaceholder,
+    /// HUD plate: a bold block over the world in one of three tones.
+    HudPlate(HudTone),
+    /// Clip box at one end of a HUD plate that holds its slanted cap.
+    HudSlantClip(SlantSide),
+    /// The tilted block inside a [`Styled::HudSlantClip`]; gives the plate its slanted end.
+    HudSlantCap(HudTone, SlantSide),
+    /// Round badge (company logo) in a company or accent color.
+    HudBadge(ColorToken),
+    /// Round menu button of the HUD.
+    HudButton,
+    /// Thin line of the HUD timeline, and its filled part.
+    HudTrack,
+    HudTrackFill,
+}
+
+/// Tone of a HUD plate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HudTone {
+    /// Shadow color with light text.
+    Dark,
+    /// Light surface with dark text.
+    Light,
+    /// Warm accent with dark text.
+    Accent,
+}
+
+impl HudTone {
+    pub fn fill(self) -> ColorToken {
+        match self {
+            HudTone::Dark => ColorToken::TextPrimary,
+            HudTone::Light => ColorToken::SurfaceBase,
+            HudTone::Accent => ColorToken::AccentSecondary,
+        }
+    }
+
+    /// Text color that reads on this tone.
+    pub fn text(self) -> ColorToken {
+        match self {
+            HudTone::Dark => ColorToken::TextInverse,
+            HudTone::Light | HudTone::Accent => ColorToken::TextPrimary,
+        }
+    }
+}
+
+/// Which end of a plate is slanted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SlantSide {
+    Left,
+    Right,
 }
 
 fn ix(disabled: bool, pressed: bool, hovered: bool) -> Interaction {
@@ -394,6 +443,75 @@ fn apply(
             background = Some(color(t.color(ColorToken::SurfaceRaised)));
             drop_shadow = Some(theme.shadow_panel);
         }
+        Styled::HudPlate(tone) => {
+            node.min_height = px(t.hud.bar_height);
+            node.padding = UiRect::axes(sp(Space::S4), sp(Space::S1));
+            node.column_gap = sp(Space::S3);
+            node.align_items = AlignItems::Center;
+            background = Some(color(t.color(tone.fill())));
+        }
+        Styled::HudSlantClip(side) => {
+            let w = f32::from(t.hud.bar_height);
+            node.position_type = PositionType::Absolute;
+            node.top = Val::Px(0.0);
+            node.bottom = Val::Px(0.0);
+            node.width = Val::Px(w);
+            node.overflow = Overflow::clip();
+            match side {
+                SlantSide::Right => node.right = Val::Px(-w),
+                SlantSide::Left => node.left = Val::Px(-w),
+            }
+        }
+        Styled::HudSlantCap(tone, side) => {
+            // Centred on the plate's edge, tilted by `hud.slant_deg` in `slant_rotation`.
+            let w = f32::from(t.hud.bar_height);
+            node.position_type = PositionType::Absolute;
+            node.width = Val::Px(w);
+            node.height = Val::Percent(300.0);
+            node.top = Val::Percent(-100.0);
+            node.left = Val::Px(match side {
+                SlantSide::Right => -w / 2.0,
+                SlantSide::Left => w / 2.0,
+            });
+            background = Some(color(t.color(tone.fill())));
+        }
+        Styled::HudBadge(token) => {
+            node.width = px(t.hud.badge);
+            node.height = px(t.hud.badge);
+            node.border = UiRect::all(px(size.focus_ring * 2));
+            node.border_radius = BorderRadius::MAX;
+            node.align_items = AlignItems::Center;
+            node.justify_content = JustifyContent::Center;
+            background = Some(color(t.color(token)));
+            border_color = Some(color(t.color(ColorToken::SurfaceBase)));
+            drop_shadow = Some(theme.shadow_panel);
+        }
+        Styled::HudButton => {
+            node.width = px(t.hud.button);
+            node.height = px(t.hud.button);
+            node.border = UiRect::all(px(size.focus_ring + 1));
+            node.border_radius = BorderRadius::MAX;
+            node.align_items = AlignItems::Center;
+            node.justify_content = JustifyContent::Center;
+            // Checked = the active choice (e.g. the running game speed).
+            // Accent primary, so it stands out on the yellow accent plate too.
+            background = Some(fill(if checked {
+                ColorToken::AccentPrimary
+            } else {
+                ColorToken::SurfaceRaised
+            }));
+            border_color = Some(color(t.color(ColorToken::TextPrimary)));
+        }
+        Styled::HudTrack => {
+            node.height = px(size.focus_ring * 2);
+            node.border_radius = BorderRadius::MAX;
+            background = Some(color(t.color(ColorToken::SurfaceBase)));
+        }
+        Styled::HudTrackFill => {
+            node.height = Val::Percent(100.0);
+            node.border_radius = BorderRadius::MAX;
+            background = Some(color(t.color(ColorToken::AccentSecondary)));
+        }
         Styled::Card => {
             node.padding = UiRect::all(sp(Space::S4));
             node.row_gap = sp(Space::S2);
@@ -422,6 +540,31 @@ fn apply(
     }
     if let Some(mut s) = shadow {
         *s = drop_shadow.map_or_else(BoxShadow::default, |sh| BoxShadow(vec![sh]));
+    }
+}
+
+type NewCaps = Or<(Changed<Styled>, Added<UiTransform>)>;
+type Caps<'w, 's, F = ()> = Query<'w, 's, (&'static Styled, &'static mut UiTransform), F>;
+
+/// Tilt the slanted caps of HUD plates by `hud.slant_deg`: new or restyled
+/// nodes each frame, all nodes when the theme changes.
+pub fn slant_rotation(
+    theme: Res<Theme>,
+    mut caps: ParamSet<(Caps<NewCaps>, Caps)>,
+) {
+    let deg = f32::from(theme.tokens.hud.slant_deg);
+    let tilt = |styled: &Styled, tf: &mut UiTransform| {
+        let d = match styled {
+            Styled::HudSlantCap(_, SlantSide::Right) => -deg,
+            Styled::HudSlantCap(_, SlantSide::Left) => deg,
+            _ => return,
+        };
+        tf.rotation = Rot2::degrees(d);
+    };
+    if theme.is_changed() {
+        caps.p1().iter_mut().for_each(|(s, mut tf)| tilt(s, &mut tf));
+    } else {
+        caps.p0().iter_mut().for_each(|(s, mut tf)| tilt(s, &mut tf));
     }
 }
 
