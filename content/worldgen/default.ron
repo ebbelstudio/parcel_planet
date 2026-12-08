@@ -172,6 +172,8 @@ WorldGen(
         centre: (
             min_population: 400,
             radius_permille: 450,
+            // Der Rand des Kerns ist kein Kreis.
+            edge_swing_permille: 200,
             square_radius_m: 22,
             // Hauptstraßen verlassen den Markt in Verlängerung seiner Seiten.
             exit_m: 56,

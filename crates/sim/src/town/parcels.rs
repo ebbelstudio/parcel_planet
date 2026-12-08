@@ -9,7 +9,8 @@
 //! Corners of blocks in the centre get a corner plot with two fronts.
 
 use super::geom::{
-    Grid, P, along, convex_overlap, cross, crossing, dist, dist2, length, poly_segment_dist2, step,
+    Grid, P, along, convex_overlap, cross, crossing, dist, dist2, in_core, length,
+    poly_segment_dist2, step,
 };
 use super::graph::{Face, Graph};
 use super::site::{DRY, SiteMap};
@@ -107,7 +108,12 @@ impl<'i> Placer<'i, '_, '_, '_> {
     }
 
     fn central(&self, q: P) -> bool {
-        dist2(q, self.inp.m) < self.inp.centre_radius * self.inp.centre_radius
+        in_core(
+            q,
+            self.inp.m,
+            self.inp.centre_radius,
+            self.inp.p.centre.edge_swing_permille,
+        )
     }
 
     /// Room behind the frontage at `f`: how deep a plot may be so that it
