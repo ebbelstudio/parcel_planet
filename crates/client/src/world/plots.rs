@@ -232,34 +232,75 @@ impl Keepout {
 /// Firewall closing an open row end, in the house model's frame (front +Z,
 /// pivot bottom centre): a wall `thickness` thick against the side wall at
 /// x = `side` · w/2 (+1 left, -1 right seen from the house), as deep as the
-/// house, up to `eave` high with a gable to `ridge` in the middle. Covers the
-/// ragged edge the row models leave where the neighbour would stand.
-#[derive(Clone, Copy, Debug)]
+/// house and as high as the model's own side (`profile`: (z, height) from
+/// back to front, see `side_profile`), so that a flat roof gets a flat wall
+/// and a gable a gable. Covers the ragged edge the row models leave where
+/// the neighbour would stand.
+#[derive(Clone, Debug)]
 pub struct EndWall {
-    /// House footprint: width along the street, depth.
+    /// House footprint width along the street.
     pub w: f32,
-    pub d: f32,
-    pub eave: f32,
-    pub ridge: f32,
+    pub profile: Vec<[f32; 2]>,
     pub side: f32,
     pub thickness: f32,
     pub facade: u8,
 }
 
-pub fn end_wall(kit: &Kit, wall: EndWall) -> procgen::Mesh {
-    let EndWall { w, d, eave, ridge, side, thickness, facade } = wall;
-    let (x0, x1) = if side > 0.0 { (w / 2.0, w / 2.0 + thickness) } else { (-w / 2.0 - thickness, -w / 2.0) };
-    let (z0, z1) = (-d / 2.0, d / 2.0);
-    let mut m = procgen::town::gap_filler(kit, &[[x0, z0], [x1, z0], [x1, z1], [x0, z1]], eave, facade);
-    // gable on top: a triangular prism along x
-    let cap = kit.darker(facade, 1);
-    let centre = [(x0 + x1) / 2.0, (eave + ridge) / 2.0, 0.0];
-    for x in [x0, x1] {
-        m.convex_tri([x, eave, z0], [x, eave, z1], [x, ridge, 0.0], centre, facade);
+pub fn end_wall(kit: &Kit, wall: &EndWall) -> procgen::Mesh {
+    let mut m = procgen::Mesh::new();
+    let p = &wall.profile;
+    if p.len() < 2 {
+        return m;
     }
-    m.convex_quad([[x0, eave, z0], [x1, eave, z0], [x1, ridge, 0.0], [x0, ridge, 0.0]], centre, cap);
-    m.convex_quad([[x0, eave, z1], [x1, eave, z1], [x1, ridge, 0.0], [x0, ridge, 0.0]], centre, cap);
+    let (w, t, facade) = (wall.w, wall.thickness, wall.facade);
+    let (x0, x1) = if wall.side > 0.0 { (w / 2.0, w / 2.0 + t) } else { (-w / 2.0 - t, -w / 2.0) };
+    let xm = (x0 + x1) / 2.0;
+    let cap = kit.darker(facade, 1);
+    for pair in p.windows(2) {
+        let ([za, ya], [zb, yb]) = (pair[0], pair[1]);
+        if zb - za < 1e-4 {
+            continue;
+        }
+        let inside = [xm, (ya.min(yb)) / 2.0, (za + zb) / 2.0];
+        for x in [x0, x1] {
+            m.convex_quad([[x, 0.0, za], [x, 0.0, zb], [x, yb, zb], [x, ya, za]], inside, facade);
+        }
+        m.convex_quad([[x0, ya, za], [x1, ya, za], [x1, yb, zb], [x0, yb, zb]], inside, cap);
+    }
+    // the two ends, back and front
+    for (i, inward) in [(0, 1.0), (p.len() - 1, -1.0)] {
+        let [z, y] = p[i];
+        let centre = [xm, y / 2.0, z + inward];
+        m.convex_quad([[x0, 0.0, z], [x1, 0.0, z], [x1, y, z], [x0, y, z]], centre, facade);
+    }
     m
+}
+
+/// The outline of a model's side wall seen from the side: of the model's
+/// points (model frame) within `tol` of the side plane x = `side` · w/2, the
+/// highest in each `step`-long piece of depth, from back (-d/2) to front
+/// (d/2), with the ends carried out to the full depth. None when no point
+/// lies on that side.
+pub fn side_profile(points: &[[f32; 3]], w: f32, d: f32, side: f32, tol: f32, step: f32) -> Option<Vec<[f32; 2]>> {
+    let plane = side * w / 2.0;
+    let n = ((d / step).ceil() as usize).max(1);
+    let mut best: Vec<Option<[f32; 2]>> = vec![None; n];
+    for q in points.iter().filter(|q| (q[0] - plane).abs() <= tol && q[2].abs() <= d / 2.0 + tol) {
+        let z = q[2].clamp(-d / 2.0, d / 2.0);
+        let i = (((z + d / 2.0) / step) as usize).min(n - 1);
+        if best[i].is_none_or(|b| q[1] > b[1]) {
+            best[i] = Some([z, q[1]]);
+        }
+    }
+    let mut out: Vec<[f32; 2]> = best.into_iter().flatten().collect();
+    let (first, last) = (*out.first()?, *out.last()?);
+    if first[0] > -d / 2.0 + 1e-3 {
+        out.insert(0, [-d / 2.0, first[1]]);
+    }
+    if last[0] < d / 2.0 - 1e-3 {
+        out.push([d / 2.0, last[1]]);
+    }
+    Some(out)
 }
 
 /// What a yard brings besides its draped mesh: cars to place as models
@@ -752,11 +793,23 @@ mod tests {
     }
 
     #[test]
-    fn end_walls_stand_against_the_open_side_and_reach_the_ridge() {
+    fn end_walls_follow_the_side_of_the_model() {
         let kit = kit();
-        let b = end_wall(&kit, EndWall { w: 8.0, d: 12.0, eave: 11.0, ridge: 15.0, side: -1.0, thickness: 0.3, facade: 0 }).bounds().unwrap();
+        // a gable house 8 x 12: eaves 11 m front and back, ridge 15 m in the
+        // middle; a chimney 2 m in from the side does not count
+        let gable = [[-4.0, 0.0, -6.0], [-4.0, 11.0, -6.0], [-4.0, 15.0, 0.0], [-4.0, 11.0, 6.0], [-4.0, 0.0, 6.0], [-2.0, 17.0, 1.0]];
+        let profile = side_profile(&gable, 8.0, 12.0, -1.0, 0.3, 0.5).unwrap();
+        let top = profile.iter().map(|p| p[1]).fold(0.0, f32::max);
+        assert!((top - 15.0).abs() < 1e-4, "{profile:?}");
+        let b = end_wall(&kit, &EndWall { w: 8.0, profile, side: -1.0, thickness: 0.3, facade: 0 }).bounds().unwrap();
         assert!((b.max[0] + 4.0).abs() < 1e-4 && (b.min[0] + 4.3).abs() < 1e-4);
         assert!((b.max[1] - 15.0).abs() < 1e-4 && (b.size()[2] - 12.0).abs() < 1e-4);
+        // a flat roof: the wall stays at the parapet, no gable above it
+        let flat = [[4.0, 0.0, -6.0], [4.0, 12.0, -6.0], [4.0, 12.0, 6.0], [4.0, 0.0, 6.0]];
+        let profile = side_profile(&flat, 8.0, 12.0, 1.0, 0.3, 0.5).unwrap();
+        let b = end_wall(&kit, &EndWall { w: 8.0, profile, side: 1.0, thickness: 0.3, facade: 0 }).bounds().unwrap();
+        assert!((b.max[1] - 12.0).abs() < 1e-4 && (b.min[0] - 4.0).abs() < 1e-4);
+        assert!(side_profile(&flat, 8.0, 12.0, -1.0, 0.3, 0.5).is_none());
     }
 
     #[test]

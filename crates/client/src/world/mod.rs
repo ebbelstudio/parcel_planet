@@ -115,6 +115,8 @@ pub struct CityView {
     pub furniture_placed: (usize, usize),
     /// Plots with a drive and with a gateway (`city.plots` access).
     pub plot_access: (usize, usize),
+    /// Firewalls built at open row ends.
+    pub end_walls: usize,
     /// Ground cover meshes per terrain chunk, flowers until they are spawned.
     pub cover: HashMap<(usize, usize), Mesh>,
     /// Gardens and parks per terrain chunk.
@@ -213,6 +215,7 @@ impl Plugin for WorldPlugin {
                     (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
+                    build_end_walls.after(models::spawn_waiting),
                     daylight::update.after(advance_sim),
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
@@ -686,6 +689,7 @@ fn start_game(
         lamp_lights: streets.lights,
         furniture_placed: (streets.props.len(), streets.adverts.len()),
         plot_access: (0, 0),
+        end_walls: 0,
         street_props: streets.props,
         adverts: streets.adverts,
         cover: cover.chunks,
@@ -800,36 +804,14 @@ fn populate(
             WantsModel { id: model.clone() },
             Name::new(format!("building {id}")),
         )).id();
-        // Open row end without a corner house: a firewall closes it.
+        // Open row end without a corner house: a firewall closes it, built
+        // once the model is loaded, as high as the model's own side
         if let Some(p) = plot.filter(|p| p.attached && ty.form == content::BuildingForm::Row) {
-            let height = world
-                .resource::<models::ModelLibrary>()
-                .size(&model)
-                .map_or(fd, |s| s[1]);
-            let colors = &style.plots.end_wall_colors;
-            let facade = palette_index(&colors[id as usize % colors.len().max(1)]);
-            let mut wall = procgen::Mesh::new();
-            // +X is left seen from the house; open_left is seen from the street
-            for (open, side) in [(p.open_left, -1.0), (p.open_right, 1.0)] {
-                if open {
-                    wall.extend(&plots::end_wall(
-                        &kit,
-                        plots::EndWall {
-                            w: fw,
-                            d: fd,
-                            eave: height * style.plots.end_wall_eave,
-                            ridge: height,
-                            side,
-                            thickness: style.plots.end_wall_m,
-                            facade,
-                        },
-                    ));
-                }
-            }
-            if !wall.is_empty() {
-                let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&wall, &kit));
-                let material = world.resource::<WorldMaterials>().road.clone();
-                world.entity_mut(house).with_child((Mesh3d(mesh), MeshMaterial3d(material)));
+            let sides: Vec<f32> = [(p.open_left, -1.0), (p.open_right, 1.0)].into_iter().filter(|s| s.0).map(|s| s.1).collect();
+            if !sides.is_empty() {
+                let colors = &style.plots.end_wall_colors;
+                let facade = palette_index(&colors[id as usize % colors.len().max(1)]);
+                world.entity_mut(house).insert(EndWalls { sides, w: fw, d: fd, facade });
             }
         }
         spawned += 1;
@@ -1113,6 +1095,7 @@ pub fn stats(world: &mut World) -> Value {
         "advert_spaces": view.furniture_placed.1,
         "plots_with_drive": view.plot_access.0,
         "plots_with_gateway": view.plot_access.1,
+        "end_walls": view.end_walls,
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
         "chunks_total": view.chunks_total,
@@ -1169,3 +1152,57 @@ pub fn set_paused(world: &mut World, paused: bool) -> Value {
         None => json!({"active": false}),
     }
 }
+
+/// Firewalls still to build at the open ends of a row house.
+#[derive(Component)]
+pub struct EndWalls {
+    /// +1 left, -1 right seen from the house.
+    sides: Vec<f32>,
+    w: f32,
+    d: f32,
+    facade: u8,
+}
+
+/// Builds the firewalls of row houses whose model has arrived, along the
+/// model's own side outline.
+fn build_end_walls(
+    mut commands: Commands,
+    houses: Query<(Entity, &WantsModel, &EndWalls), With<models::ModelSpawned>>,
+    library: Res<models::ModelLibrary>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    style: Res<WorldStyle>,
+    view: Option<ResMut<CityView>>,
+    materials: Option<Res<WorldMaterials>>,
+) {
+    let (Some(mut view), Some(materials)) = (view, materials) else {
+        return;
+    };
+    for (entity, want, walls) in &houses {
+        let Some(model) = library.get(&want.id) else {
+            commands.entity(entity).remove::<EndWalls>();
+            continue;
+        };
+        let mut points: Vec<[f32; 3]> = Vec::new();
+        for part in &model.parts {
+            let Some(positions) = meshes.get(&part.mesh).and_then(|m| m.attribute(Mesh::ATTRIBUTE_POSITION)).and_then(|a| a.as_float3()) else {
+                continue;
+            };
+            points.extend(positions.iter().map(|q| part.transform.transform_point(Vec3::from(*q)).to_array()));
+        }
+        let s = &style.plots;
+        let mut wall = procgen::Mesh::new();
+        for &side in &walls.sides {
+            if let Some(profile) = plots::side_profile(&points, walls.w, walls.d, side, s.end_wall_tolerance_m, s.end_wall_step_m) {
+                wall.extend(&plots::end_wall(&view.kit, &plots::EndWall { w: walls.w, profile, side, thickness: s.end_wall_m, facade: walls.facade }));
+            }
+        }
+        commands.entity(entity).remove::<EndWalls>();
+        if wall.is_empty() {
+            continue;
+        }
+        let mesh = meshes.add(streets::to_bevy(&wall, &view.kit));
+        view.end_walls += 1;
+        commands.entity(entity).with_child((Mesh3d(mesh), MeshMaterial3d(materials.road.clone())));
+    }
+}
+
