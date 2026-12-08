@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 /// Fixed-point one of the blend fields.
 const ONE: i64 = 1024;
-const NO_LAKE: i32 = i32::MIN;
+pub const NO_LAKE: i32 = i32::MIN;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FineParams {
@@ -178,6 +178,192 @@ fn lerp(a: i64, b: i64, t: i64) -> i64 {
     a + (b - a) * t / ONE
 }
 
+/// The planet's coarse values at a point, weighted over the cells around it.
+#[derive(Clone, Copy, Debug)]
+pub struct Coarse {
+    /// Land (+) or sea (-), scale `ONE`.
+    pub sign: i64,
+    /// Mean height of the land cells and mean depth of the sea cells.
+    pub land_dm: i64,
+    pub depth_dm: i64,
+    /// Lake (+) or not (-), scale `ONE`, and the level of the nearest lake
+    /// (`NO_LAKE` without one).
+    pub lake: i64,
+    pub level: i32,
+    /// Cell that contains the point.
+    pub cell: u32,
+}
+
+/// Coarse values at a direction from the planet's centre (length `UNIT`).
+/// `near` is scratch space; `weigh` sees every land cell with its weight.
+pub fn coarse_at(
+    world: &World,
+    v: [i64; 3],
+    sea_depth_max_dm: i64,
+    near: &mut Vec<u32>,
+    mut weigh: impl FnMut(usize, i64),
+) -> Coarse {
+    let grid = &world.grid;
+    let c0 = grid.cell_of(v) as usize;
+    near.clear();
+    near.push(c0 as u32);
+    for k in 0..8 {
+        let a = grid.nbr[c0][k];
+        if a == NONE {
+            continue;
+        }
+        near.push(a);
+        near.extend(grid.nbr[a as usize].iter().filter(|&&b| b != NONE));
+    }
+    near.sort_unstable();
+    near.dedup();
+    let sp = length(sub(grid.dirs[grid.nbr[c0][0] as usize], grid.dirs[c0]));
+    let r2 = 4 * sp * sp;
+    let (mut w_all, mut w_land, mut w_sea) = (0i64, 0i64, 0i64);
+    let (mut s, mut land, mut depth, mut lake) = (0i64, 0i64, 0i64, 0i64);
+    let mut level = (0i64, NO_LAKE);
+    for &c in near.iter() {
+        let c = c as usize;
+        let d = sub(v, grid.dirs[c]);
+        let d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if d2 >= r2 {
+            continue;
+        }
+        let q = (r2 - d2) * ONE / r2;
+        let w = q * q / ONE + 1;
+        w_all += w;
+        let h = i64::from(world.height_dm[c]);
+        // A lake that is not below sea level lies in the land.
+        let sink_lake = world.biome[c] == Biome::Lake && h > 0;
+        if h > 0 {
+            s += w;
+            w_land += w;
+            land += w * i64::from(world.surface_dm[c]);
+            weigh(c, w);
+        } else {
+            s -= w;
+            w_sea += w;
+            depth += w * (-h).min(sea_depth_max_dm);
+        }
+        if sink_lake {
+            lake += w;
+            if w > level.0 {
+                level = (w, world.surface_dm[c]);
+            }
+        } else {
+            lake -= w;
+        }
+    }
+    Coarse {
+        sign: s * ONE / w_all,
+        land_dm: if w_land > 0 { land / w_land } else { 0 },
+        depth_dm: if w_sea > 0 { depth / w_sea } else { 0 },
+        lake: lake * ONE / w_all,
+        level: level.1,
+        cell: c0 as u32,
+    }
+}
+
+/// Seed of the fine noise fields of a world: the same for every chart and
+/// for the globe, so hills and bays agree wherever they are read.
+pub fn noise_seed(world: &World) -> u64 {
+    splitmix64(world.seed ^ 0xF1_4E ^ u64::from(world.attempt) << 32)
+}
+
+/// How far the shore swings at a point in space, scale `ONE`.
+pub fn swing(p: &FineParams, seed: u64, q: [i64; 3]) -> i64 {
+    let cell = p.coast_cell_m * 10;
+    let n = value3_at(seed ^ 11, q, cell) + value3_at(seed ^ 12, q, cell / 2) / 2;
+    n * p.coast_swing_permille / 1500
+}
+
+/// The two noise fields of the hills at a point in space.
+pub fn hill_noise(p: &FineParams, seed: u64, q: [i64; 3]) -> (i64, i64) {
+    (
+        value3_at(seed ^ 21, q, p.hill_cell_m * 10),
+        value3_at(seed ^ 22, q, p.bump_cell_m * 10),
+    )
+}
+
+/// Ground before any river bed is cut.
+pub enum Base {
+    /// Sea floor or lake.
+    Water(Spot),
+    Land { h: i64, shore: bool, relief: i64 },
+}
+
+/// Sea floor, lake or land with hills from the coarse values at a point.
+/// `swing` moves the shore, `open` (scale `ONE`) is how far the hills may
+/// rise here, `noise` gives the two hill fields when they are needed.
+pub fn base(
+    p: &FineParams,
+    hill_amp_dm: i64,
+    c: &Coarse,
+    swing: i64,
+    open: i64,
+    noise: impl FnOnce() -> (i64, i64),
+) -> Base {
+    let s = c.sign + swing;
+    let band = p.band();
+    if s <= 0 {
+        let t = (-s).min(band) * ONE / band;
+        return Base::Water(Spot {
+            height_dm: (-1 - c.depth_dm * smooth(t) / ONE) as i32,
+            ground: Ground::Water,
+            water_dm: Some(0),
+            relief_dm: 0,
+        });
+    }
+    let (hill, bump) = noise();
+    let relief = hill * hill_amp_dm / ONE + bump * p.bump_amp_dm / ONE;
+    let hills = (hill_amp_dm + p.bump_amp_dm + relief) * open / ONE;
+    let mut h = (p.rise(s, c.land_dm) * (c.land_dm.max(p.land_min_dm) + hills) / ONE).max(1);
+    let mut shore = s < band && h < p.shore_kind_dm;
+    if c.level != NO_LAKE {
+        let lake = c.lake + swing;
+        let level = i64::from(c.level);
+        if lake > 0 {
+            let bed = level - 1 - p.lake_depth_dm * smooth(lake.min(band) * ONE / band) / ONE;
+            return Base::Water(Spot {
+                height_dm: h.min(bed) as i32,
+                ground: Ground::Water,
+                water_dm: Some(level as i32),
+                relief_dm: 0,
+            });
+        }
+        if lake > -band {
+            // The shore rises from the water to the land around it.
+            let t = smooth(-lake * ONE / band);
+            h = level + (h.max(level + p.freeboard_dm) - level) * t / ONE;
+            shore |= h < level + p.shore_kind_dm;
+        }
+    }
+    Base::Land {
+        h,
+        shore,
+        relief: relief * open / ONE,
+    }
+}
+
+impl FineParams {
+    fn band(&self) -> i64 {
+        self.shore_band_permille * ONE / 1000
+    }
+
+    /// Share of its height the land has reached at this distance from the
+    /// shore: low land rises like a beach, high land like a cliff.
+    fn rise(&self, s: i64, land: i64) -> i64 {
+        let t = s.min(self.band()) * ONE / self.band();
+        let beach = smooth(t);
+        let u = ONE - t;
+        let cliff = ONE - u * u / ONE * u / ONE * u / ONE;
+        let c = ((land - self.beach_below_dm) * ONE
+            / (self.cliff_above_dm - self.beach_below_dm).max(1))
+        .clamp(0, ONE);
+        lerp(beach, cliff, c)
+    }
+}
+
 impl Fine {
     /// Fine terrain around a coarse cell, usually the cell of a city.
     pub fn new(world: &World, cell: u32, params: &FineParams) -> Fine {
@@ -189,7 +375,7 @@ impl Fine {
         let hn = half / step + 1;
         let n = 2 * hn + 1;
         let origin = -hn * step;
-        let seed = splitmix64(world.seed ^ 0xF1_4E ^ u64::from(world.attempt) << 32);
+        let seed = noise_seed(world);
         let mut f = Fine {
             chart,
             params: p,
@@ -220,7 +406,6 @@ impl Fine {
     }
 
     fn build_nodes(&mut self, world: &World) {
-        let grid = &world.grid;
         let p = &self.params;
         let pad = p.centre_pad_m * 10;
         let mut near: Vec<u32> = Vec::with_capacity(81);
@@ -231,57 +416,9 @@ impl Fine {
                     x_dm: x as i32,
                     y_dm: y as i32,
                 }));
-                let c0 = grid.cell_of(v) as usize;
-                near.clear();
-                near.push(c0 as u32);
-                for k in 0..8 {
-                    let a = grid.nbr[c0][k];
-                    if a == NONE {
-                        continue;
-                    }
-                    near.push(a);
-                    near.extend(grid.nbr[a as usize].iter().filter(|&&b| b != NONE));
-                }
-                near.sort_unstable();
-                near.dedup();
-                let sp = length(sub(grid.dirs[grid.nbr[c0][0] as usize], grid.dirs[c0]));
-                let r2 = 4 * sp * sp;
-                let (mut w_all, mut w_land, mut w_sea) = (0i64, 0i64, 0i64);
-                let (mut s, mut land, mut depth, mut lake) = (0i64, 0i64, 0i64, 0i64);
-                let mut level = (0i64, NO_LAKE);
-                for &c in &near {
-                    let c = c as usize;
-                    let d = sub(v, grid.dirs[c]);
-                    let d2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
-                    if d2 >= r2 {
-                        continue;
-                    }
-                    let q = (r2 - d2) * ONE / r2;
-                    let w = q * q / ONE + 1;
-                    w_all += w;
-                    let h = i64::from(world.height_dm[c]);
-                    // A lake that is not below sea level lies in the land.
-                    let sink_lake = world.biome[c] == Biome::Lake && h > 0;
-                    if h > 0 {
-                        s += w;
-                        w_land += w;
-                        land += w * i64::from(world.surface_dm[c]);
-                    } else {
-                        s -= w;
-                        w_sea += w;
-                        depth += w * (-h).min(p.sea_depth_max_dm);
-                    }
-                    if sink_lake {
-                        lake += w;
-                        if w > level.0 {
-                            level = (w, world.surface_dm[c]);
-                        }
-                    } else {
-                        lake -= w;
-                    }
-                }
-                let mut s = s * ONE / w_all;
-                let mut lake = lake * ONE / w_all;
+                let c = coarse_at(world, v, p.sea_depth_max_dm, &mut near, |_, _| {});
+                let mut s = c.sign;
+                let mut lake = c.lake;
                 // Dry ground under the town centre.
                 let d2 = x * x + y * y;
                 if d2 < pad * pad {
@@ -291,12 +428,10 @@ impl Fine {
                     lake = lake.min(-lift);
                 }
                 self.sign.push(s as i32);
-                self.land
-                    .push(if w_land > 0 { land / w_land } else { 0 } as i32);
-                self.depth
-                    .push(if w_sea > 0 { depth / w_sea } else { 0 } as i32);
+                self.land.push(c.land_dm as i32);
+                self.depth.push(c.depth_dm as i32);
                 self.lake.push(lake as i32);
-                self.level.push(level.1);
+                self.level.push(c.level);
             }
         }
     }
@@ -347,15 +482,8 @@ impl Fine {
         })
     }
 
-    /// How far the shore swings at a point, scale `ONE`.
     fn swing(&self, q: [i64; 3]) -> i64 {
-        let cell = self.params.coast_cell_m * 10;
-        let n = value3_at(self.seed ^ 11, q, cell) + value3_at(self.seed ^ 12, q, cell / 2) / 2;
-        n * self.params.coast_swing_permille / 1500
-    }
-
-    fn band(&self) -> i64 {
-        self.params.shore_band_permille * ONE / 1000
+        swing(&self.params, self.seed, q)
     }
 
     /// Standing water: positive on land, zero or negative in the sea or a
@@ -391,70 +519,35 @@ impl Fine {
         if s <= 0 {
             return 0;
         }
-        self.rise(s, land) * land.max(self.params.land_min_dm) / ONE
-    }
-
-    /// Share of its height the land has reached at this distance from the
-    /// shore: low land rises like a beach, high land like a cliff.
-    fn rise(&self, s: i64, land: i64) -> i64 {
-        let p = &self.params;
-        let t = s.min(self.band()) * ONE / self.band();
-        let beach = smooth(t);
-        let u = ONE - t;
-        let cliff = ONE - u * u / ONE * u / ONE * u / ONE;
-        let c = ((land - p.beach_below_dm) * ONE / (p.cliff_above_dm - p.beach_below_dm).max(1))
-            .clamp(0, ONE);
-        lerp(beach, cliff, c)
+        self.params.rise(s, land) * land.max(self.params.land_min_dm) / ONE
     }
 
     /// Ground at a point of the chart.
     pub fn spot(&self, at: ChartPos) -> Spot {
         let p = &self.params;
         let (x, y) = self.clamp(at);
-        let (s, land, depth, lake, level) = self.fields(x, y);
+        let (sign, land_dm, depth_dm, lake, level) = self.fields(x, y);
+        let coarse = Coarse {
+            sign,
+            land_dm,
+            depth_dm,
+            lake,
+            level,
+            cell: NONE,
+        };
         let q = self.space(x, y);
-        let swing = self.swing(q);
-        let s = s + swing;
-        let band = self.band();
-        if s <= 0 {
-            let t = (-s).min(band) * ONE / band;
-            return Spot {
-                height_dm: (-1 - depth * smooth(t) / ONE) as i32,
-                ground: Ground::Water,
-                water_dm: Some(0),
-                relief_dm: 0,
-            };
-        }
         let river = self.nearest(x, y);
         // Hills keep away from rivers: the valley floor is level.
         let open = river.as_ref().map_or(ONE, |r| {
             smooth((r.dist - r.width / 2 - p.bank_m * 10) * ONE / (p.valley_m * 10))
         });
-        let relief = value3_at(self.seed ^ 21, q, p.hill_cell_m * 10) * p.hill_amp_dm / ONE
-            + value3_at(self.seed ^ 22, q, p.bump_cell_m * 10) * p.bump_amp_dm / ONE;
-        let hills = (p.hill_amp_dm + p.bump_amp_dm + relief) * open / ONE;
-        let mut h = (self.rise(s, land) * (land.max(p.land_min_dm) + hills) / ONE).max(1);
-        let mut shore = s < band && h < p.shore_kind_dm;
-
-        if level != NO_LAKE {
-            let lake = lake + swing;
-            let level = i64::from(level);
-            if lake > 0 {
-                let bed = level - 1 - p.lake_depth_dm * smooth(lake.min(band) * ONE / band) / ONE;
-                return Spot {
-                    height_dm: h.min(bed) as i32,
-                    ground: Ground::Water,
-                    water_dm: Some(level as i32),
-                    relief_dm: 0,
-                };
-            }
-            if lake > -band {
-                // The shore rises from the water to the land around it.
-                let t = smooth(-lake * ONE / band);
-                h = level + (h.max(level + p.freeboard_dm) - level) * t / ONE;
-                shore |= h < level + p.shore_kind_dm;
-            }
-        }
+        let (mut h, shore, relief) =
+            match base(p, p.hill_amp_dm, &coarse, self.swing(q), open, || {
+                hill_noise(p, self.seed, q)
+            }) {
+                Base::Water(spot) => return spot,
+                Base::Land { h, shore, relief } => (h, shore, relief),
+            };
 
         let mut ground = if shore { Ground::Shore } else { Ground::Dry };
         let mut water = None;
@@ -487,7 +580,7 @@ impl Fine {
             height_dm: h as i32,
             ground,
             water_dm: water,
-            relief_dm: (relief * open / ONE) as i32,
+            relief_dm: relief as i32,
         }
     }
 

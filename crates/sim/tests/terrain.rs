@@ -2,7 +2,7 @@
 
 use content::{ContentSet, Ground};
 use protocol::*;
-use serde_json::json;
+use serde_json::{Value, json};
 use sim::Game;
 use sim::terrain::nearest_river;
 use std::collections::BTreeSet;
@@ -565,6 +565,229 @@ fn countries_and_borders_can_be_drawn() {
         .collect();
     assert!(text.contains('0') && text.contains('.'));
     assert!(g.query("world.globe", &json!({"layer": "roads"})).is_err());
+}
+
+#[test]
+fn charts_lie_on_the_globe_and_points_go_there_and_back() {
+    let g = game(5);
+    let charts = g.query("world.charts", &json!({})).unwrap();
+    let radius_dm = charts["radius_m"].as_i64().unwrap() * 10;
+    let unit = charts["unit"].as_i64().unwrap() as f64;
+    let list = charts["charts"].as_array().unwrap();
+    assert_eq!(list.len(), g.state().cities.len());
+    let v3 = |v: &Value| -> [f64; 3] {
+        let a = v.as_array().unwrap();
+        [0, 1, 2].map(|k| a[k].as_f64().unwrap())
+    };
+    for c in list {
+        let city = c["city"].as_u64().unwrap();
+        let (origin, east, north) = (v3(&c["origin_dm"]), v3(&c["east"]), v3(&c["north"]));
+        let half_dm = c["half_m"].as_i64().unwrap() * 10;
+        // The axes are unit vectors at right angles on the sphere's tangent.
+        let dot = |a: [f64; 3], b: [f64; 3]| (0..3).map(|k| a[k] * b[k]).sum::<f64>();
+        assert!((dot(east, east).sqrt() / unit - 1.0).abs() < 1e-4);
+        assert!((dot(east, north) / unit / unit).abs() < 1e-4);
+        assert!((dot(origin, east) / unit / radius_dm as f64).abs() < 1e-4);
+        assert!((dot(origin, origin).sqrt() - radius_dm as f64).abs() < 10.0);
+
+        // The town stands on its chart and has a footprint around the anchor.
+        let foot = &c["footprint"];
+        let (built, planned) = (
+            foot["radius_dm"].as_i64().unwrap(),
+            foot["planned_radius_dm"].as_i64().unwrap(),
+        );
+        assert!(built > 1_000 && built <= planned && planned <= 2 * half_dm, "{foot}");
+        let outline = foot["outline"].as_array().unwrap();
+        assert!(outline.len() >= 3);
+        assert_eq!(outline.len(), foot["outline_dirs"].as_array().unwrap().len());
+        // Counter-clockwise and convex.
+        let pt = |k: usize| {
+            let p = &outline[k % outline.len()];
+            (p[0].as_i64().unwrap(), p[1].as_i64().unwrap())
+        };
+        for k in 0..outline.len() {
+            let (o, a, b) = (pt(k), pt(k + 1), pt(k + 2));
+            assert!((a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0) > 0);
+        }
+
+        // Chart to globe and back, at the anchor, in town and at the edge.
+        for (x, y) in [(0, 0), (12_340, -5_670), (-half_dm, half_dm), (half_dm, -77)] {
+            let there = g
+                .query("world.locate", &json!({"city": city, "x_dm": x, "y_dm": y}))
+                .unwrap();
+            let chart = &there["chart"];
+            assert_eq!(chart["city"], city, "{there}");
+            assert_eq!(chart["inside"], true);
+            assert_eq!((chart["x_dm"].as_i64(), chart["y_dm"].as_i64()), (Some(x), Some(y)));
+
+            // The formula of the catalogue gives the same point in space.
+            let flat: [f64; 3] =
+                std::array::from_fn(|k| origin[k] + (east[k] * x as f64 + north[k] * y as f64) / unit);
+            let len = dot(flat, flat).sqrt();
+            let up = radius_dm as f64 + there["height_dm"].as_f64().unwrap();
+            let surface = v3(&there["surface_dm"]);
+            for k in 0..3 {
+                assert!((flat[k] / len * up - surface[k]).abs() <= 10.0, "{there}");
+            }
+
+            // From that point in space back to the same place.
+            let back = g
+                .query("world.locate", &json!({"pos_dm": there["surface_dm"]}))
+                .unwrap();
+            let chart = &back["chart"];
+            // Towns stand so close on the small test planet that the edge
+            // of a chart lies on the chart of a neighbour.
+            if x.abs() < half_dm / 4 && y.abs() < half_dm / 4 {
+                assert_eq!(chart["city"], city);
+            }
+            if chart["city"] == city {
+                let (bx, by) = (chart["x_dm"].as_i64().unwrap(), chart["y_dm"].as_i64().unwrap());
+                assert!((bx - x).abs() <= 10 && (by - y).abs() <= 10, "({x}, {y}) -> ({bx}, {by})");
+            }
+
+            // On the chart the globe has the ground of the city.
+            if x % 10 == 0 && y % 10 == 0 {
+                let town = g
+                    .query("terrain.sample", &json!({"face": city, "x": x / 10, "y": y / 10}))
+                    .unwrap();
+                let (a, b) = (
+                    there["height_dm"].as_i64().unwrap(),
+                    town["height_dm"].as_i64().unwrap(),
+                );
+                assert!((a - b).abs() <= 3, "({x}, {y}): globe {a}, chart {b}");
+                assert_eq!(there["ground"] == "water", town["ground"] == "water");
+            }
+        }
+    }
+    // The far side of the planet belongs to no chart; bad points are refused.
+    let c0 = v3(&list[0]["origin_dm"]);
+    let far = g
+        .query("world.locate", &json!({"pos_dm": [-c0[0] as i64, -c0[1] as i64, -c0[2] as i64]}))
+        .unwrap();
+    assert!(far["chart"].is_null() || far["chart"]["city"] != list[0]["city"]);
+    assert!(g.query("world.locate", &json!({"pos_dm": [0, 0, 0]})).is_err());
+    assert!(g.query("world.locate", &json!({"city": 0, "x_dm": 1 << 30, "y_dm": 0})).is_err());
+    assert!(g.query("world.locate", &json!({"city": 99, "x_dm": 0, "y_dm": 0})).is_err());
+}
+
+#[test]
+fn globe_tiles_join_each_other_and_the_ground_of_the_cities() {
+    let g = game(5);
+    let tile = |args: Value| g.query("world.tile", &args).unwrap();
+    let rows = |t: &Value, key: &str| -> Vec<Vec<Value>> {
+        t[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| match r {
+                Value::String(s) => s.chars().map(|c| json!(c.to_string())).collect(),
+                other => other.as_array().unwrap().clone(),
+            })
+            .collect()
+    };
+    // Neighbours on one level share an edge, in every layer.
+    let (a, b) = (
+        tile(json!({"face": 0, "level": 3, "x": 2, "y": 5, "n": 8})),
+        tile(json!({"face": 0, "level": 3, "x": 3, "y": 5, "n": 8})),
+    );
+    for key in ["height_dm", "water_dm", "ground", "biome"] {
+        let (ra, rb) = (rows(&a, key), rows(&b, key));
+        assert_eq!(ra.len(), 9);
+        for j in 0..9 {
+            assert_eq!(ra[j].len(), 9);
+            assert_eq!(ra[j][8], rb[j][0], "{key} row {j}");
+        }
+    }
+    // The level above carries every second corner of the finer tile.
+    let fine = tile(json!({"face": 0, "level": 4, "x": 4, "y": 10, "n": 8}));
+    let (ha, hf) = (rows(&a, "height_dm"), rows(&fine, "height_dm"));
+    for j in 0..=4 {
+        for i in 0..=4 {
+            assert_eq!(ha[j][i], hf[2 * j][2 * i]);
+        }
+    }
+    // Land and sea both show on a whole face, water lies below its surface.
+    let face = tile(json!({"face": 0, "level": 0, "x": 0, "y": 0, "n": 32, "dirs": true}));
+    let (h, w) = (rows(&face, "height_dm"), rows(&face, "water_dm"));
+    assert_eq!(rows(&face, "dirs").len(), 33);
+    let mut wet = 0;
+    for j in 0..33 {
+        for i in 0..33 {
+            match w[j][i].as_i64() {
+                Some(level) => {
+                    wet += 1;
+                    assert!(h[j][i].as_i64().unwrap() < level);
+                }
+                None => assert!(h[j][i].as_i64().unwrap() > 0),
+            }
+        }
+    }
+    assert!(wet > 0 && wet < 33 * 33, "{wet} wet corners");
+
+    // A fine tile over a city: the corners on the chart are the city's
+    // ground, and the ground has no step where the chart ends.
+    let charts = g.query("world.charts", &json!({})).unwrap();
+    let chart = &charts["charts"][0];
+    let (half_dm, blend_dm) = (
+        chart["half_m"].as_i64().unwrap() * 10,
+        charts["blend_m"].as_i64().unwrap() * 10,
+    );
+    let at = |x: i64, y: i64| {
+        g.query("world.locate", &json!({"city": chart["city"], "x_dm": x, "y_dm": y}))
+            .unwrap()
+    };
+    // Walk east out of the chart through the band, 20 m at a time.
+    let edge = at(half_dm, 0);
+    let east = edge["surface_dm"].as_array().unwrap().clone();
+    let origin = chart["origin_dm"].as_array().unwrap();
+    let step: Vec<i64> = (0..3)
+        .map(|k| (east[k].as_i64().unwrap() - origin[k].as_i64().unwrap()) * 200 / half_dm)
+        .collect();
+    let mut last = edge["height_dm"].as_i64().unwrap();
+    let (mut shares, mut left) = (Vec::new(), false);
+    for n in 1..=(blend_dm / 200 + 20) {
+        let pos: Vec<i64> = (0..3).map(|k| east[k].as_i64().unwrap() + step[k] * n).collect();
+        let p = g.query("world.locate", &json!({"pos_dm": pos})).unwrap();
+        let h = p["height_dm"].as_i64().unwrap();
+        assert!((h - last).abs() <= 150, "step {n}: {last} -> {h}");
+        last = h;
+        // On the small test planet the chart of a neighbour may begin here.
+        let own = p["chart"]["city"] == chart["city"];
+        match p["chart"]["share_permille"].as_i64().filter(|_| own) {
+            Some(s) => {
+                assert!(!left);
+                assert_eq!(p["chart"]["inside"], false);
+                shares.push(s);
+            }
+            None => left = true,
+        }
+    }
+    assert!(left, "the band ends");
+    assert!(shares.windows(2).all(|w| w[0] >= w[1]) && shares[0] > 900, "{shares:?}");
+    assert!(*shares.last().unwrap() < 100);
+
+    // The tile that holds the anchor names the city.
+    let dir = at(0, 0)["dir"].as_array().unwrap().clone();
+    let d: Vec<f64> = dir.iter().map(|v| v.as_f64().unwrap()).collect();
+    let mut found = false;
+    for f in 0..6 {
+        let t = tile(json!({"face": f, "level": 0, "x": 0, "y": 0, "n": 2}));
+        let n: Vec<f64> = t["axes"]["normal"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        let along = (0..3).map(|k| d[k] * n[k]).sum::<f64>();
+        if along >= d.iter().map(|v| v.abs()).fold(0.0, f64::max) - 0.5 {
+            found |= t["cities"].as_array().unwrap().contains(&chart["city"]);
+        }
+    }
+    assert!(found, "no face tile names the city");
+
+    for bad in [
+        json!({"face": 6, "level": 0, "x": 0, "y": 0}),
+        json!({"face": 0, "level": 15, "x": 0, "y": 0}),
+        json!({"face": 0, "level": 2, "x": 4, "y": 0}),
+        json!({"face": 0, "level": 2, "x": 0, "y": 0, "n": 12}),
+    ] {
+        assert!(g.query("world.tile", &bad).is_err(), "{bad}");
+    }
 }
 
 #[test]

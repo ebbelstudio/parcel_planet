@@ -6,9 +6,10 @@ use crate::world::WorldError;
 use content::{ContentSet, FineGen, PlanetGen, TerrainGen};
 use planet::chart::compass_deg;
 use planet::fine::{Fine, FineParams, Spot};
+use planet::globe::Globe;
 use planet::network::{NetParams, Network};
 use planet::site::ChartPos;
-use planet::{Biome, Params, World};
+use planet::{Biome, Params, V3, World};
 use protocol::ids::BiomeId;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -18,6 +19,12 @@ pub struct Land {
     pub towns: Vec<u16>,
     /// Fine ground per city; the city's `face` is its index here.
     pub charts: Vec<Fine>,
+    /// Ground outside the charts: shore and hills as on them, with the
+    /// hill amplitude of each biome in the order of `Biome`.
+    globe_params: FineParams,
+    globe_amp_dm: [i64; 8],
+    /// A chart's ground runs out into the globe's over this distance.
+    pub blend_dm: i64,
     net_params: NetParams,
     /// The long-distance network, built when it is first asked for.
     net: OnceLock<Network>,
@@ -100,6 +107,30 @@ fn fine_params(t: &TerrainGen, hill_amp_dm: u32) -> FineParams {
         valley_m: i64::from(f.valley_m),
         river_jitter_permille: i64::from(f.river_jitter_permille),
     }
+}
+
+/// The planet's biomes in the order of their numbers.
+const GLOBE_BIOMES: [Biome; 8] = [
+    Biome::Ocean,
+    Biome::Lake,
+    Biome::Ice,
+    Biome::Alpine,
+    Biome::Boreal,
+    Biome::Temperate,
+    Biome::Arid,
+    Biome::Tropical,
+];
+
+/// Ground at a point of the globe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GlobeGround {
+    pub spot: Spot,
+    /// Coarse cell of the planet at the point.
+    pub cell: u32,
+    /// The city whose chart reaches the point, with the point on it, and
+    /// the share of the chart's ground in thousandths: 1000 on the chart,
+    /// falling to 0 across the band around it.
+    pub chart: Option<(usize, ChartPos, u16)>,
 }
 
 /// Content id of a biome countries can have.
@@ -198,6 +229,12 @@ impl Land {
             world,
             towns,
             charts,
+            globe_params: fine_params(&wg.terrain, 0),
+            globe_amp_dm: GLOBE_BIOMES.map(|b| match b {
+                Biome::Ocean | Biome::Lake => 0,
+                _ => i64::from(content.biomes[&biome_id(b)].hill_amplitude_dm),
+            }),
+            blend_dm: i64::from(wg.terrain.fine.globe_blend_m) * 10,
             net_params: net_params(n),
             net: OnceLock::new(),
         })
@@ -208,6 +245,93 @@ impl Land {
     pub fn network(&self) -> &Network {
         self.net
             .get_or_init(|| Network::build(&self.world, &self.net_params))
+    }
+
+    /// Ground of the planet outside the charts of the cities.
+    pub fn globe(&self) -> Globe<'_> {
+        Globe::new(&self.world, &self.globe_params, self.globe_amp_dm)
+    }
+
+    /// The city whose chart, widened by `margin_dm`, holds a direction from
+    /// the planet's centre, with the point on that chart. Where charts
+    /// overlap (towns stand that close on small planets only), the city
+    /// whose anchor is nearest has the point.
+    pub fn chart_at(&self, dir: V3, margin_dm: i64) -> Option<(usize, ChartPos)> {
+        self.charts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, f)| {
+                let p = f.chart.project(dir)?;
+                let off = i64::from(p.x_dm).abs().max(i64::from(p.y_dm).abs());
+                (off <= f.params.half_m * 10 + margin_dm).then_some((off, i, p))
+            })
+            .min()
+            .map(|(_, i, p)| (i, p))
+    }
+
+    /// Ground at a direction from the planet's centre (length `UNIT`): the
+    /// chart's ground on a city's chart, the globe's ground elsewhere, and
+    /// a smooth change from one to the other in a band around every chart,
+    /// so that no step shows where a chart ends. `near` is scratch space.
+    pub fn ground(&self, dir: V3, near: &mut Vec<u32>) -> GlobeGround {
+        self.ground_on(dir, self.chart_at(dir, self.blend_dm), near)
+    }
+
+    /// Like `ground`, with the chart the point is read on given: a point
+    /// asked for on the chart of one city stays on it where charts overlap.
+    pub fn ground_on(
+        &self,
+        dir: V3,
+        chart: Option<(usize, ChartPos)>,
+        near: &mut Vec<u32>,
+    ) -> GlobeGround {
+        let (open, cell) = self.globe().spot(dir, near);
+        let Some((i, p)) = chart else {
+            return GlobeGround {
+                spot: open,
+                cell,
+                chart: None,
+            };
+        };
+        let fine = &self.charts[i];
+        // Beyond its edge the chart repeats the ground of the edge.
+        let town = fine.spot(p);
+        let over = i64::from(p.x_dm).abs().max(i64::from(p.y_dm).abs()) - fine.params.half_m * 10;
+        if over <= 0 {
+            return GlobeGround {
+                spot: town,
+                cell,
+                chart: Some((i, p, 1000)),
+            };
+        }
+        let t = (over * 1000 / self.blend_dm.max(1)).clamp(0, 1000);
+        let t = t * t * (3000 - 2 * t) / 1_000_000;
+        let mix = |a: i32, b: i32| (i64::from(a) + (i64::from(b) - i64::from(a)) * t / 1000) as i32;
+        let lead = if t < 500 { town } else { open };
+        let height_dm = mix(town.height_dm, open.height_dm);
+        // Water stays where the ground lies below its surface.
+        let water_dm = lead
+            .water_dm
+            .or((height_dm <= 0).then_some(0))
+            .filter(|&w| height_dm < w);
+        let ground = match (water_dm, lead.ground) {
+            (Some(_), planet::site::Ground::River) => planet::site::Ground::River,
+            (Some(_), _) => planet::site::Ground::Water,
+            (None, planet::site::Ground::Water | planet::site::Ground::River) => {
+                planet::site::Ground::Shore
+            }
+            (None, g) => g,
+        };
+        GlobeGround {
+            spot: Spot {
+                height_dm,
+                ground,
+                water_dm,
+                relief_dm: mix(town.relief_dm, open.relief_dm),
+            },
+            cell,
+            chart: Some((i, p, (1000 - t) as u16)),
+        }
     }
 
     fn at(x_m: i64, y_m: i64) -> ChartPos {

@@ -778,6 +778,9 @@ pub struct PlanetGen {
 pub struct FineGen {
     /// Half the side of the square of ground a town can see.
     pub half_m: u32,
+    /// Beyond that square the town's ground runs out into the ground of
+    /// the globe over this distance.
+    pub globe_blend_m: u32,
     /// Spacing of the points that carry the planet's coarse values.
     pub node_m: u32,
     /// Bays and headlands: lattice spacing and how far the shore swings, in

@@ -22,7 +22,7 @@ pub enum QueryError {
     NotFound { kind: &'static str, id: u64 },
 }
 
-fn arg_i64(args: &Value, name: &str) -> Result<i64, QueryError> {
+pub(crate) fn arg_i64(args: &Value, name: &str) -> Result<i64, QueryError> {
     args.get(name)
         .and_then(Value::as_i64)
         .ok_or_else(|| QueryError::InvalidArgument {
@@ -31,7 +31,7 @@ fn arg_i64(args: &Value, name: &str) -> Result<i64, QueryError> {
         })
 }
 
-fn arg_u64(args: &Value, name: &str) -> Result<u64, QueryError> {
+pub(crate) fn arg_u64(args: &Value, name: &str) -> Result<u64, QueryError> {
     args.get(name)
         .and_then(Value::as_u64)
         .ok_or_else(|| QueryError::InvalidArgument {
@@ -134,6 +134,9 @@ impl Game {
             "world.network" => self.q_network(args),
             "world.route" => self.q_route(args),
             "world.facilities" => self.q_facilities(args),
+            "world.charts" => Ok(self.q_charts()),
+            "world.locate" => self.q_locate(args),
+            "world.tile" => self.q_tile(args),
             "terrain.patch" => self.q_terrain_patch(args),
             "terrain.scatter" => self.q_terrain_scatter(args),
             "terrain.rivers" => {
@@ -311,7 +314,7 @@ impl Game {
 
     /// Game country of each country of the planet; `None` where no city
     /// of the country is in this game.
-    fn planet_countries(&self) -> Vec<Option<CountryId>> {
+    pub(crate) fn planet_countries(&self) -> Vec<Option<CountryId>> {
         let world = &self.land.world;
         let mut map = vec![None; world.lead_biome.len()];
         for c in &self.state.cities {
@@ -802,16 +805,7 @@ impl Game {
         let map = self.planet_countries();
         let world = &self.land.world;
         let view = planet::Grid::new(n, world.grid.radius_m);
-        let letter = |b: planet::Biome| match b {
-            planet::Biome::Ocean => 'o',
-            planet::Biome::Lake => 'l',
-            planet::Biome::Ice => 'i',
-            planet::Biome::Alpine => 'a',
-            planet::Biome::Boreal => 'b',
-            planet::Biome::Temperate => 't',
-            planet::Biome::Arid => 'd',
-            planet::Biome::Tropical => 'r',
-        };
+        let letter = planet::globe::biome_letter;
         let faces: Vec<Value> = (0..6)
             .map(|f| {
                 let (mut rows, mut heights) = (Vec::new(), Vec::new());

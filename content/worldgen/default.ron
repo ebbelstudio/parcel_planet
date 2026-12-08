@@ -105,6 +105,8 @@ WorldGen(
         // Feines Gelände um eine Stadt: Ufer, Seen und Flussbetten zwischen den groben Zellen des Planeten.
         fine: (
             half_m: 8000,
+            // Außerhalb der Stadtkarte geht ihr Gelände auf dieser Strecke in das Gelände der Weltkugel über.
+            globe_blend_m: 2000,
             node_m: 128,
             // Buchten und Landzungen: Rasterweite und Ausschlag der Uferlinie.
             coast_cell_m: 900,

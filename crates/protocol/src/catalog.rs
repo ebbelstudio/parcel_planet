@@ -112,6 +112,21 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"kind": "airport"}"#,
     },
     QueryInfo {
+        name: "world.charts",
+        description: "Where the flat chart of every city lies on the globe: origin_dm (the anchor, decimetres from the planet centre), the unit vectors anchor, east and north (length unit = 1048576), half_m (the chart reaches this far east and north) and the footprint of the town on its chart: radius of the built streets and of the planned ones around the anchor, and the convex outline of the built streets as chart points (dm) and as directions in millionths. A chart point (x, y) with height h lies in space at (origin + east·x + north·y) scaled to the length radius + h. blend_m is the band around a chart over which its ground runs out into the ground of the globe.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "world.locate",
+        description: "A point on the globe, both ways: with city, x_dm and y_dm a point of that city's chart, with pos_dm any point in space (decimetres from the planet centre; only its direction counts). Gives the direction in millionths, the point at sea level (pos_dm) and on the ground (surface_dm), height, water level, ground kind, biome and country there, and chart: the city whose chart reaches the point with the point on it (x_dm, y_dm), whether it lies inside the chart, and the share of the chart's ground in thousandths (below 1000 in the band around the chart); null away from all cities.",
+        example_args: r#"{"city": 0, "x_dm": 1200, "y_dm": -400}"#,
+    },
+    QueryInfo {
+        name: "world.tile",
+        description: "Ground of the planet on one terrain tile: level cuts a cube face into 2^level by 2^level tiles (0 to 14), x and y pick the tile along the two face axes, n is the number of steps per tile edge (2 to 64, a power of two, default 32). Gives (n+1) rows of (n+1) corner values along the first axis: height_dm, water_dm (water surface, null on dry ground), ground (one letter per kind as in terrain.patch) and biome (letters of world.globe), and the cities whose chart or its band the tile touches. A corner lies at the direction normal + u·tan(a·π/4) + v·tan(b·π/4), with a and b running over span.u and span.v in equal steps, divided by span.of; dirs=true adds these directions in millionths. Corners shared with neighbouring tiles, with other levels and across cube edges carry the same values. On a city's chart the values are those of terrain.sample.",
+        example_args: r#"{"face": 0, "level": 3, "x": 2, "y": 5, "n": 16}"#,
+    },
+    QueryInfo {
         name: "terrain.sample",
         description: "Height (dm), ground kind and biome at a point (face is the chart of a city, x and y in metres east and north of its anchor), the water level over river beds, lake floors and the sea floor (water_dm, else null), whether it is sea or lake and how far from their shore (inland_m, negative on the water, capped at about 500).",
         example_args: r#"{"face": 0, "x": 120, "y": -40}"#,

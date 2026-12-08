@@ -12,10 +12,11 @@
 //! Sea level is height 0. Dry land is always at least 1 dm above it; rivers
 //! and lakes have their own water level.
 
-use crate::land::Land;
+use crate::land::{GlobeGround, Land};
 use crate::rng::roll;
 use crate::world::{City, Country, River};
 use content::{Biome, ContentSet, Ground, OceanGen, TerrainGen, WeatherGen};
+use planet::fine::Spot;
 use planet::site::Ground as Shape;
 use serde::{Deserialize, Serialize};
 
@@ -127,31 +128,33 @@ impl Terrain<'_> {
     pub fn sample(&self, face: u8, x: i64, y: i64) -> Sample {
         let g = self.params;
         let spot = self.land.spot(face, x, y);
+        let biome = self.biome_at(face, x, y);
+        self.dress(&spot, biome, false, |salt| {
+            permille(self.seed, salt, face, x, y, g.soil_cell_m)
+        })
+    }
+
+    /// Ground kind of a spot in a biome. `patch` rolls the thousandths that
+    /// scatter soil and sand in patches.
+    fn dress(&self, spot: &Spot, biome: &Biome, ice: bool, patch: impl Fn(u64) -> u32) -> Sample {
         let ground = match spot.ground {
             Shape::Water | Shape::River => Ground::Water,
             Shape::Shore => {
-                let biome = self.biome_at(face, x, y);
                 // Beaches by the sea, sand or soil on the banks inland.
-                let beach = i64::from(spot.height_dm) <= i64::from(g.fine.shore_kind_dm);
-                if beach
-                    || permille(self.seed, SALT_BANK, face, x, y, g.soil_cell_m)
-                        < biome.bank_sand_permille
-                {
+                let beach = i64::from(spot.height_dm) <= i64::from(self.params.fine.shore_kind_dm);
+                if beach || patch(SALT_BANK) < biome.bank_sand_permille {
                     Ground::Sand
                 } else {
                     Ground::Soil
                 }
             }
             Shape::Dry => {
-                let biome = self.biome_at(face, x, y);
                 let relief = i64::from(spot.relief_dm);
-                if biome.snow_above_dm.is_some_and(|s| relief > i64::from(s)) {
+                if ice || biome.snow_above_dm.is_some_and(|s| relief > i64::from(s)) {
                     Ground::Snow
                 } else if relief > i64::from(biome.rock_above_dm) {
                     Ground::Rock
-                } else if permille(self.seed, SALT_SOIL, face, x, y, g.soil_cell_m)
-                    < biome.soil_permille
-                {
+                } else if patch(SALT_SOIL) < biome.soil_permille {
                     Ground::Soil
                 } else if biome.grass_is_sand {
                     Ground::Sand
@@ -165,6 +168,32 @@ impl Terrain<'_> {
             ground,
             water_dm: spot.water_dm,
         }
+    }
+
+    /// Height and ground kind at a direction from the planet's centre, with
+    /// what the land knows about the point. On a city's chart this is the
+    /// ground of `sample`; elsewhere the biome of the planet's cell dresses
+    /// the ground, without patches of soil. `near` is scratch space.
+    pub fn globe_sample(&self, dir: planet::V3, near: &mut Vec<u32>) -> (Sample, GlobeGround) {
+        self.dress_globe(self.land.ground(dir, near))
+    }
+
+    /// Ground kind of a point of the globe.
+    pub fn dress_globe(&self, at: GlobeGround) -> (Sample, GlobeGround) {
+        if let Some((city, p, 1000)) = at.chart {
+            // Ground kinds are dealt per metre of the chart.
+            let m = |v: i32| i64::from(v + 5).div_euclid(10);
+            let (x, y) = (m(p.x_dm), m(p.y_dm));
+            let biome = self.biome_at(city as u8, x, y);
+            let sample = self.dress(&at.spot, biome, false, |salt| {
+                permille(self.seed, salt, city as u8, x, y, self.params.soil_cell_m)
+            });
+            return (sample, at);
+        }
+        let kind = self.land.world.biome[at.cell as usize];
+        let biome = &self.content.biomes[&crate::land::biome_id(kind)];
+        let sample = self.dress(&at.spot, biome, kind == planet::Biome::Ice, |_| 1000);
+        (sample, at)
     }
 
     /// Scatter objects in a rectangle (metres, `x0..x1`, `y0..y1`), on a
