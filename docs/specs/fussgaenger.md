@@ -61,7 +61,7 @@ Ein Weg wird bei Abfahrt ganz geplant, als Folge von Abschnitten mit Beginn und 
 | `enter` | ins Gebäude treten, `door_ms` |
 
 - **Zu Fuß:** exit, path zum Gehweg, walk/wait/cross, path zur Tür, enter.
-- **Mit dem Auto:** exit, path zum Auto, board, drive, alight, path zur Tür, enter. Das Auto steht vorerst an der Grundstücksfront; mit den Parkständen kommt der Weg zum Stellplatz.
+- **Mit dem Auto:** exit, path zum Auto, board, drive, alight, path zur Tür, enter. Das Auto steht auf seinem Stellplatz (`docs/specs/parken.md`), ohne Stellplatz an der Grundstücksfront.
 - **Tragetasche:** `bag` ist gesetzt auf dem Weg vom Laden.
 - **Bus:** Es gibt noch keine Busse. Busfahrer reisen weiter mit der einfachen Reisezeit.
 

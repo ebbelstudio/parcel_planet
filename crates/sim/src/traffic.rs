@@ -44,6 +44,10 @@ pub struct Trip {
     /// Element behind the start, held for one headway while pulling out.
     pub behind: u32,
     pub hops: Vec<Hop>,
+    /// Parking stands (index in the city) the car leaves and takes, NONE
+    /// at a plot front.
+    pub from_stand: u32,
+    pub to_stand: u32,
 }
 
 /// A time window in which an element is taken.

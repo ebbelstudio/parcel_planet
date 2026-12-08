@@ -16,6 +16,9 @@ use std::collections::BTreeMap;
 /// No car.
 pub const NO_CAR: u32 = u32::MAX;
 
+/// No parking stand.
+pub const NO_STAND: u32 = u32::MAX;
+
 /// Roll topic for car ownership.
 const ROLL_CAR_OWNER: u64 = 5;
 
@@ -29,6 +32,9 @@ pub struct Cars {
     /// While driven: where the trip began and when.
     pub from: Vec<u32>,
     pub depart_tick: Vec<u64>,
+    /// Parking stand the car stands on or drives to (`parking`, counted
+    /// over all cities), `NO_STAND` without one.
+    pub stand: Vec<u32>,
     /// Cars on the road with their planned trip (`traffic`); cars on a
     /// trip without a road route are not in here.
     pub trips: BTreeMap<u32, Trip>,
@@ -51,6 +57,7 @@ impl Cars {
             cars.parked_at.push(citizens.location[c]);
             cars.from.push(NO_BUILDING);
             cars.depart_tick.push(0);
+            cars.stand.push(NO_STAND);
         }
         cars
     }
@@ -83,6 +90,7 @@ impl Cars {
             + self.parked_at.capacity() * 4
             + self.from.capacity() * 4
             + self.depart_tick.capacity() * 8
+            + self.stand.capacity() * 4
             + self
                 .trips
                 .values()

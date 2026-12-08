@@ -150,17 +150,24 @@ fn ground_use(t: &content::Building) -> content::GroundUse {
 
 /// Parking spaces in the yard of a business: those its customers and
 /// staff need, as far as the yard beside the house has room.
+fn wanted_stalls(t: &content::Building, p: &content::StreetGen) -> u32 {
+    t.customer_stalls + t.jobs * p.staff_stall_permille / 1000
+}
+
 fn stalls(plot: &town::Plot, t: &content::Building, p: &content::StreetGen, drive: bool) -> u16 {
     let Some(house) = plot.house else {
         return 0;
     };
-    let room_dm2 = if drive {
+    let room_dm2 = if plot.hall_yard.is_some() {
+        // Before a hall and beside it: lorries turn in the yard behind.
+        plot.width_dm * plot.front_dm
+            + plot.width_dm.saturating_sub(house.width_dm) * house.depth_dm
+    } else if drive {
         (plot.width_dm * plot.depth_dm).saturating_sub(house.width_dm * house.depth_dm)
     } else {
         plot.width_dm * plot.front_dm
     };
-    let wanted = t.customer_stalls + t.jobs * p.staff_stall_permille / 1000;
-    wanted
+    wanted_stalls(t, p)
         .min(room_dm2 / 100 / p.stall_m2.max(1))
         .min(u32::from(u16::MAX)) as u16
 }
@@ -245,13 +252,19 @@ fn assign_plots(
                 .map_or(content::Zone::Housing, |b| layout.blocks[b as usize].zone)
         })
         .collect();
-    let allowed = |ti: u16, zone: content::Zone, first: bool| {
+    // Rounds over the plots of the estates: what belongs to the zone, then
+    // what belongs into any estate (the estates fill up before a business
+    // of theirs stands in town), then with the town whatever is left.
+    let allowed = |ti: u16, zone: content::Zone, round: usize| {
         let t = ty(ti);
         match zone {
             content::Zone::Industry | content::Zone::Trade => {
-                // (Industry that found no room among its own stands with
-                // the trade.)
-                t.kind != BuildingKind::Home && (!first || t.zone.is_some_and(|z| z <= zone))
+                t.kind != BuildingKind::Home
+                    && match round {
+                        0 => t.zone.is_some_and(|z| z <= zone),
+                        1 => t.zone.is_some(),
+                        _ => true,
+                    }
             }
             // (A hall stands in an estate only.)
             _ => t.zone != Some(content::Zone::Industry) && t.hall.is_none(),
@@ -268,7 +281,12 @@ fn assign_plots(
         (std::cmp::Reverse(u64::from(mw) * u64::from(md)), d, pi)
     });
     let firsts = estate_first.len();
-    let order: Vec<(i64, u32)> = estate_first.into_iter().chain(order).collect();
+    let order: Vec<(i64, u32)> = estate_first
+        .iter()
+        .copied()
+        .chain(estate_first.iter().copied())
+        .chain(order)
+        .collect();
     let mut placed = vec![u32::MAX; planned.len()];
     let mut left = planned.len();
     let mut lost = [0u32; 3];
@@ -276,7 +294,7 @@ fn assign_plots(
         if left == 0 {
             break;
         }
-        let first = n < firsts;
+        let round = n.checked_div(firsts).map_or(2, |r| r.min(2));
         if n == firsts {
             // A hall that found no plot in the estate (a town without
             // one, or with blocks too shallow) becomes ordinary buildings
@@ -383,7 +401,7 @@ fn assign_plots(
                     let t = ty(ti);
                     // Only a block of flats takes a corner of the rows.
                     (!plot.corner || flats[ti as usize])
-                        && allowed(ti, zone, first)
+                        && allowed(ti, zone, round)
                         && t.form == BuildingForm::Detached
                         && !queues[ti as usize].is_empty()
                         && fits(ti, false)
@@ -479,7 +497,7 @@ fn assign_plots(
                 .iter()
                 .copied()
                 .filter(|&ti| {
-                    !queues[ti as usize].is_empty() && fits(ti, false) && allowed(ti, zone, first)
+                    !queues[ti as usize].is_empty() && fits(ti, false) && allowed(ti, zone, round)
                 })
                 .min_by_key(|&ti| {
                     let (fw, fd) = ty(ti).footprint_m;
@@ -630,8 +648,23 @@ fn assign_plots(
         planned.push((ti, ty(ti).kind, 0, ty(ti).jobs));
         placed.push(pi);
     }
-    // Houses in rows are higher towards the middle of the town.
+    // Towards the middle the town is sealed: yards are paved there, even
+    // around homes, and gardens grow more frequent outwards.
     let (m, core) = (layout.nodes[0], i64::from(layout.centre_radius_dm).max(1));
+    for (pi, plot) in layout.plots.iter_mut().enumerate() {
+        if plot.building.is_none() || plot.landmark || plot.yard != town::Yard::Garden {
+            continue;
+        }
+        let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
+        let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
+        let rings = &streets.centre.sealed_rings;
+        if let Some(&(_, paved)) = rings.iter().find(|&&(to, _)| far <= i64::from(to))
+            && permille_roll(pi as u64 ^ 0x5EA1) < u64::from(paved)
+        {
+            plot.yard = town::Yard::Paved;
+        }
+    }
+    // Houses in rows are higher towards the middle of the town.
     for plot in &mut layout.plots {
         if plot.building.is_none() || !plot.attached || plot.landmark || plot.storeys < 2 {
             continue;
