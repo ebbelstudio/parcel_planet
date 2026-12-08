@@ -40,6 +40,8 @@ const FILLET_MIN_TAN_PERMILLE: i64 = 176;
 const FILLET_STEP_DEG: i64 = 6;
 /// Points per junction curve.
 const CURVE_STEPS: i64 = 6;
+/// How far along the lane a car turning out of or into a drive goes.
+const DRIVE_TURN_DM: i64 = 30;
 
 pub fn dist(a: P, b: P) -> i64 {
     ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)).isqrt()
@@ -178,6 +180,25 @@ pub fn lateral(pts: &[P], p: P) -> (i64, i64) {
         }
     }
     best
+}
+
+/// Points of a cubic Bézier curve from `a` to `b`, leaving `a` in
+/// direction `ua` and reaching `b` in direction `ub` (unit vectors scaled
+/// by S): the smooth way between two headings.
+pub fn smooth(a: P, ua: P, b: P, ub: P, steps: i64) -> Vec<P> {
+    let r = dist(a, b) / 3;
+    let (c1, c2) = (along(a, ua, r), along(b, ub, -r));
+    let n = steps * steps * steps;
+    (0..=steps)
+        .map(|k| {
+            let (t, u) = (k, steps - k);
+            let w = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+            (
+                (w[0] * a.0 + w[1] * c1.0 + w[2] * c2.0 + w[3] * b.0) / n,
+                (w[0] * a.1 + w[1] * c1.1 + w[2] * c2.1 + w[3] * b.1) / n,
+            )
+        })
+        .collect()
 }
 
 /// Points of a quadratic Bézier curve from `a` over control `c` to `b`.
@@ -620,8 +641,12 @@ pub struct Junction {
 /// Where a plot's drive meets its lanes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Access {
-    /// Per direction of the way: lane and cell boundary.
+    /// Per direction of the way: lane and cell boundary where a car
+    /// arriving leaves the lane.
     pub at: [(u32, u32); 2],
+    /// Where a car setting off joins the lane (ahead of a parked car,
+    /// the same as `at` at a drive).
+    pub leave: [(u32, u32); 2],
     /// Front of the plot (on the pavement line).
     pub front: P,
 }
@@ -710,6 +735,8 @@ pub struct RoadNet {
     pub walk_green_ms: u64,
     /// Sidewalks, corners and crossings.
     pub walk: crate::walkways::WalkNet,
+    /// Parking stands (`parking`).
+    pub stands: crate::parking::Stands,
     /// Street time: movements take this many times longer on the clock.
     pub slow: u64,
 }
@@ -1089,18 +1116,39 @@ impl RoadNet {
                     return None;
                 }
                 let front = (i64::from(p.x_dm), i64::from(p.y_dm));
-                let at = ways[w as usize].dirs.map(|di| {
+                // a car turns in a curve: it leaves the lane a turn before
+                // the drive and joins it a turn after (where the lane is
+                // long enough), else at the boundary nearest to the drive
+                let place = |di: u32| {
                     let d = &dirs[di as usize];
                     let s = project(&d.lane, &d.cum, front).0;
-                    let k = d
+                    let near = d
                         .bounds
                         .iter()
                         .enumerate()
                         .min_by_key(|&(_, &b)| (b - s).abs())
                         .map_or(0, |(k, _)| k);
-                    (di, k as u32)
-                });
-                Some(Access { at, front })
+                    let last = d.bounds.len().saturating_sub(1);
+                    let arrive = d
+                        .bounds
+                        .iter()
+                        .rposition(|&b| b <= s - DRIVE_TURN_DM)
+                        .filter(|&k| k > 0)
+                        .unwrap_or(near);
+                    let leave = d
+                        .bounds
+                        .iter()
+                        .position(|&b| b >= s + DRIVE_TURN_DM)
+                        .filter(|&k| k < last)
+                        .unwrap_or(near);
+                    ((di, arrive as u32), (di, leave as u32))
+                };
+                let [(a0, l0), (a1, l1)] = ways[w as usize].dirs.map(place);
+                Some(Access {
+                    at: [a0, a1],
+                    leave: [l0, l1],
+                    front,
+                })
             })
             .collect();
         let max_kmh = {
@@ -1119,6 +1167,7 @@ impl RoadNet {
             car_green_ms: u64::from(t.signal_car_green_ms) * u64::from(t.street_slowdown),
             walk_green_ms: u64::from(t.signal_walk_green_ms) * u64::from(t.street_slowdown),
             walk: Default::default(),
+            stands: Default::default(),
             slow: u64::from(t.street_slowdown.max(1)),
         };
         // leg times
@@ -1145,6 +1194,7 @@ impl RoadNet {
             net.junctions[j].leg_len = leg_len;
         }
         net.walk = crate::walkways::WalkNet::build(&net, st, t);
+        net.stands = crate::parking::Stands::build(&net, st, t);
         let mut key = net.elem_count() as u32;
         for j in &mut net.junctions {
             if j.signal {
@@ -1244,9 +1294,9 @@ impl RoadNet {
             let v = left(u);
             let entry = along(c, v, r);
             let exit = along(c, v, -r);
-            let mut out = Vec::new();
-            let ctrl_in = along(c, v, dot((p.0 - c.0, p.1 - c.1), v) / S);
-            out.extend(bezier(p, ctrl_in, entry, 3));
+            // in and out along the tangents of lane and circle, no kink
+            let back = (-u.0, -u.1);
+            let mut out = smooth(p, da.end_dir(), entry, back, 4);
             for k in 1..12 {
                 // from +v over -u to -v: angle 90°..270° from u
                 let phi = 90 + 15 * k;
@@ -1256,8 +1306,7 @@ impl RoadNet {
                     c.1 + (u.1 * cs + v.1 * sn) * r / (1024 * S),
                 ));
             }
-            let ctrl_out = along(c, v, dot((q.0 - c.0, q.1 - c.1), v) / S);
-            out.extend(bezier(exit, ctrl_out, q, 3));
+            out.extend(smooth(exit, u, q, db.start_dir(), 4));
             out.dedup();
             return out;
         }
@@ -1271,13 +1320,15 @@ impl RoadNet {
             [x, y, ..] if x != y => (*x, unit(*x, reach(db.head.iter().copied(), *x))),
             _ => (q, db.start_dir()),
         };
-        let ctrl = match crossing(p2, ue, q2, us) {
-            // the lanes must meet ahead of the end and behind the start
-            Some((x, s, u)) if s > 0 && u < 0 && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) + 100 => x,
-            _ => ((p2.0 + q2.0) / 2, (p2.1 + q2.1) / 2),
-        };
         let mut out = da.tail.clone();
-        out.extend(bezier(p2, ctrl, q2, CURVE_STEPS));
+        match crossing(p2, ue, q2, us) {
+            // the lanes must meet ahead of the end and behind the start
+            Some((x, s, u)) if s > 0 && u < 0 && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) + 100 => {
+                out.extend(bezier(p2, x, q2, CURVE_STEPS))
+            }
+            // nearly straight on, or a sharp turn: along both tangents
+            _ => out.extend(smooth(p2, ue, q2, us, CURVE_STEPS)),
+        }
         out.extend(db.head.iter().copied());
         if out.first() != Some(&p) {
             out.insert(0, p);
@@ -1324,6 +1375,12 @@ impl RoadNet {
     pub fn route_with(&self, sc: &mut Scratch, from_plot: u32, to_plot: u32) -> Option<Route> {
         let a = (*self.access.get(from_plot as usize)?)?;
         let b = (*self.access.get(to_plot as usize)?)?;
+        self.route_between(sc, a, b)
+    }
+
+    /// Fastest route between two places on the lanes (plot fronts or
+    /// parking stands).
+    pub fn route_between(&self, sc: &mut Scratch, a: Access, b: Access) -> Option<Route> {
         let goal = b.front;
         let time = |d: &Dir, from: i64, to: i64| self.street_ms(to - from, d.speed_kmh);
         let n = self.dirs.len();
@@ -1335,7 +1392,7 @@ impl RoadNet {
         let mut direct_from = NONE;
         let dest_bound =
             |di: u32| -> Option<u32> { b.at.iter().find(|x| x.0 == di && x.1 > 0).map(|x| x.1) };
-        for &(di, k) in &a.at {
+        for &(di, k) in &a.leave {
             let d = &self.dirs[di as usize];
             if k + 1 >= d.bounds.len() as u32 {
                 continue;

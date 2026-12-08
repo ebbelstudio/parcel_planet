@@ -34,6 +34,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0008", "traffic.no_overlap"),
     ("E-SIM-0009", "walk.safe"),
     ("E-SIM-0010", "traffic.red_light"),
+    ("E-SIM-0011", "parking.stand"),
 ];
 
 impl Game {
@@ -48,6 +49,7 @@ impl Game {
         self.check_cars(&mut out);
         self.check_traffic(&mut out);
         self.check_walks(&mut out);
+        self.check_parking(&mut out);
         for v in &out {
             tracing::error!(
                 system = "sim",
@@ -330,6 +332,18 @@ impl Game {
     /// People on foot keep to the sidewalk and cross only at crossings,
     /// in a gap between cars or in their green; cars enter junctions with
     /// lights only on green.
+    fn check_parking(&self, out: &mut Vec<InvariantViolation>) {
+        let (bad, first) = self.parking_faults();
+        if bad > 0 {
+            self.violation(
+                out,
+                "E-SIM-0011",
+                "parking.stand",
+                format!("{bad} faults with parking stands, first: {first}"),
+            );
+        }
+    }
+
     fn check_walks(&self, out: &mut Vec<InvariantViolation>) {
         use crate::pedestrians::{LegKind, crossing_ok};
         use crate::roads::{Elem, lateral};

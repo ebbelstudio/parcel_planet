@@ -31,6 +31,7 @@ pub mod traffic;
 pub mod trig;
 pub mod walkways;
 pub mod pedestrians;
+pub mod parking;
 pub mod weather;
 pub mod world;
 
