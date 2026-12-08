@@ -21,6 +21,7 @@ pub mod furniture;
 pub mod camera;
 pub mod cover;
 pub mod frame;
+pub mod house_doors;
 pub mod minimap;
 pub mod models;
 pub mod parked;
@@ -249,6 +250,7 @@ impl Plugin for WorldPlugin {
                     agents::handle_events,
                     agents::move_travellers.before(anim::choose_lod),
                     agents::move_walkers.before(anim::choose_lod),
+                    house_doors::open_house_doors,
                     signals::switch,
                     agents::drop_stale,
                 )
@@ -349,6 +351,7 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<sea::WaveUpload>();
     world.remove_resource::<models::StaticInstances>();
     world.insert_resource(agents::Travellers::default());
+    world.insert_resource(house_doors::HouseDoors::default());
     world.insert_resource(SimEvents::default());
     world.insert_resource(setup);
     build_world(world, running);
@@ -1002,10 +1005,10 @@ fn populate(
             if let Some((i, j)) = grid.cell_of(x, y) {
                 let at = frame.to_scene(x, y, h);
                 let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
-                code_houses
-                    .entry((i / style.chunk_cells, j / style.chunk_cells))
-                    .or_default()
-                    .extend_placed(&procgen::building::build(&kit, seed, &design), &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+                // the main door is a part of its own, so citizens open it
+                let house = procgen::building::build_parts(&kit, seed, &design);
+                let chunk = code_houses.entry((i / style.chunk_cells, j / style.chunk_cells)).or_default();
+                house_doors::place_house(world, chunk, &kit, &house, Some(id), at, yaw);
             }
             code_count += 1;
             spawned += 1;
@@ -1475,6 +1478,7 @@ pub fn stats(world: &mut World) -> Value {
             .map_or(0, models::StaticInstances::waiting);
     let modes = agents::count_by_mode(world.query::<&agents::Traveller>().iter(world));
     let figures = anim::stats(world);
+    let house_doors = house_doors::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
     let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
@@ -1501,6 +1505,7 @@ pub fn stats(world: &mut World) -> Value {
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
         "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
         "figures": figures,
+        "house_doors": house_doors,
         "daylight": daylight::state(world),
         "adverts": adverts,
         "local_time": local_time,

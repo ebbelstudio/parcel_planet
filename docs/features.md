@@ -255,3 +255,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/doors.rs`, `crates/client/src/world/anim.rs` (leg_motion, door_open), `assets/pipeline/doors.json`, `tools/asset-pipeline/src/doors.mjs`, `assets/models/veh/` (alle veh_car_*)
 - Darf nicht kaputtgehen: jedes Auto hat eine eigene Fahrertür `door_fl`, die zur Fahrerseite (+X) aufschwingt; jeder Abschnitt eines Wegs zeigt seinen Clip, Türen stehen nur bei Aus-, Ein-, Zu- und Absteigen offen.
 - Wächter: `every_car_model_has_the_doors_of_the_plan`, `car_doors_swing_out_on_the_drivers_side`, `legs_of_a_way_choose_their_clip`
+
+## Haustüren öffnen sich
+- Thread: Pop-Animationen
+- Spec: `docs/specs/animation.md` (Fahrzeuge und Anlagen)
+- Dateien: `crates/client/src/world/house_doors.rs`, `crates/client/src/world/walk.rs`
+- Darf nicht kaputtgehen: jedes Code-Haus, das ein Gebäude der Simulation ist, hat ein eigenes Haupttürblatt; es sitzt geschlossen genau dort, wo es im zusammengeführten Haus säße, und schwingt um sein Scharnier, wenn ein Einwohner aus- oder eintritt; nur die Haupttür öffnet sich.
+- Wächter: `only_the_main_door_of_a_game_building_opens`, `an_open_door_turns_about_its_hinge_in_the_house_frame`, `figures_follow_their_legs_and_wait_facing_the_crossing`
