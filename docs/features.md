@@ -289,8 +289,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Spielwelt darstellen
 - Spec: `docs/konzepte/bauraster-umstellung.md`
 - Dateien: `crates/client/src/world/build_grid.rs`, `crates/client/src/world/build_grid.wesl`
-- Darf nicht kaputtgehen: Taste B zeigt das Raster (Linien 2, 8, 32 m, Nähte braun, Meridiane kräftig) nur im Baumodus; der Shader rechnet vom Anker nahe der Kamera aus; der Zeiger rastet genau wie `grid::PlanetGrid::snap` ein (Tasten 1 bis 4: 1, 2, 8, 32 m); das Raster des Spiels kommt aus `grid.info`, der Ursprung der Stadt aus `city.list` grid_origin. Testschnittstelle `build.mode`, `build.pointer`, `world.stats` build.
-- Wächter: `the_grid_comes_from_grid_info_and_the_origin_from_the_city`, `the_pointer_snaps_like_the_game`, `seams_and_meridians_near_a_city_are_found_where_the_grid_has_them`, `a_ray_meets_the_ground_where_it_crosses_the_height`
+- Darf nicht kaputtgehen: Taste B zeigt das Raster (Linien 2, 8, 32 m, Nähte braun, Meridiane kräftig) nur im Baumodus; der Shader rechnet vom Anker nahe der Kamera aus; der Zeiger rastet genau wie `grid::PlanetGrid::snap` ein (Tasten 1 bis 4: 1, 2, 8, 32 m); das Raster des Spiels kommt aus `grid.info`, der Ursprung der Stadt aus `city.list` grid_origin. Testschnittstelle `build.mode`, `build.pointer`, `world.stats` build. Code-Häuser stehen auf ganzen Zellen (`Lot::on_grid`), Abweichungen der Spielmaße zählt `world.stats` code_houses_off_cells.
+- Wächter: `code_houses_stand_on_whole_grid_cells_and_odd_sizes_are_counted`, `the_grid_comes_from_grid_info_and_the_origin_from_the_city`, `the_pointer_snaps_like_the_game`, `seams_and_meridians_near_a_city_are_found_where_the_grid_has_them`, `a_ray_meets_the_ground_where_it_crosses_the_height`
 
 ## Grundstücke kaufen
 - Thread: Grundstückskauf
