@@ -57,8 +57,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Stadtgenerierung
 - Spec: `docs/specs/stadtgenerierung.md`
 - Dateien: `crates/sim/src/town/`, `crates/sim/src/world.rs`, `crates/sim/src/trig.rs`
-- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
-- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`
+- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; jedes Grundstück ist ein Rechteck aus ganzen Zellen des Baurasters mit der Front an einer Straße (`crates/sim/src/town/lots.rs`), geschnitten nach dem, was die Stadt bauen will; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
+- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`, `blocks_are_tiled_with_cell_rectangles`, `lots_become_plots_with_their_front_on_the_street`, `plots_stay_inside_their_block`
 
 ## Straßennetz nach Stadtmustern
 - Thread: Stadtmuster
@@ -66,6 +66,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt streets.net), `tools/city-samples/`
 - Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; keine spitzen Einmündungen, keine Kreuzungen dicht nebeneinander, keine Stummel; Gewerbe- und Industriegebiete haben größere Blöcke; tiefe Blöcke im Kern teilt eine Gasse; Straßen tragen ihre Nutzung (Fußgängerzone ab 20.000 Einwohnern, Erschließungsstraßen im Gewerbe); Blockmaße kommen aus streets.net; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
 - Wächter: `streets_meet_in_junctions_close_to_square`, `streets_have_no_odd_junctions`, `estates_have_larger_blocks`, `core_blocks_are_shallow`, `streets_are_marked_by_use`
+
+
+## Straßennetz im Kugelraster
+- Thread: Stadtmuster
+- Spec: `docs/specs/stadtgenerierung.md` (Abschnitt „Straßennetz im Kugelraster“), Konzept `docs/konzepte/bauraster.md`
+- Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `crates/sim/src/town/geom.rs`, `content/worldgen/default.ron` (Abschnitt streets.net)
+- Darf nicht kaputtgehen: Jede Straße läuft entlang einer Rasterlinie und belegt ganze 2-m-Zellen; das Bauland jedes Blocks ist ein Rechteck aus ganzen Zellen; zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens 32 m auseinander; blind enden nur Hauptstraßen; `Graph::cell_blocks` liefert je Block Rechteck und Straßenklasse je Seite.
+- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`
 
 ## Wetter
 - Thread: Weltkonzept
@@ -100,7 +108,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/strassenverkehr.md`
 - Dateien: `crates/client/src/world/walk.rs`, `crates/client/src/world/agents.rs`, `crates/client/src/world/signals.rs`
 - Darf nicht kaputtgehen: Fußgänger folgen den Abschnitten aus `citizen.walk` (aus der Tür, Gehweg, Warten an der Ampel mit Blick über die Straße, Zebrastreifen, zum Auto, hinein); im Auto ist die Figur unsichtbar und das Auto fährt; Fahrer und Busfahrgäste gehen zu Fuß zum Fahrzeug und vom Fahrzeug; jede gezeichnete Ampel folgt dem Phasenplan aus `junction.signals` ihres Arms (rot, gelb am Ende der Grünzeit, grün), Selbstprüfung `world.stats` → `view.signals` (`drawn` gleich `following`).
-- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_then_red_by_the_plan`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
+- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_and_all_red_while_the_junction_clears`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
@@ -140,7 +148,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Industriegebiete: Grundstücke, Zäune, genutzte Höfe
 - Thread: Industriegebiete authentischer machen
 - Spec: `docs/specs/stadtgenerierung.md`
-- Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `crates/sim/src/town/parcels.rs`, `assets/pipeline/procgen.ron`
+- Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `crates/sim/src/town/lots.rs`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: Hallengrundstücke sind Rechtecke rechtwinklig zur Straße und reichen bis zur Blockmitte, keine Keile; jedes Hallengrundstück (außer Supermarkt) hat einen Stabgitterzaun mit Tor oder Schranke an der Zufahrt, große Werke ein Pförtnerhaus, alle ein Firmenschild; Höfe mit Rampen haben mindestens einen Lkw, Höfe mit Toren oft einen Lieferwagen; Lkw, Auflieger, Container und Gitterboxen bleiben im Hof, aus der Zufahrt und von der Halle weg; vor der Halle ein Grünstreifen mit Baumreihe, unbebaute Reste im Gebiet sind Rasen mit Bäumen (`world.stats` → `view.estate`).
 - Wächter: `hall_plots_are_rectangles_square_to_the_street`, `estate_yards_hold_trucks_and_stock_inside_and_off_the_drive`, `estate_pieces_stay_small`, `estate_plots_are_fenced_with_a_gate_and_their_yards_are_in_use`, `leftover_estate_land_is_green_with_trees`, `halls_fill_their_footprint_and_stay_inside_the_budget`
 
@@ -276,6 +284,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/grid/`, `crates/sim/src/query_grid.rs`, `crates/sim/src/land.rs`, `content/worldgen/default.ron`, `crates/content/src/types.rs`
 - Darf nicht kaputtgehen: 2-m-Zeilen, 14 Bänder je Halbkugel bis zur Eiskante bei 75,7° mit höchstens ±5 % Stauchung, Spaltenzahlen durch 384 teilbar, 24 Meridiane auf Zellkanten; Kugelpunkt und Rasterposition rechnen ganzzahlig hin und zurück; kein Rechteck über eine Naht oder auf Eis.
 - Wächter: `planet_grid_keeps_its_promises`, `standard_bands_match_the_plan`, `locate_inverts_point_everywhere`, `rectangles_stay_in_one_band_and_off_the_ice`, `snapping_and_crossing_seams`
+
+## Baumodus mit Raster-Overlay und Einrasten
+- Thread: Spielwelt darstellen
+- Spec: `docs/konzepte/bauraster-umstellung.md`
+- Dateien: `crates/client/src/world/build_grid.rs`, `crates/client/src/world/build_grid.wesl`
+- Darf nicht kaputtgehen: Taste B zeigt das Raster (Linien 2, 8, 32 m, Nähte braun, Meridiane kräftig) nur im Baumodus; der Shader rechnet vom Anker nahe der Kamera aus; der Zeiger rastet genau wie `grid::PlanetGrid::snap` ein (Tasten 1 bis 4: 1, 2, 8, 32 m); das Raster des Spiels kommt aus `grid.info`, der Ursprung der Stadt aus `city.list` grid_origin. Testschnittstelle `build.mode`, `build.pointer`, `world.stats` build.
+- Wächter: `the_grid_comes_from_grid_info_and_the_origin_from_the_city`, `the_pointer_snaps_like_the_game`, `seams_and_meridians_near_a_city_are_found_where_the_grid_has_them`, `a_ray_meets_the_ground_where_it_crosses_the_height`
 
 ## Städte auf dem Kugelraster und Gelände der ganzen Kugel
 - Thread: Weltkugel

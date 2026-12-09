@@ -172,15 +172,10 @@ WorldGen(
     // Dreiergruppen gelten für (Wohnweg/Gasse, Straße, Hauptstraße).
     streets: (
         cell_m: 16,
-        skeleton_cell_m: 32,
-        step_m: 8,
-        // Kreuzungen: näher beieinander verschmelzen sie, spitzer als dieser Winkel mündet keine Straße ein (Keith, 08.12.2026).
+        // Kreuzungen: Zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens junction_apart_m auseinander (ein Großblock des Baurasters).
         junction_min_m: 16,
         junction_min_deg: 60,
-        junction_apart_m: 24,
-        // Knicke werden zu Bögen gerundet und in Stücken von höchstens so vielen Grad ausgegeben.
-        bend_tangent_m: 14,
-        bend_step_deg: 6,
+        junction_apart_m: 32,
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
         // Ein Grundstück im Block ist hinten mindestens so breit, in Promille seiner Front: An der Innenseite
@@ -192,7 +187,7 @@ WorldGen(
         ground_trade_busy_permille: 600,
         ground_trade_permille: 60,
         // Gewerbe- und Industriegebiet: Fläche des Gebiets in Promille der Grundstücke seiner Betriebe (darin Straßen und Reste).
-        zone_plot_permille: 2200,
+        zone_plot_permille: 1500,
         // Lage des Gebiets in Promille des Stadtradius: nicht näher an der Mitte als der erste Wert, der erste Block möglichst nah am zweiten (gemessen: an der Hauptstraße bei der Hälfte bis zwei Dritteln des Radius).
         zone_ring_permille: (500, 667),
         // Land um eine Halle auf ihrem Grundstück in Promille der Halle: je Seite der Breite, und vor und hinter der Tiefe zusammen
@@ -211,29 +206,10 @@ WorldGen(
         stall_m2: 25,
         bridge_max_m: 80,
         width_m: (10, 16, 18),
-        slope_cost: 300,
-        bridge_cost: 8,
-        reuse_permille: 400,
         max_slope_permille: 160,
-        main_roads: (3, 6),
-        street_length_m: (180, 520),
-        cross_stops: (1, 1),
-        main_stop_permille: 800,
-        ring_min_population: 6000,
-        // Außerhalb des Kerns dürfen Straßen ab dieser Länge als Sackgasse enden.
+        // Eine Hauptstraße darf ab dieser Länge blind aus der Stadt führen; andere Straßen enden nicht blind.
         dead_end_min_m: 40,
-        ring_radius_permille: 380,
-        // Der Ring ist kein Kreis: so weit weicht er vom Radius ab.
-        ring_swing_permille: 220,
         edge_noise_permille: 160,
-        // Richtungsfeld: Gewicht und Reichweite je Quelle.
-        field: (
-            base: 120,
-            main: (1000, 60),
-            shore: (900, 120),
-            market: (700, 60),
-            contour: (8, 900),
-        ),
         // Fußgängerzone: eine Einkaufsstraße ab dem Marktplatz, für Autos gesperrt (Nutzung "pedestrian" in city.streets).
         // Ab min_citizens Einwohnern, Länge von length_m.0 bis length_m.1 bei full_citizens Einwohnern.
         // Von Kreuzung zu Kreuzung weicht sie höchstens um bend_deg Grad von ihrer Richtung ab.
@@ -243,27 +219,19 @@ WorldGen(
             full_citizens: 100000,
             bend_deg: 35,
         ),
-        // Netz der Nebenstraßen, gemessen an echten Orten (docs/berichte/stadtmuster-osm.md). Paare gelten für (Kern, außen).
+        // Bauland zwischen den Straßen in ganzen Zellen des Baurasters. Paare gelten für (Kern, außen).
         net: (
-            // Abstand gleichlaufender Straßen und Abstand der Querstraßen, jeweils (kleinster, größter).
-            spacing_m: ((60, 94), (82, 122)),
-            block_m: ((90, 170), (130, 260)),
-            // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
-            split_room_m: (44, 60),
-            // Gewerbe- und Industriegebiet: größere Blöcke, dünneres Netz (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
-            estate_spacing_m: ((110, 130), (180, 220)),
-            estate_block_m: ((180, 240), (300, 400)),
-            estate_split_room_m: (70, 110),
+            // Tiefe des Baulands zwischen zwei gleichlaufenden Straßen (zwei Grundstücksreihen Rücken an Rücken)
+            // und Länge zwischen zwei Querstraßen, jeweils (kleinste, größte). Gerechnet wird in Schritten von 4 m.
+            depth_m: ((44, 64), (56, 80)),
+            block_m: ((72, 152), (112, 240)),
+            // Gewerbe- und Industriegebiet: größere Blöcke (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
+            estate_depth_m: ((96, 120), (160, 200)),
+            estate_block_m: ((168, 224), (280, 384)),
             // So viel Land legt das Netz für das Gebiet an, in Promille der Fläche seiner Grundstücke.
             estate_land_permille: 1300,
-            // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
-            // Im Kern öfter und unruhiger als außen.
-            kink_every_m: ((25, 60), (40, 110)),
-            kink_max_deg: 15,
-            kink_min_deg: 2,
-            kink_jitter_deg: (8, 4),
-            // Weiter dreht sich keine Straße von ihrer Anfangsrichtung weg.
-            turn_max_deg: 50,
+            // Eine durchgehende Straße läuft über freies Land weiter, wenn zwei bebaute Teile der Stadt höchstens so weit auseinander liegen.
+            gap_max_m: 400,
             // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
             lobe_permille: 300,
         ),
@@ -289,7 +257,7 @@ WorldGen(
                 corner_m: 12,
                 depth_m: 18,
                 depth_min_m: 16,
-                depth_max_m: 28,
+                depth_max_m: 32,
                 // Schmale Streifen zwischen zwei Straßen bekommen Häuser, die von Straße zu Straße reichen.
                 strip_min_m: 9,
                 // Hinten im Hof: Schuppen oder Werkstatt, auf tiefen Grundstücken ab und zu ein Hinterhaus.
@@ -325,12 +293,12 @@ WorldGen(
             corner_m: 0,
             depth_m: 24,
             depth_min_m: 20,
-            depth_max_m: 30,
+            depth_max_m: 40,
             // Grundstücke sind nicht alle gleich: manche doppelt so breit. Im Block reichen sie bis zu dessen Mittellinie.
             // Hinten im Garten: Schuppen, selten ein zweites Haus.
             shed_permille: 300,
             shed_m: (4, 3),
-            rear_house_permille: 140,
+            rear_house_permille: 110,
             rear_house_m: (7, 7),
             wide_permille: 220,
             front_m: (2, 4),

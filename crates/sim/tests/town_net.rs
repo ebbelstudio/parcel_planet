@@ -1,0 +1,150 @@
+//! The street net of generated towns on the building grid of the planet.
+
+use content::ContentSet;
+use protocol::*;
+use sim::Game;
+use sim::town::{BlockKind, CityStreets, RoadClass};
+use std::collections::BTreeMap;
+use std::sync::{Arc, OnceLock};
+
+fn content() -> Arc<ContentSet> {
+    static CONTENT: OnceLock<Arc<ContentSet>> = OnceLock::new();
+    CONTENT
+        .get_or_init(|| {
+            Arc::new(
+                ContentSet::load_repo_default()
+                    .expect("valid content")
+                    .content,
+            )
+        })
+        .clone()
+}
+
+fn game() -> &'static Game {
+    static GAME: OnceLock<Game> = OnceLock::new();
+    GAME.get_or_init(|| {
+        let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+        s.cities = Some(4);
+        s.citizens = Some(60_000);
+        Game::new(s, content()).expect("game starts").0
+    })
+}
+
+fn at(st: &CityStreets, n: u32) -> (i64, i64) {
+    let n = st.nodes[n as usize];
+    (i64::from(n.x_dm), i64::from(n.y_dm))
+}
+
+/// Every street runs along a row or a column of the grid and takes up
+/// whole cells: both its edges lie on cell lines
+/// (docs/konzepte/bauraster.md).
+#[test]
+fn streets_run_along_the_grid_in_whole_cells() {
+    let g = game();
+    let sg = &g.worldgen().streets;
+    let cell = 20;
+    for st in &g.state().streets {
+        assert!(st.segments.len() > 50, "a town has streets");
+        for s in &st.segments {
+            let (a, b) = (at(st, s.a), at(st, s.b));
+            assert!(
+                (a.0 == b.0) != (a.1 == b.1),
+                "street from {a:?} to {b:?} runs neither along a row nor a column"
+            );
+            let half = i64::from(CityStreets::width_dm(sg, s.class)) / 2;
+            let axis = if a.0 == b.0 { a.0 } else { a.1 };
+            assert_eq!(
+                (axis - half).rem_euclid(cell),
+                0,
+                "edge of the street from {a:?} to {b:?} off the cell lines"
+            );
+        }
+    }
+}
+
+/// Streets that end on the same street meet exactly opposite each other
+/// or at least a large block apart, and most junctions are T-junctions.
+/// Only main roads end blind, where they leave the town.
+#[test]
+fn junctions_keep_apart_and_only_main_roads_end_blind() {
+    let g = game();
+    let apart = i64::from(g.worldgen().streets.junction_apart_m) * 10;
+    for st in &g.state().streets {
+        let mut arms: Vec<Vec<RoadClass>> = vec![Vec::new(); st.nodes.len()];
+        for s in &st.segments {
+            arms[s.a as usize].push(s.class);
+            arms[s.b as usize].push(s.class);
+        }
+        let (mut tees, mut crossings) = (0, 0);
+        // Junctions on every grid line: (column?, coordinate) to places.
+        let mut lines: BTreeMap<(bool, i64), Vec<i64>> = BTreeMap::new();
+        for (n, a) in arms.iter().enumerate() {
+            let p = at(st, n as u32);
+            match a.len() {
+                1 => assert_eq!(a[0], RoadClass::Main, "a street ends blind at {p:?}"),
+                3 => tees += 1,
+                4 => crossings += 1,
+                _ => {}
+            }
+            if a.len() >= 3 {
+                lines.entry((true, p.0)).or_default().push(p.1);
+                lines.entry((false, p.1)).or_default().push(p.0);
+            }
+        }
+        // Junctions on one line that a street joins.
+        for s in &st.segments {
+            let (a, b) = (at(st, s.a), at(st, s.b));
+            if arms[s.a as usize].len() >= 3 && arms[s.b as usize].len() >= 3 {
+                let len = (a.0 - b.0).abs() + (a.1 - b.1).abs();
+                assert!(len >= apart, "junctions {a:?} and {b:?} are {len} dm apart");
+            }
+        }
+        assert!(
+            tees > 3 * crossings,
+            "{tees} T-junctions, {crossings} crossings"
+        );
+        assert!(lines.len() > 10);
+    }
+}
+
+/// The land between the streets is a rectangle of the grid for nearly
+/// every block, and its depth is a whole number of double cells, so two
+/// rows of plots back to back are equally deep.
+#[test]
+fn blocks_are_rectangles_of_whole_cells() {
+    let g = game();
+    let sg = &g.worldgen().streets;
+    let widest = i64::from(CityStreets::width_dm(sg, RoadClass::Main));
+    for st in &g.state().streets {
+        let (mut all, mut rect) = (0, 0);
+        let mut depths: Vec<i64> = Vec::new();
+        for b in st.blocks.iter().filter(|b| b.kind != BlockKind::Market) {
+            all += 1;
+            let mut o: Vec<(i64, i64)> = Vec::new();
+            for (i, &p) in b.outline.iter().enumerate() {
+                let k = b.outline.len();
+                let (a, c) = (b.outline[(i + k - 1) % k], b.outline[(i + 1) % k]);
+                let straight = (a.0 == p.0 && p.0 == c.0) || (a.1 == p.1 && p.1 == c.1);
+                if !straight {
+                    o.push((i64::from(p.0), i64::from(p.1)));
+                }
+            }
+            if o.len() != 4 {
+                continue;
+            }
+            rect += 1;
+            let w = o.iter().map(|p| p.0).max().unwrap() - o.iter().map(|p| p.0).min().unwrap();
+            let h = o.iter().map(|p| p.1).max().unwrap() - o.iter().map(|p| p.1).min().unwrap();
+            depths.push(w.min(h));
+        }
+        assert!(
+            rect * 100 >= all * 90,
+            "{rect} of {all} blocks are rectangles"
+        );
+        depths.sort_unstable();
+        // Axis to axis: the building land and at most a main road.
+        let (lo, hi) = (depths[depths.len() / 10], depths[depths.len() * 9 / 10]);
+        assert!(lo >= 400, "shallow blocks: {lo} dm");
+        assert!(hi <= 2000 + widest, "deep blocks: {hi} dm");
+    }
+}

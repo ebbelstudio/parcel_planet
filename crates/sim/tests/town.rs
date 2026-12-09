@@ -401,7 +401,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
         assert!(layout.segments[plot.segment as usize].built, "{plot:?}");
         assert_eq!(b.pos.face, layout.face);
     }
-    let mut bent = 0;
+    let cell = g.worldgen().build_grid.module_m as i32 * 10;
     for (layout, city) in st.streets.iter().zip(&st.cities) {
         assert_eq!(layout.city, city.id);
         let has_centre = city.population >= sg.centre.min_population;
@@ -414,15 +414,19 @@ fn cities_get_streets_blocks_plots_and_houses() {
             if let Some(b) = p.block {
                 assert_eq!(layout.blocks[b as usize].kind, BlockKind::Housing);
             }
-            // Sides square to a bending street are not parallel.
+            // A rectangle of whole cells of the building grid, its front
+            // on the side it faces (Bauraster, 09.12.2026).
             let o = p.corners();
-            let (s0, s1) = (
-                (o[3].0 - o[0].0, o[3].1 - o[0].1),
-                (o[2].0 - o[1].0, o[2].1 - o[1].1),
+            let (xs, ys) = (o.map(|q| q.0), o.map(|q| q.1));
+            for v in xs.iter().chain(&ys) {
+                assert_eq!(v.rem_euclid(cell), 0, "{p:?}");
+            }
+            let (w, h) = (
+                xs.iter().max().unwrap() - xs.iter().min().unwrap(),
+                ys.iter().max().unwrap() - ys.iter().min().unwrap(),
             );
-            let cr = i64::from(s0.0) * i64::from(s1.1) - i64::from(s0.1) * i64::from(s1.0);
-            let dot = i64::from(s0.0) * i64::from(s1.0) + i64::from(s0.1) * i64::from(s1.1);
-            bent += usize::from(cr.abs() * 20 > dot.abs());
+            assert_eq!(area2(&o), 2 * i64::from(w) * i64::from(h), "{p:?}");
+            assert_eq!(p.front_deg % 90, 0, "{p:?}");
         }
         // (The plots of an estate are as deep as its halls need them.)
         let estate = |p: &sim::town::Plot| {
@@ -589,7 +593,6 @@ fn cities_get_streets_blocks_plots_and_houses() {
             .count();
         assert!(n > 0, "no plot with {yard:?}");
     }
-    assert!(bent > 50, "only {bent} plots follow a bend");
     // Forms: rows and corners only on attached plots and filling their
     // width, landmarks only at the square.
     let types: Vec<&content::Building> = g.content().buildings.values().collect();
@@ -978,11 +981,17 @@ fn shops_move_into_ground_floors_and_houses_have_storeys() {
                 "{} {plot:?}",
                 t.id
             );
-            if !plot.landmark {
+            // (An estate has yards to work in, no gardens.)
+            let estate = plot
+                .block
+                .is_some_and(|b| layout.blocks[b as usize].zone >= content::Zone::Trade);
+            if !plot.landmark && !estate {
+                // (Outside: beyond the core of rows. The town on the grid
+                // is compact, its houses with gardens begin there.)
                 let ring = if far <= 0.4 {
                     0
                 } else {
-                    usize::from(far > 1.5) + 1
+                    usize::from(!plot.central) + 1
                 };
                 gardens[ring].0 += u32::from(plot.yard == Yard::Garden);
                 gardens[ring].1 += 1;
@@ -1754,8 +1763,9 @@ fn streets_are_marked_by_use() {
             let walk: u32 = of(RoadUse::Pedestrian).map(|s| len_m(st, s)).sum();
             let estate: u32 = of(RoadUse::Estate).map(|s| len_m(st, s)).sum();
             println!("{citizens} citizens: pedestrian {walk} m, estate {estate} m");
-            assert!(of(RoadUse::Pedestrian).all(|s| s.class >= RoadClass::Street));
-            assert!(of(RoadUse::Estate).all(|s| s.class == RoadClass::Street));
+            // Widths stay as the grid laid them: a main road is never an
+            // estate street.
+            assert!(of(RoadUse::Estate).all(|s| s.class != RoadClass::Main));
             if !zone {
                 assert_eq!(walk, 0, "a small town has no pedestrian zone");
                 continue;
@@ -1837,12 +1847,13 @@ fn hall_plots_are_rectangles_square_to_the_street() {
                     (90.0 - cos.clamp(-1.0, 1.0).acos().to_degrees()).abs()
                 })
                 .fold(0.0, f64::max);
-            if worst > 3.0 {
+            // (Cell rectangles of the building grid: exactly square.)
+            if worst > 0.01 {
                 skew.push((p.segment, worst.round()));
             }
         }
     }
     println!("{} of {halls} hall plots askew", skew.len());
     assert!(halls >= 10, "{halls} halls");
-    assert!(skew.len() * 4 <= halls, "{} of {halls} hall plots are not square: {skew:?}", skew.len());
+    assert!(skew.is_empty(), "{} of {halls} hall plots are not square: {skew:?}", skew.len());
 }

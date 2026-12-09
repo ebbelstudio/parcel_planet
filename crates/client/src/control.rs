@@ -461,6 +461,22 @@ struct CameraParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct BuildModeParams {
+    #[serde(default)]
+    on: Option<bool>,
+    #[serde(default)]
+    step: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BuildPointerParams {
+    x: f32,
+    z: f32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct PauseParams {
     paused: bool,
 }
@@ -558,6 +574,22 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
             "world.stats",
             "World view: city, buildings, scatter objects, terrain chunks, models, travellers, game time; ready once everything is drawn.",
             |world: &mut World, _: Empty| Ok(crate::world::stats(world)),
+        )
+        .typed(
+            "build.mode",
+            "Build mode: the planet grid over the ground (lines 2, 8, 32 m, seams, meridians) and the snapping pointer: {on?, step? (fine, cell, block, large)}. Answers the state as in world.stats.build.",
+            |world: &mut World, p: BuildModeParams| {
+                crate::world::build_grid::set_mode(world, p.on, p.step.as_deref())
+                    .map_err(|e| RpcError::game("E-CLIENT-0003", e))
+            },
+        )
+        .typed(
+            "build.pointer",
+            "Put the build pointer on the ground at scene {x, z} (as the mouse would): answers where it snaps to, in local metres, scene and grid (cell, band, seams, meridian, point in space).",
+            |world: &mut World, p: BuildPointerParams| {
+                crate::world::build_grid::set_pointer(world, p.x, p.z)
+                    .map_err(|e| RpcError::game("E-CLIENT-0003", e))
+            },
         )
         .typed(
             "world.pause",
