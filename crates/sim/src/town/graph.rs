@@ -1,8 +1,8 @@
 //! Planar street graph of a town: lines cut where they cross, junctions
 //! merged, dead ends removed, and the faces between the streets found.
 
-use super::RoadClass;
-use super::geom::{Grid, P, area2, crossing, dist, dist2, length, simplify};
+use super::{RoadClass, RoadUse};
+use super::geom::{BlockSide, CellBlock, CellRect, Grid, P, area2, cross, crossing, dist, dist2, length, simplify};
 use super::net::Line;
 use crate::trig::angle_of;
 use std::collections::BTreeMap;
@@ -86,6 +86,14 @@ pub fn build(
             if let Some(x) = crossing(pa, qa, pb, qb) {
                 cuts[la as usize].push((ia as usize, dist2(pa, x), x));
                 cuts[lb as usize].push((ib as usize, dist2(pb, x), x));
+                continue;
+            }
+            // A street that ends exactly on another makes a junction there.
+            for e in [pa, qa].into_iter().filter(|&e| touches(e, pb, qb)) {
+                cuts[lb as usize].push((ib as usize, dist2(pb, e), e));
+            }
+            for e in [pb, qb].into_iter().filter(|&e| touches(e, pa, qa)) {
+                cuts[la as usize].push((ia as usize, dist2(pa, e), e));
             }
         }
     }
@@ -349,6 +357,15 @@ pub fn build(
     Graph { nodes: kept, edges }
 }
 
+/// Whether a point lies on a stretch between its two ends.
+fn touches(e: P, a: P, b: P) -> bool {
+    cross(a, b, e) == 0
+        && e != a
+        && e != b
+        && (a.0.min(b.0)..=a.0.max(b.0)).contains(&e.0)
+        && (a.1.min(b.1)..=a.1.max(b.1)).contains(&e.1)
+}
+
 /// Direction in which a street leaves its end: towards the point 15 m
 /// along it, so the rounding of a merged junction does not count.
 fn heading<'a>(mut shape: impl Iterator<Item = &'a P>) -> i64 {
@@ -433,9 +450,80 @@ impl Graph {
         }
         faces
     }
-}
 
-impl Graph {
+    /// The building land of every face that is a rectangle of the grid:
+    /// what lies between the edges of its streets, with the class of the
+    /// street on each side. `half` is half the width of a lane, a street
+    /// and a main road, `cell` the size of a grid cell. None for the face
+    /// around the town and for faces of any other shape.
+    // Not called until the blocks of a town carry their cells (town::Block).
+    #[allow(dead_code)]
+    pub fn cell_blocks(&self, faces: &[Face], half: [i64; 3], cell: i64) -> Vec<Option<CellBlock>> {
+        faces
+            .iter()
+            .map(|f| {
+                if f.area2 <= 0 {
+                    return None;
+                }
+                // Stretches of the boundary with the edge they belong to.
+                let mut runs: Vec<(P, P, u32)> = Vec::new();
+                for &h in &f.edges {
+                    for w in self.shape(h).windows(2) {
+                        runs.push((w[0], w[1], h.0));
+                    }
+                }
+                let xs = runs.iter().map(|r| r.0.0);
+                let ys = runs.iter().map(|r| r.0.1);
+                let (x0, x1) = (xs.clone().min()?, xs.max()?);
+                let (y0, y1) = (ys.clone().min()?, ys.max()?);
+                // Walking with the face on the left: east along the
+                // south side, north along the east side, and so on.
+                let mut sides: [Option<BlockSide>; 4] = [None; 4];
+                let mut from = [i64::MAX; 4];
+                for &(a, b, e) in &runs {
+                    let (k, at) = if a.1 == y0 && b.1 == y0 && b.0 > a.0 {
+                        (0, a.0 - x0)
+                    } else if a.0 == x1 && b.0 == x1 && b.1 > a.1 {
+                        (1, a.1 - y0)
+                    } else if a.1 == y1 && b.1 == y1 && b.0 < a.0 {
+                        (2, x1 - a.0)
+                    } else if a.0 == x0 && b.0 == x0 && b.1 < a.1 {
+                        (3, y1 - a.1)
+                    } else {
+                        return None;
+                    };
+                    let class = self.edges[e as usize].class;
+                    let side = sides[k].get_or_insert(BlockSide {
+                        class,
+                        usage: RoadUse::Street,
+                        segment: e,
+                    });
+                    side.class = side.class.max(class);
+                    if at < from[k] {
+                        from[k] = at;
+                        side.segment = e;
+                    }
+                }
+                let [s, e, n, w] = sides.map(|s| s.map(|s| half[s.class.index()]));
+                let rect = (x0 + w?, y0 + s?, x1 - e?, y1 - n?);
+                let whole = [rect.0, rect.1, rect.2, rect.3]
+                    .iter()
+                    .all(|v| v.rem_euclid(cell) == 0);
+                (whole && rect.0 < rect.2 && rect.1 < rect.3).then(|| CellBlock {
+                    rect: CellRect {
+                        x_dm: rect.0 as i32,
+                        y_dm: rect.1 as i32,
+                        w_dm: (rect.2 - rect.0) as i32,
+                        h_dm: (rect.3 - rect.1) as i32,
+                    },
+                    cut: [0; 4],
+                    sides,
+                    diagonals: [None; 4],
+                })
+            })
+            .collect()
+    }
+
     /// Round the bends of every street: a bend of more than `step_deg`
     /// becomes an arc that leaves the street up to `tangent` before the
     /// bend and joins it as far behind, in pieces that turn no more than

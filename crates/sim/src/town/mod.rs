@@ -398,8 +398,6 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     let core = |q: P| geom::in_core(q, m, centre_radius, p.centre.edge_swing_permille);
     for i in pedestrian_zone(&graph, &p.pedestrian, site.population, core) {
         usage[i] = RoadUse::Pedestrian;
-        // Wide enough for the crowd and for deliveries in the morning.
-        graph.edges[i].class = graph.edges[i].class.max(RoadClass::Street);
     }
 
     // Nodes and segments: junctions first, then the bends of each street.
@@ -561,9 +559,9 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         let to = first_seg.get(e + 1).map_or(segments.len(), |&k| k as usize);
         for s in &mut segments[first_seg[e] as usize..to] {
             if s.class != RoadClass::Main && s.usage == RoadUse::Street {
+                // The width stays: the land beside the street is laid out
+                // in whole cells, and the net keeps lanes out of estates.
                 s.usage = RoadUse::Estate;
-                // Room for lorries: no lanes in the estate.
-                s.class = RoadClass::Street;
             }
         }
     }
