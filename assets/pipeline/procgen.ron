@@ -385,12 +385,12 @@
         // road classes: carriageway and each sidewalk (house line to house line
         // = carriageway + 2 parking strips + 2 sidewalks, multiples of the 2 m module
         // of the building grid; the game's widths 10, 16 and 18 m)
-        "road.lane.carriageway": 4.0,
+        "road.lane.carriageway": 6.0,
         "road.lane.parking": 0.0,
-        "road.lane.sidewalk": 3.0,
-        "road.street.carriageway": 6.0,
+        "road.lane.sidewalk": 2.0,
+        "road.street.carriageway": 6.6,
         "road.street.parking": 2.0,
-        "road.street.sidewalk": 3.0,
+        "road.street.sidewalk": 2.7,
         "road.main.carriageway": 7.0,
         "road.main.parking": 2.0,
         "road.main.sidewalk": 3.5,
@@ -404,11 +404,11 @@
         "road.parking_keep_share": 0.9,
         // the main road gets two lanes each way only from this carriageway on
         "road.two_lane_carriageway": 12.0,
-        // a street narrower than its class keeps a carriageway with room for a
-        // car (1.8 m) on each side; its sidewalks give way, down to a narrow walk
-        // (Keith, 08.12.2026: "mindestens so breit, dass ein Auto auf
-        // mindestens einer Spur fahren kann")
-        "road.min_carriageway": 4.0,
+        // a street narrower than its class keeps two lanes of the narrowest
+        // fixed width (3 m each, balance/traffic.ron lane_width_cm); its
+        // sidewalks give way, down to a narrow walk (Keith, 08.12.2026: fixed
+        // lane widths every vehicle fits, one lane each way)
+        "road.min_carriageway": 6.0,
         "road.min_sidewalk": 0.5,
         "road.curb_width": 0.2,
         "road.surface_height": 0.03,

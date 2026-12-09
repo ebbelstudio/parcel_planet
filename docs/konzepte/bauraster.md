@@ -1,67 +1,72 @@
-# Konzept Bauraster für den Planeten
+# Konzept Bauraster für den Planeten (nach Dyson Sphere Program)
 
-Stand 08.12.2026. Online führend: https://claude.ai/artifact/JwffGtZR57CD1VFeDFCXpU
+Stand 08.12.2026. Online führend: https://claude.ai/artifact/BC8FmPz2R74rCj8VQQGzZ1 (Plan), Entscheidungen im Design-Dokument.
 
-**Entscheidung (Keith, 08.12.2026):** „okay dann mache es bitte so“, nach dem Vergleich mit Manor Lords (freie Straßenkurven, Grundstücke automatisch senkrecht zur Straße, Breite aus der Front, Haus mit Front zur Straße). Alle acht Fragen gelten nach den Empfehlungen.
+**Entscheidung (Keith, 08.12.2026 18:26):** alle 13 Empfehlungen, Prio 1. Ersetzt das Konzept „lokale Karten, Raster folgt der Straße“ vom Mittag. Wie die Threads umstellen: `docs/konzepte/bauraster-umstellung.md`.
 
 ## Kurzfassung
 
-Ein einheitliches Maß für den ganzen Planeten, aber kein einziges Gitter über die Kugel. Grundmodul 2 m, darunter 1 m fein, darüber 8 m grob. Jede Stadt und jedes Baufeld rechnet auf seiner eigenen flachen Karte (`crates/planet/src/chart.rs`).
+Ein Raster über die ganze Kugel wie in Dyson Sphere Program: Breitenbänder mit fester Spaltenzahl, Nähte zwischen den Bändern, durchgehende Meridiane. Alles liegt darin, auch die Straßen der Städte.
 
-- Das Raster folgt der Straße: Straßenachsen bleiben frei, gekrümmt und dem Gelände folgend. Gerastert werden Fluchtlinie, Grundstücksbreiten entlang der Straße, Tiefen quer dazu und Hausmaße.
-- Maßkette als Zweierreihe: 0,125 m Paket, 0,5 m Fahrzeug-Innenraum, 1 m Sortierzentrum, 2 m Grundmodul, 8 m Terminalplatz.
-- Werte in `content/worldgen/default.ron` unter `build_grid`.
+- Radius genau 350.141 m, damit ein Viertelmeridian 275.000 Zeilen zu 2 m hat.
+- Zeilen sind überall genau 2 m hoch. Die Zellbreite läuft in jedem Band von 2,10 m (äquatorseitig) bis 1,90 m (polseitig), also ±5 %.
+- 14 Bänder je Halbkugel: das Äquatorband (Band 0) reicht über beide Hälften, dazu Band 1 bis 13 nördlich und −1 bis −13 südlich. 14 Nähte je Halbkugel, die letzte an der Eiskante: ab Zeile 231.344 (75,7°) Eiskappe (Band ±14), unbebaubar. Zusammen 29 Bänder.
+- Alle Spaltenzahlen sind durch 384 = 24 × 16 teilbar: 24 Meridiane (alle 15°, zugleich Zeitzonen) und die 32-m-Linien laufen über jede Naht.
+- Maßkette: 1 m fein (halbe Zelle), 2 m Zelle, 8 m Block, 32 m Großblock.
+- Werte in `content/worldgen/default.ron` unter `planets.<name>.grid`, die kleine Testkugel hat dasselbe Raster mit kleinerem N.
 
-## Warum lokale Karten statt eines Kugelrasters
+## Bänder der Nordhalbkugel (Süden gespiegelt)
 
-Auf der Würfelkugel (350 km Radius, 4.096 Zellen je Kante) ist eine Zelle in der Seitenmitte 134 × 134 m, am Rand 134 × 95 m, an den Würfelecken eine Raute mit 120°. Eine flache Karte je Stadt verzerrt kaum:
-
-| Abstand von der Kartenmitte | Maßstabsfehler | ein 2-m-Modul wird |
+| Band | Zeilen | Spalten |
 | --- | --- | --- |
-| 5 km | 0,02 % | 2,0004 m |
-| 10 km | 0,08 % | 2,0016 m |
-| 20 km | 0,33 % | 2,007 m |
-| 100 km | 8,6 % | 2,17 m |
+| 0 | −77.040 bis 77.040 | 1.047.552 |
+| 1 | 77.040 bis 107.136 | 947.712 |
+| 2 | 107.136 bis 129.008 | 857.472 |
+| 3 | 129.008 bis 146.480 | 775.680 |
+| 4 | 146.480 bis 160.960 | 701.952 |
+| 5 | 160.960 bis 173.344 | 635.136 |
+| 6 | 173.344 bis 184.048 | 574.848 |
+| 7 | 184.048 bis 193.472 | 519.936 |
+| 8 | 193.472 bis 201.744 | 470.400 |
+| 9 | 201.744 bis 209.056 | 425.856 |
+| 10 | 209.056 bis 215.632 | 385.152 |
+| 11 | 215.632 bis 221.440 | 348.672 |
+| 12 | 221.440 bis 226.656 | 315.648 |
+| 13 | 226.656 bis 231.344 | 285.696 |
+| 14 (Eis) | 231.344 bis 275.000 (Pol) | 258.432 |
 
-Verworfen: ein Raster je Würfelseite (Zellen schwanken um 30 %), Sechseck- oder Geodätenraster (keine rechten Winkel), eine Karte je Staat (zu viel Fehler). Die Würfelkugel bleibt Adresse und Ladekachel.
+Rechenweg: Ein Band beginnt mit c = N · cos φ / 1,05 Spalten (N = 4 × 275.000 Zellen am Äquator), gerundet auf ein Vielfaches von 384, und endet an der letzten 16er-Zeile, an der eine Zelle noch 1,90 m breit ist. Gerechnet wird nur mit ganzen Zahlen (Taylorreihe in Festkomma), auf jedem Rechner gleich. Live: `query.grid.info`.
 
-## Maße im Modul
+## Koordinaten
 
-| Maß | gemessen (`docs/berichte/stadtmuster-ganze-staedte.md`) | im Modul |
-| --- | --- | --- |
-| Zeilenhaus, Grundstück | 13 × 29 m | 12 oder 14 × 28 oder 30 m |
-| Freistehend, Grundstück | 20–25 × 31–38 m | 20, 22, 24 × 32 bis 38 m |
-| Hausfront ab Straßenachse | Kern 6–9 m, außen 9–13 m | Kern 6 oder 8 m, außen 10 oder 12 m |
-| Lücke zwischen Häusern | 8–9 m | 8 m |
-| Straßenraum Wohnweg / Straße / Hauptstraße | 9 / 16 / 18 m | 10 / 16 / 18 m |
+- `GridPos { x_dm, y_dm }` in Rasterdezimetern: zehn je Meter der Nennzelle. `y_dm = Zeile × 20 + Rest`, `x_dm = Spalte × 20 + Rest`, Spalte im Band der Zeile.
+- Nord-Süd ist ein Rasterdezimeter genau 10 cm. Ost-West ist er 10 cm × Zeilenfaktor (950 bis 1.050 Promille, `row_factor_ppm`).
+- Eine Stadt liegt in einem Band. Ihre örtlichen Koordinaten sind Versätze in Rasterdezimetern von ihrem Ursprung (`PlanetGrid::offset`, `delta`), also gerade Linien und rechte Winkel wie bisher auf der Stadtkarte.
+- Kugelpunkt: `point_mm(pos, höhe)`, +z Nordpol, +x Nullmeridian, +y 90° Ost. Zurück: `locate_mm(punkt)`.
+- Einrasten: `snap(pos, Step::Fine|Cell|Block|Large)` auf 1, 2, 8 oder 32 m.
 
-Straßenraum = Grundstücksgrenze zu Grundstücksgrenze. Fahrbahn, Parkstreifen und Gehweg darin bleiben frei in Dezimetern (Wohnweg: Fahrbahn 9 m, je 0,5 m Rand). Höhen gehören nicht zum Bauraster.
+## Regeln an den Nähten
 
-## Raster folgt der Straße
+- Gebäude, Grundstücke, Hallen und Blaupausen überdecken keine Naht und liegen nicht auf Eis (`check_rect`). (Test: `rectangles_stay_in_one_band_and_off_the_ice`)
+- Straßen, Schienen und Förderbänder dürfen Nähte kreuzen. Eine Linie entlang einer Spalte versetzt sich dabei um höchstens eine halbe Zelle; das Übergangsstück setzt das Spiel selbst (`transfer_x`, dann `snap`). (Test: `snapping_and_crossing_seams`)
+- Im Baumodus sind Nähte als braune Linien und Meridiane kräftig zu sehen, sonst nicht.
+- Städte liegen zwischen Nähten. Erreicht eine wachsende Stadt eine Naht, wird die Naht zur Straße.
 
-1. Stationierung: Entlang der Achse wird gezählt, Grundstücksgrenzen an ganzen 2-m-Stationen, senkrecht zur Achse.
-2. Fluchtlinie parallel zur Achse im Abstand ganzer Module, Hausfront darauf.
-3. Tiefe quer zur Straße in ganzen Modulen; Hinterhof = Grundstückstiefe minus Haustiefe.
-4. Der unregelmäßige Rest im Blockinneren wird Hof, Garten, Schuppen oder Hinterhaus.
-5. In Kurven werden Grundstücke außen hinten breiter, innen schmaler; die Front bleibt im Modul.
-6. Kreuzungen und Einmündungen rasten unsichtbar auf 1 m der Stadtkarte ein.
+## Städte im Raster, aber europäisch
 
-Vor und nach der Umstellung wird mit `tools/city-samples/measure-generator.sh` gemessen.
+Straßen in 0°, 90° und 45°, Fernstraßen und Schienen zusätzlich 1:2 und 1:3. Versetzte Blöcke verschiedener Größe (Vielfache von 2 m), T-Kreuzungen, Plätze mit abgeschrägten Ecken, Parks, Diagonalen mit spitzen Eckgrundstücken, Grundstücksbreiten 12, 14, 16 m. Gelände über Steigung, Treppen und Stützmauern statt Kurven, zu steile Lagen werden Grün. Ecken werden in der Darstellung innerhalb der Zelle als Bogen gezeichnet.
 
-## Spieler
+## Blaupausen
 
-- Eigenes Grundstück: flaches, rechtwinkliges Raster an der längsten Straßenfront, gebaut im 1-m-Raster, 2-m-Linien kräftiger. Zusammengelegte Grundstücke richten sich nach der längsten Front des Ganzen.
-- Terminals bleiben 8 × 8 m je Platz.
-- Sichtbar nur im Baumodus als Overlay.
-- Meshy-Gebäude: Grundfläche auf ganze Module aufrunden, Modell mittig; bei mehr als 1 m Rand neu erzeugen.
-- Baufelder außerhalb von Städten bekommen eine eigene flache Karte wie eine Stadt.
+Wie in DSP in Zellen, nicht Metern: Bereiche mit Ankerzeile, Spaltenzahl beim Kopieren und Größe in Zellen, Inhalt in 1-m-Schritten mit Drehung und Spiegelung. Einfügen nur innerhalb eines Bands, über Nähte nur als Mehrbereichs-Blaupause an derselben Breite. Achsensperre, Rasterschritt, Verschieben, Rückgängig/Wiederholen von Anfang an, jeder Schritt ein Kommando.
+
+## Speicher
+
+Die Kugel hat 3,85 · 10¹¹ Zellen, gespeichert wird nur Bebautes als Rechtecke. Das Raster selbst ist eine Tabelle mit 29 Bändern; der Zeilenfaktor wird je Zeile gerechnet. Das Overlay zeichnet ein Shader aus der Weltposition, mit Ursprung nahe der Kamera (f32 reicht sonst nur auf etwa 13 cm).
 
 ## Stufen
 
-| Stufe | Inhalt | Bereich |
+| Stufe | Inhalt | Stand |
 | --- | --- | --- |
-| 1 | Maßkette in `content/worldgen`, Wächter `crates/guards/tests/build_grid.rs` | Bauraster |
-| 2 | Stationierung und Fluchtlinie beim Grundstückszuschnitt, Kerntiefen ins Modul | Stadtgenerierung |
-| 3 | Straßenraum 10/16/18 m, Knoten auf 1 m | Stadtmuster |
-| 4 | Karte je Baufeld außerhalb von Städten | Weltkugel |
-| 5 | Raster-Overlay im Baumodus, Meshy-Grundflächen aufrunden | Spielwelt darstellen, 3D-Assets |
+| 1 | Crate `crates/grid`, Daten, Abfragen `grid.info` und `grid.cell`, Wächter `crates/guards/tests/build_grid.rs` | fertig |
+| 2 bis 7 | Weltkugel, Stadt, Verkehr, Client, Grundstückskauf, Blaupausen | siehe `docs/konzepte/bauraster-umstellung.md` |

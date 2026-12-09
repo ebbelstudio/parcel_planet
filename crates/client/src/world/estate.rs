@@ -312,7 +312,7 @@ pub fn green_strip(kit: &Kit, plot: &Plot, out: &mut YardParts) -> bool {
     for i in 0..nx {
         for j in 0..nz {
             let p = [r[0] + (r[2] - r[0]) * (i as f32 + 0.5) / nx as f32, r[1] + (r[3] - r[1]) * (j as f32 + 0.5) / nz as f32];
-            if poly::contains(&o, p) && (i + j + plot.id as usize) % 3 != 0 {
+            if poly::contains(&o, p) && !(i + j + plot.id as usize).is_multiple_of(3) {
                 out.trees.push((p, plot.id as usize + i * 7 + j));
             }
         }

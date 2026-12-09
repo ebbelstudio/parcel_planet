@@ -73,8 +73,8 @@ struct Placer<'i, 's, 't, 'a> {
     near: Vec<u32>,
     /// Plots that keep the outline they were cut with.
     fixed: Vec<bool>,
-    /// Plots cut as rectangles in an estate: they grow only with both
-    /// back corners at once, so that they stay rectangles.
+    /// Plots in an estate: they grow only with both back corners at once,
+    /// so that a hall's rectangle stays one.
     rect: Vec<bool>,
     /// A plot that is being reshaped and may overlap its old self.
     skip: Option<u32>,
@@ -152,6 +152,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 self.inp.centre_radius,
                 self.inp.p.centre.edge_swing_permille,
             )
+    }
+
+    /// Is the back of the plot too narrow for its front?
+    fn tapered(&self, q: &[P; 4]) -> bool {
+        dist(q[2], q[3]) * 1000 < dist(q[0], q[1]) * i64::from(self.inp.p.taper_min_permille)
     }
 
     /// Room behind the frontage at `f`: how deep a plot may be so that it
@@ -532,10 +537,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
             }
         }
         let (mut s1, narrowest) = found?;
-        // A plot in an estate is a rectangle square to the chord of its
-        // front, as on a real estate: no wedges, its sides parallel; a hall
-        // stands on any of them (Keith, 08.12.2026).
-        let square = matches!(kind, Kind::Hall { .. }) || (self.estate && !row);
+        // A hall's plot is a rectangle square to the chord of its front, as
+        // on a real estate: no wedges, its sides parallel (Keith, 08.12.2026).
+        let square = matches!(kind, Kind::Hall { .. });
         let s0 = if square {
             let chord = angle_of(s1.f.0 - s0.f.0, s1.f.1 - s0.f.1);
             let back = [chord + 90, chord - 90]
@@ -601,13 +605,17 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let m = self.module;
                     (s0.depth.min(cap) / m * m, s1.depth.min(cap) / m * m)
                 }
-                // In a block every side reaches its middle; in an estate
-                // both alike, so that the plot stays a rectangle.
+                // A rectangle: both sides alike.
                 None if square => {
                     let d = s0.depth.min(s1.depth);
                     (d, d)
                 }
-                None => (s0.depth, s1.depth),
+                // In a block every side reaches its middle, but one side
+                // twice as deep as the other makes a spike there too.
+                None => {
+                    let cap = s0.depth.min(s1.depth) * 2;
+                    (s0.depth.min(cap), s1.depth.min(cap))
+                }
             };
             quad = [
                 s0.f,
@@ -615,6 +623,19 @@ impl<'i> Placer<'i, '_, '_, '_> {
                 step(s1.f, s1.back_deg, d1),
                 step(s0.f, s0.back_deg, d0),
             ];
+            // On the inside of a bend the sides close in: the plot ends
+            // before it becomes a spike, the far side takes the rest.
+            if fixed.is_none() && !self.open {
+                let least = i64::from(style.depth_min_m) * 10;
+                while self.tapered(&quad) && d0.max(d1) > least {
+                    (d0, d1) = (
+                        (d0 * 9 / 10).max(least.min(d0)),
+                        (d1 * 9 / 10).max(least.min(d1)),
+                    );
+                    quad[2] = step(s1.f, s1.back_deg, d1);
+                    quad[3] = step(s0.f, s0.back_deg, d0);
+                }
+            }
             if !row {
                 break;
             }
@@ -848,6 +869,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let outline = &outlines[self.plots[id as usize].block.unwrap() as usize];
                     if (i > 0 && d1.max(d0) > 2 * d1.min(d0))
                         || dist2(b0, b1) < 30 * 30
+                        || self.tapered(&quad)
                         || !inside(outline, b0)
                         || !inside(outline, b1)
                         || !convex(&quad)

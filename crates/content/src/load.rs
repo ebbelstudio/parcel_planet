@@ -1168,12 +1168,15 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
             "a car is at least 2 m long and keeps a gap",
         );
     }
-    let c = t.carriageway_dm;
-    if c.0 == 0 || c.0 > c.1 || c.1 > c.2 {
-        err(
-            "carriageway_dm",
-            "carriageways must be positive and widen with the road class",
-        );
+    let l = t.lane_width_cm;
+    if l.0 > l.1 || l.1 > l.2 || l.2 > t.country_lane_width_cm || t.country_lane_width_cm > t.motorway_lane_width_cm {
+        err("lane_width_cm", "lanes widen with the road class, up to the motorway");
+    }
+    if [l.0, l.1, l.2].iter().any(|w| !(w * 2).is_multiple_of(10)) {
+        err("lane_width_cm", "two lanes make a carriageway of whole decimetres");
+    }
+    if l.0 < t.car_width_dm * 10 + 2 * t.lane_margin_cm {
+        err("lane_width_cm", "a car fits in the narrowest lane with its margin on both sides");
     }
     if t.bay_dm < t.car_length_dm + 10 {
         err("bay_dm", "a bay is longer than a car");
@@ -1418,6 +1421,22 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
                     format!(
                         "planet {name}: network speeds greater than 0, airport ring rising, lane reuse 1 to 1000, shallow cost at least 1000"
                     ),
+                );
+            }
+            for problem in pl.grid_params().problems() {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "planets",
+                    format!("planet {name}: grid: {problem}"),
+                );
+            }
+            if pl.grid.module_m != w.build_grid.module_m {
+                ctx.entry_error(
+                    "worldgen",
+                    id,
+                    "planets",
+                    format!("planet {name}: grid.module_m must equal build_grid.module_m"),
                 );
             }
             let towns = u64::from(pl.countries) * u64::from(pl.cities_per_country);
