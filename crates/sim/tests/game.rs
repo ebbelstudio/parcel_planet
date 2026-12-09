@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "60fc42db30581c68";
+const GOLDEN: &str = "32a692a938db2b9b";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -882,4 +882,38 @@ fn cars_belong_to_citizens_and_go_with_them() {
         "{:?}",
         g.check_invariants()
     );
+}
+
+#[test]
+fn citizen_profile_names_home_work_and_what_is_missing() {
+    let g = new_game(3);
+    let worker = (0..300u32)
+        .find(|&c| g.query("citizen.get", &json!({"citizen": c})).unwrap()["work"].is_u64())
+        .expect("someone has a job");
+    let p = g.query("citizen.profile", &json!({"citizen": worker})).unwrap();
+    let get = g.query("citizen.get", &json!({"citizen": worker})).unwrap();
+    assert_eq!(p["home"]["building"], get["home"]);
+    assert_eq!(p["work"]["building"], get["work"]);
+    assert_eq!(p["class"], get["class"]);
+    assert_eq!(p["home"]["kind"], json!("Home"), "{p}");
+    assert!(p["home"]["name_key"].as_str().unwrap().starts_with("building-"));
+    assert!(!p["home"]["city_name"].as_str().unwrap().is_empty());
+    assert!(!p["given_name"].as_str().unwrap().is_empty());
+    assert!(p["family_name"].as_str().unwrap().chars().next().unwrap().is_uppercase());
+    // even ids are women, as the client's figure models
+    assert_eq!(p["sex"], json!(if worker % 2 == 0 { "female" } else { "male" }));
+    // no shipments and no loyalty in the game yet: shown empty, never made up
+    assert!(p["parcels"].is_null() && p["loyalty"].is_null());
+    assert_eq!(p["missing"], json!(["parcels", "loyalty"]));
+    // the same seed gives the same names; names vary between citizens
+    let again = new_game(3).query("citizen.profile", &json!({"citizen": worker})).unwrap();
+    assert_eq!(again["family_name"], p["family_name"]);
+    let names: std::collections::HashSet<String> = (0..50u32)
+        .map(|c| {
+            let q = g.query("citizen.profile", &json!({"citizen": c})).unwrap();
+            format!("{} {}", q["given_name"], q["family_name"])
+        })
+        .collect();
+    assert!(names.len() > 40, "{}", names.len());
+    assert!(g.query("citizen.profile", &json!({"citizen": 999_999})).is_err());
 }

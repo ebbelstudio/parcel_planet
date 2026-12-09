@@ -20,6 +20,7 @@ fn arg(args: &[String], name: &str) -> Option<String> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    procgen::kit::set_default_root(content::repo_root());
     let kit = match Kit::load_default() {
         Ok(k) => k,
         Err(e) => {

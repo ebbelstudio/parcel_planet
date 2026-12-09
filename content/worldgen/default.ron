@@ -4,6 +4,11 @@ WorldGen(
     syllables: ["ka", "lo", "ver", "ta", "mi", "ro", "sen", "dal", "bri", "no", "tor", "va", "el", "lin", "sa", "mar", "ku", "pe", "zan", "or"],
     name_syllables_min: 2,
     name_syllables_max: 3,
+    // Sprachneutrale Vornamen der Einwohner (nicht übersetzt); Nachnamen aus den Silben.
+    given_names: (
+        female: ["Ana", "Mira", "Lena", "Sofia", "Ida", "Nora", "Yara", "Emi", "Lia", "Zoe", "Mila", "Asha", "Rina", "Elin", "Kaya", "Noa", "Tara", "Juna", "Selma", "Ines", "Leni", "Maja", "Aiko", "Fenja"],
+        male: ["Tom", "Leo", "Milo", "Ben", "Jonas", "Emil", "Kai", "Noah", "Ravi", "Timo", "Oskar", "Finn", "Arne", "Luca", "Sami", "Ilian", "Hugo", "Nils", "Ole", "Bruno", "Jaro", "Kian", "Theo", "Matti"],
+    ),
     // Gewichte gelten innerhalb derselben Wohlstandsstufe.
     homes: [("home_house_poor", 3), ("home_apartment", 2), ("home_house_mid", 3), ("home_apartment_mid", 1), ("home_house_rich", 3), ("home_apartment_rich", 1)],
     // Gewichte je Gebäude. Hallen: viele kleine, wenige mittlere, große nur vereinzelt (gemessen: wenige große Betriebe je Stadt).

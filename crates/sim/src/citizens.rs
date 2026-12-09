@@ -73,6 +73,36 @@ pub fn purpose_from_u8(v: u8) -> CitizenActivity {
     }
 }
 
+/// Sex of a citizen, fixed by the id: even ids are women, odd ids men
+/// (the client picks the figure model by the same rule).
+pub fn is_female(citizen: u32) -> bool {
+    citizen.is_multiple_of(2)
+}
+
+/// Stream of the name rolls (`det::roll`), apart from every other stream.
+const NAME_STREAM: u64 = 0x4E41_4D45;
+
+/// Given and family name of a citizen. Rolled from the seed and the id
+/// whenever asked, so names cost no memory and no save game space.
+pub fn name_of(seed: u64, wg: &content::WorldGen, citizen: u32) -> (String, String) {
+    let id = u64::from(citizen);
+    let given = if is_female(citizen) { &wg.given_names.female } else { &wg.given_names.male };
+    let first = given[crate::rng::roll_below(seed, NAME_STREAM, id, 0, given.len() as u64) as usize].clone();
+    let span = u64::from(wg.name_syllables_max - wg.name_syllables_min) + 1;
+    let n = u64::from(wg.name_syllables_min) + crate::rng::roll_below(seed, NAME_STREAM, id, 1, span);
+    let mut family = String::new();
+    for k in 0..n {
+        let s = crate::rng::roll_below(seed, NAME_STREAM, id, 2 + k, wg.syllables.len() as u64);
+        family.push_str(&wg.syllables[s as usize]);
+    }
+    let mut chars = family.chars();
+    let family = match chars.next() {
+        Some(c) => c.to_uppercase().chain(chars).collect(),
+        None => family,
+    };
+    (first, family)
+}
+
 /// Column storage of all citizens. Index = `CitizenId`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Citizens {

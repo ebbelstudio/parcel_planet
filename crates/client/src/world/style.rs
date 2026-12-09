@@ -51,6 +51,7 @@ pub struct WorldStyle {
     pub water_fill_m: f32,
     /// Lines of the lot tool (`world/lots.rs`).
     pub lot_tool: LotToolStyle,
+    pub selection: SelectionStyle,
     pub water_alpha: f32,
     pub water_flow_m_per_s: f32,
     pub road_class: String,
@@ -272,6 +273,29 @@ pub struct LotToolStyle {
     pub line_px: f32,
     pub lift_m: f32,
     pub cross_m: f32,
+}
+
+/// Selecting citizens and cars (`select`): sizes in metres, pixels on
+/// screen, the breathing of the ring in seconds.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionStyle {
+    pub line_px: f32,
+    /// Ring radius around a figure and around a vehicle.
+    pub figure_m: f32,
+    pub car_m: f32,
+    pub lift_m: f32,
+    pub pin_m: f32,
+    /// Height of the pin's tip over the ground: above a head, a roof.
+    pub pin_over_figure_m: f32,
+    pub pin_over_car_m: f32,
+    pub pulse_s: f32,
+    /// A press and release closer than this is a click, not a drag.
+    pub click_px: f32,
+    /// How far beside a figure or car a click still hits it.
+    pub slack_px: f32,
+    /// Following starts no farther away than this.
+    pub follow_distance_m: f32,
 }
 
 /// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.
@@ -496,12 +520,32 @@ pub struct GlobeViewStyle {
     pub top_down_pitch_deg: f32,
     /// Pole lock: the camera focus stays within this latitude.
     pub max_lat_deg: f32,
-    /// The planet's surface lies this far below the city's ground.
+    /// Planet water lies this far below its surface, under the city's
+    /// sea grid.
     pub sink_m: f32,
-    /// Under the city the planet drops below the lowest city ground by this.
-    pub hole_margin_m: f32,
-    /// Colour of the edge round the city ground down to the planet.
-    pub skirt: String,
+    /// Ground tiles (`world::planet_tiles`): steps per tile edge asked of
+    /// `world.tile`, the finest level, and a tile splits in four when the
+    /// camera is closer than `split` tile edges.
+    pub tile_n: u32,
+    /// Seen from the orbit the planet is at least this fine.
+    pub tile_min_level: u32,
+    pub tile_max_level: u32,
+    pub tile_split: f64,
+    /// Time per frame for building new tiles, milliseconds (at least one).
+    pub tile_budget_ms: f32,
+    /// Tiles kept in memory; unused ones beyond this are dropped.
+    pub tile_keep: usize,
+    /// Edges hang down this many grid steps against cracks between levels.
+    pub tile_skirt_steps: f64,
+    /// Under the city ground (inset by `city_inset_m`) tiles drop by
+    /// `city_sink_m`, hidden by the city's own terrain.
+    pub city_inset_m: f32,
+    pub city_sink_m: f32,
+    /// Palette colour by ground letter of `world.tile`; water deeper than
+    /// `deep_water_m` takes `deep_water`.
+    pub grounds: BTreeMap<String, String>,
+    pub deep_water: String,
+    pub deep_water_m: f32,
     /// Background in space, blended in between the two distances.
     pub space: String,
     pub space_from_m: f32,
