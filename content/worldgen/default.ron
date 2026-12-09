@@ -237,8 +237,8 @@ WorldGen(
             gap_max_m: 400,
             // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
             lobe_permille: 300,
-            // Diagonalen: Städte ab so vielen Einwohnern bekommen so viele (von, bis) Straßen unter 45° von einer Marktecke durch ihr Viertel. Noch abgeschaltet (Wert über jeder Stadtgröße), bis der Zuschnitt Blöcke mit abgeschrägter Ecke füllt; gedacht sind 15000.
-            diagonal_min_population: 4000000000,
+            // Diagonalen: Städte ab so vielen Einwohnern bekommen so viele (von, bis) Straßen unter 45° von einer Marktecke durch ihr Viertel.
+            diagonal_min_population: 15000,
             diagonals: (1, 2),
             // Aufgelockertes Netz außerhalb des Kerns: Von 100 Straßen zwischen zwei Blöcken werden so viele zur Sackgasse mit Wendeplatz und Fußweg zur Straße dahinter (court_percent), so viele entfallen ganz, wodurch zwei Blöcke zu einem L oder T werden (merge_percent).
             court_percent: 30,

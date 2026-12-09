@@ -26,7 +26,6 @@ pub struct Edge {
 
 /// What the land of blocks is cut back for besides the streets.
 #[derive(Default)]
-#[allow(dead_code)] // until the blocks of a town carry their parts
 pub struct Shaping {
     /// A part of a block is at least this wide and deep; smaller scraps
     /// of land between streets stay green.
@@ -523,6 +522,7 @@ impl Graph {
     /// street on each side. `half` is half the width of a lane, a street
     /// and a main road, `cell` the size of a grid cell. None for the face
     /// around the town and for faces of any other shape.
+    #[allow(dead_code)] // the town reads `cell_parts`; kept for the tests of the net
     pub fn cell_blocks(&self, faces: &[Face], half: [i64; 3], cell: i64) -> Vec<Option<CellBlock>> {
         faces
             .iter()
@@ -536,8 +536,7 @@ impl Graph {
     /// land that is no such block. A side names its street only where
     /// the street runs along all of it; where two parts of a block meet
     /// there is none.
-    #[allow(dead_code)] // until the blocks of a town carry their parts
-    pub fn cell_parts(
+        pub fn cell_parts(
         &self,
         faces: &[Face],
         half: [i64; 3],

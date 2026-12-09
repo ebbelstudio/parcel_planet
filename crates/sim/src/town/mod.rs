@@ -366,9 +366,14 @@ pub struct Block {
     #[serde(default)]
     pub zone: content::Zone,
     /// Its building land on the planet grid, between the edges of its
-    /// streets; None for a block that is no rectangle of the grid.
+    /// streets, where it is one rectangle; None for other blocks.
     #[serde(default)]
     pub cell: Option<geom::CellBlock>,
+    /// Its building land as rectangles of the grid that do not overlap:
+    /// one for a plain block, several for a block with a bend or a lane
+    /// that ends in it, none for land that is no such block.
+    #[serde(default)]
+    pub cells: Vec<geom::CellBlock>,
     pub central: bool,
     pub area_m2: u32,
     pub outline: Vec<(i32, i32)>,
@@ -563,7 +568,11 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // (Their building land on the grid, between the edges of the streets.)
     let half = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
         .map(|c| i64::from(CityStreets::width_dm(p, c)) / 2);
-    let cells = graph.cell_blocks(&faces, half, i64::from(site.module_m.max(1)) * 10);
+    let shaping = graph::Shaping {
+        part_min: i64::from(p.plots.depth_min_m.min(p.centre.plots.depth_min_m)) * 10,
+        ..Default::default()
+    };
+    let mut cells = graph.cell_parts(&faces, half, i64::from(site.module_m.max(1)) * 10, &shaping);
     let mut blocks: Vec<Block> = Vec::new();
     let mut block_of_face: Vec<Option<u32>> = vec![None; faces.len()];
     let mut parks: Vec<Park> = Vec::new();
@@ -606,7 +615,8 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             central: geom::in_core(c, m, centre_radius, p.centre.edge_swing_permille),
             area_m2: (area_dm2 / 100) as u32,
             outline: outline.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(),
-            cell: cells[fi],
+            cell: (cells[fi].len() == 1).then(|| cells[fi][0]),
+            cells: std::mem::take(&mut cells[fi]),
         });
     }
     let want = site.population / p.citizens_per_park
@@ -697,7 +707,8 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
 
     // The sides of the blocks know what their street is used for.
     for b in &mut blocks {
-        for side in b.cell.iter_mut().flat_map(|c| c.sides.iter_mut().flatten()) {
+        let parts = b.cell.iter_mut().chain(b.cells.iter_mut());
+        for side in parts.flat_map(|c| c.sides.iter_mut().flatten()) {
             if let Some(&k) = first_seg.get(side.segment as usize) {
                 side.usage = segments[k as usize].usage;
             }
