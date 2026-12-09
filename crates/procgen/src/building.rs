@@ -116,6 +116,13 @@ impl Lot {
     }
 
     /// A house inside a row: both sides are party walls.
+    /// The lot on the whole grid cells its width and depth cover (planet
+    /// grid, `kit.grid`): footprints are rectangles of cells.
+    pub fn on_grid(mut self, kit: &Kit) -> Self {
+        (self.w, self.d) = (kit.span(kit.cells(self.w).max(2)), kit.span(kit.cells(self.d).max(2)));
+        self
+    }
+
     pub fn attached(mut self) -> Self {
         self.open_left = false;
         self.open_right = false;

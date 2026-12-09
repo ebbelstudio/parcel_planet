@@ -8,6 +8,9 @@ TrafficBalance(
     // Zelle einer Spur: In jeder Zelle ist höchstens ein Fahrzeug.
     car_length_dm: 45,
     gap_dm: 25,
+    // Abstand in einer stehenden Schlange (Keith, 08.12.2026: wartende Autos schließen dicht auf).
+    // Die Spuren sind ab der Haltelinie rückwärts in Zellen aus Auto und diesem Abstand geteilt.
+    queue_gap_dm: 15,
     car_width_dm: 18,
     // Feste Spurbreiten (Keith, 08.12.2026: jedes Fahrzeug passt hinein, nebeneinander berühren sie sich
     // nie, sie fahren mittig): je Stadtklasse (Wohnweg, Straße, Hauptstraße), dazu Landstraße und Autobahn,
@@ -45,8 +48,13 @@ TrafficBalance(
     crossing_dm: 20,
     stop_line_dm: 40,
     // Ampeln an Kreuzungen mit Hauptstraße: Grün je Arm nacheinander, dann alle Fußgänger.
+    // Nach jedem Grün für Autos die Räumzeit (Gelb und Rot für alle): niemand fährt mehr ein, wer
+    // bei Grün eingefahren ist, räumt die Kreuzung. Keith (08.12.2026): aus einer Schlange kommen
+    // je Grün 4 bis 5 Autos durch (Wächter queues_close_up_and_drain_four_cars_per_green). Ein längeres
+    // Grün verlängert den Umlauf und damit die Pendelzeiten (bei 20 s kamen Einwohner zu spät).
     signal_car_green_ms: 15000,
     signal_walk_green_ms: 12000,
+    signal_clear_ms: 3000,
     // Dauer der Übergänge: aus dem Haus treten bzw. hinein, ins Auto steigen, aussteigen.
     door_ms: 1500,
     board_ms: 2000,

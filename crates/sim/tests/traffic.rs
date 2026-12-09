@@ -329,3 +329,165 @@ fn cars_drive_round_corners_without_jumps() {
     assert!(sharp * 50 <= checked, "{sharp} of {checked} trips with corners over 60°");
     assert!(worst <= 100.0, "a sharp corner of {worst:.0}° ({at})");
 }
+
+/// Building grid (docs/konzepte/bauraster-umstellung.md): lanes lie in
+/// grid decimetres, travel times use real lengths. East-west a grid
+/// decimetre is the row factor long, north-south exactly 10 cm.
+#[test]
+fn travel_times_follow_the_row_factor_of_the_grid() {
+    use sim::town::{CityStreets, RoadClass};
+    let g = game(11, 1, 300);
+    let c = g.content();
+    let setup = &c.setups[&g.state().settings.setup];
+    let sg = &c.worldgen[&setup.worldgen].streets;
+    let widths = [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|k| CityStreets::width_dm(sg, k));
+    let st = &g.state().streets[0];
+    let flat = RoadNet::build(st, widths, &c.balance.traffic, 1_000_000);
+    let wide = RoadNet::build(st, widths, &c.balance.traffic, 1_050_000);
+    let (mut east, mut north) = (0, 0);
+    for (a, b) in flat.dirs.iter().zip(&wide.dirs) {
+        assert_eq!(a.ratio_ppm, 1_000_000, "no factor, no change");
+        assert!((1_000_000..=1_050_000).contains(&b.ratio_ppm), "{}", b.ratio_ppm);
+        let (s, e) = (b.start(), b.end());
+        let (dx, dy) = ((e.0 - s.0).abs(), (e.1 - s.1).abs());
+        let (t1, t2) = (flat.lane_ms(a, a.len()), wide.lane_ms(b, b.len()));
+        if b.lane.windows(2).all(|w| w[0].1 == w[1].1) && dx > 100 {
+            // due east or west: 5 % longer
+            assert!(b.ratio_ppm >= 1_049_000, "{}", b.ratio_ppm);
+            assert!(t2 * 100 >= t1 * 104, "{t1} → {t2} ms");
+            east += 1;
+        } else if b.lane.windows(2).all(|w| w[0].0 == w[1].0) && dy > 100 {
+            assert_eq!(b.ratio_ppm, 1_000_000);
+            assert_eq!(t1, t2);
+            north += 1;
+        }
+    }
+    println!("{east} lanes due east-west, {north} due north-south");
+    // junction legs: never faster, at most 5 % slower (against the
+    // unrounded lengths of a factor just above one)
+    let one = RoadNet::build(st, widths, &c.balance.traffic, 1_000_001);
+    for (ja, jb) in one.junctions.iter().zip(&wide.junctions) {
+        for (&x, &y) in ja.legs.iter().zip(&jb.legs) {
+            assert!(x <= y && u64::from(y) * 100 <= u64::from(x) * 105 + 100, "{x} → {y} ms");
+        }
+    }
+}
+
+/// Per green phase of an arm: cars standing in the approach lane when it
+/// turns green, and how many of them enter the junction before the green
+/// ends. Greens held up by a jam behind the junction are left out.
+fn greens(g: &Game) -> Vec<(usize, Vec<u64>)> {
+    use std::collections::BTreeMap;
+    let net = g.roads(0);
+    // per (junction, arm): cars as (stood in the approach lane from,
+    // entered the junction, stood on behind it)
+    type Car = (u64, u64, bool);
+    let mut cars: BTreeMap<(u32, u32), Vec<Car>> = BTreeMap::new();
+    for trip in g.trips().values().filter(|t| t.city == 0) {
+        for i in 1..trip.hops.len().saturating_sub(1) {
+            let Elem::Junction { j, from, .. } = hop_elem(net, trip, i) else { continue };
+            if !net.junctions[j as usize].signal {
+                continue;
+            }
+            let arm = net.dirs[from as usize].to_arm;
+            let (state, _) = net.signal_state(j, trip.hops[i].in_ms);
+            assert_eq!(state, sim::roads::Signal::Green(arm), "entered on red");
+            // standing in the approach lane from when: the first hop of
+            // that lane in which the front stopped before the cell's end
+            let mut stood = u64::MAX;
+            for k in (0..i).rev() {
+                let Elem::Cell { dir, k: c } = hop_elem(net, trip, k) else { break };
+                if dir != from {
+                    break;
+                }
+                let d = &net.dirs[dir as usize];
+                let free = net.lane_ms(d, d.bounds[c as usize + 1] - d.bounds[c as usize]);
+                let h = trip.hops[k];
+                if h.out_ms > h.in_ms + free {
+                    stood = stood.min(h.in_ms + free);
+                }
+            }
+            // the car stood on behind the junction (a jam further on)
+            let next = trip.hops[i + 1];
+            let blocked = match hop_elem(net, trip, i + 1) {
+                Elem::Cell { dir, k: c } => {
+                    let d = &net.dirs[dir as usize];
+                    next.out_ms > next.in_ms + net.lane_ms(d, d.bounds[c as usize + 1] - d.bounds[c as usize]) + 1000
+                }
+                _ => false,
+            };
+            cars.entry((j, arm)).or_default().push((stood, trip.hops[i].in_ms, blocked));
+        }
+    }
+    let mut out = Vec::new();
+    for ((j, arm), list) in &cars {
+        let mut starts: Vec<u64> = list
+            .iter()
+            .map(|&(_, t, _)| {
+                let (_, end) = net.signal_state(*j, t);
+                end - net.car_green_ms
+            })
+            .collect();
+        starts.sort_unstable();
+        starts.dedup();
+        let _ = arm;
+        for s in starts {
+            let end = s + net.car_green_ms;
+            // a jam behind the junction holds the queue: not the light's doing
+            if list.iter().any(|&(_, b, blocked)| blocked && b >= s && b < end) {
+                continue;
+            }
+            let queued: Vec<_> = list.iter().filter(|&&(a, b, _)| a < s && b >= s).map(|&(a, b, _)| (a, b)).collect();
+            if queued.is_empty() {
+                continue;
+            }
+            let mut through: Vec<u64> = queued.iter().map(|&(_, b)| b).filter(|&b| b < end).collect();
+            through.sort_unstable();
+            out.push((queued.len(), through));
+        }
+    }
+    out
+}
+
+/// Keith, 08.12.2026: waiting cars close up (about 1.5 m apart), on green
+/// they set off one after the other like in real life, and 4 to 5 cars of
+/// a queue get through each green.
+#[test]
+fn queues_close_up_and_drain_four_cars_per_green() {
+    let g = rush_hour();
+    let net = g.roads(0);
+    let t = &g.content().balance.traffic;
+    // a queue stands one car and the queue gap apart: lanes are cut into
+    // such cells back from their end (the first cell takes the rest)
+    let q = i64::from(t.queue_dm());
+    for d in &net.dirs {
+        let cells: Vec<i64> = d.bounds.windows(2).map(|w| w[1] - w[0]).collect();
+        let last = *cells.last().unwrap();
+        assert!(last == q || d.len() < 2 * q, "stop cell {last} dm of a {} dm lane", d.len());
+        assert!(cells.iter().all(|&c| c >= q || cells.len() == 1), "{cells:?}");
+    }
+    assert_eq!(q - i64::from(t.car_length_dm), 15, "1.5 m between standing cars");
+    // per green with a queue of 4 or more: how many of it get through
+    let v = greens(&g);
+    let full: Vec<_> = v.iter().filter(|x| x.0 >= 4).collect();
+    let drained = full.iter().filter(|x| x.1.len() >= 4).count();
+    println!("{} greens with a queue of 4 or more, {drained} let 4 or more through", full.len());
+    assert!(full.len() >= 10, "rush hour builds queues at the lights");
+    // A green is long enough for 4 of a queue: it happens again and again.
+    // Not every queue drains 4 yet: a car keeps the slot it planned at
+    // departure, and close lights hold each other up (no green wave yet);
+    // that share moves with the town layout (09.12.2026: 10 of 34 to 25
+    // of 58), before the clearance and the queue cells it was near none.
+    assert!(drained >= 5, "{drained} of {} greens let 4 or more through", full.len());
+    // they set off one after the other, never together: the next car
+    // enters a cell only when the one ahead has left it and the gap after
+    let min_gap = v
+        .iter()
+        .flat_map(|x| x.1.windows(2).map(|w| w[1] - w[0]))
+        .min()
+        .expect("greens with two cars");
+    let slow = u64::from(t.street_slowdown);
+    println!("closest start of two queued cars: {} ms", min_gap / slow);
+    assert!(min_gap >= 1000 * slow, "two cars of a queue set off together ({min_gap} ms)");
+}
+

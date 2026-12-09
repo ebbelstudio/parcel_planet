@@ -31,7 +31,7 @@
 # --dry-run: only print what would be removed (works with both modes).
 set -eu
 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-root=$(cd "$(dirname "$0")/.." && pwd)
+root=${CLEAN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
 MIN_FREE_GB=${MIN_FREE_GB:-30}
@@ -79,7 +79,7 @@ in_use() {
 # Newest change time in seconds of the worktree: git state, sources, builds.
 last_touch() {
     w=$1
-    gitdir=$(git -C "$w" rev-parse --git-dir)
+    gitdir=$(git -C "$w" rev-parse --git-dir 2>/dev/null || echo /nonexistent)
     newest=0
     for f in "$gitdir/index" "$gitdir/HEAD" "$gitdir/logs/HEAD" "$w/target/debug" "$w/target/release"; do
         [ -e "$f" ] || continue
@@ -204,7 +204,9 @@ log "auto run, $(free_gb) GB free"
 merged=$(git -C "$root" branch --merged main --format='%(refname:short)')
 for w in "$root"/.worktrees/*; do
     [ -d "$w" ] || continue
-    branch=$(git -C "$w" branch --show-current)
+    # A folder whose git metadata is gone is no worktree any more: leave it
+    # alone (it may hold unsaved work) instead of aborting the whole run.
+    branch=$(git -C "$w" branch --show-current 2>/dev/null) || { log "skipping $w: not a git worktree, check by hand"; continue; }
     [ -n "$branch" ] || continue
     echo "$merged" | grep -qx "$branch" || continue
     [ -z "$(git -C "$w" status --porcelain)" ] || { log "keeping $w: uncommitted changes"; continue; }

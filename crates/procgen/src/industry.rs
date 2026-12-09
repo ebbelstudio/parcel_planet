@@ -89,13 +89,21 @@ pub struct Hall {
     pub trade: Trade,
     /// Side with the loading docks and gates.
     pub yard: Side,
+    /// Room before the docks to turn and back up, in metres: no docks
+    /// where no lorry turns (`hall.dock_apron`). Unbounded unless set.
+    pub apron: f32,
     pub key: u64,
 }
 
 impl Hall {
     /// A hall with its yard on the right (-X).
     pub fn new(w: f32, d: f32, trade: Trade, key: u64) -> Self {
-        Self { w, d, trade, yard: Side::Right, key }
+        Self { w, d, trade, yard: Side::Right, apron: f32::INFINITY, key }
+    }
+
+    pub fn apron(mut self, metres: f32) -> Self {
+        self.apron = metres;
+        self
     }
 
     pub fn yard(mut self, side: Side) -> Self {
@@ -136,6 +144,10 @@ pub struct HallDesign {
     pub clerestory: bool,
     pub stripe: bool,
     pub skylights: bool,
+    /// Solar rows on a flat roof or on one slope of a gable.
+    pub solar: bool,
+    /// Round extraction fans on the roof.
+    pub fans: u8,
 }
 
 impl HallDesign {
@@ -200,6 +212,9 @@ impl HallDesign {
         }
         let pitch = kit.num("hall.dock_pitch");
         let fit = (room / pitch).floor().max(0.0) as u8;
+        let mut extra = Rng::for_object(seed, "hall_extra", &[hall.key]);
+        // (docks only where a lorry can turn before them)
+        let fit = if hall.apron >= kit.num("estate.apron_lorry") { fit } else { 0 };
         let docks = match hall.trade {
             Trade::Workshop => 0,
             Trade::Warehouse => fit.min([2, 5, 12][usize::from(size)]),
@@ -230,6 +245,13 @@ impl HallDesign {
             clerestory: matches!(hall.trade, Trade::Workshop | Trade::Factory) || rng.chance(0.25),
             stripe: !brick && rng.chance(0.5),
             skylights: rng.chance(0.8),
+            // (own stream, so the rolls above stay as they were)
+            solar: matches!(roof, HallRoof::Flat | HallRoof::Gable) && extra.chance(kit.num("hall.p_solar")),
+            fans: match hall.trade {
+                Trade::Market => 0,
+                Trade::Factory => 2 + extra.below(3) as u8,
+                _ => extra.below(2 + usize::from(size)) as u8,
+            },
         }
     }
 }
@@ -295,6 +317,7 @@ pub fn build(kit: &Kit, seed: u64, d: &HallDesign) -> Mesh {
     let rim_top = if d.roof == HallRoof::Flat { h + kit.num("roof.parapet_height") } else { h };
     ring(&mut m, w, dd, bv, rim, h - band, rim_top, if d.brick { c.joint } else { c.band }, true);
     roof(kit, &mut m, d, &c, &mut rng);
+    fans(kit, &mut m, d);
     for side in Side::ALL {
         let len = side.len(w, dd) - 2.0 * bv;
         let mut f = Facade::new();
@@ -304,7 +327,7 @@ pub fn build(kit: &Kit, seed: u64, d: &HallDesign) -> Mesh {
             range = front(kit, &mut f, d, &c, len, side == d.dock_side(), &mut ex, &mut rng);
         }
         if side == d.dock_side() {
-            yard(kit, seed, &mut f, d, &c, range, side != Side::Front, &mut ex, &mut rng);
+            yard(kit, seed, &mut f, d, &c, range, side.len(w, dd) / 2.0, side != Side::Front, &mut ex, &mut rng);
         } else if side != Side::Front {
             plain_side(&mut f, d, &c, range, &mut ex, &mut rng);
         }
@@ -590,16 +613,23 @@ fn market_front(f: &mut Facade, d: &HallDesign, c: &Paint, len: f32, ex: &mut Ex
 }
 
 /// The side to the yard: loading docks on a ramp or with dock shelters,
-/// drive-in gates, pallets, a staff door.
+/// drive-in gates, pallets, a staff door. Docks and gates start on a line
+/// of the building grid (`hall.cell` from the wall's corner, `half` is
+/// half the wall), so that the turning yard in front of them is whole
+/// cells too.
 #[allow(clippy::too_many_arguments)]
-fn yard(kit: &Kit, seed: u64, f: &mut Facade, d: &HallDesign, c: &Paint, range: (f32, f32), staff: bool, ex: &mut Extras, rng: &mut Rng) {
+fn yard(kit: &Kit, seed: u64, f: &mut Facade, d: &HallDesign, c: &Paint, range: (f32, f32), half: f32, staff: bool, ex: &mut Extras, rng: &mut Rng) {
     let (lo, hi) = range;
+    let cell = kit.num("hall.cell");
+    // (on the next line where what follows still fits, else where it is)
+    let on_cell = |x: f32, need: f32| Some(-half + ((x + half) / cell - 1e-3).ceil() * cell).filter(|&s| s + need <= hi + 1e-3).unwrap_or(x);
     let band = kit.num("hall.band_h");
     let (dock_h, reach, pitch) = (kit.num("hall.dock_h"), kit.num("hall.ramp_reach"), kit.num("hall.dock_pitch"));
     let gw = kit.num("hall.gate_w");
     let gh = kit.num("hall.gate_h").min(d.h - band - dock_h - 0.5);
-    let mut x = lo;
-    let n = usize::from(d.docks).min(((hi - lo) / pitch).floor().max(0.0) as usize);
+    let want = usize::from(d.docks).min(((hi - lo) / pitch).floor().max(0.0) as usize);
+    let mut x = if want > 0 { on_cell(lo, want as f32 * pitch) } else { lo };
+    let n = usize::from(d.docks).min(((hi - x) / pitch).floor().max(0.0) as usize);
     let mut pallet_key = 0;
     let mut pallet = |f: &mut Facade, at: V3, rng: &mut Rng| {
         pallet_key += 1;
@@ -647,9 +677,12 @@ fn yard(kit: &Kit, seed: u64, f: &mut Facade, d: &HallDesign, c: &Paint, range: 
         ex.blocked.push((x - 0.4, end + 0.8));
         x = end + 1.5;
     }
+    x = on_cell(x, kit.num("hall.big_gate_w"));
     let bw = kit.num("hall.big_gate_w").min(hi - x - 0.4);
     let bh = kit.num("hall.big_gate_h").min(d.h - band - 0.4);
-    for g in 0..d.big_gates {
+    // (a dock that found no room on the wall becomes a drive-in gate)
+    let gates = if n == 0 && d.docks > 0 { d.big_gates.max(1) } else { d.big_gates };
+    for g in 0..gates {
         if bw < 2.0 || x + bw > hi + 1e-3 {
             break;
         }
@@ -725,6 +758,14 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
             }
             // roof lights: strips along the depth on a grid
             let (ux, uz) = (w - 4.0, dd - 4.0 - strip);
+            // solar rows on the back part of the roof, roof lights before them
+            let mut uz = uz;
+            if d.solar && ux >= 4.0 && uz >= 6.0 {
+                let sd = (uz * 0.55).max(kit.num("estate.solar_row"));
+                m.extend_placed(&crate::estate::solar_rows(kit, ux, sd), &Place::at([0.0, h + 0.03, -hd + 2.0 + sd / 2.0]));
+                uz -= sd + 1.0;
+            }
+            let back = if d.solar { -hd + 2.0 + (dd - 4.0 - strip - uz) } else { -hd + 2.0 };
             if d.skylights && ux >= 3.0 && uz >= 3.0 {
                 let pitch = kit.num("hall.skylight_pitch");
                 let nx = ((ux / pitch).round() as usize).clamp(1, 6);
@@ -733,7 +774,7 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
                 for i in 0..nx {
                     for j in 0..nz {
                         let x = -hw + 2.0 + cx * (i as f32 + 0.5);
-                        let z = -hd + 2.0 + cz * (j as f32 + 0.5);
+                        let z = back + cz * (j as f32 + 0.5);
                         let (sx, sz) = ((cx * 0.25).min(0.9), cz * 0.32);
                         m.cuboid([x - sx, h, z - sz], [x + sx, h + 0.32, z + sz], c.glass, false);
                     }
@@ -782,7 +823,21 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
                 let (ez, ey) = (sz * (hs + over), -over * pitch);
                 r.convex_quad([[-hl - over, ey, ez], [hl + over, ey, ez], [hl + over, rise, 0.0], [-hl - over, rise, 0.0]], center, d.roof_color);
                 r.bevel_box([-hl - over, ey - 0.3, ez.min(ez - sz * 0.35)], [hl + over, ey + 0.04, ez.max(ez - sz * 0.35)], 0.08, c.band, true);
-                if d.skylights {
+                if d.solar && sz > 0.0 {
+                    // modules on this slope, lifted off the cladding
+                    let n = (((l - 2.0) / 2.0).floor() as usize).clamp(1, 12);
+                    let cell = (l - 2.0) / n as f32;
+                    let at = |x: f32, u: f32| [x, rise * (1.0 - u) + 0.14, sz * hs * u];
+                    let panel = kit.color("estate.solar");
+                    let rows = (((hs * 0.75) / 2.0).floor() as usize).clamp(1, 5);
+                    for k in 0..rows {
+                        let (u0, u1) = (0.12 + 0.75 * k as f32 / rows as f32, 0.12 + 0.75 * (k as f32 + 0.95) / rows as f32);
+                        for i in 0..n {
+                            let (a, b) = (-hl + 1.0 + cell * i as f32 + 0.06, -hl + 1.0 + cell * (i as f32 + 1.0) - 0.06);
+                            r.convex_quad([at(a, u0), at(b, u0), at(b, u1), at(a, u1)], center, panel);
+                        }
+                    }
+                } else if d.skylights {
                     let n = ((l / 9.0).round() as usize).clamp(1, 6);
                     let cell = l / n as f32;
                     let at = |x: f32, u: f32| [x, rise * (1.0 - u) + 0.05, sz * hs * u];
@@ -828,6 +883,31 @@ fn roof(kit: &Kit, m: &mut Mesh, d: &HallDesign, c: &Paint, rng: &mut Rng) {
             }
             m.extend_placed(&r, &Place::at([0.0, h, 0.0]).yaw(if along_x { 0.0 } else { FRAC_PI_2 }));
         }
+    }
+}
+
+/// Round extraction fans along the middle of a flat or saw-tooth roof, on
+/// the ridge of a gable or barrel roof.
+fn fans(kit: &Kit, m: &mut Mesh, d: &HallDesign) {
+    if d.fans == 0 || d.hall.w.min(d.hall.d) < 10.0 {
+        return;
+    }
+    let (w, dd) = (d.hall.w, d.hall.d);
+    let along_x = w >= dd;
+    let l = if along_x { w } else { dd };
+    let (y, shift) = match d.roof {
+        HallRoof::Flat => (d.h + 0.03, dd * 0.12),
+        HallRoof::Sawtooth => (d.h + kit.num("hall.tooth_h").min(dd / 3.0) * 0.5, 0.0),
+        HallRoof::Gable => (d.h + (w.min(dd) / 2.0) * kit.num("hall.gable_pitch") - 0.1, 0.0),
+        HallRoof::Barrel => (d.h + ((w.min(dd) / 2.0) * kit.num("hall.barrel_rise")).min(kit.num("hall.barrel_max")) - 0.1, 0.0),
+    };
+    // the saw-tooth roof and the solar rows want the fans off the middle
+    let fan = crate::estate::roof_fan(kit);
+    let n = usize::from(d.fans);
+    for i in 0..n {
+        let t = -l / 2.0 + l * (i as f32 + 0.5) / n as f32 + l * 0.08;
+        let at = if along_x { [t, y, shift] } else { [shift, y, t] };
+        m.extend_placed(&fan, &Place::at(at));
     }
 }
 

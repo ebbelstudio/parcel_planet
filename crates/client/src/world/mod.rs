@@ -17,6 +17,7 @@ pub mod anim;
 pub mod blocks;
 pub mod build_grid;
 pub mod daylight;
+pub mod estate;
 pub mod doors;
 pub mod furniture;
 pub mod camera;
@@ -145,6 +146,10 @@ pub struct CityView {
     pub ground_trades: usize,
     /// Halls built by the kit, and the car parks on their plots.
     pub halls: usize,
+    /// What the trade and industrial estates put on their plots.
+    pub estate: estate::Dressed,
+    /// Where the halls stand (scene x, z), for the camera.
+    pub hall_places: Vec<[f32; 2]>,
     pub forecourts: usize,
     /// Parking spaces of businesses: wanted by the game (`stalls`) and drawn.
     pub stalls: (usize, usize),
@@ -801,6 +806,8 @@ fn start_game(
         outbuildings: 0,
         ground_trades: 0,
         halls: 0,
+        estate: Default::default(),
+        hall_places: Vec::new(),
         forecourts: 0,
         stalls: (0, 0),
         drives: 0,
@@ -968,6 +975,7 @@ fn populate(
     // each one builds for its yard lane (by plot)
     let mut code_houses: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
     let mut gates: HashMap<u64, (f32, f32)> = HashMap::default();
+    let mut hall_openings: HashMap<u64, estate::Openings> = HashMap::default();
     let mut code_count = 0usize;
     let mut plot_wealth: HashMap<u64, u8> = HashMap::default();
     for b in list["buildings"].as_array().into_iter().flatten() {
@@ -995,17 +1003,22 @@ fn populate(
                     content::HallTrade::Factory => Trade::Factory,
                     content::HallTrade::Market => Trade::Market,
                 };
-                let hall = Hall::new(w, d, trade, id).yard(p.hall_yard.unwrap_or(procgen::industry::Side::Back));
+                // (docks only where a lorry can turn before them)
+                let hall = Hall::new(w, d, trade, id).yard(p.hall_yard.unwrap_or(procgen::industry::Side::Back)).apron(estate::apron(p, trade));
                 let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
                 keepout.add_polygon(&p.outline);
                 let (dx, dy) = p.front();
+                let mesh = procgen::industry::hall(&kit, seed, &hall);
+                // the yard dresses itself at the hall's docks and gates
+                hall_openings.insert(p.id, estate::Openings::from_hall(&mesh, trade, p.local((x, y))));
                 if let Some((i, j)) = grid.cell_of(x, y) {
                     let at = frame.to_scene(x, y, h);
+                    view.hall_places.push([at.x, at.z]);
                     let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
                     code_houses
                         .entry((i / style.chunk_cells, j / style.chunk_cells))
                         .or_default()
-                        .extend_placed(&procgen::industry::hall(&kit, seed, &hall), &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
+                        .extend_placed(&mesh, &procgen::mesh::Place::at([at.x, at.y, at.z]).yaw(yaw));
                 }
                 view.halls += 1;
                 spawned += 1;
@@ -1154,7 +1167,10 @@ fn populate(
     // where the cars of a house without a stand of the game park: on its plot
     let mut car_places = parked::Places::default();
     for p in housed.iter() {
-        let parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
+        let mut parts = plots::yard_with(&kit, seed, p, &style.plots, gates.get(&p.id).copied());
+        if let Some(open) = hall_openings.get(&p.id) {
+            view.estate += estate::dress(&kit, seed, p, &style.plots, open, &mut parts);
+        }
         view.forecourts += parts.car_parks;
         view.stalls.0 += usize::from(p.stalls);
         view.stalls.1 += parts.stalls;
@@ -1179,6 +1195,21 @@ fn populate(
         }
         if !p.yard.green() {
             keepout.add_polygon(&p.outline);
+        }
+    }
+    // land left over in a trade or industrial estate is a green strip
+    let estate_blocks: HashSet<u64> = link.query("city.blocks", &json!({"city": link.city})).ok().and_then(|v| {
+        Some(v["blocks"].as_array()?.iter().filter(|b| matches!(b["zone"].as_str(), Some("trade" | "industry"))).filter_map(|b| b["id"].as_u64()).collect())
+    }).unwrap_or_default();
+    for p in plot_list.iter().filter(|p| p.house.is_none() && p.block.is_some_and(|b| estate_blocks.contains(&b))) {
+        let mut parts = plots::YardParts::default();
+        if estate::green_strip(&kit, p, &mut parts) {
+            view.estate.green += 1;
+            drape.put(grid, &frame, style.chunk_cells, p.centre, &parts.mesh, p.yaw());
+            for (at, i) in parts.trees {
+                let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
+                yard_models.push((model.clone(), p.face(at), i as f32 * 1.3));
+            }
         }
     }
     // the parking stands of the game: in the street's bays, car parks, garages
@@ -1500,6 +1531,15 @@ pub fn stats(world: &mut World) -> Value {
         "outbuildings": view.outbuildings,
         "ground_trades": view.ground_trades,
         "halls": view.halls,
+        "estate": {
+            "fences": view.estate.fences,
+            "gates": view.estate.gates,
+            "trucks": view.estate.trucks,
+            "trailers": view.estate.trailers,
+            "props": view.estate.props,
+            "green": view.estate.green,
+            "halls_at": view.hall_places,
+        },
         "forecourts": view.forecourts,
         "stalls": {"wanted": view.stalls.0, "drawn": view.stalls.1, "drives": view.drives},
         "in_street": view.in_street,

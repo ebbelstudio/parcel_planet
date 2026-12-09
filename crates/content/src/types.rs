@@ -431,6 +431,11 @@ impl WorldGen {
             out.push((format!("{name}.front_m.0"), p.front_m.0));
             out.push((format!("{name}.front_m.1"), p.front_m.1));
         }
+        let (workshop, warehouse, factory, market) = s.hall_apron_m;
+        for (k, v) in [("workshop", workshop), ("warehouse", warehouse), ("factory", factory), ("market", market)] {
+            out.push((format!("streets.hall_apron_m.{k}"), v));
+        }
+        out.push(("streets.hall_drive_m".into(), s.hall_drive_m));
         out
     }
 }
@@ -497,6 +502,14 @@ pub struct StreetGen {
     /// down to this share of its width and depth.
     #[serde(default)]
     pub hall_min_permille: u32,
+    /// Room behind a hall with loading gates for a lorry to turn and back
+    /// up to a gate, in metres from the wall: workshop (van), warehouse
+    /// and factory (articulated lorry), supermarket (rigid lorry).
+    #[serde(default)]
+    pub hall_apron_m: (u32, u32, u32, u32),
+    /// Width of the drive beside a hall from the street to its yard.
+    #[serde(default)]
+    pub hall_drive_m: u32,
     /// Parking spaces for the staff on the plot of a business, per
     /// thousand jobs.
     #[serde(default)]
@@ -560,6 +573,20 @@ pub struct StreetGen {
     pub centre: CentreGen,
     /// Plots outside the centre (and in towns without one).
     pub plots: PlotStyle,
+}
+
+impl StreetGen {
+    /// Room behind a hall of this trade to turn and back up to its gates,
+    /// in metres (`hall_apron_m`).
+    pub fn hall_apron_m(&self, trade: HallTrade) -> u32 {
+        let (workshop, warehouse, factory, market) = self.hall_apron_m;
+        match trade {
+            HallTrade::Workshop => workshop,
+            HallTrade::Warehouse => warehouse,
+            HallTrade::Factory => factory,
+            HallTrade::Market => market,
+        }
+    }
 }
 
 /// The pedestrian zone: one street from the market square that is closed
@@ -1272,6 +1299,10 @@ pub struct TrafficBalance {
     /// shortest cell of a lane: one vehicle per cell.
     pub car_length_dm: u32,
     pub gap_dm: u32,
+    /// Gap between cars standing in a queue (Keith, 08.12.2026: waiting
+    /// cars close up). Lanes are cut into cells of a car and this gap,
+    /// counted back from the stop line, so a queue stands this close.
+    pub queue_gap_dm: u32,
     pub car_width_dm: u32,
     /// Fixed lane widths (Keith, 08.12.2026: every vehicle fits, side by
     /// side they never touch): per town road class (lane, street, main);
@@ -1316,6 +1347,9 @@ pub struct TrafficBalance {
     /// for all pedestrians.
     pub signal_car_green_ms: u32,
     pub signal_walk_green_ms: u32,
+    /// Clearance after each green for cars (amber and all red): no car
+    /// enters, the ones that entered on green clear the junction.
+    pub signal_clear_ms: u32,
     /// Stepping out of or into a building, getting into and out of a car.
     pub door_ms: u32,
     pub board_ms: u32,
@@ -1345,6 +1379,11 @@ impl TrafficBalance {
     /// Length of a car plus the gap behind it.
     pub fn spacing_dm(&self) -> u32 {
         self.car_length_dm + self.gap_dm
+    }
+
+    /// Length of a car plus the gap in a standing queue: one lane cell.
+    pub fn queue_dm(&self) -> u32 {
+        self.car_length_dm + self.queue_gap_dm
     }
 }
 

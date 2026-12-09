@@ -137,12 +137,19 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Werkstätten, Lagerhallen, Fabriken und Supermärkte entstehen in jeder Breite und Tiefe aus Grundfläche und Startwert immer gleich, füllen ihre Grundfläche, bleiben im Dreiecksbudget und haben Andockpunkte für Tür, Firmenschild, Ladetore und Schornsteinrauch.
 - Wächter: `halls_differ_by_key_and_repeat_by_seed`, `halls_fill_their_footprint_and_stay_inside_the_budget`, `halls_have_door_sign_and_places_for_trucks`
 
+## Industriegebiete: Grundstücke, Zäune, genutzte Höfe
+- Thread: Industriegebiete authentischer machen
+- Spec: `docs/specs/stadtgenerierung.md`
+- Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `crates/sim/src/town/parcels.rs`, `assets/pipeline/procgen.ron`
+- Darf nicht kaputtgehen: Hallengrundstücke sind Rechtecke rechtwinklig zur Straße und reichen bis zur Blockmitte, keine Keile; jedes Hallengrundstück (außer Supermarkt) hat einen Stabgitterzaun mit Tor oder Schranke an der Zufahrt, große Werke ein Pförtnerhaus, alle ein Firmenschild; Höfe mit Rampen haben mindestens einen Lkw, Höfe mit Toren oft einen Lieferwagen; Lkw, Auflieger, Container und Gitterboxen bleiben im Hof, aus der Zufahrt und von der Halle weg; vor der Halle ein Grünstreifen mit Baumreihe, unbebaute Reste im Gebiet sind Rasen mit Bäumen (`world.stats` → `view.estate`).
+- Wächter: `hall_plots_are_rectangles_square_to_the_street`, `estate_yards_hold_trucks_and_stock_inside_and_off_the_drive`, `estate_pieces_stay_small`, `estate_plots_are_fenced_with_a_gate_and_their_yards_are_in_use`, `leftover_estate_land_is_green_with_trees`, `halls_fill_their_footprint_and_stay_inside_the_budget`
+
 ## Modularer Hausbaukasten: Zusammenbau und Platzhalter
 - Thread: Gebäudebaukasten
 - Spec: `docs/specs/art-style-und-meshy.md`
 - Dateien: `crates/procgen/src/modkit.rs`, `assets/pipeline/kit.json`, `tools/asset-pipeline/blender/kit_fit.py`, `assets/pipeline/models/bld_kit_window_plain.json` und elf weitere Vorlagen dieser Art
-- Darf nicht kaputtgehen: Ein Haus ist eine Liste von Modulen auf dem Raster (2 m breit, 3 m je Geschoss, 4 m im Erdgeschoss mit Gewerbe). Jede Zelle der Fassade ist genau einmal belegt, jedes Haus hat eine Tür, Laden, Kiosk und Werkstatt bekommen ihre Module und ein Schild. Platzhalter und Vorlagen haben dieselben Maße wie das Raster.
-- Wächter: `kit_modules_fill_their_grid_cell_and_stay_inside_the_budget`, `kit_houses_cover_every_cell_of_the_front_exactly_once`, `kit_ground_floors_hold_a_door_and_their_trade`, `kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget`, `kit_templates_match_the_grid`, `kit_plans_name_every_delivered_module_and_every_colour_role`
+- Darf nicht kaputtgehen: Ein Haus ist eine Liste von Modulen auf dem Raster (2 m breit, 3 m je Geschoss, 4 m im Erdgeschoss mit Gewerbe). Jede Zelle der Fassade ist genau einmal belegt, jedes Haus hat eine Tür, Laden, Kiosk und Werkstatt bekommen ihre Module und ein Schild. Platzhalter und Vorlagen haben dieselben Maße wie das Raster. Seit dem Kugelraster (09.12.2026): Grundflächen sind Rechtecke ganzer 2-m-Zellen (`KitLot` in Zellen, Code-Häuser rasten mit `Lot::on_grid` ein), `kit.grid` ist die Zelle jedes Planeten, und ein Haus wird mit der Ost-West-Breite seiner Rasterzeile als Ganzes gedehnt, ohne dass sich sein Plan ändert.
+- Wächter: `kit_modules_fill_their_grid_cell_and_stay_inside_the_budget`, `kit_houses_cover_every_cell_of_the_front_exactly_once`, `kit_ground_floors_hold_a_door_and_their_trade`, `kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget`, `kit_templates_match_the_grid`, `kit_plans_name_every_delivered_module_and_every_colour_role`, `kit_houses_stand_on_whole_cells_and_stretch_with_the_grid_row`, `code_house_lots_snap_to_whole_grid_cells`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets

@@ -160,7 +160,25 @@ impl Game {
                         .or(front)
                         .unwrap_or_else(|| self.house_point(trip.city, plot));
                     let mut v = vec![park];
-                    if let Some(a) = net.access.get(plot as usize).copied().flatten() {
+                    // a stand at the plot front or nearer to the lane: the
+                    // car drives to it in one curve, not past it to the
+                    // front and back
+                    let before_front = |a: &crate::roads::Access, l: P| {
+                        let u = unit(park, a.front);
+                        let to_lane = unit(a.front, l);
+                        dist(park, a.front) < 30 || u.0 * to_lane.0 + u.1 * to_lane.1 < 0
+                    };
+                    if let (Some(a), Some((l, ul))) = (net.access.get(plot as usize).copied().flatten(), lane)
+                        && before_front(&a, l)
+                    {
+                        if out {
+                            v.extend(smooth(park, unit(park, l), l, ul, DRIVE_STEPS));
+                        } else {
+                            let mut c = smooth(l, ul, park, unit(l, park), DRIVE_STEPS);
+                            c.reverse();
+                            v = c;
+                        }
+                    } else if let Some(a) = net.access.get(plot as usize).copied().flatten() {
                         match lane {
                             Some((l, ul)) if out => {
                                 v.extend(smooth(a.front, toward(park, a.front, l), l, ul, DRIVE_STEPS))
