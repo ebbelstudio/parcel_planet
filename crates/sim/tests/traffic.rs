@@ -503,3 +503,51 @@ fn city_nets_use_the_row_factor_at_their_origin() {
         assert_eq!(i64::from(g.roads(ci as u16).east_ppm), i64::from(land.grid.row_factor_ppm(row)), "city {ci}");
     }
 }
+
+/// Where a car is at `t` on its trip: on a cell it drives at the lane's
+/// speed to the cell's end and waits there; through a junction evenly.
+fn car_at(net: &RoadNet, trip: &sim::traffic::Trip, t: u64) -> Option<(i64, i64)> {
+    let i = trip.hops.iter().position(|h| h.in_ms <= t && t < h.out_ms)?;
+    let h = trip.hops[i];
+    let e = hop_elem(net, trip, i);
+    let pts = net.elem_points(e);
+    let len: i64 = pts.windows(2).map(|w| dist(w[0], w[1])).sum();
+    let span = match e {
+        Elem::Cell { dir, .. } => net.lane_ms(&net.dirs[dir as usize], len).max(1),
+        Elem::Junction { .. } => (h.out_ms - h.in_ms).max(1),
+    };
+    let s = (len * ((t - h.in_ms).min(span) as i64) / span as i64).min(len);
+    let mut left = s;
+    for w in pts.windows(2) {
+        let l = dist(w[0], w[1]);
+        if left <= l && l > 0 {
+            return Some((w[0].0 + (w[1].0 - w[0].0) * left / l, w[0].1 + (w[1].1 - w[0].1) * left / l));
+        }
+        left -= l;
+    }
+    pts.last().copied()
+}
+
+/// Keith, 09.12.2026: vehicles must not drive through each other. Two cars
+/// on the road are never closer than a car width (centre to centre).
+#[test]
+fn moving_cars_never_overlap() {
+    let g = rush_hour();
+    let net = g.roads(0);
+    let trips: Vec<_> = g.trips().values().filter(|t| t.city == 0).collect();
+    let t0 = trips.iter().map(|t| t.depart_ms).min().unwrap();
+    let mut close = Vec::new();
+    for k in 0..400u64 {
+        let t = t0 + k * 5_000 * u64::from(g.content().balance.traffic.street_slowdown);
+        let at: Vec<(i64, i64)> = trips.iter().filter_map(|tr| car_at(net, tr, t)).collect();
+        for i in 0..at.len() {
+            for j in i + 1..at.len() {
+                if dist(at[i], at[j]) < 15 {
+                    close.push((t, at[i], at[j]));
+                }
+            }
+        }
+    }
+    println!("{} close pairs, e.g. {:?}", close.len(), &close[..close.len().min(5)]);
+    assert!(close.is_empty(), "{} times two cars in one place", close.len());
+}
