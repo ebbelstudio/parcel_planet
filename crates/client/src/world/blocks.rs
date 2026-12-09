@@ -90,7 +90,7 @@ pub struct BlockParts {
 /// no plot takes (`plots`: plot outlines, face metres): a paved yard in the
 /// town centre, elsewhere meadow with trees. `fountain` is the market
 /// square's centre if the game names one.
-pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, fountain: Option<(f64, f64)>, plots: &[[(f64, f64); 4]]) -> BlockParts {
+pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, fountain: Option<(f64, f64)>, plots: &[Vec<(f64, f64)>]) -> BlockParts {
     let mut out = BlockParts::default();
     if block.outline.len() < 3 {
         return out;
@@ -190,7 +190,7 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
 /// (`block.courtyard`) where no plot lies: the paved yards behind the
 /// houses and a green courtyard garden between them, as in old town blocks.
 #[allow(clippy::too_many_arguments)]
-fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, area: &[[f32; 2]], plots: &[[(f64, f64); 4]], out: &mut BlockParts) {
+fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, area: &[[f32; 2]], plots: &[Vec<(f64, f64)>], out: &mut BlockParts) {
     let lots: Vec<Vec<[f32; 2]>> = plots.iter().map(|o| o.iter().map(|&p| block.local(p)).collect()).collect();
     if block.central {
         courtyard_lawn(&mut out.mesh, area, &lots, style.courtyard_row_m, kit.num("garden.lawn_height") / 4.0, kit.color("block.courtyard"));
@@ -310,14 +310,14 @@ mod tests {
         assert!(central.mesh.colors.iter().all(|&c| c == kit.color("block.courtyard")));
         assert!(central.mesh.normals.iter().all(|n| n[1] > 0.99), "the courtyard lawn faces up");
         // ... and leaves out the plots: none of its faces lies on one
-        let plots = [[(0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (0.0, 40.0)]];
+        let plots = [vec![(0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (0.0, 40.0)]];
         let lawn = build(&kit, 1, &block("housing"), 2, &style, None, &plots).mesh;
         let b = block("housing");
         let tris = lawn.positions.as_chunks::<3>().0;
         assert!(!tris.is_empty());
         for t in tris {
             let c = [(t[0][0] + t[1][0] + t[2][0]) / 3.0, (t[0][2] + t[1][2] + t[2][2]) / 3.0];
-            assert!(!poly::contains(&plots[0].map(|p| b.local(p)), c), "lawn under a plot at {c:?}");
+            assert!(!poly::contains(&plots[0].iter().map(|&p| b.local(p)).collect::<Vec<_>>(), c), "lawn under a plot at {c:?}");
         }
     }
 
@@ -328,7 +328,7 @@ mod tests {
         let mut b = block("housing");
         b.central = false;
         // plots take the south half of the 80 m block
-        let plots = [[(0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (0.0, 40.0)]];
+        let plots = [vec![(0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (0.0, 40.0)]];
         let p = build(&kit, 1, &b, 3, &style, None, &plots);
         assert!(p.mesh.is_empty() && p.keepout.is_empty());
         assert!(!p.trees.is_empty());
