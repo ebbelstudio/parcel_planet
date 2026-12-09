@@ -95,6 +95,75 @@ fn planet_rows(content: &ContentSet) -> String {
     out
 }
 
+/// Terrain tiles of the globe over the first city, and the largest step in
+/// height on the way out of every city's chart into the globe's ground.
+fn globe_rows(game: &Game) -> String {
+    use serde_json::{Value, json};
+    let charts = game.query("world.charts", &json!({})).expect("charts");
+    let list = charts["charts"].as_array().expect("list");
+    let v3 = |v: &Value| -> [f64; 3] { [0, 1, 2].map(|k| v[k].as_f64().expect("number")) };
+
+    // The tile of each level that holds the origin of the first city.
+    let anchor = v3(&list[0]["point_mm"]);
+    let dot = |a: [f64; 3], b: planet::V3| (0..3).map(|k| a[k] * b[k] as f64).sum::<f64>();
+    let face = (0..6)
+        .max_by(|&a, &b| {
+            let along = |f: usize| dot(anchor, planet::cube::face_axes(f).0);
+            along(a).total_cmp(&along(b))
+        })
+        .expect("six faces");
+    let (normal, u, v) = planet::cube::face_axes(face);
+    let part = |axis: planet::V3| {
+        ((dot(anchor, axis) / dot(anchor, normal)).atan() / std::f64::consts::FRAC_PI_4 + 1.0) / 2.0
+    };
+    let mut times = Vec::new();
+    for level in [0u32, 4, 8, 12] {
+        let side = f64::from(1u32 << level);
+        let pick = |axis: planet::V3| ((part(axis) * side) as u64).min((1 << level) - 1);
+        let args = json!({"face": face, "level": level, "x": pick(u), "y": pick(v)});
+        let t = Instant::now();
+        let tile = game.query("world.tile", &args).expect("tile");
+        times.push(format!("{:.1}", ms(t.elapsed())));
+        assert!(level == 0 || tile["cities"].as_array().is_some_and(|c| !c.is_empty()));
+    }
+
+    let mut worst = 0i64;
+    let land = game.land();
+    for (i, c) in list.iter().enumerate() {
+        let half = c["half_m"].as_f64().expect("half") * 10.0;
+        let band = charts["blend_m"].as_f64().expect("band") * 10.0;
+        for (dx, dy) in [(1.0, 0.3), (-0.4, 1.0), (-1.0, -0.7), (0.2, -1.0)] {
+            let mut last: Option<i64> = None;
+            let mut at = half - 1000.0;
+            while at <= half + band + 1000.0 {
+                let pos = land.charts[i]
+                    .chart
+                    .on_sphere(planet::site::ChartPos {
+                        x_dm: (dx * at) as i32,
+                        y_dm: (dy * at) as i32,
+                    })
+                    .map(|v| v * 100);
+                let p = game
+                    .query("world.locate", &json!({"point_mm": pos}))
+                    .expect("point");
+                let h = p["height_dm"].as_i64().expect("height");
+                if let Some(l) = last {
+                    worst = worst.max((h - l).abs());
+                }
+                last = Some(h);
+                at += 200.0;
+            }
+        }
+    }
+    format!(
+        "| Geländekachel der Kugel, 33 × 33 Punkte (Stufe 0 / 4 / 8 / 12) | {} ms |\n\
+         | Größter Höhensprung am Rand des Stadtgeländes (20-m-Schritte, {} Städte) | {:.1} m |\n",
+        times.join(" / "),
+        list.len(),
+        worst as f64 / 10.0
+    )
+}
+
 fn main() {
     let args = parse_args();
     let rss_start = rss_bytes();
@@ -308,6 +377,7 @@ fn main() {
         if continue_ok { "ja" } else { "NEIN" },
         ms(continue_time)
     );
+    r += &globe_rows(&game);
     r += &planet_rows(&content);
     for v in &violations {
         let _ = writeln!(r, "\nVerstoß {}: {}", v.code, v.message);

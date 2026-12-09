@@ -75,6 +75,22 @@ fn tan_fixed(num: i64, den: i64) -> i64 {
     (sin * i128::from(UNIT) / cos) as i64
 }
 
+/// Direction (length `UNIT`) of a point of a cube face. The face runs from
+/// `-den` to `den` along both of its axes, in equal steps of the angle; cell
+/// corner `k` of a face with `n` cells per edge lies at `2k - n` of `n`.
+pub fn face_dir(face: usize, a: i64, b: i64, den: i64) -> V3 {
+    let (nrm, u, v) = FACES[face];
+    let (ta, tb) = (tan_fixed(a, den), tan_fixed(b, den));
+    normalize(std::array::from_fn(|k| {
+        nrm[k] * UNIT + u[k] * ta + v[k] * tb
+    }))
+}
+
+/// Normal and the two in-face axes of a cube face.
+pub fn face_axes(face: usize) -> (V3, V3, V3) {
+    FACES[face]
+}
+
 pub struct Grid {
     /// Cells per face edge.
     pub n: usize,

@@ -324,9 +324,98 @@ fn bad_params_are_reported() {
 fn offsets_wrap_round_the_planet() {
     let g = PlanetGrid::new(small());
     let span = g.span_dm(0);
-    let a = GridPos { x_dm: span - 30, y_dm: 100 };
+    let a = GridPos {
+        x_dm: span - 30,
+        y_dm: 100,
+    };
     let b = g.offset(a, 50, -40);
     assert_eq!(b, GridPos { x_dm: 20, y_dm: 60 });
     assert_eq!(g.delta(a, b), (50, -40));
     assert_eq!(g.delta(b, a), (-50, 40));
+}
+
+/// The binary search `locate_mm` used before CORDIC (09.12.2026): the fast
+/// version must give exactly the same position, so planets stay the same.
+fn locate_by_search(g: &PlanetGrid, v: [i64; 3]) -> GridPos {
+    let [x, y, z] = v.map(i128::from);
+    let h = isqrt(x * x + y * y);
+    let q = g.params().rows_per_quarter as i32 * g.row_dm();
+    if h == 0 && z == 0 {
+        return GridPos::default();
+    }
+    let (mut lo, mut hi) = (-q, q - 1);
+    while lo < hi {
+        let mid = lo + (hi - lo + 1) / 2;
+        let (s, c) = g.lat_sin_cos(mid);
+        if z * c - h * s >= 0 {
+            lo = mid
+        } else {
+            hi = mid - 1
+        }
+    }
+    let y_dm = lo;
+    let span = g.span_dm(y_dm.div_euclid(g.row_dm()));
+    if x == 0 && y == 0 {
+        return GridPos { x_dm: 0, y_dm };
+    }
+    let quad = match (x > 0, y > 0, x < 0, y < 0) {
+        (true, _, _, false) => 0,
+        (false, true, _, _) => 1,
+        (_, false, true, _) => 2,
+        _ => 3,
+    };
+    let (mut lo, mut hi) = (quad * span / 4, (quad + 1) * span / 4 - 1);
+    while lo < hi {
+        let mid = lo + (hi - lo + 1) / 2;
+        let (s, c) = sin_cos_quarter(4 * i128::from(mid), i128::from(span));
+        if y * c - x * s >= 0 {
+            lo = mid
+        } else {
+            hi = mid - 1
+        }
+    }
+    GridPos { x_dm: lo, y_dm }
+}
+
+#[test]
+fn fast_locate_equals_the_binary_search() {
+    for params in [standard(), small()] {
+        let g = PlanetGrid::new(params);
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let r = i64::from(params.radius_m) * 1000;
+        let mut points: Vec<[i64; 3]> = Vec::new();
+        for _ in 0..800 {
+            let v = [0, 1, 2].map(|_| (next() % (2 * r as u64 + 1)) as i64 - r);
+            points.push(v);
+            // Points made from grid positions lie on decimetre edges.
+            let q = params.rows_per_quarter as i32 * 20;
+            let y_dm = (next() % (2 * q as u64)) as i32 - q;
+            let span = g.span_dm(y_dm.div_euclid(20));
+            let p = GridPos {
+                x_dm: (next() % span as u64) as i32,
+                y_dm,
+            };
+            points.push(g.point_mm(p, 0));
+            points.push(g.point_mm(p, (next() % 9_000_000) as i64));
+        }
+        points.extend([
+            [0, 0, 5],
+            [0, 0, -5],
+            [5, 0, 0],
+            [0, 5, 0],
+            [-5, 0, 0],
+            [0, -5, 0],
+            [3, -3, 0],
+            [-1, -1, 1],
+        ]);
+        for v in points {
+            assert_eq!(g.locate_mm(v), locate_by_search(&g, v), "{v:?}");
+        }
+    }
 }

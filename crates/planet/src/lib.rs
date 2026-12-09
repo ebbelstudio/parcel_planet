@@ -13,6 +13,7 @@ pub mod chart;
 pub mod cube;
 pub mod fine;
 pub mod generate;
+pub mod globe;
 pub mod network;
 pub mod noise;
 pub mod rng;

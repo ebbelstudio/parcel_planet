@@ -256,16 +256,16 @@ fn land_lies_wholly_in_one_country() {
     let at = |city: u64, x: i64, y: i64| json!({"firm": 0, "city": city, "drags": [[x, y, x + 64, y + 64]]});
     // Places of the test planet (seed 3): wilderness alone, the edge of the
     // home country, and the edge of a foreign one.
-    let wild = g.query("lot.preview", &at(0, 2000, -7000)).unwrap();
+    let wild = g.query("lot.preview", &at(0, 1500, -5000)).unwrap();
     assert_eq!(kinds(&wild), ["country"], "{wild}");
     assert_eq!(wild["country"], Value::Null);
-    let edge = g.query("lot.preview", &at(0, -5000, -3000)).unwrap();
+    let edge = g.query("lot.preview", &at(0, -5500, -2500)).unwrap();
     assert_eq!(kinds(&edge), ["country"], "{edge}");
     assert_eq!(
         reject_of(buy(&mut g, 0, &edge)),
         RejectCode::LotBuyNoCountry
     );
-    let border = g.query("lot.preview", &at(1, 0, 4000)).unwrap();
+    let border = g.query("lot.preview", &at(1, 1000, 6000)).unwrap();
     assert!(kinds(&border).contains(&"country".to_string()), "{border}");
     assert_eq!(
         reject_of(buy(&mut g, 1, &border)),

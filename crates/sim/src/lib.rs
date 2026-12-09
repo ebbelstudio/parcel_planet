@@ -20,6 +20,7 @@ pub mod land;
 pub mod license;
 pub mod localtime;
 mod query;
+mod query_globe;
 mod query_grid;
 mod query_lots;
 mod query_roads;

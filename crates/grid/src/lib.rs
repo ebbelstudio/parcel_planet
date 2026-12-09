@@ -26,7 +26,7 @@
 
 mod fixed;
 
-use fixed::{ONE, isqrt, sin_cos_quarter};
+use fixed::{HALF_PI_Q61, ONE, atan2_q61, isqrt, sin_cos_quarter};
 
 /// Numbers that define a planet grid. Parcel Planet reads them from
 /// `content/worldgen/` (`planets.<name>.grid`).
@@ -460,48 +460,44 @@ impl PlanetGrid {
             return GridPos::default();
         }
         // Latitude: the last decimetre whose direction in the meridian plane
-        // is not past the point (exact near the poles too).
-        let (mut lo, mut hi) = (-q, q - 1);
-        while lo < hi {
-            let mid = lo + (hi - lo + 1) / 2;
-            let (s, c) = self.lat_sin_cos(mid);
-            if z * c - h * s >= 0 {
-                lo = mid
-            } else {
-                hi = mid - 1
-            }
-        }
-        let y_dm = lo;
+        // is not past the point (exact near the poles too). CORDIC gives the
+        // decimetre to within one, the exact test settles it.
+        let lat = i128::from(atan2_q61(z, h));
+        let guess = (lat * i128::from(q)).div_euclid(HALF_PI_Q61) as i32;
+        let y_dm = settle(guess, -q, q - 1, |d| {
+            let (s, c) = self.lat_sin_cos(d);
+            z * c - h * s >= 0
+        });
         let span = self.span_dm(y_dm.div_euclid(self.row_dm()));
         if x == 0 && y == 0 {
             return GridPos { x_dm: 0, y_dm };
         }
-        // Longitude: quadrant from the signs, then the last decimetre whose
-        // direction is not past the point.
-        let quad = match (x > 0, y > 0, x < 0, y < 0) {
-            (true, _, _, false) => 0,
-            (false, true, _, _) => 1,
-            (_, false, true, _) => 2,
-            _ => 3,
+        // Longitude: quadrant from the signs, the angle within it by CORDIC,
+        // then the last decimetre whose direction is not past the point.
+        let (quad, rx, ry) = match (x > 0, y > 0, x < 0, y < 0) {
+            (true, _, _, false) => (0, x, y),
+            (false, true, _, _) => (1, y, -x),
+            (_, false, true, _) => (2, -x, -y),
+            _ => (3, -y, x),
         };
-        let (mut lo, mut hi) = (quad * span / 4, (quad + 1) * span / 4 - 1);
-        while lo < hi {
-            let mid = lo + (hi - lo + 1) / 2;
-            let (s, c) = sin_cos_quarter(4 * i128::from(mid), i128::from(span));
-            if y * c - x * s >= 0 {
-                lo = mid
-            } else {
-                hi = mid - 1
-            }
-        }
-        GridPos { x_dm: lo, y_dm }
+        let quarter = span / 4;
+        let within = i128::from(atan2_q61(ry, rx).max(0));
+        let guess = quad * quarter + (within * i128::from(quarter)).div_euclid(HALF_PI_Q61) as i32;
+        let x_dm = settle(guess, quad * quarter, (quad + 1) * quarter - 1, |d| {
+            let (s, c) = sin_cos_quarter(4 * i128::from(d), i128::from(span));
+            y * c - x * s >= 0
+        });
+        GridPos { x_dm, y_dm }
     }
 
     /// The position `dx_dm` east and `dy_dm` north of `p`, wrapped. East
     /// steps count in the band of `p`; a town lies in one band, so its local
     /// coordinates are such offsets from its origin.
     pub fn offset(&self, p: GridPos, dx_dm: i32, dy_dm: i32) -> GridPos {
-        self.wrap(GridPos { x_dm: p.x_dm + dx_dm, y_dm: p.y_dm + dy_dm })
+        self.wrap(GridPos {
+            x_dm: p.x_dm + dx_dm,
+            y_dm: p.y_dm + dy_dm,
+        })
     }
 
     /// Offset from `a` to `b` the short way round, east in the band of `a`
@@ -549,6 +545,20 @@ impl PlanetGrid {
         let q = i128::from(self.params.rows_per_quarter) * i128::from(self.row_dm());
         sin_cos_quarter(i128::from(y_dm), q)
     }
+}
+
+/// The last value in `lo..=hi` for which `ok` holds, where `ok` holds up to
+/// some point and not beyond, starting from a guess that is off by little.
+/// Gives `lo` when `ok` holds nowhere (like a binary search over the range).
+fn settle(guess: i32, lo: i32, hi: i32, ok: impl Fn(i32) -> bool) -> i32 {
+    let mut d = guess.clamp(lo, hi);
+    while d > lo && !ok(d) {
+        d -= 1;
+    }
+    while d < hi && ok(d + 1) {
+        d += 1;
+    }
+    d
 }
 
 #[cfg(test)]
