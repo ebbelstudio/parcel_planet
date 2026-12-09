@@ -582,12 +582,12 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // (Their building land on the grid, between the edges of the streets.)
     let half = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
         .map(|c| i64::from(CityStreets::width_dm(p, c)) / 2);
-    // (No corners cut off at the market and the small squares yet: the
-    // third argument, `net.square_cut_m`.)
+    // (Blocks that touch the market or a small square with one corner
+    // have it cut off.)
     let shaping = graph.shaping(
         i64::from(p.plots.depth_min_m.min(p.centre.plots.depth_min_m)) * 10,
         0,
-        0,
+        i64::from(p.net.square_cut_m) * 10,
     );
     let mut cells = graph.cell_parts(&faces, half, i64::from(site.module_m.max(1)) * 10, &shaping);
     let mut blocks: Vec<Block> = Vec::new();
