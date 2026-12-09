@@ -18,6 +18,22 @@ pub struct Edge {
     pub market: bool,
 }
 
+/// What the land of blocks is cut back for besides the streets.
+#[derive(Default)]
+#[allow(dead_code)] // until the blocks of a town carry their parts
+pub struct Shaping {
+    /// A part of a block is at least this wide and deep; smaller scraps
+    /// of land between streets stay green.
+    pub part_min: i64,
+    /// Half the side of the square a lane that ends blind turns in. The
+    /// lane is as wide all the way: verges for parking and trees.
+    pub court: i64,
+    /// Legs of the corner cut off a block that touches a square, and
+    /// the corners of the squares.
+    pub chamfer: i64,
+    pub chamfer_at: Vec<P>,
+}
+
 pub struct Graph {
     pub nodes: Vec<P>,
     pub edges: Vec<Edge>,
@@ -475,7 +491,357 @@ impl Graph {
     pub fn cell_blocks(&self, faces: &[Face], half: [i64; 3], cell: i64) -> Vec<Option<CellBlock>> {
         faces
             .iter()
+            .map(|f| self.cell_block(f, half, cell))
+            .collect()
+    }
+
+    /// The building land of every block as rectangles of cells that do
+    /// not overlap: one for a plain block or a block beside a diagonal,
+    /// several for a block with a bend or a cul-de-sac in it, none for
+    /// land that is no such block. A side names its street only where
+    /// the street runs along all of it; where two parts of a block meet
+    /// there is none.
+    #[allow(dead_code)] // until the blocks of a town carry their parts
+    pub fn cell_parts(
+        &self,
+        faces: &[Face],
+        half: [i64; 3],
+        cell: i64,
+        shaping: &Shaping,
+    ) -> Vec<Vec<CellBlock>> {
+        // How wide the streets are that end at every junction, along the
+        // rows and along the columns, and how many streets end there.
+        let mut ends: BTreeMap<P, (i64, i64, u32)> = BTreeMap::new();
+        for e in &self.edges {
+            let n = e.shape.len();
+            for (at, next) in [(e.shape[0], e.shape[1]), (e.shape[n - 1], e.shape[n - 2])] {
+                let h = half[e.class.index()];
+                let end = ends.entry(at).or_default();
+                if at.1 == next.1 {
+                    end.0 = end.0.max(h);
+                } else if at.0 == next.0 {
+                    end.1 = end.1.max(h);
+                }
+                end.2 += 1;
+            }
+        }
+        faces
+            .iter()
             .map(|f| {
+                if f.area2 <= 0 {
+                    return Vec::new();
+                }
+                match self.cell_block(f, half, cell) {
+                    Some(mut b) => {
+                        self.chamfer(f, &mut b, cell, shaping);
+                        vec![b]
+                    }
+                    None => self.rectangles(f, half, cell, shaping, &ends),
+                }
+            })
+            .collect()
+    }
+
+    /// Stretches of the boundary of a face with the edge they belong to.
+    fn runs(&self, f: &Face) -> Vec<(P, P, u32)> {
+        let mut runs = Vec::new();
+        for &h in &f.edges {
+            for w in self.shape(h).windows(2) {
+                runs.push((w[0], w[1], h.0));
+            }
+        }
+        runs
+    }
+
+    /// A block that touches a square with one corner has that corner cut
+    /// off, so the square opens up: no street runs along the cut.
+    fn chamfer(&self, f: &Face, b: &mut CellBlock, cell: i64, shaping: &Shaping) {
+        let leg = shaping.chamfer / cell * cell;
+        let (w, h) = (i64::from(b.rect.w_dm), i64::from(b.rect.h_dm));
+        if leg <= 0 || b.cut != [0; 4] || 3 * leg > w.min(h) {
+            return;
+        }
+        let runs = self.runs(f);
+        let (xs, ys) = (runs.iter().map(|r| r.0.0), runs.iter().map(|r| r.0.1));
+        let (Some(x0), Some(x1)) = (xs.clone().min(), xs.max()) else {
+            return;
+        };
+        let (Some(y0), Some(y1)) = (ys.clone().min(), ys.max()) else {
+            return;
+        };
+        let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+        let mut at = (0..4).filter(|&k| shaping.chamfer_at.contains(&corners[k]));
+        if let (Some(k), None) = (at.next(), at.next()) {
+            b.cut[k] = leg as u16;
+        }
+    }
+
+    /// The land of a face whose streets run along rows and columns only,
+    /// as rectangles of cells.
+    fn rectangles(
+        &self,
+        f: &Face,
+        half: [i64; 3],
+        cell: i64,
+        shaping: &Shaping,
+        ends: &BTreeMap<P, (i64, i64, u32)>,
+    ) -> Vec<CellBlock> {
+        let runs = self.runs(f);
+        if runs.iter().any(|&(a, b, _)| a.0 != b.0 && a.1 != b.1) {
+            return Vec::new();
+        }
+        // Street land: a strip along every stretch, as wide as its
+        // street and reaching over the streets it meets at its ends; a
+        // lane that ends blind has a square to turn in.
+        let mut strips: Vec<(P, P, u32)> = Vec::new();
+        let blind = |p: P| ends.get(&p).is_some_and(|end| end.2 == 1);
+        for &(a, b, e) in &runs {
+            let edge = &self.edges[e as usize];
+            let court = edge.class == RoadClass::Lane
+                && shaping.court > 0
+                && (blind(self.nodes[edge.a as usize]) || blind(self.nodes[edge.b as usize]));
+            let h = if court {
+                shaping.court
+            } else {
+                half[edge.class.index()]
+            };
+            let along = a.1 == b.1;
+            let over = |p: P| match ends.get(&p) {
+                Some(end) if end.2 == 1 => {
+                    if court {
+                        h
+                    } else {
+                        0
+                    }
+                }
+                Some(&(row, col, _)) => {
+                    if along {
+                        col
+                    } else {
+                        row
+                    }
+                }
+                None => h,
+            };
+            let (lo, hi) = if (a.0, a.1) <= (b.0, b.1) {
+                (a, b)
+            } else {
+                (b, a)
+            };
+            strips.push(if along {
+                ((lo.0 - over(lo), lo.1 - h), (hi.0 + over(hi), hi.1 + h), e)
+            } else {
+                ((lo.0 - h, lo.1 - over(lo)), (hi.0 + h, hi.1 + over(hi)), e)
+            });
+        }
+        // A raster of the lines where street land begins and ends.
+        let mut xs: Vec<i64> = Vec::new();
+        let mut ys: Vec<i64> = Vec::new();
+        for &(a, b, _) in &runs {
+            xs.push(a.0);
+            ys.push(a.1);
+            xs.push(b.0);
+            ys.push(b.1);
+        }
+        let (x0, x1) = (xs.iter().copied().min(), xs.iter().copied().max());
+        let (y0, y1) = (ys.iter().copied().min(), ys.iter().copied().max());
+        let (Some(x0), Some(x1), Some(y0), Some(y1)) = (x0, x1, y0, y1) else {
+            return Vec::new();
+        };
+        for &(a, b, _) in &strips {
+            xs.extend([a.0.clamp(x0, x1), b.0.clamp(x0, x1)]);
+            ys.extend([a.1.clamp(y0, y1), b.1.clamp(y0, y1)]);
+        }
+        xs.sort_unstable();
+        xs.dedup();
+        ys.sort_unstable();
+        ys.dedup();
+        let (nx, ny) = (xs.len() - 1, ys.len() - 1);
+        if nx == 0 || ny == 0 || nx * ny > 4096 {
+            return Vec::new();
+        }
+        // Every field of the raster: the street it belongs to, land of
+        // the block, or neither.
+        #[derive(Clone, Copy, PartialEq)]
+        enum Field {
+            Out,
+            Land,
+            Street(u32),
+        }
+        let field = |i: usize, j: usize| {
+            let c = ((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2);
+            let street = strips
+                .iter()
+                .filter(|&&(a, b, _)| a.0 < c.0 && c.0 < b.0 && a.1 < c.1 && c.1 < b.1)
+                .map(|s| s.2)
+                .max_by_key(|&e| (self.edges[e as usize].class, std::cmp::Reverse(e)));
+            if let Some(e) = street {
+                return Field::Street(e);
+            }
+            // Inside the face: an odd number of its stretches lie east.
+            let east = runs
+                .iter()
+                .filter(|&&(a, b, _)| {
+                    a.0 == b.0 && a.0 > c.0 && a.1.min(b.1) < c.1 && c.1 < a.1.max(b.1)
+                })
+                .count();
+            if east % 2 == 1 {
+                Field::Land
+            } else {
+                Field::Out
+            }
+        };
+        let fields: Vec<Vec<Field>> = (0..ny)
+            .map(|j| (0..nx).map(|i| field(i, j)).collect())
+            .collect();
+        let at = |i: i64, j: i64| {
+            if i < 0 || j < 0 || i >= nx as i64 || j >= ny as i64 {
+                Field::Out
+            } else {
+                fields[j as usize][i as usize]
+            }
+        };
+        // Slabs of land, joined where they lie exactly one above the
+        // other; laid out along the rows or along the columns, whichever
+        // gives fewer parts.
+        let slabs = |swap: bool| {
+            let (n_out, n_in) = if swap { (nx, ny) } else { (ny, nx) };
+            let land = |o: usize, i: usize| {
+                let (x, y) = if swap { (o, i) } else { (i, o) };
+                fields[y][x] == Field::Land
+            };
+            // (inner from, inner to, outer from, outer to), inclusive.
+            let mut done: Vec<[usize; 4]> = Vec::new();
+            let mut open: Vec<[usize; 4]> = Vec::new();
+            for o in 0..n_out {
+                let mut now: Vec<[usize; 4]> = Vec::new();
+                let mut i = 0;
+                while i < n_in {
+                    if !land(o, i) {
+                        i += 1;
+                        continue;
+                    }
+                    let from = i;
+                    while i < n_in && land(o, i) {
+                        i += 1;
+                    }
+                    match open.iter().position(|r| (r[0], r[1]) == (from, i - 1)) {
+                        Some(k) => {
+                            let mut r = open.swap_remove(k);
+                            r[3] = o;
+                            now.push(r);
+                        }
+                        None => now.push([from, i - 1, o, o]),
+                    }
+                }
+                done.append(&mut open);
+                open = now;
+            }
+            done.append(&mut open);
+            done.into_iter()
+                .map(|r| if swap { [r[2], r[3], r[0], r[1]] } else { r })
+                .collect::<Vec<_>>()
+        };
+        // Few scraps first, then few parts.
+        let size = |r: &[usize; 4]| (xs[r[1] + 1] - xs[r[0]]).min(ys[r[3] + 1] - ys[r[2]]);
+        let score = |v: &Vec<[usize; 4]>| {
+            (
+                v.iter().filter(|r| size(r) < shaping.part_min).count(),
+                v.len(),
+            )
+        };
+        let (rows, cols) = (slabs(false), slabs(true));
+        let mut rects = if score(&cols) < score(&rows) {
+            cols
+        } else {
+            rows
+        };
+        // A side is a street along all of it or along none: where a
+        // street begins or ends beside a part, the part is cut in two.
+        let beside = |r: &[usize; 4], k: usize| -> Vec<Field> {
+            let [i0, i1, j0, j1] = r.map(|v| v as i64);
+            match k {
+                0 => (i0..=i1).map(|i| at(i, j0 - 1)).collect(),
+                1 => (j0..=j1).map(|j| at(i1 + 1, j)).collect(),
+                2 => (i0..=i1).rev().map(|i| at(i, j1 + 1)).collect(),
+                _ => (j0..=j1).rev().map(|j| at(i0 - 1, j)).collect(),
+            }
+        };
+        let street = |f: &Field| matches!(f, Field::Street(_));
+        let mut k = 0;
+        while k < rects.len() && rects.len() < 64 {
+            let r = rects[k];
+            let split = (0..4).find_map(|side| {
+                let b = beside(&r, side);
+                let n = (1..b.len()).find(|&n| street(&b[n]) != street(&b[n - 1]))?;
+                // Fields along the side count the way one walks around.
+                Some(match side {
+                    0 => (true, r[0] + n),
+                    1 => (false, r[2] + n),
+                    2 => (true, r[1] + 1 - n),
+                    _ => (false, r[3] + 1 - n),
+                })
+            });
+            match split {
+                Some((true, i)) => {
+                    rects[k] = [r[0], i - 1, r[2], r[3]];
+                    rects.push([i, r[1], r[2], r[3]]);
+                }
+                Some((false, j)) => {
+                    rects[k] = [r[0], r[1], r[2], j - 1];
+                    rects.push([r[0], r[1], j, r[3]]);
+                }
+                None => k += 1,
+            }
+        }
+        rects
+            .iter()
+            .filter_map(|r| {
+                let rect = (xs[r[0]], ys[r[2]], xs[r[1] + 1], ys[r[3] + 1]);
+                let whole = [rect.0, rect.1, rect.2, rect.3]
+                    .iter()
+                    .all(|v| v.rem_euclid(cell) == 0);
+                if !whole || size(r) < shaping.part_min {
+                    return None;
+                }
+                let mut sides = [None; 4];
+                for (side, slot) in sides.iter_mut().enumerate() {
+                    let b = beside(r, side);
+                    let Some(&Field::Street(first)) = b.first() else {
+                        continue;
+                    };
+                    let class = b
+                        .iter()
+                        .filter_map(|f| match f {
+                            Field::Street(e) => Some(self.edges[*e as usize].class),
+                            _ => None,
+                        })
+                        .max()?;
+                    *slot = Some(BlockSide {
+                        class,
+                        usage: RoadUse::Street,
+                        segment: first,
+                    });
+                }
+                Some(CellBlock {
+                    rect: CellRect {
+                        x_dm: rect.0 as i32,
+                        y_dm: rect.1 as i32,
+                        w_dm: (rect.2 - rect.0) as i32,
+                        h_dm: (rect.3 - rect.1) as i32,
+                    },
+                    cut: [0; 4],
+                    sides,
+                    diagonals: [None; 4],
+                })
+            })
+            .collect()
+    }
+
+    /// The land of a plain block or a block beside a diagonal.
+    fn cell_block(&self, f: &Face, half: [i64; 3], cell: i64) -> Option<CellBlock> {
+        {
+            {
                 if f.area2 <= 0 {
                     return None;
                 }
@@ -614,8 +980,8 @@ impl Graph {
                     sides,
                     diagonals,
                 })
-            })
-            .collect()
+            }
+        }
     }
 }
 
@@ -733,5 +1099,141 @@ mod tests {
             (80, 80, 520, 440)
         );
         assert_eq!(west.cut, [0, 440, 0, 0]);
+    }
+
+    /// A part: x, y, width, depth and which sides have a street.
+    type Part = (i32, i32, i32, i32, [bool; 4]);
+
+    fn parts_of(lines: &[Line], shaping: &Shaping) -> Vec<Vec<Part>> {
+        let g = build(lines, (1000, 600), 4000, 160, (40, 320), |_| true);
+        let faces = g.faces();
+        let mut all: Vec<_> = g
+            .cell_parts(&faces, [50, 80, 90], 20, shaping)
+            .into_iter()
+            .filter(|p| !p.is_empty())
+            .map(|parts| {
+                let mut v: Vec<_> = parts
+                    .iter()
+                    .map(|c| {
+                        let r = c.rect;
+                        (r.x_dm, r.y_dm, r.w_dm, r.h_dm, c.sides.map(|s| s.is_some()))
+                    })
+                    .collect();
+                v.sort();
+                v
+            })
+            .collect();
+        all.sort();
+        all
+    }
+
+    /// A street with a bend leaves a block in the shape of an L: its
+    /// land comes as rectangles whose sides are a street all along or
+    /// not at all.
+    #[test]
+    fn a_block_around_a_bend_comes_in_rectangles() {
+        let line = |pts: &[P], class| Line {
+            pts: pts.to_vec(),
+            class,
+            market: false,
+        };
+        use RoadClass::Street;
+        let lines = [
+            line(&[(0, 0), (2000, 0)], Street),
+            line(&[(0, 1200), (2000, 1200)], Street),
+            line(&[(0, 0), (0, 1200)], Street),
+            line(&[(2000, 0), (2000, 1200)], Street),
+            // From the west to the middle, then south.
+            line(&[(0, 600), (1000, 600)], Street),
+            line(&[(1000, 600), (1000, 0)], Street),
+        ];
+        let shaping = Shaping {
+            part_min: 160,
+            ..Shaping::default()
+        };
+        let blocks = parts_of(&lines, &shaping);
+        assert_eq!(
+            blocks,
+            vec![
+                // The plain block in the bend.
+                vec![(80, 80, 840, 440, [true; 4])],
+                // The L around it: north of the street, north of the
+                // other arm, and the arm east of the street.
+                vec![
+                    (80, 680, 1000, 440, [true, false, true, true]),
+                    (1080, 80, 840, 600, [true, true, false, true]),
+                    (1080, 680, 840, 440, [false, true, true, false]),
+                ],
+            ]
+        );
+    }
+
+    /// A lane that ends blind in a block has a square to turn in and
+    /// verges as wide; the land around it faces the lane.
+    #[test]
+    fn a_block_around_a_cul_de_sac_comes_in_rectangles() {
+        let line = |pts: &[P], class| Line {
+            pts: pts.to_vec(),
+            class,
+            market: false,
+        };
+        use RoadClass::{Lane, Street};
+        let lines = [
+            line(&[(0, 0), (1200, 0)], Street),
+            line(&[(0, 1600), (1200, 1600)], Street),
+            line(&[(0, 0), (0, 1600)], Street),
+            line(&[(1200, 0), (1200, 1600)], Street),
+            line(&[(610, 0), (610, 1010)], Lane),
+        ];
+        let shaping = Shaping {
+            part_min: 160,
+            court: 90,
+            ..Shaping::default()
+        };
+        let blocks = parts_of(&lines, &shaping);
+        assert_eq!(
+            blocks,
+            vec![vec![
+                // West of the lane, beyond its end three parts, east.
+                (80, 80, 440, 1020, [true, true, false, true]),
+                (80, 1100, 440, 420, [false, false, true, true]),
+                (520, 1100, 180, 420, [true, false, true, false]),
+                (700, 80, 420, 1020, [true, true, false, true]),
+                (700, 1100, 420, 420, [false, true, true, false]),
+            ]]
+        );
+    }
+
+    /// A block that touches a square with one corner loses that corner.
+    #[test]
+    fn a_block_at_the_corner_of_a_square_is_cut() {
+        let line = |pts: &[P], class| Line {
+            pts: pts.to_vec(),
+            class,
+            market: false,
+        };
+        use RoadClass::Street;
+        let lines = [
+            line(&[(0, 0), (1000, 0)], Street),
+            line(&[(0, 800), (1000, 800)], Street),
+            line(&[(0, 0), (0, 800)], Street),
+            line(&[(1000, 0), (1000, 800)], Street),
+        ];
+        let g = build(&lines, (500, 400), 3000, 160, (40, 320), |_| false);
+        let faces = g.faces();
+        let shaping = Shaping {
+            part_min: 160,
+            chamfer: 60,
+            chamfer_at: vec![(1000, 800)],
+            ..Shaping::default()
+        };
+        let parts: Vec<CellBlock> = g
+            .cell_parts(&faces, [50, 80, 90], 20, &shaping)
+            .into_iter()
+            .flatten()
+            .collect();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].cut, [0, 0, 60, 0]);
+        assert!(parts[0].diagonals.iter().all(Option::is_none));
     }
 }

@@ -869,6 +869,16 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         sides: (i64, i64),
     ) -> Option<Vec<i64>> {
         let gap = 2 * self.half[1];
+        // At a diagonal the streets of the other wedge leave fewer
+        // places free: rows may be a little shallower or deeper there
+        // rather than leave one deep block with a long slant.
+        let slanted = sides.0 == DIAG;
+        let (lo, hi) = if slanted {
+            (lo - self.step, hi + 2 * self.step)
+        } else {
+            (lo, hi)
+        };
+        let tries = if slanted { 6 * ROW_TRIES } else { ROW_TRIES };
         let mut k = 1;
         while (band.t - gap * (k - 1)) / k > hi {
             k += 1;
@@ -881,7 +891,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         // A band of an odd number of cells: one row is a cell deeper.
         let odd = land - units * self.step;
         let k = k as usize;
-        for attempt in 0..ROW_TRIES {
+        for attempt in 0..tries {
             let mut rows = vec![units / k as i64; k];
             for _ in 0..units % k as i64 {
                 rows[rng.below(k as u64) as usize] += 1;
@@ -903,7 +913,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 at += r + gap;
                 let axis = at - gap / 2;
                 self.fits(qd, true, axis, &[sides.0, sides.1])
-                    && (attempt >= ROW_TRIES * 2 / 3 || !self.meets(qd, true, axis, &[sides.0]))
+                    && (attempt >= tries * 2 / 3 || !self.meets(qd, true, axis, &[sides.0]))
             });
             if fit {
                 return Some(rows);
