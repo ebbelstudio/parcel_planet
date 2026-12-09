@@ -37,7 +37,8 @@ fn at(st: &CityStreets, n: u32) -> (i64, i64) {
 
 /// Every street runs along a row or a column of the grid and takes up
 /// whole cells: both its edges lie on cell lines
-/// (docs/konzepte/bauraster.md).
+/// (docs/konzepte/bauraster.md). Diagonals are switched off in the data
+/// until the plots of blocks with a cut corner are laid out.
 #[test]
 fn streets_run_along_the_grid_in_whole_cells() {
     let g = game();
@@ -147,4 +148,75 @@ fn blocks_are_rectangles_of_whole_cells() {
         assert!(lo >= 400, "shallow blocks: {lo} dm");
         assert!(hi <= 2000 + widest, "deep blocks: {hi} dm");
     }
+}
+
+/// Larger towns can have diagonal streets (docs/konzepte/bauraster.md):
+/// from a corner of the market at 45 degrees through a quarter. The
+/// streets of the quarter end on it like a herringbone, well apart, and
+/// the blocks beside it are rectangles of cells with one corner cut off.
+#[test]
+fn diagonals_cut_corners_off_rectangles_of_cells() {
+    let mut c = (*content()).clone();
+    for w in c.worldgen.values_mut() {
+        w.streets.net.diagonal_min_population = 15_000;
+        w.streets.net.diagonals = (1, 2);
+    }
+    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+    s.cities = Some(4);
+    s.citizens = Some(60_000);
+    let g = Game::new(s, Arc::new(c)).expect("game starts").0;
+    let apart = i64::from(g.worldgen().streets.junction_apart_m) * 10;
+    let (mut slanted, mut cut_blocks) = (0, 0);
+    for st in &g.state().streets {
+        let mut arms = vec![0; st.nodes.len()];
+        for s in &st.segments {
+            arms[s.a as usize] += 1;
+            arms[s.b as usize] += 1;
+        }
+        for s in &st.segments {
+            let (a, b) = (at(st, s.a), at(st, s.b));
+            let (dx, dy) = ((a.0 - b.0).abs(), (a.1 - b.1).abs());
+            assert!(
+                dx == 0 || dy == 0 || dx == dy,
+                "street from {a:?} to {b:?} runs at an odd angle"
+            );
+            if dx == dy {
+                slanted += 1;
+                assert_eq!(s.class, RoadClass::Street);
+                // Junctions along the diagonal keep apart.
+                if arms[s.a as usize] >= 3 && arms[s.b as usize] >= 3 {
+                    assert!(
+                        2 * dx * dx >= apart * apart,
+                        "junctions {a:?} and {b:?} on a diagonal are too close"
+                    );
+                }
+            }
+            if arms[s.a as usize] == 1 || arms[s.b as usize] == 1 {
+                assert_eq!(
+                    s.class,
+                    RoadClass::Main,
+                    "a street ends blind at {a:?} or {b:?}"
+                );
+            }
+        }
+        for cell in st.blocks.iter().filter_map(|b| b.cell.as_ref()) {
+            let cuts: Vec<usize> = (0..4).filter(|&k| cell.cut[k] > 0).collect();
+            if cuts.is_empty() {
+                assert!(cell.diagonals.iter().all(Option::is_none));
+                continue;
+            }
+            cut_blocks += 1;
+            assert_eq!(cuts.len(), 1, "one corner is cut off: {cell:?}");
+            let k = cuts[0];
+            let leg = i32::from(cell.cut[k]);
+            assert_eq!(leg % 20, 0, "legs in whole cells: {cell:?}");
+            assert!(leg <= cell.rect.w_dm.min(cell.rect.h_dm), "{cell:?}");
+            // A trapezoid keeps a side along its upper street.
+            assert!(cell.rect.w_dm.max(cell.rect.h_dm) - leg >= 300, "{cell:?}");
+            let side = cell.diagonals[k].expect("the street at the cut");
+            assert_eq!(side.class, RoadClass::Street);
+        }
+    }
+    assert!(slanted >= 8, "{slanted} stretches of diagonal streets");
+    assert!(cut_blocks >= 8, "{cut_blocks} blocks with a corner cut off");
 }

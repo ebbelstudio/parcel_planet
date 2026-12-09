@@ -611,6 +611,11 @@ pub struct NetGen {
     /// The town reaches out along its main roads and falls back between
     /// them, by this share of the radius in all.
     pub lobe_permille: u32,
+    /// Towns from this many citizens get diagonal streets: so many
+    /// (least, most), each from a corner of the market at 45 degrees
+    /// through its quarter.
+    pub diagonal_min_population: u32,
+    pub diagonals: (u32, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -168,7 +168,7 @@ WorldGen(
         cell_m: 16,
         // Kreuzungen: Zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens junction_apart_m auseinander (ein Großblock des Baurasters).
         junction_min_m: 16,
-        junction_min_deg: 60,
+        junction_min_deg: 40,
         junction_apart_m: 32,
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
@@ -228,6 +228,9 @@ WorldGen(
             gap_max_m: 400,
             // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
             lobe_permille: 300,
+            // Diagonalen: Städte ab so vielen Einwohnern bekommen so viele (von, bis) Straßen unter 45° von einer Marktecke durch ihr Viertel. Noch abgeschaltet (Wert über jeder Stadtgröße), bis der Zuschnitt Blöcke mit abgeschrägter Ecke füllt; gedacht sind 15000.
+            diagonal_min_population: 4000000000,
+            diagonals: (1, 2),
         ),
         area_per_building_m2: 300,
         reserve_permille: 1050,
