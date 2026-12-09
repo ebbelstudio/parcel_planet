@@ -17,6 +17,7 @@ pub mod anim;
 pub mod blocks;
 pub mod build_grid;
 pub mod globe_view;
+pub mod planet_tiles;
 pub mod daylight;
 pub mod estate;
 pub mod doors;
@@ -292,6 +293,7 @@ impl Plugin for WorldPlugin {
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
                     (build_grid::keys, build_grid::pointer, build_grid::update).chain().after(camera::place),
                     globe_view::follow_distance.after(camera::place).after(daylight::update),
+                    planet_tiles::update.after(camera::place),
                 ),
             );
     }
@@ -372,6 +374,8 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<globe_view::Planet>();
     world.remove_resource::<globe_view::PlanetGround>();
     world.remove_resource::<globe_view::CityGround>();
+    world.remove_resource::<planet_tiles::PlanetTiles>();
+    world.remove_resource::<planet_tiles::PlacementRes>();
 
     world.remove_resource::<sea::Sea>();
     world.remove_resource::<sea::WaveUpload>();

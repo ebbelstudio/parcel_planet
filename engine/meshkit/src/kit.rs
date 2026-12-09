@@ -9,7 +9,33 @@
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+/// Asset root set by the game at start (see [`set_default_root`]).
+static DEFAULT_ROOT: OnceLock<PathBuf> = OnceLock::new();
+
+/// Sets the folder [`Kit::load_default`] reads from. Call once at program
+/// start; later calls are ignored.
+pub fn set_default_root(root: impl Into<PathBuf>) {
+    let _ = DEFAULT_ROOT.set(root.into());
+}
+
+/// The asset root: the one the game set, else the nearest folder above the
+/// working directory that holds `assets/pipeline/palette.json`, else the
+/// workspace this crate was built in.
+pub fn default_root() -> PathBuf {
+    if let Some(root) = DEFAULT_ROOT.get() {
+        return root.clone();
+    }
+    let has_kit = |p: &Path| p.join("assets/pipeline/palette.json").is_file();
+    if let Ok(cwd) = std::env::current_dir()
+        && let Some(found) = cwd.ancestors().find(|p| has_kit(p))
+    {
+        return found.to_path_buf();
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum KitError {
@@ -89,7 +115,8 @@ fn read(path: &Path) -> Result<String, KitError> {
 }
 
 impl Kit {
-    /// Loads palette and kit from the repository root.
+    /// Loads palette and kit from an asset root
+    /// (`assets/pipeline/palette.json`, `assets/pipeline/procgen.ron`).
     pub fn load(root: &Path) -> Result<Self, KitError> {
         let ppath = root.join("assets/pipeline/palette.json");
         let kpath = root.join("assets/pipeline/procgen.ron");
@@ -118,9 +145,9 @@ impl Kit {
         Ok(Self { palette, colors, color_sets, numbers: kfile.numbers, darker })
     }
 
-    /// Loads from the repository root found at run time (`content::repo_root`).
+    /// Loads from the asset root ([`default_root`]).
     pub fn load_default() -> Result<Self, KitError> {
-        Self::load(&content::repo_root())
+        Self::load(&default_root())
     }
 
     /// Palette index of a colour role.

@@ -71,6 +71,7 @@ Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele 
 | `crates/client/` | `pp-client`: Bevy-Client mit Komponenten-Galerie, Skript-Steuerung, Screenshots |
 | `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Häuser und Läden, modularer Hausbaukasten, Hallen für Gewerbe und Industrie, Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
 | `engine/det/` | Hashes, Zufallsströme, Kompass-Tabelle |
+| `engine/meshkit/` | allgemeiner Mesh-Baukasten (Mesh, GLB, Palette-Kit, Straßen, Stadtdetails, Natur, Wasser, Seegang, Himmel, Baustellen); `crates/procgen` baut darauf auf |
 | `engine/planet/` | Weltkugel: Würfelkugel, Platten, Klima, Flüsse, Staaten, Grenzen, Städte, Fernnetz |
 | `engine/grid/` | Bauraster auf der Kugel nach Dyson Sphere Program |
 | `engine/blueprint/` | Blaupausen auf dem Bauraster |

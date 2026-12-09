@@ -5,7 +5,7 @@ description: Nutzen bei Arbeit an crates/procgen oder assets/pipeline/procgen.ro
 
 # Prozedurale Welt-Elemente
 
-Crate `crates/procgen`, ohne Engine und ohne Abhängigkeit von `sim`. Liefert Mesh-Daten (Positionen, flache Normalen, Palettenindex je Ecke, Andockpunkte). Die Welt-Darstellung im Client wandelt sie in Bevy-Meshes um.
+Crate `crates/procgen`, ohne Engine und ohne Abhängigkeit von `sim`. Der allgemeine Teil (Mesh, GLB, Palette-Kit, Straßen, Stadtdetails, Natur, Wasser, Seegang, Himmel, Baustellen, Infrastruktur) liegt in der Engine-Crate `engine/meshkit` und kennt kein Parcel Planet; `procgen` reicht diese Module unter den alten Pfaden weiter. Neue allgemeine Teile kommen nach `engine/meshkit`, Spielteile (Pakete, Förderbänder, Gebäude, Hallen) nach `crates/procgen`. (Test: `engine_crates_do_not_depend_on_game_crates`) Liefert Mesh-Daten (Positionen, flache Normalen, Palettenindex je Ecke, Andockpunkte). Die Welt-Darstellung im Client wandelt sie in Bevy-Meshes um.
 
 ## Prüfen und Ansehen
 
