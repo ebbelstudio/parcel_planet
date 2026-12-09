@@ -148,6 +148,37 @@ fn ground_use(t: &content::Building) -> content::GroundUse {
     })
 }
 
+/// Size of a hall on its plot in decimetres: as large as the plot lets it
+/// be, but no larger than leaves a drive beside it to the yard and, behind
+/// it, room for a lorry to turn and back up to the gates (Keith,
+/// 08.12.2026). For that it shrinks down to its least size; where even
+/// that leaves too little room, the yard is smaller and the view gives the
+/// hall no docks there.
+fn hall_size(plot: &town::Plot, t: &content::Building, p: &content::StreetGen) -> (u32, u32) {
+    let (fw, fd) = t.footprint_m;
+    let (mw, md) = plot.house_max_dm;
+    let trade = t.hall.expect("a hall");
+    let (w, d) = ((fw * 10).min(mw), (fd * 10).min(md));
+    let least = |full: u32, at_most: u32| (full * p.hall_min_permille / 100).min(at_most);
+    let drive = 2 * p.hall_drive_m * 10;
+    let apron = p.hall_apron_m(trade) * 10;
+    (
+        w.min(plot.width_dm.saturating_sub(drive)).max(least(fw, w)),
+        d.min(reach_dm(plot).saturating_sub(plot.front_dm + apron)).max(least(fd, d)),
+    )
+}
+
+/// How far a plot reaches back from the street: its shorter side (a hall's
+/// plot runs on to the middle of the block behind its front rectangle).
+fn reach_dm(plot: &town::Plot) -> u32 {
+    let o = plot.outline;
+    let side = |a: (i16, i16), b: (i16, i16)| {
+        let (dx, dy) = (i64::from(b.0) - i64::from(a.0), i64::from(b.1) - i64::from(a.1));
+        (dx * dx + dy * dy).isqrt()
+    };
+    side(o[0], o[3]).min(side(o[1], o[2])).max(i64::from(plot.depth_dm)) as u32
+}
+
 /// Parking spaces in the yard of a business: those its customers and
 /// staff need, as far as the yard beside the house has room.
 fn wanted_stalls(t: &content::Building, p: &content::StreetGen) -> u32 {
@@ -525,7 +556,7 @@ fn assign_plots(
             // A hall is as large as the plot lets it be, and has a yard
             // to load in: a supermarket faces its car park, its gates are
             // at the back.
-            town::place_house(plot, ((fw * 10).min(mw), (fd * 10).min(md)));
+            town::place_house(plot, hall_size(plot, ty(ti), streets));
             plot.yard = town::Yard::Paved;
             plot.hall_yard = Some(match trade {
                 content::HallTrade::Market => content::HallYard::Front,
@@ -658,8 +689,12 @@ fn assign_plots(
         let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
         let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
         let rings = &streets.centre.sealed_rings;
+        // (Beyond the rows a house stands in its garden, however near the
+        // middle: no more of them are paved than at the edge of town.)
+        let edge = rings.last().map_or(0, |r| r.1);
         if let Some(&(_, paved)) = rings.iter().find(|&&(to, _)| far <= i64::from(to))
-            && permille_roll(pi as u64 ^ 0x5EA1) < u64::from(paved)
+            && permille_roll(pi as u64 ^ 0x5EA1)
+                < u64::from(if plot.central { paved } else { paved.min(edge) })
         {
             plot.yard = town::Yard::Paved;
         }
@@ -1106,7 +1141,6 @@ pub fn generate(
             estate_m2(content::Zone::Industry),
             estate_m2(content::Zone::Trade),
         );
-        let first_radius = radius;
         let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
@@ -1130,11 +1164,7 @@ pub fn generate(
                     row_fronts_m: &row_fronts,
                     estate_fronts_m: &estate_fronts,
                     module_m: wg.build_grid.module_m,
-                    // (An estate grows with a town laid out again larger.)
-                    estates_m2: (
-                        estates_m2.0 * radius * radius / (first_radius * first_radius),
-                        estates_m2.1 * radius * radius / (first_radius * first_radius),
-                    ),
+                    estates_m2,
                     hall_plots: &hall_plots,
                 };
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);

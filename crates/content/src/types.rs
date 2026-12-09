@@ -505,6 +505,14 @@ pub struct StreetGen {
     /// down to this share of its width and depth.
     #[serde(default)]
     pub hall_min_permille: u32,
+    /// Room behind a hall with loading gates for a lorry to turn and back
+    /// up to a gate, in metres from the wall: workshop (van), warehouse
+    /// and factory (articulated lorry), supermarket (rigid lorry).
+    #[serde(default)]
+    pub hall_apron_m: (u32, u32, u32, u32),
+    /// Width of the drive beside a hall from the street to its yard.
+    #[serde(default)]
+    pub hall_drive_m: u32,
     /// Parking spaces for the staff on the plot of a business, per
     /// thousand jobs.
     #[serde(default)]
@@ -547,6 +555,20 @@ pub struct StreetGen {
     pub centre: CentreGen,
     /// Plots outside the centre (and in towns without one).
     pub plots: PlotStyle,
+}
+
+impl StreetGen {
+    /// Room behind a hall of this trade to turn and back up to its gates,
+    /// in metres (`hall_apron_m`).
+    pub fn hall_apron_m(&self, trade: HallTrade) -> u32 {
+        let (workshop, warehouse, factory, market) = self.hall_apron_m;
+        match trade {
+            HallTrade::Workshop => workshop,
+            HallTrade::Warehouse => warehouse,
+            HallTrade::Factory => factory,
+            HallTrade::Market => market,
+        }
+    }
 }
 
 /// The pedestrian zone: one street from the market square that is closed

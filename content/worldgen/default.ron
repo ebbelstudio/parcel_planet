@@ -184,7 +184,7 @@ WorldGen(
         ground_trade_busy_permille: 600,
         ground_trade_permille: 60,
         // Gewerbe- und Industriegebiet: Fläche des Gebiets in Promille der Grundstücke seiner Betriebe (darin Straßen und Reste).
-        zone_plot_permille: 2200,
+        zone_plot_permille: 1500,
         // Lage des Gebiets in Promille des Stadtradius: nicht näher an der Mitte als der erste Wert, der erste Block möglichst nah am zweiten (gemessen: an der Hauptstraße bei der Hälfte bis zwei Dritteln des Radius).
         zone_ring_permille: (500, 667),
         // Land um eine Halle auf ihrem Grundstück in Promille der Halle: je Seite der Breite, und vor und hinter der Tiefe zusammen
@@ -192,6 +192,11 @@ WorldGen(
         hall_margin_permille: (250, 500),
         // Auf einem zu kleinen Grundstück wird die Halle kleiner gebaut, bis zu diesem Anteil ihrer Breite und Tiefe.
         hall_min_permille: 500,
+        // Wendefläche hinter einer Halle mit Ladetoren, gemessen von der Wand: Werkstatt (Lieferwagen), Lager und Fabrik (Sattelzug), Supermarkt (Lkw).
+        // Ein Fahrzeug muss dort wenden und rückwärts an das Tor setzen können (Keith, 08.12.2026).
+        hall_apron_m: (12, 30, 30, 20),
+        // Breite der Zufahrt neben der Halle von der Straße zum Hof.
+        hall_drive_m: 5,
         // Stellplätze für Angestellte auf dem Grundstück eines Betriebs je tausend Arbeitsplätze; für Kunden nennt sie der Gebäudetyp (customer_stalls).
         staff_stall_permille: 500,
         // Hoffläche je Stellplatz samt Anteil an der Fahrgasse; mehr Stellplätze, als der Hof fasst, gibt es nicht.
