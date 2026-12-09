@@ -21,6 +21,8 @@ pub enum Kind {
     Market,
     Park,
     Green,
+    /// A small square of the street net: paved, trees in pits, benches.
+    Square,
 }
 
 /// One block in face metres.
@@ -94,6 +96,7 @@ impl Block {
                     "market" => Kind::Market,
                     "park" => Kind::Park,
                     "green" => Kind::Green,
+                    "square" => Kind::Square,
                     _ => Kind::Housing,
                 },
                 central: b["central"].as_bool().unwrap_or(false),
@@ -392,6 +395,7 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
                 }
             }
         }
+        Kind::Square => town_square(kit, seed, block, key, style, &area, &mut out),
         Kind::Park | Kind::Green => {
             poly::fill(&mut out.mesh, &area, lawn_y, kit.color("garden.lawn"));
             let plan = if block.kind == Kind::Park { park_plan(block, style, seed, key, &area) } else { None };
@@ -565,6 +569,13 @@ fn crossing(a: [f32; 2], b: [f32; 2], c: [f32; 2], d: [f32; 2]) -> Option<f32> {
 #[allow(clippy::too_many_arguments)]
 fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, area: &[[f32; 2]], plots: &[Vec<(f64, f64)>], out: &mut BlockParts) {
     let lots: Vec<Vec<[f32; 2]>> = plots.iter().map(|o| o.iter().map(|&p| block.local(p)).collect()).collect();
+    // the wedges between a stepped row and a diagonal street are paved
+    // like a town square, flush with the sidewalk
+    let wedges = wedges(area, &lots, style.wedge_square_max_m);
+    let paved = kit.num("road.curb_height");
+    for q in &wedges {
+        poly::fill(&mut out.mesh, q, paved, kit.color("road.sidewalk"));
+    }
     if block.central {
         courtyard_lawn(&mut out.mesh, area, &lots, style.courtyard_row_m, kit.num("garden.lawn_height") / 4.0, kit.color("block.courtyard"));
     }
@@ -574,7 +585,7 @@ fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotSty
         let probes = [[0.0, 0.0], [clear, 0.0], [-clear, 0.0], [0.0, clear], [0.0, -clear]];
         probes.iter().all(|d| {
             let q = [p[0] + d[0], p[1] + d[1]];
-            poly::contains(area, q) && lots.iter().all(|l| !poly::contains(l, q))
+            poly::contains(area, q) && lots.iter().all(|l| !poly::contains(l, q)) && wedges.iter().all(|w| !poly::contains(w, q))
         })
     };
     let spacing = style.inside_tree_spacing_m;
@@ -591,6 +602,77 @@ fn housing_inside(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotSty
             let p = [x + jitter(0) * spacing * 0.7, z + jitter(8) * spacing * 0.7];
             if (h >> 16) % 100 < u64::from(share) && free(p) {
                 out.trees.push((block.face(p), (h >> 24) as usize));
+            }
+            i += 1;
+            x += spacing;
+        }
+        z += spacing;
+    }
+}
+
+/// The paved wedges between plots and a street that runs at a slant to
+/// their fronts (a diagonal past a stepped row): for each plot whose front
+/// corners lie at different distances from the edge of `area` straight
+/// ahead, the quad from its front to that edge. Fronts flush with the
+/// street or parallel to it give none; nothing deeper than `max` is paved.
+pub fn wedges(area: &[[f32; 2]], lots: &[Vec<[f32; 2]>], max: f32) -> Vec<Vec<[f32; 2]>> {
+    let mut out = Vec::new();
+    for l in lots.iter().filter(|l| l.len() >= 4) {
+        let n = l.len();
+        let (a, b) = (l[0], l[1]);
+        // outwards: from the back corners to the front
+        let back = l[2..].iter().fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]);
+        let back = [back[0] / (n - 2) as f32, back[1] / (n - 2) as f32];
+        let edge = [b[0] - a[0], b[1] - a[1]];
+        let len = edge[0].hypot(edge[1]);
+        if len < 1e-3 {
+            continue;
+        }
+        let mut dir = [-edge[1] / len, edge[0] / len];
+        if (a[0] - back[0]) * dir[0] + (a[1] - back[1]) * dir[1] < 0.0 {
+            dir = [-dir[0], -dir[1]];
+        }
+        let (Some(ha), Some(hb)) = (ray_hit(a, dir, area), ray_hit(b, dir, area)) else { continue };
+        let (da, db) = (dist2(a, ha).sqrt(), dist2(b, hb).sqrt());
+        if (da - db).abs() < 0.5 || da.max(db) > max {
+            continue;
+        }
+        out.push(vec![a, b, hb, ha]);
+    }
+    out
+}
+
+/// A small town square: paved flush with the sidewalk with joints, trees
+/// in pits on a loose grid and benches beside them.
+fn town_square(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, area: &[[f32; 2]], out: &mut BlockParts) {
+    let y = kit.num("road.curb_height");
+    poly::fill(&mut out.mesh, area, y, kit.color("road.sidewalk"));
+    let (min, max) = area.iter().fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])]));
+    let joints = procgen::town::paving_joints(kit, max[0] - min[0] - 1.0, max[1] - min[1] - 1.0, y + kit.num("road.paint_lift"));
+    let mid = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0];
+    out.mesh.extend_placed(&joints, &Place::at([mid[0], 0.0, mid[1]]));
+    let inner = poly::inset(area, 2.5);
+    let spacing = style.square_tree_spacing_m;
+    let pit = style.courtyard_pit_m;
+    let bench = procgen::town::park_bench(kit);
+    let mut i = 0u64;
+    let mut z = min[1] + spacing / 2.0;
+    while z < max[1] {
+        let mut x = min[0] + spacing / 2.0;
+        while x < max[0] {
+            let p = [x, z];
+            if poly::contains(&inner, p) {
+                let h = hash(seed, key, 7000 + i);
+                poly::fill(&mut out.mesh, &[[p[0] - pit / 2.0, p[1] - pit / 2.0], [p[0] + pit / 2.0, p[1] - pit / 2.0], [p[0] + pit / 2.0, p[1] + pit / 2.0], [p[0] - pit / 2.0, p[1] + pit / 2.0]], y + 0.01, kit.color("garden.soil"));
+                out.trees.push((block.face(p), (h >> 24) as usize));
+                // a bench beside every other tree, facing the middle
+                if i % 2 == 0 {
+                    let at = [p[0], p[1] + pit / 2.0 + 0.8];
+                    let to = [mid[0] - at[0], mid[1] - at[1]];
+                    if poly::contains(&inner, at) && to[0].hypot(to[1]) > 1.0 {
+                        out.mesh.extend_placed(&bench, &Place::at([at[0], y, at[1]]).yaw(to[0].atan2(to[1])));
+                    }
+                }
             }
             i += 1;
             x += spacing;
@@ -757,6 +839,28 @@ mod tests {
         // without a name from the game the kind still comes out the same every time
         let free = grid_park("", 800, 600, [true; 4]);
         assert_eq!(park_plan(&free, &style, 1, 9, &lawn(&free)).unwrap().kind, park_plan(&free, &style, 1, 9, &lawn(&free)).unwrap().kind);
+    }
+
+    #[test]
+    fn wedges_before_a_diagonal_are_paved_and_small_squares_get_trees_and_benches() {
+        // the north edge runs at a slant; a plot fronting it leaves a wedge
+        let slant = [[-20.0, 20.0], [20.0, 20.0], [20.0, -10.0], [-20.0, -20.0]];
+        let lot = vec![[-5.0, -5.0], [5.0, -5.0], [5.0, 5.0], [-5.0, 5.0]];
+        let w = wedges(&slant, std::slice::from_ref(&lot), 30.0);
+        assert_eq!(w.len(), 1);
+        assert!(w[0].iter().all(|p| p[1] <= -5.0 + 1e-3 && p[1] >= -16.3), "{:?}", w[0]);
+        // a front parallel to its street, or a wedge deeper than allowed, is left alone
+        let square = [[-20.0, 20.0], [20.0, 20.0], [20.0, -20.0], [-20.0, -20.0]];
+        assert!(wedges(&square, std::slice::from_ref(&lot), 30.0).is_empty());
+        assert!(wedges(&slant, std::slice::from_ref(&lot), 5.0).is_empty());
+        // a town square is paved flush with the sidewalk, with trees
+        let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let style = crate::world::style::WorldStyle::builtin().unwrap().plots;
+        let b = block("square");
+        assert_eq!(b.kind, Kind::Square);
+        let p = build(&kit, 1, &b, 4, &style, None, &[]);
+        assert!(!p.trees.is_empty() && !p.keepout.is_empty());
+        assert!(p.mesh.colors.contains(&kit.color("road.sidewalk")));
     }
 
     #[test]

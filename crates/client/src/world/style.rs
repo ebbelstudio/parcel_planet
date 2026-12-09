@@ -443,6 +443,10 @@ pub struct PlotStyle {
     /// 45-degree corners in parks at least `park_ring_min_m` across, the
     /// middle by kind (paved square with a fountain, playground, small
     /// square with benches), benches along the paths.
+    /// Deepest wedge between a stepped row and a diagonal street that is
+    /// paved as a square; trees on small town squares this far apart.
+    pub wedge_square_max_m: f32,
+    pub square_tree_spacing_m: f32,
     pub park_path_w_m: f32,
     pub park_ring_min_m: f32,
     pub park_ring_inset_m: f32,
