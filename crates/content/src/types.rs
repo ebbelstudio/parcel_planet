@@ -431,6 +431,11 @@ impl WorldGen {
             out.push((format!("{name}.front_m.0"), p.front_m.0));
             out.push((format!("{name}.front_m.1"), p.front_m.1));
         }
+        let (workshop, warehouse, factory, market) = s.hall_apron_m;
+        for (k, v) in [("workshop", workshop), ("warehouse", warehouse), ("factory", factory), ("market", market)] {
+            out.push((format!("streets.hall_apron_m.{k}"), v));
+        }
+        out.push(("streets.hall_drive_m".into(), s.hall_drive_m));
         out
     }
 }

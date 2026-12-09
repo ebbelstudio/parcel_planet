@@ -198,7 +198,7 @@ WorldGen(
         // Ein Fahrzeug muss dort wenden und rückwärts an das Tor setzen können (Keith, 08.12.2026).
         hall_apron_m: (12, 30, 30, 20),
         // Breite der Zufahrt neben der Halle von der Straße zum Hof.
-        hall_drive_m: 5,
+        hall_drive_m: 6,
         // Stellplätze für Angestellte auf dem Grundstück eines Betriebs je tausend Arbeitsplätze; für Kunden nennt sie der Gebäudetyp (customer_stalls).
         staff_stall_permille: 500,
         // Hoffläche je Stellplatz samt Anteil an der Fahrgasse; mehr Stellplätze, als der Hof fasst, gibt es nicht.

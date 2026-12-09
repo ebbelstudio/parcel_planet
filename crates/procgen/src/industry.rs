@@ -327,7 +327,7 @@ pub fn build(kit: &Kit, seed: u64, d: &HallDesign) -> Mesh {
             range = front(kit, &mut f, d, &c, len, side == d.dock_side(), &mut ex, &mut rng);
         }
         if side == d.dock_side() {
-            yard(kit, seed, &mut f, d, &c, range, side != Side::Front, &mut ex, &mut rng);
+            yard(kit, seed, &mut f, d, &c, range, side.len(w, dd) / 2.0, side != Side::Front, &mut ex, &mut rng);
         } else if side != Side::Front {
             plain_side(&mut f, d, &c, range, &mut ex, &mut rng);
         }
@@ -613,16 +613,23 @@ fn market_front(f: &mut Facade, d: &HallDesign, c: &Paint, len: f32, ex: &mut Ex
 }
 
 /// The side to the yard: loading docks on a ramp or with dock shelters,
-/// drive-in gates, pallets, a staff door.
+/// drive-in gates, pallets, a staff door. Docks and gates start on a line
+/// of the building grid (`hall.cell` from the wall's corner, `half` is
+/// half the wall), so that the turning yard in front of them is whole
+/// cells too.
 #[allow(clippy::too_many_arguments)]
-fn yard(kit: &Kit, seed: u64, f: &mut Facade, d: &HallDesign, c: &Paint, range: (f32, f32), staff: bool, ex: &mut Extras, rng: &mut Rng) {
+fn yard(kit: &Kit, seed: u64, f: &mut Facade, d: &HallDesign, c: &Paint, range: (f32, f32), half: f32, staff: bool, ex: &mut Extras, rng: &mut Rng) {
     let (lo, hi) = range;
+    let cell = kit.num("hall.cell");
+    // (on the next line where what follows still fits, else where it is)
+    let on_cell = |x: f32, need: f32| Some(-half + ((x + half) / cell - 1e-3).ceil() * cell).filter(|&s| s + need <= hi + 1e-3).unwrap_or(x);
     let band = kit.num("hall.band_h");
     let (dock_h, reach, pitch) = (kit.num("hall.dock_h"), kit.num("hall.ramp_reach"), kit.num("hall.dock_pitch"));
     let gw = kit.num("hall.gate_w");
     let gh = kit.num("hall.gate_h").min(d.h - band - dock_h - 0.5);
-    let mut x = lo;
-    let n = usize::from(d.docks).min(((hi - lo) / pitch).floor().max(0.0) as usize);
+    let want = usize::from(d.docks).min(((hi - lo) / pitch).floor().max(0.0) as usize);
+    let mut x = if want > 0 { on_cell(lo, want as f32 * pitch) } else { lo };
+    let n = usize::from(d.docks).min(((hi - x) / pitch).floor().max(0.0) as usize);
     let mut pallet_key = 0;
     let mut pallet = |f: &mut Facade, at: V3, rng: &mut Rng| {
         pallet_key += 1;
@@ -670,9 +677,12 @@ fn yard(kit: &Kit, seed: u64, f: &mut Facade, d: &HallDesign, c: &Paint, range: 
         ex.blocked.push((x - 0.4, end + 0.8));
         x = end + 1.5;
     }
+    x = on_cell(x, kit.num("hall.big_gate_w"));
     let bw = kit.num("hall.big_gate_w").min(hi - x - 0.4);
     let bh = kit.num("hall.big_gate_h").min(d.h - band - 0.4);
-    for g in 0..d.big_gates {
+    // (a dock that found no room on the wall becomes a drive-in gate)
+    let gates = if n == 0 && d.docks > 0 { d.big_gates.max(1) } else { d.big_gates };
+    for g in 0..gates {
         if bw < 2.0 || x + bw > hi + 1e-3 {
             break;
         }
