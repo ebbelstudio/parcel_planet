@@ -199,6 +199,106 @@ impl Plot {
     }
 }
 
+/// What a park is laid out as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ParkKind {
+    Meadow,
+    Playground,
+    Fountain,
+}
+
+/// Where a path enters a park: a point on the edge of its land and the
+/// side it lies on ("s", "e", "n", "w", at a cut corner "sw" and so on).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ParkEntrance {
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub side: &'static str,
+}
+
+/// Layout of a park for the view: its kind and its entrances. Derived
+/// from the seed and the block, not stored.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ParkLayout {
+    pub kind: ParkKind,
+    pub entrances: Vec<ParkEntrance>,
+}
+
+impl Block {
+    /// The layout of a park block: None for other blocks and for parks
+    /// that are no rectangle of the building grid.
+    pub fn park(
+        &self,
+        seed: u64,
+        city: u32,
+        index: u32,
+        p: &StreetGen,
+        module_m: u32,
+    ) -> Option<ParkLayout> {
+        let cell = self.cell.filter(|_| self.kind == BlockKind::Park)?;
+        let roll =
+            Rng::stream(seed ^ 0x9A4B, u64::from(city) << 32 | u64::from(index)).below(1000) as u32;
+        let (play, fountain) = p.park_kind_permille;
+        let (play_m2, fountain_m2) = p.park_kind_min_m2;
+        let kind = if roll < fountain && self.area_m2 >= fountain_m2 {
+            ParkKind::Fountain
+        } else if roll < fountain + play && self.area_m2 >= play_m2 {
+            ParkKind::Playground
+        } else {
+            ParkKind::Meadow
+        };
+        let module = module_m.max(1) as i32 * 10;
+        let on_line = |v: i32| (v + module / 2).div_euclid(module) * module;
+        let r = cell.rect;
+        let (x1, y1) = (r.x_dm + r.w_dm, r.y_dm + r.h_dm);
+        // Cut corners: south-west, south-east, north-east, north-west.
+        let cut = cell.cut.map(i32::from);
+        let mut entrances = Vec::new();
+        for (k, side) in ["s", "e", "n", "w"].into_iter().enumerate() {
+            if cell.sides[k].is_none() {
+                continue;
+            }
+            // The side between its cut corners, from west or south.
+            let (from, to) = match k {
+                0 => (r.x_dm + cut[0], x1 - cut[1]),
+                1 => (r.y_dm + cut[1], y1 - cut[2]),
+                2 => (r.x_dm + cut[3], x1 - cut[2]),
+                _ => (r.y_dm + cut[0], y1 - cut[3]),
+            };
+            if to <= from {
+                continue;
+            }
+            let two = to - from > p.park_two_entrances_m as i32 * 10;
+            let at: &[i32] = if two { &[1, 2] } else { &[3] };
+            for &t in at {
+                let a = on_line(from + (to - from) * t / if two { 3 } else { 6 });
+                let (x_dm, y_dm) = match k {
+                    0 => (a, r.y_dm),
+                    1 => (x1, a),
+                    2 => (a, y1),
+                    _ => (r.x_dm, a),
+                };
+                entrances.push(ParkEntrance { x_dm, y_dm, side });
+            }
+        }
+        for (k, side) in ["sw", "se", "ne", "nw"].into_iter().enumerate() {
+            let half = cut[k] / 2;
+            if half == 0 || cell.diagonals[k].is_none() {
+                continue;
+            }
+            let (x_dm, y_dm) = match k {
+                0 => (r.x_dm + half, r.y_dm + half),
+                1 => (x1 - half, r.y_dm + half),
+                2 => (x1 - half, y1 - half),
+                _ => (r.x_dm + half, y1 - half),
+            };
+            entrances.push(ParkEntrance { x_dm, y_dm, side });
+        }
+        Some(ParkLayout { kind, entrances })
+    }
+}
+
 /// A park, as a circle inside its block (see `Block` for the outline).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Park {

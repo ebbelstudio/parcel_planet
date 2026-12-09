@@ -780,6 +780,63 @@ fn street_layouts_are_deterministic_and_queryable() {
     );
 }
 
+/// Keith, 09.12.2026: a park is more than a lawn. Every park of the grid
+/// tells the view what it is and where its paths begin: an entrance on
+/// every side with a street, on the edge of its land and on a grid line.
+#[test]
+fn parks_have_a_kind_and_entrances_on_their_streets() {
+    let g = game(5, 4, 60_000);
+    let module = content().worldgen["default"].build_grid.module_m as i64 * 10;
+    let mut kinds = std::collections::BTreeSet::new();
+    let mut parks = 0;
+    for city in 0..g.state().streets.len() {
+        let blocks = g
+            .query("city.blocks", &serde_json::json!({"city": city}))
+            .unwrap();
+        let again = g
+            .query("city.blocks", &serde_json::json!({"city": city}))
+            .unwrap();
+        assert_eq!(blocks, again);
+        for (b, v) in g.state().streets[city]
+            .blocks
+            .iter()
+            .zip(blocks["blocks"].as_array().unwrap())
+        {
+            let Some(cell) = b.cell.filter(|_| b.kind == BlockKind::Park) else {
+                assert!(v.get("park").is_none(), "{v}");
+                continue;
+            };
+            parks += 1;
+            let park = &v["park"];
+            let kind = park["kind"].as_str().expect("a kind").to_string();
+            assert!(["meadow", "playground", "fountain"].contains(&kind.as_str()));
+            kinds.insert(kind);
+            let entrances = park["entrances"].as_array().unwrap();
+            let r = cell.rect;
+            let (x0, x1) = (i64::from(r.x_dm), i64::from(r.x_dm + r.w_dm));
+            let (y0, y1) = (i64::from(r.y_dm), i64::from(r.y_dm + r.h_dm));
+            for (k, side) in ["s", "e", "n", "w"].into_iter().enumerate() {
+                let n = entrances.iter().filter(|e| e["side"] == side).count();
+                assert_eq!(n > 0, cell.sides[k].is_some(), "side {side} of {v}");
+                assert!(n <= 2);
+            }
+            for e in entrances {
+                let (x, y) = (e["x_dm"].as_i64().unwrap(), e["y_dm"].as_i64().unwrap());
+                let on_edge = match e["side"].as_str().unwrap() {
+                    "s" => y == y0 && x > x0 && x < x1 && x % module == 0,
+                    "n" => y == y1 && x > x0 && x < x1 && x % module == 0,
+                    "w" => x == x0 && y > y0 && y < y1 && y % module == 0,
+                    "e" => x == x1 && y > y0 && y < y1 && y % module == 0,
+                    _ => x > x0 && x < x1 && y > y0 && y < y1,
+                };
+                assert!(on_edge, "{e} of {r:?}");
+            }
+        }
+    }
+    assert!(parks >= 4, "{parks} parks");
+    assert!(kinds.len() >= 2, "parks differ: {kinds:?}");
+}
+
 /// How full the built blocks of a city are, per mille: (points inside
 /// the blocks that lie on a plot, points just behind the street edge all
 /// round the blocks that lie on a plot), and open row ends per 100 row
@@ -938,8 +995,15 @@ fn density(st: &CityStreets) -> (i64, i64) {
     let far = built.get(built.len() * 9 / 10).copied().unwrap_or(0.0);
     // (Land left over in a trade or industrial estate is a green strip
     // between the yards, drawn as such: no hole between houses.)
-    let estate = |p: &sim::town::Plot| p.block.is_some_and(|b| st.blocks[b as usize].zone >= content::Zone::Trade);
-    let inner: Vec<_> = st.plots.iter().filter(|p| d(p) < far && !estate(p)).collect();
+    let estate = |p: &sim::town::Plot| {
+        p.block
+            .is_some_and(|b| st.blocks[b as usize].zone >= content::Zone::Trade)
+    };
+    let inner: Vec<_> = st
+        .plots
+        .iter()
+        .filter(|p| d(p) < far && !estate(p))
+        .collect();
     let empty = inner.iter().filter(|p| p.building.is_none()).count() as i64;
     (
         len as i64 / houses.max(1),
@@ -1680,8 +1744,12 @@ fn block_depth_m(b: &sim::town::Block) -> i64 {
         .map(|q| (f64::from(q.0), f64::from(q.1)))
         .collect();
     let n = o.len();
-    let (x0, x1) = o.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
-    let (y0, y1) = o.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
+    let (x0, x1) = o
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.0), a.1.max(q.0)));
+    let (y0, y1) = o
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
     let mut best = 0.0f64;
     for i in 1..24 {
         for j in 1..24 {
@@ -1692,8 +1760,7 @@ fn block_depth_m(b: &sim::town::Block) -> i64 {
             let (mut inside, mut d) = (false, f64::MAX);
             for k in 0..n {
                 let (a, c) = (o[k], o[(k + 1) % n]);
-                if (a.1 > p.1) != (c.1 > p.1)
-                    && p.0 < (c.0 - a.0) * (p.1 - a.1) / (c.1 - a.1) + a.0
+                if (a.1 > p.1) != (c.1 > p.1) && p.0 < (c.0 - a.0) * (p.1 - a.1) / (c.1 - a.1) + a.0
                 {
                     inside = !inside;
                 }
@@ -1737,7 +1804,11 @@ fn core_blocks_are_shallow() {
     // Without the lanes: p90 132 m, p98 223 m. The few deep ones left are
     // crooked blocks no straight lane fits through; which they are
     // changes with every change to the net.
-    assert!(at(90) <= 95, "one core block in ten is deeper than {} m", at(90));
+    assert!(
+        at(90) <= 95,
+        "one core block in ten is deeper than {} m",
+        at(90)
+    );
     assert!(at(98) <= 170, "deepest core blocks {} m", at(98));
 }
 
@@ -1838,7 +1909,11 @@ fn hall_plots_are_rectangles_square_to_the_street() {
     for st in &g.state().streets {
         for p in st.plots.iter().filter(|p| p.hall_yard.is_some()) {
             halls += 1;
-            let c: Vec<(f64, f64)> = p.outline.iter().map(|&(x, y)| (f64::from(x), f64::from(y))).collect();
+            let c: Vec<(f64, f64)> = p
+                .outline
+                .iter()
+                .map(|&(x, y)| (f64::from(x), f64::from(y)))
+                .collect();
             let worst = (0..4)
                 .map(|i| {
                     let (a, b, d) = (c[(i + 3) % 4], c[i], c[(i + 1) % 4]);
@@ -1855,5 +1930,9 @@ fn hall_plots_are_rectangles_square_to_the_street() {
     }
     println!("{} of {halls} hall plots askew", skew.len());
     assert!(halls >= 10, "{halls} halls");
-    assert!(skew.is_empty(), "{} of {halls} hall plots are not square: {skew:?}", skew.len());
+    assert!(
+        skew.is_empty(),
+        "{} of {halls} hall plots are not square: {skew:?}",
+        skew.len()
+    );
 }

@@ -245,6 +245,11 @@ WorldGen(
         stage_m: 100,
         citizens_per_park: 2500,
         park_radius_m: (18, 80),
+        // Art der Parks: Spielplatz, Platz mit Brunnen (Promille), der Rest ist Wiese. Mindestfläche je Art in m².
+        park_kind_permille: (300, 200),
+        park_kind_min_m2: (1200, 2500),
+        // Parkseiten über dieser Länge haben zwei Eingänge auf den Dritteln.
+        park_two_entrances_m: 64,
         centre: (
             min_population: 400,
             radius_permille: 700,

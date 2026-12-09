@@ -133,7 +133,9 @@ Seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`) schneidet `cra
 - **Landmarken:** Rathaus und Kirche stehen dem Marktplatz gegenüber, auf zusammengelegten Grundstücken möglichst mittig zur Platzseite.
 - **Straßenstück:** Jedes Grundstück gehört zum nächstliegenden Teilstück entlang seiner Front (`lots::assign_segments`), auch wenn eine Blockseite über mehrere Einmündungen läuft.
 - **Gärten:** Jenseits der Zeilen steht das Haus im Garten; dort werden Gärten höchstens so oft gepflastert wie am Stadtrand.
-- **Offen:** Schrägen an Diagonalen (Stufe 2 des Netzes, `CellBlock::cut`), Ladenzeile an der Fußgängerzone, durchgesteckte Grundstücke für die größten Hallen.
+- **Blöcke an Diagonalen:** Ein Block mit schräger Ecke (`CellBlock::cut`) wird in Rechtecke geschnitten: bei tiefem Schnitt der Teil neben der Schräge von Straße zu Straße und der Teil dahinter, bei flachem Schnitt werden die Grundstücke an der Ecke gekürzt. Grundstücke bleiben Rechtecke; der Keil zwischen ihnen und der Diagonale bleibt frei und ist ein kleiner Stadtplatz.
+- **Parks (Keith, 09.12.2026):** Ein Park ist mehr als eine Wiese. `city.blocks` nennt je Park die Art (Wiese, Spielplatz, Platz mit Brunnen; Anteile und Mindestflächen in `park_kind_permille` und `park_kind_min_m2`) und die Eingänge: je Seite mit Straße einer in der Mitte auf einer Rasterlinie, bei Seiten über `park_two_entrances_m` zwei auf den Dritteln, an einer schrägen Ecke einer in der Mitte der Schräge. Wege, Spielgeräte und Brunnen zeichnet der Client. Die Angaben werden aus Startwert und Block berechnet und nicht gespeichert.
+- **Offen:** Diagonalen einschalten (mit dem Straßennetz), Ladenzeile an der Fußgängerzone, durchgesteckte Grundstücke für die größten Hallen.
 
 Bild: `docs/berichte/bilder/stadtplan-kugelraster.png`.
 
