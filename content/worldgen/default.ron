@@ -186,7 +186,7 @@ WorldGen(
         ground_trade_busy_permille: 600,
         ground_trade_permille: 60,
         // Gewerbe- und Industriegebiet: Fläche des Gebiets in Promille der Grundstücke seiner Betriebe (darin Straßen und Reste).
-        zone_plot_permille: 2200,
+        zone_plot_permille: 1500,
         // Lage des Gebiets in Promille des Stadtradius: nicht näher an der Mitte als der erste Wert, der erste Block möglichst nah am zweiten (gemessen: an der Hauptstraße bei der Hälfte bis zwei Dritteln des Radius).
         zone_ring_permille: (500, 667),
         // Land um eine Halle auf ihrem Grundstück in Promille der Halle: je Seite der Breite, und vor und hinter der Tiefe zusammen

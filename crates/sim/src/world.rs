@@ -1106,7 +1106,6 @@ pub fn generate(
             estate_m2(content::Zone::Industry),
             estate_m2(content::Zone::Trade),
         );
-        let first_radius = radius;
         let (mut streets, planned, placed) = 'attempts: {
             for attempt in 0..st.max_attempts {
                 let mut srng = Rng::stream(seed, 0x5EED_0000 + ci as u64 * 64 + u64::from(attempt));
@@ -1130,11 +1129,7 @@ pub fn generate(
                     row_fronts_m: &row_fronts,
                     estate_fronts_m: &estate_fronts,
                     module_m: wg.build_grid.module_m,
-                    // (An estate grows with a town laid out again larger.)
-                    estates_m2: (
-                        estates_m2.0 * radius * radius / (first_radius * first_radius),
-                        estates_m2.1 * radius * radius / (first_radius * first_radius),
-                    ),
+                    estates_m2,
                     hall_plots: &hall_plots,
                 };
                 let mut layout = town::generate(&terrain, st, &mut srng, &site);

@@ -44,6 +44,10 @@ pub struct LotStyle<'s> {
     pub depth_max_dm: i32,
     /// Module of the building grid (a cell).
     pub module_dm: i32,
+    /// Where two streets meet stands a corner house on a plot of its own,
+    /// this long along the side street; 0: the last plot of the row is
+    /// the corner.
+    pub corner_dm: i32,
 }
 
 /// One plot of a block.
@@ -96,11 +100,19 @@ fn split(len: i32, style: &LotStyle, rng: &mut Rng) -> Vec<i32> {
 }
 
 /// Cut a block that is at least as wide as high, from (0, 0).
-fn cut_wide(w: i32, h: i32, st: [bool; 4], style: &LotStyle, rng: &mut Rng) -> Vec<Lot> {
+fn cut_wide(
+    w: i32,
+    h: i32,
+    st: [bool; 4],
+    style: &LotStyle,
+    rng: &mut Rng,
+    fronts_of: &mut Fronts<'_>,
+) -> Vec<Lot> {
     let m = style.module_dm;
     let dmax = style.depth_max_dm / m * m;
     let lo = style.fronts_dm.iter().copied().min().unwrap_or(m);
     let [south, east, north, west] = st;
+    let c = style.corner_dm / m * m;
     // Depth of two rows back to back, or of one, with a green rest.
     let pair = |a: bool, b: bool, across: i32| match (a, b) {
         // (A rest too narrow for a garden goes to the plots.)
@@ -145,12 +157,22 @@ fn cut_wide(w: i32, h: i32, st: [bool; 4], style: &LotStyle, rng: &mut Rng) -> V
         if d == 0 {
             continue;
         }
-        let fronts = split(h, style, rng);
-        let mut y = 0;
+        // A corner house closes the row of the street it stands on and
+        // the end of the strip.
+        let fits = c > 0 && h - 2 * c >= lo;
+        let (c0, c1) = (
+            if fits && south { c } else { 0 },
+            if fits && north { c } else { 0 },
+        );
+        lot(x, 0, d, c0, Some(Side::South), Some(side));
+        lot(x, h - c1, d, c1, Some(Side::North), Some(side));
+        let fronts = fronts_of(h - c0 - c1, d, rng);
+        let full = fronts.iter().sum::<i32>() == h - c0 - c1;
+        let mut y = c0;
         for (i, &f) in fronts.iter().enumerate() {
-            let corner = if i == 0 && south {
+            let corner = if i == 0 && south && c0 == 0 {
                 Some(Side::South)
-            } else if i + 1 == fronts.len() && north {
+            } else if i + 1 == fronts.len() && north && full && c1 == 0 {
                 Some(Side::North)
             } else {
                 None
@@ -158,17 +180,28 @@ fn cut_wide(w: i32, h: i32, st: [bool; 4], style: &LotStyle, rng: &mut Rng) -> V
             lot(x, y, d, f, Some(side), corner);
             y += f;
         }
+        // (Land nobody asked for stays free.)
+        lot(x, y, d, h - c1 - y, None, None);
     }
     for (d, y, side) in [(ds, 0, Side::South), (dn, h - dn, Side::North)] {
         if d == 0 {
             continue;
         }
-        let fronts = split(w - dw - de, style, rng);
-        let mut x = dw;
+        let len = w - dw - de;
+        let fits = c > 0 && len - 2 * c >= lo;
+        let (c0, c1) = (
+            if fits && dw == 0 && west { c } else { 0 },
+            if fits && de == 0 && east { c } else { 0 },
+        );
+        lot(dw, y, c0, d, Some(side), Some(Side::West));
+        lot(w - de - c1, y, c1, d, Some(side), Some(Side::East));
+        let fronts = fronts_of(len - c0 - c1, d, rng);
+        let full = fronts.iter().sum::<i32>() == len - c0 - c1;
+        let mut x = dw + c0;
         for (i, &f) in fronts.iter().enumerate() {
-            let corner = if i == 0 && dw == 0 && west {
+            let corner = if i == 0 && dw == 0 && west && c0 == 0 {
                 Some(Side::West)
-            } else if i + 1 == fronts.len() && de == 0 && east {
+            } else if i + 1 == fronts.len() && de == 0 && east && full && c1 == 0 {
                 Some(Side::East)
             } else {
                 None
@@ -176,6 +209,7 @@ fn cut_wide(w: i32, h: i32, st: [bool; 4], style: &LotStyle, rng: &mut Rng) -> V
             lot(x, y, f, d, Some(side), corner);
             x += f;
         }
+        lot(x, y, w - de - c1 - x, d, None, None);
     }
     // What no row reaches.
     if rows {
@@ -189,12 +223,29 @@ fn cut_wide(w: i32, h: i32, st: [bool; 4], style: &LotStyle, rng: &mut Rng) -> V
 /// Cut the building land of a block into plots. `streets`: is there a
 /// street on the south, east, north and west side.
 pub fn cut_block(rect: CellRect, streets: [bool; 4], style: &LotStyle, rng: &mut Rng) -> Vec<Lot> {
+    cut_block_with(rect, streets, style, rng, &mut |len, _, rng| {
+        split(len, style, rng)
+    })
+}
+
+/// The fronts of a row of plots: its length and depth in, widths that add
+/// up to the length at most out. What they leave stays free.
+pub type Fronts<'f> = dyn FnMut(i32, i32, &mut Rng) -> Vec<i32> + 'f;
+
+/// As `cut_block`, with the fronts of every row from `fronts_of`.
+pub fn cut_block_with(
+    rect: CellRect,
+    streets: [bool; 4],
+    style: &LotStyle,
+    rng: &mut Rng,
+    fronts_of: &mut Fronts<'_>,
+) -> Vec<Lot> {
     let flip = rect.w_dm < rect.h_dm;
     let [s, e, n, w] = streets;
     let mut lots = if flip {
-        cut_wide(rect.h_dm, rect.w_dm, [w, n, e, s], style, rng)
+        cut_wide(rect.h_dm, rect.w_dm, [w, n, e, s], style, rng, fronts_of)
     } else {
-        cut_wide(rect.w_dm, rect.h_dm, streets, style, rng)
+        cut_wide(rect.w_dm, rect.h_dm, streets, style, rng, fronts_of)
     };
     for lot in &mut lots {
         let r = &mut lot.rect;
@@ -382,15 +433,65 @@ pub fn layout(
     } else {
         fronts_dm(site.fronts_m, module)
     };
-    // An estate has plots for its halls among those of the workshops.
-    let halls: Vec<u32> = site.hall_plots.iter().map(|h| h.width_m).collect();
-    let mut estates = fronts_dm(site.estate_fronts_m, module);
-    estates.extend(fronts_dm(&halls, module));
-    estates.sort_unstable();
-    estates.dedup();
-    if estates.is_empty() {
-        estates = homes.clone();
+    // In an estate every planned business gets the plot it asks for:
+    // halls the largest first, then the workshops. Land that is left
+    // stays free for later.
+    let whole = |w: u32| (w as i32 * 10 + module - 1) / module * module;
+    let mut halls: std::collections::VecDeque<super::HallPlot> =
+        site.hall_plots.iter().copied().collect();
+    let mut works: Vec<i32> = site
+        .estate_fronts_m
+        .iter()
+        .rev()
+        .map(|&w| whole(w))
+        .collect();
+    let estate_lo = works
+        .iter()
+        .copied()
+        .chain(halls.iter().map(|h| whole(h.width_m)))
+        .min()
+        .unwrap_or(module);
+    let estate_fronts = vec![estate_lo];
+    // Rows are cut the same way: a plot for every house that will stand
+    // in a row, in an order drawn by chance.
+    let mut row_queue: Vec<i32> = site.row_fronts_m.iter().map(|&w| whole(w)).collect();
+    for i in (1..row_queue.len()).rev() {
+        row_queue.swap(i, rng.below(i as u64 + 1) as usize);
     }
+    // Houses in gardens: the widest plots first, next to the core, where
+    // the blocks of flats stand. Plots beyond what is planned are reserve.
+    let mut home_queue: Vec<i32> = site.fronts_m.iter().map(|&w| whole(w)).collect();
+    home_queue.sort_unstable();
+    let home_lo = homes.first().copied().unwrap_or(module);
+    let (row_lo, row_hi) = (
+        rows.first().copied().unwrap_or(module),
+        rows.last().copied().unwrap_or(module),
+    );
+    let mut asked = |len: i32, depth: i32, _: &mut Rng| -> Vec<i32> {
+        let mut out = Vec::new();
+        let mut rest = len;
+        loop {
+            let hall = halls
+                .iter()
+                .position(|h| whole(h.width_m) <= rest && h.depth_min_m as i32 * 10 <= depth);
+            if let Some(h) = hall.and_then(|k| halls.remove(k)) {
+                out.push(whole(h.width_m));
+            } else if works.last().is_some_and(|&w| w <= rest) {
+                out.extend(works.pop());
+            } else {
+                break;
+            }
+            rest = len - out.iter().sum::<i32>();
+        }
+        // A rest too narrow for a plot widens the plots of the row.
+        let n = out.len() as i32;
+        if n > 0 && (rest < estate_lo || !(halls.is_empty() && works.is_empty())) {
+            let each = rest / n / module * module;
+            out.iter_mut().for_each(|f| *f += each);
+            out[0] += rest - each * n;
+        }
+        out
+    };
     let market = blocks
         .iter()
         .find(|b| b.kind == BlockKind::Market)
@@ -400,7 +501,25 @@ pub fn layout(
     let (land_w, _) = p.centre.landmark_plot_m;
     let mut landmarks_left = site.landmarks;
     let mut plots: Vec<Plot> = Vec::new();
-    for (bi, block) in blocks.iter().enumerate() {
+    // From the middle outwards; of an estate industry first, then trade:
+    // what stays free lies at its far end.
+    let mut order: Vec<usize> = (0..blocks.len()).collect();
+    order.sort_by_key(|&b| {
+        let o = &blocks[b];
+        let estate = o.zone >= content::Zone::Trade;
+        let far = o.cell.map_or(0, |c| {
+            let (dx, dy) = (
+                i64::from(c.rect.x_dm + c.rect.w_dm / 2 - m.0),
+                i64::from(c.rect.y_dm + c.rect.h_dm / 2 - m.1),
+            );
+            dx * dx + dy * dy
+        });
+        (estate, std::cmp::Reverse(o.zone), far, b)
+    });
+    // Rows as far out as the town has houses for them: beyond, the
+    // blocks of the core take houses in gardens.
+    for bi in order {
+        let block = &blocks[bi];
         let Some(cell) = block.cell.filter(|c| c.cut == [0; 4]) else {
             continue;
         };
@@ -409,8 +528,8 @@ pub fn layout(
         }
         let estate = block.zone >= content::Zone::Trade;
         let (fronts, plot_style, kind) = if estate {
-            (&estates, &p.plots, Use::Detached)
-        } else if block.central {
+            (&estate_fronts, &p.plots, Use::Detached)
+        } else if block.central && !row_queue.is_empty() {
             (&rows, &p.centre.plots, Use::Row)
         } else {
             (&homes, &p.plots, Use::Detached)
@@ -424,47 +543,110 @@ pub fn layout(
                 plot_style.depth_max_m as i32 * 10
             },
             module_dm: module,
+            corner_dm: if kind == Use::Row {
+                plot_style.corner_m as i32 * 10
+            } else {
+                0
+            },
         };
-        let mut lots = cut_block(cell.rect, cell.sides.map(|s| s.is_some()), &style, rng);
+        let streets = cell.sides.map(|s| s.is_some());
+        let mut lots = if estate {
+            cut_block_with(cell.rect, streets, &style, rng, &mut asked)
+        } else {
+            let row = kind == Use::Row;
+            let (queue, lo, hi) = if row {
+                (&mut row_queue, row_lo, row_hi)
+            } else {
+                (&mut home_queue, home_lo, i32::MAX)
+            };
+            cut_block_with(cell.rect, streets, &style, rng, &mut |len, _, rng| {
+                if queue.is_empty() && !row {
+                    return split(len, &style, rng);
+                }
+                let mut out = Vec::new();
+                let mut rest = len;
+                // The widest of the next few that fits: the larger houses
+                // stand nearer the middle, and the order stays one of
+                // chance.
+                let next = |queue: &[i32], rest: i32| {
+                    let near = queue.iter().rev().take(4).enumerate();
+                    near.filter(|&(_, &w)| w <= rest)
+                        .max_by_key(|&(k, &w)| (w, std::cmp::Reverse(k)))
+                        .map(|(k, _)| k)
+                };
+                while let Some(k) = next(queue, rest) {
+                    let w = queue.remove(queue.len() - 1 - k);
+                    out.push(w);
+                    rest -= w;
+                }
+                // What is left widens the narrowest plots; a row the
+                // list ends in stays open.
+                while rest >= module && rest < lo {
+                    let Some(f) = out.iter_mut().filter(|f| **f < hi).min() else {
+                        break;
+                    };
+                    *f += module;
+                    rest -= module;
+                }
+                out
+            })
+        };
         // A town hall or church faces the market square: lots side by
         // side on that front become one plot.
-        let facing = market
-            .and_then(|mk| (0..4).find(|&k| faces(&cell.rect, k, &mk, widest, land_w as i32 * 10)));
+        let facing =
+            market.and_then(|mk| (0..4).find(|&k| faces(&cell.rect, k, &mk, widest, module)));
         let mut landmark = None;
-        if let Some(k) = facing.filter(|_| landmarks_left > 0 && !estate) {
+        if let (Some(k), Some(mk)) = (facing.filter(|_| landmarks_left > 0 && !estate), market) {
             let side = Side::ALL[k];
             let run: Vec<usize> = (0..lots.len())
                 .filter(|&i| lots[i].front == Some(side) && lots[i].front2.is_none())
                 .collect();
-            let along = |r: &CellRect| if k % 2 == 0 { r.w_dm } else { r.h_dm };
-            let mut take = 0;
-            let mut width = 0;
-            while take < run.len() && width < land_w as i32 * 10 {
-                width += along(&lots[run[take]].rect);
-                take += 1;
-            }
-            if width >= land_w as i32 * 10 {
-                let (first, last) = (lots[run[0]].rect, lots[run[take - 1]].rect);
+            let span = |r: &CellRect| {
+                if k % 2 == 0 {
+                    (r.x_dm, r.x_dm + r.w_dm)
+                } else {
+                    (r.y_dm, r.y_dm + r.h_dm)
+                }
+            };
+            let mid = {
+                let (a, b) = span(&mk);
+                a + b
+            };
+            // The lots side by side that hold it, nearest the middle of
+            // the square.
+            let window = (0..run.len())
+                .filter_map(|from| {
+                    let mut to = from;
+                    let a = span(&lots[run[from]].rect).0;
+                    while to < run.len() && span(&lots[run[to]].rect).1 - a < land_w as i32 * 10 {
+                        to += 1;
+                    }
+                    let b = span(&lots[*run.get(to)?].rect).1;
+                    Some(((a + b - mid).abs(), from, to))
+                })
+                .min();
+            if let Some((_, from, to)) = window {
+                let (first, last) = (lots[run[from]].rect, lots[run[to]].rect);
                 let (x0, y0) = (first.x_dm.min(last.x_dm), first.y_dm.min(last.y_dm));
                 let x1 = (first.x_dm + first.w_dm).max(last.x_dm + last.w_dm);
                 let y1 = (first.y_dm + first.h_dm).max(last.y_dm + last.h_dm);
-                lots[run[0]].rect = CellRect {
+                lots[run[from]].rect = CellRect {
                     x_dm: x0,
                     y_dm: y0,
                     w_dm: x1 - x0,
                     h_dm: y1 - y0,
                 };
-                landmark = Some(lots[run[0]]);
-                for &i in run[1..take].iter().rev() {
+                landmark = Some(lots[run[from]]);
+                for &i in run[from + 1..=to].iter().rev() {
                     lots.remove(i);
                 }
                 landmarks_left -= 1;
             }
         }
-        let mut prev: Option<(u32, Side)> = None;
+        let first_plot = plots.len();
+        let central = block.central && kind == Use::Row;
         for lot in &lots {
             let Some(front) = lot.front else {
-                prev = None;
                 continue;
             };
             let k = Side::ALL.iter().position(|&s| s == front).unwrap_or(0);
@@ -477,19 +659,24 @@ pub fn layout(
                 Use::Row if lot.front2.is_some() => Use::Corner,
                 k => k,
             };
-            let Some(mut plot) = lot.plot(
-                use_,
-                plot_style,
-                p,
-                m,
-                block.central,
-                bi as u32,
-                segment,
-                rng,
-            ) else {
+            let Some(mut plot) = lot.plot(use_, plot_style, p, m, central, bi as u32, segment, rng)
+            else {
                 continue;
             };
-            let id = plots.len() as u32;
+            // The largest hall the plot holds decides its forecourt and
+            // the land that stays free around the hall.
+            let hall =
+                site.hall_plots.iter().filter(|_| estate).find(|h| {
+                    h.width_m * 10 <= plot.width_dm && h.depth_min_m * 10 <= plot.depth_dm
+                });
+            if let Some(h) = hall {
+                plot.front_dm = h.front_m * 10;
+                plot.house_max_dm = (
+                    plot.width_dm.saturating_sub(2 * h.side_m * 10),
+                    plot.depth_dm.saturating_sub((h.front_m + h.back_m) * 10),
+                );
+                plot.yard = Yard::Paved;
+            }
             if is_landmark {
                 let gap = plot_style.back_min_m * 10;
                 plot.landmark = true;
@@ -500,25 +687,40 @@ pub fn layout(
                     plot.width_dm.saturating_sub(2 * gap),
                     plot.depth_dm.saturating_sub(2 * gap),
                 );
-                prev = None;
-            } else if plot.attached {
-                // Neighbours in the row, seen from the road: rows are cut
-                // towards the east and the north, which is to the right on
-                // a south and an east front.
-                if let Some((l, _)) = prev.filter(|&(_, s)| s == front) {
-                    if matches!(front, Side::South | Side::East) {
-                        plots[l as usize].right = Some(id);
-                        plot.left = Some(l);
-                    } else {
-                        plots[l as usize].left = Some(id);
-                        plot.right = Some(l);
-                    }
-                }
-                prev = Some((id, front));
-            } else {
-                prev = None;
             }
             plots.push(plot);
+        }
+        // Neighbours in a row, seen from the road: plots with the same
+        // front line that touch.
+        let mut rows: Vec<(u16, i32, i32, usize)> = (first_plot..plots.len())
+            .filter(|&i| plots[i].attached && !plots[i].landmark)
+            .map(|i| {
+                let q = &plots[i];
+                let half = q.depth_dm as i32 / 2;
+                let (along, line) = match q.front_deg {
+                    0 => (q.x_dm, q.y_dm + half),
+                    180 => (q.x_dm, q.y_dm - half),
+                    90 => (q.y_dm, q.x_dm + half),
+                    _ => (q.y_dm, q.x_dm - half),
+                };
+                (q.front_deg, line, along, i)
+            })
+            .collect();
+        rows.sort_unstable();
+        for w in rows.windows(2) {
+            let ((deg, line, a, i), (deg2, line2, b, j)) = (w[0], w[1]);
+            let touch = (plots[i].width_dm + plots[j].width_dm) as i32 / 2 == b - a;
+            if deg != deg2 || line != line2 || !touch {
+                continue;
+            }
+            // (East is to the right of a south front, north of an east one.)
+            let (l, r) = if deg == 180 || deg == 90 {
+                (i, j)
+            } else {
+                (j, i)
+            };
+            plots[l].right = Some(r as u32);
+            plots[r].left = Some(l as u32);
         }
     }
     plots
@@ -543,6 +745,7 @@ mod tests {
         fronts_dm: &FRONTS,
         depth_max_dm: 320,
         module_dm: 20,
+        corner_dm: 0,
     };
 
     fn touches(l: &CellRect, b: &CellRect, side: Side) -> bool {
