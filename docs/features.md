@@ -57,8 +57,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Stadtgenerierung
 - Spec: `docs/specs/stadtgenerierung.md`
 - Dateien: `crates/sim/src/town/`, `crates/sim/src/world.rs`, `crates/sim/src/trig.rs`
-- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
-- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`
+- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; jedes Grundstück ist ein Rechteck aus ganzen Zellen des Baurasters mit der Front an einer Straße (`crates/sim/src/town/lots.rs`), geschnitten nach dem, was die Stadt bauen will; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
+- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`, `blocks_are_tiled_with_cell_rectangles`, `lots_become_plots_with_their_front_on_the_street`, `plots_stay_inside_their_block`
 
 ## Straßennetz nach Stadtmustern
 - Thread: Stadtmuster
@@ -73,7 +73,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/stadtgenerierung.md` (Abschnitt „Straßennetz im Kugelraster“), Konzept `docs/konzepte/bauraster.md`
 - Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `crates/sim/src/town/geom.rs`, `content/worldgen/default.ron` (Abschnitt streets.net)
 - Darf nicht kaputtgehen: Jede Straße läuft entlang einer Rasterlinie und belegt ganze 2-m-Zellen; das Bauland jedes Blocks ist ein Rechteck aus ganzen Zellen; zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens 32 m auseinander; blind enden nur Hauptstraßen; `Graph::cell_blocks` liefert je Block Rechteck und Straßenklasse je Seite.
-- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells` (`crates/sim/tests/town_net.rs`), `faces_of_a_grid_are_rectangles_of_cells`
+- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`
+
 ## Wetter
 - Thread: Weltkonzept
 - Spec: `docs/specs/weltkugel.md`

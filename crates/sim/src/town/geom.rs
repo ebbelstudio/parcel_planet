@@ -130,11 +130,6 @@ impl Grid {
         }
     }
 
-    /// Whether two boxes touch the same cells.
-    pub fn same_cells(&self, a: (P, P), b: (P, P)) -> bool {
-        self.range(a.0.0, a.0.1, a.1.0, a.1.1) == self.range(b.0.0, b.0.1, b.1.0, b.1.1)
-    }
-
     /// Ids in the cells touching a box, sorted, each once.
     pub fn query(&self, a: P, b: P, out: &mut Vec<u32>) {
         out.clear();
@@ -147,48 +142,6 @@ impl Grid {
         out.sort_unstable();
         out.dedup();
     }
-}
-
-/// Two convex polygons overlap by more than `tol`.
-pub fn convex_overlap(a: &[P], b: &[P], tol: i64) -> bool {
-    for poly in [a, b] {
-        for i in 0..poly.len() {
-            let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
-            let axis = (p.1 - q.1, q.0 - p.0);
-            let len = (axis.0 * axis.0 + axis.1 * axis.1).isqrt();
-            if len == 0 {
-                continue;
-            }
-            let span = |poly: &[P]| {
-                let d = poly.iter().map(|v| v.0 * axis.0 + v.1 * axis.1);
-                (d.clone().min().unwrap_or(0), d.max().unwrap_or(0))
-            };
-            let ((a0, a1), (b0, b1)) = (span(a), span(b));
-            if a1 - b0 <= tol * len || b1 - a0 <= tol * len {
-                return false;
-            }
-        }
-    }
-    true
-}
-
-/// Squared distance from a segment to a convex polygon (0 if they touch).
-pub fn poly_segment_dist2(poly: &[P], a: P, b: P) -> i64 {
-    if inside(poly, a) || inside(poly, b) {
-        return 0;
-    }
-    let mut best = i64::MAX;
-    for i in 0..poly.len() {
-        let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
-        if crossing(a, b, p, q).is_some() {
-            return 0;
-        }
-        best = best
-            .min(dist2(project(a, b, p), p))
-            .min(dist2(project(p, q, a), a))
-            .min(dist2(project(p, q, b), b));
-    }
-    best
 }
 
 /// Drop points that lie within `tol` of the line through their kept
@@ -252,29 +205,6 @@ pub fn inside(poly: &[P], p: P) -> bool {
 /// Length of a polyline.
 pub fn length(pts: &[P]) -> i64 {
     pts.windows(2).map(|w| dist(w[0], w[1])).sum()
-}
-
-/// Point at arc length `s` on a polyline, with the index of its segment.
-pub fn along(pts: &[P], s: i64) -> (P, usize) {
-    let mut acc = 0;
-    for (i, w) in pts.windows(2).enumerate() {
-        let len = dist(w[0], w[1]);
-        if s <= acc + len || i + 2 == pts.len() {
-            let t = (s - acc).clamp(0, len);
-            if len == 0 {
-                return (w[0], i);
-            }
-            return (
-                (
-                    w[0].0 + (w[1].0 - w[0].0) * t / len,
-                    w[0].1 + (w[1].1 - w[0].1) * t / len,
-                ),
-                i,
-            );
-        }
-        acc += len;
-    }
-    (pts[0], 0)
 }
 
 /// Whether `q` lies in the core around `m`. The edge of the core is no

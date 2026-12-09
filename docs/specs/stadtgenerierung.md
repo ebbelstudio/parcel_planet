@@ -118,6 +118,22 @@ Der Straßenraum von Grundstücksgrenze zu Grundstücksgrenze ist 10 m beim Wohn
 
 Damit die Grundstücke ihre Tiefe behalten, sind die Abstände gleichlaufender Straßen (`streets.net.spacing_m`, von Achse zu Achse gemessen) um die Mehrbreite gewachsen: im Kern 60 bis 94 m, außen 82 bis 122 m. Die Blockkurzseite außen liegt damit bei 100 m, echte Orte haben 94 bis 99 m.
 
+## Grundstücke im Kugelraster (09.12.2026)
+
+Seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`) schneidet `crates/sim/src/town/lots.rs` die Grundstücke. Der frühere Zuschnitt entlang von Straßensehnen (`parcels.rs`, Stationierung nach Manor Lords) ist entfernt.
+
+- **Zellrechtecke:** Jedes Grundstück ist ein Rechteck aus ganzen 2-m-Zellen im Bauland seines Blocks, die Front liegt an einer Straße, das Haus steht mit der Front zur Straße. Spitze Grundstücke und Fächer gibt es nicht mehr.
+- **Blockschnitt:** Zwei Reihen Rücken an Rücken entlang der langen Seiten, an den Blockenden Grundstücke zur Seitenstraße. Ein Block, der für zwei Reihen zu flach ist, hat eine Reihe von Straße zu Straße. Grün bleibt nur die Mitte sehr tiefer Blöcke.
+- **Eckhäuser:** Im Kern hat jede Blockecke ein eigenes Eckgrundstück; das Eckhaus schließt die Zeile beider Straßen.
+- **Nach Bedarf:** Jedes geplante Gebäude meldet genau ein Grundstück an (`town::PlotAsk`): seine Front in einer Zeile, seine Front mit Garten oder beides. Erst werden die Zeilen des Kerns von der Mitte nach außen geschnitten; was dort keinen Platz findet, bekommt ein Gartengrundstück, die breitesten direkt am Kern. Ein Reihenhaus fasst mehr Bewohner als das kleine Haus, für das es steht, deshalb werden weniger Grundstücke angemeldet als kleine Häuser geplant sind. Ein begonnener Block wird zu Ende geschnitten, weiter außen liegen Reservegrundstücke.
+- **Gewerbe und Industrie:** Jede geplante Halle und jeder Betrieb bekommt sein Grundstück, die größten zuerst, Industrie vor Gewerbe, von der Stadt nach außen. Das Grundstück trägt Vorhof und Ränder der Halle (`HallPlot`); Zufahrt und Wendefläche regelt `hall_size`. Land, das niemand anmeldet, bleibt frei. Das Gebiet wächst nicht mehr mit, wenn die Stadt größer neu ausgelegt wird.
+- **Landmarken:** Rathaus und Kirche stehen dem Marktplatz gegenüber, auf zusammengelegten Grundstücken möglichst mittig zur Platzseite.
+- **Straßenstück:** Jedes Grundstück gehört zum nächstliegenden Teilstück entlang seiner Front (`lots::assign_segments`), auch wenn eine Blockseite über mehrere Einmündungen läuft.
+- **Gärten:** Jenseits der Zeilen steht das Haus im Garten; dort werden Gärten höchstens so oft gepflastert wie am Stadtrand.
+- **Offen:** Schrägen an Diagonalen (Stufe 2 des Netzes, `CellBlock::cut`), Ladenzeile an der Fußgängerzone, durchgesteckte Grundstücke für die größten Hallen.
+
+Bild: `docs/berichte/bilder/stadtplan-kugelraster.png`.
+
 ## Schnittstellen
 
 - Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
