@@ -58,7 +58,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/stadtgenerierung.md`
 - Dateien: `crates/sim/src/town/`, `crates/sim/src/world.rs`, `crates/sim/src/trig.rs`
 - Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; jedes Grundstück ist ein Rechteck aus ganzen Zellen des Baurasters mit der Front an einer Straße (`crates/sim/src/town/lots.rs`), geschnitten nach dem, was die Stadt bauen will; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
-- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`, `blocks_are_tiled_with_cell_rectangles`, `lots_become_plots_with_their_front_on_the_street`, `plots_stay_inside_their_block`
+- Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`, `blocks_are_tiled_with_cell_rectangles`, `lots_become_plots_with_their_front_on_the_street`, `plots_stay_inside_their_block`, `parks_have_a_kind_and_entrances_on_their_streets`, `lots_keep_clear_of_a_cut_corner`
 
 ## Straßennetz nach Stadtmustern
 - Thread: Stadtmuster

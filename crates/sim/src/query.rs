@@ -206,6 +206,13 @@ impl Game {
                     "blocks": st.blocks.iter().enumerate().map(|(i, b)| {
                         let mut v = json!(b);
                         v["id"] = json!(i);
+                        let wg = self.worldgen();
+                        let seed = self.state.settings.seed;
+                        if let Some(park) =
+                            b.park(seed, u32::from(city), i as u32, &wg.streets, wg.build_grid.module_m)
+                        {
+                            v["park"] = json!(park);
+                        }
                         v
                     }).collect::<Vec<_>>(),
                 }))
