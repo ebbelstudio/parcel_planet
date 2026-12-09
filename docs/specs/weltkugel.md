@@ -29,7 +29,7 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 | Tageszeit | Eine Weltzeit für alle Städte. Die Beleuchtung der Orbitansicht ist nur Optik. |
 | Darstellung | Vierbaum je Würfelseite, fünf Zoomstufen (Orbit, Kontinent, Region, Stadt, Straße), Rechnen relativ zur Kamera. |
 | Spielstand | Die Welt kommt aus dem Startwert: Der Spielstand speichert Startwert, Versuch des Generators und Prüfsumme des Planeten (Format 7), der Planet wird beim Laden aus genau diesem Versuch neu erzeugt und bei abweichender Prüfsumme abgelehnt. Der Stadtplan (Straßen, Blöcke, Grundstücke) liegt dagegen im Spielstand, ebenso Staaten, Flüsse der Stadtkarten und Häfen. |
-| Feines Gelände | Je Stadt eine ebene Karte um die Stadtmitte (`crates/planet/src/fine.rs`). Küste, Seen und Flüsse sind Form: Flussbett mit eigener Wasserfläche, Böschung und Uferkante, Seen mit ebener Fläche, Strand oder Steilufer je nach Höhe des Lands. Die Wasserfläche eines Flusses fällt flussabwärts nie an. Werte in `content/worldgen` unter `terrain.fine`. |
+| Feines Gelände | Je Stadt eine ebene Karte um die Stadtmitte (`engine/planet/src/fine.rs`). Küste, Seen und Flüsse sind Form: Flussbett mit eigener Wasserfläche, Böschung und Uferkante, Seen mit ebener Fläche, Strand oder Steilufer je nach Höhe des Lands. Die Wasserfläche eines Flusses fällt flussabwärts nie an. Werte in `content/worldgen` unter `terrain.fine`. |
 | Koordinaten im Spiel | `face` einer Position ist die Nummer der Stadtkarte, die Stadtmitte liegt bei (0, 0), x zeigt nach Osten, y nach Norden. |
 | Abfragen | `world.globe` liefert den Planeten grob (je Würfelseite Textzeilen mit einem Buchstaben je Biom, Höhen, Städte mit Richtung in Millionsteln, Staaten). `terrain.sample` und `terrain.patch` liefern zusätzlich `water_dm`, die Höhe der Wasserfläche über dem Punkt. |
 | Staaten auf der Karte | Nach dem Konzept Staaten, Grenzen und Verkehrsnetze (`docs/konzepte/staaten-und-verkehrsnetze.md`, Stufe 1). Das Gebiet eines Staats ist je Landmasse ein Stück, kleinere Stücke werden Wildnis. Jede Stadt liegt mindestens 10 km (`border_clearance_m`) von der Grenze zu einem anderen Staat. Jeder Staat hat ein Kürzel aus drei Buchstaben, einen Farbindex aus dem Startwert, eine Hauptstadt und die Liste seiner Nachbarn mit Landgrenze. |
@@ -58,7 +58,7 @@ Eine Welt wird nur angenommen, wenn alle Bedingungen erfüllt sind. Sonst erzeug
 
 Abgestimmt mit dem [Konzept der Stadtgenerierung](https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9). Der Stadtgenerator sieht nie die Kugel.
 
-- Koordinaten sind ganzzahlige Rasterdezimeter ab dem Ursprung der Stadt. Die Umrechnung auf die Kugel ist eine Funktion des Baurasters (`crates/planet/src/chart.rs`: `Chart::grid_pos`, `on_sphere`, `project`).
+- Koordinaten sind ganzzahlige Rasterdezimeter ab dem Ursprung der Stadt. Die Umrechnung auf die Kugel ist eine Funktion des Baurasters (`engine/planet/src/chart.rs`: `Chart::grid_pos`, `on_sphere`, `project`).
 - Die Karte hat 4 bis 8 km Radius. Gerechnet wird im Baufenster, dessen Radius aus der Ziel-Einwohnerzahl folgt. Die Formel steht in `content/worldgen`.
 - Wächst die Stadt, fordert sie einen Erweiterungsring von 250 m an.
 

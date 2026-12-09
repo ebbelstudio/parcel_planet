@@ -162,6 +162,37 @@ impl Occupancy {
         }
     }
 
+    /// Take the windows of a vehicle that covers `cover` cells behind its
+    /// front (`plan_long`): a cell is taken until the front leaves the
+    /// element `cover` hops further on.
+    pub fn add_long(&mut self, net: &RoadNet, trip: &Trip, car: u32, headway: u64, cover: usize) {
+        if let Some(first) = trip.hops.first()
+            && trip.behind != NONE
+        {
+            self.insert(
+                trip.behind,
+                Slot {
+                    in_ms: first.in_ms,
+                    until_ms: first.in_ms + headway,
+                    car,
+                },
+            );
+        }
+        let last = trip.hops.len().saturating_sub(1);
+        for (i, h) in trip.hops.iter().enumerate() {
+            let (key, entry) = net.hop_key(hop_elem(net, trip, i));
+            let out = trip.hops[(i + cover).min(last)].out_ms;
+            self.insert(
+                key,
+                Slot {
+                    in_ms: h.in_ms,
+                    until_ms: if entry { h.in_ms } else { out } + headway,
+                    car,
+                },
+            );
+        }
+    }
+
     /// Free the windows of a trip.
     pub fn release(&mut self, net: &RoadNet, trip: &Trip, car: u32) {
         if let Some(first) = trip.hops.first()
@@ -215,6 +246,21 @@ pub fn plan(
     route: &Route,
     start_ms: u64,
     headway: u64,
+) -> Option<(u32, Vec<Hop>)> {
+    plan_long(net, occ, route, start_ms, headway, 0)
+}
+
+/// `plan` for a vehicle longer than a cell (a bus): its tail still takes
+/// the `cover` cells behind its front, so each cell stays taken until the
+/// front has left the `cover` cells after it (`Occupancy::add_long`).
+/// None where a vehicle behind would run into the tail.
+pub fn plan_long(
+    net: &RoadNet,
+    occ: &Occupancy,
+    route: &Route,
+    start_ms: u64,
+    headway: u64,
+    cover: usize,
 ) -> Option<(u32, Vec<Hop>)> {
     let els = net.elems(route);
     let idx: Vec<u32> = els.iter().map(|e| net.elem_index(e.0)).collect();
@@ -282,6 +328,31 @@ pub fn plan(
             // the vehicle waits in the element before
             out_min[k - 1] = out_min[k - 1].max(t);
             k -= 1;
+            continue;
+        }
+        // the tail of a long vehicle: the elements behind stay taken until
+        // the front leaves this one; where a car or people come into such
+        // a window, the vehicle waits before that element until they are
+        // gone
+        let cells = net.cells() as u32;
+        let tail = (1..=cover.min(k)).find_map(|back| {
+            let m = k - back;
+            let (key, entry) = keys[m];
+            if entry {
+                return None;
+            }
+            let from = hops[m].in_ms;
+            let walkers = (key >= cells && !net.junctions[(key - cells) as usize].signal)
+                .then(|| occ.walker_conflict(key - cells, from, end + headway))
+                .flatten();
+            occ.conflict(key, from, end + headway).max(walkers).map(|u| (m, u))
+        });
+        if let Some((m, u)) = tail {
+            if m == 0 {
+                return None;
+            }
+            out_min[m - 1] = out_min[m - 1].max(u);
+            k = m - 1;
             continue;
         }
         hops.push(Hop {

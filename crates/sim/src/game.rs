@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 13;
+pub const SAVE_FORMAT_VERSION: u16 = 14;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -123,6 +123,8 @@ pub struct State {
     /// Citizens on their way with their planned legs (`pedestrians`): on
     /// foot, or walking to and from their car.
     pub walks: BTreeMap<u32, Walk>,
+    /// Buses on their lines (`buses`).
+    pub buses: crate::buses::Buses,
     pub firms: Vec<Firm>,
     pub vehicles: Vec<VehicleRecord>,
     pub ledger: Ledger,
@@ -233,6 +235,8 @@ pub struct Game {
     pub(crate) roads: Arc<Vec<RoadNet>>,
     /// Time windows of the cars on the road per city, from their trips.
     pub(crate) occupancy: Vec<Occupancy>,
+    /// Bus lines per city, from the road net: computed, never saved.
+    pub(crate) bus_lines: Vec<Vec<crate::buses::Line>>,
     route_scratch: crate::roads::Scratch,
     walk_scratch: crate::walkways::WalkScratch,
     /// Estimated way times in ticks; derived from the fixed road net,
@@ -317,6 +321,7 @@ impl Game {
             citizens: generated.citizens,
             cars: Cars::default(),
             walks: BTreeMap::new(),
+            buses: Default::default(),
             firms: Vec::new(),
             vehicles: Vec::new(),
             ledger: Ledger::default(),
@@ -476,6 +481,16 @@ impl Game {
                 rules.headway_ms,
             );
         }
+        let cover = content.balance.traffic.bus_cells.saturating_sub(1) as usize;
+        for (&id, run) in &state.buses.runs {
+            for leg in &run.legs {
+                occupancy[usize::from(run.city)].add_long(&roads[usize::from(run.city)], leg, id, rules.headway_ms, cover);
+            }
+        }
+        let bus_lines: Vec<Vec<crate::buses::Line>> = {
+            let mut sc = crate::roads::Scratch::default();
+            roads.iter().map(|net| crate::buses::lines(net, &content.balance.traffic, &mut sc)).collect()
+        };
         for w in state.walks.values() {
             let net = &roads[usize::from(w.city)];
             for (j, a, b) in w.crossings() {
@@ -492,6 +507,7 @@ impl Game {
             local,
             roads,
             occupancy,
+            bus_lines,
             route_scratch: Default::default(),
             walk_scratch: Default::default(),
             way_estimates: Default::default(),
@@ -877,6 +893,7 @@ impl Game {
             self.start_day(tick, &mut events);
         }
         self.weather_step(tick, &mut events);
+        self.bus_step(tick);
 
         let mut due = std::mem::take(&mut self.due);
         self.queue.pop_due(tick.0, &mut due);
@@ -886,6 +903,44 @@ impl Game {
         self.handled_citizen_events += due.len() as u64;
         self.due = due;
         events
+    }
+
+    /// Buses leave the first stop of their line on the interval and leave
+    /// the road after the last stop.
+    fn bus_step(&mut self, tick: Tick) {
+        let now = tick.0 * self.rules.tick_ms;
+        let done: Vec<u32> = self.state.buses.runs.iter().filter(|(_, r)| r.end_ms() <= now).map(|(&id, _)| id).collect();
+        for id in done {
+            if let Some(run) = self.state.buses.runs.remove(&id) {
+                let net = &self.roads[usize::from(run.city)];
+                for leg in &run.legs {
+                    self.occupancy[usize::from(run.city)].release(net, leg, id);
+                }
+            }
+        }
+        let t = &self.content.balance.traffic;
+        let day_ms = self.rules.clock.ticks_per_day * self.rules.tick_ms;
+        let starts = crate::buses::departures(t, day_ms, now.saturating_sub(self.rules.tick_ms), now);
+        if starts.is_empty() {
+            return;
+        }
+        for (ci, lines) in self.bus_lines.iter().enumerate() {
+            let net = &self.roads[ci];
+            for (li, line) in lines.iter().enumerate() {
+                for &s in &starts {
+                    let id = crate::buses::BUS_ID_BASE + self.state.buses.next_id;
+                    if let Some(run) = crate::buses::plan_run(net, &mut self.occupancy[ci], id, line, ci as u16, li as u16, s, t, self.rules.headway_ms) {
+                        self.state.buses.next_id += 1;
+                        self.state.buses.runs.insert(id, run);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Bus lines of a city (stops and routes).
+    pub fn bus_lines(&self, city: u16) -> &[crate::buses::Line] {
+        &self.bus_lines[usize::from(city)]
     }
 
     fn start_day(&mut self, tick: Tick, events: &mut Vec<EventEnvelope>) {
@@ -1238,13 +1293,20 @@ impl Game {
         (bad, first)
     }
 
-    /// Mode of a citizen's ways: by car if they own one.
-    fn way_mode(&self, c: u32) -> TravelMode {
-        let cit = &self.state.citizens;
-        if cit.car_of(c).is_some() {
-            TravelMode::Car
-        } else {
-            cit.travel_mode(c, &self.rules.modes)
+    /// Mode of a citizen's ways: by car if they own one, else by the mode
+    /// of their class; by bus only where their town has a bus line.
+    pub(crate) fn way_mode(&self, c: u32) -> TravelMode {
+        match self.state.citizens.travel_mode(c, &self.rules.modes) {
+            TravelMode::Bus => {
+                let home = self.state.citizens.home_id(c);
+                let city = self.state.buildings[home.0 as usize].city;
+                if self.bus_lines.get(usize::from(city.0)).is_some_and(|l| !l.is_empty()) {
+                    TravelMode::Bus
+                } else {
+                    TravelMode::Walk
+                }
+            }
+            m => m,
         }
     }
 
@@ -1416,7 +1478,7 @@ impl Game {
         events: &mut Vec<EventEnvelope>,
     ) {
         let i = c as usize;
-        let mode = self.state.citizens.travel_mode(c, &self.rules.modes);
+        let mode = self.way_mode(c);
         let bag = self.state.citizens.state[i] == CitizenState::AtShop as u8;
         let start = tick.0 * self.rules.tick_ms;
         let mut walk = match self.state.citizens.car_of(c) {

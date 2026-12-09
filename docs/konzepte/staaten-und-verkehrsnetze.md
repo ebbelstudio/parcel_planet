@@ -301,7 +301,7 @@ In einem Staat ohne Staatspost gibt es kein Auslandspostamt mehr. Sendungen dort
 
 ## Schnittstellen und Daten
 
-Staaten, Grenzen und Netz gehören der Welt. Die Simulation liest daraus einen kleinen Graphen für Routen und Zoll, der Client liest Linien und Flächen für die Darstellung. Die Stadt sieht davon nur, was heute schon in `crates/planet/src/site.rs` steht.
+Staaten, Grenzen und Netz gehören der Welt. Die Simulation liest daraus einen kleinen Graphen für Routen und Zoll, der Client liest Linien und Flächen für die Darstellung. Die Stadt sieht davon nur, was heute schon in `engine/planet/src/site.rs` steht.
 
 ### Datenmodell
 
@@ -400,4 +400,4 @@ Keith hat am 07.12.2026 alle elf Fragen mit Ja beantwortet. Zwei Antworten trage
 
 ## Grundlagen
 
-Dieses Konzept stützt sich auf Projektunterlagen, nicht auf neue Recherche: das Design-Dokument, das Konzept Weltkugel mit seiner Spec, das Konzept Stadtgenerierung und die Schnittstelle `crates/planet/src/site.rs`. Fahrzeiten sind eigene Rechnungen aus den Tempi im Konzept Weltkugel. Die Zahlen zu Übergängen, Flughäfen, Netzgröße und Abfertigungszeiten sind Vorschläge und noch an keiner erzeugten Welt gemessen.
+Dieses Konzept stützt sich auf Projektunterlagen, nicht auf neue Recherche: das Design-Dokument, das Konzept Weltkugel mit seiner Spec, das Konzept Stadtgenerierung und die Schnittstelle `engine/planet/src/site.rs`. Fahrzeiten sind eigene Rechnungen aus den Tempi im Konzept Weltkugel. Die Zahlen zu Übergängen, Flughäfen, Netzgröße und Abfertigungszeiten sind Vorschläge und noch an keiner erzeugten Welt gemessen.
