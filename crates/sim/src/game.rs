@@ -814,12 +814,12 @@ impl Game {
                     },
                 );
             }
-            Command::LotBuy { city, frame, rects } => {
+            Command::LotBuy { city, rects } => {
                 if city.index() >= self.state.cities.len() {
                     return Err(Reject::new(RejectCode::LotBuyUnknownCity)
                         .arg("city", i64::from(city.0)));
                 }
-                let (lot, _) = self.buy_lot(firm, city.index(), *frame, rects.clone(), tick)?;
+                let (lot, _) = self.buy_lot(firm, city.index(), rects.clone(), tick)?;
                 let treasury = Account::Country(lot.country);
                 self.state
                     .ledger

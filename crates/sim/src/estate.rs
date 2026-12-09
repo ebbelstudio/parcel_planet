@@ -1,16 +1,18 @@
 //! Land a firm buys with the lot tool (`docs/konzepte/grundstueckskauf.md`).
 //!
-//! A lot lies on the chart of a city. It has its own raster (`LotFrame`):
-//! an origin and the heading of its length axis. Its rectangles are whole
-//! metres in that frame and join edge to edge, so a firm can draw its own
-//! shapes. Land in the water, on streets, on town plots or on another lot
-//! cannot be bought. All values come from `balance/land.ron`.
+//! A lot lies on the building grid of a city (`docs/konzepte/bauraster.md`):
+//! its rectangles are whole metres in grid rows and columns, east and north
+//! of the city's grid origin, and join edge to edge, so a firm can draw its
+//! own shapes. A lot never turns, stays in one band of the planet grid (no
+//! seam, no ice) and in one country. Land in the water, on streets, on town
+//! plots or on another lot cannot be bought. All values come from
+//! `balance/land.ron`.
 
 use crate::game::Game;
 use crate::town::geom::{self, P};
-use crate::trig::{angle_of, dir};
 use content::{LandBalance, SiteRule};
-use protocol::{Account, Cents, CityId, CountryId, FirmId, LotFrame, LotId, LotRect, Tick};
+use grid::{GridPos, GridRect, RectProblem};
+use protocol::{Account, Cents, CityId, CountryId, FirmId, LotId, LotRect, Tick};
 use serde::{Deserialize, Serialize};
 
 /// A bought lot.
@@ -20,7 +22,6 @@ pub struct Lot {
     pub owner: FirmId,
     pub city: CityId,
     pub country: CountryId,
-    pub frame: LotFrame,
     pub rects: Vec<LotRect>,
     pub area_m2: u32,
     /// Price paid; land keeps this value in the balance sheet.
@@ -36,6 +37,10 @@ pub enum Problem {
     Shape,
     /// Beyond the fine ground of the city's chart.
     Outside,
+    /// Across a seam between two bands of the planet grid.
+    Seam,
+    /// On the ice cap of a pole.
+    Ice,
     Water,
     Street,
     /// A plot, block, park or square of the town.
@@ -48,7 +53,7 @@ pub enum Problem {
     License,
 }
 
-/// A problem at a point (decimetres on the chart).
+/// A problem at a point (decimetres east and north of the city origin).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Spot {
     pub problem: Problem,
@@ -103,55 +108,42 @@ const MAX_SAMPLES: i64 = 60_000;
 const COUNTRY_STEP_M: i64 = 32;
 /// Rounding slack where a lot meets a street edge.
 const TOUCH_DM: i64 = 5;
-/// How far roads are searched for snapping and access.
+/// How far roads are searched for access.
 const ROAD_SEARCH_M: i64 = 400;
 
-/// Unit axes of a frame, scale 1024: u (length) and v (90° clockwise).
-fn axes(deg: i64) -> (P, P) {
-    (dir(deg), dir(deg + 90))
-}
-
-/// Chart point (dm) of frame coordinates in decimetres.
-fn to_chart(f: &LotFrame, u_dm: i64, v_dm: i64) -> P {
-    let (a, b) = axes(i64::from(f.deg));
+/// West, south, east and north edge of a rectangle in decimetres.
+fn bounds(r: &LotRect) -> (i64, i64, i64, i64) {
+    let (x0, y0) = (i64::from(r.x_m) * 10, i64::from(r.y_m) * 10);
     (
-        i64::from(f.x_dm) + (a.0 * u_dm + b.0 * v_dm) / 1024,
-        i64::from(f.y_dm) + (a.1 * u_dm + b.1 * v_dm) / 1024,
+        x0,
+        y0,
+        x0 + i64::from(r.w_m) * 10,
+        y0 + i64::from(r.h_m) * 10,
     )
 }
 
-/// Frame coordinates (dm) of a chart point (dm).
-fn to_frame(f: &LotFrame, p: P) -> P {
-    let (a, b) = axes(i64::from(f.deg));
-    let (dx, dy) = (p.0 - i64::from(f.x_dm), p.1 - i64::from(f.y_dm));
-    ((dx * a.0 + dy * a.1) / 1024, (dx * b.0 + dy * b.1) / 1024)
+/// The point of a rectangle nearest to a point, so a problem is marked on
+/// the lot itself and not where its cause lies.
+fn clamp_into(r: &LotRect, p: P) -> P {
+    let (x0, y0, x1, y1) = bounds(r);
+    (p.0.clamp(x0, x1), p.1.clamp(y0, y1))
 }
 
-/// The point of a rectangle nearest to a chart point, so a problem is
-/// marked on the lot itself and not where its cause lies.
-fn clamp_into(f: &LotFrame, r: &LotRect, p: P) -> P {
-    let (u, v) = to_frame(f, p);
-    let (u0, v0) = (i64::from(r.u_m) * 10, i64::from(r.v_m) * 10);
-    let (u1, v1) = (u0 + i64::from(r.len_m) * 10, v0 + i64::from(r.wid_m) * 10);
-    to_chart(f, u.clamp(u0, u1), v.clamp(v0, v1))
+fn centre(r: &LotRect) -> P {
+    let (x0, y0, x1, y1) = bounds(r);
+    ((x0 + x1) / 2, (y0 + y1) / 2)
 }
 
-/// Corners of a rectangle on the chart, in decimetres.
-pub fn corners(f: &LotFrame, r: &LotRect) -> [P; 4] {
-    let (u0, v0) = (i64::from(r.u_m) * 10, i64::from(r.v_m) * 10);
-    let (u1, v1) = (u0 + i64::from(r.len_m) * 10, v0 + i64::from(r.wid_m) * 10);
-    [
-        to_chart(f, u0, v0),
-        to_chart(f, u1, v0),
-        to_chart(f, u1, v1),
-        to_chart(f, u0, v1),
-    ]
+/// Corners of a rectangle in decimetres, counter-clockwise from south-west.
+pub fn corners(r: &LotRect) -> [P; 4] {
+    let (x0, y0, x1, y1) = bounds(r);
+    [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 }
 
 pub fn area_m2(rects: &[LotRect]) -> u64 {
     rects
         .iter()
-        .map(|r| u64::from(r.len_m) * u64::from(r.wid_m))
+        .map(|r| u64::from(r.w_m) * u64::from(r.h_m))
         .sum()
 }
 
@@ -163,34 +155,34 @@ fn shared_edge_m(a: &LotRect, b: &LotRect) -> i64 {
         let hi = (a0 + a1 as i32).min(b0 + b1 as i32);
         i64::from(hi - lo)
     };
-    let (au1, av1) = (a.u_m + a.len_m as i32, a.v_m + a.wid_m as i32);
-    let (bu1, bv1) = (b.u_m + b.len_m as i32, b.v_m + b.wid_m as i32);
-    if au1 == b.u_m || bu1 == a.u_m {
-        span(a.v_m, a.wid_m, b.v_m, b.wid_m).max(0)
-    } else if av1 == b.v_m || bv1 == a.v_m {
-        span(a.u_m, a.len_m, b.u_m, b.len_m).max(0)
+    let (ax1, ay1) = (a.x_m + a.w_m as i32, a.y_m + a.h_m as i32);
+    let (bx1, by1) = (b.x_m + b.w_m as i32, b.y_m + b.h_m as i32);
+    if ax1 == b.x_m || bx1 == a.x_m {
+        span(a.y_m, a.h_m, b.y_m, b.h_m).max(0)
+    } else if ay1 == b.y_m || by1 == a.y_m {
+        span(a.x_m, a.w_m, b.x_m, b.w_m).max(0)
     } else {
         0
     }
 }
 
 fn overlaps(a: &LotRect, b: &LotRect) -> bool {
-    a.u_m < b.u_m + b.len_m as i32
-        && b.u_m < a.u_m + a.len_m as i32
-        && a.v_m < b.v_m + b.wid_m as i32
-        && b.v_m < a.v_m + a.wid_m as i32
+    a.x_m < b.x_m + b.w_m as i32
+        && b.x_m < a.x_m + a.w_m as i32
+        && a.y_m < b.y_m + b.h_m as i32
+        && b.y_m < a.y_m + a.h_m as i32
 }
 
 /// The rectangles form one valid shape: sizes, raster, no overlap, joined.
-pub fn shape_ok(b: &LandBalance, frame: &LotFrame, rects: &[LotRect]) -> bool {
+pub fn shape_ok(b: &LandBalance, rects: &[LotRect]) -> bool {
     let fine = b.fine_m as i32;
-    if rects.is_empty() || rects.len() > b.max_rects as usize || frame.deg >= 360 {
+    if rects.is_empty() || rects.len() > b.max_rects as usize {
         return false;
     }
     for r in rects {
-        let sides = [r.len_m, r.wid_m];
+        let sides = [r.w_m, r.h_m];
         if sides.iter().any(|&s| s < b.min_side_m || s > b.max_side_m)
-            || [r.u_m, r.v_m, r.len_m as i32, r.wid_m as i32]
+            || [r.x_m, r.y_m, r.w_m as i32, r.h_m as i32]
                 .iter()
                 .any(|v| v.rem_euclid(fine) != 0)
         {
@@ -217,6 +209,86 @@ pub fn shape_ok(b: &LandBalance, frame: &LotFrame, rects: &[LotRect]) -> bool {
         }
     }
     seen.iter().all(|&s| s)
+}
+
+/// Rectangles snapped to the grid from drags (from, to in metres): every
+/// drag covers the cells it touches in `step_m`, each side at least
+/// `min_side_m` and at most `max_side_m`.
+pub fn snap_drags(b: &LandBalance, drags: &[(P, P)], fine: bool) -> Vec<LotRect> {
+    let step = i64::from(if fine { b.fine_m } else { b.cell_m }).max(1);
+    let least = (i64::from(b.min_side_m) + step - 1) / step * step;
+    let max = i64::from(b.max_side_m);
+    let lo = |a: i64, c: i64| a.min(c).div_euclid(step) * step;
+    let hi = |a: i64, c: i64| (a.max(c) + step - 1).div_euclid(step) * step;
+    drags
+        .iter()
+        .map(|&(p, q)| {
+            let (x0, y0) = (lo(p.0, q.0), lo(p.1, q.1));
+            let (x1, y1) = (hi(p.0, q.0).max(x0 + least), hi(p.1, q.1).max(y0 + least));
+            LotRect {
+                x_m: x0 as i32,
+                y_m: y0 as i32,
+                w_m: (x1 - x0).min(max) as u32,
+                h_m: (y1 - y0).min(max) as u32,
+            }
+        })
+        .collect()
+}
+
+/// Where a lot breaks the planet grid: each rectangle and the whole lot must
+/// lie in one band, off the ice. Points in decimetres from the origin.
+pub fn grid_spots(g: &grid::PlanetGrid, origin: GridPos, rects: &[LotRect]) -> Vec<(Problem, P)> {
+    let to_grid = |x0: i64, y0: i64, x1: i64, y1: i64| GridRect {
+        at: g.offset(origin, x0 as i32, y0 as i32),
+        w_dm: (x1 - x0) as i32,
+        h_dm: (y1 - y0) as i32,
+    };
+    let seam_y = |row: i32| i64::from(row) * i64::from(g.row_dm()) - i64::from(origin.y_dm);
+    let spot = |problem: RectProblem, r: &LotRect| -> (Problem, P) {
+        let (x0, y0, x1, y1) = bounds(r);
+        let mid_x = (x0 + x1) / 2;
+        match problem {
+            RectProblem::Seam(row) => (Problem::Seam, clamp_into(r, (mid_x, seam_y(row)))),
+            // The edge towards the nearer pole.
+            RectProblem::Ice => (
+                Problem::Ice,
+                (mid_x, if origin.y_dm >= 0 { y1 } else { y0 }),
+            ),
+            RectProblem::Size => (Problem::Shape, (x0, y0)),
+            RectProblem::OffPlanet => (Problem::Outside, (x0, y0)),
+        }
+    };
+    let mut out: Vec<(Problem, P)> = rects
+        .iter()
+        .filter_map(|r| {
+            let (x0, y0, x1, y1) = bounds(r);
+            g.check_rect(to_grid(x0, y0, x1, y1))
+                .err()
+                .map(|e| spot(e, r))
+        })
+        .collect();
+    if out.is_empty() && rects.len() > 1 {
+        // Every piece is fine but a seam may run between two of them.
+        let b: Vec<_> = rects.iter().map(bounds).collect();
+        let x0 = b.iter().map(|r| r.0).min().unwrap_or(0);
+        let y0 = b.iter().map(|r| r.1).min().unwrap_or(0);
+        let x1 = b.iter().map(|r| r.2).max().unwrap_or(0);
+        let y1 = b.iter().map(|r| r.3).max().unwrap_or(0);
+        if let Err(e) = g.check_rect(to_grid(x0, y0, x1, y1)) {
+            let r = rects
+                .iter()
+                .min_by_key(|r| match e {
+                    RectProblem::Seam(row) => {
+                        let (_, ry0, _, ry1) = bounds(r);
+                        (seam_y(row) - ry0).abs().min((seam_y(row) - ry1).abs())
+                    }
+                    _ => 0,
+                })
+                .unwrap_or(&rects[0]);
+            out.push(spot(e, r));
+        }
+    }
+    out
 }
 
 /// A street segment near the lot: ends in dm and half its width.
@@ -283,116 +355,17 @@ impl Game {
             .map(|ci| self.state.cities[ci].country)
     }
 
-    /// The frame and rectangles of the lot tool for drags on a city's chart
-    /// (`from`, `to` in metres). The first drag sets the frame: along a
-    /// built street within reach, flush with its edge; else along the
-    /// contour lines of a slope; else north. `turn` adds 15° steps; `deg`
-    /// sets the heading outright. Rectangles are at least `min_side_m`.
-    pub fn lot_layout(
-        &self,
-        city: usize,
-        drags: &[(P, P)],
-        turn: i64,
-        deg: Option<i64>,
-        fine: bool,
-    ) -> (LotFrame, Vec<LotRect>) {
-        let b = self.land_balance();
-        let step = i64::from(if fine { b.fine_m } else { b.cell_m }).max(1);
-        let Some(&(from, _)) = drags.first() else {
-            return (LotFrame { x_dm: 0, y_dm: 0, deg: 0 }, Vec::new());
-        };
-        let a_dm = (from.0 * 10, from.1 * 10);
-        let mut frame = LotFrame {
-            x_dm: a_dm.0 as i32,
-            y_dm: a_dm.1 as i32,
-            deg: 0,
-        };
-        let snap = i64::from(b.road_snap_m) * 10;
-        let mut flush = false;
-        let near = self
-            .streets_near(city, a_dm, a_dm, snap)
-            .into_iter()
-            .filter(|s| s.built)
-            .map(|s| {
-                let p = geom::project(s.a, s.b, a_dm);
-                (geom::dist(p, a_dm) - s.half_dm, p, s)
-            })
-            .filter(|(d, _, _)| *d <= snap)
-            .min_by_key(|(d, _, _)| *d);
-        if let Some(d) = deg {
-            frame.deg = d.rem_euclid(360) as u16;
-        } else if turn == 0
-            && let Some((_, foot, s)) = near
-        {
-            // u along the street; the drag start's side of the street is +v
-            // or -v. The lot's edge v = 0 runs along the street edge.
-            let deg = angle_of(s.b.0 - s.a.0, s.b.1 - s.a.1).rem_euclid(180);
-            let (_, bv) = axes(deg);
-            let side = if (a_dm.0 - foot.0) * bv.0 + (a_dm.1 - foot.1) * bv.1 >= 0 {
-                1
-            } else {
-                -1
-            };
-            flush = true;
-            frame = LotFrame {
-                x_dm: (foot.0 + side * bv.0 * s.half_dm / 1024) as i32,
-                y_dm: (foot.1 + side * bv.1 * s.half_dm / 1024) as i32,
-                deg: deg as u16,
-            };
-        } else {
-            frame.deg = (self.slope_heading(city, from, b) + 15 * turn).rem_euclid(360) as u16;
-        }
-        let rects = drags
-            .iter()
-            .enumerate()
-            .map(|(i, &(p, q))| {
-                let (pu, pv) = to_frame(&frame, (p.0 * 10, p.1 * 10));
-                // The main rectangle starts at the street edge.
-                let pv = if flush && i == 0 { 0 } else { pv };
-                let (qu, qv) = to_frame(&frame, (q.0 * 10, q.1 * 10));
-                let lo = |x: i64, y: i64| (x.min(y)).div_euclid(step * 10) * step;
-                let hi = |x: i64, y: i64| (x.max(y) + step * 10 - 1).div_euclid(step * 10) * step;
-                let least = (i64::from(b.min_side_m) + step - 1) / step * step;
-                let (u0, u1) = (lo(pu, qu), hi(pu, qu).max(lo(pu, qu) + least));
-                let (v0, v1) = (lo(pv, qv), hi(pv, qv).max(lo(pv, qv) + least));
-                let max = i64::from(b.max_side_m);
-                LotRect {
-                    u_m: u0 as i32,
-                    v_m: v0 as i32,
-                    len_m: (u1 - u0).min(max) as u32,
-                    wid_m: (v1 - v0).min(max) as u32,
-                }
-            })
-            .collect();
-        (frame, rects)
-    }
-
-    /// Heading of the contour lines at a point, or north on flat ground.
-    fn slope_heading(&self, city: usize, at: P, b: &LandBalance) -> i64 {
-        const D: i64 = 10;
-        let h = |dx: i64, dy: i64| {
-            i64::from(self.land.spot(city as u8, at.0 + dx, at.1 + dy).height_dm)
-        };
-        let (gx, gy) = (h(D, 0) - h(-D, 0), h(0, D) - h(0, -D));
-        // Rise in dm over 2·D m; permille = rise / (20·D) · 1000.
-        let permille = (gx * gx + gy * gy).isqrt() * 1000 / (20 * D);
-        if permille >= i64::from(b.slope_align_permille) {
-            // Contour lines run across the gradient.
-            (angle_of(gx, gy) + 90).rem_euclid(180)
-        } else {
-            0
-        }
+    /// Grid origin of a city. Stand-in for `Land::origin` of the
+    /// Weltkugel thread, which gives the same 32-m point.
+    pub fn city_origin(&self, city: usize) -> GridPos {
+        let land = &self.land;
+        let a = land.charts.get(city).map_or([0, 0, 1], |c| c.chart.anchor);
+        land.grid.snap(land.grid.locate_mm(a), grid::Step::Large)
     }
 
     /// Check a lot for a firm: ground, streets, plots, other lots, country,
     /// price and fit per facility kind.
-    pub fn survey_lot(
-        &self,
-        firm: FirmId,
-        city: usize,
-        frame: &LotFrame,
-        rects: &[LotRect],
-    ) -> Survey {
+    pub fn survey_lot(&self, firm: FirmId, city: usize, rects: &[LotRect]) -> Survey {
         let b = self.land_balance();
         let mut spots: Vec<Spot> = Vec::new();
         let mut count = 0u32;
@@ -403,10 +376,11 @@ impl Game {
             }
         };
         let area = area_m2(rects);
-        if !shape_ok(b, frame, rects) {
-            flag(&mut spots, Problem::Shape, (i64::from(frame.x_dm), i64::from(frame.y_dm)));
+        if !shape_ok(b, rects) {
+            let at = rects.first().map_or((0, 0), |r| corners(r)[0]);
+            flag(&mut spots, Problem::Shape, at);
         }
-        let polys: Vec<[P; 4]> = rects.iter().map(|r| corners(frame, r)).collect();
+        let polys: Vec<[P; 4]> = rects.iter().map(corners).collect();
         let all = polys.iter().flatten();
         let lo = (
             all.clone().map(|p| p.0).min().unwrap_or(0),
@@ -420,11 +394,21 @@ impl Game {
         if lo.0 < -half_dm || lo.1 < -half_dm || hi.0 > half_dm || hi.1 > half_dm {
             flag(&mut spots, Problem::Outside, lo);
         }
+        for (problem, at) in grid_spots(&self.land.grid, self.city_origin(city), rects) {
+            flag(&mut spots, problem, at);
+        }
         let area_i = i64::try_from(area).unwrap_or(i64::MAX);
-        let shape_bad = spots.iter().any(|s| matches!(s.problem, Problem::Shape | Problem::Outside));
+        let shape_bad = spots.iter().any(|s| {
+            matches!(
+                s.problem,
+                Problem::Shape | Problem::Outside | Problem::Seam | Problem::Ice
+            )
+        });
         // Too large or broken shapes are not sampled: the answer would come
         // late and mean nothing.
-        if shape_bad || area_i > i64::from(b.max_side_m) * i64::from(b.max_side_m) * i64::from(b.max_rects) {
+        if shape_bad
+            || area_i > i64::from(b.max_side_m) * i64::from(b.max_side_m) * i64::from(b.max_rects)
+        {
             return self.finish(b, area, None, 0, 0, 0, None, 0, spots, count, rects);
         }
 
@@ -438,7 +422,7 @@ impl Game {
                 if geom::poly_segment_dist2(poly, s.a, s.b) < edge * edge {
                     let mid = ((poly[0].0 + poly[2].0) / 2, (poly[0].1 + poly[2].1) / 2);
                     let on = geom::project(s.a, s.b, mid);
-                    flag(&mut spots, Problem::Street, clamp_into(frame, rect, on));
+                    flag(&mut spots, Problem::Street, clamp_into(rect, on));
                 }
             }
         }
@@ -458,8 +442,12 @@ impl Game {
                 continue;
             }
             let (cx, cy) = (i64::from(plot.x_dm), i64::from(plot.y_dm));
-            if let Some((rect, _)) = rects.iter().zip(&polys).find(|(_, p)| geom::convex_overlap(&p[..], &c, 0)) {
-                flag(&mut spots, Problem::Plot, clamp_into(frame, rect, (cx, cy)));
+            if let Some((rect, _)) = rects
+                .iter()
+                .zip(&polys)
+                .find(|(_, p)| geom::convex_overlap(&p[..], &c, 0))
+            {
+                flag(&mut spots, Problem::Plot, clamp_into(rect, (cx, cy)));
             }
         }
         for other in &self.state.lots {
@@ -467,10 +455,8 @@ impl Game {
                 continue;
             }
             for r in &other.rects {
-                let c = corners(&other.frame, r);
-                if let Some((rect, _)) = rects.iter().zip(&polys).find(|(_, p)| geom::convex_overlap(&p[..], &c, 0)) {
-                    let mid = ((c[0].0 + c[2].0) / 2, (c[0].1 + c[2].1) / 2);
-                    flag(&mut spots, Problem::Lot, clamp_into(frame, rect, mid));
+                if let Some(rect) = rects.iter().find(|q| overlaps(q, r)) {
+                    flag(&mut spots, Problem::Lot, clamp_into(rect, centre(r)));
                 }
             }
         }
@@ -483,14 +469,29 @@ impl Game {
         let blocks: Vec<Vec<P>> = st
             .blocks
             .iter()
-            .map(|bl| bl.outline.iter().map(|&(x, y)| (i64::from(x), i64::from(y))).collect::<Vec<P>>())
+            .map(|bl| {
+                bl.outline
+                    .iter()
+                    .map(|&(x, y)| (i64::from(x), i64::from(y)))
+                    .collect::<Vec<P>>()
+            })
             .filter(|o: &Vec<P>| in_box(o))
             .collect();
         let rounds: Vec<(P, i64)> = st
             .parks
             .iter()
-            .map(|p| ((i64::from(p.x_dm), i64::from(p.y_dm)), i64::from(p.radius_dm)))
-            .chain(st.square.iter().map(|q| ((i64::from(q.x_dm), i64::from(q.y_dm)), i64::from(q.radius_dm))))
+            .map(|p| {
+                (
+                    (i64::from(p.x_dm), i64::from(p.y_dm)),
+                    i64::from(p.radius_dm),
+                )
+            })
+            .chain(st.square.iter().map(|q| {
+                (
+                    (i64::from(q.x_dm), i64::from(q.y_dm)),
+                    i64::from(q.radius_dm),
+                )
+            }))
             .collect();
         let centre = &self.state.cities[city].center;
         let centre_dm = (i64::from(centre.x_m) * 10, i64::from(centre.y_m) * 10);
@@ -499,15 +500,15 @@ impl Game {
         let mut heights: Vec<i64> = Vec::new();
         let mut weight_sum = 0i64;
         for rect in rects {
-            let mut u = i64::from(rect.u_m) * 10 + s_m * 5;
-            let u_end = i64::from(rect.u_m + rect.len_m as i32) * 10;
-            while u < u_end {
-                let mut v = i64::from(rect.v_m) * 10 + s_m * 5;
-                let v_end = i64::from(rect.v_m + rect.wid_m as i32) * 10;
-                while v < v_end {
-                    let p = to_chart(frame, u, v);
+            let (x0, y0, x1, y1) = bounds(rect);
+            let mut u = x0 + s_m * 5;
+            while u < x1 {
+                let mut v = y0 + s_m * 5;
+                while v < y1 {
+                    let p = (u, v);
                     let spot = self.land.spot(city as u8, p.0 / 10, p.1 / 10);
-                    if spot.water_dm.is_some() || self.land.is_water(city as u8, p.0 / 10, p.1 / 10) {
+                    if spot.water_dm.is_some() || self.land.is_water(city as u8, p.0 / 10, p.1 / 10)
+                    {
                         flag(&mut spots, Problem::Water, p);
                     } else if blocks.iter().any(|o| geom::inside(o, p))
                         || rounds.iter().any(|&(c, rad)| geom::dist2(c, p) < rad * rad)
@@ -521,7 +522,8 @@ impl Game {
                     n += 1;
                     heights.push(h);
                     let d = geom::dist(p, centre_dm);
-                    weight_sum += 1000 + i64::from(b.centre_extra_permille) * (radius_dm - d).max(0) / radius_dm;
+                    weight_sum += 1000
+                        + i64::from(b.centre_extra_permille) * (radius_dm - d).max(0) / radius_dm;
                     v += s_m * 10;
                 }
                 u += s_m * 10;
@@ -533,11 +535,12 @@ impl Game {
         for (rect, poly) in rects.iter().zip(&polys) {
             let mut pts: Vec<P> = poly.to_vec();
             let step = COUNTRY_STEP_M * 10;
-            let mut u = i64::from(rect.u_m) * 10;
-            while u <= i64::from(rect.u_m + rect.len_m as i32) * 10 {
-                let mut v = i64::from(rect.v_m) * 10;
-                while v <= i64::from(rect.v_m + rect.wid_m as i32) * 10 {
-                    pts.push(to_chart(frame, u, v));
+            let (x0, y0, x1, y1) = bounds(rect);
+            let mut u = x0;
+            while u <= x1 {
+                let mut v = y0;
+                while v <= y1 {
+                    pts.push((u, v));
                     v += step;
                 }
                 u += step;
@@ -570,11 +573,15 @@ impl Game {
         let road_dm = streets
             .iter()
             .filter(|s| s.built)
-            .flat_map(|s| polys.iter().map(move |p| geom::poly_segment_dist2(p, s.a, s.b).isqrt() - s.half_dm))
+            .flat_map(|s| {
+                polys
+                    .iter()
+                    .map(move |p| geom::poly_segment_dist2(p, s.a, s.b).isqrt() - s.half_dm)
+            })
             .min()
             .filter(|&d| d <= ROAD_SEARCH_M * 10)
             .map(|d| (d.max(0) / 10) as u32);
-        let shore_m = self.shore_m(city, frame, rects, s_m, b);
+        let shore_m = self.shore_m(city, rects, s_m, b);
 
         let n = n.max(1);
         let mean = hsum / n;
@@ -588,8 +595,14 @@ impl Game {
         // Average price factor over the samples, applied to the whole area.
         let factor = weight_sum / n + road_extra;
         let ground = area_i * b.price_cents_per_m2 * factor / 1000;
-        let rise = if hmax >= hmin { (hmax - hmin) as i32 } else { 0 };
-        self.finish(b, area, country, ground, levelling, rise, road_dm, shore_m, spots, count, rects)
+        let rise = if hmax >= hmin {
+            (hmax - hmin) as i32
+        } else {
+            0
+        };
+        self.finish(
+            b, area, country, ground, levelling, rise, road_dm, shore_m, spots, count, rects,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -632,27 +645,21 @@ impl Game {
     }
 
     /// Length of the lot's outer edge where the open sea lies just beyond.
-    fn shore_m(&self, city: usize, frame: &LotFrame, rects: &[LotRect], s_m: i64, b: &LandBalance) -> u32 {
+    fn shore_m(&self, city: usize, rects: &[LotRect], s_m: i64, b: &LandBalance) -> u32 {
         let out = i64::from(b.cell_m) * 10;
         let inside_any = |u: i64, v: i64| {
             rects.iter().any(|r| {
-                u >= i64::from(r.u_m) * 10
-                    && u < i64::from(r.u_m + r.len_m as i32) * 10
-                    && v >= i64::from(r.v_m) * 10
-                    && v < i64::from(r.v_m + r.wid_m as i32) * 10
+                let (x0, y0, x1, y1) = bounds(r);
+                u >= x0 && u < x1 && v >= y0 && v < y1
             })
         };
         let mut total = 0i64;
         for r in rects {
-            let (u0, v0) = (i64::from(r.u_m) * 10, i64::from(r.v_m) * 10);
-            let (u1, v1) = (u0 + i64::from(r.len_m) * 10, v0 + i64::from(r.wid_m) * 10);
+            let (u0, v0, u1, v1) = bounds(r);
             // Points just outside each edge, at sample spacing.
             let mut probe = |u: i64, v: i64| {
-                if !inside_any(u, v) {
-                    let p = to_chart(frame, u, v);
-                    if self.land.is_sea(city as u8, p.0 / 10, p.1 / 10) {
-                        total += s_m;
-                    }
+                if !inside_any(u, v) && self.land.is_sea(city as u8, u / 10, v / 10) {
+                    total += s_m;
                 }
             };
             let mut t = s_m * 5;
@@ -677,16 +684,17 @@ impl Game {
         &mut self,
         firm: FirmId,
         city: usize,
-        frame: LotFrame,
         rects: Vec<LotRect>,
         tick: Tick,
     ) -> Result<(Lot, Survey), protocol::Reject> {
         use protocol::{Reject, RejectCode};
-        let survey = self.survey_lot(firm, city, &frame, &rects);
+        let survey = self.survey_lot(firm, city, &rects);
         if let Some(p) = survey.first_problem() {
             let code = match p {
                 Problem::Shape => RejectCode::LotBuyBadShape,
                 Problem::Outside => RejectCode::LotBuyOutsideMap,
+                Problem::Seam => RejectCode::LotBuySeam,
+                Problem::Ice => RejectCode::LotBuyIce,
                 Problem::Water => RejectCode::LotBuyWater,
                 Problem::Street | Problem::Plot | Problem::Lot => RejectCode::LotBuyBlocked,
                 Problem::Country => RejectCode::LotBuyNoCountry,
@@ -698,7 +706,9 @@ impl Game {
                 .arg("x", at.0 / 10)
                 .arg("y", at.1 / 10));
         }
-        let country = survey.country.expect("a lot without problems has a country");
+        let country = survey
+            .country
+            .expect("a lot without problems has a country");
         let price = Cents(survey.ground_cents);
         let cash = self.state.ledger.balance(&Account::Firm(firm));
         if cash < price {
@@ -711,7 +721,6 @@ impl Game {
             owner: firm,
             city: CityId(city as u16),
             country,
-            frame,
             rects,
             area_m2: survey.area_m2,
             price,
@@ -723,7 +732,12 @@ impl Game {
 
     /// Land a firm owns, at the price paid.
     pub fn land_value(&self, firm: FirmId) -> i64 {
-        self.state.lots.iter().filter(|l| l.owner == firm).map(|l| l.price.0).sum()
+        self.state
+            .lots
+            .iter()
+            .filter(|l| l.owner == firm)
+            .map(|l| l.price.0)
+            .sum()
     }
 }
 
@@ -736,9 +750,9 @@ fn site_missing(
     shore_m: u32,
 ) -> Vec<&'static str> {
     let mut out = Vec::new();
-    let big = rects.iter().any(|r| {
-        r.len_m.max(r.wid_m) >= rule.min_length_m && r.len_m.min(r.wid_m) >= rule.min_width_m
-    });
+    let big = rects
+        .iter()
+        .any(|r| r.w_m.max(r.h_m) >= rule.min_length_m && r.w_m.min(r.h_m) >= rule.min_width_m);
     if !big {
         out.push("size");
     }
@@ -759,41 +773,92 @@ mod tests {
     use super::*;
 
     fn r(u: i32, v: i32, l: u32, w: u32) -> LotRect {
-        LotRect { u_m: u, v_m: v, len_m: l, wid_m: w }
+        LotRect {
+            x_m: u,
+            y_m: v,
+            w_m: l,
+            h_m: w,
+        }
     }
 
     fn balance() -> LandBalance {
-        content::ContentSet::load_repo_default().unwrap().content.balance.land
+        content::ContentSet::load_repo_default()
+            .unwrap()
+            .content
+            .balance
+            .land
     }
 
     #[test]
     fn shapes_must_join_edge_to_edge_on_the_raster() {
         let b = balance();
-        let f = LotFrame { x_dm: 0, y_dm: 0, deg: 30 };
-        assert!(shape_ok(&b, &f, &[r(0, 0, 96, 64), r(96, 16, 48, 32)]));
+        assert!(shape_ok(&b, &[r(0, 0, 96, 64), r(96, 16, 48, 32)]));
         // Only a corner in common.
-        assert!(!shape_ok(&b, &f, &[r(0, 0, 96, 64), r(96, 64, 48, 32)]));
+        assert!(!shape_ok(&b, &[r(0, 0, 96, 64), r(96, 64, 48, 32)]));
         // Overlap.
-        assert!(!shape_ok(&b, &f, &[r(0, 0, 96, 64), r(80, 0, 48, 32)]));
+        assert!(!shape_ok(&b, &[r(0, 0, 96, 64), r(80, 0, 48, 32)]));
         // Apart.
-        assert!(!shape_ok(&b, &f, &[r(0, 0, 96, 64), r(104, 0, 48, 32)]));
+        assert!(!shape_ok(&b, &[r(0, 0, 96, 64), r(104, 0, 48, 32)]));
         // Off the fine raster, too narrow, nothing.
-        assert!(!shape_ok(&b, &f, &[r(1, 0, 96, 64)]));
-        assert!(!shape_ok(&b, &f, &[r(0, 0, 96, 8)]));
-        assert!(!shape_ok(&b, &f, &[]));
+        assert!(!shape_ok(&b, &[r(1, 0, 96, 64)]));
+        assert!(!shape_ok(&b, &[r(0, 0, 96, 8)]));
+        assert!(!shape_ok(&b, &[]));
     }
 
     #[test]
-    fn frame_coordinates_go_there_and_back() {
-        let f = LotFrame { x_dm: 1234, y_dm: -560, deg: 37 };
-        for (u, v) in [(0, 0), (960, 0), (0, 640), (-320, 480)] {
-            let p = to_chart(&f, u, v);
-            let (u2, v2) = to_frame(&f, p);
-            assert!((u2 - u).abs() <= 2 && (v2 - v).abs() <= 2, "{u},{v} -> {u2},{v2}");
-        }
-        // v lies 90° clockwise of u: north frame, v points east.
-        let n = LotFrame { x_dm: 0, y_dm: 0, deg: 0 };
-        assert_eq!(to_chart(&n, 0, 100), (100, 0));
+    fn drags_snap_to_grid_cells_without_turning() {
+        let b = balance();
+        let cell = b.cell_m as i32;
+        // A drag from east to west and north to south covers the same cells.
+        let a = snap_drags(&b, &[((3, 5), (61, 41))], false);
+        let c = snap_drags(&b, &[((61, 41), (3, 5))], false);
+        assert_eq!(a, c);
+        let q = a[0];
+        assert_eq!((q.x_m.rem_euclid(cell), q.y_m.rem_euclid(cell)), (0, 0));
+        assert!(q.x_m <= 3 && q.x_m + q.w_m as i32 > 61 && q.y_m <= 5 && q.y_m + q.h_m as i32 > 41);
+        // A click makes the smallest lot; fine snapping takes the fine step.
+        let p = snap_drags(&b, &[((-7, -7), (-7, -7))], true)[0];
+        assert_eq!((p.w_m, p.h_m), (b.min_side_m, b.min_side_m));
+        assert_eq!(p.x_m.rem_euclid(b.fine_m as i32), 0);
+    }
+
+    #[test]
+    fn lots_stay_in_one_band_and_off_the_ice() {
+        let g = grid::PlanetGrid::new(
+            content::ContentSet::load_repo_default()
+                .unwrap()
+                .content
+                .worldgen["default"]
+                .planets["standard"]
+                .grid_params(),
+        );
+        // Origin 64 m south of the first seam north of the equator.
+        let seam = g.seams().into_iter().find(|&s| s > 0).unwrap();
+        let origin = GridPos {
+            x_dm: 0,
+            y_dm: seam * g.row_dm() - 640,
+        };
+        assert!(grid_spots(&g, origin, &[r(0, 0, 64, 64)]).is_empty());
+        let over = grid_spots(&g, origin, &[r(0, 32, 64, 64)]);
+        assert_eq!(over.len(), 1);
+        assert_eq!(over[0].0, Problem::Seam);
+        // Marked on the seam line inside the lot.
+        assert_eq!(over[0].1, (320, 640));
+        // Two rectangles each in their own band, joined across the seam.
+        let split = grid_spots(&g, origin, &[r(0, 0, 64, 64), r(0, 64, 64, 32)]);
+        assert_eq!(
+            split.iter().map(|s| s.0).collect::<Vec<_>>(),
+            vec![Problem::Seam]
+        );
+        // The first row of the ice cap.
+        let (_, hi) = g.rows();
+        let ice_row = (0..hi).find(|&row| !g.buildable_row(row)).unwrap();
+        let near_ice = GridPos {
+            x_dm: 0,
+            y_dm: ice_row * g.row_dm() - 320,
+        };
+        let ice = grid_spots(&g, near_ice, &[r(0, 0, 64, 64)]);
+        assert!(matches!(ice[0].0, Problem::Ice | Problem::Seam), "{ice:?}");
     }
 
     #[test]

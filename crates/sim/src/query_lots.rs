@@ -3,7 +3,7 @@
 use crate::estate::{self, Survey};
 use crate::game::Game;
 use crate::query::QueryError;
-use protocol::{CityId, Command, FirmId, LotFrame, LotRect};
+use protocol::{CityId, Command, FirmId, LotRect};
 use serde_json::{Value, json};
 
 fn invalid(name: &str, message: &str) -> QueryError {
@@ -17,10 +17,10 @@ fn invalid(name: &str, message: &str) -> QueryError {
 /// answer can still say the shape is wrong.
 const MAX_DRAGS: usize = 32;
 
-fn rect_json(frame: &LotFrame, r: &LotRect) -> Value {
-    let c = estate::corners(frame, r);
+fn rect_json(r: &LotRect) -> Value {
+    let c = estate::corners(r);
     json!({
-        "u_m": r.u_m, "v_m": r.v_m, "len_m": r.len_m, "wid_m": r.wid_m,
+        "x_m": r.x_m, "y_m": r.y_m, "w_m": r.w_m, "h_m": r.h_m,
         "corners_dm": c.iter().map(|p| [p.0, p.1]).collect::<Vec<_>>(),
     })
 }
@@ -59,16 +59,21 @@ impl Game {
                     .ok_or_else(|| invalid("firm", "expected a firm id or a viewer"))?,
             )?,
         };
-        let city = args
-            .get("city")
-            .and_then(Value::as_u64)
-            .filter(|&c| c < self.state.cities.len() as u64)
-            .ok_or_else(|| invalid("city", "expected the id of a city"))? as usize;
+        let city =
+            args.get("city")
+                .and_then(Value::as_u64)
+                .filter(|&c| c < self.state.cities.len() as u64)
+                .ok_or_else(|| invalid("city", "expected the id of a city"))? as usize;
         let drags = args
             .get("drags")
             .and_then(Value::as_array)
             .filter(|d| !d.is_empty() && d.len() <= MAX_DRAGS)
-            .ok_or_else(|| invalid("drags", "expected 1 to 32 drags [x0, y0, x1, y1] in whole metres"))?
+            .ok_or_else(|| {
+                invalid(
+                    "drags",
+                    "expected 1 to 32 drags [x0, y0, x1, y1] in whole metres",
+                )
+            })?
             .iter()
             .map(|d| {
                 let v: Vec<i64> = d
@@ -81,21 +86,17 @@ impl Game {
                 }
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let turn = args.get("turn").and_then(Value::as_i64).unwrap_or(0);
         let fine = args.get("fine").and_then(Value::as_bool).unwrap_or(false);
-        let deg = args.get("deg").and_then(Value::as_i64);
-        let (frame, rects) = self.lot_layout(city, &drags, turn, deg, fine);
-        let survey = self.survey_lot(firm, city, &frame, &rects);
+        let rects = estate::snap_drags(&self.content.balance.land, &drags, fine);
+        let survey = self.survey_lot(firm, city, &rects);
         let command = Command::LotBuy {
             city: CityId(city as u16),
-            frame,
             rects: rects.clone(),
         };
         let mut out = survey_json(&survey);
         out["firm"] = json!(firm);
         out["city"] = json!(city);
-        out["frame"] = json!(frame);
-        out["rects"] = json!(rects.iter().map(|r| rect_json(&frame, r)).collect::<Vec<_>>());
+        out["rects"] = json!(rects.iter().map(rect_json).collect::<Vec<_>>());
         out["command"] = json!(command);
         Ok(out)
     }
@@ -108,8 +109,8 @@ impl Game {
             .filter(|l| l.owner == firm)
             .map(|l| {
                 json!({
-                    "lot": l.id, "city": l.city, "country": l.country, "frame": l.frame,
-                    "rects": l.rects.iter().map(|r| rect_json(&l.frame, r)).collect::<Vec<_>>(),
+                    "lot": l.id, "city": l.city, "country": l.country,
+                    "rects": l.rects.iter().map(rect_json).collect::<Vec<_>>(),
                     "area_m2": l.area_m2, "price_cents": l.price.0, "bought_tick": l.bought,
                 })
             })

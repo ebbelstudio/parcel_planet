@@ -1470,11 +1470,6 @@ pub struct LandBalance {
     pub max_side_m: u32,
     /// Rectangles one lot may join.
     pub max_rects: u32,
-    /// A street this close turns the lot parallel to it.
-    pub road_snap_m: u32,
-    /// Without a street a slope at least this steep turns the lot along
-    /// its contour lines; flatter ground faces north.
-    pub slope_align_permille: u32,
     /// Spacing of the ground checks inside a lot.
     pub sample_m: u32,
     /// Ground price far from towns, per square metre.

@@ -1,6 +1,7 @@
 //! The lot tool (Keith 08.12.2026, `docs/konzepte/grundstueckskauf.md`):
-//! drag a rectangle on the ground, Shift adds rectangles beside it, T turns
-//! the raster by 15°, Alt snaps finer, Esc clears. The simulation lays out
+//! drag a rectangle on the ground, Shift adds rectangles beside it, Alt
+//! snaps finer, Esc clears. Rectangles follow the rows and columns of the
+//! building grid and never turn. The simulation lays out
 //! and checks the lot (`lot.preview`); this module only draws the outline
 //! and fills the buy panel on the right. "Buy" sends the `lot.buy` command
 //! the preview answered.
@@ -54,7 +55,6 @@ pub struct LotTool {
     /// Drags on the chart in whole metres: x0, y0, x1, y1.
     pub drags: Vec<[i64; 4]>,
     dragging: bool,
-    turn: i64,
     fine: bool,
     /// Last answer of `lot.preview`.
     pub preview: Option<Value>,
@@ -65,11 +65,10 @@ pub struct LotTool {
 
 impl LotTool {
     /// An active tool with these drags, as `lot.drag` sets it.
-    pub fn with_drags(drags: Vec<[i64; 4]>, turn: i64, fine: bool) -> Self {
+    pub fn with_drags(drags: Vec<[i64; 4]>, fine: bool) -> Self {
         Self {
             active: true,
             drags,
-            turn,
             fine,
             ..Default::default()
         }
@@ -78,7 +77,6 @@ impl LotTool {
     fn clear(&mut self) {
         self.drags.clear();
         self.dragging = false;
-        self.turn = 0;
         self.preview = None;
     }
 }
@@ -97,7 +95,8 @@ impl Plugin for LotPlugin {
                     input.run_if(resource_exists::<CityView>),
                     update_preview.run_if(resource_exists::<GameLink>),
                     fill_panel,
-                    draw.run_if(resource_exists::<HeightGrid>).run_if(resource_exists::<WorldStyle>),
+                    draw.run_if(resource_exists::<HeightGrid>)
+                        .run_if(resource_exists::<WorldStyle>),
                 )
                     .chain(),
             );
@@ -167,7 +166,9 @@ fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
             p.spawn(panel_body()).with_children(|b| {
                 b.spawn(named_text(
                     child("hint"),
-                    UiText::new(t("ui-lot-hint")).size(FontSize::Xs).color(ColorToken::TextSecondary),
+                    UiText::new(t("ui-lot-hint"))
+                        .size(FontSize::Xs)
+                        .color(ColorToken::TextSecondary),
                 ));
                 for line in LINES.chunks(3) {
                     b.spawn(row()).with_children(|r| {
@@ -176,7 +177,9 @@ fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
                                 c.spawn(caption(t(key)));
                                 c.spawn(named_text(
                                     child(part),
-                                    UiText::new(Label::Name(String::new())).size(FontSize::S).tabular(),
+                                    UiText::new(Label::Name(String::new()))
+                                        .size(FontSize::S)
+                                        .tabular(),
                                 ));
                             });
                         }
@@ -185,17 +188,22 @@ fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
                 for pair in (0..SITE_ROWS).collect::<Vec<_>>().chunks(2) {
                     b.spawn(row()).with_children(|r| {
                         for i in pair {
-                            r.spawn((site_cell(), UiElement::new(child(&format!("site_{i}")), K::Label)))
-                                .with_children(|c| {
-                                    c.spawn(named_text(
-                                        child(&format!("site_{i}_name")),
-                                        UiText::new(Label::Name(String::new())).size(FontSize::S).weight(FontWeight::SemiBold),
-                                    ));
-                                    c.spawn(named_text(
-                                        child(&format!("site_{i}_fit")),
-                                        UiText::new(Label::Name(String::new())).size(FontSize::Xs),
-                                    ));
-                                });
+                            r.spawn((
+                                site_cell(),
+                                UiElement::new(child(&format!("site_{i}")), K::Label),
+                            ))
+                            .with_children(|c| {
+                                c.spawn(named_text(
+                                    child(&format!("site_{i}_name")),
+                                    UiText::new(Label::Name(String::new()))
+                                        .size(FontSize::S)
+                                        .weight(FontWeight::SemiBold),
+                                ));
+                                c.spawn(named_text(
+                                    child(&format!("site_{i}_fit")),
+                                    UiText::new(Label::Name(String::new())).size(FontSize::Xs),
+                                ));
+                            });
                         }
                     });
                 }
@@ -203,11 +211,23 @@ fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
                     r.spawn(cell()).with_children(|c| {
                         c.spawn(named_text(
                             child("status"),
-                            UiText::new(Label::Name(String::new())).size(FontSize::S).weight(FontWeight::SemiBold),
+                            UiText::new(Label::Name(String::new()))
+                                .size(FontSize::S)
+                                .weight(FontWeight::SemiBold),
                         ));
                     });
-                    r.spawn(button(id(BUY_BUTTON), ButtonVariant::Primary, t("ui-lot-buy"), client(BUY)));
-                    r.spawn(button(id(CANCEL_BUTTON), ButtonVariant::Secondary, t("ui-lot-cancel"), client(CANCEL)));
+                    r.spawn(button(
+                        id(BUY_BUTTON),
+                        ButtonVariant::Primary,
+                        t("ui-lot-buy"),
+                        client(BUY),
+                    ));
+                    r.spawn(button(
+                        id(CANCEL_BUTTON),
+                        ButtonVariant::Secondary,
+                        t("ui-lot-cancel"),
+                        client(CANCEL),
+                    ));
                 });
             });
         })
@@ -256,7 +276,11 @@ fn handle_commands(
                         tool.clear();
                     }
                     CommandOutcome::Rejected { reject } => {
-                        warn!(code = "E-UI-0043", reject = reject.code.code(), "lot not bought");
+                        warn!(
+                            code = "E-UI-0043",
+                            reject = reject.code.code(),
+                            "lot not bought"
+                        );
                         tool.status = Some(reject.message_key);
                         tool.dirty = true;
                     }
@@ -310,16 +334,14 @@ fn input(
         tool.clear();
         return;
     }
-    if keys.just_pressed(KeyCode::KeyT) {
-        tool.turn += 1;
-        tool.dirty = true;
-    }
     let fine = keys.pressed(KeyCode::AltLeft) || keys.pressed(KeyCode::AltRight);
     if fine != tool.fine {
         tool.fine = fine;
         tool.dirty = true;
     }
-    let (Some(frame), Some(grid)) = (frame, grid) else { return };
+    let (Some(frame), Some(grid)) = (frame, grid) else {
+        return;
+    };
     let over_ui = hover
         .values()
         .any(|hits| hits.keys().any(|e| ui_nodes.contains(*e)));
@@ -333,7 +355,6 @@ fn input(
         let add = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);
         if !add {
             tool.drags.clear();
-            tool.turn = 0;
         }
         tool.drags.push([x, y, x, y]);
         tool.dragging = true;
@@ -354,8 +375,7 @@ pub fn preview(link: &GameLink, tool: &LotTool) -> Result<Value, String> {
     link.query(
         "lot.preview",
         &json!({
-            "viewer": PLAYER_FIRM, "city": link.city, "drags": tool.drags,
-            "turn": tool.turn, "fine": tool.fine,
+            "viewer": PLAYER_FIRM, "city": link.city, "drags": tool.drags, "fine": tool.fine,
         }),
     )
 }
@@ -405,11 +425,22 @@ fn panel_texts(tool: &LotTool) -> Vec<(UiId, Label, ColorToken)> {
         Label::Text(TextRef::key("ui-lot-square-metres").arg("m2", TextArg::Number(area))),
         plain,
     ));
-    out.push((child("price"), Label::Money(p["price_cents"].as_i64().unwrap_or(0)), plain));
-    out.push((child("levelling"), Label::Money(p["levelling_cents"].as_i64().unwrap_or(0)), plain));
+    out.push((
+        child("price"),
+        Label::Money(p["price_cents"].as_i64().unwrap_or(0)),
+        plain,
+    ));
+    out.push((
+        child("levelling"),
+        Label::Money(p["levelling_cents"].as_i64().unwrap_or(0)),
+        plain,
+    ));
     out.push((
         child("rise"),
-        Label::Text(TextRef::key("ui-lot-decimetres").arg("dm", TextArg::Number(p["rise_dm"].as_i64().unwrap_or(0)))),
+        Label::Text(
+            TextRef::key("ui-lot-decimetres")
+                .arg("dm", TextArg::Number(p["rise_dm"].as_i64().unwrap_or(0))),
+        ),
         plain,
     ));
     out.push((child("road"), metres(&p["road_m"]), plain));
@@ -429,9 +460,16 @@ fn panel_texts(tool: &LotTool) -> Vec<(UiId, Label, ColorToken)> {
                 .map(|m| format!("ui-lot-missing-{m}"))
                 .collect();
             let more = missing.len().saturating_sub(1) as i64;
-            let key = if more == 0 { "ui-lot-lacks" } else { "ui-lot-lacks-more" };
+            let key = if more == 0 {
+                "ui-lot-lacks"
+            } else {
+                "ui-lot-lacks-more"
+            };
             let mut r = TextRef::key(key);
-            r = r.arg("first", TextArg::Key(missing.first().cloned().unwrap_or_default()));
+            r = r.arg(
+                "first",
+                TextArg::Key(missing.first().cloned().unwrap_or_default()),
+            );
             r = r.arg("more", TextArg::Int(more));
             (Label::Text(r), ColorToken::StatusError)
         };
@@ -445,7 +483,11 @@ fn panel_texts(tool: &LotTool) -> Vec<(UiId, Label, ColorToken)> {
         let kind = p["problems"][0]["kind"].as_str().unwrap_or("shape");
         t(&format!("ui-lot-problem-{kind}"))
     };
-    let colour = if p["ok"] == true { ColorToken::StatusOk } else { ColorToken::StatusError };
+    let colour = if p["ok"] == true {
+        ColorToken::StatusOk
+    } else {
+        ColorToken::StatusError
+    };
     out.push((child("status"), status, colour));
     out
 }
@@ -462,7 +504,9 @@ fn fill_panel(
     }
     let texts_now = panel_texts(&tool);
     for (el, mut text) in &mut texts {
-        let Some(el_id) = el.id.as_ref() else { continue };
+        let Some(el_id) = el.id.as_ref() else {
+            continue;
+        };
         if let Some((_, label, colour)) = texts_now.iter().find(|(i, _, _)| i == el_id) {
             if text.label != *label {
                 text.label = label.clone();
@@ -479,7 +523,9 @@ fn fill_panel(
         .unwrap_or(0);
     let panel = id(PANEL);
     for (el, mut node) in &mut nodes {
-        let Some(el_id) = el.id.as_ref() else { continue };
+        let Some(el_id) = el.id.as_ref() else {
+            continue;
+        };
         let shown = if *el_id == panel {
             tool.active
         } else if let Some(i) = el_id
@@ -503,9 +549,13 @@ fn fill_panel(
             continue;
         }
         if can_buy && disabled {
-            commands.entity(entity).remove::<bevy::ui::InteractionDisabled>();
+            commands
+                .entity(entity)
+                .remove::<bevy::ui::InteractionDisabled>();
         } else if !can_buy && !disabled {
-            commands.entity(entity).insert(bevy::ui::InteractionDisabled);
+            commands
+                .entity(entity)
+                .insert(bevy::ui::InteractionDisabled);
         }
     }
 }
@@ -535,7 +585,11 @@ fn draw(
         return;
     }
     let ok = p["ok"] == true;
-    let line = color(theme.tokens.color(if ok { ColorToken::SurfaceBase } else { ColorToken::AccentPrimary }));
+    let line = color(theme.tokens.color(if ok {
+        ColorToken::SurfaceBase
+    } else {
+        ColorToken::AccentPrimary
+    }));
     let bad = color(theme.tokens.color(ColorToken::StatusError));
     let at = |x_dm: i64, y_dm: i64| {
         let (x, y) = (x_dm as f64 / 10.0, y_dm as f64 / 10.0);
@@ -567,8 +621,16 @@ fn draw(
             continue;
         };
         let c = at(x, y);
-        gizmos.line(c + Vec3::new(-cross, 0.0, -cross), c + Vec3::new(cross, 0.0, cross), bad);
-        gizmos.line(c + Vec3::new(-cross, 0.0, cross), c + Vec3::new(cross, 0.0, -cross), bad);
+        gizmos.line(
+            c + Vec3::new(-cross, 0.0, -cross),
+            c + Vec3::new(cross, 0.0, cross),
+            bad,
+        );
+        gizmos.line(
+            c + Vec3::new(-cross, 0.0, cross),
+            c + Vec3::new(cross, 0.0, -cross),
+            bad,
+        );
     }
 }
 
@@ -602,10 +664,19 @@ mod tests {
             ..default()
         };
         let texts = panel_texts(&tool);
-        let find = |part: &str| texts.iter().find(|(i, _, _)| *i == child(part)).unwrap().1.clone();
+        let find = |part: &str| {
+            texts
+                .iter()
+                .find(|(i, _, _)| *i == child(part))
+                .unwrap()
+                .1
+                .clone()
+        };
         assert_eq!(find("status").key(), Some("ui-lot-problem-water"));
         assert_eq!(find("road").key(), Some("ui-lot-none"));
-        let Label::Text(lacks) = find("site_0_fit") else { panic!() };
+        let Label::Text(lacks) = find("site_0_fit") else {
+            panic!()
+        };
         assert_eq!(lacks.key, "ui-lot-lacks-more");
         assert_eq!(lacks.args[0].1, TextArg::Key("ui-lot-missing-road".into()));
         assert_eq!(lacks.args[1].1, TextArg::Int(1));

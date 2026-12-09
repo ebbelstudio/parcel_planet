@@ -18,7 +18,7 @@ pub mod replay;
 pub mod units;
 
 pub use command::{
-    COMMAND_VERSION, Command, CommandEnvelope, CommandOutcome, LotFrame, LotRect, ServiceRef,
+    COMMAND_VERSION, Command, CommandEnvelope, CommandOutcome, LotRect, ServiceRef,
 };
 pub use event::{
     Account, Cause, CitizenActivity, Event, EventEnvelope, EventId, LicenseIssue, MoneyReason,

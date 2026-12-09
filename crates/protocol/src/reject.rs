@@ -40,6 +40,10 @@ pub enum RejectCode {
     LotBuyBadShape,
     #[serde(rename = "lot.buy.outside_map")]
     LotBuyOutsideMap,
+    #[serde(rename = "lot.buy.seam")]
+    LotBuySeam,
+    #[serde(rename = "lot.buy.ice")]
+    LotBuyIce,
     #[serde(rename = "lot.buy.water")]
     LotBuyWater,
     #[serde(rename = "lot.buy.blocked")]
@@ -53,7 +57,7 @@ pub enum RejectCode {
 }
 
 impl RejectCode {
-    pub const ALL: [RejectCode; 21] = [
+    pub const ALL: [RejectCode; 23] = [
         RejectCode::UnsupportedVersion,
         RejectCode::UnknownFirm,
         RejectCode::VehicleBuyUnknownModel,
@@ -70,6 +74,8 @@ impl RejectCode {
         RejectCode::LotBuyUnknownCity,
         RejectCode::LotBuyBadShape,
         RejectCode::LotBuyOutsideMap,
+        RejectCode::LotBuySeam,
+        RejectCode::LotBuyIce,
         RejectCode::LotBuyWater,
         RejectCode::LotBuyBlocked,
         RejectCode::LotBuyNoCountry,
@@ -96,6 +102,8 @@ impl RejectCode {
             RejectCode::LotBuyUnknownCity => "lot.buy.unknown_city",
             RejectCode::LotBuyBadShape => "lot.buy.bad_shape",
             RejectCode::LotBuyOutsideMap => "lot.buy.outside_map",
+            RejectCode::LotBuySeam => "lot.buy.seam",
+            RejectCode::LotBuyIce => "lot.buy.ice",
             RejectCode::LotBuyWater => "lot.buy.water",
             RejectCode::LotBuyBlocked => "lot.buy.blocked",
             RejectCode::LotBuyNoCountry => "lot.buy.no_country",

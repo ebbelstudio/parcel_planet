@@ -15,15 +15,15 @@ Stand 08.12.2026. Vorgaben von Keith (08.12.2026), eingetragen im Design-Dokumen
 ## Ablauf
 
 1. Werkzeug „Grundstück kaufen“ in der Leiste wählen. Linke Maus zieht jetzt ein Rechteck statt die Kamera zu schieben.
-2. Das Spiel legt den Rahmen fest: Ausrichtung nach der nächsten Straße (bis 40 m entfernt), sonst nach den Höhenlinien des Hangs, sonst nach Norden. Kanten rasten auf das Raster ein.
+2. Die Kanten rasten auf Zeilen und Spalten des Kugelrasters ein (Bauraster, 09.12.2026). Ein Grundstück dreht sich nie; Straßen liegen nach der Umstellung selbst auf Rasterlinien, darum liegt ein Grundstück von selbst parallel zu ihnen.
 3. Mit gedrückter Umschalttaste zieht der Spieler weitere Rechtecke. Sie liegen im selben Raster wie das Hauptrechteck und müssen an einer Kante anliegen.
 4. Felder im Wasser, auf Straßen, auf Grundstücken der Stadt oder auf fremden Grundstücken färben sich rot. Solange ein Feld rot ist, ist Kaufen gesperrt.
 5. Rechts steht der Dialog: Fläche, Bodenpreis, geschätzte Planierkosten, Staat, Zufahrt, Eignung je Anlagentyp mit dem Grund, falls nicht geeignet. „Kaufen“ schickt das Kommando `lot.buy`.
 
 ## Technik
 
-- Ein Grundstück gehört zu einer Stadtkarte (`face`) und hat einen Rahmen: Ursprung und Richtung auf der Karte. Die Rechtecke stehen in ganzen Rasterfeldern dieses Rahmens. Darin baut später der Raster-Editor.
-- `lot.preview` (Abfrage) rechnet Rahmen, Felder, Preis, Eignung und Probleme. Client und `pp-headless` benutzen dieselbe Abfrage. `lot.buy` (Kommando) prüft alles erneut und bucht den Preis an die Staatskasse.
+- Ein Grundstück gehört zu einer Stadt. Seine Rechtecke stehen in ganzen Metern östlich und nördlich des Rasterursprungs der Stadt (`Land::origin`), also in Zeilen und Spalten des Kugelrasters. Jedes Rechteck und das ganze Grundstück liegen in einem Band: keine Naht, kein Eis (`check_rect`, Ablehnungen `lot.buy.seam` und `lot.buy.ice`). Darin baut später der Raster-Editor.
+- `lot.preview` (Abfrage) rechnet Felder, Preis, Eignung und Probleme. Client und `pp-headless` benutzen dieselbe Abfrage. `lot.buy` (Kommando) prüft alles erneut und bucht den Preis an die Staatskasse.
 - Prüfungen: jedes Feld auf Wasser, Straße, Stadtgrundstück, fremdes Grundstück, innerhalb der Stadtkarte, ein Staat.
 - Preis: Fläche × Bodenwert je m² (aus `balance/land.ron`, teurer nahe der Stadtmitte und an der Straße) plus geschätzte Planierkosten aus dem Höhenunterschied. Planiert wird erst beim Bauen.
 - Eignung: je Anlagentyp in `content/sites/` Mindestlänge, Mindestbreite, größter Höhenunterschied, Uferkante zum Meer, Zufahrt. Die Pflichtgebäude kommen später in dieselben Dateien.

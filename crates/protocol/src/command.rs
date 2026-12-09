@@ -18,23 +18,16 @@ pub enum ServiceRef {
     AddOn(AddOnId),
 }
 
-/// The local raster of a lot on the chart of a city: origin in decimetres
-/// east and north of the chart's centre, `deg` the compass heading of the
-/// length axis (u). The width axis (v) points 90 degrees clockwise of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct LotFrame {
-    pub x_dm: i32,
-    pub y_dm: i32,
-    pub deg: u16,
-}
-
-/// One rectangle of a lot in its frame, in whole metres.
+/// One rectangle of a lot in whole metres on the building grid of its
+/// city: `x_m` east and `y_m` north of the city's grid origin, `w_m` wide
+/// (east) and `h_m` high (north). Lots follow grid rows and columns and
+/// never turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct LotRect {
-    pub u_m: i32,
-    pub v_m: i32,
-    pub len_m: u32,
-    pub wid_m: u32,
+    pub x_m: i32,
+    pub y_m: i32,
+    pub w_m: u32,
+    pub h_m: u32,
 }
 
 /// A game command. Names follow `<area>.<verb>`. Every command is something
@@ -55,12 +48,11 @@ pub enum Command {
     /// Buy the postal licence of a country whose state post is gone.
     #[serde(rename = "license.buy")]
     LicenseBuy { country: CountryId },
-    /// Buy land: one or more joined rectangles in one frame on the chart
-    /// of a city. `lot.preview` gives a valid frame and rectangles.
+    /// Buy land: one or more joined rectangles on the building grid of a
+    /// city. `lot.preview` gives valid rectangles.
     #[serde(rename = "lot.buy")]
     LotBuy {
         city: CityId,
-        frame: LotFrame,
         rects: Vec<LotRect>,
     },
 }

@@ -9,7 +9,13 @@ use std::sync::{Arc, OnceLock};
 fn content() -> Arc<ContentSet> {
     static CONTENT: OnceLock<Arc<ContentSet>> = OnceLock::new();
     CONTENT
-        .get_or_init(|| Arc::new(ContentSet::load_repo_default().expect("valid content").content))
+        .get_or_init(|| {
+            Arc::new(
+                ContentSet::load_repo_default()
+                    .expect("valid content")
+                    .content,
+            )
+        })
         .clone()
 }
 
@@ -18,11 +24,14 @@ fn new_game(seed: u64) -> Game {
     Game::new(s, content()).expect("game starts").0
 }
 
-/// Preview with the heading fixed to north (u north, v east), so a drag
-/// from (x, y) to (x + w, y + l) is a rectangle of l × w.
+/// Preview of drags in the first city: a drag from (x, y) to (x + w, y + h)
+/// is a rectangle w wide (east) and h high (north).
 fn north(g: &Game, drags: Value) -> Value {
-    g.query("lot.preview", &json!({"firm": 0, "city": 0, "drags": drags, "deg": 0}))
-        .unwrap()
+    g.query(
+        "lot.preview",
+        &json!({"firm": 0, "city": 0, "drags": drags}),
+    )
+    .unwrap()
 }
 
 fn buy(g: &mut Game, seq: u64, preview: &Value) -> CommandOutcome {
@@ -59,8 +68,8 @@ fn sheet(g: &Game) -> Value {
     g.query("firm.balance_sheet", &json!({"firm": 0})).unwrap()
 }
 
-/// Free dry land 500 m north of the small test town.
-const FREE: [i64; 4] = [0, 500, 96, 564];
+/// Free dry land about 500 m north of the small test town.
+const FREE: [i64; 4] = [0, 504, 96, 568];
 
 #[test]
 fn land_is_bought_once_and_keeps_its_value() {
@@ -68,8 +77,8 @@ fn land_is_bought_once_and_keeps_its_value() {
     let p = north(&g, json!([FREE]));
     assert_eq!(p["ok"], true, "{p}");
     assert_eq!(p["area_m2"], 96 * 64);
-    assert_eq!(p["rects"][0]["len_m"], 64);
-    assert_eq!(p["rects"][0]["wid_m"], 96);
+    assert_eq!(p["rects"][0]["w_m"], 96);
+    assert_eq!(p["rects"][0]["h_m"], 64);
     let price = p["price_cents"].as_i64().unwrap();
     // Near the town the ground costs more than far out.
     let far = north(&g, json!([[0, 4000, 96, 4064]]));
@@ -88,7 +97,11 @@ fn land_is_bought_once_and_keeps_its_value() {
             amount: Cents(price),
             reason: MoneyReason::LandPurchase,
         }));
-    assert!(events.iter().any(|e| matches!(e.event, Event::LotBought { area_m2: 6144, .. })));
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e.event, Event::LotBought { area_m2: 6144, .. }))
+    );
     let after = sheet(&g);
     assert_eq!(
         after["cash_cents"].as_i64().unwrap(),
@@ -111,12 +124,12 @@ fn land_is_bought_once_and_keeps_its_value() {
 fn joined_rectangles_make_one_lot_and_apart_they_do_not() {
     let g = new_game(3);
     // A second rectangle east of the first, sharing 32 m of its edge.
-    let joined = north(&g, json!([FREE, [96, 500, 144, 532]]));
+    let joined = north(&g, json!([FREE, [96, 504, 144, 536]]));
     assert_eq!(joined["ok"], true, "{joined}");
     assert_eq!(joined["area_m2"], 96 * 64 + 48 * 32);
-    let apart = north(&g, json!([FREE, [120, 500, 168, 532]]));
+    let apart = north(&g, json!([FREE, [120, 504, 168, 536]]));
     assert_eq!(kinds(&apart), ["shape"]);
-    let corner = north(&g, json!([FREE, [96, 564, 144, 596]]));
+    let corner = north(&g, json!([FREE, [96, 568, 144, 600]]));
     assert_eq!(kinds(&corner), ["shape"]);
 }
 
@@ -130,49 +143,57 @@ fn water_streets_and_town_plots_cannot_be_bought() {
     // The town centre.
     let town = north(&g, json!([[-48, -48, 48, 48]]));
     let k = kinds(&town);
-    assert!(k.contains(&"street".to_string()) && k.contains(&"plot".to_string()), "{k:?}");
+    assert!(
+        k.contains(&"street".to_string()) && k.contains(&"plot".to_string()),
+        "{k:?}"
+    );
     // Problems are marked on the lot itself, not where their cause lies.
     for p in town["problems"].as_array().unwrap() {
         let (x, y) = (p["x_dm"].as_i64().unwrap(), p["y_dm"].as_i64().unwrap());
-        assert!((-480..=480).contains(&x) && (-480..=480).contains(&y), "{p}");
+        assert!(
+            (-480..=480).contains(&x) && (-480..=480).contains(&y),
+            "{p}"
+        );
     }
     assert_eq!(reject_of(buy(&mut g, 1, &town)), RejectCode::LotBuyBlocked);
 }
 
+/// Lots lie in rows and columns of the building grid and never turn
+/// (docs/konzepte/bauraster-umstellung.md).
 #[test]
-fn a_lot_near_a_street_turns_along_it_and_starts_at_its_edge() {
-    let g = new_game(3);
-    let st = g.query("city.streets", &json!({"city": 0})).unwrap();
-    let nodes = st["nodes"].as_array().unwrap();
-    let node = |i: &Value| {
-        let n = &nodes[i.as_u64().unwrap() as usize];
-        (n[0].as_i64().unwrap(), n[1].as_i64().unwrap())
-    };
-    // The longest built street.
-    let seg = st["segments"]
+fn a_lot_follows_grid_rows_and_columns() {
+    let mut g = new_game(3);
+    let cell = content().balance.land.cell_m as i64;
+    // Dragged from north-east to south-west, off the cell lines.
+    let p = north(&g, json!([[93, 561, 3, 503]]));
+    assert_eq!(p["ok"], true, "{p}");
+    let r = &p["rects"][0];
+    let (x, y) = (r["x_m"].as_i64().unwrap(), r["y_m"].as_i64().unwrap());
+    let (w, h) = (r["w_m"].as_i64().unwrap(), r["h_m"].as_i64().unwrap());
+    assert!([x, y, w, h].iter().all(|v| v % cell == 0), "{r}");
+    assert!(x <= 3 && x + w >= 93 && y <= 503 && y + h >= 561, "{r}");
+    // Corners run along the axes: no turned frame.
+    let c: Vec<(i64, i64)> = r["corners_dm"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|s| s["built"] == true)
-        .max_by_key(|s| {
-            let (a, b) = (node(&s["a"]), node(&s["b"]));
-            (a.0 - b.0).pow(2) + (a.1 - b.1).pow(2)
-        })
-        .unwrap();
-    let (a, b) = (node(&seg["a"]), node(&seg["b"]));
-    let deg = sim::trig::angle_of(b.0 - a.0, b.1 - a.1).rem_euclid(180);
-    // 15 m beside the middle of the street, then 40 m further out.
-    let (nx, ny) = sim::trig::dir(deg + 90);
-    let mid = ((a.0 + b.0) / 2, (a.1 + b.1) / 2);
-    let at = |d: i64| ((mid.0 + nx * d / 1024) / 10, (mid.1 + ny * d / 1024) / 10);
-    let (s, e) = (at(150), at(550));
-    let p = g
-        .query("lot.preview", &json!({"firm": 0, "city": 0, "drags": [[s.0, s.1, e.0, e.1]]}))
-        .unwrap();
-    let frame_deg = p["frame"]["deg"].as_i64().unwrap();
-    assert_eq!(frame_deg.rem_euclid(180), deg, "{p}");
-    assert_eq!(p["road_m"], 0, "flush with the street edge: {p}");
-    assert!(!kinds(&p).contains(&"street".to_string()), "{p}");
+        .map(|q| (q[0].as_i64().unwrap(), q[1].as_i64().unwrap()))
+        .collect();
+    assert_eq!(
+        c,
+        [
+            (x * 10, y * 10),
+            ((x + w) * 10, y * 10),
+            ((x + w) * 10, (y + h) * 10),
+            (x * 10, (y + h) * 10)
+        ]
+    );
+    // A rectangle off the raster is not bought.
+    let mut command: Value = p["command"].clone();
+    command["lot.buy"]["rects"][0]["x_m"] = json!(x + 1);
+    let mut bad = p.clone();
+    bad["command"] = command;
+    assert_eq!(reject_of(buy(&mut g, 0, &bad)), RejectCode::LotBuyBadShape);
 }
 
 #[test]
@@ -183,8 +204,14 @@ fn land_costs_money_the_firm_must_have() {
     let big = north(&g, json!([[0, 4000, 352, 4352]]));
     assert_eq!(big["ok"], true, "{big}");
     assert!(big["price_cents"].as_i64().unwrap() > sheet(&g)["cash_cents"].as_i64().unwrap());
-    assert_eq!(reject_of(buy(&mut g, 0, &big)), RejectCode::LotBuyInsufficientFunds);
-    assert_eq!(g.query("firm.lots", &json!({"firm": 0})).unwrap()["lots"], json!([]));
+    assert_eq!(
+        reject_of(buy(&mut g, 0, &big)),
+        RejectCode::LotBuyInsufficientFunds
+    );
+    assert_eq!(
+        g.query("firm.lots", &json!({"firm": 0})).unwrap()["lots"],
+        json!([])
+    );
 }
 
 #[test]
@@ -202,9 +229,23 @@ fn the_dialog_says_what_a_lot_is_good_for() {
     };
     // Far from any street: a depot fits by size but has no access.
     let depot = fit(&small, "depot")["missing"].clone();
-    assert!(depot.as_array().unwrap().contains(&json!("road")) && !depot.as_array().unwrap().contains(&json!("size")), "{depot}");
-    assert!(fit(&small, "cargo_airport")["missing"].as_array().unwrap().contains(&json!("size")));
-    assert!(fit(&small, "seaport")["missing"].as_array().unwrap().contains(&json!("shore")));
+    assert!(
+        depot.as_array().unwrap().contains(&json!("road"))
+            && !depot.as_array().unwrap().contains(&json!("size")),
+        "{depot}"
+    );
+    assert!(
+        fit(&small, "cargo_airport")["missing"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("size"))
+    );
+    assert!(
+        fit(&small, "seaport")["missing"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("shore"))
+    );
 }
 
 /// Land lies wholly in one country: never across a border or in the
@@ -212,7 +253,7 @@ fn the_dialog_says_what_a_lot_is_good_for() {
 #[test]
 fn land_lies_wholly_in_one_country() {
     let mut g = new_game(3);
-    let at = |city: u64, x: i64, y: i64| json!({"firm": 0, "city": city, "drags": [[x, y, x + 64, y + 64]], "deg": 0});
+    let at = |city: u64, x: i64, y: i64| json!({"firm": 0, "city": city, "drags": [[x, y, x + 64, y + 64]]});
     // Places of the test planet (seed 3): wilderness alone, the edge of the
     // home country, and the edge of a foreign one.
     let wild = g.query("lot.preview", &at(0, 2000, -7000)).unwrap();
@@ -220,9 +261,18 @@ fn land_lies_wholly_in_one_country() {
     assert_eq!(wild["country"], Value::Null);
     let edge = g.query("lot.preview", &at(0, -5000, -3000)).unwrap();
     assert_eq!(kinds(&edge), ["country"], "{edge}");
-    assert_eq!(reject_of(buy(&mut g, 0, &edge)), RejectCode::LotBuyNoCountry);
+    assert_eq!(
+        reject_of(buy(&mut g, 0, &edge)),
+        RejectCode::LotBuyNoCountry
+    );
     let border = g.query("lot.preview", &at(1, 0, 4000)).unwrap();
     assert!(kinds(&border).contains(&"country".to_string()), "{border}");
-    assert_eq!(reject_of(buy(&mut g, 1, &border)), RejectCode::LotBuyNoCountry);
-    assert_eq!(g.query("firm.lots", &json!({"firm": 0})).unwrap()["lots"], json!([]));
+    assert_eq!(
+        reject_of(buy(&mut g, 1, &border)),
+        RejectCode::LotBuyNoCountry
+    );
+    assert_eq!(
+        g.query("firm.lots", &json!({"firm": 0})).unwrap()["lots"],
+        json!([])
+    );
 }

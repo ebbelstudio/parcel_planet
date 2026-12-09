@@ -132,7 +132,7 @@ ui-minimap-collapse = Show or hide the map
 ui-minimap-network = Show or hide the long-distance network
 
 ui-lot-title = Buy land
-ui-lot-hint = Drag · Shift: add · T: turn · Alt: fine · Esc: restart
+ui-lot-hint = Drag · Shift: add · Alt: fine · Esc: restart
 ui-lot-area = Area
 ui-lot-price = Price
 ui-lot-levelling = Levelling
@@ -156,6 +156,8 @@ ui-lot-ready = Ready to buy.
 ui-lot-bought = Land bought.
 ui-lot-problem-shape = Areas too small, too large or not joined.
 ui-lot-problem-outside = Outside the land that can be built on.
+ui-lot-problem-seam = Crosses a seam of the building grid.
+ui-lot-problem-ice = On the ice of the polar cap.
 ui-lot-problem-water = Part of it lies in the water.
 ui-lot-problem-street = A street lies on the area.
 ui-lot-problem-plot = Town plots lie on the area.

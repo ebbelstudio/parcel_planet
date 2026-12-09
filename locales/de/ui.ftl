@@ -136,7 +136,7 @@ ui-minimap-network = Fernnetz zeigen oder verbergen
 
 # Werkzeug „Grundstück kaufen“: schmales Panel rechts (Kaufdialog), Werte in drei Spalten: Beschriftungen höchstens 14 Zeichen. „Planieren“ ist eine Schätzung, bezahlt wird beim Bauen.
 ui-lot-title = Grundstück kaufen
-ui-lot-hint = Ziehen · Umschalt: anfügen · T: drehen · Alt: fein · Esc: neu
+ui-lot-hint = Ziehen · Umschalt: anfügen · Alt: fein · Esc: neu
 ui-lot-area = Fläche
 ui-lot-price = Kaufpreis
 ui-lot-levelling = Planieren
@@ -165,6 +165,8 @@ ui-lot-ready = Kann gekauft werden.
 ui-lot-bought = Grundstück gekauft.
 ui-lot-problem-shape = Flächen zu klein, zu groß oder nicht aneinander.
 ui-lot-problem-outside = Außerhalb des bebaubaren Gebiets.
+ui-lot-problem-seam = Über einer Naht des Baurasters.
+ui-lot-problem-ice = Auf dem Eis der Polkappe.
 ui-lot-problem-water = Ein Teil liegt im Wasser.
 ui-lot-problem-street = Eine Straße liegt auf der Fläche.
 ui-lot-problem-plot = Grundstücke der Stadt liegen auf der Fläche.
