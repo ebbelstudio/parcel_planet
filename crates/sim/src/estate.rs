@@ -399,14 +399,6 @@ impl Game {
             .map(|ci| self.state.cities[ci].country)
     }
 
-    /// Grid origin of a city. Stand-in for `Land::origin` of the
-    /// Weltkugel thread, which gives the same 32-m point.
-    pub fn city_origin(&self, city: usize) -> GridPos {
-        let land = &self.land;
-        let a = land.charts.get(city).map_or([0, 0, 1], |c| c.chart.anchor);
-        land.grid.snap(land.grid.locate_mm(a), grid::Step::Large)
-    }
-
     /// Check a lot for a firm: ground, streets, plots, other lots, country,
     /// price and fit per facility kind.
     pub fn survey_lot(&self, firm: FirmId, city: usize, rects: &[LotRect]) -> Survey {
@@ -438,7 +430,7 @@ impl Game {
         if lo.0 < -half_dm || lo.1 < -half_dm || hi.0 > half_dm || hi.1 > half_dm {
             flag(&mut spots, Problem::Outside, lo);
         }
-        for (problem, at) in grid_spots(&self.land.grid, self.city_origin(city), rects) {
+        for (problem, at) in grid_spots(&self.land.grid, self.land.origin(city as u8), rects) {
             flag(&mut spots, problem, at);
         }
         let area_i = i64::try_from(area).unwrap_or(i64::MAX);
