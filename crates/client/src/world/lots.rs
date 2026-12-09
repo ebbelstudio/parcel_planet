@@ -34,9 +34,10 @@ pub const PANEL: &str = "hud.lot.panel";
 const BUY_BUTTON: &str = "hud.lot.panel.buy";
 const CANCEL_BUTTON: &str = "hud.lot.panel.cancel";
 /// Lines of the panel: id part and label key.
-const LINES: [(&str, &str); 6] = [
+const LINES: [(&str, &str); 7] = [
     ("area", "ui-lot-area"),
     ("price", "ui-lot-price"),
+    ("tax", "ui-lot-tax"),
     ("levelling", "ui-lot-levelling"),
     ("rise", "ui-lot-rise"),
     ("road", "ui-lot-road"),
@@ -170,7 +171,7 @@ fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
                         .size(FontSize::Xs)
                         .color(ColorToken::TextSecondary),
                 ));
-                for line in LINES.chunks(3) {
+                for line in LINES.chunks(4) {
                     b.spawn(row()).with_children(|r| {
                         for (part, key) in line {
                             r.spawn(cell()).with_children(|c| {
@@ -428,6 +429,11 @@ fn panel_texts(tool: &LotTool) -> Vec<(UiId, Label, ColorToken)> {
     out.push((
         child("price"),
         Label::Money(p["price_cents"].as_i64().unwrap_or(0)),
+        plain,
+    ));
+    out.push((
+        child("tax"),
+        Label::Money(p["tax_cents_per_day"].as_i64().unwrap_or(0)),
         plain,
     ));
     out.push((

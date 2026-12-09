@@ -19,6 +19,11 @@ LandBalance(
     road_near_m: 40,
     // Geschätzte Planierkosten je m³ Erde; bezahlt wird erst beim Bauen.
     levelling_cents_per_m3: 400,
+    // Grundsteuer (Keith 09.12.2026): täglich an den Staat des Grundstücks, in Millionsteln des Kaufpreises
+    // (55 je Tag sind rund 2 % im Jahr). Dazu ein Aufschlag je km², den die Firma insgesamt besitzt:
+    // wer viel Land hortet, zahlt für jeden Quadratmeter mehr (bei 10 km² rund 7 % im Jahr extra).
+    tax_ppm_per_day: 55,
+    tax_extra_ppm_per_km2: 20,
     // Eignung je Anlagentyp (stilisierte Maße). Pflichtgebäude folgen später.
     sites: [
         SiteRule(id: "depot", name_key: "site-depot", min_length_m: 48, min_width_m: 32, max_rise_dm: 40, shore_m: 0, road_m: 40),

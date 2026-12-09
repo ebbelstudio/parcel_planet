@@ -139,6 +139,7 @@ ui-lot-title = Grundstück kaufen
 ui-lot-hint = Ziehen · Umschalt: anfügen · Alt: fein · Esc: neu
 ui-lot-area = Fläche
 ui-lot-price = Kaufpreis
+ui-lot-tax = Steuer/Tag
 ui-lot-levelling = Planieren
 ui-lot-rise = Gefälle
 ui-lot-road = Zur Straße

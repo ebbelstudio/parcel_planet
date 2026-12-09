@@ -32,6 +32,7 @@ fn survey_json(s: &Survey) -> Value {
         "country": s.country,
         "price_cents": s.ground_cents,
         "levelling_cents": s.levelling_cents,
+        "tax_cents_per_day": s.tax_cents_per_day,
         "rise_dm": s.rise_dm,
         "road_m": s.road_m,
         "shore_m": s.shore_m,

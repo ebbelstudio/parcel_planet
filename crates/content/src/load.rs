@@ -451,6 +451,9 @@ fn validate_land(ctx: &mut Ctx<'_>, l: &LandBalance) {
     if l.price_cents_per_m2 <= 0 || l.levelling_cents_per_m3 < 0 || l.centre_radius_m == 0 {
         err("price_cents_per_m2", "prices must be positive and centre_radius_m above 0");
     }
+    if l.tax_ppm_per_day < 0 || l.tax_extra_ppm_per_km2 < 0 {
+        err("tax_ppm_per_day", "land tax rates must not be negative");
+    }
     let mut seen = std::collections::BTreeSet::new();
     for s in &l.sites {
         if !seen.insert(s.id.as_str()) {

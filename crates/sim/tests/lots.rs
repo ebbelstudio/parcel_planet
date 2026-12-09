@@ -276,3 +276,55 @@ fn land_lies_wholly_in_one_country() {
         json!([])
     );
 }
+
+/// Land tax (Keith 09.12.2026): every day a share of the price goes to the
+/// country of the lot, and more for every square kilometre a firm owns, so
+/// buying up the map does not pay.
+#[test]
+fn land_tax_goes_to_the_country_and_rises_with_hoarding() {
+    let mut g = new_game(3);
+    let p = north(&g, json!([FREE]));
+    let price = p["price_cents"].as_i64().unwrap();
+    let b = &content().balance.land;
+    let tax = p["tax_cents_per_day"].as_i64().unwrap();
+    assert!(tax > 0, "{p}");
+    assert_eq!(
+        tax,
+        price * (b.tax_ppm_per_day + b.tax_extra_ppm_per_km2 * 6144 / 1_000_000) / 1_000_000
+    );
+    let country = CountryId(p["country"].as_u64().unwrap() as u16);
+    assert!(matches!(
+        buy(&mut g, 0, &p),
+        CommandOutcome::Accepted { .. }
+    ));
+
+    // The same piece of land costs more tax a day when the firm owns more.
+    let next = north(&g, json!([[0, 4000, 96, 4064]]));
+    let alone = next["price_cents"].as_i64().unwrap()
+        * (b.tax_ppm_per_day + b.tax_extra_ppm_per_km2 * 6144 / 1_000_000)
+        / 1_000_000;
+    assert!(
+        next["tax_cents_per_day"].as_i64().unwrap() >= alone,
+        "{next}"
+    );
+
+    // One day later the tax is paid to the treasury of the lot's country.
+    let cash = sheet(&g)["cash_cents"].as_i64().unwrap();
+    let per_day = g.clock().ticks_per_day;
+    let mut taxed = Vec::new();
+    for _ in 0..per_day {
+        for e in g.step() {
+            if let Event::MoneyTransferred {
+                reason: MoneyReason::LandTax,
+                to,
+                amount,
+                ..
+            } = e.event
+            {
+                taxed.push((to, amount));
+            }
+        }
+    }
+    assert_eq!(taxed, [(Account::Country(country), Cents(tax))]);
+    assert!(sheet(&g)["cash_cents"].as_i64().unwrap() <= cash - tax);
+}

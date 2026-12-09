@@ -60,6 +60,7 @@ pub enum MoneyReason {
     LicensePurchase,
     LicenseFee,
     LandPurchase,
+    LandTax,
 }
 
 /// Why a postal licence was warned or revoked.

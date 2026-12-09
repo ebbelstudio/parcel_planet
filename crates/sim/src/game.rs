@@ -890,6 +890,7 @@ impl Game {
             city.shop_visits_yesterday = city.shop_visits_today;
             city.shop_visits_today = 0;
         }
+        let land_taxes = self.land_taxes();
         let mut em = Emitter {
             next_id: &mut self.state.next_event_id,
             tick,
@@ -931,6 +932,23 @@ impl Game {
                     },
                 );
             }
+        }
+
+        // Land tax to the country of each lot. Like maintenance it may take
+        // a firm below zero.
+        for (firm, country, amount) in land_taxes {
+            self.state
+                .ledger
+                .transfer(&Account::Firm(firm), &Account::Country(country), amount);
+            em.emit(
+                Cause::Event { id: day_event },
+                Event::MoneyTransferred {
+                    from: Account::Firm(firm),
+                    to: Account::Country(country),
+                    amount,
+                    reason: MoneyReason::LandTax,
+                },
+            );
         }
 
         // Licence fees and expiring warnings. A fee is only taken when the

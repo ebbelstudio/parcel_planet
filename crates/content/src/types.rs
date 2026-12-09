@@ -1484,6 +1484,12 @@ pub struct LandBalance {
     /// Estimated cost of levelling one cubic metre of ground (paid when
     /// building, shown when buying).
     pub levelling_cents_per_m3: i64,
+    /// Land tax per day in millionths of the price paid, to the treasury of
+    /// the lot's country.
+    pub tax_ppm_per_day: i64,
+    /// Extra land tax per day and square kilometre the firm owns in all:
+    /// whoever hoards land pays more for every square metre of it.
+    pub tax_extra_ppm_per_km2: i64,
     /// Kinds of facility a lot can be checked for.
     pub sites: Vec<SiteRule>,
 }

@@ -78,6 +78,8 @@ pub struct Survey {
     pub ground_cents: i64,
     /// Estimated cost of levelling, paid later when building.
     pub levelling_cents: i64,
+    /// Land tax per day once bought, with the firm's other land counted.
+    pub tax_cents_per_day: i64,
     /// Highest minus lowest ground in the lot.
     pub rise_dm: i32,
     /// Distance from the lot to the nearest built street, if any is near.
@@ -600,9 +602,12 @@ impl Game {
         } else {
             0
         };
-        self.finish(
+        let mut survey = self.finish(
             b, area, country, ground, levelling, rise, road_dm, shore_m, spots, count, rects,
-        )
+        );
+        let ppm = self.tax_ppm(self.land_area_m2(firm) + area);
+        survey.tax_cents_per_day = ground.saturating_mul(ppm) / 1_000_000;
+        survey
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -635,6 +640,7 @@ impl Game {
             country,
             ground_cents: ground,
             levelling_cents: levelling,
+            tax_cents_per_day: 0,
             rise_dm: rise,
             road_m,
             shore_m,
@@ -728,6 +734,40 @@ impl Game {
         };
         self.state.lots.push(lot.clone());
         Ok((lot, survey))
+    }
+
+    /// Daily land tax rate in millionths of the value for a firm that owns
+    /// `area_m2` in all.
+    fn tax_ppm(&self, area_m2: u64) -> i64 {
+        let b = self.land_balance();
+        let area = i64::try_from(area_m2).unwrap_or(i64::MAX);
+        b.tax_ppm_per_day + b.tax_extra_ppm_per_km2.saturating_mul(area) / 1_000_000
+    }
+
+    /// Land a firm owns in all, in square metres.
+    fn land_area_m2(&self, firm: FirmId) -> u64 {
+        self.state
+            .lots
+            .iter()
+            .filter(|l| l.owner == firm)
+            .map(|l| u64::from(l.area_m2))
+            .sum()
+    }
+
+    /// The land tax of one day: per firm and country, the amount owed on
+    /// all its lots there (docs/konzepte/grundstueckskauf.md).
+    pub(crate) fn land_taxes(&self) -> Vec<(FirmId, CountryId, Cents)> {
+        let mut owed: std::collections::BTreeMap<(FirmId, CountryId), i64> = Default::default();
+        for l in &self.state.lots {
+            *owed.entry((l.owner, l.country)).or_default() += l.price.0;
+        }
+        owed.into_iter()
+            .map(|((firm, country), value)| {
+                let tax = value.saturating_mul(self.tax_ppm(self.land_area_m2(firm))) / 1_000_000;
+                (firm, country, Cents(tax))
+            })
+            .filter(|(_, _, c)| c.0 > 0)
+            .collect()
     }
 
     /// Land a firm owns, at the price paid.

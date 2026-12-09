@@ -583,6 +583,7 @@ fn land_balance_must_be_consistent() {
         ("cell_m: 8,", "cell_m: 7,"),
         ("SiteRule(id: \"parcel_centre\"", "SiteRule(id: \"depot\""),
         ("min_length_m: 48, min_width_m: 32", "min_length_m: 32, min_width_m: 48"),
+        ("tax_ppm_per_day: 55,", "tax_ppm_per_day: -1,"),
     ];
     let mut broken = text.clone();
     for (from, to) in edits {
@@ -601,5 +602,6 @@ fn land_balance_must_be_consistent() {
     assert!(err("cell_m", "multiple"), "{errors:?}");
     assert!(err("sites", "twice"), "{errors:?}");
     assert!(err("sites", "min_width_m"), "{errors:?}");
+    assert!(err("tax_ppm_per_day", "negative"), "{errors:?}");
     std::fs::remove_dir_all(root).unwrap();
 }

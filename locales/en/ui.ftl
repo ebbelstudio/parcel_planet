@@ -135,6 +135,7 @@ ui-lot-title = Buy land
 ui-lot-hint = Drag · Shift: add · Alt: fine · Esc: restart
 ui-lot-area = Area
 ui-lot-price = Price
+ui-lot-tax = Tax/day
 ui-lot-levelling = Levelling
 ui-lot-rise = Rise
 ui-lot-road = To street
