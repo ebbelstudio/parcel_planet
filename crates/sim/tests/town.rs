@@ -1708,10 +1708,14 @@ fn oddities(st: &CityStreets, apart_dm: f64, marks: &mut Vec<(i32, i32)>) -> Odd
         }
         headings.sort_by(|a, b| a.0.total_cmp(&b.0));
         let k = headings.len();
-        // Two main roads may fork; every other pair is odd.
+        // Two main roads may fork, and a street meets a diagonal street
+        // at 45 degrees; every other pair is odd.
+        let slanted = |h: f64| (h.rem_euclid(90.0) - 45.0).abs() < 1.0;
         if (0..k).any(|i| {
             let (a, b) = (headings[i], headings[(i + 1) % k]);
-            (b.0 - a.0).rem_euclid(360.0) < 55.0 && !(a.1 && b.1)
+            let gap = (b.0 - a.0).rem_euclid(360.0);
+            let planned = gap > 44.0 && (slanted(a.0) != slanted(b.0));
+            gap < 55.0 && !(a.1 && b.1) && !planned
         }) {
             odd.sharp += 1;
             mark(j);

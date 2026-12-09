@@ -76,6 +76,8 @@ pub struct WorldStyle {
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
+    /// The planet around the city and the zoom out to the orbit (world::globe_view).
+    pub globe: GlobeViewStyle,
     pub minimap: MinimapStyle,
     pub daylight: DaylightStyle,
     pub furniture: FurnitureStyle,
@@ -475,6 +477,37 @@ pub struct CameraStyle {
     pub pan_speed: f32,
     pub rotate_speed_deg: f32,
     pub fov_deg: f32,
+}
+
+/// The planet around the city (`world::globe_view`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct GlobeViewStyle {
+    /// Cells per cube face edge asked of `world.globe`.
+    pub grid_n: usize,
+    /// Farthest camera distance, metres (the orbit).
+    pub max_distance_m: f32,
+    /// From this distance on the camera tilts towards looking straight
+    /// down, fully at `top_down_full_m`.
+    pub top_down_from_m: f32,
+    pub top_down_full_m: f32,
+    pub top_down_pitch_deg: f32,
+    /// Pole lock: the camera focus stays within this latitude.
+    pub max_lat_deg: f32,
+    /// The planet's surface lies this far below the city's ground.
+    pub sink_m: f32,
+    /// Under the city the planet drops below the lowest city ground by this.
+    pub hole_margin_m: f32,
+    /// Colour of the edge round the city ground down to the planet.
+    pub skirt: String,
+    /// Background in space, blended in between the two distances.
+    pub space: String,
+    pub space_from_m: f32,
+    pub space_full_m: f32,
+    /// Fog start and end grow by these shares of the camera distance.
+    pub fog_scale: (f32, f32),
+    /// Other cities seen from afar: a flat disc of this radius and colour.
+    pub city_radius_m: f32,
+    pub city: String,
 }
 
 impl WorldStyle {
