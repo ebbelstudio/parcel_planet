@@ -350,7 +350,9 @@ pub fn locate(net: &RoadNet, trip: &Trip, t: u64) -> Option<Located> {
         cum.push(cum.last().copied().unwrap_or(0) + dist(w[0], w[1]));
     }
     let len = *cum.last().unwrap_or(&0);
-    let s = net.street_dm(t - h.in_ms, hop_kmh(net, e)).min(len);
+    // time runs on real lengths, the points lie in grid decimetres
+    let ratio = i64::from(net.elem_ratio_ppm(e, &pts)).max(1);
+    let s = (net.street_dm(t - h.in_ms, hop_kmh(net, e)) * crate::roads::PPM / ratio).min(len);
     let k = cum
         .partition_point(|&c| c <= s)
         .clamp(1, pts.len().max(2) - 1);

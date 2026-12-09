@@ -329,3 +329,46 @@ fn cars_drive_round_corners_without_jumps() {
     assert!(sharp * 50 <= checked, "{sharp} of {checked} trips with corners over 60°");
     assert!(worst <= 100.0, "a sharp corner of {worst:.0}° ({at})");
 }
+
+/// Building grid (docs/konzepte/bauraster-umstellung.md): lanes lie in
+/// grid decimetres, travel times use real lengths. East-west a grid
+/// decimetre is the row factor long, north-south exactly 10 cm.
+#[test]
+fn travel_times_follow_the_row_factor_of_the_grid() {
+    use sim::town::{CityStreets, RoadClass};
+    let g = game(11, 1, 300);
+    let c = g.content();
+    let setup = &c.setups[&g.state().settings.setup];
+    let sg = &c.worldgen[&setup.worldgen].streets;
+    let widths = [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|k| CityStreets::width_dm(sg, k));
+    let st = &g.state().streets[0];
+    let flat = RoadNet::build(st, widths, &c.balance.traffic, 1_000_000);
+    let wide = RoadNet::build(st, widths, &c.balance.traffic, 1_050_000);
+    let (mut east, mut north) = (0, 0);
+    for (a, b) in flat.dirs.iter().zip(&wide.dirs) {
+        assert_eq!(a.ratio_ppm, 1_000_000, "no factor, no change");
+        assert!((1_000_000..=1_050_000).contains(&b.ratio_ppm), "{}", b.ratio_ppm);
+        let (s, e) = (b.start(), b.end());
+        let (dx, dy) = ((e.0 - s.0).abs(), (e.1 - s.1).abs());
+        let (t1, t2) = (flat.lane_ms(a, a.len()), wide.lane_ms(b, b.len()));
+        if b.lane.windows(2).all(|w| w[0].1 == w[1].1) && dx > 100 {
+            // due east or west: 5 % longer
+            assert!(b.ratio_ppm >= 1_049_000, "{}", b.ratio_ppm);
+            assert!(t2 * 100 >= t1 * 104, "{t1} → {t2} ms");
+            east += 1;
+        } else if b.lane.windows(2).all(|w| w[0].0 == w[1].0) && dy > 100 {
+            assert_eq!(b.ratio_ppm, 1_000_000);
+            assert_eq!(t1, t2);
+            north += 1;
+        }
+    }
+    println!("{east} lanes due east-west, {north} due north-south");
+    // junction legs: never faster, at most 5 % slower (against the
+    // unrounded lengths of a factor just above one)
+    let one = RoadNet::build(st, widths, &c.balance.traffic, 1_000_001);
+    for (ja, jb) in one.junctions.iter().zip(&wide.junctions) {
+        for (&x, &y) in ja.legs.iter().zip(&jb.legs) {
+            assert!(x <= y && u64::from(y) * 100 <= u64::from(x) * 105 + 100, "{x} → {y} ms");
+        }
+    }
+}
