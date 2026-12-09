@@ -405,6 +405,10 @@ impl CityStreets {
 pub struct Site<'a> {
     pub city: CityId,
     pub face: u8,
+    /// The seams of the building grid south and north of the town, as
+    /// y in decimetres from its origin: no building land lies across
+    /// one, a street runs along it where the town reaches it.
+    pub seams_dm: (i64, i64),
     pub centre_m: (i32, i32),
     pub population: u32,
     /// Side streets stay within this radius.
