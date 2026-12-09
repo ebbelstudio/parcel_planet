@@ -539,7 +539,7 @@ Plots of a city: outline as four corners along the street (dm; front start, fron
 
 ### `query.city.blocks`
 
-Blocks of a city, the areas enclosed by streets: kind (housing, market, park, green), whether central, area and outline (dm).
+Blocks of a city, the areas enclosed by streets: kind (housing, market, park, green), whether central, area and outline (dm). A park carries `park`: its kind (meadow, playground, fountain) and its entrances (x_dm, y_dm on the edge of its land, side s/e/n/w, or sw/se/ne/nw at a cut corner).
 
 ```json
 {"city": 0}

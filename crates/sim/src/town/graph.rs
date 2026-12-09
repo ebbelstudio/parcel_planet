@@ -363,6 +363,16 @@ pub fn build(
     Graph { nodes: kept, edges }
 }
 
+/// How far building land keeps from the axis of a diagonal street along
+/// a row: in whole cells, so that the street is no narrower across than
+/// its class.
+pub fn slant_gap(half: i64, cell: i64) -> i64 {
+    (1..)
+        .map(|k| k * cell)
+        .find(|g| g * g >= 2 * half * half)
+        .unwrap_or(2 * half)
+}
+
 /// Whether a point lies on a stretch between its two ends.
 fn touches(e: P, a: P, b: P) -> bool {
     cross(a, b, e) == 0
@@ -481,10 +491,38 @@ impl Graph {
                 let (x0, x1) = (xs.clone().min()?, xs.max()?);
                 let (y0, y1) = (ys.clone().min()?, ys.max()?);
                 // Walking with the face on the left: east along the
-                // south side, north along the east side, and so on.
+                // south side, north along the east side, and so on. A
+                // diagonal cuts off a corner: (corner, class, edge, the
+                // value of its line towards the corner).
                 let mut sides: [Option<BlockSide>; 4] = [None; 4];
                 let mut from = [i64::MAX; 4];
+                let mut slants: [Option<(BlockSide, i64)>; 4] = [None; 4];
+                // Towards the corners south-west, south-east, north-east
+                // and north-west.
+                const TOWARDS: [(i64, i64); 4] = [(-1, -1), (1, -1), (1, 1), (-1, 1)];
                 for &(a, b, e) in &runs {
+                    let class = self.edges[e as usize].class;
+                    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+                    if dx != 0 && dx.abs() == dy.abs() {
+                        // Around the face a diagonal heads from one side
+                        // of its corner to the other.
+                        let k = match (dx > 0, dy > 0) {
+                            (true, false) => 0,
+                            (true, true) => 1,
+                            (false, true) => 2,
+                            (false, false) => 3,
+                        };
+                        let (cx, cy) = TOWARDS[k];
+                        let side = BlockSide {
+                            class,
+                            usage: RoadUse::Street,
+                            segment: e,
+                        };
+                        if slants[k].replace((side, cx * a.0 + cy * a.1)).is_some() {
+                            return None;
+                        }
+                        continue;
+                    }
                     let (k, at) = if a.1 == y0 && b.1 == y0 && b.0 > a.0 {
                         (0, a.0 - x0)
                     } else if a.0 == x1 && b.0 == x1 && b.1 > a.1 {
@@ -496,7 +534,6 @@ impl Graph {
                     } else {
                         return None;
                     };
-                    let class = self.edges[e as usize].class;
                     let side = sides[k].get_or_insert(BlockSide {
                         class,
                         usage: RoadUse::Street,
@@ -508,8 +545,55 @@ impl Graph {
                         side.segment = e;
                     }
                 }
+                // The land keeps half a street from every axis; a side
+                // that a diagonal took away sets no bound of its own.
                 let [s, e, n, w] = sides.map(|s| s.map(|s| half[s.class.index()]));
-                let rect = (x0 + w?, y0 + s?, x1 - e?, y1 - n?);
+                let mut lo = (w.map(|w| x0 + w), s.map(|s| y0 + s));
+                let mut hi = (e.map(|e| x1 - e), n.map(|n| y1 - n));
+                // From a diagonal it keeps as far along a row as the
+                // street is wide across.
+                let mut lines = [None; 4];
+                for k in 0..4 {
+                    let Some((side, at)) = slants[k] else {
+                        continue;
+                    };
+                    let (cx, cy) = TOWARDS[k];
+                    let line = at - slant_gap(half[side.class.index()], cell);
+                    lines[k] = Some(line);
+                    // The far sides bound how far the land reaches along
+                    // the diagonal.
+                    let far_y = if cy > 0 { lo.1? } else { hi.1? };
+                    let far_x = if cx > 0 { lo.0? } else { hi.0? };
+                    let (bx, by) = (cx * (line - cy * far_y), cy * (line - cx * far_x));
+                    if cx > 0 {
+                        hi.0 = Some(hi.0.map_or(bx, |v| v.min(bx)));
+                    } else {
+                        lo.0 = Some(lo.0.map_or(bx, |v| v.max(bx)));
+                    }
+                    if cy > 0 {
+                        hi.1 = Some(hi.1.map_or(by, |v| v.min(by)));
+                    } else {
+                        lo.1 = Some(lo.1.map_or(by, |v| v.max(by)));
+                    }
+                }
+                let rect = (lo.0?, lo.1?, hi.0?, hi.1?);
+                let mut cut = [0u16; 4];
+                let mut diagonals = [None; 4];
+                for k in 0..4 {
+                    let Some(line) = lines[k] else {
+                        continue;
+                    };
+                    let (cx, cy) = TOWARDS[k];
+                    let corner = (
+                        if cx > 0 { rect.2 } else { rect.0 },
+                        if cy > 0 { rect.3 } else { rect.1 },
+                    );
+                    let leg = cx * corner.0 + cy * corner.1 - line;
+                    if leg > 0 {
+                        cut[k] = u16::try_from(leg).ok()?;
+                        diagonals[k] = slants[k].map(|s| s.0);
+                    }
+                }
                 let whole = [rect.0, rect.1, rect.2, rect.3]
                     .iter()
                     .all(|v| v.rem_euclid(cell) == 0);
@@ -520,9 +604,9 @@ impl Graph {
                         w_dm: (rect.2 - rect.0) as i32,
                         h_dm: (rect.3 - rect.1) as i32,
                     },
-                    cut: [0; 4],
+                    cut,
                     sides,
-                    diagonals: [None; 4],
+                    diagonals,
                 })
             })
             .collect()
@@ -580,5 +664,68 @@ mod tests {
         let south = &g.edges[west.sides[0].unwrap().segment as usize];
         assert_eq!(south.class, Main);
         assert!(south.shape.iter().all(|p| p.1 == 90 && p.0 <= 810));
+    }
+
+    /// A diagonal street cuts a corner off the blocks beside it: the
+    /// land keeps as far from its axis along a row as a street is wide
+    /// across, and a cut as deep as the block makes a trapezoid.
+    #[test]
+    fn a_diagonal_cuts_a_corner_off_a_block() {
+        let line = |a: P, b: P, class| Line {
+            pts: vec![a, b],
+            class,
+            market: false,
+        };
+        use RoadClass::Street;
+        // Two streets along, one across in the east, the diagonal from
+        // the south-west to the north: a trapezoid on either side, the
+        // one in the west closed by a street.
+        let lines = [
+            line((0, 0), (2000, 0), Street),
+            line((0, 600), (2000, 600), Street),
+            line((2000, 0), (2000, 600), Street),
+            line((0, 0), (0, 600), Street),
+            line((200, 0), (800, 600), Street),
+        ];
+        let g = build(&lines, (1000, 300), 3000, 160, (40, 320), |_| false);
+        let faces = g.faces();
+        let cells: Vec<CellBlock> = g
+            .cell_blocks(&faces, [50, 80, 90], 20)
+            .into_iter()
+            .flatten()
+            .collect();
+        assert_eq!(slant_gap(80, 20), 120);
+        let east = cells
+            .iter()
+            .find(|c| c.cut[3] > 0)
+            .expect("eastern trapezoid");
+        // South edge from 200 + 80 + 120, north edge 440 farther east.
+        assert_eq!(
+            (
+                east.rect.x_dm,
+                east.rect.y_dm,
+                east.rect.w_dm,
+                east.rect.h_dm
+            ),
+            (400, 80, 1520, 440)
+        );
+        assert_eq!(east.cut, [0, 0, 0, 440]);
+        assert!(east.sides[3].is_none() && east.diagonals[3].is_some());
+        let west = cells
+            .iter()
+            .find(|c| c.cut[1] > 0)
+            .expect("western trapezoid");
+        // West of it the land is 8 m wide along the southern street
+        // and reaches 44 m farther east along the northern one.
+        assert_eq!(
+            (
+                west.rect.x_dm,
+                west.rect.y_dm,
+                west.rect.w_dm,
+                west.rect.h_dm
+            ),
+            (80, 80, 520, 440)
+        );
+        assert_eq!(west.cut, [0, 440, 0, 0]);
     }
 }
