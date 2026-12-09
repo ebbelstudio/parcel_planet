@@ -134,8 +134,10 @@ pub fn apron(plot: &Plot, trade: Trade) -> f32 {
 fn drive(kit: &Kit, side: Side, house: ([f32; 2], [f32; 2]), r: [f32; 4], park: Option<Side>) -> Option<(f32, f32)> {
     let (h0, h1) = house;
     let want = kit.num("estate.drive_w");
-    // (a narrow strip still takes vans and fork lifts)
-    let strip = |a: f32, b: f32| (b - a >= kit.num("estate.drive_min_w")).then(|| ((a + b) / 2.0, want.min(b - a - 0.6)));
+    // (whole cells of the building grid wide; a narrow strip still takes
+    // vans and fork lifts)
+    let cell = kit.num("hall.cell");
+    let strip = |a: f32, b: f32| (b - a >= kit.num("estate.drive_min_w")).then(|| ((a + b) / 2.0, want.min(((b - a) / cell + 1e-3).floor() * cell)));
     match side {
         Side::Front => Some(((r[0] + r[2]) / 2.0, want)),
         Side::Left => strip(h1[0], r[2]).or_else(|| strip(r[0], h0[0])),

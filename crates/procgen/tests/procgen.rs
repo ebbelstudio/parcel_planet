@@ -1416,3 +1416,30 @@ fn parking_strip_lines_run_only_from_the_first_to_the_last_bay_of_their_side() {
     assert!(strip.iter().all(|p| p[2] >= lo && p[2] <= hi), "no parking lines towards the junctions, over the crossings: {lo}..{hi}");
     assert!(strip.iter().all(|p| p[0] < 0.0), "none on the side without bays");
 }
+
+
+/// Keith, 09.12.2026: halls stand on the building grid, so their loading
+/// docks sit on its lines too (`hall.cell` from the wall's corner), and the
+/// turning yard and drive in front of them are whole cells.
+#[test]
+fn hall_docks_sit_on_the_lines_of_the_building_grid() {
+    let cell = kit().num("hall.cell");
+    let (mut docks, mut off) = (0, Vec::new());
+    for h in halls().iter().filter(|h| h.w % cell == 0.0 && h.d % cell == 0.0) {
+        let d = HallDesign::roll(kit(), 7, h);
+        let m = industry::build(kit(), 7, &d);
+        let side = d.dock_side();
+        let place = side.place(h.w, h.d);
+        let half = side.len(h.w, h.d) / 2.0;
+        for s in m.sockets.iter().filter(|s| s.name.starts_with("socket_dock_")) {
+            docks += 1;
+            let along = if matches!(side, Side::Front | Side::Back) { s.pos[0] - place.at[0] } else { s.pos[2] - place.at[2] };
+            let r = (along + half) / cell;
+            if (r - r.round()).abs() > 0.01 {
+                off.push((h.key, s.name.clone(), along));
+            }
+        }
+    }
+    assert!(docks >= 50, "{docks} docks");
+    assert!(off.len() * 10 <= docks, "{} of {docks} docks off the grid: {off:?}", off.len());
+}

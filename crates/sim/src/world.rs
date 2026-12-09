@@ -154,7 +154,12 @@ fn ground_use(t: &content::Building) -> content::GroundUse {
 /// 08.12.2026). For that it shrinks down to its least size; where even
 /// that leaves too little room, the yard is smaller and the view gives the
 /// hall no docks there.
-fn hall_size(plot: &town::Plot, t: &content::Building, p: &content::StreetGen) -> (u32, u32) {
+fn hall_size(
+    plot: &town::Plot,
+    t: &content::Building,
+    p: &content::StreetGen,
+    module_dm: u32,
+) -> (u32, u32) {
     let (fw, fd) = t.footprint_m;
     let (mw, md) = plot.house_max_dm;
     let trade = t.hall.expect("a hall");
@@ -162,10 +167,26 @@ fn hall_size(plot: &town::Plot, t: &content::Building, p: &content::StreetGen) -
     let least = |full: u32, at_most: u32| (full * p.hall_min_permille / 100).min(at_most);
     let drive = 2 * p.hall_drive_m * 10;
     let apron = p.hall_apron_m(trade) * 10;
+    // Whole modules of the building grid, like the plot it stands on:
+    // down, but never below the least size.
+    let whole = |v: u32, least: u32| {
+        let down = v / module_dm * module_dm;
+        if down >= least {
+            down
+        } else {
+            v.div_ceil(module_dm) * module_dm
+        }
+    };
     (
-        w.min(plot.width_dm.saturating_sub(drive)).max(least(fw, w)),
-        d.min(reach_dm(plot).saturating_sub(plot.front_dm + apron))
-            .max(least(fd, d)),
+        whole(
+            w.min(plot.width_dm.saturating_sub(drive)).max(least(fw, w)),
+            least(fw, w),
+        ),
+        whole(
+            d.min(reach_dm(plot).saturating_sub(plot.front_dm + apron))
+                .max(least(fd, d)),
+            least(fd, d),
+        ),
     )
 }
 
@@ -236,6 +257,7 @@ fn assign_plots(
     landmarks: &[u16],
     layout: &mut CityStreets,
     first_building: u32,
+    module_dm: u32,
 ) -> Option<(Vec<Planned>, Vec<u32>)> {
     let ty = |ti: u16| &content.buildings[type_ids[ti as usize]];
     let mut planned = planned.to_vec();
@@ -562,7 +584,7 @@ fn assign_plots(
             // A hall is as large as the plot lets it be, and has a yard
             // to load in: a supermarket faces its car park, its gates are
             // at the back.
-            town::place_house(plot, hall_size(plot, ty(ti), streets));
+            town::place_house(plot, hall_size(plot, ty(ti), streets, module_dm));
             plot.yard = town::Yard::Paved;
             plot.hall_yard = Some(match trade {
                 content::HallTrade::Market => content::HallYard::Front,
@@ -1196,6 +1218,7 @@ pub fn generate(
                     &landmarks,
                     &mut layout,
                     first,
+                    wg.build_grid.module_m.max(1) * 10,
                 ) {
                     break 'attempts (layout, plan, placed);
                 }
