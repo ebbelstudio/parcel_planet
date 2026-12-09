@@ -862,7 +862,9 @@ impl RoadNet {
         // arms per node: (segment, other node)
         let mut arms: Vec<Vec<u32>> = vec![Vec::new(); nn];
         for (si, s) in st.segments.iter().enumerate() {
-            if s.built && s.a != s.b {
+            // footpaths carry no cars: the street before one ends blind
+            // and turns cars round (streets.turn_square_m)
+            if s.built && s.a != s.b && s.usage != crate::town::RoadUse::Footpath {
                 arms[s.a as usize].push(si as u32);
                 arms[s.b as usize].push(si as u32);
             }
