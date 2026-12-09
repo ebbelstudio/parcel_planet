@@ -108,7 +108,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/strassenverkehr.md`
 - Dateien: `crates/client/src/world/walk.rs`, `crates/client/src/world/agents.rs`, `crates/client/src/world/signals.rs`
 - Darf nicht kaputtgehen: Fußgänger folgen den Abschnitten aus `citizen.walk` (aus der Tür, Gehweg, Warten an der Ampel mit Blick über die Straße, Zebrastreifen, zum Auto, hinein); im Auto ist die Figur unsichtbar und das Auto fährt; Fahrer und Busfahrgäste gehen zu Fuß zum Fahrzeug und vom Fahrzeug; jede gezeichnete Ampel folgt dem Phasenplan aus `junction.signals` ihres Arms (rot, gelb am Ende der Grünzeit, grün), Selbstprüfung `world.stats` → `view.signals` (`drawn` gleich `following`).
-- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_then_red_by_the_plan`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
+- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_and_all_red_while_the_junction_clears`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
@@ -284,6 +284,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/grid/`, `crates/sim/src/query_grid.rs`, `crates/sim/src/land.rs`, `content/worldgen/default.ron`, `crates/content/src/types.rs`
 - Darf nicht kaputtgehen: 2-m-Zeilen, 14 Bänder je Halbkugel bis zur Eiskante bei 75,7° mit höchstens ±5 % Stauchung, Spaltenzahlen durch 384 teilbar, 24 Meridiane auf Zellkanten; Kugelpunkt und Rasterposition rechnen ganzzahlig hin und zurück; kein Rechteck über eine Naht oder auf Eis.
 - Wächter: `planet_grid_keeps_its_promises`, `standard_bands_match_the_plan`, `locate_inverts_point_everywhere`, `rectangles_stay_in_one_band_and_off_the_ice`, `snapping_and_crossing_seams`
+
+## Baumodus mit Raster-Overlay und Einrasten
+- Thread: Spielwelt darstellen
+- Spec: `docs/konzepte/bauraster-umstellung.md`
+- Dateien: `crates/client/src/world/build_grid.rs`, `crates/client/src/world/build_grid.wesl`
+- Darf nicht kaputtgehen: Taste B zeigt das Raster (Linien 2, 8, 32 m, Nähte braun, Meridiane kräftig) nur im Baumodus; der Shader rechnet vom Anker nahe der Kamera aus; der Zeiger rastet genau wie `grid::PlanetGrid::snap` ein (Tasten 1 bis 4: 1, 2, 8, 32 m); das Raster des Spiels kommt aus `grid.info`, der Ursprung der Stadt aus `city.list` grid_origin. Testschnittstelle `build.mode`, `build.pointer`, `world.stats` build.
+- Wächter: `the_grid_comes_from_grid_info_and_the_origin_from_the_city`, `the_pointer_snaps_like_the_game`, `seams_and_meridians_near_a_city_are_found_where_the_grid_has_them`, `a_ray_meets_the_ground_where_it_crosses_the_height`
 
 ## Grundstücke kaufen
 - Thread: Grundstückskauf

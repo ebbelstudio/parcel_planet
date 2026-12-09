@@ -267,7 +267,24 @@ WorldStyle(
     ),
     // Traffic lights follow the game's signal plan (junction.signals): the
     // lamp of the current phase glows; amber at the end of the green.
-    signals: (colors: ("coral", "mustard", "mint"), glow: 4.0, lamp_radius_m: 0.11, amber_share: 0.2, match_m: 4.0, match_deg: 25.0),
+    // Build mode (key B): the planet grid drawn over the ground
+    // (docs/konzepte/bauraster.md). Lines every 2, 8 and 32 m, thicker each
+    // step; a set of lines fades out when its spacing on screen falls from
+    // fade_px[1] to fade_px[0] pixels. Seams brown, meridians strong.
+    // The overlay floats lift_m above the ground and wins over road and plot
+    // surfaces by depth_bias. Keys 1 to 4 choose the snapping step (1, 2, 8, 32 m).
+    build_grid: (
+        cell: "light", block: "light", large: "mustard",
+        seam: "soil", meridian: "coral", pointer: "mint",
+        alpha: (0.35, 0.55, 0.8, 0.95),
+        width_px: (1.0, 2.0, 3.0, 4.0),
+        fade_px: (6.0, 18.0),
+        lift_m: 0.3,
+        depth_bias: 1000.0,
+        pointer_m: 0.5,
+        reach_m: 3000.0,
+    ),
+    signals: (colors: ("coral", "mustard", "mint"), glow: 4.0, lamp_radius_m: 0.11, amber_share: 0.75, match_m: 4.0, match_deg: 25.0),
     furniture: (
         spacing_m: 13.0,
         fill_percent: 70,
