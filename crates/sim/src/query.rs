@@ -274,6 +274,8 @@ impl Game {
             "money.supply" => Ok(self.q_money_supply()),
             "perf.counts" => Ok(json!({
                 "tick": self.state.tick,
+                "ways_planned": {"walk": self.ways_planned[0], "bus": self.ways_planned[1], "car": self.ways_planned[2]},
+                "ways_plain": {"walk": self.ways_plain[0], "bus": self.ways_plain[1], "car": self.ways_plain[2]},
                 "cities": self.state.cities.len(),
                 "buildings": self.state.buildings.len(),
                 "citizens": self.state.citizens.len(),

@@ -60,14 +60,16 @@ TrafficBalance(
     signal_clear_ms: 3000,
     // Buslinien (Keith, 09.12.2026): Busse fahren im Takt auf festen Linien von Bucht zu Bucht und
     // halten sich wie Autos an Zellen und Ampeln; Fahrgäste teilen sich den Bus. Ein Bus belegt
-    // bus_cells Zellen (12 m). Haltestellen: nächste Bucht 300 m bis 1,5 km entfernt.
+    // bus_cells Zellen (12 m Bus und Abstand, Prüfbericht 09.12.: mit 2 fuhren Busse Stoßstange an Stoßstange). Zwei Busse stehen nie zugleich in einer Bucht; wäre die Bucht bei Ankunft besetzt, fällt die Fahrt aus. Haltestellen: nächste Bucht 300 m bis 1,5 km entfernt.
     bus_interval_minutes: 15,
     bus_service_hours: (5, 23),
     bus_dwell_ms: 15000,
-    bus_cells: 2,
+    bus_cells: 3,
     bus_stop_spacing_dm: (3000, 15000),
     bus_lines_max: 6,
     bus_line_stops_max: 10,
+    // Busse sind 60 Minuten vor Abfahrt geplant, damit Fahrgäste zur passenden Abfahrt gehen.
+    bus_plan_ahead_minutes: 60,
     // Dauer der Übergänge: aus dem Haus treten bzw. hinein, ins Auto steigen, aussteigen.
     door_ms: 1500,
     board_ms: 2000,

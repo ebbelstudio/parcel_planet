@@ -9,8 +9,8 @@ use serde_json::Value;
 /// One leg of the way, in face metres.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Leg {
-    /// `exit`, `path`, `walk`, `wait`, `cross`, `board`, `drive`, `alight`
-    /// or `enter`, as the game names it.
+    /// `exit`, `path`, `walk`, `wait`, `cross`, `board`, `drive`, `alight`,
+    /// `stop` (waiting for the bus), `ride` or `enter`, as the game names it.
     pub kind: String,
     pub in_ms: f64,
     pub out_ms: f64,
@@ -122,7 +122,9 @@ impl Walk {
             let (p, h) = self.neighbour(i, true).or_else(|| self.neighbour(i, false)).unwrap_or(((0.0, 0.0), (0.0, 1.0)));
             (p, h, 0.0)
         };
-        Pose { at, heading, leg: i, ms_in_leg, leg_ms, walked_m, visible: l.kind != "drive" }
+        // in the car or the bus
+        let visible = !matches!(l.kind.as_str(), "drive" | "ride");
+        Pose { at, heading, leg: i, ms_in_leg, leg_ms, walked_m, visible }
     }
 }
 

@@ -288,7 +288,7 @@ impl Plugin for WorldPlugin {
                     models::finish_loading,
                     models::spawn_waiting,
                     build_end_walls.after(models::spawn_waiting),
-                    parked::follow.after(advance_sim),
+                    parked::follow.after(advance_sim).after(agents::handle_events),
                     daylight::update.after(advance_sim),
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
@@ -1654,7 +1654,7 @@ pub fn stats(world: &mut World) -> Value {
     let house_doors = house_doors::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
-    let (seen, dropped, riders) = (tr.departures_seen, tr.dropped_over_limit, tr.bus_riders);
+    let (seen, dropped, riders, adopted) = (tr.departures_seen, tr.dropped_over_limit, tr.bus_riders, tr.adopted_count);
     let link = world.resource::<GameLink>();
     let local_time = json!({"utc_offset_minutes": link.utc_offset_minutes, "hour": link.hour()});
     let parked_cars = world.get_resource::<parked::ParkedCars>().map(|p| json!({"parked": p.parked(), "on_stands": p.on_stands, "in_garages": p.in_garages, "without_place": p.unplaced}));
@@ -1676,7 +1676,7 @@ pub fn stats(world: &mut World) -> Value {
         "terrain": terrain,
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
-        "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped, "bus_riders": riders},
+        "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped, "bus_riders": riders, "adopted_at_start": adopted},
         "figures": figures,
         "house_doors": house_doors,
         "daylight": daylight::state(world),

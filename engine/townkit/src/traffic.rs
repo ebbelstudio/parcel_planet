@@ -150,12 +150,12 @@ impl Occupancy {
             );
         }
         for (i, h) in trip.hops.iter().enumerate() {
-            let (key, entry) = net.hop_key(hop_elem(net, trip, i));
+            let (key, _) = net.hop_key(hop_elem(net, trip, i));
             self.insert(
                 key,
                 Slot {
                     in_ms: h.in_ms,
-                    until_ms: if entry { h.in_ms } else { h.out_ms } + headway,
+                    until_ms: net.taken_until(hop_elem(net, trip, i), h.in_ms, h.out_ms, headway),
                     car,
                 },
             );
@@ -186,11 +186,30 @@ impl Occupancy {
                 key,
                 Slot {
                     in_ms: h.in_ms,
-                    until_ms: if entry { h.in_ms } else { out } + headway,
+                    until_ms: if entry {
+                        net.taken_until(hop_elem(net, trip, i), h.in_ms, h.out_ms, headway)
+                    } else {
+                        out + headway
+                    },
                     car,
                 },
             );
         }
+    }
+
+    /// Take or free a window of something that is not an element (a bus
+    /// bay: `key` beyond all elements).
+    pub fn add_window(&mut self, key: u32, from: u64, to: u64, car: u32) {
+        self.insert(key, Slot { in_ms: from, until_ms: to, car });
+    }
+
+    pub fn release_window(&mut self, key: u32, from: u64, car: u32) {
+        self.remove(key, from, car);
+    }
+
+    /// If `[from, to)` collides with a window of `key`: its end.
+    pub fn window_conflict(&self, key: u32, from: u64, to: u64) -> Option<u64> {
+        self.conflict(key, from, to)
     }
 
     /// Free the windows of a trip.
@@ -289,12 +308,12 @@ pub fn plan_long(
                 }
                 t + free
             };
-            let (key, entry) = keys[k];
-            let until = if entry { t } else { end } + headway;
+            let (key, _) = keys[k];
+            let until = net.taken_until(els[k].0, t, end, headway);
             let mut clash = occ.conflict(key, t, until);
             // the same element earlier in this trip (a loop)
             for h in hops.iter().zip(&keys).filter(|(_, x)| **x == keys[k]).map(|x| x.0) {
-                let h_until = if entry { h.in_ms } else { h.out_ms } + headway;
+                let h_until = net.taken_until(els[k].0, h.in_ms, h.out_ms, headway);
                 if h.in_ms < until && t < h_until {
                     clash = Some(clash.map_or(h_until, |c| c.max(h_until)));
                 }

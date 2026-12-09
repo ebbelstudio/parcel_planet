@@ -255,6 +255,10 @@ pub struct Game {
     due: Vec<u32>,
     /// Citizen events handled since start (performance counter).
     pub(crate) handled_citizen_events: u64,
+    /// Ways since start per mode: planned on streets and sidewalks, and
+    /// without a plan (plain travel time; the view has no way to show).
+    pub(crate) ways_planned: [u64; 3],
+    pub(crate) ways_plain: [u64; 3],
 }
 
 /// Collects events with running ids for one tick.
@@ -500,6 +504,8 @@ impl Game {
             for leg in &run.legs {
                 occupancy[usize::from(run.city)].add_long(&roads[usize::from(run.city)], leg, id, rules.headway_ms, cover);
             }
+            let dwell = u64::from(content.balance.traffic.bus_dwell_ms) * rules.slow;
+            crate::buses::take_bays(&mut occupancy[usize::from(run.city)], run, id, dwell, rules.headway_ms);
         }
         let bus_lines: Vec<Vec<crate::buses::Line>> = {
             let mut sc = crate::roads::Scratch::default();
@@ -533,6 +539,8 @@ impl Game {
             watch: Watch::default(),
             due: Vec::new(),
             handled_citizen_events: 0,
+            ways_planned: [0; 3],
+            ways_plain: [0; 3],
         };
         game.warm_way_estimates();
         game
@@ -928,14 +936,15 @@ impl Game {
         for id in done {
             if let Some(run) = self.state.buses.runs.remove(&id) {
                 let net = &self.roads[usize::from(run.city)];
-                for leg in &run.legs {
-                    self.occupancy[usize::from(run.city)].release(net, leg, id);
-                }
+                let dwell = u64::from(self.content.balance.traffic.bus_dwell_ms) * self.rules.slow;
+                crate::buses::release(net, &mut self.occupancy[usize::from(run.city)], &run, id, dwell, self.rules.headway_ms);
             }
         }
         let t = &self.content.balance.traffic;
         let day_ms = self.rules.clock.ticks_per_day * self.rules.tick_ms;
-        let starts = crate::buses::departures(t, day_ms, now.saturating_sub(self.rules.tick_ms), now);
+        // planned ahead, so passengers can meet them at a stop
+        let ahead = now + u64::from(t.bus_plan_ahead_minutes) * 60_000;
+        let starts = crate::buses::departures(t, day_ms, ahead.saturating_sub(self.rules.tick_ms), ahead);
         if starts.is_empty() {
             return;
         }
@@ -1503,15 +1512,23 @@ impl Game {
                 self.drive(car, from, to, start, bag, origin)
             }
             None if mode == TravelMode::Walk => self.walk(from, to, start, bag),
-            None => None,
+            // by bus where a line takes them nearer, else on foot
+            None => self.bus_walk(from, to, start, bag).or_else(|| self.walk(from, to, start, bag)),
         };
-        // no way lasts longer than half a day (the queue looks two days
-        // ahead): such a way takes the plain travel time
-        let half_day = self.rules.clock.ticks_per_day * self.rules.tick_ms / 2;
-        if walk.as_ref().is_some_and(|w| w.arrive_ms - start > half_day)
+        // no way lasts longer than a day (the queue looks two days ahead):
+        // such a way takes the plain travel time (Keith, 09.12.2026: cars
+        // must not vanish, so this was raised from half a day; in the rush
+        // hour street time lets some commutes run past 12 hours)
+        let one_day = self.rules.clock.ticks_per_day * self.rules.tick_ms;
+        if walk.as_ref().is_some_and(|w| w.arrive_ms - start > one_day)
             && let Some(w) = walk.take()
         {
             self.forget(&w);
+        }
+        if walk.is_some() {
+            self.ways_planned[mode.index()] += 1;
+        } else {
+            self.ways_plain[mode.index()] += 1;
         }
         let arrival = match &walk {
             Some(w) => Tick(w.arrive_ms.div_ceil(self.rules.tick_ms).max(tick.0 + 1)),
@@ -1772,6 +1789,96 @@ impl Game {
             },
             door_ms,
         );
+        Some(Walk {
+            city,
+            from,
+            to,
+            depart_ms: start,
+            arrive_ms: p.t,
+            bag,
+            legs: p.legs,
+        })
+    }
+
+    /// A way by bus: on foot to the stop of a line nearest the start, wait
+    /// for the first bus of that line leaving after one is there, ride to
+    /// the stop nearest the goal, on foot to the door. None where no line
+    /// shortens the way on foot or no bus comes.
+    fn bus_walk(&mut self, from: u32, to: u32, start: u64, bag: bool) -> Option<Walk> {
+        let (a, b) = (&self.state.buildings[from as usize], &self.state.buildings[to as usize]);
+        if a.city != b.city {
+            return None;
+        }
+        let (city, pa, pb) = (a.city.0, a.plot, b.plot);
+        let roads = Arc::clone(&self.roads);
+        let net = &roads[usize::from(city)];
+        let (fa, fb) = (net.walk.fronts[pa as usize]?, net.walk.fronts[pb as usize]?);
+        let front = |s: u32| net.stands.list[s as usize].walk;
+        // the line and stops that leave the least to walk (straight)
+        let mut best: Option<(i64, u16, usize, usize)> = None;
+        for (li, l) in self.bus_lines[usize::from(city)].iter().enumerate() {
+            for i in 0..l.stops.len() {
+                let Some(si) = front(l.stops[i]) else { continue };
+                for (j, &stop) in l.stops.iter().enumerate().skip(i + 1) {
+                    let Some(sj) = front(stop) else { continue };
+                    let cost = crate::roads::dist(fa.at, si.at) + crate::roads::dist(sj.at, fb.at);
+                    if best.is_none_or(|x| cost < x.0) {
+                        best = Some((cost, li as u16, i, j));
+                    }
+                }
+            }
+        }
+        let (cost, line, i, j) = best?;
+        if cost >= crate::roads::dist(fa.at, fb.at) {
+            return None;
+        }
+        let stops = &self.bus_lines[usize::from(city)][usize::from(line)].stops;
+        let (stand_i, stand_j) = (stops[i], stops[j]);
+        let (si, sj) = (front(stand_i)?, front(stand_j)?);
+        let to_stop = net.walk.route(&mut self.walk_scratch, fa, si)?;
+        let from_stop = net.walk.route(&mut self.walk_scratch, sj, fb)?;
+        let door_ms = u64::from(self.content.balance.traffic.door_ms) * net.slow;
+        let walk_kmh = self.rules.speed_kmh[TravelMode::Walk.index()] as u32;
+        let mut p = Planner {
+            net,
+            occ: &mut self.occupancy[usize::from(city)],
+            walk_kmh,
+            t: start,
+            legs: Vec::new(),
+        };
+        p.push(LegKind::Exit { building: from, door: 0 }, door_ms);
+        p.path(fa.door, fa.at);
+        p.steps(&to_stop);
+        let at_stop = p.t;
+        // the first bus of the line that leaves the stop after that
+        let Some((bus, leave, arrive)) = self
+            .state
+            .buses
+            .runs
+            .iter()
+            .filter(|(_, r)| r.city == city && r.line == line && r.legs.len() >= j)
+            .filter(|(_, r)| r.legs[i].from_stand == stand_i && r.legs[j - 1].to_stand == stand_j)
+            .filter(|(_, r)| r.legs[i].depart_ms >= at_stop)
+            .map(|(&id, r)| (id, r.legs[i].depart_ms, r.legs[j - 1].arrive_ms))
+            .min_by_key(|x| (x.1, x.0))
+        else {
+            // give back the crossings already taken on the way to the stop
+            let legs = std::mem::take(&mut p.legs);
+            for l in &legs {
+                if let LegKind::Cross { junction, .. } = l.kind
+                    && !net.junctions[junction as usize].signal
+                {
+                    p.occ.release_walker(junction, l.in_ms, l.out_ms);
+                }
+            }
+            return None;
+        };
+        p.push(LegKind::AtStop { at: si.at, stand: stand_i }, leave - at_stop);
+        p.push(LegKind::Ride { bus }, arrive.saturating_sub(p.t));
+        p.path(sj.door, sj.at);
+        p.steps(&from_stop);
+        p.path(fb.at, fb.door);
+        p.push(LegKind::Enter { building: to, door: 0 }, door_ms);
         Some(Walk {
             city,
             from,

@@ -128,6 +128,9 @@ pub struct ParkedCars {
     /// Cars on a drawn stand and cars in a garage at the last reading.
     pub on_stands: usize,
     pub in_garages: usize,
+    /// Read `city.cars` in this frame: a car was parked or left its stand,
+    /// so the parked car takes over from the driving one without a gap.
+    pub read_now: bool,
     /// Car of each owner (a car keeps its owner), from every reading.
     pub car_of: HashMap<u64, u64>,
     since: f32,
@@ -135,7 +138,7 @@ pub struct ParkedCars {
 
 impl ParkedCars {
     pub fn new(places: Places, stands: HashMap<u64, Transform>) -> Self {
-        Self { places, stands, taken: HashMap::default(), by_car: HashMap::default(), unplaced: 0, on_stands: 0, in_garages: 0, car_of: HashMap::default(), since: f32::MAX }
+        Self { places, stands, taken: HashMap::default(), by_car: HashMap::default(), unplaced: 0, on_stands: 0, in_garages: 0, car_of: HashMap::default(), since: f32::MAX, read_now: false }
     }
 
     pub fn parked(&self) -> usize {
@@ -209,10 +212,11 @@ pub fn follow(
         return;
     };
     parked.since += time.delta_secs();
-    if parked.since < READ_S {
+    if parked.since < READ_S && !parked.read_now {
         return;
     }
     parked.since = 0.0;
+    parked.read_now = false;
     let Ok(answer) = link.query("city.cars", &json!({"city": link.city})) else {
         return;
     };

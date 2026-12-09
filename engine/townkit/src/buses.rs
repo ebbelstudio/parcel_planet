@@ -130,6 +130,41 @@ pub fn departures(t: &TrafficBalance, day_ms: u64, from: u64, to: u64) -> Vec<u6
     out
 }
 
+/// Occupancy key of a bus bay (beyond all elements of the road net).
+pub fn bay_key(stand: u32) -> u32 {
+    u32::MAX - stand
+}
+
+/// Time windows in which a run stands in its bays: from arriving until a
+/// headway after leaving (the last stop: the dwell).
+pub fn bay_windows(run: &BusRun, dwell: u64, headway: u64) -> Vec<(u32, u64, u64)> {
+    run.legs
+        .iter()
+        .enumerate()
+        .map(|(k, l)| {
+            let leave = run.legs.get(k + 1).map_or(l.arrive_ms + dwell, |n| n.depart_ms);
+            (bay_key(l.to_stand), l.arrive_ms, leave + headway)
+        })
+        .collect()
+}
+
+/// Take the bays of a run.
+pub fn take_bays(occ: &mut Occupancy, run: &BusRun, id: u32, dwell: u64, headway: u64) {
+    for (k, a, b) in bay_windows(run, dwell, headway) {
+        occ.add_window(k, a, b, id);
+    }
+}
+
+/// Free the windows of a run: its legs and its bays.
+pub fn release(net: &RoadNet, occ: &mut Occupancy, run: &BusRun, id: u32, dwell: u64, headway: u64) {
+    for leg in &run.legs {
+        occ.release(net, leg, id);
+    }
+    for (k, a, _) in bay_windows(run, dwell, headway) {
+        occ.release_window(k, a, id);
+    }
+}
+
 /// Plan a bus `id` along `line` leaving its first stop at `start`: leg by
 /// leg, with the dwell time at each stop, each leg taking its windows in
 /// `occ`. Stops early where a leg finds no plan.
@@ -149,6 +184,7 @@ pub fn plan_run(
     let cover = t.bus_cells.saturating_sub(1) as usize;
     let mut legs: Vec<Trip> = Vec::new();
     let mut at = start;
+    let mut ok = true;
     for (k, r) in line.routes.iter().enumerate() {
         let Some((behind, hops)) = traffic::plan_long(net, occ, r, at, headway, cover) else {
             break;
@@ -165,13 +201,27 @@ pub fn plan_run(
             from_stand: line.stops[k],
             to_stand: line.stops[k + 1],
         };
+        // another bus still stands in the bay: this run is cancelled
+        let bay = bay_key(trip.to_stand);
+        if occ.window_conflict(bay, trip.arrive_ms, trip.arrive_ms + dwell + headway).is_some() {
+            ok = false;
+            break;
+        }
         occ.add_long(net, &trip, id, headway, cover);
         at = trip.arrive_ms + dwell;
         legs.push(trip);
     }
-    (!legs.is_empty()).then_some(BusRun {
+    let run = BusRun {
         city,
         line: line_ix,
         legs,
-    })
+    };
+    if !ok || run.legs.is_empty() {
+        for leg in &run.legs {
+            occ.release(net, leg, id);
+        }
+        return None;
+    }
+    take_bays(occ, &run, id, dwell, headway);
+    Some(run)
 }
