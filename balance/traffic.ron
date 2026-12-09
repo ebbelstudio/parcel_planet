@@ -50,10 +50,11 @@ TrafficBalance(
     // Ampeln an Kreuzungen mit Hauptstraße: Grün je Arm nacheinander, dann alle Fußgänger.
     // Nach jedem Grün für Autos die Räumzeit (Gelb und Rot für alle): niemand fährt mehr ein, wer
     // bei Grün eingefahren ist, räumt die Kreuzung. Keith (08.12.2026): aus einer Schlange kommen
-    // je Grün 4 bis 5 Autos durch (Wächter queues_close_up_and_drain_four_cars_per_green).
-    signal_car_green_ms: 20000,
+    // je Grün 4 bis 5 Autos durch (Wächter queues_close_up_and_drain_four_cars_per_green). Ein längeres
+    // Grün verlängert den Umlauf und damit die Pendelzeiten (bei 20 s kamen Einwohner zu spät).
+    signal_car_green_ms: 15000,
     signal_walk_green_ms: 12000,
-    signal_clear_ms: 4000,
+    signal_clear_ms: 3000,
     // Dauer der Übergänge: aus dem Haus treten bzw. hinein, ins Auto steigen, aussteigen.
     door_ms: 1500,
     board_ms: 2000,
