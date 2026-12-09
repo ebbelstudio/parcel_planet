@@ -17,6 +17,7 @@ telemetry = { path = "engine/telemetry" }
 control = { path = "engine/control" }
 content = { path = "crates/content" }
 planet = { path = "crates/planet" }
+grid = { path = "crates/grid" }
 server = { path = "crates/server" }
 ui_kit = { path = "engine/ui_kit" }
 

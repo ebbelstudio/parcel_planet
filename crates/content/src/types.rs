@@ -450,6 +450,12 @@ pub struct StreetGen {
     pub step_m: u32,
     /// Junctions closer than this merge into one.
     pub junction_min_m: u32,
+    /// Two streets leave a junction at least this far apart in direction;
+    /// of a sharper pair the lesser street is taken out.
+    pub junction_min_deg: u32,
+    /// Two junctions on one street lie at least this far apart; of a
+    /// closer pair one loses its lesser side street.
+    pub junction_apart_m: u32,
     /// Bends are rounded: the arc leaves the street at most this far
     /// before the bend, in pieces that turn at most `bend_step_deg`.
     pub bend_tangent_m: u32,
@@ -458,6 +464,11 @@ pub struct StreetGen {
     /// beside a detached house, or a gateway through a row house at least
     /// this wide.
     pub drive_m: u32,
+    /// A plot in a block is at its back at least this wide, per mille of
+    /// its front: on the inside of a bend its sides close in, and it ends
+    /// where it would become a spike (0: no limit).
+    #[serde(default)]
+    pub taper_min_permille: u32,
     pub passage_house_m: u32,
     /// A shop, kiosk or small workshop can be the ground floor of a row
     /// house with flats above: per mille of the homes in rows on busy
@@ -528,6 +539,8 @@ pub struct StreetGen {
     pub field: FieldGen,
     /// Spacing and course of the side streets.
     pub net: NetGen,
+    /// The shopping street of larger towns.
+    pub pedestrian: PedestrianGen,
     /// First guess of land per building (plot plus share of the street),
     /// for the starting radius.
     pub area_per_building_m2: u32,
@@ -547,6 +560,21 @@ pub struct StreetGen {
     pub centre: CentreGen,
     /// Plots outside the centre (and in towns without one).
     pub plots: PlotStyle,
+}
+
+/// The pedestrian zone: one street from the market square that is closed
+/// to cars (Keith, 08.12.2026: a shopping street as in Frankfurt).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PedestrianGen {
+    /// Towns from this many inhabitants have one.
+    pub min_citizens: u32,
+    /// Its length: the first value in a town of `min_citizens`, the
+    /// second from `full_citizens` on.
+    pub length_m: (u32, u32),
+    pub full_citizens: u32,
+    /// From junction to junction it keeps its way within this angle.
+    pub bend_deg: u32,
 }
 
 /// Spacing and course of the side streets, measured on real towns
@@ -630,6 +658,10 @@ pub struct CentreGen {
     /// mille of the centre radius; nearest ring first.
     #[serde(default)]
     pub sealed_rings: Vec<(u32, u32)>,
+    /// One more park inside the dense centre per this many citizens, on
+    /// top of the parks of the town (0: none).
+    #[serde(default)]
+    pub citizens_per_park: u32,
 }
 
 /// How frontage is cut into plots.
@@ -769,6 +801,47 @@ pub struct PlanetGen {
     /// Countries must pass the checks of the full planet (continents,
     /// borders, island country, five lead biomes). Off for test planets.
     pub strict: bool,
+    /// Building grid over the whole sphere (docs/konzepte/bauraster.md).
+    pub grid: PlanetGridGen,
+}
+
+/// Global building grid after Dyson Sphere Program: rows of one module,
+/// latitude bands with a fixed column count, seams between them, meridians
+/// on cell edges, ice caps. The radius is the planet's `radius_m`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlanetGridGen {
+    /// Rows from the equator to a pole: a quarter meridian in modules.
+    pub rows_per_quarter: u32,
+    /// Row height and nominal cell width; equals `build_grid.module_m`.
+    pub module_m: u32,
+    /// Greatest stretch or squeeze of a cell's width within a band.
+    pub tolerance_permille: u32,
+    /// Column counts are multiples of this (24 meridians × 16 cells of the 32-m lines).
+    pub col_multiple: u32,
+    /// Meridians on cell edges in every band; they are the time zone borders.
+    pub meridians: u32,
+    /// Seams lie on multiples of this many rows (the 32-m lines).
+    pub seam_rows: u32,
+    /// First row of the ice caps, which are never built on.
+    pub ice_row: u32,
+}
+
+impl PlanetGen {
+    /// The numbers of the planet grid crate.
+    pub fn grid_params(&self) -> grid::Params {
+        let g = self.grid;
+        grid::Params {
+            radius_m: self.radius_m,
+            rows_per_quarter: g.rows_per_quarter,
+            module_m: g.module_m,
+            tolerance_permille: g.tolerance_permille,
+            col_multiple: g.col_multiple,
+            meridians: g.meridians,
+            seam_rows: g.seam_rows,
+            ice_row: g.ice_row,
+        }
+    }
 }
 
 /// Fine ground around a town: shore, lakes and river beds between the
@@ -1201,12 +1274,20 @@ pub struct TrafficBalance {
     pub car_length_dm: u32,
     pub gap_dm: u32,
     pub car_width_dm: u32,
+    /// Fixed lane widths (Keith, 08.12.2026: every vehicle fits, side by
+    /// side they never touch): per town road class (lane, street, main);
+    /// every road has one lane each way, so the carriageway is two lanes.
+    /// Vehicles drive in the middle of their lane.
+    pub lane_width_cm: (u32, u32, u32),
+    /// Lanes of the roads between towns: country road and motorway.
+    pub country_lane_width_cm: u32,
+    pub motorway_lane_width_cm: u32,
+    /// Room a vehicle keeps to each edge of its lane at least.
+    pub lane_margin_cm: u32,
     /// Cross-section per road class (lane, street, main) as the client
-    /// draws it: carriageway, one parking strip and one sidewalk; house
-    /// line to house line is carriageway + 2 parking + 2 sidewalks. A lane
-    /// lies in the middle of its half of the carriageway; the kerb lies
-    /// behind the parking strip.
-    pub carriageway_dm: (u32, u32, u32),
+    /// draws it: two lanes, one parking strip and one sidewalk; house line
+    /// to house line is the carriageway + 2 parking + 2 sidewalks. The kerb
+    /// lies behind the parking strip.
     pub parking_dm: (u32, u32, u32),
     pub sidewalk_dm: (u32, u32, u32),
     /// Parking stands in the parking strip: length of one marked bay, and
@@ -1245,6 +1326,15 @@ pub struct TrafficBalance {
     /// believable speed on screen. All street times above count in street
     /// time.
     pub street_slowdown: u32,
+}
+
+impl TrafficBalance {
+    /// Carriageway of a town road class (0 lane, 1 street, 2 main) in dm:
+    /// one lane each way.
+    pub fn carriageway_dm(&self, class: usize) -> u32 {
+        let l = self.lane_width_cm;
+        [l.0, l.1, l.2][class] * 2 / 10
+    }
 }
 
 impl TrafficBalance {

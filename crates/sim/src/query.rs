@@ -134,6 +134,8 @@ impl Game {
                 }))
             }
             "world.globe" => self.q_globe(args),
+            "grid.info" => Ok(self.q_grid_info()),
+            "grid.cell" => self.q_grid_cell(args),
             "world.countries" => Ok(self.q_world_countries()),
             "world.borders" => self.q_borders(args),
             "world.network" => self.q_network(args),

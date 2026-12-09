@@ -51,6 +51,20 @@ impl RoadClass {
     }
 }
 
+/// What a street is used for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RoadUse {
+    /// An ordinary street.
+    #[default]
+    Street,
+    /// Pedestrian zone: no cars but deliveries, no lanes, no parking.
+    Pedestrian,
+    /// Access street of a trade or industrial estate, built for lorries.
+    /// Where one ends blind, it ends in a turning head.
+    Estate,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoadNode {
     pub x_dm: i32,
@@ -62,6 +76,9 @@ pub struct RoadSegment {
     pub a: u32,
     pub b: u32,
     pub class: RoadClass,
+    /// Who the street is for; its width follows the class.
+    #[serde(default)]
+    pub usage: RoadUse,
     pub bridge: bool,
     /// Growth stage: distance band of the segment from the centre.
     pub stage: u16,
@@ -357,7 +374,16 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // Outside the core a street may end blind: suburbs branch out, they
     // are no closed net.
     let blind = i64::from(p.dead_end_min_m) * 10;
-    let mut graph = graph::build(&lines, m, half, i64::from(p.junction_min_m) * 10, |shape| {
+    let mut graph = graph::build(
+        &lines,
+        m,
+        half,
+        i64::from(p.junction_min_m) * 10,
+        (
+            i64::from(p.junction_min_deg),
+            i64::from(p.junction_apart_m) * 10,
+        ),
+        |shape| {
         geom::length(shape) >= blind
             && !geom::in_core(
                 shape[shape.len() / 2],
@@ -368,6 +394,13 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     });
     graph.round_bends(i64::from(p.bend_tangent_m) * 10, i64::from(p.bend_step_deg));
     let faces = graph.faces();
+    let mut usage = vec![RoadUse::Street; graph.edges.len()];
+    let core = |q: P| geom::in_core(q, m, centre_radius, p.centre.edge_swing_permille);
+    for i in pedestrian_zone(&graph, &p.pedestrian, site.population, core) {
+        usage[i] = RoadUse::Pedestrian;
+        // Wide enough for the crowd and for deliveries in the morning.
+        graph.edges[i].class = graph.edges[i].class.max(RoadClass::Street);
+    }
 
     // Nodes and segments: junctions first, then the bends of each street.
     let mut nodes: Vec<P> = graph.nodes.clone();
@@ -375,7 +408,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // First segment of each edge.
     let mut first_seg: Vec<u32> = Vec::with_capacity(graph.edges.len());
     let band = i64::from(p.stage_m.max(1)) * 10;
-    for e in &graph.edges {
+    for (e, &usage) in graph.edges.iter().zip(&usage) {
         first_seg.push(segments.len() as u32);
         let n = e.shape.len();
         let mut prev = e.a;
@@ -399,6 +432,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
                 a: prev,
                 b: next,
                 class: e.class,
+                usage,
                 bridge: wet,
                 stage: (dist(mid, m) / band).min(i64::from(u16::MAX)) as u16,
                 built: false,
@@ -457,12 +491,34 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             rng.below(u64::from(p.citizens_per_park))
                 < u64::from(site.population % p.citizens_per_park),
         );
-    for _ in 0..want {
-        if park_candidates.is_empty() {
+    // Town parks in the dense centre come first (Keith 08.12.2026: parks
+    // belong into densely built quarters as well), then those anywhere.
+    // In the centre the largest blocks that may be a park become one:
+    // they would be the ones with the deepest yards.
+    let mut core: Vec<u32> = park_candidates
+        .iter()
+        .copied()
+        .filter(|&b| {
+            let b = &blocks[b as usize];
+            b.central && i64::from(b.area_m2) * 100 <= park_area(park_hi)
+        })
+        .collect();
+    core.sort_by_key(|&b| (std::cmp::Reverse(blocks[b as usize].area_m2), b));
+    let want_core = match p.centre.citizens_per_park {
+        0 => 0,
+        n => (site.population / n).min(core.len() as u32),
+    };
+    for n in 0..want_core + want {
+        let b = if n < want_core {
+            let b = core.remove(0);
+            park_candidates.retain(|&c| c != b);
+            b as usize
+        } else if park_candidates.is_empty() {
             break;
-        }
-        let k = rng.below(park_candidates.len() as u64) as usize;
-        let b = park_candidates.swap_remove(k) as usize;
+        } else {
+            let k = rng.below(park_candidates.len() as u64) as usize;
+            park_candidates.swap_remove(k) as usize
+        };
         blocks[b].kind = BlockKind::Park;
         let outline: Vec<P> = blocks[b]
             .outline
@@ -487,6 +543,30 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         p.zone_ring_permille,
         (site.estates_m2, estate_seat),
     );
+    // Streets of the estate: with trade or industry on one side and no
+    // homes on the other. The main roads that pass through stay what
+    // they are.
+    let mut sides = vec![(false, false); graph.edges.len()];
+    for (f, &b) in faces.iter().zip(&block_of_face) {
+        let Some(b) = b.map(|b| &blocks[b as usize]) else {
+            continue;
+        };
+        for &(e, _) in &f.edges {
+            let side = &mut sides[e as usize];
+            side.0 |= b.zone >= content::Zone::Trade;
+            side.1 |= b.kind == BlockKind::Housing && b.zone < content::Zone::Trade;
+        }
+    }
+    for (e, _) in sides.iter().enumerate().filter(|&(_, &s)| s == (true, false)) {
+        let to = first_seg.get(e + 1).map_or(segments.len(), |&k| k as usize);
+        for s in &mut segments[first_seg[e] as usize..to] {
+            if s.class != RoadClass::Main && s.usage == RoadUse::Street {
+                s.usage = RoadUse::Estate;
+                // Room for lorries: no lanes in the estate.
+                s.class = RoadClass::Street;
+            }
+        }
+    }
 
     let plots = parcels::cut(
         &parcels::Input {
@@ -675,6 +755,88 @@ fn zone_blocks(
             }
         }
     }
+}
+
+/// Ways the search for the shopping street looks at, at most.
+const PEDESTRIAN_TRIES: u32 = 2000;
+
+/// The shopping street: the edges of the straightest way from the market
+/// square through the core, as long as a town of this size has it. A side
+/// street if one runs far enough, else one of the main roads: the old
+/// high street is closed to cars, as in most towns. Empty for small
+/// towns, towns without a square, and where no street is long enough.
+fn pedestrian_zone(
+    graph: &graph::Graph,
+    p: &content::PedestrianGen,
+    citizens: u32,
+    core: impl Fn(P) -> bool,
+) -> Vec<usize> {
+    if citizens < p.min_citizens {
+        return Vec::new();
+    }
+    let (lo, hi) = (i64::from(p.length_m.0), i64::from(p.length_m.1));
+    let grown = i64::from(citizens.min(p.full_citizens) - p.min_citizens);
+    let span = i64::from(p.full_citizens.saturating_sub(p.min_citizens).max(1));
+    let want = (lo + (hi - lo) * grown / span) * 10;
+    let mut at_node: Vec<Vec<usize>> = vec![Vec::new(); graph.nodes.len()];
+    for (i, e) in graph.edges.iter().enumerate() {
+        at_node[e.a as usize].push(i);
+        at_node[e.b as usize].push(i);
+    }
+    // The heading an edge leaves a node with, and its far end.
+    let run = |i: usize, from: u32| {
+        let e = &graph.edges[i];
+        let (a, b) = (e.shape[0], e.shape[e.shape.len() - 1]);
+        let h = crate::trig::angle_of(b.0 - a.0, b.1 - a.1);
+        if e.a == from { (h, e.b) } else { (h + 180, e.a) }
+    };
+    for main in [false, true] {
+        let free = |e: &graph::Edge| {
+            !e.market && (main || e.class != RoadClass::Main) && core(e.shape[e.shape.len() / 2])
+        };
+        // Every way out from the square is followed to its end, depth
+        // first: a street has few ways on that keep its heading. The best
+        // is as long as wanted and turns least.
+        let mut best: ((i64, i64), Vec<usize>) = ((0, 0), Vec::new());
+        let mut stack: Vec<(Vec<usize>, i64, i64, i64, u32)> = Vec::new();
+        for (start, e) in graph.edges.iter().enumerate() {
+            if !free(e) {
+                continue;
+            }
+            for from in [e.a, e.b] {
+                if at_node[from as usize].iter().any(|&k| graph.edges[k].market) {
+                    let (h, node) = run(start, from);
+                    stack.push((vec![start], geom::length(&e.shape), 0, h, node));
+                }
+            }
+        }
+        let mut tries = 0;
+        while let Some((way, len, turns, h, node)) = stack.pop() {
+            let score = (len.min(want), -turns);
+            if score > best.0 {
+                best = (score, way.clone());
+            }
+            tries += 1;
+            if len >= want || tries > PEDESTRIAN_TRIES {
+                continue;
+            }
+            for &k in &at_node[node as usize] {
+                let (to, next) = run(k, node);
+                let turn = geom::angle_diff(to, h);
+                if free(&graph.edges[k]) && !way.contains(&k) && turn <= i64::from(p.bend_deg) {
+                    let mut longer = way.clone();
+                    longer.push(k);
+                    let len = len + geom::length(&graph.edges[k].shape);
+                    stack.push((longer, len, turns + turn, to, next));
+                }
+            }
+        }
+        // Two thirds of the shortest zone is still a shopping street.
+        if best.0.0 * 3 >= lo * 10 * 2 {
+            return best.1;
+        }
+    }
+    Vec::new()
 }
 
 fn centroid(poly: &[P]) -> P {

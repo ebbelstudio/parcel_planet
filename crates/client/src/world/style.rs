@@ -344,14 +344,6 @@ pub struct PlotStyle {
     pub garden_lift_m: f32,
     /// Garage: width, depth, height (metres).
     pub garage_m: [f32; 3],
-    /// Cars of a house without room on its plot park in the street's bays:
-    /// within this reach of the plot front, one per `kerb_spacing_m` of plot
-    /// width, at most `kerb_cars_max`.
-    pub kerb_bay_reach_m: f32,
-    /// Length of a car, for the self-check that no two kerb cars overlap.
-    pub kerb_car_length_m: f32,
-    pub kerb_spacing_m: f32,
-    pub kerb_cars_max: usize,
     /// Models that furnish green yards; `front_prop` (an index) goes into
     /// deep front gardens.
     pub garden_props: Vec<String>,
@@ -371,6 +363,15 @@ pub struct PlotStyle {
     pub garden_props_max: usize,
     /// Everyday things in the back yard (`plots::yard_life`): bin and log
     /// pile models, washing line, vegetable beds (width, depth).
+    /// Sealed courtyards (paved yards): hoops of the bike rack, a tree in
+    /// a pit of `courtyard_pit_m` from `courtyard_tree_from_depth_m` deep
+    /// with `courtyard_tree_percent`, else a small bed with `courtyard_bed_percent`.
+    pub bike_rack_slots: usize,
+    pub courtyard_pit_m: f32,
+    pub courtyard_tree_from_depth_m: f32,
+    pub courtyard_tree_percent: u8,
+    pub courtyard_bed_percent: u8,
+    pub courtyard_bed_model: String,
     pub bin_model: String,
     pub logs_model: String,
     pub log_pile_percent: u8,
@@ -383,9 +384,6 @@ pub struct PlotStyle {
     pub bed_size_m: (f32, f32),
     pub bed_gap_m: f32,
     pub garden_prop_margin_m: f32,
-    /// A paved yard reaches this far behind the house; the rest of a deep
-    /// plot is lawn.
-    pub paved_back_m: f32,
     /// Depth of asphalt behind the house on a parking plot (bays and aisle).
     pub parking_back_m: f32,
     /// Garden trees stand at least this far behind the house.
