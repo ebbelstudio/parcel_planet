@@ -141,6 +141,8 @@ pub struct CityView {
     pub parking: Value,
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
+    /// Code houses whose footprint from the game was not whole grid cells.
+    pub code_houses_off_cells: usize,
     /// Sheds and rear houses at the back of the yards.
     pub outbuildings: usize,
     /// Shops, kiosks and workshops drawn in the ground floor of a house.
@@ -805,6 +807,7 @@ fn start_game(
         unpainted_stands: streets.unpainted_stands,
         parking: Value::Null,
         code_houses: 0,
+        code_houses_off_cells: 0,
         outbuildings: 0,
         ground_trades: 0,
         halls: 0,
@@ -857,6 +860,16 @@ fn wealth_level(w: Option<content::Wealth>) -> u8 {
 /// corner type, or a home of another form (blocks of flats) on a row plot.
 fn joined(ty: &content::Building, attached: bool) -> bool {
     matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner) || (attached && ty.kind == content::BuildingKind::Home)
+}
+
+/// The lot on whole cells of the planet grid; notes its size from the game
+/// in `off` when that had to change.
+fn on_cells(lot: procgen::building::Lot, kit: &procgen::Kit, off: &mut Vec<(f32, f32)>) -> procgen::building::Lot {
+    let snapped = lot.on_grid(kit);
+    if (snapped.w - lot.w).abs() > 0.01 || (snapped.d - lot.d).abs() > 0.01 {
+        off.push((lot.w, lot.d));
+    }
+    snapped
 }
 
 /// The lot for the building kit if building `id` (type `ty`) on plot `p`
@@ -979,6 +992,7 @@ fn populate(
     let mut gates: HashMap<u64, (f32, f32)> = HashMap::default();
     let mut hall_openings: HashMap<u64, estate::Openings> = HashMap::default();
     let mut code_count = 0usize;
+    let mut off_cells = Vec::new();
     let mut plot_wealth: HashMap<u64, u8> = HashMap::default();
     for b in list["buildings"].as_array().into_iter().flatten() {
         let id = b["building"].as_u64().unwrap_or(0);
@@ -1062,7 +1076,11 @@ fn populate(
         };
         // row and corner homes on a plot: some are built by the kit
         if let Some((p, lot)) = plot.and_then(|p| Some((p, code_lot(ty, p, id, &style.code_houses)?))) {
-            let ((x, y), w, d) = p.house.expect("code_lot needs a house place");
+            let ((x, y), _, _) = p.house.expect("code_lot needs a house place");
+            // whole cells of the planet grid; the game's footprints should
+            // already be, `code_houses_off_cells` counts those that were not
+            let lot = on_cells(lot, &kit, &mut off_cells);
+            let (w, d) = (lot.w, lot.d);
             let design = procgen::building::Design::roll(&kit, seed, &lot);
             let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
             keepout.add((x, y), f64::from(w.hypot(d)) / 2.0 + 1.0);
@@ -1139,6 +1157,7 @@ fn populate(
         let mesh = if rear {
             let wealth = plot_wealth.get(&p.id).copied().unwrap_or(0);
             let lot = procgen::building::Lot::new(w, d, procgen::building::Use::Home, wealth, key).storeys(style.code_houses.storeys.0);
+            let lot = on_cells(lot, &kit, &mut off_cells);
             procgen::building::house(&kit, seed, &lot)
         } else {
             procgen::building::shed(&kit, seed, w, d, key)
@@ -1154,6 +1173,10 @@ fn populate(
         view.outbuildings += 1;
     }
     view.code_houses = code_count;
+    view.code_houses_off_cells = off_cells.len();
+    if !off_cells.is_empty() {
+        warn!(system = "client", count = off_cells.len(), sizes = ?&off_cells[..off_cells.len().min(8)], "code houses not on whole grid cells");
+    }
     if !code_houses.is_empty() {
         let material = world.resource::<WorldMaterials>().road.clone();
         for (chunk, mesh) in code_houses {
@@ -1530,6 +1553,7 @@ pub fn stats(world: &mut World) -> Value {
         "plots_with_gateway": view.plot_access.1,
         "end_walls": view.end_walls,
         "code_houses": view.code_houses,
+        "code_houses_off_cells": view.code_houses_off_cells,
         "outbuildings": view.outbuildings,
         "ground_trades": view.ground_trades,
         "halls": view.halls,
@@ -1759,6 +1783,17 @@ mod tests {
 
     fn row_plot() -> plots::Plot {
         plots::Plot { attached: true, house: Some(((0.0, 0.0), 8.0, 12.0)), ..Default::default() }
+    }
+
+    #[test]
+    fn code_houses_stand_on_whole_grid_cells_and_odd_sizes_are_counted() {
+        let kit = procgen::Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let mut off = Vec::new();
+        let lot = procgen::building::Lot::new(8.0, 12.0, procgen::building::Use::Home, 1, 7);
+        assert_eq!(on_cells(lot, &kit, &mut off), lot);
+        assert!(off.is_empty());
+        let odd = on_cells(procgen::building::Lot::new(9.2, 11.1, procgen::building::Use::Home, 1, 7), &kit, &mut off);
+        assert_eq!((odd.w, odd.d, off), (10.0, 12.0, vec![(9.2, 11.1)]));
     }
 
     #[test]
