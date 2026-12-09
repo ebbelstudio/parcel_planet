@@ -285,6 +285,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: 2-m-Zeilen, 14 Bänder je Halbkugel bis zur Eiskante bei 75,7° mit höchstens ±5 % Stauchung, Spaltenzahlen durch 384 teilbar, 24 Meridiane auf Zellkanten; Kugelpunkt und Rasterposition rechnen ganzzahlig hin und zurück; kein Rechteck über eine Naht oder auf Eis.
 - Wächter: `planet_grid_keeps_its_promises`, `standard_bands_match_the_plan`, `locate_inverts_point_everywhere`, `rectangles_stay_in_one_band_and_off_the_ice`, `snapping_and_crossing_seams`
 
+## Blaupausen auf dem Kugelraster
+- Thread: Bauraster
+- Spec: `docs/konzepte/bauraster.md`
+- Dateien: `crates/blueprint/`, `crates/sim/src/query_blueprint.rs`, `content/standard_plots/standard_plots.ron`
+- Darf nicht kaputtgehen: Blaupausen-Text mit Prüfsumme, veränderter Text wird abgelehnt; vier Vierteldrehungen und zweimal Spiegeln ergeben die Blaupause wieder; Bereiche rasten auf ganze Zellen und überdecken keine Naht und kein Eis; eine Blaupause über eine Naht passt nur an ihrer Ankerzeile; `blueprint.check` meldet unbekannte Bauteile, falsche Größen und Zellen außerhalb der eigenen Grundstücke.
+- Wächter: `text_round_trips_and_detects_tampering`, `four_turns_and_two_mirrors_give_the_same_blueprint`, `placing_follows_cells_and_refuses_seams_and_ice`, `blueprints_over_a_seam_paste_only_at_their_row`, `a_lot_becomes_a_blueprint_that_fits_only_on_own_land`
+
 ## Baumodus mit Raster-Overlay und Einrasten
 - Thread: Spielwelt darstellen
 - Spec: `docs/konzepte/bauraster-umstellung.md`

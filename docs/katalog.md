@@ -401,6 +401,30 @@ One position on the building grid, given as x_dm/y_dm (grid decimetres), row/col
 {"lat_udeg": 48000000, "lon_udeg": 11000000, "w_dm": 640, "h_dm": 320}
 ```
 
+### `query.blueprint.parcels`
+
+Standard plots for blueprints: id, text key, size in cells and metres, and an empty blueprint of each (one area, no parts) to start from.
+
+```json
+{}
+```
+
+### `query.blueprint.lots`
+
+Blueprints of a firm's bought lots (lot: only that one) as text: per lot one area per rectangle, anchored at the south-west corner (x_m, y_m from the city's grid origin), and problems; a lot over a seam keeps its anchor row and pastes only there. name sets the blueprints' name. Only the owner sees them.
+
+```json
+{"firm": 0, "name": "my depot"}
+```
+
+### `query.blueprint.check`
+
+Checks a blueprint (text) at x_m/y_m in a city, turned by rot quarter turns counter-clockwise and mirrored east-west with mirror: text (ok, syntax, checksum, invalid with problems), turn (multi_band: a blueprint over a seam cannot turn), anchor snapped to the cell, grid problems per area (seam with row, ice, off_planet, size, band), parts that are unknown or of the wrong size, with firm the cells that lie off that firm's lots in the city, and the placed areas and parts as grid rectangles. ok=true means it can be pasted there.
+
+```json
+{"city": 0, "x_m": 64, "y_m": 32, "rot": 1, "blueprint": "..."}
+```
+
 ### `query.world.countries`
 
 Countries for maps: name, three-letter code, colour index (0 to colours-1, dealt from the seed), lead biome, capital city, neighbours with a land border, number of land masses, area, population and cities with the digit of their postal district.

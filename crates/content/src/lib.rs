@@ -37,6 +37,8 @@ pub struct ContentSet {
     pub resources: BTreeMap<ResourceId, Resource>,
     pub industries: BTreeMap<IndustryId, Industry>,
     pub grid_parts: BTreeMap<GridPartId, GridPart>,
+    /// Standard plots for blueprints, by id.
+    pub standard_plots: BTreeMap<String, StandardPlot>,
     pub balance: Balance,
 }
 
@@ -88,6 +90,7 @@ impl ContentSet {
         keys.extend(self.resources.values().map(|r| r.name_key.clone()));
         keys.extend(self.industries.values().map(|i| i.name_key.clone()));
         keys.extend(self.balance.land.sites.iter().map(|s| s.name_key.clone()));
+        keys.extend(self.standard_plots.values().map(|p| p.name_key.clone()));
         for p in self.grid_parts.values() {
             keys.insert(p.name_key.clone());
             keys.insert(p.desc_key.clone());

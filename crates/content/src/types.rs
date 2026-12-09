@@ -1042,6 +1042,18 @@ pub struct ScannerSpec {
     pub fail_damaged_permille: u32,
 }
 
+/// A standard plot for blueprints (`content/standard_plots/`): a fixed
+/// size in whole grid cells, so a player's blueprint fits every plot of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StandardPlot {
+    pub id: String,
+    pub name_key: String,
+    /// East–west and north–south in cells of the planet grid.
+    pub cols: u32,
+    pub rows: u32,
+}
+
 /// A part for the grid editors (`content/grid_parts/`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

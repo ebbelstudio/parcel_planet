@@ -1,0 +1,10 @@
+// Standardparzellen für Blaupausen (docs/konzepte/bauraster.md, Stufe 7, nach dem DSP-Guide „Plots“):
+// feste Grundstücksgrößen in ganzen Zellen (2 m), damit Blaupausen eines Spielers auf jedes Grundstück
+// derselben Größe passen. Seiten in Vielfachen von 8 m wie beim Grundstückskauf (balance/land.ron, cell_m).
+[
+    StandardPlot(id: "branch_16x16", name_key: "plot-branch-16x16-name", cols: 8, rows: 8),
+    StandardPlot(id: "yard_32x32", name_key: "plot-yard-32x32-name", cols: 16, rows: 16),
+    StandardPlot(id: "depot_48x32", name_key: "plot-depot-48x32-name", cols: 24, rows: 16),
+    StandardPlot(id: "hall_64x32", name_key: "plot-hall-64x32-name", cols: 32, rows: 16),
+    StandardPlot(id: "hub_96x64", name_key: "plot-hub-96x64-name", cols: 48, rows: 32),
+]
