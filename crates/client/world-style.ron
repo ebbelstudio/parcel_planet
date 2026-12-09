@@ -144,7 +144,7 @@ WorldStyle(
     // Lot tool: outline width in pixels, lift above the ground, half size of a problem cross.
     lot_tool: (line_px: 6.0, lift_m: 0.6, cross_m: 2.5),
     // Ausgewählter Einwohner oder Wagen: Ring am Boden, Nadel darüber, Klick-Toleranz.
-    selection: (line_px: 4.0, figure_m: 0.9, car_m: 2.8, lift_m: 0.15, pin_m: 0.9, pin_over_figure_m: 2.2, pin_over_car_m: 2.0, pulse_s: 1.6, click_px: 6.0, slack_px: 8.0, follow_distance_m: 80.0),
+    selection: (line_px: 4.0, figure_m: 0.9, car_m: 2.8, lift_m: 0.15, pin_m: 0.9, pin_over_figure_m: 2.2, pin_over_car_m: 2.0, pulse_s: 1.6, click_px: 6.0, slack_px: 8.0, follow_distance_m: 80.0, storey_m: 3.0, roof_m: 2.5, hall_m: 8.0, people_shown: 6),
     water_alpha: 0.82,
     water_flow_m_per_s: 0.6,
 

@@ -233,6 +233,8 @@ pub struct Game {
     pub(crate) local: LocalTime,
     /// Lanes and junctions per city, from the streets: computed, never saved.
     pub(crate) roads: Arc<Vec<RoadNet>>,
+    /// Street names and house numbers per city: computed, never saved.
+    pub(crate) addresses: Arc<Vec<crate::town::address::Addresses>>,
     /// Time windows of the cars on the road per city, from their trips.
     pub(crate) occupancy: Vec<Occupancy>,
     /// Bus lines per city, from the road net: computed, never saved.
@@ -449,6 +451,18 @@ impl Game {
                     .collect::<Vec<_>>(),
             )
         };
+        let addresses = {
+            let setup = &content.setups[&state.settings.setup];
+            let wg = &content.worldgen[&setup.worldgen];
+            let seed = state.settings.seed;
+            Arc::new(
+                state
+                    .streets
+                    .iter()
+                    .map(|st| crate::town::address::Addresses::build(st, seed, &wg.syllables, (wg.name_syllables_min, wg.name_syllables_max)))
+                    .collect::<Vec<_>>(),
+            )
+        };
         let mut stand_base = Vec::with_capacity(roads.len());
         let mut total = 0u32;
         for net in roads.iter() {
@@ -506,6 +520,7 @@ impl Game {
             land,
             local,
             roads,
+            addresses,
             occupancy,
             bus_lines,
             route_scratch: Default::default(),

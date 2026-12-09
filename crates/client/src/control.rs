@@ -494,6 +494,7 @@ struct PauseParams {
 struct SelectParams {
     citizen: Option<u64>,
     car: Option<u64>,
+    building: Option<u64>,
     follow: Option<bool>,
 }
 
@@ -657,9 +658,9 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
         )
         .typed(
             "world.select",
-            "Select a citizen as if clicked in the world: {citizen?} or {car?} (its owner, the car marked), {follow?} keeps the camera on them. Without citizen and car it clears the selection. Answers the selection and citizen.profile; world.stats.selection says whether a marker is drawn and the camera is on it.",
+            "Select a citizen or a building as if clicked in the world: {citizen?} or {car?} (its owner, the car marked), {follow?} keeps the camera on them; or {building?}: the house is outlined and the building panel lists who lives or works there. Without any it clears the selection. Answers the selection and citizen.profile or building.profile; world.stats.selection says whether a marker or outline is drawn and the camera is on it.",
             |world: &mut World, p: SelectParams| {
-                crate::world::select::select(world, p.citizen, p.car, p.follow)
+                crate::world::select::select(world, p.citizen, p.car, p.building, p.follow)
                     .map_err(|e| RpcError::game("E-CLIENT-0003", e))
             },
         )

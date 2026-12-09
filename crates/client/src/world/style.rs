@@ -296,6 +296,13 @@ pub struct SelectionStyle {
     pub slack_px: f32,
     /// Following starts no farther away than this.
     pub follow_distance_m: f32,
+    /// Box of a house for picking and its outline: height of a storey, of
+    /// the roof on top, and of a building without storeys (a hall).
+    pub storey_m: f32,
+    pub roof_m: f32,
+    pub hall_m: f32,
+    /// People listed by name in the building panel; the rest are counted.
+    pub people_shown: usize,
 }
 
 /// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.

@@ -317,10 +317,13 @@ pub fn set_preset(world: &mut World, name: &str, adjust: Adjust) -> Option<Value
             .distance_m
             .map_or(preset.distance_m, |d| d.clamp(c.min_distance_m, max_distance(&style, world.contains_resource::<super::globe_view::Planet>()))),
     };
-    let mut q = world.query::<&mut CityCamera>();
-    let mut cam = q.single_mut(world).ok()?;
+    let mut q = world.query::<(Entity, &mut CityCamera)>();
+    let (entity, mut cam) = q.single_mut(world).ok()?;
     *cam = preset;
-    Some(cam.to_json())
+    let out = cam.to_json();
+    // a set camera stops following whoever it followed
+    world.entity_mut(entity).remove::<Following>();
+    Some(out)
 }
 
 

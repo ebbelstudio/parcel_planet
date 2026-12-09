@@ -595,10 +595,18 @@ One citizen: home, workplace, class, wealth, location, own car and next planned 
 
 ### `query.citizen.profile`
 
-What the view shows of a selected citizen: given and family name, sex, class, home and workplace (type, name key, city), what they do now, own car; parcels and loyalty stay null until shipments and brand loyalty exist (listed in missing).
+What the view shows of a selected citizen: given and family name, sex, class, home and workplace (type, name key, city, address), what they do now, own car; parcels and loyalty stay null until shipments and brand loyalty exist (listed in missing).
 
 ```json
 {"citizen": 0}
+```
+
+### `query.building.profile`
+
+What the view shows of a selected building: type, name key, city, address (street name, class, house number) and the citizens who live and work there by name.
+
+```json
+{"building": 0}
 ```
 
 ### `query.city.cars`

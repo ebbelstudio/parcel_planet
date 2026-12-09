@@ -917,3 +917,29 @@ fn citizen_profile_names_home_work_and_what_is_missing() {
     assert!(names.len() > 40, "{}", names.len());
     assert!(g.query("citizen.profile", &json!({"citizen": 999_999})).is_err());
 }
+
+#[test]
+fn buildings_have_street_addresses_and_list_their_residents() {
+    let g = new_game(3);
+    let citizen = 3u32;
+    let p = g.query("citizen.profile", &json!({"citizen": citizen})).unwrap();
+    let address = &p["home"]["address"];
+    assert!(address["number"].as_u64().unwrap() >= 1, "{p}");
+    assert!(!address["street"].as_str().unwrap().is_empty());
+    let home = p["home"]["building"].as_u64().unwrap();
+    let b = g.query("building.profile", &json!({"building": home})).unwrap();
+    assert!(b["residents"].as_array().unwrap().iter().any(|r| r["citizen"] == json!(citizen)), "{b}");
+    assert!(b["residents"].as_array().unwrap().len() as u64 <= b["residents_max"].as_u64().unwrap());
+    // no two homes of the town share street and number
+    let mut seen = std::collections::HashMap::new();
+    let list = g.query("city.buildings", &json!({"city": 0})).unwrap();
+    for b in list["buildings"].as_array().unwrap().iter().filter(|b| b["kind"] == json!("Home")) {
+        let id = b["building"].as_u64().unwrap();
+        let v = g.query("building.profile", &json!({"building": id})).unwrap();
+        assert!(!v["address"].is_null(), "home {id} has no address");
+        let key = (v["address"]["street"].to_string(), v["address"]["number"].as_u64().unwrap());
+        assert!(seen.insert(key.clone(), id).is_none(), "{key:?} given twice");
+    }
+    assert!(seen.len() > 10);
+    assert!(g.query("building.profile", &json!({"building": 999_999})).is_err());
+}

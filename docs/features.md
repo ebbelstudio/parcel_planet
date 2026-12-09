@@ -342,3 +342,11 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/select.rs`, `crates/sim/src/citizens.rs` (name_of), `crates/sim/src/query.rs` (q_citizen_profile), `crates/client/src/world/parked.rs` (ParkedCar owner)
 - Darf nicht kaputtgehen: Klick auf Figur oder Auto wählt den Einwohner (Auto = Besitzer), Ring und Nadel markieren ihn; der Dialog zeigt Name, Schicht, Wohnung, Arbeit, Tätigkeit, Auto; Pakete und Treue bleiben leer („Noch keine Daten“), solange die Sim sie nicht kennt; Namen sind deterministisch aus Startwert und ID.
 - Wächter: `citizen_profile_names_home_work_and_what_is_missing`, `panel_shows_profile_and_leaves_missing_data_empty`, `picks_the_thing_under_the_cursor_and_nothing_beside_it`, `every_state_has_a_text_key`
+
+## Anschriften und Bewohner eines Hauses
+- Thread: Pop und Auto auswählen
+- Keith: „ja zu beiden fragen“ (Straße mit Hausnummer statt Haustyp; Klick auf ein Haus zeigt die Bewohner), 09.12.2026
+- Spec: `docs/design-dokument.md`
+- Dateien: `crates/sim/src/town/address.rs`, `crates/sim/src/query.rs` (building_place, q_building_profile), `crates/client/src/world/select.rs` (HouseBox, Houses, Gebäude-Dialog), `crates/client/src/world/mod.rs` (house_boxes)
+- Darf nicht kaputtgehen: jedes Grundstück an einer Straße hat Straße und Hausnummer, links ungerade, rechts gerade, keine Anschrift doppelt; gerade Straßenzüge sind eine Straße, Ecken über 45° trennen; der Einwohner-Dialog zeigt Anschriften statt „Haustyp in Stadt“; ein Klick auf ein Haus umrandet es und listet Bewohner (bei Arbeitsstätten Beschäftigte) mit Namen, ein Name wählt den Einwohner; Figuren und Autos gehen beim Klick vor Häusern.
+- Wächter: `straight_runs_are_one_street_and_corners_split`, `buildings_have_street_addresses_and_list_their_residents`, `addresses_name_street_and_number_and_the_building_lists_its_people`, `a_ray_picks_the_nearest_house_it_meets`
