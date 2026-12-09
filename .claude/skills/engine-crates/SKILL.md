@@ -21,7 +21,7 @@ Ein Schritt je Merge, nur wenn kein Thread gerade im betroffenen Bereich arbeite
 
 1. `engine/det` (erledigt)
 2. `engine/l10n`, `engine/telemetry`, `engine/control` (erledigt; Spiel-Codes kommen über `Catalog::add_codes` herein)
-3. Mesh-Baukasten aus `crates/procgen`; Pakete, Förderbänder und Grenzposten bleiben im Spiel
+3. `engine/meshkit` (erledigt 09.12.): Mesh, GLB, Palette-Kit, Straßen, Stadtdetails, Natur, Wasser, Seegang, Himmel, Baustellen, Infrastruktur; `crates/procgen` reicht die Module unter den alten Pfaden weiter und behält Pakete, Förderbänder, Grenzposten, Gebäude, Hallen und Grundstücke. Das Spiel setzt den Asset-Ordner mit `kit::set_default_root`.
 4. `engine/planet`, `engine/grid`, `engine/blueprint` (erledigt 09.12.; nur die Ordner verschoben, Crate-Namen geblieben)
 5. Straßennetz und Verkehr als eine Engine-Crate: `crates/sim/src/town/`, `crates/sim/src/roads.rs`, `crates/sim/src/walkways.rs`, `crates/sim/src/parking.rs`, `crates/sim/src/traffic.rs`, `crates/sim/src/pedestrians.rs`, dazu `crates/sim/src/localtime.rs` (Gelände über ein Trait, `StreetGen`, `TrafficBalance` und `PedestrianGen` in die Engine, Seed statt Stadt-ID)
 7. Später: Kamera vom Straßenzoom bis Orbit und Minimap-Kugel als Bevy-Teil

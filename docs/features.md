@@ -120,7 +120,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Meer, Seegang und Schiffe
 - Thread: Wasser
 - Spec: `docs/specs/art-style-und-meshy.md`
-- Dateien: `crates/procgen/src/sea.rs`, `crates/client/src/world/sea.rs`, `crates/client/src/world/water.wesl`, `crates/client/src/world/water_prepass.wesl`
+- Dateien: `engine/meshkit/src/sea.rs`, `crates/client/src/world/sea.rs`, `crates/client/src/world/water.wesl`, `crates/client/src/world/water_prepass.wesl`
 - Darf nicht kaputtgehen: Wellen deterministisch, Schiffe schwimmen auf ihrem Tiefgang, Containerschiffe tragen genau ihre sichtbare Ladung, beide Shader nutzen denselben Wellencode.
 - Wächter: `fft_matches_a_direct_sum`, `ships_float_at_their_draft_in_calm_water`, `ships_carry_exactly_their_deck_load`, `ships_match_their_models_and_the_container_ship_carries_sixteen`, `shared_wave_code_is_identical_in_both_shaders`
 
@@ -323,6 +323,6 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Parks mit Wegen und Spielplatz
 - Thread: Neues Stadtbild
 - Keith: „richtige Parks mit Grünanlagen, auch mal einem Spielplatz und vor allem Gehwegen“ (09.12.2026)
-- Dateien: `crates/client/src/world/blocks.rs` (park_plan, draw_park), `crates/procgen/src/town.rs` (Abschnitt parks), Werte park_* in `crates/client/world-style.ron`, park.* und play.* in `assets/pipeline/procgen.ron`
+- Dateien: `crates/client/src/world/blocks.rs` (park_plan, draw_park), `engine/meshkit/src/town.rs` (Abschnitt parks), Werte park_* in `crates/client/world-style.ron`, park.* und play.* in `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: Parks auf dem Bauraster haben je Straßenseite einen Eingang (aus city.blocks Feld park, sonst Mitte der Seite, lange Seiten zwei), Wege nur in 0°, 90° und 45°, die vom Rasen-Rand ausgehen; große Parks haben einen Rundweg mit 45°-Ecken und vier Achsen zur Mitte; die Mitte liegt auf einer 2-m-Linie und ist je nach Typ ein Brunnenplatz, ein eingezäunter Spielplatz mit Durchgängen für die Wege oder ein kleiner Platz mit Bänken; kein Baum steht auf Wegen, der Mitte oder Bänken; Spielgeräte und Parkbank sind Code-Modelle in der Galerie (GLB).
 - Wächter: `grid_parks_get_entrances_on_street_sides_paths_in_the_grid_and_a_middle`, `blocks_read_metres_and_parks_get_lawn_paths_and_trees`, `every_gallery_piece_is_valid_mesh_data`, `small_pieces_stay_inside_the_prop_budget`
