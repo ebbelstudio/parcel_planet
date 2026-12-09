@@ -121,7 +121,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Meer, Seegang und Schiffe
 - Thread: Wasser
 - Spec: `docs/specs/art-style-und-meshy.md`
-- Dateien: `crates/procgen/src/sea.rs`, `crates/client/src/world/sea.rs`, `crates/client/src/world/water.wesl`, `crates/client/src/world/water_prepass.wesl`
+- Dateien: `engine/meshkit/src/sea.rs`, `crates/client/src/world/sea.rs`, `crates/client/src/world/water.wesl`, `crates/client/src/world/water_prepass.wesl`
 - Darf nicht kaputtgehen: Wellen deterministisch, Schiffe schwimmen auf ihrem Tiefgang, Containerschiffe tragen genau ihre sichtbare Ladung, beide Shader nutzen denselben Wellencode.
 - Wächter: `fft_matches_a_direct_sum`, `ships_float_at_their_draft_in_calm_water`, `ships_carry_exactly_their_deck_load`, `ships_match_their_models_and_the_container_ship_carries_sixteen`, `shared_wave_code_is_identical_in_both_shaders`
 
@@ -304,8 +304,15 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Spielwelt darstellen
 - Spec: `docs/konzepte/alles-auf-der-kugel.md` (Stufe 2, erster Schritt)
 - Dateien: `crates/client/src/world/globe_view.rs`, `crates/client/src/world/camera.rs`
-- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe aus `world.globe` (Höhen je Zelle), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 2.500 km; ab 2,5 km neigt sich die Kamera, ab 40 km blickt sie senkrecht nach unten. Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
+- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe (Kamerahöhe aus `world.globe`, Boden aus `world.tile`), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 2.500 km; ab 2,5 km neigt sich die Kamera, ab 40 km blickt sie senkrecht nach unten. Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
 - Wächter: `the_city_sits_on_top_of_the_planet_north_up_the_screen`, `a_focus_maps_to_the_sphere_and_back`, `panning_keeps_the_distance_and_stops_at_the_pole_lock`, `the_camera_turns_to_look_straight_down_on_the_way_out`, `cells_are_found_for_directions`, `globes_read_the_query_and_fall_back_to_the_cities`
+
+## Gelände der Kugel in Kacheln, je näher desto feiner
+- Thread: Spielwelt darstellen
+- Konzept: https://claude.ai/artifact/6ijjy4xEWcvMdRdE5kFLKh (Schritt 1)
+- Dateien: `crates/client/src/world/planet_tiles.rs`, `crates/client/src/world/globe_view.rs`, `crates/client/world-style.ron` (globe.tile_*)
+- Darf nicht kaputtgehen: Der Boden des Planeten kommt aus `world.tile`, je Würfelseite ein Quadtree mit gleich vielen Punkten je Kachel; eine Kachel teilt sich in vier, wenn die Kamera näher als `tile_split` Kachelkanten ist und die Kachel im Blickfeld liegt, bis `tile_max_level`. Eine Kachel zeigt sich erst, wenn alle vier Kinder da sind, sonst steht die Eltern-Kachel für sie: keine Löcher, keine Überlappung. Nahe der Stadt liegt der Boden auf ihrer flachen Karte, weiter weg auf der Kugel, wie die Kamera; unter dem Stadtgelände liegt er tiefer und bleibt grob. Neue Kacheln entstehen im Zeitbudget je Bild, grobe zuerst. `world.stats` view.globe.tiles (loaded, shown, waiting, finest_level, build_ms, failed).
+- Wächter: `tiles_split_into_four_that_cover_their_parent`, `ground_points_meet_the_flat_city_and_drop_under_it`, `tiles_get_finer_near_the_camera_and_none_overlap`, `a_tile_answer_becomes_ground_with_water_surfaces`, `tile_meshes_face_outwards_with_their_edges_hanging_down`
 
 ## Grundstücke kaufen
 - Thread: Grundstückskauf
@@ -324,7 +331,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Parks mit Wegen und Spielplatz
 - Thread: Neues Stadtbild
 - Keith: „richtige Parks mit Grünanlagen, auch mal einem Spielplatz und vor allem Gehwegen“ (09.12.2026)
-- Dateien: `crates/client/src/world/blocks.rs` (park_plan, draw_park), `crates/procgen/src/town.rs` (Abschnitt parks), Werte park_* in `crates/client/world-style.ron`, park.* und play.* in `assets/pipeline/procgen.ron`
+- Dateien: `crates/client/src/world/blocks.rs` (park_plan, draw_park), `engine/meshkit/src/town.rs` (Abschnitt parks), Werte park_* in `crates/client/world-style.ron`, park.* und play.* in `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: Parks auf dem Bauraster haben je Straßenseite einen Eingang (aus city.blocks Feld park, sonst Mitte der Seite, lange Seiten zwei), Wege nur in 0°, 90° und 45°, die vom Rasen-Rand ausgehen; große Parks haben einen Rundweg mit 45°-Ecken und vier Achsen zur Mitte; die Mitte liegt auf einer 2-m-Linie und ist je nach Typ ein Brunnenplatz, ein eingezäunter Spielplatz mit Durchgängen für die Wege oder ein kleiner Platz mit Bänken; kein Baum steht auf Wegen, der Mitte oder Bänken; Spielgeräte und Parkbank sind Code-Modelle in der Galerie (GLB).
 - Wächter: `grid_parks_get_entrances_on_street_sides_paths_in_the_grid_and_a_middle`, `blocks_read_metres_and_parks_get_lawn_paths_and_trees`, `every_gallery_piece_is_valid_mesh_data`, `small_pieces_stay_inside_the_prop_budget`
 
