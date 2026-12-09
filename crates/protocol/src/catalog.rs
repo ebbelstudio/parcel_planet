@@ -3,7 +3,7 @@
 //! `docs/katalog.md` is generated from this module by the test
 //! `catalog_file_is_current` (run with `UPDATE_CATALOG=1` to rewrite it).
 
-use crate::command::{Command, ServiceRef};
+use crate::command::{Command, LotRect, ServiceRef};
 use crate::event::{Account, CitizenActivity, Event, LicenseIssue, MoneyReason, TravelMode};
 use crate::ids::*;
 use crate::reject::RejectCode;
@@ -73,7 +73,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "city.list",
-        description: "All cities with country, population and position: face is the chart of the city (its own index), x and y metres east and north of its anchor.",
+        description: "All cities with country, population and position: face is the chart of the city (its own index), x and y metres east and north of its anchor. grid_origin is the city's origin on the building grid (grid decimetres, on a 32-m line): local points of the city count from there.",
         example_args: r#"{}"#,
     },
     QueryInfo {
@@ -120,6 +120,21 @@ pub const QUERIES: &[QueryInfo] = &[
         name: "world.facilities",
         description: "Harbours, stations, airports, road crossings and rail crossings of the planet with node, city, country (other: the second country of a crossing), direction and owner. kind limits the list.",
         example_args: r#"{"kind": "airport"}"#,
+    },
+    QueryInfo {
+        name: "world.charts",
+        description: "Where every city lies on the building grid of the globe: origin (grid decimetres, on a 32-m line), band, row and col of the origin, rows_to_seam south and north, row_factor_ppm (width of a grid decimetre east in this row), lat_udeg, lon_udeg, time_zone, point_mm (the origin in space, millimetres from the planet centre; +z is north, +x the zero meridian), half_m (the ground of the city reaches this far east and north) and the footprint of the town: radius of the built streets and of the planned ones around the origin, and the convex outline of the built streets as local points (dm from the origin) and as grid positions. A local point (x, y) lies on the grid at origin + (x, y) inside the band of the origin. blend_m is the band around a city's ground over which it runs out into the ground of the globe.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "world.locate",
+        description: "A point on the globe, both ways: with city, x_dm and y_dm a local point of that city (grid decimetres from its origin), with point_mm any point in space (millimetres from the planet centre; only its direction counts). Gives the grid position, the direction in millionths, the point at sea level (point_mm) and on the ground (surface_mm), height, water level, ground kind, biome and country there, and chart: the city whose ground reaches the point with the local point (x_dm, y_dm), whether it lies inside that ground, and the share of the city's ground in thousandths (below 1000 in the band around it); null away from all cities.",
+        example_args: r#"{"city": 0, "x_dm": 1200, "y_dm": -400}"#,
+    },
+    QueryInfo {
+        name: "world.tile",
+        description: "Ground of the planet on one terrain tile: level cuts a cube face into 2^level by 2^level tiles (0 to 14), x and y pick the tile along the two face axes, n is the number of steps per tile edge (2 to 64, a power of two, default 32). Gives (n+1) rows of (n+1) corner values along the first axis: height_dm, water_dm (water surface, null on dry ground), ground (one letter per kind as in terrain.patch) and biome (letters of world.globe), and the cities whose ground or its band the tile touches. A corner lies at the direction normal + u·tan(a·π/4) + v·tan(b·π/4), with a and b running over span.u and span.v in equal steps, divided by span.of; dirs=true adds these directions in millionths. Corners shared with neighbouring tiles, with other levels and across cube edges carry the same values. On a city's ground the values are those of terrain.sample.",
+        example_args: r#"{"face": 0, "level": 3, "x": 2, "y": 5, "n": 16}"#,
     },
     QueryInfo {
         name: "terrain.sample",
@@ -246,6 +261,16 @@ pub const QUERIES: &[QueryInfo] = &[
         description: "Object counts and estimated simulation memory.",
         example_args: r#"{}"#,
     },
+    QueryInfo {
+        name: "lot.preview",
+        description: "The lot tool: from drags on the building grid of a city (from and to in metres east and north of the city's grid origin, the first drag is the main rectangle) it gives the rectangles snapped to grid rows and columns (cell_m, fine=true snaps to fine_m; each side at least min_side_m), area, price (ground, levelling estimate), country, street distance, height difference, problems with points (shape, outside, seam, ice, water, street, plot, lot, country, licence) and suitability per facility kind with the reasons. ok=true means command (a lot.buy) can be sent as it is.",
+        example_args: r#"{"firm": 0, "city": 0, "drags": [[2400, -800, 2496, -736], [2496, -800, 2544, -768]], "fine": false}"#,
+    },
+    QueryInfo {
+        name: "firm.lots",
+        description: "Lots a firm owns: city, country, frame, rectangles, area, price paid and the tick of the purchase.",
+        example_args: r#"{"firm": 0}"#,
+    },
 ];
 
 /// One example of every command.
@@ -269,6 +294,26 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
                 country: CountryId(1),
             },
             "Buy the postal licence of a foreign country whose state post is gone. The price rises with every earlier revocation there.",
+        ),
+        (
+            Command::LotBuy {
+                city: CityId(0),
+                rects: vec![
+                    LotRect {
+                        x_m: 2400,
+                        y_m: -800,
+                        w_m: 96,
+                        h_m: 64,
+                    },
+                    LotRect {
+                        x_m: 2496,
+                        y_m: -800,
+                        w_m: 48,
+                        h_m: 32,
+                    },
+                ],
+            },
+            "Buy land: joined rectangles in grid rows and columns of a city (metres east and north of its grid origin). The lot must not touch water, streets, town plots or other lots, must lie in one band of the planet grid (no seam, no ice) and in one country (abroad only with a licence there). lot.preview gives the rectangles, the price and the problems.",
         ),
     ]
 }
@@ -316,6 +361,14 @@ pub fn event_examples() -> Vec<Event> {
             country: CountryId(1),
             price: Cents(2_500_000),
         },
+        Event::LotBought {
+            firm: FirmId(0),
+            lot: LotId(0),
+            city: CityId(0),
+            country: CountryId(0),
+            area_m2: 7_680,
+            price: Cents(1_536_000),
+        },
         Event::LicenseWarned {
             firm: FirmId(0),
             country: CountryId(1),
@@ -349,7 +402,10 @@ pub fn event_examples() -> Vec<Event> {
 #[allow(dead_code)]
 fn exhaustive(c: &Command, e: &Event) {
     match c {
-        Command::VehicleBuy { .. } | Command::PriceSetTier { .. } | Command::LicenseBuy { .. } => {}
+        Command::VehicleBuy { .. }
+        | Command::PriceSetTier { .. }
+        | Command::LicenseBuy { .. }
+        | Command::LotBuy { .. } => {}
     }
     match e {
         Event::GameStarted { .. }
@@ -360,6 +416,7 @@ fn exhaustive(c: &Command, e: &Event) {
         | Event::VehiclePurchased { .. }
         | Event::PriceTierChanged { .. }
         | Event::LicenseBought { .. }
+        | Event::LotBought { .. }
         | Event::LicenseWarned { .. }
         | Event::LicenseRevoked { .. }
         | Event::CitizenDeparted { .. }

@@ -58,6 +58,11 @@ numeric_id!(
     u16
 );
 numeric_id!(
+    /// A piece of land a firm bought with the lot tool.
+    LotId,
+    u32
+);
+numeric_id!(
     /// A vehicle. Vehicles are permanent objects and never disappear.
     VehicleId,
     u32

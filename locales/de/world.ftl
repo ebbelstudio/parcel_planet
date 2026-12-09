@@ -31,3 +31,8 @@ setup-standard-name = Standard
 setup-small-test-name = Kleine Testwelt
 setup-markets-test-name = Testwelt mit offenen Märkten
 setup-load-test-name = Lasttest
+# Anlagentypen im Kaufdialog des Grundstücks (Eignung), höchstens 24 Zeichen.
+site-depot = Zustellbasis
+site-parcel-centre = Paketzentrum
+site-seaport = Hafen
+site-cargo-airport = Frachtflughafen

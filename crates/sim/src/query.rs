@@ -22,7 +22,7 @@ pub enum QueryError {
     NotFound { kind: &'static str, id: u64 },
 }
 
-fn arg_i64(args: &Value, name: &str) -> Result<i64, QueryError> {
+pub(crate) fn arg_i64(args: &Value, name: &str) -> Result<i64, QueryError> {
     args.get(name)
         .and_then(Value::as_i64)
         .ok_or_else(|| QueryError::InvalidArgument {
@@ -31,7 +31,7 @@ fn arg_i64(args: &Value, name: &str) -> Result<i64, QueryError> {
         })
 }
 
-fn arg_u64(args: &Value, name: &str) -> Result<u64, QueryError> {
+pub(crate) fn arg_u64(args: &Value, name: &str) -> Result<u64, QueryError> {
     args.get(name)
         .and_then(Value::as_u64)
         .ok_or_else(|| QueryError::InvalidArgument {
@@ -98,6 +98,11 @@ impl Game {
                 Ok(self.q_firm_rights(firm))
             }
             "customs.rates" => Ok(self.q_customs_rates()),
+            "lot.preview" => self.q_lot_preview(viewer, args),
+            "firm.lots" => {
+                let firm = self.firm_arg(args)?;
+                Ok(self.q_firm_lots(firm))
+            }
             "customs.plan" => self.q_customs_plan(args),
             "city.list" => Ok(json!({
                 "cities": self.state.cities.iter().map(|c| {
@@ -108,6 +113,10 @@ impl Game {
                         "population": c.population, "face": c.center.face,
                         "x": c.center.x_m, "y": c.center.y_m,
                         "utc_offset_minutes": self.local.offset_minutes(ci),
+                        "grid_origin": {
+                            "x_dm": self.land.origin(ci as u8).x_dm,
+                            "y_dm": self.land.origin(ci as u8).y_dm,
+                        },
                         "local": { "day": t.day, "weekday": t.weekday, "hour": t.hour, "minute": t.minute },
                         "local_minute": u32::from(t.hour) * 60 + u32::from(t.minute),
                     })
@@ -136,6 +145,9 @@ impl Game {
             "world.network" => self.q_network(args),
             "world.route" => self.q_route(args),
             "world.facilities" => self.q_facilities(args),
+            "world.charts" => Ok(self.q_charts()),
+            "world.locate" => self.q_locate(args),
+            "world.tile" => self.q_tile(args),
             "terrain.patch" => self.q_terrain_patch(args),
             "terrain.scatter" => self.q_terrain_scatter(args),
             "terrain.rivers" => {
@@ -313,7 +325,7 @@ impl Game {
 
     /// Game country of each country of the planet; `None` where no city
     /// of the country is in this game.
-    fn planet_countries(&self) -> Vec<Option<CountryId>> {
+    pub(crate) fn planet_countries(&self) -> Vec<Option<CountryId>> {
         let world = &self.land.world;
         let mut map = vec![None; world.lead_biome.len()];
         for c in &self.state.cities {
@@ -804,16 +816,7 @@ impl Game {
         let map = self.planet_countries();
         let world = &self.land.world;
         let view = planet::Grid::new(n, world.grid.radius_m);
-        let letter = |b: planet::Biome| match b {
-            planet::Biome::Ocean => 'o',
-            planet::Biome::Lake => 'l',
-            planet::Biome::Ice => 'i',
-            planet::Biome::Alpine => 'a',
-            planet::Biome::Boreal => 'b',
-            planet::Biome::Temperate => 't',
-            planet::Biome::Arid => 'd',
-            planet::Biome::Tropical => 'r',
-        };
+        let letter = planet::globe::biome_letter;
         let faces: Vec<Value> = (0..6)
             .map(|f| {
                 let (mut rows, mut heights) = (Vec::new(), Vec::new());
@@ -996,7 +999,7 @@ impl Game {
         }
     }
 
-    fn existing_firm(&self, id: u64) -> Result<FirmId, QueryError> {
+    pub(crate) fn existing_firm(&self, id: u64) -> Result<FirmId, QueryError> {
         if id >= self.state.firms.len() as u64 {
             return Err(QueryError::NotFound { kind: "firm", id });
         }
@@ -1065,7 +1068,7 @@ impl Game {
     /// value minus debts (a negative cash balance until loans exist).
     pub fn company_value(&self, firm: FirmId) -> i64 {
         let cash = self.state.ledger.balance(&Account::Firm(firm)).0;
-        cash + self.vehicle_values(firm).map(|(_, _, v)| v).sum::<i64>()
+        cash + self.vehicle_values(firm).map(|(_, _, v)| v).sum::<i64>() + self.land_value(firm)
     }
 
     fn q_balance_sheet(&self, firm: FirmId) -> Value {
@@ -1077,7 +1080,8 @@ impl Game {
             })
             .collect();
         let vehicles_value: i64 = self.vehicle_values(firm).map(|(_, _, v)| v).sum();
-        let assets = cash.max(0) + vehicles_value;
+        let land_value = self.land_value(firm);
+        let assets = cash.max(0) + vehicles_value + land_value;
         let liabilities = (-cash).max(0);
         json!({
             "firm": firm,
@@ -1086,6 +1090,7 @@ impl Game {
             "cash_cents": cash,
             "vehicles": vehicles,
             "vehicles_value_cents": vehicles_value,
+            "land_value_cents": land_value,
             "assets_cents": assets,
             "liabilities_cents": liabilities,
             "equity_cents": assets - liabilities,

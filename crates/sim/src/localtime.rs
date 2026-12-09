@@ -2,53 +2,41 @@
 //! day (Keith, 07.12.2026). The planet turns about its z axis like the
 //! Earth, west to east, so a city further east sees the sun earlier.
 //!
-//! World time is the local time at the zero meridian, which runs through
-//! the first city of the game. Every city runs on the sun time of its
-//! longitude, rounded to `time_zone_step_minutes`. Nothing here is saved:
-//! it follows from the planet.
+//! The time zones are the strips between the meridians of the building
+//! grid (docs/konzepte/bauraster.md): every city has the time of the zone
+//! its origin lies in. World time is the time of the first city's zone.
+//! Nothing here is saved: it follows from the planet.
 
 use crate::clock::{Clock, GameTime};
 use crate::land::Land;
-use planet::V3;
-use planet::chart::compass_deg;
 use protocol::Tick;
 
-/// Longitude of a direction in whole degrees, -180..180, counted
-/// eastwards from +x about the z axis.
-pub fn longitude_deg(dir: V3) -> i32 {
-    // compass_deg measures from its second axis towards its first: from +x
-    // towards +y here, which is eastwards about +z.
-    let deg = i32::from(compass_deg(dir[1], dir[0]));
-    if deg >= 180 { deg - 360 } else { deg }
-}
-
-/// Minutes a place at `lon_deg` is ahead of world time at `zero_deg`,
-/// rounded to `step` minutes: -720..=720.
-pub fn offset_minutes(lon_deg: i32, zero_deg: i32, step: u32) -> i32 {
-    let rel = (lon_deg - zero_deg + 540).rem_euclid(360) - 180;
-    // One degree is four minutes of sun time.
-    let minutes = rel * 4;
+/// Minutes a place in time zone `zone` is ahead of world time in zone
+/// `zero`, with `zones` zones round the planet, rounded to `step` minutes:
+/// -720..=720.
+pub fn offset_minutes(zone: u32, zero: u32, zones: u32, step: u32) -> i32 {
+    let zones = zones.max(1) as i32;
+    let rel = (zone as i32 - zero as i32 + zones / 2).rem_euclid(zones) - zones / 2;
+    let minutes = rel * 1440 / zones;
     let step = step.max(1) as i32;
     (minutes + minutes.signum() * step / 2) / step * step
 }
 
 /// Offsets of all cities of the game, in minutes ahead of world time.
-/// Also returns the longitude of the zero meridian (the first city).
+/// Also returns the longitude of the middle of the zone world time runs
+/// on (that of the first city), in whole degrees east.
 pub fn city_offsets(land: &Land, step: u32) -> (i32, Vec<i32>) {
-    let lon = |town: u16| {
-        let cell = land.world.cities[usize::from(town)].cell as usize;
-        longitude_deg(land.world.grid.dirs[cell])
-    };
-    let Some(&first) = land.towns.first() else {
+    let zones = land.grid.params().meridians;
+    let zone = |face: usize| land.grid.time_zone(land.origin(face as u8));
+    if land.towns.is_empty() {
         return (0, Vec::new());
-    };
-    let zero = lon(first);
-    let offsets = land
-        .towns
-        .iter()
-        .map(|&t| offset_minutes(lon(t), zero, step))
+    }
+    let zero = zone(0);
+    let offsets = (0..land.towns.len())
+        .map(|face| offset_minutes(zone(face), zero, zones, step))
         .collect();
-    (zero, offsets)
+    let zero_deg = ((2 * zero + 1) * 180 / zones.max(1)) as i32;
+    (zero_deg, offsets)
 }
 
 /// World time and local time of the cities.
@@ -58,7 +46,7 @@ pub struct LocalTime {
     offset_ticks: Vec<i64>,
     offset_minutes: Vec<i32>,
     ticks_per_day: i64,
-    /// Longitude of the zero meridian in the planet frame.
+    /// Longitude of the meridian of world time in the planet frame.
     zero_deg: i32,
 }
 
@@ -134,21 +122,19 @@ impl LocalTime {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use planet::UNIT;
 
     #[test]
     fn east_is_ahead_and_zones_are_whole_hours() {
-        assert_eq!(longitude_deg([UNIT, 0, 0]), 0);
-        assert_eq!(longitude_deg([0, UNIT, 0]), 90);
-        assert_eq!(longitude_deg([0, -UNIT, 0]), -90);
-        assert_eq!(offset_minutes(90, 0, 60), 360);
-        assert_eq!(offset_minutes(-90, 0, 60), -360);
-        // 7 degrees are 28 minutes: the same zone; 8 degrees are 32 minutes.
-        assert_eq!(offset_minutes(7, 0, 60), 0);
-        assert_eq!(offset_minutes(8, 0, 60), 60);
-        assert_eq!(offset_minutes(-8, 0, 60), -60);
-        // Relative to the zero meridian, across the date line.
-        assert_eq!(offset_minutes(-170, 100, 60), 360);
+        assert_eq!(offset_minutes(6, 0, 24, 60), 360);
+        assert_eq!(offset_minutes(18, 0, 24, 60), -360);
+        assert_eq!(offset_minutes(3, 3, 24, 60), 0);
+        assert_eq!(offset_minutes(4, 3, 24, 60), 60);
+        assert_eq!(offset_minutes(2, 3, 24, 60), -60);
+        // Relative to the zone of world time, across the date line.
+        assert_eq!(offset_minutes(1, 19, 24, 60), 360);
+        // Coarser clocks round the zone's time.
+        assert_eq!(offset_minutes(1, 0, 24, 120), 120);
+        assert_eq!(offset_minutes(5, 0, 12, 60), 600);
     }
 
     #[test]

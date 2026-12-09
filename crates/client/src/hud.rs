@@ -83,11 +83,13 @@ const SPEEDS: [(&str, &str, &str); 4] = [
 enum MenuAction {
     Sheet,
     World,
+    Lot,
 }
 
 /// Menu bar: id, icon, tooltip key, what it opens (None = not built yet).
-const MENU: [(&str, &str, &str, Option<MenuAction>); 7] = [
+const MENU: [(&str, &str, &str, Option<MenuAction>); 8] = [
     ("hud.menu.build", "hammer", "ui-hud-menu-build", None),
+    ("hud.menu.land", "map-pin-area", "ui-hud-menu-land", Some(MenuAction::Lot)),
     ("hud.menu.routes", "path", "ui-hud-menu-routes", None),
     ("hud.menu.staff", "users-three", "ui-hud-menu-staff", None),
     ("hud.menu.finance", "coins", "ui-hud-menu-finance", Some(MenuAction::Sheet)),
@@ -97,9 +99,10 @@ const MENU: [(&str, &str, &str, Option<MenuAction>); 7] = [
 ];
 
 /// Lines of the balance sheet: (id part, text key, field of `firm.balance_sheet`).
-const SHEET_LINES: [(&str, &str, &str); 6] = [
+const SHEET_LINES: [(&str, &str, &str); 7] = [
     ("cash", "ui-balance-cash", "cash_cents"),
     ("vehicles", "ui-balance-vehicles", "vehicles_value_cents"),
+    ("land", "ui-balance-land", "land_value_cents"),
     ("assets", "ui-balance-assets", "assets_cents"),
     ("liabilities", "ui-balance-liabilities", "liabilities_cents"),
     ("equity", "ui-balance-equity", "equity_cents"),
@@ -469,6 +472,7 @@ fn spawn_hud(mut commands: Commands, theme: Res<Theme>) {
                                 Some(MenuAction::World) => {
                                     client("ui.open", json!({"id": WORLD_PANEL}))
                                 }
+                                Some(MenuAction::Lot) => client(crate::world::lots::TOGGLE, json!({})),
                                 None => Intent::Local,
                             };
                             let mut b = bar.spawn(hud_button(id(bid), icon_name, t(key), intent));

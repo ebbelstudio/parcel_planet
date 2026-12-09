@@ -444,6 +444,12 @@ impl WorldGen {
             out.push((format!("{name}.front_m.0"), p.front_m.0));
             out.push((format!("{name}.front_m.1"), p.front_m.1));
         }
+        for (name, p) in &self.planets {
+            out.push((
+                format!("planets.{name}.seam_clearance_m"),
+                p.seam_clearance_m,
+            ));
+        }
         let (workshop, warehouse, factory, market) = s.hall_apron_m;
         for (k, v) in [("workshop", workshop), ("warehouse", warehouse), ("factory", factory), ("market", market)] {
             out.push((format!("streets.hall_apron_m.{k}"), v));
@@ -771,6 +777,9 @@ pub struct PlanetGen {
     pub crossing_per_border_m: u32,
     pub crossings_max: u32,
     pub crossing_spacing_m: u32,
+    /// A town centre keeps this distance from the seams of the building
+    /// grid and from the ice caps.
+    pub seam_clearance_m: u32,
     pub network: NetworkGen,
     pub country_area_km2: u32,
     pub lead_biome_km2: u32,
@@ -832,6 +841,9 @@ impl PlanetGen {
 pub struct FineGen {
     /// Half the side of the square of ground a town can see.
     pub half_m: u32,
+    /// Beyond that square the town's ground runs out into the ground of
+    /// the globe over this distance.
+    pub globe_blend_m: u32,
     /// Spacing of the points that carry the planet's coarse values.
     pub node_m: u32,
     /// Bays and headlands: lattice spacing and how far the shore swings, in
@@ -1212,6 +1224,7 @@ pub struct Balance {
     pub ranking: RankingBalance,
     pub fleet: FleetBalance,
     pub traffic: TrafficBalance,
+    pub land: LandBalance,
 }
 
 /// `balance/ranking.ron`: the score behind the firm ranking.
@@ -1448,4 +1461,57 @@ pub struct EconomyBalance {
     pub vehicle_writeoff_days: u32,
     /// ... down to this share of the purchase price, in permille.
     pub vehicle_residual_permille: u32,
+}
+
+/// `balance/land.ron`: buying land with the lot tool (`docs/konzepte/grundstueckskauf.md`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandBalance {
+    /// Step of a drawn rectangle; `fine_m` with the fine modifier.
+    pub cell_m: u32,
+    pub fine_m: u32,
+    /// Shortest side of a lot and longest side of one rectangle.
+    pub min_side_m: u32,
+    pub max_side_m: u32,
+    /// Rectangles one lot may join.
+    pub max_rects: u32,
+    /// Spacing of the ground checks inside a lot.
+    pub sample_m: u32,
+    /// Ground price far from towns, per square metre.
+    pub price_cents_per_m2: i64,
+    /// Extra price at the town centre; it falls to nothing at
+    /// `centre_radius_m`.
+    pub centre_extra_permille: u32,
+    pub centre_radius_m: u32,
+    /// Extra price where a street is within `road_near_m`.
+    pub road_extra_permille: u32,
+    pub road_near_m: u32,
+    /// Estimated cost of levelling one cubic metre of ground (paid when
+    /// building, shown when buying).
+    pub levelling_cents_per_m3: i64,
+    /// Land tax per day in millionths of the price paid, to the treasury of
+    /// the lot's country.
+    pub tax_ppm_per_day: i64,
+    /// Extra land tax per day and square kilometre the firm owns in all:
+    /// whoever hoards land pays more for every square metre of it.
+    pub tax_extra_ppm_per_km2: i64,
+    /// Kinds of facility a lot can be checked for.
+    pub sites: Vec<SiteRule>,
+}
+
+/// What a lot needs for one kind of facility.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SiteRule {
+    pub id: String,
+    pub name_key: String,
+    /// Longest side and the width across it, of one rectangle of the lot.
+    pub min_length_m: u32,
+    pub min_width_m: u32,
+    /// Largest height difference of the ground inside the lot.
+    pub max_rise_dm: u32,
+    /// Shore of the sea along the lot, 0 for none needed.
+    pub shore_m: u32,
+    /// A street at most this far from the lot, 0 for none needed.
+    pub road_m: u32,
 }

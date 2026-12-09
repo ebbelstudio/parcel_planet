@@ -1,68 +1,61 @@
-//! The flat local chart of a city: a tangent plane at the anchor with x to
-//! the east and y to the north, in decimetres.
+//! The local chart of a city: offsets in grid decimetres from the city's
+//! origin on the building grid, x to the east and y to the north. The chart
+//! lies in the band of its origin; where the ground around a town reaches
+//! over a seam, the columns of that band simply run on, so the chart stays
+//! one continuous sheet.
 
-use crate::cube::{UNIT, V3, cross, dot, length, normalize};
+use crate::cube::V3;
 use crate::site::ChartPos;
+use grid::{GridPos, PlanetGrid};
 
 #[derive(Clone, Debug)]
 pub struct Chart {
-    /// Unit vectors (scale `UNIT`) of the anchor, east and north.
-    pub anchor: V3,
-    pub east: V3,
-    pub north: V3,
-    /// Radius of the planet in decimetres.
-    pub radius_dm: i64,
+    pub grid: PlanetGrid,
+    /// Where the chart's (0, 0) lies on the building grid.
+    pub origin: GridPos,
+    origin_row: i32,
+    /// Highest `y_dm` of the grid: the last decimetre before the north pole.
+    top_dm: i32,
 }
 
 impl Chart {
-    pub fn new(anchor: V3, planet_radius_m: i64) -> Chart {
-        let anchor = normalize(anchor);
-        let flat = [-anchor[1], anchor[0], 0];
-        // At a pole every direction is south; pick one.
-        let east = if length(flat) < UNIT / 1024 {
-            [0, UNIT, 0]
-        } else {
-            normalize(flat)
-        };
-        let north = normalize(cross(anchor, east).map(|v| v >> 20));
+    pub fn new(grid: &PlanetGrid, origin: GridPos) -> Chart {
         Chart {
-            anchor,
-            east,
-            north,
-            radius_dm: planet_radius_m * 10,
+            origin_row: grid.row_of(origin),
+            top_dm: grid.rows().1 * grid.row_dm() - 1,
+            grid: grid.clone(),
+            origin,
         }
     }
 
-    /// Point of the chart in space, decimetres from the planet's centre.
-    pub fn space(&self, p: ChartPos) -> V3 {
-        let (x, y) = (i64::from(p.x_dm), i64::from(p.y_dm));
-        std::array::from_fn(|k| {
-            (self.anchor[k] * self.radius_dm + self.east[k] * x + self.north[k] * y) >> 20
-        })
+    /// Grid position of a chart point. In the band of the origin this is
+    /// `PlanetGrid::offset`; in another band it is the point on the same
+    /// meridian.
+    pub fn grid_pos(&self, p: ChartPos) -> GridPos {
+        let y_dm = (self.origin.y_dm + p.y_dm).clamp(-self.top_dm, self.top_dm);
+        let at = GridPos { x_dm: 0, y_dm };
+        let x_dm = self.grid.transfer_x(
+            self.origin.x_dm + p.x_dm,
+            self.origin_row,
+            self.grid.row_of(at),
+        );
+        self.grid.wrap(GridPos { x_dm, y_dm })
     }
 
-    /// The same point pushed out onto the sphere.
+    /// Point of the chart on the sphere, decimetres from the planet's centre.
     pub fn on_sphere(&self, p: ChartPos) -> V3 {
-        let q = self.space(p);
-        let len = length(q).max(1);
-        q.map(|v| v * self.radius_dm / len)
+        self.grid.point_mm(self.grid_pos(p), 0).map(|v| v / 100)
     }
 
-    /// Chart position of a direction or point in space; `None` on the far
-    /// side of the planet. The axes are rounded to 20 bits, so this undoes
-    /// `space` only to within a metre.
-    pub fn project(&self, d: V3) -> Option<ChartPos> {
-        let h = dot(d, self.anchor) >> 10;
-        if h <= 0 {
-            return None;
-        }
-        let x = (dot(d, self.east) >> 10) * self.radius_dm / h;
-        let y = (dot(d, self.north) >> 10) * self.radius_dm / h;
-        let fits = |v: i64| i32::try_from(v).ok();
-        Some(ChartPos {
-            x_dm: fits(x)?,
-            y_dm: fits(y)?,
-        })
+    /// Chart position of a grid position, the short way round the planet.
+    pub fn local(&self, g: GridPos) -> ChartPos {
+        let (x_dm, y_dm) = self.grid.delta(self.origin, g);
+        ChartPos { x_dm, y_dm }
+    }
+
+    /// Chart position under a direction or point in space.
+    pub fn project(&self, d: V3) -> ChartPos {
+        self.local(self.grid.locate_mm(d))
     }
 }
 
@@ -112,28 +105,118 @@ pub(crate) mod tests {
         (924, -383),
     ];
 
-    #[test]
-    fn chart_axes_point_east_and_north() {
-        let c = Chart::new([UNIT, 0, 0], 350_000);
-        assert_eq!(c.east, [0, UNIT, 0]);
-        assert_eq!(c.north, [0, 0, UNIT]);
+    fn grid() -> PlanetGrid {
+        PlanetGrid::new(crate::Params::default().grid)
     }
 
     #[test]
-    fn project_undoes_space() {
-        let c = Chart::new([UNIT, UNIT / 2, UNIT / 3], 350_000);
-        for (x, y) in [(0, 0), (12_345, -6_789), (-80_000, 79_999), (3, 4)] {
+    fn chart_axes_point_east_and_north() {
+        let g = grid();
+        let origin = g.at_udeg(40_000_000, 10_000_000);
+        let c = Chart::new(&g, origin);
+        let at = |x, y| c.on_sphere(ChartPos { x_dm: x, y_dm: y });
+        let (o, e, n) = (at(0, 0), at(10_000, 0), at(0, 10_000));
+        // North raises z, east turns about the z axis and keeps z.
+        assert!(n[2] > o[2] + 7_000);
+        assert!((e[2] - o[2]).abs() <= 1);
+        assert!(o[0] * e[1] - o[1] * e[0] > 0);
+        // A kilometre north is a kilometre; east it is within the band's 5 %.
+        let dist = |a: V3, b: V3| crate::cube::length(crate::cube::sub(a, b));
+        assert!((dist(o, n) - 10_000).abs() <= 2, "{}", dist(o, n));
+        assert!((9_500..=10_500).contains(&dist(o, e)), "{}", dist(o, e));
+    }
+
+    #[test]
+    fn project_undoes_on_sphere() {
+        let g = grid();
+        // A town in a narrow band: its ground reaches over both seams.
+        let (lo, hi) = g.band_rows(grid::BandId(13));
+        let origin = g.snap(
+            GridPos {
+                x_dm: 1_234_560,
+                y_dm: (lo + hi) / 2 * g.row_dm(),
+            },
+            grid::Step::Large,
+        );
+        let c = Chart::new(&g, origin);
+        for (x, y) in [
+            (0, 0),
+            (12_345, -6_789),
+            (-80_000, 79_999),
+            (3, 4),
+            (80_000, -80_000),
+        ] {
             let p = ChartPos { x_dm: x, y_dm: y };
-            let back = c.project(c.space(p)).expect("near side");
+            let back = c.project(c.on_sphere(p));
             assert!(
-                (back.x_dm - x).abs() <= 8 && (back.y_dm - y).abs() <= 8,
+                (back.x_dm - x).abs() <= 3 && (back.y_dm - y).abs() <= 3,
                 "{p:?} -> {back:?}"
             );
-            let back = c.project(c.on_sphere(p)).expect("near side");
-            assert!(
-                (back.x_dm - x).abs() <= 8 && (back.y_dm - y).abs() <= 8,
-                "{p:?} -> {back:?}"
+            assert_eq!(c.local(c.grid_pos(p)).y_dm, y);
+            assert!((c.local(c.grid_pos(p)).x_dm - x).abs() <= 1);
+        }
+        // In the band of the origin the chart is the grid's offset.
+        let p = ChartPos {
+            x_dm: -4_320,
+            y_dm: 1_280,
+        };
+        assert_eq!(c.grid_pos(p), g.offset(origin, p.x_dm, p.y_dm));
+        // Across the zero meridian the short way.
+        let west = Chart::new(&g, GridPos { x_dm: 320, y_dm: 0 });
+        let p = ChartPos {
+            x_dm: -5_000,
+            y_dm: 100,
+        };
+        assert_eq!(west.local(west.grid_pos(p)), p);
+    }
+
+    /// The sheet has no tear: over seams, over the zero meridian and far
+    /// from the origin neighbouring points stay neighbours in space.
+    #[test]
+    fn the_sheet_is_continuous_over_seams_and_the_zero_meridian() {
+        let g = PlanetGrid::new(crate::generate::tests::small().grid);
+        let span = g.span_dm(g.row_of(g.at_udeg(50_000_000, 0)));
+        for x0 in [0, 640, span / 2, span - 640] {
+            let origin = g.snap(
+                GridPos {
+                    x_dm: x0,
+                    y_dm: g.at_udeg(50_000_000, 0).y_dm,
+                },
+                grid::Step::Large,
             );
+            let c = Chart::new(&g, origin);
+            let dist = |a: V3, b: V3| crate::cube::length(crate::cube::sub(a, b));
+            for x in [-80_000, -3_000, 0, 3_000, 80_000] {
+                let mut last = c.on_sphere(ChartPos {
+                    x_dm: x,
+                    y_dm: -80_000,
+                });
+                for y in (-80_000..=80_000).step_by(40).skip(1) {
+                    let at = c.on_sphere(ChartPos { x_dm: x, y_dm: y });
+                    assert!(
+                        dist(at, last) <= 45,
+                        "x0 {x0}, ({x}, {y}): {}",
+                        dist(at, last)
+                    );
+                    last = at;
+                    if y % 4_000 == 0 {
+                        let east = c.on_sphere(ChartPos {
+                            x_dm: x + 40,
+                            y_dm: y,
+                        });
+                        assert!(
+                            dist(at, east) <= 60,
+                            "x0 {x0}, ({x}, {y}) east: {}",
+                            dist(at, east)
+                        );
+                        let back = c.project(at);
+                        assert!(
+                            (back.x_dm - x).abs() <= 5 && (back.y_dm - y).abs() <= 5,
+                            "x0 {x0}, ({x}, {y}) -> {back:?}"
+                        );
+                    }
+                }
+            }
         }
     }
 

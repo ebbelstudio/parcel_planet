@@ -2227,6 +2227,7 @@ dependencies = [
  "content",
  "control",
  "gltf",
+ "grid",
  "half",
  "l10n",
  "memory-stats",
@@ -4755,6 +4756,7 @@ name = "planet"
 version = "0.1.0"
 dependencies = [
  "det",
+ "grid",
  "png",
 ]
 

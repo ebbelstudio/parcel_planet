@@ -12,7 +12,7 @@ Diese Spec legt fest, wie der Planet aus dem Startwert entsteht: Maße, Kugelauf
 | Testplanet | Radius 25 km, 40 × 40 Grobzellen je Seite, zwei Staaten mit je zwei Städten. |
 | Aufteilung | Würfelkugel mit sechs Seiten, gleichwinklige Abbildung über eine Tangenstabelle, Pole in der Mitte zweier Seiten. |
 | Globale Position | Seite plus zwei ganze Zahlen mit 2²² Schritten je Kante. |
-| Lokale Karte | Flache Ebene in ganzzahligen Dezimetern mit Anker auf der Kugel und Nordrichtung. Gebäude, Grundstücke und Einwohner speichern Karte plus Position. |
+| Örtliche Koordinaten | Jede Stadt hat einen Ursprung auf dem Bauraster (`grid::GridPos` auf einer 32-m-Linie, `Land::origin`, Abfragen `city.list` Feld `grid_origin` und `world.charts`). Örtliche Punkte sind ganzzahlige Rasterdezimeter ab dem Ursprung, x nach Osten, y nach Norden: `grid.offset(origin, x_dm, y_dm)`, auf die Kugel mit `point_mm`. Gebäude, Grundstücke und Einwohner speichern Stadt plus örtlichen Punkt. Die frühere Tangentialebene gibt es nicht mehr (Bauraster nach Dyson Sphere Program, Keith 08.12.2026, `docs/konzepte/bauraster.md`). |
 | Kanten | Eine Nachbarschaftstabelle für alle 12 Kanten und 8 Ecken. Rauschen wird am Punkt im Raum berechnet. |
 | Grobraster | 256 × 256 Zellen je Seite mit Platte, Höhe, Temperatur, Regen, Abfluss, Biom und Staat. Einmal je Partie berechnet, nicht gespeichert. |
 | Feines Gelände | Reine Funktion aus Grobraster, Rauschen, Flussbetten und Einebnungen der Städte. |
@@ -58,7 +58,7 @@ Eine Welt wird nur angenommen, wenn alle Bedingungen erfüllt sind. Sonst erzeug
 
 Abgestimmt mit dem [Konzept der Stadtgenerierung](https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9). Der Stadtgenerator sieht nie die Kugel.
 
-- Koordinaten sind ganzzahlige Dezimeter auf der Karte. Die Umrechnung zwischen Karte und Welt ist eine Funktion der Welt.
+- Koordinaten sind ganzzahlige Rasterdezimeter ab dem Ursprung der Stadt. Die Umrechnung auf die Kugel ist eine Funktion des Baurasters (`crates/planet/src/chart.rs`: `Chart::grid_pos`, `on_sphere`, `project`).
 - Die Karte hat 4 bis 8 km Radius. Gerechnet wird im Baufenster, dessen Radius aus der Ziel-Einwohnerzahl folgt. Die Formel steht in `content/worldgen`.
 - Wächst die Stadt, fordert sie einen Erweiterungsring von 250 m an.
 
@@ -77,6 +77,19 @@ Zusagen der Stadt:
 
 - Sie hängt nur von ihrem Bauplatz und den Inhalten ab und ändert kein Gelände außerhalb ihrer Karte.
 - Ihre Hauptstraßen laufen zu den Zufahrten.
+
+## Städte auf dem Bauraster
+
+Stand 09.12.2026, Teil der Umstellung nach `docs/konzepte/bauraster-umstellung.md`.
+
+- **Lage:** Der Generator legt keine Stadtmitte näher als `seam_clearance_m` an eine Naht des Baurasters oder an die Eiskappe (`content/worldgen/default.ron`, je Planet: Standard 3.000 m, Testplanet 900 m). Der Ursprung ist die Stadtmitte, auf die nächste 32-m-Linie gesetzt (`planet::generate::City::origin`).
+- **Ein Band je Stadt:** Die Stadt selbst liegt im Band ihres Ursprungs. Das Gelände um die Stadt (16 × 16 km) darf über Nähte reichen: Dort laufen die Spalten des Ursprungsbands auf demselben Meridian weiter, das Gelände bleibt ein zusammenhängendes Blatt. Gebaut wird jenseits einer Naht nicht (`PlanetGrid::check_rect`).
+- **Maße:** Nach Norden ist ein örtlicher Dezimeter überall ein Dezimeter. Nach Osten weicht er im Band um höchstens 5 % ab (`row_factor_ppm`), wie jede Zelle des Rasters.
+- **Schnittstelle für alle Threads:** `Land::origin(face)`, `Land::seam_rows(face)` (Zeilen bis zur Naht südlich und nördlich), `Land::grid`.
+- **Abfragen:** `world.charts` nennt je Stadt Ursprung, Band, Zeile, Spalte, Zeilen bis zu den Nähten, Breite und Länge, Zeitzone, Punkt im Raum und den Fußabdruck (örtlich und als Rasterpunkte). `world.locate` rechnet einen örtlichen Punkt auf die Kugel (`grid`, `point_mm`, `surface_mm`) und einen Punkt im Raum (`point_mm`) zurück auf die Stadt, zu der er gehört. `world.tile` liefert das Gelände der Kugel als Kacheln der Würfelseiten in 15 Detailstufen.
+- **Übergang zum Umland:** Außerhalb des Stadtgeländes gilt das Gelände der Kugel (`planet::globe`), über `globe_blend_m` (2.000 m) wird überblendet. Flüsse sind dort noch nicht eingeschnitten, das folgt mit dem Land zwischen den Städten.
+- **Zeitzonen:** aus den 24 Meridianen des Rasters, siehe `ortszeit.md`.
+- **Wächter:** `towns_stand_between_the_seams_on_the_large_grid`, `project_undoes_on_sphere` (planet), `cities_lie_on_the_grid_and_points_go_to_the_globe_and_back`, `globe_tiles_join_each_other_and_the_ground_of_the_cities` (`crates/sim/tests/terrain.rs`).
 
 ## Abnahme
 

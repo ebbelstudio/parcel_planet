@@ -34,10 +34,30 @@ pub enum RejectCode {
     LicenseBuyLocked,
     #[serde(rename = "license.buy.insufficient_funds")]
     LicenseBuyInsufficientFunds,
+    #[serde(rename = "lot.buy.unknown_city")]
+    LotBuyUnknownCity,
+    #[serde(rename = "lot.buy.bad_shape")]
+    LotBuyBadShape,
+    #[serde(rename = "lot.buy.outside_map")]
+    LotBuyOutsideMap,
+    #[serde(rename = "lot.buy.seam")]
+    LotBuySeam,
+    #[serde(rename = "lot.buy.ice")]
+    LotBuyIce,
+    #[serde(rename = "lot.buy.water")]
+    LotBuyWater,
+    #[serde(rename = "lot.buy.blocked")]
+    LotBuyBlocked,
+    #[serde(rename = "lot.buy.no_country")]
+    LotBuyNoCountry,
+    #[serde(rename = "lot.buy.no_license")]
+    LotBuyNoLicense,
+    #[serde(rename = "lot.buy.insufficient_funds")]
+    LotBuyInsufficientFunds,
 }
 
 impl RejectCode {
-    pub const ALL: [RejectCode; 13] = [
+    pub const ALL: [RejectCode; 23] = [
         RejectCode::UnsupportedVersion,
         RejectCode::UnknownFirm,
         RejectCode::VehicleBuyUnknownModel,
@@ -51,6 +71,16 @@ impl RejectCode {
         RejectCode::LicenseBuyAlreadyLicensed,
         RejectCode::LicenseBuyLocked,
         RejectCode::LicenseBuyInsufficientFunds,
+        RejectCode::LotBuyUnknownCity,
+        RejectCode::LotBuyBadShape,
+        RejectCode::LotBuyOutsideMap,
+        RejectCode::LotBuySeam,
+        RejectCode::LotBuyIce,
+        RejectCode::LotBuyWater,
+        RejectCode::LotBuyBlocked,
+        RejectCode::LotBuyNoCountry,
+        RejectCode::LotBuyNoLicense,
+        RejectCode::LotBuyInsufficientFunds,
     ];
 
     /// The code text, e.g. `vehicle.buy.insufficient_funds`.
@@ -69,6 +99,16 @@ impl RejectCode {
             RejectCode::LicenseBuyAlreadyLicensed => "license.buy.already_licensed",
             RejectCode::LicenseBuyLocked => "license.buy.locked",
             RejectCode::LicenseBuyInsufficientFunds => "license.buy.insufficient_funds",
+            RejectCode::LotBuyUnknownCity => "lot.buy.unknown_city",
+            RejectCode::LotBuyBadShape => "lot.buy.bad_shape",
+            RejectCode::LotBuyOutsideMap => "lot.buy.outside_map",
+            RejectCode::LotBuySeam => "lot.buy.seam",
+            RejectCode::LotBuyIce => "lot.buy.ice",
+            RejectCode::LotBuyWater => "lot.buy.water",
+            RejectCode::LotBuyBlocked => "lot.buy.blocked",
+            RejectCode::LotBuyNoCountry => "lot.buy.no_country",
+            RejectCode::LotBuyNoLicense => "lot.buy.no_license",
+            RejectCode::LotBuyInsufficientFunds => "lot.buy.insufficient_funds",
         }
     }
 

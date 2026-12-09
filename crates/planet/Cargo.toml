@@ -20,4 +20,5 @@ required-features = ["map"]
 
 [dependencies]
 det.workspace = true
+grid.workspace = true
 png = { version = "0.18", optional = true }

@@ -108,7 +108,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/strassenverkehr.md`
 - Dateien: `crates/client/src/world/walk.rs`, `crates/client/src/world/agents.rs`, `crates/client/src/world/signals.rs`
 - Darf nicht kaputtgehen: Fußgänger folgen den Abschnitten aus `citizen.walk` (aus der Tür, Gehweg, Warten an der Ampel mit Blick über die Straße, Zebrastreifen, zum Auto, hinein); im Auto ist die Figur unsichtbar und das Auto fährt; Fahrer und Busfahrgäste gehen zu Fuß zum Fahrzeug und vom Fahrzeug; jede gezeichnete Ampel folgt dem Phasenplan aus `junction.signals` ihres Arms (rot, gelb am Ende der Grünzeit, grün), Selbstprüfung `world.stats` → `view.signals` (`drawn` gleich `following`).
-- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_then_red_by_the_plan`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
+- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_and_all_red_while_the_junction_clears`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
@@ -284,3 +284,24 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/grid/`, `crates/sim/src/query_grid.rs`, `crates/sim/src/land.rs`, `content/worldgen/default.ron`, `crates/content/src/types.rs`
 - Darf nicht kaputtgehen: 2-m-Zeilen, 14 Bänder je Halbkugel bis zur Eiskante bei 75,7° mit höchstens ±5 % Stauchung, Spaltenzahlen durch 384 teilbar, 24 Meridiane auf Zellkanten; Kugelpunkt und Rasterposition rechnen ganzzahlig hin und zurück; kein Rechteck über eine Naht oder auf Eis.
 - Wächter: `planet_grid_keeps_its_promises`, `standard_bands_match_the_plan`, `locate_inverts_point_everywhere`, `rectangles_stay_in_one_band_and_off_the_ice`, `snapping_and_crossing_seams`
+
+## Baumodus mit Raster-Overlay und Einrasten
+- Thread: Spielwelt darstellen
+- Spec: `docs/konzepte/bauraster-umstellung.md`
+- Dateien: `crates/client/src/world/build_grid.rs`, `crates/client/src/world/build_grid.wesl`
+- Darf nicht kaputtgehen: Taste B zeigt das Raster (Linien 2, 8, 32 m, Nähte braun, Meridiane kräftig) nur im Baumodus; der Shader rechnet vom Anker nahe der Kamera aus; der Zeiger rastet genau wie `grid::PlanetGrid::snap` ein (Tasten 1 bis 4: 1, 2, 8, 32 m); das Raster des Spiels kommt aus `grid.info`, der Ursprung der Stadt aus `city.list` grid_origin. Testschnittstelle `build.mode`, `build.pointer`, `world.stats` build. Code-Häuser stehen auf ganzen Zellen (`Lot::on_grid`), Abweichungen der Spielmaße zählt `world.stats` code_houses_off_cells.
+- Wächter: `code_houses_stand_on_whole_grid_cells_and_odd_sizes_are_counted`, `the_grid_comes_from_grid_info_and_the_origin_from_the_city`, `the_pointer_snaps_like_the_game`, `seams_and_meridians_near_a_city_are_found_where_the_grid_has_them`, `a_ray_meets_the_ground_where_it_crosses_the_height`
+
+## Grundstücke kaufen
+- Thread: Grundstückskauf
+- Konzept: `docs/konzepte/grundstueckskauf.md`
+- Dateien: `crates/sim/src/estate.rs`, `crates/sim/src/query_lots.rs`, `balance/land.ron`, `crates/client/src/world/lots.rs`
+- Darf nicht kaputtgehen: ein Grundstück sind Rechtecke in Zeilen und Spalten des Kugelrasters, nie gedreht, die Kante an Kante hängen; ganz in einem Band (keine Naht, kein Eis) und in einem Staat; nie über Wasser, Straßen, Stadtgrundstücken, fremden Grundstücken, Niemandsland oder ohne Zulassung; der Kauf zahlt an die Staatskasse und lässt das Eigenkapital gleich; jeden Tag geht Grundsteuer an den Staat des Grundstücks, mehr je m², je mehr Land die Firma besitzt; derselbe Boden wird nie zweimal verkauft; der Dialog nennt Preis und Eignung je Anlagentyp.
+- Wächter: `land_is_bought_once_and_keeps_its_value`, `joined_rectangles_make_one_lot_and_apart_they_do_not`, `water_streets_and_town_plots_cannot_be_bought`, `a_lot_follows_grid_rows_and_columns`, `lots_stay_in_one_band_and_off_the_ice`, `drags_snap_to_grid_cells_without_turning`, `land_lies_wholly_in_one_country`, `land_tax_goes_to_the_country_and_rises_with_hoarding`, `land_costs_money_the_firm_must_have`, `the_dialog_says_what_a_lot_is_good_for`, `land_balance_must_be_consistent`, `panel_names_the_first_problem_and_what_sites_lack`
+
+## Städte auf dem Kugelraster und Gelände der ganzen Kugel
+- Thread: Weltkugel
+- Spec: `docs/specs/weltkugel.md` (Abschnitt Städte auf dem Bauraster), `docs/konzepte/alles-auf-der-kugel.md`, `docs/specs/ortszeit.md`
+- Dateien: `crates/planet/src/chart.rs`, `crates/planet/src/globe.rs`, `crates/planet/src/fine.rs`, `crates/planet/src/generate.rs`, `crates/sim/src/land.rs`, `crates/sim/src/query_globe.rs`, `crates/sim/src/localtime.rs`
+- Darf nicht kaputtgehen: jede Stadt hat einen Ursprung auf einer 32-m-Linie des Baurasters, in einem Band, ab vom Eis und mit Abstand zu den Nähten (`Land::origin`, `Land::seam_rows`, `city.list` Feld `grid_origin`); örtliche Punkte sind Rasterdezimeter ab dem Ursprung und liegen im Band genau bei `grid.offset`; ein Punkt geht über `world.locate` auf die Kugel und zurück; das Stadtgelände ist auch über Nähte hinweg ein Blatt; `world.tile` liefert Kacheln der Kugel, die ohne Lücke aneinander und an das Stadtgelände schließen; Zeitzonen sind die Meridianstreifen des Rasters.
+- Wächter: `towns_stand_between_the_seams_on_the_large_grid`, `chart_axes_point_east_and_north`, `project_undoes_on_sphere`, `tiles_share_their_corners`, `globe_ground_has_no_steps`, `globe_and_chart_agree_away_from_rivers`, `cities_lie_on_the_grid_and_points_go_to_the_globe_and_back`, `globe_tiles_join_each_other_and_the_ground_of_the_cities`, `east_is_ahead_and_zones_are_whole_hours`

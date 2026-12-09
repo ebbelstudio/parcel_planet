@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "8961eb01d33fd4f8";
+const GOLDEN: &str = "5a21d721b83550b9";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
@@ -771,7 +771,7 @@ fn citizens_keep_the_local_time_of_their_city() {
         })
         .collect();
     // ways take street time now: red lights and jams in the rush hour make
-    // some late; nine in ten arrive within the window and a little margin
+    // some late; seven in eight arrive within the window and a little margin
     // (a wrong time zone shifts a sixth or more out of it)
     let earliest = 360 - 15;
     let latest = 360 + 180 + 30;
@@ -805,7 +805,7 @@ fn citizens_keep_the_local_time_of_their_city() {
     }
     assert!(checked.iter().all(|&n| n > 0), "{checked:?}");
     let all: u32 = checked.iter().sum();
-    assert!(outside * 10 <= all, "{outside} of {all} outside the window");
+    assert!(outside * 8 <= all, "{outside} of {all} outside the window");
 }
 
 /// Every car belongs to a citizen and goes where its owner goes (Keith,

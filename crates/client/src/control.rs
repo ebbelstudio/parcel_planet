@@ -450,6 +450,14 @@ struct MinimapClickParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct LotDragParams {
+    drags: Vec<[i64; 4]>,
+    #[serde(default)]
+    fine: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CameraParams {
     preset: String,
     focus_x: Option<f32>,
@@ -457,6 +465,22 @@ struct CameraParams {
     yaw_deg: Option<f32>,
     pitch_deg: Option<f32>,
     distance_m: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BuildModeParams {
+    #[serde(default)]
+    on: Option<bool>,
+    #[serde(default)]
+    step: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BuildPointerParams {
+    x: f32,
+    z: f32,
 }
 
 #[derive(Deserialize)]
@@ -558,6 +582,37 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
             "world.stats",
             "World view: city, buildings, scatter objects, terrain chunks, models, travellers, game time; ready once everything is drawn.",
             |world: &mut World, _: Empty| Ok(crate::world::stats(world)),
+        )
+        .typed(
+            "lot.drag",
+            "Lot tool as if dragged with the mouse: opens the tool and the buy panel, drags [[x0, y0, x1, y1], ...] in metres east and north of the shown city's grid origin (the first is the main rectangle), fine snapping; rectangles follow grid rows and columns. Answers the lot.preview of the simulation; buy with ui.click on hud.lot.panel.buy.",
+            |world: &mut World, p: LotDragParams| {
+                let link = world
+                    .get_resource::<crate::world::GameLink>()
+                    .ok_or_else(|| RpcError::game("E-CLIENT-0003", "lot.drag needs the world view"))?;
+                let mut tool = crate::world::lots::LotTool::with_drags(p.drags, p.fine);
+                let preview = crate::world::lots::preview(link, &tool)
+                    .map_err(RpcError::invalid_params)?;
+                tool.preview = Some(preview.clone());
+                world.insert_resource(tool);
+                Ok(preview)
+            },
+        )
+        .typed(
+            "build.mode",
+            "Build mode: the planet grid over the ground (lines 2, 8, 32 m, seams, meridians) and the snapping pointer: {on?, step? (fine, cell, block, large)}. Answers the state as in world.stats.build.",
+            |world: &mut World, p: BuildModeParams| {
+                crate::world::build_grid::set_mode(world, p.on, p.step.as_deref())
+                    .map_err(|e| RpcError::game("E-CLIENT-0003", e))
+            },
+        )
+        .typed(
+            "build.pointer",
+            "Put the build pointer on the ground at scene {x, z} (as the mouse would): answers where it snaps to, in local metres, scene and grid (cell, band, seams, meridian, point in space).",
+            |world: &mut World, p: BuildPointerParams| {
+                crate::world::build_grid::set_pointer(world, p.x, p.z)
+                    .map_err(|e| RpcError::game("E-CLIENT-0003", e))
+            },
         )
         .typed(
             "world.pause",
