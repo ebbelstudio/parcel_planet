@@ -198,3 +198,53 @@ fn business_stalls_are_lot_stands_off_the_house() {
     assert!(want > 0, "the test town has businesses with stalls");
     assert!(got * 10 >= want * 8, "{got} of {want} stalls laid out");
 }
+
+/// Two parked cars never overlap: every pair of stands (bus bays aside)
+/// keeps the car rectangles apart (Keith, 09.12.2026: vans stood in each
+/// other). Checked in the test town and in a large town.
+#[test]
+fn stands_never_overlap() {
+    let large = game(7, 20_000);
+    for g in [morning(), &large] {
+        let t = &g.content().balance.traffic;
+        let (hl, hw) = (f64::from(t.car_length_dm) / 2.0, f64::from(t.car_width_dm) / 2.0);
+        let v = g.query("city.parking", &json!({"city": 0})).unwrap();
+            let kinds: Vec<String> = v["stands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| s["kind"] != "bus_bay")
+            .map(|s| format!("{} {}°", s["kind"].as_str().unwrap(), s["heading_deg"]))
+            .collect();
+        let cars: Vec<((f64, f64), f64)> = v["stands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| s["kind"] != "bus_bay")
+            .map(|s| {
+                let p = (s["x_dm"].as_f64().unwrap(), s["y_dm"].as_f64().unwrap());
+                (p, s["heading_deg"].as_f64().unwrap().to_radians())
+            })
+            .collect();
+        let axes = |a: f64| [(a.sin(), a.cos()), (a.cos(), -a.sin())];
+        let mut bad = Vec::new();
+        for i in 0..cars.len() {
+            for j in i + 1..cars.len() {
+                let (a, b) = (cars[i], cars[j]);
+                let d = (b.0.0 - a.0.0, b.0.1 - a.0.1);
+                if d.0.abs() > 60.0 || d.1.abs() > 60.0 {
+                    continue;
+                }
+                let (ea, eb) = (axes(a.1), axes(b.1));
+                let r = |e: [(f64, f64); 2], n: (f64, f64)| {
+                    hl * (e[0].0 * n.0 + e[0].1 * n.1).abs() + hw * (e[1].0 * n.0 + e[1].1 * n.1).abs()
+                };
+                let hit = ea.iter().chain(eb.iter()).all(|&n| (d.0 * n.0 + d.1 * n.1).abs() < r(ea, n) + r(eb, n) - 0.5);
+                if hit {
+                    bad.push((a.0, b.0, kinds[i].clone(), kinds[j].clone()));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{} pairs of stands overlap, e.g. {:?}", bad.len(), &bad[..bad.len().min(4)]);
+    }
+}

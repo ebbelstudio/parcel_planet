@@ -173,6 +173,8 @@ WorldStyle(
     walker_turn_radius_m: 1.5,
     car_half_width_m: 0.9,
     bus_half_width_m: 1.3,
+    // Busse fahren die Linien des Spiels (city.buses, bus.trip), Keith 09.12.2026
+    bus_length_m: 12.0,
 
     // Sea and harbour (worldgen: sea level 0, port.list). The terrain grows to
     // take in the city's port and this much around it; above max_terrain_cells
@@ -269,8 +271,18 @@ WorldStyle(
         top_down_pitch_deg: 89.0,
         max_lat_deg: 85.0,
         sink_m: 3.0,
-        hole_margin_m: 25.0,
-        skirt: "soil",
+        tile_n: 32,
+        tile_min_level: 2,
+        tile_max_level: 12,
+        tile_split: 2.0,
+        tile_budget_ms: 6.0,
+        tile_keep: 800,
+        tile_skirt_steps: 2.0,
+        city_inset_m: 6.0,
+        city_sink_m: 4.0,
+        grounds: { "g": "meadow", "d": "soil", "s": "sand", "r": "rock", "n": "snow", "w": "water_shallow" },
+        deep_water: "water_deep",
+        deep_water_m: 15.0,
         space: "shadow",
         space_from_m: 40000.0,
         space_full_m: 600000.0,

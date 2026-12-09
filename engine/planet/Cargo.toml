@@ -1,6 +1,6 @@
 [package]
 name = "planet"
-description = "Planet generator of Parcel Planet: cube sphere grid, plates, heights, climate, rivers, countries and cities. Integer arithmetic only, deterministic from the world seed."
+description = "Planet generator for games: cube sphere grid, plates, heights, climate, rivers, countries and cities. Integer arithmetic only, deterministic from the world seed."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -625,6 +625,22 @@ Every car on the roads of a city now: position in dm, heading, on a lane or in a
 {"city": 0}
 ```
 
+### `query.bus.trip`
+
+A bus's run along its line in the form of car.trip: all hops of all legs with waypoints and windows; between legs it stands at the stop.
+
+```json
+{"bus": 1073741824}
+```
+
+### `query.city.buses`
+
+Bus lines of a city with their stops (bus bays) and every bus now: line, position in dm, heading, and whether it stands at a stop or drives.
+
+```json
+{"city": 0}
+```
+
 ### `query.city.lanes`
 
 Road net of a city: ways with their drawn centre line, right-hand lanes with cell boundaries, junctions and turning circles.
