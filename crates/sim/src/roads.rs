@@ -1203,12 +1203,26 @@ impl RoadNet {
                     return None;
                 }
                 let front = (i64::from(p.x_dm), i64::from(p.y_dm));
+                // where a way bends round the corner of a deep plot, the
+                // middle of the plot lies nearer the street along its
+                // side: there the middle of the front edge counts
+                let q = p.corners();
+                let edge = (
+                    i64::from(q[0].0 + q[1].0) / 2,
+                    i64::from(q[0].1 + q[1].1) / 2,
+                );
                 // a car turns in a curve: it leaves the lane a turn before
                 // the drive and joins it a turn after (where the lane is
                 // long enough), else at the boundary nearest to the drive
                 let place = |di: u32| {
                     let d = &dirs[di as usize];
                     let s = project(&d.lane, &d.cum, front).0;
+                    let at_edge = project(&d.lane, &d.cum, edge).0;
+                    let s = if (s - at_edge).abs() > i64::from(p.width_dm) / 2 {
+                        at_edge
+                    } else {
+                        s
+                    };
                     let near = d
                         .bounds
                         .iter()
