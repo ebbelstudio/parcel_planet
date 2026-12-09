@@ -317,22 +317,99 @@ impl MaterialExtension for TerrainExtension {
     }
 }
 
-/// Load a ground texture so that it tiles.
-pub fn load_tiling(assets: &AssetServer, path: String) -> Handle<Image> {
-    assets
-        .load_builder()
-        .with_settings(|s: &mut ImageLoaderSettings| {
-            s.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-                address_mode_u: ImageAddressMode::Repeat,
-                address_mode_v: ImageAddressMode::Repeat,
-                ..ImageSamplerDescriptor::linear()
-            });
-        })
-        .load(path)
+/// A ground texture that tiles, with a full mip chain: read from
+/// `<root>/assets/<path>` and filtered down here, because Bevy loads PNG
+/// files without mip levels and a fine pattern then turns into moiré and
+/// flicker at a distance (Keith's screenshot 09.12.2026). Falls back to the
+/// asset server (no mips) where the file cannot be read.
+pub fn load_tiling(assets: &AssetServer, images: &mut Assets<Image>, root: &std::path::Path, path: String) -> Handle<Image> {
+    let sampler = ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::Repeat,
+        anisotropy_clamp: 8,
+        ..ImageSamplerDescriptor::linear()
+    };
+    let read = std::fs::read(root.join("assets").join(&path)).ok().and_then(|bytes| {
+        Image::from_buffer(
+            &bytes,
+            bevy::image::ImageType::Extension("png"),
+            bevy::image::CompressedImageFormats::NONE,
+            true,
+            ImageSampler::Descriptor(sampler.clone()),
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .ok()
+    });
+    match read.and_then(with_mips) {
+        Some(image) => images.add(image),
+        None => assets
+            .load_builder()
+            .with_settings(move |s: &mut ImageLoaderSettings| {
+                s.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor { anisotropy_clamp: 1, mipmap_filter: bevy::image::ImageFilterMode::Nearest, ..sampler.clone() });
+            })
+            .load(path),
+    }
+}
+
+/// The square RGBA8 sRGB image with all mip levels appended (box filter in
+/// linear light); `None` for other formats.
+fn with_mips(mut image: Image) -> Option<Image> {
+    use bevy::render::render_resource::TextureFormat;
+    let size = image.texture_descriptor.size;
+    if image.texture_descriptor.format != TextureFormat::Rgba8UnormSrgb || size.width != size.height || !size.width.is_power_of_two() {
+        return None;
+    }
+    let to_lin = |c: u8| (c as f32 / 255.0).powf(2.2);
+    let to_srgb = |v: f32| (v.max(0.0).powf(1.0 / 2.2) * 255.0).round().clamp(0.0, 255.0) as u8;
+    let mut level = image.data.clone()?;
+    let mut data = level.clone();
+    let (mut n, mut count) = (size.width as usize, 1u32);
+    while n > 1 {
+        let h = n / 2;
+        let mut next = vec![0u8; h * h * 4];
+        for y in 0..h {
+            for x in 0..h {
+                for c in 0..4 {
+                    let at = |dx: usize, dy: usize| level[((2 * y + dy) * n + 2 * x + dx) * 4 + c];
+                    let o = (y * h + x) * 4 + c;
+                    next[o] = if c == 3 {
+                        ((at(0, 0) as u32 + at(1, 0) as u32 + at(0, 1) as u32 + at(1, 1) as u32) / 4) as u8
+                    } else {
+                        to_srgb((to_lin(at(0, 0)) + to_lin(at(1, 0)) + to_lin(at(0, 1)) + to_lin(at(1, 1))) / 4.0)
+                    };
+                }
+            }
+        }
+        data.extend_from_slice(&next);
+        level = next;
+        n = h;
+        count += 1;
+    }
+    image.data = Some(data);
+    image.texture_descriptor.mip_level_count = count;
+    Some(image)
 }
 
 #[cfg(test)]
 mod tests {
+    /// Every level down to 1x1, a flat colour stays the same colour.
+    #[test]
+    fn tiling_textures_get_a_full_mip_chain() {
+        use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+        let image = Image::new_fill(
+            Extent3d { width: 8, height: 8, depth_or_array_layers: 1 },
+            TextureDimension::D2,
+            &[120, 60, 30, 255],
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::RENDER_WORLD,
+        );
+        let m = super::with_mips(image).unwrap();
+        assert_eq!(m.texture_descriptor.mip_level_count, 4);
+        let data = m.data.unwrap();
+        assert_eq!(data.len(), (64 + 16 + 4 + 1) * 4);
+        assert_eq!(&data[data.len() - 4..], &[120, 60, 30, 255]);
+    }
+
     use super::*;
 
     fn grid() -> HeightGrid {

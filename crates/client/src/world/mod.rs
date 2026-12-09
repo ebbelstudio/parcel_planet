@@ -43,7 +43,6 @@ pub mod trip;
 pub mod walk;
 
 use bevy::asset::embedded_asset;
-use bevy::light::CascadeShadowConfigBuilder;
 use bevy::math::Affine2;
 use bevy::pbr::{DistanceFog, FogFalloff, MaterialPlugin, ScreenSpaceAmbientOcclusion};
 use bevy::platform::collections::{HashMap, HashSet};
@@ -285,7 +284,7 @@ impl Plugin for WorldPlugin {
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
                     camera::control.run_if(minimap::pointer_free).run_if(lots::camera_free),
-                    (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
+                    (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur, daylight::fit_shadows).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
                     build_end_walls.after(models::spawn_waiting),
@@ -557,14 +556,9 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
             ..default()
         },
         Transform::from_rotation(sun),
-        CascadeShadowConfigBuilder {
-            num_cascades: 4,
-            first_cascade_far_bound: 40.0,
-            maximum_distance: style.shadow_distance_m,
-            ..default()
-        }
-        .build(),
+        daylight::cascades(style, style.camera.start_distance_m),
     ));
+    world.insert_resource(bevy::light::DirectionalLightShadowMap { size: style.shadow_map_px });
     world.insert_resource(GlobalAmbientLight {
         color: palette.get(&style.sky_color),
         brightness: style.ambient_brightness,
@@ -576,7 +570,10 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
     world.spawn((lens(style, palette), transform, cam));
 
     let assets = world.resource::<AssetServer>().clone();
-    let tex = |g: &str| terrain::load_tiling(&assets, format!("terrain/{g}.png"));
+    let root = world.resource::<StartedWith>().0.root.clone();
+    let mut images = world.resource_mut::<Assets<Image>>();
+    let mut tex = |g: &str| terrain::load_tiling(&assets, &mut images, &root, format!("terrain/{g}.png"));
+    let [grass, soil, sand, rock, snow, water_tex] = ["grass", "soil", "sand", "rock", "snow", "water"].map(&mut tex);
     let terrain = TerrainMaterial {
         base: StandardMaterial {
             perceptual_roughness: 0.95,
@@ -584,16 +581,15 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         },
         extension: TerrainExtension {
             params: Vec4::new(style.terrain_tile_m, 0.0, 0.0, 0.0),
-            grass: tex("grass"),
-            soil: tex("soil"),
-            sand: tex("sand"),
-            rock: tex("rock"),
-            snow: tex("snow"),
-            water: tex("water"),
+            grass,
+            soil,
+            sand,
+            rock,
+            snow,
+            water: water_tex.clone(),
         },
     };
     let terrain = world.resource_mut::<Assets<TerrainMaterial>>().add(terrain);
-    let water_tex = tex("water");
     let mut mats = world.resource_mut::<Assets<StandardMaterial>>();
     let water = mats.add(StandardMaterial {
         base_color: Color::WHITE.with_alpha(style.water_alpha),
@@ -1332,15 +1328,21 @@ fn populate(
             .collect();
         let block = &block;
         let parts = blocks::build(&kit, seed, block, n as u64, &style.plots, fountain, &lots);
+        // gardens sit a little above the ground, streets and their
+        // sidewalks higher: a square paved over sidewalks is raised to the
+        // streets' level, or the sidewalks show through it in streaks
+        let raise = if block.kind == blocks::Kind::Market { style.road_lift_m - style.plots.garden_lift_m } else { 0.0 };
         if !parts.mesh.is_empty() {
-            drape.put(grid, &frame, style.chunk_cells, block.anchor(), &parts.mesh, 0.0);
+            let mut mesh = procgen::Mesh::default();
+            mesh.extend_placed(&parts.mesh, &procgen::mesh::Place::at([0.0, raise, 0.0]));
+            drape.put(grid, &frame, style.chunk_cells, block.anchor(), &mesh, 0.0);
         }
         keepout.add_polygon(&parts.keepout);
         for (at, i) in parts.trees {
             let model = &style.plots.park_trees[i % style.plots.park_trees.len().max(1)];
             park_trees.push((model.clone(), at, i as f32 * 1.3));
         }
-        let lift = if block.kind == blocks::Kind::Market { kit.num("road.curb_height") } else { 0.0 };
+        let lift = if block.kind == blocks::Kind::Market { kit.num("road.curb_height") + style.road_lift_m } else { 0.0 };
         for (prop, (x, y)) in parts.props {
             if street.contains(x, y, clear) {
                 *in_street.entry("block_props").or_default() += 1;
@@ -1536,7 +1538,10 @@ fn build_chunks(
             chunk.with_child((Mesh3d(meshes.add(glow)), MeshMaterial3d(night.glow.clone())));
         }
         if let Some(points) = view.lamp_lights.remove(&(ci, cj)) {
-            let pools = streets::light_pools(&points, style.daylight.pool_radius_m);
+            let pools = streets::light_pools(&points, style.daylight.pool_radius_m, |x, z| {
+                let (fx, fy) = frame.to_face(Vec3::new(x, 0.0, z));
+                grid.height_at(fx, fy)
+            });
             chunk.with_child((
                 Mesh3d(meshes.add(pools)),
                 MeshMaterial3d(night.pool.clone()),

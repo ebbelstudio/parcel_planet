@@ -368,7 +368,7 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
     }
     let outline: Vec<[f32; 2]> = block.outline.iter().map(|&p| block.local(p)).collect();
     // the market paving meets the sidewalk at curb height, so it may reach closer
-    let inset = if block.kind == Kind::Market { style.market_inset_m } else { style.block_inset_m };
+    let inset = if block.kind == Kind::Market { style.market_paving_inset_m } else { style.block_inset_m };
     let area = poly::inset(&outline, inset);
     if poly::area2(&area).abs() < 4.0 {
         return out;
@@ -383,7 +383,12 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
     let lawn_y = kit.num("garden.lawn_height");
     match block.kind {
         Kind::Market => {
-            let y = kit.num("road.curb_height");
+            // above the sidewalk it overlaps and that sidewalk's joints
+            // (paint lift above it; nearer, they showed through in streaks),
+            // its corners rounded like the curbs so that none reaches over
+            // the asphalt (Keith's screenshots 09.12.2026)
+            let y = kit.num("road.curb_height") + kit.num("road.paint_lift") * 3.0;
+            let area = round_ring(&area, style.market_corner_radius_m);
             poly::fill(&mut out.mesh, &area, y, kit.color("road.sidewalk"));
             let centre = fountain.map(|f| block.local(f)).filter(|&c| poly::contains(&area, c));
             if let Some(c) = centre.or(middle_inside.then_some(mid)) {
@@ -676,6 +681,22 @@ fn courtyard_lawn(m: &mut procgen::Mesh, area: &[[f32; 2]], lots: &[Vec<[f32; 2]
     }
 }
 
+/// The closed ring `pts` with every corner rounded by `radius` (`poly::fillet`).
+fn round_ring(pts: &[[f32; 2]], radius: f32) -> Vec<[f32; 2]> {
+    let n = pts.len();
+    if n < 3 || radius <= 0.0 {
+        return pts.to_vec();
+    }
+    // open the ring in the middle of its first edge, so every corner is inside
+    let mid = [(pts[0][0] + pts[1][0]) / 2.0, (pts[0][1] + pts[1][1]) / 2.0];
+    let mut open = vec![mid];
+    open.extend_from_slice(&pts[1..]);
+    open.extend([pts[0], mid]);
+    let mut out = poly::fillet(&open, radius, 20.0, 10.0);
+    out.pop();
+    out
+}
+
 fn hash(seed: u64, key: u64, i: u64) -> u64 {
     let mut h = seed ^ key.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ i.wrapping_mul(0xc2b2_ae3d_27d4_eb4f);
     h ^= h >> 33;
@@ -719,6 +740,16 @@ mod tests {
         let m = build(&kit, 1, &block("market"), 1, &style, Some((40.0, 40.0)), &[]);
         assert_eq!(m.props.len(), 1);
         assert!(m.mesh.normals.iter().all(|n| n[1] > 0.99), "the market faces up");
+        // Keith's screenshot 09.12.2026: square corners stuck out over the
+        // rounded curbs and the paving flickered with the sidewalk below
+        let curb = kit.num("road.curb_height");
+        assert!(m.mesh.positions.iter().all(|p| p[1] > curb), "the market lies above the sidewalk");
+        // local metres round the block's middle: a corner at ±(40 - inset)
+        let c = 40.0 - style.market_paving_inset_m;
+        assert!(
+            m.mesh.positions.iter().all(|p| (p[0].abs() - c).hypot(p[2].abs() - c) > 1.0),
+            "the market's corners are rounded"
+        );
         // a central housing block is a lawn under its plots, in the lawn
         // colour, below the yards and with as many trees as elsewhere
         let central = build(&kit, 1, &block("housing"), 2, &style, None, &[]);

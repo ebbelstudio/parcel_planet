@@ -249,3 +249,15 @@ test('fitted kit modules span whole 2 m grid cells from east to west', async () 
     assert.ok(Math.abs(min[0] + width / 2) < 0.005 && Math.abs(max[0] - width / 2) < 0.005, `${f}: x from ${min[0]} to ${max[0]}, cell is ${width} m`);
   }
 });
+
+test('dilation fills the background between UV islands with island colours', async () => {
+  const { coverage, dilate, trimRims } = await import('../src/dilate.mjs');
+  const size = 8;
+  // one triangle over the left half
+  const mask = coverage([0, 0, 0.45, 0, 0, 0.99], size);
+  assert.ok(mask[0] === 1 && mask[size * size - 1] === 0);
+  const rgba = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < size * size; i++) rgba.set(mask[i] ? [200, 80, 60, 255] : [40, 90, 60, 255], i * 4);
+  const out = dilate(rgba, trimRims(rgba, mask, size), size);
+  for (let i = 0; i < size * size; i++) assert.deepEqual([...out.subarray(i * 4, i * 4 + 3)], [200, 80, 60], `texel ${i}`);
+});

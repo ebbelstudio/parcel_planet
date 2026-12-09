@@ -364,9 +364,9 @@ pub fn build(
         for socket in at.sockets.drain(first..).filter(|s| s.name == "socket_light") {
             let p = socket.pos;
             glow.entry(chunk).or_default().cylinder([p[0], p[1] - 0.03, p[2]], 0.27, 0.27, 0.03, 8, light_color, true);
-            let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
-            // just above sidewalks and squares (curb height), so they show there too
-            let y = grid.height_at(fx, fy) + lift + kit.num("road.curb_height") + 0.05;
+            // y is the height above the ground: just above sidewalks and
+            // squares (curb height), so they show there too
+            let y = lift + kit.num("road.curb_height") + 0.05;
             lights.entry(chunk).or_default().push(Vec3::new(p[0], y, p[2]));
         }
     };
@@ -803,18 +803,30 @@ const LAMP_CLEAR_M: f32 = 0.3;
 /// Pools of lamp light on the ground: a disc of `radius` under every lamp,
 /// bright in the middle and fading out to its rim (vertex alpha), for an
 /// additive material.
-pub fn light_pools(points: &[Vec3], radius: f32) -> Mesh {
+/// Discs of light around `points`, whose y is the height above the ground;
+/// every vertex follows `ground` (scene x, z to ground height), so a pool
+/// stays on top of a sloping street or a raised square instead of sinking
+/// into it.
+pub fn light_pools(points: &[Vec3], radius: f32, ground: impl Fn(f32, f32) -> f32) -> Mesh {
     const SIDES: usize = 12;
+    const RINGS: usize = 3;
     let (mut pos, mut col) = (Vec::new(), Vec::new());
     for p in points {
-        let rim = |k: usize| {
+        let at = |r: usize, k: usize| {
             let a = std::f32::consts::TAU * k as f32 / SIDES as f32;
-            [p.x + radius * a.cos(), p.y, p.z + radius * a.sin()]
+            let d = radius * r as f32 / RINGS as f32;
+            let (x, z) = (p.x + d * a.cos(), p.z + d * a.sin());
+            ([x, ground(x, z) + p.y, z], [1.0, 1.0, 1.0, 1.0 - r as f32 / RINGS as f32])
         };
-        for k in 0..SIDES {
-            // wound to face up
-            pos.extend([[p.x, p.y, p.z], rim(k + 1), rim(k)]);
-            col.extend([[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 0.0], [1.0, 1.0, 1.0, 0.0]]);
+        for r in 0..RINGS {
+            for k in 0..SIDES {
+                // wound to face up
+                let [a, b, c, d] = [at(r, k), at(r, k + 1), at(r + 1, k + 1), at(r + 1, k)];
+                for v in [a, c, d, a, b, c] {
+                    pos.push(v.0);
+                    col.push(v.1);
+                }
+            }
         }
     }
     let n = pos.len();
@@ -884,6 +896,17 @@ pub fn to_bevy(mesh: &procgen::Mesh, kit: &Kit) -> Mesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn light_pools_follow_the_ground() {
+        // a slope rising 0.1 m per metre: every vertex sits 0.2 m above it
+        let mesh = light_pools(&[Vec3::new(0.0, 0.2, 0.0)], 7.0, |x, _| x * 0.1);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(pos)) = mesh.attribute(Mesh::ATTRIBUTE_POSITION) else { panic!("no positions") };
+        assert!(!pos.is_empty());
+        for p in pos {
+            assert!((p[1] - (p[0] * 0.1 + 0.2)).abs() < 1e-4, "{p:?} off the ground");
+        }
+    }
 
     fn arm(deg: f32, hw: f32) -> Arm {
         let a = deg.to_radians();

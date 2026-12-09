@@ -40,8 +40,14 @@ WorldStyle(
     sky_color: "plaster_cream",
     // Colour of the sky the water reflects.
     sky_reflection_color: "sky_blue",
-    ambient_brightness: 550.0,
+    // Light in the shade (lux beside the sun's 10000): dark enough for the
+    // warm contrast, light enough that streets in shade keep their colour (Keith's
+    // screenshot 09.12.2026: near black).
+    ambient_brightness: 1400.0,
     shadow_distance_m: 900.0,
+    shadow_reach: 4.0,
+    shadow_min_m: 120.0,
+    shadow_map_px: 2048,
     clear_color: "glass",
     fog_color: "glass",
     fog_start_m: 1400.0,
@@ -114,6 +120,8 @@ WorldStyle(
         front_prop: 0,
         block_inset_m: 5.0,
         market_inset_m: 4.0,
+        market_paving_inset_m: 0.4,
+        market_corner_radius_m: 3.0,
         park_tree_spacing_m: 11.0,
         pond_min_m2: 3000.0,
         square_tree_spacing_m: 7.0,
