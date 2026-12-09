@@ -355,6 +355,7 @@ impl Lot {
             outline: quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16)),
             yard,
             access: Access::None,
+            on_path: false,
             x_dm: c.0,
             y_dm: c.1,
             front_deg: front.front_deg(),
@@ -405,10 +406,7 @@ struct Cut {
 /// shortens the plots at that corner.
 fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
     let b = cell.rect;
-    // (A footpath is no street to front: gardens end at it.)
-    let streets = cell
-        .sides
-        .map(|s| s.is_some_and(|s| s.usage != super::RoadUse::Footpath));
+    let streets = cell.sides.map(|s| s.is_some());
     let Some(k) = cell.cut.iter().position(|&l| l > 0) else {
         return Cut {
             parts: vec![(b, streets, false)],
@@ -754,6 +752,7 @@ pub fn layout(
         // remembers the street of its part it fronts.
         let mut lots = Vec::new();
         let mut street_of: Vec<(Lot, Option<super::geom::BlockSide>)> = Vec::new();
+        let mut on_path: Vec<Lot> = Vec::new();
         for part in &block.cells {
             let cut = parts_beside_cut(part, &style);
             let mut part_lots = Vec::new();
@@ -824,10 +823,15 @@ pub fn layout(
                     fronts.first().copied().unwrap_or(module),
                 );
             }
+            // A house may face a footpath; the town then gives its plot
+            // the nearest street cars drive on.
             for lot in &part_lots {
                 let side = lot
                     .front
                     .and_then(|f| part.sides[Side::ALL.iter().position(|&s| s == f).unwrap_or(0)]);
+                if side.is_some_and(|s| s.usage == super::RoadUse::Footpath) {
+                    on_path.push(*lot);
+                }
                 street_of.push((*lot, side));
             }
             // Along a diagonal street the plots step back with it.
@@ -920,6 +924,7 @@ pub fn layout(
             else {
                 continue;
             };
+            plot.on_path = on_path.contains(lot);
             // The largest hall the plot holds decides its forecourt and
             // the land that stays free around the hall.
             let hall =

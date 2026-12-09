@@ -1940,3 +1940,30 @@ fn hall_plots_are_rectangles_square_to_the_street() {
         skew.len()
     );
 }
+
+/// A house may face a footpath, but its plot belongs to a street cars
+/// drive on, near enough to walk from the car, and has no drive.
+#[test]
+fn plots_at_footpaths_belong_to_a_street_nearby() {
+    let g = game(5, 4, 60_000);
+    let mut seen = 0;
+    for st in &g.state().streets {
+        for p in &st.plots {
+            let s = st.segments[p.segment as usize];
+            assert!(s.usage != RoadUse::Footpath, "plot at {:?}", (p.x_dm, p.y_dm));
+            if !p.on_path {
+                continue;
+            }
+            seen += 1;
+            assert_eq!(p.access, Access::None, "no car reaches {:?}", (p.x_dm, p.y_dm));
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            let (ax, ay) = (f64::from(a.x_dm), f64::from(a.y_dm));
+            let (dx, dy) = (f64::from(b.x_dm) - ax, f64::from(b.y_dm) - ay);
+            let (px, py) = (f64::from(p.x_dm) - ax, f64::from(p.y_dm) - ay);
+            let t = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+            let far = (px - t * dx).hypot(py - t * dy) / 10.0;
+            assert!(far <= 60.0, "{far:.0} m from its street: {:?}", (p.x_dm, p.y_dm));
+        }
+    }
+    assert!(seen > 10, "{seen} plots at footpaths");
+}
