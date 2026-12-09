@@ -668,6 +668,9 @@ pub struct Junction {
     pub legs: Vec<u32>,
     /// Length of each leg in dm.
     pub leg_len: Vec<u32>,
+    /// Speed of each leg: straight on at the speed of the road, turning
+    /// at `junction_speed_kmh`.
+    pub leg_kmh: Vec<u32>,
     /// The ways that meet here, counter-clockwise.
     pub arms: Vec<Arm>,
     /// People cross every arm here (three or more arms): zebra crossings,
@@ -760,6 +763,17 @@ impl Scratch {
     }
 }
 
+/// What a traffic light shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Signal {
+    /// Green for the cars of this arm.
+    Green(u32),
+    /// Amber, then red for all: the cars of this arm clear the junction.
+    Clear(u32),
+    /// Green for all pedestrians.
+    Walk,
+}
+
 /// The road net of one city.
 #[derive(Clone, Debug, Default)]
 pub struct RoadNet {
@@ -771,10 +785,13 @@ pub struct RoadNet {
     /// Lane of every cell.
     pub cell_dir: Vec<u32>,
     pub junction_kmh: u32,
+    /// Shortest cell: a car and the gap in a standing queue.
     pub spacing_dm: i64,
     max_kmh: u32,
-    /// Signal phases: green per arm in turn, then for pedestrians.
+    /// Signal phases: green per arm in turn, each followed by the
+    /// clearance (amber and all red), then green for pedestrians.
     pub car_green_ms: u64,
+    pub car_clear_ms: u64,
     pub walk_green_ms: u64,
     /// Sidewalks, corners and crossings.
     pub walk: crate::walkways::WalkNet,
@@ -912,6 +929,7 @@ impl RoadNet {
                     outs: Vec::new(),
                     legs: Vec::new(),
                     leg_len: Vec::new(),
+                    leg_kmh: Vec::new(),
                     arms: Vec::new(),
                     crossings: false,
                     signal: false,
@@ -1124,7 +1142,7 @@ impl RoadNet {
             tj.ins.push(di as u32);
         }
         // cells: boundaries at the drives where they fit
-        let spacing = i64::from(t.spacing_dm());
+        let spacing = i64::from(t.queue_dm());
         let mut wanted: Vec<Vec<i64>> = vec![Vec::new(); dirs.len()];
         for p in &st.plots {
             let w = seg_way.get(p.segment as usize).copied().unwrap_or(NONE);
@@ -1145,18 +1163,21 @@ impl RoadNet {
             w.sort_unstable();
             for &s in w.iter() {
                 let last = *bounds.last().expect("first");
-                if s - last >= spacing && len - s >= spacing {
+                // keep two cells before the stop line, so its queue stands close
+                if s - last >= spacing && len - s >= 2 * spacing {
                     bounds.push(s);
                 }
             }
             bounds.push(len);
-            // long gaps: cells of about one spacing
+            // long gaps: cells of one car and the queue gap, counted back
+            // from the end (the stop line or the next drive), so a queue
+            // stands close; the first cell takes what is left over
             let mut fine = vec![0];
             for k in 1..bounds.len() {
                 let (a, b) = (bounds[k - 1], bounds[k]);
                 let n = ((b - a) / spacing).max(1);
-                for i in 1..n {
-                    fine.push(a + (b - a) * i / n);
+                for i in (1..n).rev() {
+                    fine.push(b - i * spacing);
                 }
                 fine.push(b);
             }
@@ -1229,6 +1250,7 @@ impl RoadNet {
             spacing_dm: spacing,
             max_kmh,
             car_green_ms: u64::from(t.signal_car_green_ms) * u64::from(t.street_slowdown),
+            car_clear_ms: u64::from(t.signal_clear_ms) * u64::from(t.street_slowdown),
             walk_green_ms: u64::from(t.signal_walk_green_ms) * u64::from(t.street_slowdown),
             walk: Default::default(),
             stands: Default::default(),
@@ -1240,6 +1262,7 @@ impl RoadNet {
             let (ni, no) = (net.junctions[j].ins.len(), net.junctions[j].outs.len());
             let mut legs = vec![NONE; ni * no];
             let mut leg_len = vec![0; ni * no];
+            let mut leg_kmh = vec![net.junction_kmh; ni * no];
             for i in 0..ni {
                 for o in 0..no {
                     let (a, b) = (net.junctions[j].ins[i], net.junctions[j].outs[o]);
@@ -1252,12 +1275,21 @@ impl RoadNet {
                     let pts = net.leg(j as u32, a, b);
                     let len = cumulative(&pts).last().copied().unwrap_or(0);
                     let real = true_len(&pts, east_ppm);
-                    legs[i * no + o] = net.street_ms(real, net.junction_kmh) as u32;
+                    let (da, db) = (&net.dirs[a as usize], &net.dirs[b as usize]);
+                    // straight on (within 30°) a car keeps the road's speed
+                    let kmh = if dot(da.end_dir(), db.start_dir()) >= S * 866 / 1000 {
+                        da.speed_kmh.min(db.speed_kmh).max(net.junction_kmh)
+                    } else {
+                        net.junction_kmh
+                    };
+                    legs[i * no + o] = net.street_ms(real, kmh) as u32;
                     leg_len[i * no + o] = len as u32;
+                    leg_kmh[i * no + o] = kmh;
                 }
             }
             net.junctions[j].legs = legs;
             net.junctions[j].leg_len = leg_len;
+            net.junctions[j].leg_kmh = leg_kmh;
         }
         net.walk = crate::walkways::WalkNet::build(&net, st, t);
         net.stands = crate::parking::Stands::build(&net, st, t);
@@ -1285,23 +1317,28 @@ impl RoadNet {
         }
     }
 
+    /// Length of one arm's phase: its green and the clearance after it.
+    pub fn arm_phase_ms(&self) -> u64 {
+        self.car_green_ms + self.car_clear_ms
+    }
+
     /// Length of the signal cycle of junction `j`.
     pub fn signal_cycle(&self, j: u32) -> u64 {
         let n = self.junctions[j as usize].arms.len() as u64;
-        n * self.car_green_ms + self.walk_green_ms
+        n * self.arm_phase_ms() + self.walk_green_ms
     }
 
-    /// Earliest start at or after `t` for something that takes `d` ms in
-    /// the window `[ws, ws + wl)` of every cycle of junction `j` (from the
-    /// window's start if it is shorter than `d`).
-    fn signal_next(&self, j: u32, ws: u64, wl: u64, t: u64, d: u64) -> u64 {
+    /// Earliest start at or after `t` for something that takes `d` ms,
+    /// starting within `[ws, ws + entry)` and done by `ws + wl` in every
+    /// cycle of junction `j` (from the window's start if `d` is longer).
+    fn signal_next(&self, j: u32, ws: u64, entry: u64, wl: u64, t: u64, d: u64) -> u64 {
         let cycle = self.signal_cycle(j).max(1);
         let off = self.junctions[j as usize].signal_offset_ms % cycle;
         let tt = t + off;
         let base = tt - tt % cycle;
         let s = base + ws;
         let need = d.min(wl);
-        let next = if tt >= s && tt + need <= s + wl {
+        let next = if tt >= s && tt < s + entry && tt + need <= s + wl {
             tt
         } else if tt < s {
             s
@@ -1312,14 +1349,14 @@ impl RoadNet {
     }
 
     /// Earliest time at or after `t` a car from `arm` may enter junction
-    /// `j` and clear it (`d` ms) within its green; `t` where there is no
-    /// signal.
+    /// `j`: on its green, clearing it (`d` ms) by the end of the clearance
+    /// after it; `t` where there is no signal.
     pub fn signal_car(&self, j: u32, arm: u32, t: u64, d: u64) -> u64 {
         if !self.junctions[j as usize].signal {
             return t;
         }
-        let g = self.car_green_ms;
-        self.signal_next(j, u64::from(arm) * g, g, t, d)
+        let ws = u64::from(arm) * self.arm_phase_ms();
+        self.signal_next(j, ws, self.car_green_ms, self.arm_phase_ms(), t, d)
     }
 
     /// Earliest time at or after `t` people may cross at junction `j`
@@ -1329,22 +1366,27 @@ impl RoadNet {
             return t;
         }
         let n = self.junctions[j as usize].arms.len() as u64;
-        self.signal_next(j, n * self.car_green_ms, self.walk_green_ms, t, d)
+        let w = self.walk_green_ms;
+        self.signal_next(j, n * self.arm_phase_ms(), w, w, t, d)
     }
 
-    /// Signal state of junction `j` at `t`: Some(arm) with green for cars,
-    /// None for the pedestrian green; and when this phase ends.
-    pub fn signal_state(&self, j: u32, t: u64) -> (Option<u32>, u64) {
+    /// Signal state of junction `j` at `t` and when this phase ends.
+    pub fn signal_state(&self, j: u32, t: u64) -> (Signal, u64) {
         let cycle = self.signal_cycle(j).max(1);
         let off = self.junctions[j as usize].signal_offset_ms % cycle;
         let p = (t + off) % cycle;
         let n = self.junctions[j as usize].arms.len() as u64;
-        let g = self.car_green_ms.max(1);
-        if p < n * g {
-            let k = p / g;
-            (Some(k as u32), t + (k + 1) * g - p)
+        let phase = self.arm_phase_ms().max(1);
+        if p < n * phase {
+            let k = p / phase;
+            let into = p - k * phase;
+            if into < self.car_green_ms {
+                (Signal::Green(k as u32), t + self.car_green_ms - into)
+            } else {
+                (Signal::Clear(k as u32), t + phase - into)
+            }
         } else {
-            (None, t + cycle - p)
+            (Signal::Walk, t + cycle - p)
         }
     }
 

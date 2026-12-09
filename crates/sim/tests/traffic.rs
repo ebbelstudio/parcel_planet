@@ -372,3 +372,107 @@ fn travel_times_follow_the_row_factor_of_the_grid() {
         }
     }
 }
+
+/// Per green phase of an arm: cars standing in the approach lane when it
+/// turns green, and how many of them enter the junction before the green
+/// ends. Greens held up by a jam behind the junction are left out.
+fn greens(g: &Game) -> Vec<(usize, usize)> {
+    use std::collections::BTreeMap;
+    let net = g.roads(0);
+    // per (junction, arm): cars as (stood in the approach lane from,
+    // entered the junction, stood on behind it)
+    type Car = (u64, u64, bool);
+    let mut cars: BTreeMap<(u32, u32), Vec<Car>> = BTreeMap::new();
+    for trip in g.trips().values().filter(|t| t.city == 0) {
+        for i in 1..trip.hops.len().saturating_sub(1) {
+            let Elem::Junction { j, from, .. } = hop_elem(net, trip, i) else { continue };
+            if !net.junctions[j as usize].signal {
+                continue;
+            }
+            let arm = net.dirs[from as usize].to_arm;
+            let (state, _) = net.signal_state(j, trip.hops[i].in_ms);
+            assert_eq!(state, sim::roads::Signal::Green(arm), "entered on red");
+            // standing in the approach lane from when: the first hop of
+            // that lane in which the front stopped before the cell's end
+            let mut stood = u64::MAX;
+            for k in (0..i).rev() {
+                let Elem::Cell { dir, k: c } = hop_elem(net, trip, k) else { break };
+                if dir != from {
+                    break;
+                }
+                let d = &net.dirs[dir as usize];
+                let free = net.lane_ms(d, d.bounds[c as usize + 1] - d.bounds[c as usize]);
+                let h = trip.hops[k];
+                if h.out_ms > h.in_ms + free {
+                    stood = stood.min(h.in_ms + free);
+                }
+            }
+            // the car stood on behind the junction (a jam further on)
+            let next = trip.hops[i + 1];
+            let blocked = match hop_elem(net, trip, i + 1) {
+                Elem::Cell { dir, k: c } => {
+                    let d = &net.dirs[dir as usize];
+                    next.out_ms > next.in_ms + net.lane_ms(d, d.bounds[c as usize + 1] - d.bounds[c as usize]) + 1000
+                }
+                _ => false,
+            };
+            cars.entry((j, arm)).or_default().push((stood, trip.hops[i].in_ms, blocked));
+        }
+    }
+    let mut out = Vec::new();
+    for ((j, arm), list) in &cars {
+        let mut starts: Vec<u64> = list
+            .iter()
+            .map(|&(_, t, _)| {
+                let (_, end) = net.signal_state(*j, t);
+                end - net.car_green_ms
+            })
+            .collect();
+        starts.sort_unstable();
+        starts.dedup();
+        let _ = arm;
+        for s in starts {
+            let end = s + net.car_green_ms;
+            // a jam behind the junction holds the queue: not the light's doing
+            if list.iter().any(|&(_, b, blocked)| blocked && b >= s && b < end) {
+                continue;
+            }
+            let queued: Vec<_> = list.iter().filter(|&&(a, b, _)| a < s && b >= s).map(|&(a, b, _)| (a, b)).collect();
+            if queued.is_empty() {
+                continue;
+            }
+            let through = queued.iter().filter(|&&(_, b)| b < end).count();
+            out.push((queued.len(), through));
+        }
+    }
+    out
+}
+
+/// Keith, 08.12.2026: waiting cars close up (about 1.5 m apart), on green
+/// they set off one after the other like in real life, and 4 to 5 cars of
+/// a queue get through each green.
+#[test]
+fn queues_close_up_and_drain_four_cars_per_green() {
+    let g = rush_hour();
+    let net = g.roads(0);
+    let t = &g.content().balance.traffic;
+    // a queue stands one car and the queue gap apart: lanes are cut into
+    // such cells back from their end (the first cell takes the rest)
+    let q = i64::from(t.queue_dm());
+    for d in &net.dirs {
+        let cells: Vec<i64> = d.bounds.windows(2).map(|w| w[1] - w[0]).collect();
+        let last = *cells.last().unwrap();
+        assert!(last == q || d.len() < 2 * q, "stop cell {last} dm of a {} dm lane", d.len());
+        assert!(cells.iter().all(|&c| c >= q || cells.len() == 1), "{cells:?}");
+    }
+    assert_eq!(q - i64::from(t.car_length_dm), 15, "1.5 m between standing cars");
+    // per green with a queue of 4 or more: how many of it get through
+    let v = greens(&g);
+    let full: Vec<_> = v.iter().filter(|x| x.0 >= 4).collect();
+    let drained = full.iter().filter(|x| x.1 >= 4).count();
+    println!("{} greens with a queue of 4 or more, {drained} let 4 or more through", full.len());
+    assert!(full.len() >= 10, "rush hour builds queues at the lights");
+    // a few cars planned long before keep a later slot (plans are made at
+    // departure); most queues drain 4 cars per green
+    assert!(drained * 10 >= full.len() * 6, "{drained} of {}", full.len());
+}

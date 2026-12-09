@@ -331,7 +331,11 @@ pub fn hop_elem(net: &RoadNet, trip: &Trip, i: usize) -> Elem {
 pub fn hop_kmh(net: &RoadNet, e: Elem) -> u32 {
     match e {
         Elem::Cell { dir, .. } => net.dirs[dir as usize].speed_kmh,
-        Elem::Junction { .. } => net.junction_kmh,
+        Elem::Junction { j, from, to } => {
+            let jn = &net.junctions[j as usize];
+            let (i, o) = (net.dirs[from as usize].to_slot, net.dirs[to as usize].from_slot);
+            jn.leg_kmh[i as usize * jn.outs.len() + o as usize]
+        }
     }
 }
 
