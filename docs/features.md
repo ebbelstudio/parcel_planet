@@ -269,3 +269,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/grid/`, `crates/sim/src/query_grid.rs`, `crates/sim/src/land.rs`, `content/worldgen/default.ron`, `crates/content/src/types.rs`
 - Darf nicht kaputtgehen: 2-m-Zeilen, 14 Bänder je Halbkugel bis zur Eiskante bei 75,7° mit höchstens ±5 % Stauchung, Spaltenzahlen durch 384 teilbar, 24 Meridiane auf Zellkanten; Kugelpunkt und Rasterposition rechnen ganzzahlig hin und zurück; kein Rechteck über eine Naht oder auf Eis.
 - Wächter: `planet_grid_keeps_its_promises`, `standard_bands_match_the_plan`, `locate_inverts_point_everywhere`, `rectangles_stay_in_one_band_and_off_the_ice`, `snapping_and_crossing_seams`
+
+## Baumodus mit Raster-Overlay und Einrasten
+- Thread: Spielwelt darstellen
+- Spec: `docs/konzepte/bauraster-umstellung.md`
+- Dateien: `crates/client/src/world/build_grid.rs`, `crates/client/src/world/build_grid.wesl`
+- Darf nicht kaputtgehen: Taste B zeigt das Raster (Linien 2, 8, 32 m, Nähte braun, Meridiane kräftig) nur im Baumodus; der Shader rechnet vom Anker nahe der Kamera aus; der Zeiger rastet genau wie `grid::PlanetGrid::snap` ein (Tasten 1 bis 4: 1, 2, 8, 32 m); das Raster des Spiels kommt aus `grid.info`, der Ursprung der Stadt aus `city.list` grid_origin. Testschnittstelle `build.mode`, `build.pointer`, `world.stats` build.
+- Wächter: `the_grid_comes_from_grid_info_and_the_origin_from_the_city`, `the_pointer_snaps_like_the_game`, `seams_and_meridians_near_a_city_are_found_where_the_grid_has_them`, `a_ray_meets_the_ground_where_it_crosses_the_height`
