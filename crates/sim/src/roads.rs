@@ -1214,16 +1214,19 @@ impl RoadNet {
                         .min_by_key(|&(_, &b)| (b - s).abs())
                         .map_or(0, |(k, _)| k);
                     let last = d.bounds.len().saturating_sub(1);
+                    // stalls spread along a wide plot: turn in before its
+                    // first one, never past it
+                    let reach = DRIVE_TURN_DM + i64::from(p.width_dm) / 2;
                     let arrive = d
                         .bounds
                         .iter()
-                        .rposition(|&b| b <= s - DRIVE_TURN_DM)
+                        .rposition(|&b| b <= s - reach)
                         .filter(|&k| k > 0)
                         .unwrap_or(near);
                     let leave = d
                         .bounds
                         .iter()
-                        .position(|&b| b >= s + DRIVE_TURN_DM)
+                        .position(|&b| b >= s + reach)
                         .filter(|&k| k < last)
                         .unwrap_or(near);
                     ((di, arrive as u32), (di, leave as u32))
