@@ -1,5 +1,10 @@
 //! Procedural world elements of Parcel Planet.
 //!
+//! The generic part (mesh, glTF, palette kit, roads, town details, nature,
+//! water, sea, sky, sites and decay, infrastructure) is the engine crate
+//! `meshkit`, re-exported here; this crate adds the game's own pieces:
+//! parcels and containers, conveyors, border posts, buildings, halls, estates.
+//!
 //! Low-poly pieces built from code instead of Meshy models wherever shape
 //! follows rules: roads, boundaries, poles and lamps, track, fields, ground
 //! cover, rivers and bridges, sorting-centre conveyors, building sites and decay overlays, parcels and
@@ -40,21 +45,9 @@ pub mod cargo;
 pub mod estate;
 pub mod conveyor;
 pub mod gallery;
-pub mod glb;
 pub mod industry;
-pub mod infra;
-pub mod kit;
-pub mod linear;
 pub mod modkit;
-pub mod mesh;
-pub mod nature;
-pub mod rng;
-pub mod roads;
-pub mod sea;
-pub mod site;
-pub mod town;
-pub mod sky;
-pub mod water;
 
-pub use kit::Kit;
-pub use mesh::Mesh;
+// The generic kit lives in the engine crate meshkit; its modules keep their
+// old paths here, so `procgen::mesh` and `crate::kit` still work.
+pub use meshkit::{Kit, Mesh, glb, infra, kit, linear, mesh, nature, rng, roads, sea, site, sky, town, water};

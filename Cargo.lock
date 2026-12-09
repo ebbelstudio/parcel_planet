@@ -3971,6 +3971,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "meshkit"
+version = "0.1.0"
+dependencies = [
+ "det",
+ "ron",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4872,6 +4883,7 @@ dependencies = [
  "content",
  "det",
  "grid",
+ "meshkit",
  "ron",
  "serde",
  "serde_json",

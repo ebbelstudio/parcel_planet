@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 det = { path = "engine/det" }
+meshkit = { path = "engine/meshkit" }
 sim = { path = "crates/sim" }
 protocol = { path = "crates/protocol" }
 l10n = { path = "engine/l10n" }
@@ -70,6 +71,9 @@ opt-level = 2
 # Procedural meshes (ground cover: tens of thousands of pieces) are built at
 # view start; unoptimized this takes seconds.
 [profile.dev.package.procgen]
+opt-level = 2
+
+[profile.dev.package.meshkit]
 opt-level = 2
 
 [profile.release]

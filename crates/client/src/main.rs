@@ -57,6 +57,7 @@ fn main() -> AppExit {
     );
     reporter.install_panic_hook();
     let root = content::repo_root();
+    procgen::kit::set_default_root(&root);
     let tokens = tokens::builtin();
     let clear = color(tokens.color(ColorToken::SurfaceBase));
 
