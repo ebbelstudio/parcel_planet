@@ -56,6 +56,9 @@ pub struct Loosen {
     /// Of a hundred such streets that end in a crossing, in the core as
     /// well: so many are left out.
     pub cross_percent: u64,
+    /// Of a hundred such streets in the old town, at the water and on a
+    /// slope: so many are left out.
+    pub grown_percent: u64,
     /// Half the side of the square at the end of a cul-de-sac.
     pub court: i64,
     /// Least length of a cul-de-sac and of the footpath behind it.
@@ -598,6 +601,7 @@ impl Graph {
         cell: i64,
         l: &Loosen,
         core: impl Fn(P) -> bool,
+        mut grown: impl FnMut(P) -> bool,
     ) {
         let faces = self.faces();
         let blocks = self.cell_blocks(&faces, half, cell);
@@ -658,10 +662,19 @@ impl Graph {
         }
 
         let mut dead = vec![false; self.edges.len()];
-        for e in 0..dead.len() {
-            let roll = rng.below(100);
-            let at = rng.below(1 << 16);
+        let rolls: Vec<(u64, u64)> = (0..dead.len())
+            .map(|_| (rng.below(100), rng.below(1 << 16)))
+            .collect();
+        // Crossings first: their streets are left out most often.
+        for (e, first) in (0..dead.len())
+            .map(|e| (e, true))
+            .chain((0..dead.len()).map(|e| (e, false)))
+        {
+            let (roll, at) = rolls[e];
             let edge = &self.edges[e];
+            if dead[e] {
+                continue;
+            }
             if edge.market || edge.path || edge.class == RoadClass::Main || edge.shape.len() != 2 {
                 continue;
             }
@@ -689,19 +702,23 @@ impl Graph {
             // At a crossing a street is left out more often, in the
             // core as well: towns meet in T-junctions.
             let crossing = arms[a] >= 4 || arms[b] >= 4;
-            if !calm || (core(mid) && !crossing) || arms[a] < 3 || arms[b] < 3 {
+            if !calm || arms[a] < 3 || arms[b] < 3 || crossing != first {
                 continue;
             }
-            let merge = if crossing {
-                l.merge_percent.max(l.cross_percent)
+            // The old town and the quarters at the water and on a slope
+            // have grown: blocks of many shapes, no culs-de-sac.
+            let old = core(mid) || grown(mid);
+            let merge = if old {
+                l.grown_percent
             } else {
                 l.merge_percent
             };
-            let roll = if core(mid) {
-                roll + l.court_percent
+            let merge = if crossing {
+                merge.max(l.cross_percent)
             } else {
-                roll
+                merge
             };
+            let roll = if old { roll + l.court_percent } else { roll };
             let len = (pb.0 - pa.0).abs() + (pb.1 - pa.1).abs();
             if roll < l.court_percent {
                 // A street is too wide for a cul-de-sac, and a lane in

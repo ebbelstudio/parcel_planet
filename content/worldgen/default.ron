@@ -250,6 +250,10 @@ WorldGen(
             merge_percent: 12,
             // Endet eine solche Straße an einer Kreuzung mit vier Armen, entfällt sie häufiger, auch im Kern: Aus der Kreuzung wird eine Einmündung.
             cross_percent: 45,
+            // Gewachsene Viertel: der Kern sowie Land, das höchstens grown_reach_m vom Wasser liegt oder über die doppelte Strecke um mehr als grown_slope_permille ansteigt. Dort entfallen so viele von 100 Straßen zwischen zwei Blöcken (unregelmäßige Blöcke), Sackgassen gibt es dort nicht.
+            grown_percent: 25,
+            grown_reach_m: 120,
+            grown_slope_permille: 60,
             path_min_m: 16,
             // Kleine Stadtplätze im Kern: einer je so viele Einwohner, ein Block mit Seiten von bis. Blöcke, die einen Platz oder den Markt mit einer Ecke berühren, bekommen dort eine Schräge.
             citizens_per_square: 15000,
