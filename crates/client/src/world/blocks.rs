@@ -666,7 +666,7 @@ fn town_square(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle,
                 poly::fill(&mut out.mesh, &[[p[0] - pit / 2.0, p[1] - pit / 2.0], [p[0] + pit / 2.0, p[1] - pit / 2.0], [p[0] + pit / 2.0, p[1] + pit / 2.0], [p[0] - pit / 2.0, p[1] + pit / 2.0]], y + 0.01, kit.color("garden.soil"));
                 out.trees.push((block.face(p), (h >> 24) as usize));
                 // a bench beside every other tree, facing the middle
-                if i % 2 == 0 {
+                if i.is_multiple_of(2) {
                     let at = [p[0], p[1] + pit / 2.0 + 0.8];
                     let to = [mid[0] - at[0], mid[1] - at[1]];
                     if poly::contains(&inner, at) && to[0].hypot(to[1]) > 1.0 {
