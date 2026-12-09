@@ -14,7 +14,7 @@ use crate::sea::SeaSurface;
 use crate::site::{construction, decay, scaffold, Footprint, SiteStage};
 use crate::sky::{cloud, puff, raindrop};
 use crate::town::{
-    ac_unit, chimney, flat_roof, gap_filler, garden_path, junction_lights, lawn, parapet, parking_bays, parking_lot, paving_joints, pond, pool, stop_line, terrace, traffic_light, traffic_light_dark, turn_arrow, utility_box, veg_bed, vent, washing_line, Arrow, Bays, Chimney,
+    ac_unit, chimney, flat_roof, gap_filler, garden_path, junction_lights, lawn, parapet, parking_bays, parking_lot, paving_joints, pond, pool, stop_line, terrace, traffic_light, park_bench, swing, slide, seesaw, sandpit, climbing_frame, playground, traffic_light_dark, turn_arrow, utility_box, veg_bed, vent, washing_line, Arrow, Bays, Chimney,
 };
 use crate::mesh::Place;
 use crate::water::{bridge, rail_bridge, river};
@@ -108,6 +108,13 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_terrace".into(), &|| terrace(kit, 4.0, 3.0));
     add("pg_pond".into(), &|| pond(kit, seed, 2.0, 1));
     add("pg_pool".into(), &|| pool(kit, 6.0, 3.5));
+    add("pg_park_bench".into(), &|| park_bench(kit));
+    add("pg_play_swing".into(), &|| swing(kit));
+    add("pg_play_slide".into(), &|| slide(kit));
+    add("pg_play_seesaw".into(), &|| seesaw(kit));
+    add("pg_play_sandpit".into(), &|| sandpit(kit, 4.0, 3.0));
+    add("pg_play_climbing_frame".into(), &|| climbing_frame(kit, 2));
+    add("pg_playground".into(), &|| playground(kit, seed, 16.0, 12.0, 1));
     let facade = kit.colors("roof.chimney_plaster")[1];
     add("pg_gap_filler".into(), &|| gap_filler(kit, &[[0.0, -5.0], [1.6, 5.0], [-0.4, 5.0]], 9.0, facade));
     add("pg_ac_unit".into(), &|| ac_unit(kit));

@@ -436,6 +436,26 @@ pub struct PlotStyle {
     pub market_inset_m: f32,
     pub park_tree_spacing_m: f32,
     pub pond_min_m2: f32,
+    /// Parks on the building grid (Keith: real parks with paths and a
+    /// playground): path width, a round path set in from the edge with
+    /// 45-degree corners in parks at least `park_ring_min_m` across, the
+    /// middle by kind (paved square with a fountain, playground, small
+    /// square with benches), benches along the paths.
+    pub park_path_w_m: f32,
+    pub park_ring_min_m: f32,
+    pub park_ring_inset_m: f32,
+    pub park_ring_chamfer_m: f32,
+    pub park_plaza_m: f32,
+    pub park_meadow_plaza_m: f32,
+    pub park_playground_m: [f32; 2],
+    pub park_bench_every_m: f32,
+    /// A street side longer than this gets two entrances (at the thirds).
+    pub park_entrance_split_m: f32,
+    /// Until the game names the kind: meadow, playground and fountain in
+    /// percent, playgrounds and fountains only in parks this large.
+    pub park_kind_percent: [u8; 3],
+    pub park_playground_min_m2: f32,
+    pub park_fountain_min_m2: f32,
     /// Side of the slab joint square around the market fountain.
     pub market_joints_m: f32,
     /// Widest wedge between two row houses that a wall fills.
