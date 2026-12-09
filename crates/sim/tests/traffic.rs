@@ -194,7 +194,7 @@ fn cars_never_drive_through_each_other() {
         seen > 100 && most > 5,
         "{seen} car positions seen, at most {most} at once"
     );
-    assert!(g.check_invariants().is_empty());
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
 }
 
 /// Morning rush hour of a small town, 7:30.
@@ -502,4 +502,70 @@ fn city_nets_use_the_row_factor_at_their_origin() {
         let row = land.grid.row_of(land.origin(ci as u8));
         assert_eq!(i64::from(g.roads(ci as u16).east_ppm), i64::from(land.grid.row_factor_ppm(row)), "city {ci}");
     }
+}
+
+/// Where a car is at `t` on its trip: on a cell it drives at the lane's
+/// speed to the cell's end and waits there; through a junction evenly.
+fn car_at(net: &RoadNet, trip: &sim::traffic::Trip, t: u64) -> Option<(i64, i64)> {
+    let i = trip.hops.iter().position(|h| h.in_ms <= t && t < h.out_ms)?;
+    let h = trip.hops[i];
+    let e = hop_elem(net, trip, i);
+    let pts = net.elem_points(e);
+    let len: i64 = pts.windows(2).map(|w| dist(w[0], w[1])).sum();
+    let span = match e {
+        Elem::Cell { dir, .. } => net.lane_ms(&net.dirs[dir as usize], len).max(1),
+        Elem::Junction { .. } => (h.out_ms - h.in_ms).max(1),
+    };
+    let s = (len * ((t - h.in_ms).min(span) as i64) / span as i64).min(len);
+    let mut left = s;
+    for w in pts.windows(2) {
+        let l = dist(w[0], w[1]);
+        if left <= l && l > 0 {
+            return Some((w[0].0 + (w[1].0 - w[0].0) * left / l, w[0].1 + (w[1].1 - w[0].1) * left / l));
+        }
+        left -= l;
+    }
+    pts.last().copied()
+}
+
+/// Keith, 09.12.2026: vehicles must not drive through each other. Two cars
+/// on the road are never closer than a car width (centre to centre).
+#[test]
+fn moving_cars_never_overlap() {
+    let g = rush_hour();
+    let net = g.roads(0);
+    let trips: Vec<_> = g.trips().values().filter(|t| t.city == 0).collect();
+    let t0 = trips.iter().map(|t| t.depart_ms).min().unwrap();
+    let mut close = Vec::new();
+    for k in 0..400u64 {
+        let t = t0 + k * 5_000 * u64::from(g.content().balance.traffic.street_slowdown);
+        let at: Vec<(i64, i64)> = trips.iter().filter_map(|tr| car_at(net, tr, t)).collect();
+        for i in 0..at.len() {
+            for j in i + 1..at.len() {
+                if dist(at[i], at[j]) < 15 {
+                    close.push((t, at[i], at[j]));
+                }
+            }
+        }
+    }
+    println!("{} close pairs, e.g. {:?}", close.len(), &close[..close.len().min(5)]);
+    assert!(close.is_empty(), "{} times two cars in one place", close.len());
+}
+
+/// Keith, 09.12.2026: buses are shared and run to a timetable. A city has
+/// bus lines; in the rush hour a few buses drive them (not one per
+/// passenger), and their windows never collide with the cars'.
+#[test]
+fn buses_run_on_lines_to_a_timetable() {
+    let g = rush_hour();
+    let v = g.query("city.buses", &json!({"city": 0})).unwrap();
+    let lines = v["lines"].as_array().unwrap();
+    let buses = v["buses"].as_array().unwrap();
+    println!("{} lines, {} buses, stops {:?}", lines.len(), buses.len(), lines.iter().map(|l| l["stops"].as_array().unwrap().len()).collect::<Vec<_>>());
+    assert!(!lines.is_empty(), "the test town has bus lines");
+    assert!(lines.iter().all(|l| l["stops"].as_array().unwrap().len() >= 2));
+    assert!(!buses.is_empty(), "buses run at 7:30");
+    // at most a few buses per line: interval 15 min
+    assert!(buses.len() <= lines.len() * 8, "{} buses on {} lines", buses.len(), lines.len());
+    assert!(g.occupancy(0).collisions().is_empty(), "no two vehicles in one cell at a time");
 }

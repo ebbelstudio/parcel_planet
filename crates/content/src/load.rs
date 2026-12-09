@@ -1238,7 +1238,7 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     if t.bay_dm < t.car_length_dm + 10 {
         err("bay_dm", "a bay is longer than a car");
     }
-    if t.bus_bay_dm == 0 || t.bus_bay_min_way_dm < 2 * t.bus_bay_dm {
+    if t.bus_bay_dm == 0 || t.bus_bay_min_way_dm < 2 * t.bus_bay_dm || t.bus_stop_gap_dm < t.bus_bay_min_way_dm {
         err("bus_bay_min_way_dm", "a main road with a bus bay is at least twice as long as the bay");
     }
     let s = t.sidewalk_dm;
@@ -1250,6 +1250,12 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     }
     if t.signal_clear_ms == 0 || t.signal_clear_ms > t.signal_car_green_ms {
         err("signal_clear_ms", "a clearance after green, shorter than the green");
+    }
+    if t.bus_interval_minutes == 0 || t.bus_service_hours.0 >= t.bus_service_hours.1 || t.bus_service_hours.1 > 24 {
+        err("bus_interval_minutes", "buses run at an interval within service hours of one day");
+    }
+    if t.bus_cells == 0 || t.bus_stop_spacing_dm.0 >= t.bus_stop_spacing_dm.1 {
+        err("bus_cells", "a bus takes a cell or more; stops lie between two distances");
     }
     if t.signal_car_green_ms < 5000 || t.signal_walk_green_ms < 5000 {
         err("signal_car_green_ms", "green phases last at least 5 s");
@@ -1653,6 +1659,12 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     ];
     if pairs.iter().any(|r| r.0 == 0 || r.0 > r.1) || st.junction_apart_m == 0 || n.gap_max_m == 0 {
         bad.push("net measures must start above 0 and rise");
+    }
+    if n.court_percent + n.merge_percent > 100 || n.square_side_m.0 > n.square_side_m.1 {
+        bad.push("court_percent and merge_percent are shares of a hundred, square_side_m must rise");
+    }
+    if st.turn_square_m < l || !(st.turn_square_m - l).is_multiple_of(4) {
+        bad.push("turn_square_m is the lane's width plus whole cells of 2 m on both sides");
     }
     if n.diagonals.0 > n.diagonals.1 || n.diagonals.1 > 4 {
         bad.push("diagonals must rise and are at most 4, one for each quarter");

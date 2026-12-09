@@ -73,7 +73,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/stadtgenerierung.md` (Abschnitt „Straßennetz im Kugelraster“), Konzept `docs/konzepte/bauraster.md`
 - Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `crates/sim/src/town/geom.rs`, `content/worldgen/default.ron` (Abschnitt streets.net)
 - Darf nicht kaputtgehen: Jede Straße läuft entlang einer Rasterlinie und belegt ganze 2-m-Zellen; das Bauland jedes Blocks ist ein Rechteck aus ganzen Zellen; zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens 32 m auseinander; blind enden nur Hauptstraßen; `Graph::cell_blocks` liefert je Block Rechteck und Straßenklasse je Seite. Diagonalen (in den Daten noch abgeschaltet): Straßen unter 45° von einer Marktecke, Blöcke daneben mit genau einer abgeschrägten Ecke in ganzen Zellen.
-- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`, `diagonals_cut_corners_off_rectangles_of_cells`, `a_diagonal_cuts_a_corner_off_a_block`
+- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`, `diagonals_cut_corners_off_rectangles_of_cells`, `a_diagonal_cuts_a_corner_off_a_block`, `the_net_is_loosened_up_outside_the_core`, `a_block_around_a_bend_comes_in_rectangles`, `a_block_around_a_cul_de_sac_comes_in_rectangles`, `a_block_at_the_corner_of_a_square_is_cut`
+- Aufgelockertes Netz (09.12.2026): außerhalb des Kerns Sackgassen mit Wendeplatz und Fußweg (Nutzung footpath), zusammengelegte Blöcke in L- und T-Form aus Zellrechtecken, kleine Plätze im Kern; alles auf Rasterlinien
 
 ## Wetter
 - Thread: Weltkonzept
@@ -303,8 +304,15 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Spielwelt darstellen
 - Spec: `docs/konzepte/alles-auf-der-kugel.md` (Stufe 2, erster Schritt)
 - Dateien: `crates/client/src/world/globe_view.rs`, `crates/client/src/world/camera.rs`
-- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe aus `world.globe` (Höhen je Zelle), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 2.500 km; ab 2,5 km neigt sich die Kamera, ab 40 km blickt sie senkrecht nach unten. Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
+- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe (Kamerahöhe aus `world.globe`, Boden aus `world.tile`), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 2.500 km; ab 2,5 km neigt sich die Kamera, ab 40 km blickt sie senkrecht nach unten. Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
 - Wächter: `the_city_sits_on_top_of_the_planet_north_up_the_screen`, `a_focus_maps_to_the_sphere_and_back`, `panning_keeps_the_distance_and_stops_at_the_pole_lock`, `the_camera_turns_to_look_straight_down_on_the_way_out`, `cells_are_found_for_directions`, `globes_read_the_query_and_fall_back_to_the_cities`
+
+## Gelände der Kugel in Kacheln, je näher desto feiner
+- Thread: Spielwelt darstellen
+- Konzept: https://claude.ai/artifact/6ijjy4xEWcvMdRdE5kFLKh (Schritt 1)
+- Dateien: `crates/client/src/world/planet_tiles.rs`, `crates/client/src/world/globe_view.rs`, `crates/client/world-style.ron` (globe.tile_*)
+- Darf nicht kaputtgehen: Der Boden des Planeten kommt aus `world.tile`, je Würfelseite ein Quadtree mit gleich vielen Punkten je Kachel; eine Kachel teilt sich in vier, wenn die Kamera näher als `tile_split` Kachelkanten ist und die Kachel im Blickfeld liegt, bis `tile_max_level`. Eine Kachel zeigt sich erst, wenn alle vier Kinder da sind, sonst steht die Eltern-Kachel für sie: keine Löcher, keine Überlappung. Nahe der Stadt liegt der Boden auf ihrer flachen Karte, weiter weg auf der Kugel, wie die Kamera; unter dem Stadtgelände liegt er tiefer und bleibt grob. Neue Kacheln entstehen im Zeitbudget je Bild, grobe zuerst. `world.stats` view.globe.tiles (loaded, shown, waiting, finest_level, build_ms, failed).
+- Wächter: `tiles_split_into_four_that_cover_their_parent`, `ground_points_meet_the_flat_city_and_drop_under_it`, `tiles_get_finer_near_the_camera_and_none_overlap`, `a_tile_answer_becomes_ground_with_water_surfaces`, `tile_meshes_face_outwards_with_their_edges_hanging_down`
 
 ## Grundstücke kaufen
 - Thread: Grundstückskauf

@@ -67,9 +67,9 @@ impl Game {
         }))
     }
 
-    fn trip_json(&self, car: u32, trip: &Trip) -> Value {
-        let net = &self.roads[usize::from(trip.city)];
-        let hops: Vec<Value> = (0..trip.hops.len())
+    /// The hops of a trip with their waypoints and windows.
+    fn hops_json(net: &RoadNet, trip: &Trip) -> Vec<Value> {
+        (0..trip.hops.len())
             .map(|i| {
                 let h = trip.hops[i];
                 let e = hop_elem(net, trip, i);
@@ -89,7 +89,33 @@ impl Game {
                     "points": pts(&net.elem_points(e)),
                 })
             })
-            .collect();
+            .collect()
+    }
+
+    /// A bus's run along its line, all legs as one drive (it stands at
+    /// each stop until its next hop begins), in the form of `car.trip`.
+    pub(crate) fn q_bus_trip(&self, bus: u64) -> Result<Value, QueryError> {
+        let Some(run) = u32::try_from(bus).ok().and_then(|b| self.state.buses.runs.get(&b)) else {
+            return Ok(json!({"driving": false, "bus": bus}));
+        };
+        let net = &self.roads[usize::from(run.city)];
+        let hops: Vec<Value> = run.legs.iter().flat_map(|l| Self::hops_json(net, l)).collect();
+        Ok(json!({
+            "driving": true,
+            "bus": bus,
+            "line": run.line,
+            "trip": {
+                "depart_ms": run.legs.first().map_or(0, |l| l.depart_ms),
+                "arrive_ms": run.end_ms(),
+                "stops_ms": run.legs.iter().map(|l| l.arrive_ms).collect::<Vec<_>>(),
+                "hops": hops,
+            },
+        }))
+    }
+
+    fn trip_json(&self, car: u32, trip: &Trip) -> Value {
+        let net = &self.roads[usize::from(trip.city)];
+        let hops = Self::hops_json(net, trip);
         let (pa, pb) = (
             self.state.buildings[trip.from as usize].plot,
             self.state.buildings[trip.to as usize].plot,
@@ -258,6 +284,58 @@ impl Game {
             })
             .collect();
         json!({"city": city, "now_ms": now, "cars": cars})
+    }
+
+    pub(crate) fn q_city_buses(&self, city: u16) -> Value {
+        let net = &self.roads[usize::from(city)];
+        let now = self.now_ms();
+        let stand = |i: u32| &net.stands.list[i as usize];
+        let lines: Vec<Value> = self
+            .bus_lines(city)
+            .iter()
+            .enumerate()
+            .map(|(i, l)| {
+                json!({
+                    "line": i,
+                    "stops": l.stops.iter().map(|&s| json!({"stand": s, "x_dm": stand(s).at.0, "y_dm": stand(s).at.1})).collect::<Vec<_>>(),
+                    "len_dm": l.routes.iter().map(|r| r.len_dm).sum::<i64>(),
+                })
+            })
+            .collect();
+        let buses: Vec<Value> = self
+            .state
+            .buses
+            .runs
+            .iter()
+            .filter(|(_, r)| r.city == city)
+            .filter_map(|(&id, r)| {
+                let first = r.legs.first()?;
+                if now < first.depart_ms {
+                    return None;
+                }
+                let (at, heading, state) = match r.legs.iter().find(|l| l.depart_ms <= now && now < l.arrive_ms) {
+                    Some(leg) => {
+                        let at = traffic::locate(net, leg, now)?;
+                        (at.at, crate::trig::angle_of(at.heading.0, at.heading.1), "driving")
+                    }
+                    None => {
+                        // standing at the stop of the last leg arrived
+                        let leg = r.legs.iter().rev().find(|l| l.arrive_ms <= now)?;
+                        let s = stand(leg.to_stand);
+                        (s.at, s.heading_deg, "at_stop")
+                    }
+                };
+                Some(json!({
+                    "bus": id,
+                    "line": r.line,
+                    "x_dm": at.0,
+                    "y_dm": at.1,
+                    "heading_deg": heading,
+                    "state": state,
+                }))
+            })
+            .collect();
+        json!({"city": city, "now_ms": now, "lines": lines, "buses": buses})
     }
 
     pub(crate) fn q_city_lanes(&self, city: u16) -> Value {

@@ -73,6 +73,9 @@ pub struct WorldStyle {
     /// Half the width of a car and of a bus: they keep this far from the curb.
     pub car_half_width_m: f32,
     pub bus_half_width_m: f32,
+    /// Length of a bus, metres: the game plans its front, the model stands
+    /// with its middle half this far behind.
+    pub bus_length_m: f32,
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
@@ -493,12 +496,32 @@ pub struct GlobeViewStyle {
     pub top_down_pitch_deg: f32,
     /// Pole lock: the camera focus stays within this latitude.
     pub max_lat_deg: f32,
-    /// The planet's surface lies this far below the city's ground.
+    /// Planet water lies this far below its surface, under the city's
+    /// sea grid.
     pub sink_m: f32,
-    /// Under the city the planet drops below the lowest city ground by this.
-    pub hole_margin_m: f32,
-    /// Colour of the edge round the city ground down to the planet.
-    pub skirt: String,
+    /// Ground tiles (`world::planet_tiles`): steps per tile edge asked of
+    /// `world.tile`, the finest level, and a tile splits in four when the
+    /// camera is closer than `split` tile edges.
+    pub tile_n: u32,
+    /// Seen from the orbit the planet is at least this fine.
+    pub tile_min_level: u32,
+    pub tile_max_level: u32,
+    pub tile_split: f64,
+    /// Time per frame for building new tiles, milliseconds (at least one).
+    pub tile_budget_ms: f32,
+    /// Tiles kept in memory; unused ones beyond this are dropped.
+    pub tile_keep: usize,
+    /// Edges hang down this many grid steps against cracks between levels.
+    pub tile_skirt_steps: f64,
+    /// Under the city ground (inset by `city_inset_m`) tiles drop by
+    /// `city_sink_m`, hidden by the city's own terrain.
+    pub city_inset_m: f32,
+    pub city_sink_m: f32,
+    /// Palette colour by ground letter of `world.tile`; water deeper than
+    /// `deep_water_m` takes `deep_water`.
+    pub grounds: BTreeMap<String, String>,
+    pub deep_water: String,
+    pub deep_water_m: f32,
     /// Background in space, blended in between the two distances.
     pub space: String,
     pub space_from_m: f32,
