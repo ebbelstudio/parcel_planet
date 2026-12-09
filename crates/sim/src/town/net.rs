@@ -30,10 +30,10 @@ pub struct Line {
 const MAX_STREETS: usize = 6000;
 /// Tries to find depths for the rows of a district whose streets meet
 /// those of the district before it properly.
-const ROW_TRIES: u32 = 12;
+const ROW_TRIES: u32 = 18;
 /// One in so many streets is laid opposite a street on the other side,
 /// where that is possible: a crossing instead of two T-junctions.
-const CROSSING_ONE_IN: u64 = 4;
+const CROSSING_ONE_IN: u64 = 10;
 /// Percent of the districts whose blocks lie along the band.
 const FLAT_PERCENT: u64 = 55;
 
@@ -278,9 +278,22 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             .all(|&e| self.free(Self::line(qd, !along, e), c))
     }
 
-    /// Where the next street goes: the near edge of a street with half
-    /// width `h`, between `lo` and `hi` beyond `cur` and no farther than
-    /// `cap`, that fits the streets it ends on.
+    /// Whether a street at `axis` would end opposite another street on
+    /// one of the streets at `ends`.
+    fn meets(&self, qd: &Quad, along: bool, axis: i64, ends: &[i64]) -> bool {
+        let (_, c) = Self::line(qd, along, axis);
+        ends.iter().any(|&e| {
+            self.joints
+                .get(&Self::line(qd, !along, e))
+                .is_some_and(|j| j.contains(&c))
+        })
+    }
+
+    /// Where the next street goes: the near edge of a street of `class`
+    /// between `lo` and `hi` beyond `cur` that fits the streets it ends
+    /// on. If none fits there, the nearest place up to `cap` or a little
+    /// short of `lo`, in single cells, and with `any` as a lane or a
+    /// street, whichever lies opposite a street on the other side.
     #[allow(clippy::too_many_arguments)]
     fn choose(
         &self,
@@ -289,12 +302,10 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         along: bool,
         cur: i64,
         (lo, hi, cap): (i64, i64, i64),
-        h: i64,
+        (class, any): (RoadClass, bool),
         ends: &[i64],
-    ) -> Option<i64> {
-        let (_, c0) = Self::line(qd, along, 0);
-        let (_, c1) = Self::line(qd, along, 1);
-        let world = |axis: i64| c0 + (c1 - c0) * axis;
+    ) -> Option<(i64, RoadClass)> {
+        let h = self.half[class.index()];
         let mut all: Vec<i64> = Vec::new();
         let mut opposite: Vec<i64> = Vec::new();
         let mut d = lo;
@@ -302,30 +313,49 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let axis = cur + d + h;
             if self.fits(qd, along, axis, ends) {
                 all.push(cur + d);
-                let met = ends.iter().any(|&e| {
-                    self.joints
-                        .get(&Self::line(qd, !along, e))
-                        .is_some_and(|j| j.contains(&world(axis)))
-                });
-                if met {
+                if self.meets(qd, along, axis, ends) {
                     opposite.push(cur + d);
                 }
             }
             d += self.step;
         }
         if !opposite.is_empty() && rng.below(CROSSING_ONE_IN) == 0 {
-            return Some(opposite[rng.below(opposite.len() as u64) as usize]);
+            return Some((opposite[rng.below(opposite.len() as u64) as usize], class));
         }
         if !all.is_empty() {
-            return Some(all[rng.below(all.len() as u64) as usize]);
+            return Some((all[rng.below(all.len() as u64) as usize], class));
         }
         while d <= cap {
             if self.fits(qd, along, cur + d + h, ends) {
-                return Some(cur + d);
+                return Some((cur + d, class));
             }
             d += self.step;
         }
-        None
+        let cell = self.step / 2;
+        let other = if class == RoadClass::Lane {
+            RoadClass::Street
+        } else {
+            RoadClass::Lane
+        };
+        let classes = if any { vec![class, other] } else { vec![class] };
+        let mut best: Option<((bool, bool, i64), i64, RoadClass)> = None;
+        let mut d = (lo * 3 / 4 + cell - 1) / cell * cell;
+        while d <= cap {
+            for &c in &classes {
+                let axis = cur + d + self.half[c.index()];
+                // A junction of its own before a crossing.
+                let key = (
+                    self.meets(qd, along, axis, ends),
+                    d < lo,
+                    (2 * d - lo - hi).abs(),
+                );
+                if best.is_none_or(|b| key < b.0) && self.fits(qd, along, axis, ends) {
+                    best = Some((key, cur + d, c));
+                }
+            }
+            d += cell;
+        }
+        best.map(|b| (b.1, b.2))
     }
 
     /// Lay a street of a quarter from the axis `from` to the axis `to`
@@ -405,10 +435,10 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let a = sq * (100 + rng.below(41) as i64) / 100 / cell * cell;
             let b = sq * (85 + rng.below(31) as i64) / 100 / cell * cell;
             let (sx, sy) = (axis(m.0 - a), axis(m.1 - b));
-            let corners = [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(i, j)| (sx + 2 * a * i, sy + 2 * b * j));
+            let corners =
+                [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(i, j)| (sx + 2 * a * i, sy + 2 * b * j));
             if corners.iter().all(|&c| self.site.kind(c) == DRY) {
                 self.square = Some((a, b));
-                self.site.market = Some(m);
                 (x0, y0, x1, y1) = (sx, sy, sx + 2 * a, sy + 2 * b);
                 for (vert, c, a, b) in [
                     (true, x0, y0, y1),
@@ -455,7 +485,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             ((x0, y0), (-1, 0)),
         ] {
             // In whole large blocks, so the end is never close to a junction.
-            let len = self.carry(from, (from.0 + dx * reach, from.1 + dy * reach)) / self.apart * self.apart;
+            let len = self.carry(from, (from.0 + dx * reach, from.1 + dy * reach)) / self.apart
+                * self.apart;
             let len = if len < self.apart { 0 } else { len };
             if len > 0 {
                 self.lobes.push(angle_of(dx, dy));
@@ -512,7 +543,9 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let d = lo + self.step * rng.below(((hi - lo) / self.step) as u64 + 1) as i64;
             let t0 = rows * d + (rows - 1) * 2 * hs;
             let range = (t0, t0 + 2 * self.step, t0 + 2 * self.apart);
-            let Some(top) = self.choose(rng, qd, true, q, range, hs, &[-hm]) else {
+            let Some((top, _)) =
+                self.choose(rng, qd, true, q, range, (RoadClass::Street, false), &[-hm])
+            else {
                 break;
             };
             let band = Band {
@@ -551,98 +584,114 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let depth = self.depth(c);
             let (llo, lhi) = self.length(c);
             let ends = [low, top];
-            let mut done = false;
-            if estate || rng.below(100) < FLAT_PERCENT {
-                // Blocks along the band: rows between long streets, each
-                // row with cross lanes of its own.
-                // Lorries need more than a lane.
-                let (cross, hx) = if estate {
-                    (RoadClass::Street, hs)
+            let flat = estate || rng.below(100) < FLAT_PERCENT;
+            // Lorries need more than a lane.
+            let inner = if self.central(c) && !estate {
+                RoadClass::Lane
+            } else {
+                RoadClass::Street
+            };
+            // Blocks along the band: rows between long streets, each row
+            // with cross streets of its own, so they meet the long
+            // streets in T-junctions. Blocks across the band stand side
+            // by side; where the band is too deep for one block, a street
+            // runs through the middle of the district and each half has
+            // cross streets of its own.
+            let (lens, cross, n) = if flat {
+                let cross = if estate {
+                    RoadClass::Street
                 } else {
-                    (RoadClass::Lane, hl)
+                    RoadClass::Lane
                 };
-                let n = 2 + rng.below(3) as i64;
-                let gaps = (n - 1) * 2 * hx / self.step * self.step;
-                let range = (n * llo + gaps, n * lhi + gaps, n * lhi + gaps + 2 * self.apart);
-                if let Some(right) = self.choose(rng, qd, false, p, range, hs, &ends)
-                    && let Some(rows) = self.rows(rng, qd, band, depth, (left, right + hs))
-                {
+                ((llo, lhi), cross, 2 + rng.below(3) as i64)
+            } else {
+                (depth, inner, 2 + rng.below(4) as i64)
+            };
+            if flat || t > lhi {
+                let gaps = (n - 1) * 2 * hl / self.step * self.step;
+                let range = (
+                    n * lens.0 + gaps,
+                    n * lens.1 + gaps,
+                    n * lens.1 + gaps + 2 * self.apart,
+                );
+                let found = self
+                    .choose(rng, qd, false, p, range, (RoadClass::Street, true), &ends)
+                    .and_then(|(right, border)| {
+                        let sides = (left, right + self.half[border.index()]);
+                        let rows = if flat {
+                            self.rows(rng, qd, band, depth, sides)
+                        } else {
+                            let mid = (t - 2 * hs) / 2 / self.step * self.step;
+                            let s = self.step;
+                            [0, s, -s, 2 * s, -2 * s, 3 * s, -3 * s]
+                                .into_iter()
+                                .map(|o| mid + o)
+                                .find(|&a| {
+                                    a >= depth.0
+                                        && t - a - 2 * hs >= depth.0
+                                        && self.fits(qd, true, q + a + hs, &[sides.0, sides.1])
+                                })
+                                .map(|a| vec![a, t - a - 2 * hs])
+                        };
+                        rows.map(|rows| (right, border, rows))
+                    });
+                if let Some((right, border, rows)) = found {
+                    let hb = self.half[border.index()];
                     let mut qa = q;
                     for (r, &d) in rows.iter().enumerate() {
                         let qb = qa + d;
                         let under = if r == 0 { low } else { qa - hs };
                         let over = if r + 1 == rows.len() { top } else { qb + hs };
                         if r + 1 < rows.len() {
-                            self.lay(qd, true, over, (left, right + hs), RoadClass::Street);
+                            self.lay(qd, true, over, (left, right + hb), RoadClass::Street);
                         }
                         let mut cur = p;
                         loop {
                             // The last block of the row is no stump.
-                            let most = lhi.min(right - cur - 2 * hx - llo * 6 / 10);
-                            if most < llo {
+                            let most = lens.1.min(right - cur - 2 * hs - lens.0 * 6 / 10);
+                            if most < lens.0 {
                                 break;
                             }
-                            let range = (llo, most, most);
-                            let Some(e) = self.choose(rng, qd, false, cur, range, hx, &[under, over])
-                            else {
+                            let range = (lens.0, most, most);
+                            let Some((e, class)) = self.choose(
+                                rng,
+                                qd,
+                                false,
+                                cur,
+                                range,
+                                (cross, true),
+                                &[under, over],
+                            ) else {
                                 break;
                             };
+                            let h = self.half[class.index()];
                             self.block(qd, (cur, e), (qa, qb));
-                            self.lay(qd, false, e + hx, (under, over), cross);
-                            cur = e + 2 * hx;
+                            self.lay(qd, false, e + h, (under, over), class);
+                            cur = e + 2 * h;
                         }
                         self.block(qd, (cur, right), (qa, qb));
                         qa = qb + 2 * hs;
                     }
-                    self.lay(qd, false, right + hs, (low, top), RoadClass::Street);
-                    left = right + hs;
-                    p = right + 2 * hs;
-                    done = true;
+                    self.lay(qd, false, right + hb, (low, top), border);
+                    left = right + hb;
+                    p = right + 2 * hb;
+                    continue;
                 }
             }
-            if done {
-                continue;
-            }
-            // Blocks across the band, side by side. A band too deep for
-            // one block gets a street through the middle of the district.
-            let room = t - 2 * hs;
-            let cut = (t > lhi)
-                .then(|| {
-                    let mid = room / 2 / self.step * self.step;
-                    let s = self.step;
-                    [0, s, -s, 2 * s, -2 * s, 3 * s, -3 * s]
-                        .into_iter()
-                        .map(|o| q + mid + o)
-                        .find(|&a| {
-                            a - q >= depth.0
-                                && q + t - a - 2 * hs >= depth.0
-                                && self.fits(qd, true, a + hs, &[left])
-                        })
-                })
-                .flatten();
-            let (inner, hi) = if self.central(c) && !estate {
-                (RoadClass::Lane, hl)
-            } else {
-                (RoadClass::Street, hs)
-            };
-            let n = 2 + rng.below(4);
+            // Blocks across the whole band, side by side.
             let mut cur = p;
             let mut right = None;
             for i in 0..n {
                 let last = i + 1 == n;
-                let h = if last { hs } else { hi };
+                let want = if last { RoadClass::Street } else { inner };
                 let range = (depth.0, depth.1, depth.1 + self.apart);
-                let Some(e) = self.choose(rng, qd, false, cur, range, h, &ends) else {
+                let Some((e, class)) = self.choose(rng, qd, false, cur, range, (want, true), &ends)
+                else {
                     break;
                 };
-                let spans = match cut {
-                    Some(a) => vec![(q, a, low, a + hs), (a + 2 * hs, q + t, a + hs, top)],
-                    None => vec![(q, q + t, low, top)],
-                };
-                for (qa, qb, under, over) in spans {
-                    self.block(qd, (cur, e), (qa, qb));
-                    self.lay(qd, false, e + h, (under, over), if last { RoadClass::Street } else { inner });
-                }
+                let h = self.half[class.index()];
+                self.block(qd, (cur, e), (q, q + t));
+                self.lay(qd, false, e + h, (low, top), class);
                 cur = e + 2 * h;
                 right = Some(e + h);
                 if last {
@@ -652,9 +701,6 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let Some(right) = right else {
                 break;
             };
-            if let Some(a) = cut {
-                self.lay(qd, true, a + hs, (left, right), RoadClass::Street);
-            }
             left = right;
             p = cur;
         }
@@ -680,28 +726,37 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         if k > 1 && (band.t - gap * (k - 1)) / k < lo * 3 / 4 {
             k -= 1;
         }
-        let units = (band.t - gap * (k - 1)) / self.step;
+        let land = band.t - gap * (k - 1);
+        let units = land / self.step;
+        // A band of an odd number of cells: one row is a cell deeper.
+        let odd = land - units * self.step;
         let k = k as usize;
-        for _ in 0..ROW_TRIES {
+        for attempt in 0..ROW_TRIES {
             let mut rows = vec![units / k as i64; k];
             for _ in 0..units % k as i64 {
                 rows[rng.below(k as u64) as usize] += 1;
             }
-            // One row a little deeper than the other.
-            if k > 1 {
+            // Rows differ in depth, as far as their measures allow.
+            for _ in 0..2 * k {
                 let (i, j) = (rng.below(k as u64) as usize, rng.below(k as u64) as usize);
                 if i != j && (rows[i] - 1) * self.step >= lo && (rows[j] + 1) * self.step <= hi {
                     rows[i] -= 1;
                     rows[j] += 1;
                 }
             }
+            let mut rows: Vec<i64> = rows.iter().map(|&r| r * self.step).collect();
+            rows[k - 1] += odd;
             let mut at = band.q;
+            // T-junctions first; crossings with the streets of the
+            // district before only if nothing else fits.
             let fit = rows[..k - 1].iter().all(|&r| {
-                at += r * self.step + gap;
-                self.fits(qd, true, at - gap / 2, &[sides.0, sides.1])
+                at += r + gap;
+                let axis = at - gap / 2;
+                self.fits(qd, true, axis, &[sides.0, sides.1])
+                    && (attempt >= ROW_TRIES * 2 / 3 || !self.meets(qd, true, axis, &[sides.0]))
             });
             if fit {
-                return Some(rows.iter().map(|&r| r * self.step).collect());
+                return Some(rows);
             }
         }
         None
@@ -806,7 +861,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             if s.through {
                 let mut i = 0;
                 while i < keep.len() {
-                    let Some(from) = (i..keep.len()).find(|&k| keep[k] && !keep.get(k + 1).copied().unwrap_or(true))
+                    let Some(from) = (i..keep.len())
+                        .find(|&k| keep[k] && !keep.get(k + 1).copied().unwrap_or(true))
                     else {
                         break;
                     };

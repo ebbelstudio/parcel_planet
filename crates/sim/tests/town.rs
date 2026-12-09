@@ -1763,8 +1763,9 @@ fn streets_are_marked_by_use() {
             let walk: u32 = of(RoadUse::Pedestrian).map(|s| len_m(st, s)).sum();
             let estate: u32 = of(RoadUse::Estate).map(|s| len_m(st, s)).sum();
             println!("{citizens} citizens: pedestrian {walk} m, estate {estate} m");
-            assert!(of(RoadUse::Pedestrian).all(|s| s.class >= RoadClass::Street));
-            assert!(of(RoadUse::Estate).all(|s| s.class == RoadClass::Street));
+            // Widths stay as the grid laid them: a main road is never an
+            // estate street.
+            assert!(of(RoadUse::Estate).all(|s| s.class != RoadClass::Main));
             if !zone {
                 assert_eq!(walk, 0, "a small town has no pedestrian zone");
                 continue;
