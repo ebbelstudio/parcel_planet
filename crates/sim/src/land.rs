@@ -25,6 +25,8 @@ pub struct Land {
     globe_amp_dm: [i64; 8],
     /// A chart's ground runs out into the globe's over this distance.
     pub blend_dm: i64,
+    /// Global building grid of the planet (docs/konzepte/bauraster.md).
+    pub grid: grid::PlanetGrid,
     net_params: NetParams,
     /// The long-distance network, built when it is first asked for.
     net: OnceLock<Network>,
@@ -235,6 +237,7 @@ impl Land {
                 _ => i64::from(content.biomes[&biome_id(b)].hill_amplitude_dm),
             }),
             blend_dm: i64::from(wg.terrain.fine.globe_blend_m) * 10,
+            grid: grid::PlanetGrid::new(gen_params.grid_params()),
             net_params: net_params(n),
             net: OnceLock::new(),
         })

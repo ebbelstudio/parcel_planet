@@ -45,6 +45,7 @@ pub fn build(
     centre: P,
     half: i64,
     merge: i64,
+    (sharp_deg, apart): (i64, i64),
     keep_dead_end: impl Fn(&[P]) -> bool,
 ) -> Graph {
     // Where every line is cut: (segment, distance² from its start, point).
@@ -170,6 +171,131 @@ pub fn build(
         true
     });
 
+    // No odd junctions (Keith, 08.12.2026). Of two streets that leave a
+    // junction closer in direction than `sharp_deg` the lesser goes, of
+    // equals the shorter: the wedge between them becomes part of the
+    // block. Of two junctions closer than `apart` on one street, one
+    // loses its lesser side street. Main roads and the market stay.
+    // Short stretches between two junctions that have to stay.
+    let mut settled: Vec<(P, P)> = Vec::new();
+    loop {
+        if sharp_deg <= 0 && apart <= 0 {
+            break;
+        }
+        let mut out: Vec<Vec<(i64, usize)>> = vec![Vec::new(); nodes.len()];
+        for (i, e) in edges.iter().enumerate() {
+            out[e.a as usize].push((heading(e.shape.iter()), i));
+            out[e.b as usize].push((heading(e.shape.iter().rev()), i));
+        }
+        let rank = |i: usize| {
+            let e = &edges[i];
+            (
+                e.market || e.class == RoadClass::Main,
+                e.class,
+                length(&e.shape),
+                i,
+            )
+        };
+        let mut gone: Option<usize> = None;
+        let mut take = |i: usize| {
+            if !rank(i).0 && gone.is_none_or(|g| i < g) {
+                gone = Some(i);
+            }
+        };
+        for o in &mut out {
+            o.sort();
+            let k = o.len();
+            for j in 0..if k == 2 { 1 } else { k } {
+                let (a, b) = (o[j], o[(j + 1) % k]);
+                if k >= 2 && a.1 != b.1 && (b.0 - a.0).rem_euclid(360) < sharp_deg {
+                    take(if rank(a.1) <= rank(b.1) { a.1 } else { b.1 });
+                }
+            }
+        }
+        // Two junctions close together on one street become one, at the
+        // place of the one with the greater streets: the streets of the
+        // other bend over to it.
+        let close = edges.iter().position(|e| {
+            out[e.a as usize].len() >= 3
+                && out[e.b as usize].len() >= 3
+                && !e.market
+                && length(&e.shape) < apart
+                && !settled.contains(&(nodes[e.a as usize], nodes[e.b as usize]))
+        });
+        if let Some(i) = close.filter(|_| gone.is_none()) {
+            let (a, b) = (edges[i].a, edges[i].b);
+            let weight = |n: u32| out[n as usize].iter().map(|h| rank(h.1)).max();
+            let (keep, drop) = if weight(b) > weight(a) { (b, a) } else { (a, b) };
+            let (at, old) = (nodes[keep as usize], nodes[drop as usize]);
+            // The streets of the other junction, each with its new course:
+            // points near the old end go, so the street runs over to the
+            // junction in one piece.
+            let moved: Vec<(usize, Vec<P>)> = edges
+                .iter()
+                .enumerate()
+                .filter(|&(k, e)| k != i && (e.a == drop || e.b == drop))
+                .map(|(k, e)| {
+                    let n = e.shape.len();
+                    let mid = e.shape[1..n - 1]
+                        .iter()
+                        .copied()
+                        .filter(|&q| dist2(q, old) > apart * apart * 2);
+                    let mut shape = vec![if e.a == drop { at } else { e.shape[0] }];
+                    shape.extend(mid);
+                    shape.push(if e.b == drop { at } else { e.shape[n - 1] });
+                    (k, shape)
+                })
+                .collect();
+            // Only if no street then crosses another.
+            let clear = moved.iter().all(|(k, shape)| {
+                edges.iter().enumerate().all(|(j, e)| {
+                    let other = moved.iter().find(|m| m.0 == j).map_or(&e.shape, |m| &m.1);
+                    j == *k
+                        || j == i
+                        || shape.windows(2).all(|w| {
+                            other.windows(2).all(|v| {
+                                crossing(w[0], w[1], v[0], v[1])
+                                    .is_none_or(|x| dist2(x, at) < 4 || x == v[0] || x == v[1])
+                            })
+                        })
+                })
+            });
+            if clear {
+                for (k, shape) in moved {
+                    let e = &mut edges[k];
+                    if e.a == drop {
+                        e.a = keep;
+                    }
+                    if e.b == drop {
+                        e.b = keep;
+                    }
+                    e.shape = shape;
+                }
+                edges.remove(i);
+                edges.retain(|e| e.a != e.b);
+                continue;
+            }
+            // Otherwise one of the two loses its lesser side street.
+            if let Some(side) = out[a as usize]
+                .iter()
+                .chain(&out[b as usize])
+                .map(|h| h.1)
+                .filter(|&s| s != i && !rank(s).0)
+                .min_by_key(|&s| rank(s))
+            {
+                edges.remove(side);
+                continue;
+            }
+            // Two main roads: they stay as they are.
+            settled.push((nodes[a as usize], nodes[b as usize]));
+            continue;
+        }
+        let Some(gone) = gone else {
+            break;
+        };
+        edges.remove(gone);
+    }
+
     // Dead ends go, except main roads leading out of town and the
     // streets the caller wants as culs-de-sac.
     loop {
@@ -221,6 +347,20 @@ pub fn build(
         e.shape = simplify(&e.shape, 6);
     }
     Graph { nodes: kept, edges }
+}
+
+/// Direction in which a street leaves its end: towards the point 15 m
+/// along it, so the rounding of a merged junction does not count.
+fn heading<'a>(mut shape: impl Iterator<Item = &'a P>) -> i64 {
+    let from = *shape.next().expect("an edge has two points");
+    let mut to = from;
+    for &q in shape {
+        to = q;
+        if dist2(from, q) >= 150 * 150 {
+            break;
+        }
+    }
+    angle_of(to.0 - from.0, to.1 - from.1).rem_euclid(360)
 }
 
 /// Order of directions counter-clockwise from east.

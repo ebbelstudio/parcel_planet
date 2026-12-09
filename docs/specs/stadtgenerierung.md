@@ -158,6 +158,9 @@ Keith hat die neun Fragen des Konzepts nicht einzeln beantwortet. Mit der Freiga
 - **Parkplatz der Hallen:** Stellplätze einer Halle zählen nur vor und neben ihr, der Hof dahinter gehört den Lastwagen. Offen: Hallengrundstücke um die fehlende Parkfläche größer schneiden (ein erster Versuch hat die Gebietsgrößen aus dem Gleichgewicht gebracht).
 - **Gebiete füllen sich zuerst:** Die Grundstücke der Gebiete werden in zwei Runden vergeben, bevor die Stadt dran ist: erst was in genau dieses Gebiet gehört, dann jeder Betrieb, der in irgendein Gebiet gehört. Erst was dann noch übrig ist, steht in der Stadt (Industrie nie). So bleibt kein Gebiet halb leer, während seine Betriebe zwischen Wohnhäusern stehen.
 - **Grundstücke bleiben im Block:** Beim Wachsen nach hinten bleibt jede Ecke im Umriss des Blocks (Wächter `plots_stay_inside_their_block`); in Blöcken, die zum Land offen sind, wuchsen Grundstücke sonst ohne Ende.
+- **Stadtparks im Kern (Keith, 08.12.2026):** Zusätzlich zu den Parks der Stadt (einer je 2.500 Einwohner, irgendwo) wird je 15.000 Einwohnern ein Block im dichten Kern zum Park (`centre.citizens_per_park`), und zwar der größte, der als Park in Frage kommt: Das wären sonst die Blöcke mit den tiefsten Höfen. Wächter: mindestens ein Park im Kern.
+- **Werkstatt in der Zeile zählt nicht als verirrt:** Eine Werkstatt im Erdgeschoss oder in einer Häuserzeile der Stadt ist dort zu Hause. Der Wächter für die Gebiete zählt nur freistehende Betriebe (334 von 349 im Gebiet).
+- **Keine Spitzen (Keith, 08.12.2026):** Ein Grundstück im Block ist hinten mindestens halb so breit wie vorn (`taper_min_permille`) und keine Seite mehr als doppelt so tief wie die andere. An der Innenseite eines Straßenbogens endet es also, bevor es spitz zuläuft; den Rest nimmt die Gegenseite beim Wachsen. Wächter: höchstens 1 % Spitzen (`plots_stay_inside_their_block`). Parks im Kern sind höchstens so groß wie der größte Parkkreis (rund 2 Hektar).
 
 ### Netz im Gewerbe- und Industriegebiet (08.12.2026)
 
@@ -168,3 +171,39 @@ Gemessen (`docs/berichte/stadtmuster-gewerbe.md`): Gewerbeblöcke etwa 120 × 21
 - Innerhalb gelten `estate_spacing_m`, `estate_block_m` und `estate_split_room_m` als Paare für (Gewerbe, Industrie) statt der Werte für Kern und außen.
 - Die Zonenvergabe beginnt am Block, der dem Sitz am nächsten liegt. So fallen die großen Blöcke und die Zone zusammen.
 - Offen bei der Stadtgenerierung: Grundstücke im Gebiet müssen tiefer werden (30 × 55 m bis 85 × 140 m), sonst bleibt die Blockmitte leer.
+
+### Keine komischen Kreuzungen (Keith, 08.12.2026)
+
+Keith zu einem Bild aus dem Gewerbegebiet: „komische straßen wie diese darf es auch nicht geben“. Der Straßengraph räumt deshalb nach dem Verschmelzen auf (`crates/sim/src/town/graph.rs`):
+
+- Verlassen zwei Straßen eine Kreuzung mit weniger als `streets.junction_min_deg` (60°) zwischen sich, fällt die geringere weg (Gasse vor Straße, bei gleicher Klasse die kürzere). Der Keil dazwischen wird Teil des Blocks. Hauptstraßen und der Markt bleiben.
+- Liegen zwei Kreuzungen an einer Straße näher als `streets.junction_apart_m` (24 m) beieinander, werden sie zu einer: Die Straßen der schwächeren schwenken zur stärkeren hinüber. Würde dabei eine Straße eine andere kreuzen, verliert stattdessen eine der beiden ihre geringere Seitenstraße.
+- Tiefe Blöcke im Kern teilt immer eine Gasse, siehe „Dichter Kern“.
+- Wächter: `streets_have_no_odd_junctions` in `crates/sim/tests/town.rs` (keine nahen Kreuzungen, keine Stummel, kein Knick an der Kreuzung, höchstens 1 % spitze Einmündungen; zwei Hauptstraßen dürfen sich gabeln).
+- Offen: Sackgassen ab `dead_end_min_m` gibt es außerhalb des Kerns weiter (echte Orte: 13 bis 20 % der Straßenenden). Eine Wendefläche muss die Darstellung zeichnen.
+
+### Dichter Kern (Keith, 08.12.2026)
+
+Keith zu einem Bild des Zentrums: Im dicht besiedelten Kern soll es keine großen Blöcke mit viel Grün in der Mitte geben, sondern kleinere oder engere Blöcke, damit mehr Häuser Platz finden.
+
+- Im Kern teilt eine 10 m breite Gasse jeden Block, dessen Mitte weiter als `streets.net.split_room_m.0` (44 m) von jeder Straße liegt, der also tiefer als etwa 88 m ist. Die Gasse läuft gerade und längs durch den Block; die Hälften werden erneut geprüft. Die Grenze ist so gewählt, dass in beiden Hälften noch zwei Reihen Grundstücke Rücken an Rücken Platz haben (je mindestens 16 m tief): Bei kleineren Werten zeigen zu viele Häuser der Gasse den Rücken (bei 35 m nur noch 65 % Fronten zur Straße statt über 84 %).
+- Die Gassen werden in das bereits aufgeräumte Netz gelegt (`Net::settle`): erst fallen spitze Einmündungen, nahe Kreuzungen und Sackgassen weg, dann kommen die Gassen. Vorher gingen viele Gassen beim Aufräumen wieder verloren, weil sie an einer Straße endeten, die danach wegfiel.
+- Eine Gasse endet nie näher als `streets.junction_apart_m` an einer bestehenden Kreuzung und nie flacher als `streets.junction_min_deg`. Passt die Mitte nicht, rückt sie bis zu 20 m zur Seite.
+- Gemessen an vier Städten (Startwert 5): Die Hälfte der Kernblöcke ist höchstens 66 m tief, 90 % höchstens 86 m (vorher 132 m), 98 % höchstens 149 m (vorher 223 m), der tiefste 164 m (vorher 226 m). Die Reste sind verwinkelte Blöcke, durch die keine gerade Gasse passt.
+- Wächter: `core_blocks_are_shallow` in `crates/sim/tests/town.rs`.
+
+### Nutzung der Straßen (Keith, 08.12.2026)
+
+Jedes Straßenstück trägt in `city.streets` neben der Klasse das Feld `usage` (`RoadSegment.usage`, Typ `RoadUse`):
+
+| Wert | Bedeutung |
+| --- | --- |
+| `street` | gewöhnliche Straße |
+| `pedestrian` | Fußgängerzone: keine Autos außer Lieferverkehr, keine Fahrspuren, keine Parkstreifen |
+| `estate` | Erschließungsstraße im Gewerbe- oder Industriegebiet, für Lkw gebaut |
+
+- **Fußgängerzone** (Keith: „so etwas wie Einkaufsstraßen, so wie es das in Frankfurt gibt“): Städte ab `streets.pedestrian.min_citizens` (20.000) Einwohnern mit Marktplatz bekommen eine Einkaufsstraße ab dem Marktplatz. Ihre Länge wächst von 300 m auf 800 m bei 100.000 Einwohnern (`length_m`, `full_citizens`). Sie bleibt im Kern und hält von Kreuzung zu Kreuzung ihre Richtung (`bend_deg`). Gesucht wird zuerst eine Nebenstraße, die weit genug reicht; gibt es keine, wird eine der Hauptstraßen ab dem Markt zur Fußgängerzone, wie die alte Hauptstraße in den meisten Städten. Die Klasse bleibt (mindestens `street`), die Breite folgt wie überall der Klasse. Beliefert wird über die Gassen dahinter.
+- **Erschließungsstraße:** jede Straße, an der auf einer Seite Gewerbe oder Industrie liegt und auf der anderen keine Wohnblöcke. Hauptstraßen, die durch das Gebiet laufen, bleiben `street`. Erschließungsstraßen sind immer 16 m breit (Klasse `street`), auch wo das Netz eine Gasse angelegt hatte. Endet eine blind (Knoten mit nur einem Straßenstück), zeichnet die Darstellung dort einen Wendehammer.
+- Autoverkehr, Parkstände und Darstellung werten `usage` in ihren eigenen Threads aus.
+- Wächter: `streets_are_marked_by_use` in `crates/sim/tests/town.rs`.
+

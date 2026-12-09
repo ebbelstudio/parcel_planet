@@ -233,6 +233,7 @@ pub fn build(
     grid: &HeightGrid,
     frame: &WorldFrame,
     furnish: &super::style::FurnitureStyle,
+    stands: &[[f32; 2]],
 ) -> Streets {
     let Layout { seed, chunk_cells, lift, curb_radius, bend_radius, turning_extra } = *layout;
     let scene = |n: usize| {
@@ -343,7 +344,8 @@ pub fn build(
     let mut lamps: Vec<Lamp> = Vec::new();
     let mut signal_heads: Vec<SignalHead> = Vec::new();
     let mut stubs: Vec<[f32; 3]> = Vec::new();
-    let mut bays: Vec<procgen::roads::ParkingBay> = Vec::new();
+    // the street bays of the game (scene x, z) each painted on one street
+    let mut stand_used = vec![false; stands.len()];
     // with their bounds (min x, min z, max x, max z)
     let mut roads: Vec<([f32; 4], Vec<[f32; 2]>, f32)> = Vec::new();
     let mut plates: Vec<([f32; 4], Vec<[f32; 2]>)> = Vec::new();
@@ -384,16 +386,26 @@ pub fn build(
         let sec = section(kit, s.class, s.width);
         let road_at = roads.len();
         let key = chain.segments[0] as u64;
-        let mesh = procgen::roads::along_section(kit, seed, s.class, sec, RoadState::Finished, &pts, key);
+        // the game's bays in this street's parking strip, painted where they are
+        let marks: Vec<procgen::roads::BayMark> = if sec.parking > 0.0 {
+            let (lo, hi) = (sec.carriageway / 2.0, sec.carriageway / 2.0 + sec.parking);
+            let length = kit.num("road.bay_length") - kit.num("road.marking_width");
+            let mut marks = Vec::new();
+            for (p, used) in stands.iter().zip(stand_used.iter_mut()).filter(|(_, u)| !**u) {
+                let (dist, across) = super::poly::station(&pts, *p);
+                if across.abs() > lo && across.abs() < hi {
+                    *used = true;
+                    marks.push(procgen::roads::BayMark { dist, side: across.signum(), length });
+                }
+            }
+            marks
+        } else {
+            Vec::new()
+        };
+        let mesh = procgen::roads::along_section_bays(kit, seed, s.class, sec, RoadState::Finished, &pts, key, &marks);
         put(centre, &mesh, Place::default());
         roads.push((bounds(&pts), pts.clone(), sec.curb()));
         road_widths.push(s.width as f32 / 2.0);
-        // parking bays, none on the crossing and the stop line at the ends
-        let length = super::poly::length(&pts);
-        bays.extend(procgen::roads::parking_bays(kit, sec, &pts).into_iter().filter(|b| {
-            let along = super::poly::distance_along(&pts, b.at);
-            along > LAMP_START_M && along < length - LAMP_START_M
-        }));
         // lamps on one side of lanes and streets, on both sides of main roads
         // lamps start clear of the zebra crossings
         let lit = super::poly::cut(&pts, LAMP_START_M, LAMP_START_M);
@@ -562,7 +574,7 @@ pub fn build(
             .collect()
     };
     let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, stubs, signal_heads, bays, asphalt: Asphalt { roads, plates, half_widths: road_widths } }
+    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, stubs, signal_heads, unpainted_stands: stand_used.iter().filter(|u| !**u).count(), asphalt: Asphalt { roads, plates, half_widths: road_widths } }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
@@ -591,8 +603,8 @@ pub struct Streets {
     /// line at each end (scene x, z and drawn length): junctions that run
     /// into each other.
     pub stubs: Vec<[f32; 3]>,
-    /// Parking bays of the streets (scene x, z), clear of the crossings.
-    pub bays: Vec<procgen::roads::ParkingBay>,
+    /// Street bays of the game that lie in no street's parking strip.
+    pub unpainted_stands: usize,
     pub asphalt: Asphalt,
 }
 

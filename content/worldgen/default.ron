@@ -18,7 +18,7 @@ WorldGen(
     // "test" eine kleine Kugel für schnelle Tests (zwei Staaten mit je zwei Städten, ohne die Prüfungen der großen Welt).
     planets: {
         "standard": (
-            radius_m: 350000,
+            radius_m: 350141,
             cells: 256,
             land_permille: 320,
             plates: 14,
@@ -53,6 +53,19 @@ WorldGen(
             erosion_rounds: 8,
             attempts: 16,
             strict: true,
+            // Bauraster wie Dyson Sphere Program (docs/konzepte/bauraster.md, Keith 08.12.2026): Zeilen überall genau 2 m,
+            // Breitenbänder mit fester Spaltenzahl, Zellbreite je Band 2,10 bis 1,90 m (±5 %), 14 Nähte je Halbkugel.
+            // Der Radius 350.141 m gibt genau 275.000 Zeilen je Viertelmeridian. 24 Meridiane auf Zellkanten = Zeitzonen.
+            // Ab Zeile 231.344 (75,7°) Eiskappe, unbebaubar.
+            grid: (
+                rows_per_quarter: 275000,
+                module_m: 2,
+                tolerance_permille: 50,
+                col_multiple: 384,
+                meridians: 24,
+                seam_rows: 16,
+                ice_row: 231344,
+            ),
         ),
         "test": (
             radius_m: 25000,
@@ -90,6 +103,16 @@ WorldGen(
             erosion_rounds: 8,
             attempts: 8,
             strict: false,
+            // Dasselbe Raster auf der kleinen Kugel: Nähte liegen dicht, Nahttests laufen schnell.
+            grid: (
+                rows_per_quarter: 19635,
+                module_m: 2,
+                tolerance_permille: 50,
+                col_multiple: 384,
+                meridians: 24,
+                seam_rows: 16,
+                ice_row: 16464,
+            ),
         ),
     },
     // Gelände: Höhen und Bodentypen, aus dem Planeten und dem Startwert berechnet.
@@ -147,12 +170,18 @@ WorldGen(
         cell_m: 16,
         skeleton_cell_m: 32,
         step_m: 8,
+        // Kreuzungen: näher beieinander verschmelzen sie, spitzer als dieser Winkel mündet keine Straße ein (Keith, 08.12.2026).
         junction_min_m: 16,
+        junction_min_deg: 60,
+        junction_apart_m: 24,
         // Knicke werden zu Bögen gerundet und in Stücken von höchstens so vielen Grad ausgegeben.
         bend_tangent_m: 14,
         bend_step_deg: 6,
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
+        // Ein Grundstück im Block ist hinten mindestens so breit, in Promille seiner Front: An der Innenseite
+        // eines Straßenbogens laufen die Seiten zusammen, es endet, bevor es spitz wird. Den Rest nimmt die Gegenseite.
+        taper_min_permille: 500,
         passage_house_m: 8,
         // Laden, Kiosk oder kleine Werkstatt im Erdgeschoss eines Reihenhauses mit Wohnungen darüber:
         // Promille der Wohnhäuser in Zeilen an belebten Straßen bzw. sonst, solange ein solcher Betrieb einen Platz sucht.
@@ -196,13 +225,22 @@ WorldGen(
             market: (700, 60),
             contour: (8, 900),
         ),
+        // Fußgängerzone: eine Einkaufsstraße ab dem Marktplatz, für Autos gesperrt (Nutzung "pedestrian" in city.streets).
+        // Ab min_citizens Einwohnern, Länge von length_m.0 bis length_m.1 bei full_citizens Einwohnern.
+        // Von Kreuzung zu Kreuzung weicht sie höchstens um bend_deg Grad von ihrer Richtung ab.
+        pedestrian: (
+            min_citizens: 20000,
+            length_m: (300, 800),
+            full_citizens: 100000,
+            bend_deg: 35,
+        ),
         // Netz der Nebenstraßen, gemessen an echten Orten (docs/berichte/stadtmuster-osm.md). Paare gelten für (Kern, außen).
         net: (
             // Abstand gleichlaufender Straßen und Abstand der Querstraßen, jeweils (kleinster, größter).
             spacing_m: ((60, 94), (82, 122)),
             block_m: ((90, 170), (130, 260)),
             // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
-            split_room_m: (50, 60),
+            split_room_m: (44, 60),
             // Gewerbe- und Industriegebiet: größere Blöcke, dünneres Netz (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
             estate_spacing_m: ((110, 130), (180, 220)),
             estate_block_m: ((180, 240), (300, 400)),
@@ -268,6 +306,8 @@ WorldGen(
             // Die Innenstadt ist versiegelt: so viele Promille der Gärten sind stattdessen gepflasterte Höfe,
             // bis zu diesem Abstand von der Mitte in Promille des Kernradius. Gärten nehmen nach außen zu.
             sealed_rings: [(400, 950), (800, 850), (1100, 600), (1500, 300)],
+            // Stadtparks im dichten Kern: je so vielen Einwohnern wird ein Block des Kerns zusätzlich zum Park.
+            citizens_per_park: 15000,
         ),
         // Außerhalb und in kleinen Orten: Vorgarten, Garten hinten, freistehend oder Doppelhaus.
         plots: (

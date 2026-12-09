@@ -119,13 +119,13 @@ impl Module {
     }
 
     /// Triangle budget of the finished module (Keith, 08.12.2026: 1,500 per
-    /// wall module, rounded shapes tear below that; overlays and dormers 400). The
+    /// wall module, rounded shapes tear below that; overlays and dormers 1,200, they tear at 400). The
     /// placeholders stay far below it and serve as the distant level of detail.
     pub fn budget(self) -> usize {
         if self.is_wall() {
             1500
         } else {
-            400
+            1200
         }
     }
 }
@@ -629,6 +629,27 @@ pub fn row(kit: &Kit, seed: u64, lots: &[KitLot]) -> Mesh {
         let lot = lot.open(i == 0, i + 1 == lots.len());
         m.extend_placed(&house(kit, seed, &lot), &Place::at([x - lot.w / 2.0, 0.0, 0.0]));
         x -= lot.w;
+    }
+    m
+}
+
+/// What the view (or a preview tool) needs to build the house from the
+/// delivered modules: per module its template id, pivot and yaw, the colour
+/// of every role (linear RGB), and [`code_parts`] for everything else.
+pub fn plan_json(kit: &Kit, h: &KitHouse) -> serde_json::Value {
+    let t = &h.tint;
+    let roles = [("wall", t.wall), ("trim", t.trim), ("glass", t.glass), ("frame", t.frame), ("door", t.door), ("accent", t.accent), ("roof", t.roof), ("metal", t.metal)];
+    let tint: serde_json::Map<String, serde_json::Value> = roles.into_iter().map(|(name, c)| (name.to_string(), serde_json::json!(kit.palette.linear(c)[..3]))).collect();
+    let placements: Vec<serde_json::Value> = h.placements.iter().filter_map(|p| p.module.template().map(|id| serde_json::json!({"module": id, "at": p.at, "yaw": p.yaw}))).collect();
+    serde_json::json!({"key": h.lot.key, "tint": tint, "placements": placements})
+}
+
+/// The parts of the house that stay code when the modules are delivered:
+/// the shell and the blank wall and fascia cells.
+pub fn code_parts(kit: &Kit, h: &KitHouse) -> Mesh {
+    let mut m = shell(kit, h);
+    for p in h.placements.iter().filter(|p| p.module.template().is_none()) {
+        m.extend_placed(&placeholder(kit, p.module, &h.tint), &Place::at(p.at).yaw(p.yaw));
     }
     m
 }

@@ -2348,6 +2348,7 @@ dependencies = [
 name = "content"
 version = "0.1.0"
 dependencies = [
+ "grid",
  "l10n",
  "postcard",
  "protocol",
@@ -3145,6 +3146,7 @@ name = "guards"
 version = "0.1.0"
 dependencies = [
  "content",
+ "grid",
  "l10n",
 ]
 
@@ -5267,6 +5269,7 @@ version = "0.1.0"
 dependencies = [
  "content",
  "det",
+ "grid",
  "memory-stats",
  "planet",
  "postcard",

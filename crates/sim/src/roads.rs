@@ -186,7 +186,12 @@ pub fn lateral(pts: &[P], p: P) -> (i64, i64) {
 /// direction `ua` and reaching `b` in direction `ub` (unit vectors scaled
 /// by S): the smooth way between two headings.
 pub fn smooth(a: P, ua: P, b: P, ub: P, steps: i64) -> Vec<P> {
-    let r = dist(a, b) / 3;
+    // a third of the chord for gentle turns; a turn back on itself takes
+    // longer handles (two thirds of the chord at 180°, as a cubic half
+    // circle), else the curve folds to a point at its tip
+    let d = dist(a, b);
+    let back = (-(ua.0 * ub.0 + ua.1 * ub.1) / S).max(0);
+    let r = d / 3 + d * back / (3 * S);
     let (c1, c2) = (along(a, ua, r), along(b, ub, -r));
     let n = steps * steps * steps;
     (0..=steps)
@@ -776,7 +781,7 @@ impl RoadNet {
             (i64::from(p.x_dm), i64::from(p.y_dm))
         };
         let pick = |v: (u32, u32, u32), c: RoadClass| i64::from([v.0, v.1, v.2][c.index()]);
-        let half_road = |c: RoadClass| pick(t.carriageway_dm, c) / 2;
+        let half_road = |c: RoadClass| i64::from(t.carriageway_dm(c.index())) / 2;
         // the kerb: behind the parking strip
         let kerb = |c: RoadClass| half_road(c) + pick(t.parking_dm, c);
         let half_width = |c: RoadClass| i64::from(widths_dm[c.index()]) / 2;
@@ -1322,8 +1327,15 @@ impl RoadNet {
         };
         let mut out = da.tail.clone();
         match crossing(p2, ue, q2, us) {
-            // the lanes must meet ahead of the end and behind the start
-            Some((x, s, u)) if s > 0 && u < 0 && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) + 100 => {
+            // the lanes must meet ahead of the end and behind the start,
+            // and close by: lanes turning almost back on themselves meet
+            // far off, and the curve would run out there to a sharp tip
+            Some((x, s, u))
+                if s > 0
+                    && u < 0
+                    && dist(x, jn.at) <= 3 * jn.trim_dm.max(10) + 100
+                    && dist(p2, x) + dist(x, q2) <= 2 * dist(p2, q2) =>
+            {
                 out.extend(bezier(p2, x, q2, CURVE_STEPS))
             }
             // nearly straight on, or a sharp turn: along both tangents

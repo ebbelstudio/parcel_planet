@@ -35,7 +35,8 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
 MIN_FREE_GB=${MIN_FREE_GB:-30}
-IDLE_TARGET_HOURS=${IDLE_TARGET_HOURS:-12}
+IDLE_TARGET_HOURS=${IDLE_TARGET_HOURS:-3}
+LOW_SPACE_IDLE_HOURS=${LOW_SPACE_IDLE_HOURS:-1}
 KEEP_UNITS=${KEEP_UNITS:-10}
 
 auto=""
@@ -128,7 +129,8 @@ remove() {
         log "would remove $1 ($(du -sh "$1" | cut -f1))"
     else
         log "removing $1 ($(du -sh "$1" | cut -f1))"
-        rm -rf "$1"
+        # A build that starts meanwhile may write into it: never abort the run.
+        rm -rf "$1" 2>/dev/null || log "could not remove all of $1 (in use)"
     fi
 }
 
@@ -146,7 +148,7 @@ prune_units() {
                 if [ -n "$dry" ]; then
                     echo "$u"
                 else
-                    rm -rf "$u" && echo "$u"
+                    { rm -rf "$u" 2>/dev/null || true; } && echo "$u"
                 fi
             done
         done
@@ -231,7 +233,7 @@ if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
     for w in "$root" "$root"/.worktrees/*; do
         [ -d "$w/target" ] || continue
         in_use "$w" "$builds" && continue
-        if idle "$w"; then
+        if idle "$w" "$LOW_SPACE_IDLE_HOURS"; then
             remove "$w/target"
         elif [ -d "$w/target/debug/incremental" ]; then
             remove "$w/target/debug/incremental"
