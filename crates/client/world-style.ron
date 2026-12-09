@@ -171,6 +171,8 @@ WorldStyle(
     walker_turn_radius_m: 1.5,
     car_half_width_m: 0.9,
     bus_half_width_m: 1.3,
+    // Busse fahren die Linien des Spiels (city.buses, bus.trip), Keith 09.12.2026
+    bus_length_m: 12.0,
 
     // Sea and harbour (worldgen: sea level 0, port.list). The terrain grows to
     // take in the city's port and this much around it; above max_terrain_cells

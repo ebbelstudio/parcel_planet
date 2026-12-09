@@ -405,7 +405,10 @@ struct Cut {
 /// shortens the plots at that corner.
 fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
     let b = cell.rect;
-    let streets = cell.sides.map(|s| s.is_some());
+    // (A footpath is no street to front: gardens end at it.)
+    let streets = cell
+        .sides
+        .map(|s| s.is_some_and(|s| s.usage != super::RoadUse::Footpath));
     let Some(k) = cell.cut.iter().position(|&l| l > 0) else {
         return Cut {
             parts: vec![(b, streets, false)],
@@ -998,7 +1001,7 @@ pub fn assign_segments(plots: &mut [Plot], nodes: &[(i64, i64)], segments: &[sup
             .enumerate()
             .filter_map(|(i, s)| {
                 let (a, b) = (nodes[s.a as usize], nodes[s.b as usize]);
-                if (a.1 == b.1) != level || a == b {
+                if (a.1 == b.1) != level || a == b || s.usage == super::RoadUse::Footpath {
                     return None;
                 }
                 // Along the stretch and away from it.
