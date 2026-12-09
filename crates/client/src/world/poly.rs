@@ -36,6 +36,27 @@ pub fn contains(pts: &[[f32; 2]], p: [f32; 2]) -> bool {
     inside
 }
 
+/// How far +z a straight walk from `from` reaches before it leaves the
+/// polygon: the z of the first outline edge it meets beyond `from`, at most
+/// `max`. A plot cut slant by a diagonal street ends its front there, not at
+/// its rectangle's front.
+pub fn reach_z(pts: &[[f32; 2]], from: [f32; 2], max: f32) -> f32 {
+    let n = pts.len();
+    let mut z = max;
+    for i in 0..n {
+        let (a, b) = (pts[i], pts[(i + 1) % n]);
+        if (a[0] - from[0]) * (b[0] - from[0]) > 0.0 || a[0] == b[0] {
+            continue;
+        }
+        let t = (from[0] - a[0]) / (b[0] - a[0]);
+        let hit = a[1] + t * (b[1] - a[1]);
+        if hit > from[1] && hit < z {
+            z = hit;
+        }
+    }
+    z
+}
+
 /// Triangles of a simple polygon (ear clipping), as index triples.
 pub fn triangulate(pts: &[[f32; 2]]) -> Vec<[usize; 3]> {
     let mut idx: Vec<usize> = (0..pts.len()).collect();
@@ -442,6 +463,15 @@ pub fn fill(m: &mut procgen::Mesh, pts: &[[f32; 2]], y: f32, color: u8) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reach_stops_at_a_slant_front() {
+        // a rectangle whose front right corner a diagonal cuts off
+        let pts = [[-5.0, -8.0], [5.0, -8.0], [5.0, 4.0], [1.0, 8.0], [-5.0, 8.0]];
+        assert_eq!(reach_z(&pts, [-2.0, 0.0], 8.0), 8.0);
+        assert!((reach_z(&pts, [3.0, 0.0], 8.0) - 6.0).abs() < 1e-5);
+        assert_eq!(reach_z(&[], [0.0, 0.0], 8.0), 8.0);
+    }
 
     const L: [[f32; 2]; 6] = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0]];
 

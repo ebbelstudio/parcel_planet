@@ -461,7 +461,13 @@ pub fn yard_with(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, gate: Opt
             poly::fill(&mut out.mesh, &outline, lawn_y * 0.5, kit.color("garden.lawn"));
             out.mesh.extend(&procgen::town::lawn(kit, plot.width - 0.3, plot.depth - 0.3));
             if front_room > 0.8 && !front_stalls {
-                out.mesh.extend(&procgen::town::garden_path(kit, seed, &[[door_x, h1[1] + 0.3], [door_x, hd]], plot.id));
+                // straight out from the door to the plot's edge: at a diagonal
+                // street the front is slant and nearer than the rectangle's
+                let start = [door_x, h1[1] + 0.3];
+                let end = poly::reach_z(&outline, start, hd);
+                if end > start[1] + 0.3 {
+                    out.mesh.extend(&procgen::town::garden_path(kit, seed, &[start, [door_x, end]], plot.id));
+                }
             }
             if kind == Yard::Garage {
                 garage(kit, plot, style, (h0, h1), lane, &mut out);
@@ -1035,8 +1041,11 @@ fn way_in(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
         }
     };
     let (a, b) = lane;
-    poly::fill(&mut out.mesh, &[[a, back], [b, back], [b, hd], [a, hd]], y, paving);
-    out.mesh.extend_placed(&procgen::town::paving_joints(kit, b - a, hd - back, y + kit.num("road.paint_lift")), &Place::at([(a + b) / 2.0, 0.0, (hd + back) / 2.0]));
+    // up to the plot's edge, which a diagonal street cuts slant
+    let outline = plot.outline_local();
+    let front = poly::reach_z(&outline, [a + 0.05, back], hd).min(poly::reach_z(&outline, [b - 0.05, back], hd));
+    poly::fill(&mut out.mesh, &[[a, back], [b, back], [b, front], [a, front]], y, paving);
+    out.mesh.extend_placed(&procgen::town::paving_joints(kit, b - a, front - back, y + kit.num("road.paint_lift")), &Place::at([(a + b) / 2.0, 0.0, (front + back) / 2.0]));
     Some(lane)
 }
 
@@ -1525,6 +1534,11 @@ mod tests {
             }
         }
         assert!(!fences(&kit, 1, &[&p], 0).is_empty());
+        // a door before the cut: its path ends at the slant edge, not on the street
+        assert!((poly::reach_z(&ring, [4.0, 6.3], 8.0) - 7.0).abs() < 1e-4);
+        let mut beside = p.clone();
+        beside.house = Some((p.face([4.0, 1.0]), 4.0, 10.0));
+        assert!(yard_with(&kit, 1, &beside, &all, None).mesh.triangle_count() > 0);
     }
 
     #[test]
