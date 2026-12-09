@@ -1272,14 +1272,14 @@ pub fn mark_built(layout: &mut CityStreets) {
             }
         }
     }
-    // A footpath has no houses of its own: it is laid with the street
-    // it leads on from.
+    // A footpath has no houses of its own: it is laid once the streets
+    // at both its ends exist, so that it never ends in a field.
     for i in 0..layout.segments.len() {
         let s = layout.segments[i];
         if s.usage == RoadUse::Footpath && !reached[i] {
             reached[i] = [s.a, s.b]
                 .iter()
-                .any(|&k| next[k as usize].iter().any(|&(_, j)| reached[j as usize]));
+                .all(|&k| next[k as usize].iter().any(|&(_, j)| reached[j as usize]));
         }
     }
     for (s, r) in layout.segments.iter_mut().zip(reached) {
