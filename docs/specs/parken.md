@@ -2,7 +2,7 @@
 
 Stand 08.12.2026, Vorgabe von Keith vom 08.12.2026: Parkende Autos stehen nicht mitten auf der Straße, sondern in Parkbuchten, auf markierten Parkplätzen, im Hinterhof oder in der Garage. Ab und zu gibt es Busbuchten.
 
-Zuständig ist das Fundament (`crates/sim/src/parking.rs`, Belegung in `crates/sim/src/game.rs`). Die Darstellung zeichnet die Autos an den Stellplätzen aus `city.parking` und entscheidet selbst nichts. Werte stehen in `balance/traffic.ron`.
+Zuständig ist das Fundament (`engine/townkit/src/parking.rs`, Belegung in `crates/sim/src/game.rs`). Die Darstellung zeichnet die Autos an den Stellplätzen aus `city.parking` und entscheidet selbst nichts. Werte stehen in `balance/traffic.ron`.
 
 ## Stellplätze
 

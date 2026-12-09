@@ -22,7 +22,7 @@
 //! milliseconds of game time. No floating point.
 
 use crate::town::{CityStreets, RoadClass};
-use content::TrafficBalance;
+use crate::params::TrafficBalance;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -32,7 +32,7 @@ pub type P = (i64, i64);
 pub const NONE: u32 = u32::MAX;
 
 /// Scale of unit vectors.
-pub(crate) const S: i64 = 1 << 16;
+pub const S: i64 = 1 << 16;
 /// Bends of the centre line below this turn stay sharp (client: 10°),
 /// as tan(10°) in permille of the turn's cosine.
 const FILLET_MIN_TAN_PERMILLE: i64 = 176;
@@ -48,29 +48,29 @@ pub fn dist(a: P, b: P) -> i64 {
 }
 
 /// Unit vector from `a` to `b`, scaled by `S`.
-pub(crate) fn unit(a: P, b: P) -> P {
+pub fn unit(a: P, b: P) -> P {
     let l = dist(a, b).max(1);
     ((b.0 - a.0) * S / l, (b.1 - a.1) * S / l)
 }
 
-pub(crate) fn left(u: P) -> P {
+pub fn left(u: P) -> P {
     (-u.1, u.0)
 }
 
-pub(crate) fn right(u: P) -> P {
+pub fn right(u: P) -> P {
     (u.1, -u.0)
 }
 
 /// `p` moved `len` dm along the unit vector `u`.
-pub(crate) fn along(p: P, u: P, len: i64) -> P {
+pub fn along(p: P, u: P, len: i64) -> P {
     (p.0 + u.0 * len / S, p.1 + u.1 * len / S)
 }
 
-pub(crate) fn crs(a: P, b: P) -> i64 {
+pub fn crs(a: P, b: P) -> i64 {
     a.0 * b.1 - a.1 * b.0
 }
 
-pub(crate) fn dot(a: P, b: P) -> i64 {
+pub fn dot(a: P, b: P) -> i64 {
     a.0 * b.0 + a.1 * b.1
 }
 
@@ -121,7 +121,7 @@ fn ratio_ppm(pts: &[P], east_ppm: u32) -> u32 {
 }
 
 /// Cumulative lengths along a polyline.
-pub(crate) fn cumulative(pts: &[P]) -> Vec<i64> {
+pub fn cumulative(pts: &[P]) -> Vec<i64> {
     let mut out = Vec::with_capacity(pts.len());
     let mut d = 0;
     for (i, p) in pts.iter().enumerate() {
@@ -134,7 +134,7 @@ pub(crate) fn cumulative(pts: &[P]) -> Vec<i64> {
 }
 
 /// Point at arc length `s` along a polyline with cumulative lengths `cum`.
-pub(crate) fn point_at(pts: &[P], cum: &[i64], s: i64) -> P {
+pub fn point_at(pts: &[P], cum: &[i64], s: i64) -> P {
     let s = s.clamp(0, *cum.last().unwrap_or(&0));
     let i = cum
         .partition_point(|&c| c <= s)
@@ -149,7 +149,7 @@ pub(crate) fn point_at(pts: &[P], cum: &[i64], s: i64) -> P {
 }
 
 /// The part of a polyline between arc lengths `a` and `b`.
-pub(crate) fn slice(pts: &[P], cum: &[i64], a: i64, b: i64) -> Vec<P> {
+pub fn slice(pts: &[P], cum: &[i64], a: i64, b: i64) -> Vec<P> {
     let mut out = vec![point_at(pts, cum, a)];
     for (i, &c) in cum.iter().enumerate() {
         if c > a && c < b {
@@ -161,7 +161,7 @@ pub(crate) fn slice(pts: &[P], cum: &[i64], a: i64, b: i64) -> Vec<P> {
 }
 
 /// Arc length of the point of the polyline nearest to `p`, and its distance.
-pub(crate) fn project(pts: &[P], cum: &[i64], p: P) -> (i64, i64) {
+pub fn project(pts: &[P], cum: &[i64], p: P) -> (i64, i64) {
     let mut best = (0, i64::MAX);
     for i in 1..pts.len() {
         let (a, b) = (pts[i - 1], pts[i]);
@@ -242,7 +242,7 @@ pub fn smooth(a: P, ua: P, b: P, ub: P, steps: i64) -> Vec<P> {
 }
 
 /// Points of a quadratic Bézier curve from `a` over control `c` to `b`.
-pub(crate) fn bezier(a: P, c: P, b: P, steps: i64) -> Vec<P> {
+pub fn bezier(a: P, c: P, b: P, steps: i64) -> Vec<P> {
     (0..=steps)
         .map(|k| {
             let (t, u) = (k, steps - k);
@@ -257,7 +257,7 @@ pub(crate) fn bezier(a: P, c: P, b: P, steps: i64) -> Vec<P> {
 
 /// Where the lines `a + s·ua` and `b + u·ub` cross, if they do not run
 /// (nearly) parallel.
-pub(crate) fn crossing(a: P, ua: P, b: P, ub: P) -> Option<(P, i64, i64)> {
+pub fn crossing(a: P, ua: P, b: P, ub: P) -> Option<(P, i64, i64)> {
     let det = crs(ua, ub);
     if det.abs() < S * S / 50 {
         return None;

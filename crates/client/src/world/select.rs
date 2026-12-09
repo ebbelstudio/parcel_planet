@@ -5,6 +5,10 @@
 //! change from foot to car and back; any manual camera move ends it. A car
 //! stands for its owner. Esc, the panel's close button or a click on empty
 //! ground clears the selection. The game is only read (`citizen.profile`).
+//!
+//! A click on a house (Keith 09.12.2026) outlines it and opens the building
+//! panel: type, street address and the people who live or work there by
+//! name (`building.profile`); a name selects that citizen.
 
 use super::agents::{Travellers, Traveller, Walker};
 use super::camera::{CityCamera, Following};
@@ -25,7 +29,11 @@ use ui_kit::{UiId, t, ui_id};
 
 /// Client commands of the panel.
 pub const FOLLOW: &str = "hud.citizen.follow";
-pub const COMMANDS: [&str; 1] = [FOLLOW];
+/// A person in the building panel: selects that citizen.
+pub const PICK: &str = "hud.building.pick";
+pub const COMMANDS: [&str; 2] = [FOLLOW, PICK];
+
+pub const BUILDING_PANEL: &str = "hud.building.panel";
 
 pub const PANEL: &str = "hud.citizen.panel";
 const FOLLOW_BUTTON: &str = "hud.citizen.panel.follow";
@@ -40,19 +48,24 @@ const LINES: [(&str, &str); 7] = [
     ("car", "ui-citizen-car"),
 ];
 
+/// The list of people in the building panel.
+#[derive(Component)]
+struct PeopleList;
+
 /// Gizmos of the selection ring, drawn with their own line width.
 #[derive(Default, Reflect, GizmoConfigGroup)]
 struct SelectGizmos;
 
-/// The selected citizen.
+/// The selected citizen or building (never both).
 #[derive(Resource, Default, Debug)]
 pub struct Selection {
     pub citizen: Option<u64>,
+    pub building: Option<u64>,
     /// Picked by the car: the parked car is marked too.
     pub by_car: bool,
     /// The camera keeps the citizen in view.
     pub follow: bool,
-    /// Last answer of `citizen.profile`.
+    /// Last answer of `citizen.profile` or `building.profile`.
     pub profile: Option<Value>,
     /// Game tick of that answer.
     read_tick: Option<u64>,
@@ -63,12 +76,22 @@ pub struct Selection {
 impl Selection {
     pub fn select(&mut self, citizen: u64, by_car: bool) {
         if self.citizen != Some(citizen) {
-            self.follow = false;
-            self.profile = None;
-            self.read_tick = None;
+            self.clear();
         }
         self.citizen = Some(citizen);
         self.by_car = by_car;
+    }
+
+    pub fn select_building(&mut self, building: u64) {
+        if self.building != Some(building) {
+            self.clear();
+        }
+        self.building = Some(building);
+    }
+
+    /// Something is selected.
+    pub fn any(&self) -> bool {
+        self.citizen.is_some() || self.building.is_some()
     }
 
     pub fn clear(&mut self) {
@@ -90,6 +113,7 @@ impl Plugin for SelectPlugin {
                     input.run_if(resource_exists::<GameLink>),
                     read_profile.run_if(resource_exists::<GameLink>),
                     fill_panel,
+                    fill_people.run_if(resource_exists::<WorldStyle>),
                     draw.run_if(resource_exists::<WorldStyle>),
                 )
                     .chain(),
@@ -108,14 +132,46 @@ fn child(part: &str) -> UiId {
     ui_id(PANEL).child(part).unwrap_or_else(|e| panic!("{e}"))
 }
 
-fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
+fn building_child(part: &str) -> UiId {
+    ui_id(BUILDING_PANEL).child(part).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// Where both panels open: below the ranking, above the minimap.
+fn panel_place(theme: &Theme) -> (PanelAnchor, f32) {
     let tk = &theme.tokens;
     let edge = f32::from(tk.space(ui_kit::tokens::Space::S3));
-    // Where the lot panel opens: below the ranking, above the minimap.
     let top = edge + f32::from(tk.hud.badge) * 1.75;
-    let width = f32::from(tk.size.panel_min_width) * 2.0;
+    (PanelAnchor::TopRight { right: edge, top }, f32::from(tk.size.panel_min_width) * 2.0)
+}
+
+fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
+    let (anchor, width) = panel_place(&theme);
     commands
-        .spawn(panel(ui_id(PANEL), t("ui-citizen-title"), PanelAnchor::TopRight { right: edge, top }))
+        .spawn(panel(ui_id(BUILDING_PANEL), t("ui-building-title"), anchor))
+        .with_children(|p| {
+            p.spawn(panel_body()).with_children(|b| {
+                b.spawn(named_text(
+                    building_child("name"),
+                    UiText::new(Label::Name(String::new())).size(FontSize::L).weight(FontWeight::SemiBold),
+                ));
+                b.spawn(named_text(building_child("address"), UiText::new(Label::Name(String::new()))));
+                b.spawn(named_text(building_child("count"), UiText::new(Label::Name(String::new())).size(FontSize::S)));
+                // the people, rebuilt by `fill_people`
+                // two names a row, so the panel stays above the minimap
+                b.spawn((PeopleList, Node { flex_direction: FlexDirection::Row, flex_wrap: FlexWrap::Wrap, ..default() }));
+                b.spawn(named_text(
+                    building_child("more"),
+                    UiText::new(Label::Name(String::new())).size(FontSize::S).color(ColorToken::TextSecondary),
+                ));
+            });
+        })
+        .entry::<Node>()
+        .and_modify(move |mut n| {
+            n.display = Display::None;
+            n.width = Val::Px(width);
+        });
+    commands
+        .spawn(panel(ui_id(PANEL), t("ui-citizen-title"), anchor))
         .with_children(|p| {
             p.spawn(panel_body()).with_children(|b| {
                 b.spawn(named_text(
@@ -162,15 +218,22 @@ fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
 }
 
 fn handle_commands(mut activated: MessageReader<UiActivatedMsg>, mut sel: ResMut<Selection>) {
-    let close = child("close");
+    let close = [child("close"), building_child("close")];
     for UiActivatedMsg(a) in activated.read() {
-        if a.id == close {
+        if close.contains(&a.id) {
             sel.clear();
             continue;
         }
-        if matches!(&a.intent, Intent::Client { name, .. } if name == FOLLOW) && sel.citizen.is_some() {
+        let Intent::Client { name, args } = &a.intent else { continue };
+        if name == FOLLOW && sel.citizen.is_some() {
             sel.follow = !sel.follow;
             info!(citizen = ?sel.citizen, follow = sel.follow, "follow citizen");
+        }
+        if name == PICK
+            && let Some(citizen) = args["citizen"].as_u64()
+        {
+            info!(citizen, building = ?sel.building, "citizen picked in building panel");
+            sel.select(citizen, false);
         }
     }
 }
@@ -202,6 +265,73 @@ pub fn pick(things: &[Pickable], camera: &Camera, at: &GlobalTransform, cursor: 
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)))
         .map(|(_, _, p)| p)
+}
+
+/// A house as a box for picking and outlining: footprint centre on the
+/// ground (scene), half width along the street and half depth, turn about
+/// +Y (the plot's yaw), height to the ridge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HouseBox {
+    pub building: u64,
+    pub base: Vec3,
+    pub half: Vec2,
+    pub yaw: f32,
+    pub height: f32,
+}
+
+impl HouseBox {
+    /// How far along the ray it enters the box (slab test in the box's
+    /// own frame), `None` when it misses.
+    pub fn hit(&self, ray: Ray3d) -> Option<f32> {
+        let inv = Quat::from_rotation_y(-self.yaw);
+        let o = inv * (ray.origin - self.base);
+        let d = inv * *ray.direction;
+        let lo = Vec3::new(-self.half.x, 0.0, -self.half.y);
+        let hi = Vec3::new(self.half.x, self.height, self.half.y);
+        let (mut near, mut far) = (0.0_f32, f32::INFINITY);
+        for a in 0..3 {
+            if d[a].abs() < 1e-6 {
+                if o[a] < lo[a] || o[a] > hi[a] {
+                    return None;
+                }
+                continue;
+            }
+            let (t1, t2) = ((lo[a] - o[a]) / d[a], (hi[a] - o[a]) / d[a]);
+            near = near.max(t1.min(t2));
+            far = far.min(t1.max(t2));
+            if near > far {
+                return None;
+            }
+        }
+        Some(near)
+    }
+
+    /// The eight corners: four on the ground, then four at the top.
+    pub fn corners(&self) -> [Vec3; 8] {
+        let rot = Quat::from_rotation_y(self.yaw);
+        let (w, d, h) = (self.half.x, self.half.y, self.height);
+        let mut out = [Vec3::ZERO; 8];
+        for (i, (x, z)) in [(-w, -d), (w, -d), (w, d), (-w, d)].into_iter().enumerate() {
+            out[i] = self.base + rot * Vec3::new(x, 0.0, z);
+            out[i + 4] = self.base + rot * Vec3::new(x, h, z);
+        }
+        out
+    }
+}
+
+/// Houses of the shown city, built with the world view (`populate`).
+#[derive(Resource, Default, Debug)]
+pub struct Houses(pub Vec<HouseBox>);
+
+impl Houses {
+    /// The house the ray meets first.
+    pub fn pick(&self, ray: Ray3d) -> Option<u64> {
+        self.0.iter().filter_map(|h| Some((h.hit(ray)?, h.building))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, b)| b)
+    }
+
+    pub fn of(&self, building: u64) -> Option<&HouseBox> {
+        self.0.iter().find(|h| h.building == building)
+    }
 }
 
 /// Everything that can be picked now: figures, cars and buses on the way,
@@ -249,16 +379,17 @@ fn input(
     walkers: Query<(&Walker, &GlobalTransform, &InheritedVisibility)>,
     parked: Query<(&ParkedCar, &GlobalTransform, &InheritedVisibility)>,
     style: Option<Res<WorldStyle>>,
+    houses: Option<Res<Houses>>,
     tools: (Option<Res<super::lots::LotTool>>, Option<Res<super::build_grid::BuildMode>>),
 ) {
     let busy = tools.0.is_some_and(|t| t.active) || tools.1.is_some_and(|b| b.on);
     if busy {
-        if sel.citizen.is_some() {
+        if sel.any() {
             sel.clear();
         }
         return;
     }
-    if keys.just_pressed(KeyCode::Escape) && sel.citizen.is_some() {
+    if keys.just_pressed(KeyCode::Escape) && sel.any() {
         sel.clear();
         return;
     }
@@ -280,19 +411,35 @@ fn input(
         return;
     };
     let things = pickables(&travellers, &walkers, &parked, &style);
-    match pick(&things, camera, at, cursor, style.selection.slack_px) {
-        Some(p) => {
-            info!(citizen = p.citizen, car = p.car, "citizen selected");
-            sel.select(p.citizen, p.car);
+    // people and cars first: they stand in front of the houses
+    if let Some(p) = pick(&things, camera, at, cursor, style.selection.slack_px) {
+        info!(citizen = p.citizen, car = p.car, "citizen selected");
+        sel.select(p.citizen, p.car);
+        return;
+    }
+    let house = camera.viewport_to_world(at, cursor).ok().and_then(|ray| houses.as_ref()?.pick(ray));
+    match house {
+        Some(b) => {
+            info!(building = b, "building selected");
+            sel.select_building(b);
         }
-        None if sel.citizen.is_some() => sel.clear(),
+        None if sel.any() => sel.clear(),
         None => {}
     }
 }
 
-/// Reads the profile once per game tick while someone is selected.
+/// The query that describes what is selected.
+fn profile_query(sel: &Selection) -> Option<(&'static str, Value)> {
+    match (sel.citizen, sel.building) {
+        (Some(c), _) => Some(("citizen.profile", json!({"citizen": c}))),
+        (None, Some(b)) => Some(("building.profile", json!({"building": b}))),
+        (None, None) => None,
+    }
+}
+
+/// Reads the profile once per game tick while something is selected.
 fn read_profile(mut sel: ResMut<Selection>, link: Res<GameLink>) {
-    let Some(citizen) = sel.citizen else {
+    let Some((method, params)) = profile_query(&sel) else {
         return;
     };
     let tick = link.session.tick().0;
@@ -300,24 +447,44 @@ fn read_profile(mut sel: ResMut<Selection>, link: Res<GameLink>) {
         return;
     }
     sel.read_tick = Some(tick);
-    match link.query("citizen.profile", &json!({"citizen": citizen})) {
+    match link.query(method, &params) {
         Ok(p) => {
             if sel.profile.as_ref() != Some(&p) {
                 sel.profile = Some(p);
             }
         }
         Err(e) => {
-            warn!(code = "E-UI-0044", citizen, error = %e, "citizen profile failed");
+            warn!(code = "E-UI-0044", method, params = %params, error = %e, "profile of the selection failed");
             sel.clear();
         }
     }
 }
 
-/// A building of the profile: "Wohnhaus in Kalover".
-fn place(v: &Value) -> Label {
+fn text_of(v: &Value) -> String {
+    v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string())
+}
+
+/// A building of the profile. With an address the street and number
+/// ("Kaloverstraße 12"; a workplace also names its trade: "Bäckerei,
+/// Hafenweg 3"), else type and city ("Wohnhaus in Salin").
+fn place(v: &Value, with_type: bool) -> Label {
+    let building = TextArg::Key(v["name_key"].as_str().unwrap_or_default().to_string());
+    let a = &v["address"];
+    if a.is_object() {
+        // the ending follows the kind of street: lane, street, main
+        let class = a["class"].as_str().filter(|c| matches!(*c, "lane" | "main")).unwrap_or("street");
+        let key = if with_type { format!("ui-citizen-work-address-{class}") } else { format!("ui-address-{class}") };
+        let mut r = TextRef::key(&key)
+            .arg("street", TextArg::Name(text_of(&a["street"])))
+            .arg("number", TextArg::Name(text_of(&a["number"])));
+        if with_type {
+            r = r.arg("building", building);
+        }
+        return Label::Text(r);
+    }
     Label::Text(
         TextRef::key("ui-citizen-place")
-            .arg("building", TextArg::Key(v["name_key"].as_str().unwrap_or_default().to_string()))
+            .arg("building", building)
             .arg("city", TextArg::Name(v["city_name"].as_str().unwrap_or_default().to_string())),
     )
 }
@@ -329,7 +496,7 @@ pub fn panel_texts(sel: &Selection) -> Vec<(UiId, Label, ColorToken)> {
     let mut out = Vec::new();
     let following = if sel.follow { t("ui-citizen-following") } else { Label::Name(String::new()) };
     out.push((child("following"), following, ColorToken::AccentPrimary));
-    let Some(p) = sel.profile.as_ref() else {
+    let Some(p) = sel.profile.as_ref().filter(|_| sel.citizen.is_some()) else {
         out.push((child("name"), Label::Name(String::new()), plain));
         for (part, _) in LINES {
             out.push((child(part), Label::Name(String::new()), plain));
@@ -340,8 +507,8 @@ pub fn panel_texts(sel: &Selection) -> Vec<(UiId, Label, ColorToken)> {
     out.push((child("name"), Label::Name(name), plain));
     let class = p["class"].as_str().unwrap_or("poor");
     out.push((child("class"), t(&format!("ui-citizen-class-{class}")), plain));
-    out.push((child("home"), place(&p["home"]), plain));
-    let work = if p["work"].is_null() { (t("ui-citizen-no-work"), empty) } else { (place(&p["work"]), plain) };
+    out.push((child("home"), place(&p["home"], false), plain));
+    let work = if p["work"].is_null() { (t("ui-citizen-no-work"), empty) } else { (place(&p["work"], true), plain) };
     out.push((child("work"), work.0, work.1));
     let state = p["state"].as_str().unwrap_or("at_home");
     let now = if state == "travelling" {
@@ -361,11 +528,112 @@ pub fn panel_texts(sel: &Selection) -> Vec<(UiId, Label, ColorToken)> {
     out
 }
 
-fn fill_panel(sel: Res<Selection>, mut texts: Query<(&UiElement, &mut UiText)>, mut nodes: Query<(&UiElement, &mut Node)>) {
+/// Whom the building panel lists: residents of a home, else the staff.
+fn people_of(p: &Value) -> (&'static str, &[Value], u64) {
+    let none: &[Value] = &[];
+    let list = |k: &str| p[k].as_array().map_or(none, Vec::as_slice);
+    if p["residents_max"].as_u64().unwrap_or(0) > 0 || !list("residents").is_empty() {
+        ("ui-building-residents", list("residents"), p["residents_max"].as_u64().unwrap_or(0))
+    } else {
+        ("ui-building-workers", list("workers"), p["jobs"].as_u64().unwrap_or(0))
+    }
+}
+
+/// Texts of the building panel: (id, label, colour). The names themselves
+/// are buttons (`fill_people`); `more` counts those left out.
+pub fn building_texts(sel: &Selection, shown: usize) -> Vec<(UiId, Label, ColorToken)> {
+    let plain = ColorToken::TextPrimary;
+    let quiet = ColorToken::TextSecondary;
+    let blank = Label::Name(String::new());
+    let Some(p) = sel.profile.as_ref().filter(|_| sel.building.is_some()) else {
+        return ["name", "address", "count", "more"].iter().map(|part| (building_child(part), blank.clone(), plain)).collect();
+    };
+    let name = Label::Text(TextRef::key(p["name_key"].as_str().unwrap_or_default()));
+    let address = if p["address"].is_object() {
+        place(p, false)
+    } else {
+        Label::Text(TextRef::key("ui-building-no-address").arg("city", TextArg::Name(text_of(&p["city_name"]))))
+    };
+    let (key, people, max) = people_of(p);
+    let count = Label::Text(
+        TextRef::key(key)
+            .arg("count", TextArg::Number(people.len() as i64))
+            .arg("max", TextArg::Number(max as i64)),
+    );
+    let more = match people.len().saturating_sub(shown) {
+        _ if people.is_empty() => t("ui-building-nobody"),
+        0 => blank,
+        n => Label::Text(TextRef::key("ui-building-more").arg("count", TextArg::Number(n as i64))),
+    };
+    vec![
+        (building_child("name"), name, plain),
+        (building_child("address"), address, plain),
+        (building_child("count"), count, quiet),
+        (building_child("more"), more, quiet),
+    ]
+}
+
+/// Rebuilds the names of the building panel when the people change.
+fn fill_people(
+    sel: Res<Selection>,
+    style: Res<WorldStyle>,
+    list: Query<Entity, With<PeopleList>>,
+    mut shown: Local<Vec<(u64, String)>>,
+    mut commands: Commands,
+) {
     if !sel.is_changed() {
         return;
     }
-    let now = panel_texts(&sel);
+    let people: Vec<(u64, String)> = sel
+        .profile
+        .as_ref()
+        .filter(|_| sel.building.is_some())
+        .map(|p| {
+            people_of(p)
+                .1
+                .iter()
+                .take(style.selection.people_shown)
+                .map(|c| {
+                    let name = format!("{} {}", text_of(&c["given_name"]), text_of(&c["family_name"]));
+                    (c["citizen"].as_u64().unwrap_or(0), name)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if *shown == people {
+        return;
+    }
+    let Ok(list) = list.single() else { return };
+    commands.entity(list).despawn_related::<Children>().with_children(|l| {
+        for (i, (citizen, name)) in people.iter().enumerate() {
+            l.spawn(button(
+                building_child(&format!("person_{i}")),
+                ButtonVariant::Subtle,
+                Label::Name(name.clone()),
+                Intent::Client { name: PICK.into(), args: json!({"citizen": citizen}) },
+            ))
+            .entry::<Node>()
+            .and_modify(|mut n| {
+                n.width = Val::Percent(50.0);
+                n.justify_content = JustifyContent::FlexStart;
+            });
+        }
+    });
+    *shown = people;
+}
+
+fn fill_panel(
+    sel: Res<Selection>,
+    style: Option<Res<WorldStyle>>,
+    mut texts: Query<(&UiElement, &mut UiText)>,
+    mut nodes: Query<(&UiElement, &mut Node)>,
+) {
+    if !sel.is_changed() {
+        return;
+    }
+    let shown = style.map_or(0, |s| s.selection.people_shown);
+    let mut now = panel_texts(&sel);
+    now.extend(building_texts(&sel, shown));
     for (el, mut text) in &mut texts {
         let Some(id) = el.id.as_ref() else { continue };
         if let Some((_, label, colour)) = now.iter().find(|(i, _, _)| i == id) {
@@ -377,11 +645,14 @@ fn fill_panel(sel: Res<Selection>, mut texts: Query<(&UiElement, &mut UiText)>, 
             }
         }
     }
-    let panel = ui_id(PANEL);
-    let display = if sel.citizen.is_some() { Display::Flex } else { Display::None };
+    let shows = |on: bool| if on { Display::Flex } else { Display::None };
+    let panels = [(ui_id(PANEL), shows(sel.citizen.is_some())), (ui_id(BUILDING_PANEL), shows(sel.building.is_some()))];
     for (el, mut node) in &mut nodes {
-        if el.id.as_ref() == Some(&panel) && node.display != display {
-            node.display = display;
+        let Some(id) = el.id.as_ref() else { continue };
+        if let Some((_, display)) = panels.iter().find(|(p, _)| p == id)
+            && node.display != *display
+        {
+            node.display = *display;
         }
     }
 }
@@ -416,8 +687,15 @@ fn follow(
     mut cams: Query<(Entity, &mut CityCamera, Option<&Following>)>,
     style: Option<Res<WorldStyle>>,
     mut commands: Commands,
+    mut ours: Local<bool>,
 ) {
     if !sel.follow {
+        // following ended with the selection (Esc, another pick, the button)
+        if std::mem::take(&mut *ours)
+            && let Ok((cam_entity, _, Some(_))) = cams.single()
+        {
+            commands.entity(cam_entity).remove::<Following>();
+        }
         return;
     }
     let Ok((cam_entity, mut cam, following)) = cams.single_mut() else {
@@ -427,6 +705,7 @@ fn follow(
     let manual = keys.get_pressed().any(|k| *k != KeyCode::Escape) || (!over_ui && buttons.get_pressed().next().is_some());
     if manual {
         sel.follow = false;
+        *ours = false;
         commands.entity(cam_entity).remove::<Following>();
         return;
     }
@@ -442,6 +721,7 @@ fn follow(
             cam.distance_m = cam.distance_m.min(style.selection.follow_distance_m);
         }
         commands.entity(cam_entity).insert(Following(target));
+        *ours = true;
     }
 }
 
@@ -462,8 +742,15 @@ fn draw(
     theme: Res<Theme>,
     style: Res<WorldStyle>,
     time: Res<Time>,
+    houses: Option<Res<Houses>>,
     mut gizmos: Gizmos<SelectGizmos>,
 ) {
+    let accent = color(theme.tokens.color(ColorToken::AccentPrimary));
+    let s = &style.selection;
+    if let Some(house) = sel.building.zip(houses.as_ref()).and_then(|(b, h)| h.of(b)) {
+        outline(&mut gizmos, house, s, accent);
+        return;
+    }
     let Some(travellers) = travellers else { return };
     let seen = |e: Entity| things.get(e).is_ok_and(|(_, v, _, _)| *v != Visibility::Hidden);
     let Some(target) = shown_entity(&sel, &travellers, parked.as_deref(), seen) else {
@@ -472,10 +759,8 @@ fn draw(
     let Ok((g, _, is_parked, traveller)) = things.get(target) else {
         return;
     };
-    let s = &style.selection;
     let vehicle = is_parked || traveller.is_some_and(|t| t.mode != protocol::TravelMode::Walk);
     let r = if vehicle { s.car_m } else { s.figure_m };
-    let accent = color(theme.tokens.color(ColorToken::AccentPrimary));
     let p = g.translation() + Vec3::Y * s.lift_m;
     let flat = Quat::from_rotation_arc(Vec3::Z, Vec3::Y);
     // a ring that breathes slowly, and a still one inside it
@@ -484,15 +769,45 @@ fn draw(
     gizmos.circle(Isometry3d::new(p, flat), r * 0.8, accent);
     // a pin above the head or the roof
     let top = g.translation() + Vec3::Y * if vehicle { s.pin_over_car_m } else { s.pin_over_figure_m };
-    gizmos.line(top, top + Vec3::Y * s.pin_m, accent);
-    gizmos.line(top, top + Vec3::new(s.pin_m * 0.4, s.pin_m * 0.5, 0.0), accent);
-    gizmos.line(top, top + Vec3::new(-s.pin_m * 0.4, s.pin_m * 0.5, 0.0), accent);
+    pin(&mut gizmos, top, s.pin_m, accent);
+}
+
+/// An arrow pointing down at `top`.
+fn pin(gizmos: &mut Gizmos<SelectGizmos>, top: Vec3, size: f32, accent: Color) {
+    gizmos.line(top, top + Vec3::Y * size, accent);
+    gizmos.line(top, top + Vec3::new(size * 0.4, size * 0.5, 0.0), accent);
+    gizmos.line(top, top + Vec3::new(-size * 0.4, size * 0.5, 0.0), accent);
+}
+
+/// The edges of a selected house and a pin over its roof.
+fn outline(gizmos: &mut Gizmos<SelectGizmos>, house: &HouseBox, s: &super::style::SelectionStyle, accent: Color) {
+    let c = house.corners();
+    let lift = Vec3::Y * s.lift_m;
+    for i in 0..4 {
+        let j = (i + 1) % 4;
+        gizmos.line(c[i] + lift, c[j] + lift, accent);
+        gizmos.line(c[i + 4], c[j + 4], accent);
+        gizmos.line(c[i] + lift, c[i + 4], accent);
+    }
+    let top = house.base + Vec3::Y * (house.height + s.pin_m);
+    pin(gizmos, top, s.pin_m * 2.0, accent);
 }
 
 /// Selects a citizen for the test interface (`world.select`): by citizen
 /// or by car, optionally following. Answers the selection and the profile.
-pub fn select(world: &mut World, citizen: Option<u64>, car: Option<u64>, follow: Option<bool>) -> Result<Value, String> {
+pub fn select(world: &mut World, citizen: Option<u64>, car: Option<u64>, building: Option<u64>, follow: Option<bool>) -> Result<Value, String> {
     let link = world.get_resource::<GameLink>().ok_or("world.select needs the world view")?;
+    if let (None, None, Some(b)) = (citizen, car, building) {
+        let profile = link.query("building.profile", &json!({"building": b}))?;
+        let tick = link.session.tick().0;
+        let at = world.get_resource::<Houses>().and_then(|h| h.of(b)).map(|h| [h.base.x, h.base.z]);
+        let mut sel = world.resource_mut::<Selection>();
+        sel.select_building(b);
+        sel.profile = Some(profile.clone());
+        sel.read_tick = Some(tick);
+        // `at`: scene x, z of the outlined house, to look at it (`camera.set`)
+        return Ok(json!({"building": b, "outlined": at.is_some(), "at": at, "profile": profile}));
+    }
     let (citizen, by_car) = match (citizen, car) {
         (Some(c), _) => (c, false),
         (None, Some(car)) => {
@@ -508,7 +823,7 @@ pub fn select(world: &mut World, citizen: Option<u64>, car: Option<u64>, follow:
         }
         (None, None) => {
             world.resource_mut::<Selection>().clear();
-            return Ok(json!({"citizen": null}));
+            return Ok(json!({"citizen": null, "building": null}));
         }
     };
     let profile = link.query("citizen.profile", &json!({"citizen": citizen}))?;
@@ -529,8 +844,10 @@ pub fn stats(world: &mut World) -> Value {
     let Some(sel) = world.get_resource::<Selection>() else {
         return Value::Null;
     };
-    let (citizen, by_car, follow) = (sel.citizen, sel.by_car, sel.follow);
+    let (citizen, building, by_car, follow) = (sel.citizen, sel.building, sel.by_car, sel.follow);
     let w: &World = world;
+    let houses = w.get_resource::<Houses>().map_or(0, |h| h.0.len());
+    let outlined = building.is_some_and(|b| w.get_resource::<Houses>().is_some_and(|h| h.of(b).is_some()));
     let marked = w.get_resource::<Travellers>().and_then(|t| {
         shown_entity(sel, t, w.get_resource::<ParkedCars>(), |e| w.get::<Visibility>(e).is_some_and(|v| *v != Visibility::Hidden))
     });
@@ -540,6 +857,9 @@ pub fn stats(world: &mut World) -> Value {
     };
     json!({
         "citizen": citizen,
+        "building": building,
+        "building_outlined": outlined,
+        "houses": houses,
         "by_car": by_car,
         "follow": follow,
         "marked": marked.is_some(),
@@ -553,13 +873,16 @@ mod tests {
 
     #[test]
     fn ids_are_valid() {
-        for s in [PANEL, FOLLOW_BUTTON, FOLLOW] {
+        for s in [PANEL, FOLLOW_BUTTON, FOLLOW, PICK, BUILDING_PANEL] {
             assert!(UiId::new(s).is_ok(), "{s}");
         }
         for (part, _) in LINES {
             let _ = child(part);
         }
         let _ = child("close");
+        for part in ["name", "address", "count", "more", "close", "person_0"] {
+            let _ = building_child(part);
+        }
     }
 
     #[test]
@@ -592,6 +915,68 @@ mod tests {
     }
 
     #[test]
+    fn addresses_name_street_and_number_and_the_building_lists_its_people() {
+        let address = json!({"street": "Kalover", "class": "lane", "number": 12});
+        let sel = Selection {
+            citizen: Some(4),
+            profile: Some(json!({
+                "given_name": "Mira", "family_name": "Kalover", "class": "middle",
+                "home": {"name_key": "building-home", "city_name": "Torva", "address": address},
+                "work": {"name_key": "building-bakery", "city_name": "Torva", "address": address},
+                "state": "at_home", "car": null, "parcels": null, "loyalty": null,
+            })),
+            ..default()
+        };
+        let texts = panel_texts(&sel);
+        let find = |part: &str| texts.iter().find(|(i, _, _)| *i == child(part)).unwrap().1.clone();
+        let Label::Text(home) = find("home") else { panic!() };
+        assert_eq!(home.key, "ui-address-lane");
+        assert!(home.args.contains(&("street".into(), TextArg::Name("Kalover".into()))));
+        assert!(home.args.contains(&("number".into(), TextArg::Name("12".into()))));
+        let Label::Text(work) = find("work") else { panic!() };
+        assert_eq!(work.key, "ui-citizen-work-address-lane");
+        assert!(work.args.contains(&("building".into(), TextArg::Key("building-bakery".into()))));
+
+        let person = |c: u64| json!({"citizen": c, "given_name": "A", "family_name": "B", "class": "poor"});
+        let mut sel = Selection::default();
+        sel.select_building(3);
+        sel.profile = Some(json!({
+            "name_key": "building-home", "city_name": "Torva", "address": address,
+            "residents_max": 4, "jobs": 0, "residents": [person(1), person(2), person(5)], "workers": [],
+        }));
+        let texts = building_texts(&sel, 2);
+        let find = |part: &str| texts.iter().find(|(i, _, _)| *i == building_child(part)).unwrap().1.clone();
+        let Label::Text(count) = find("count") else { panic!() };
+        assert_eq!(count.key, "ui-building-residents");
+        assert_eq!(count.args, vec![("count".into(), TextArg::Number(3)), ("max".into(), TextArg::Number(4))]);
+        let Label::Text(more) = find("more") else { panic!() };
+        assert_eq!(more.args, vec![("count".into(), TextArg::Number(1))]);
+        assert_eq!(find("address").key(), Some("ui-address-lane"));
+        // a citizen and a building are never selected together
+        sel.select(1, false);
+        assert_eq!((sel.citizen, sel.building), (Some(1), None));
+    }
+
+    #[test]
+    fn a_ray_picks_the_nearest_house_it_meets() {
+        let near = HouseBox { building: 1, base: Vec3::new(0.0, 0.0, 0.0), half: Vec2::new(5.0, 4.0), yaw: 0.6, height: 9.0 };
+        let far = HouseBox { building: 2, base: Vec3::new(0.0, 0.0, -30.0), half: Vec2::new(5.0, 4.0), yaw: 0.0, height: 14.0 };
+        let houses = Houses(vec![far, near]);
+        let ray = |o: Vec3, to: Vec3| Ray3d::new(o, Dir3::new(to - o).unwrap());
+        // from the front, through both: the near one
+        assert_eq!(houses.pick(ray(Vec3::new(0.0, 5.0, 40.0), Vec3::new(0.0, 5.0, -40.0))), Some(1));
+        // above the near roof, onto the far wall
+        assert_eq!(houses.pick(ray(Vec3::new(0.0, 10.0, 40.0), Vec3::new(0.0, 10.0, -40.0))), Some(2));
+        // beside both
+        assert_eq!(houses.pick(ray(Vec3::new(20.0, 5.0, 40.0), Vec3::new(20.0, 5.0, -40.0))), None);
+        // the turned box: a corner sticks out where the unturned one would not
+        let c = near.corners()[0];
+        assert!(c.y.abs() < 1e-4 && (near.corners()[4].y - 9.0).abs() < 1e-4, "{:?}", near.corners());
+        let corner = Vec3::new(c.x, 1.0, c.z) * 0.98;
+        assert_eq!(houses.pick(ray(corner + Vec3::Y * 50.0, corner)), Some(1));
+    }
+
+    #[test]
     fn every_state_has_a_text_key() {
         let ftl = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../locales/de/ui.ftl")).unwrap();
         for state in ["at_home", "at_work", "at_shop"] {
@@ -605,6 +990,11 @@ mod tests {
         for class in ["poor", "middle", "wealthy"] {
             let key = format!("ui-citizen-class-{class}");
             assert!(ftl.contains(&format!("{key} =")), "{key}");
+        }
+        for road in ["lane", "street", "main"] {
+            for key in [format!("ui-address-{road}"), format!("ui-citizen-work-address-{road}")] {
+                assert!(ftl.contains(&format!("{key} =")), "{key}");
+            }
         }
     }
 

@@ -258,6 +258,7 @@ impl Game {
             }
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
             "citizen.profile" => self.q_citizen_profile(arg_u64(args, "citizen")?),
+            "building.profile" => self.q_building_profile(arg_u64(args, "building")?),
             "city.cars" => self.q_city_cars(arg_u64(args, "city")?),
             "city.route" => self.q_city_route(arg_u64(args, "from")?, arg_u64(args, "to")?),
             "car.trip" => self.q_car_trip(arg_u64(args, "car")?),
@@ -1297,19 +1298,7 @@ impl Game {
         }
         let i = id as usize;
         let (given, family) = crate::citizens::name_of(self.state.settings.seed, self.worldgen(), id as u32);
-        let types: Vec<_> = self.content.buildings.keys().collect();
-        let place = |b: u32| {
-            let building = &self.state.buildings[b as usize];
-            let ty = types[building.type_index as usize];
-            json!({
-                "building": b,
-                "type": ty,
-                "name_key": self.content.buildings[ty].name_key,
-                "kind": building.kind,
-                "city": building.city,
-                "city_name": self.state.cities[building.city.index()].name,
-            })
-        };
+        let place = |b: u32| self.building_place(b);
         let state = match CitizenState::from_u8(c.state[i]) {
             CitizenState::AtHome => "at_home",
             CitizenState::AtWork => "at_work",
@@ -1334,6 +1323,49 @@ impl Game {
             "loyalty": Value::Null,
             "missing": ["parcels", "loyalty"],
         }))
+    }
+
+    /// A building as the panels show it: type, name key, kind, city and
+    /// its address (street name, class, house number; null off a street).
+    fn building_place(&self, b: u32) -> Value {
+        let building = &self.state.buildings[b as usize];
+        let ty = self.content.buildings.keys().nth(building.type_index as usize).expect("type index");
+        let address = self.addresses[building.city.index()]
+            .of_plot(building.plot)
+            .map(|(street, number)| json!({"street": street.name, "class": street.class, "number": number}));
+        json!({
+            "building": b,
+            "type": ty,
+            "name_key": self.content.buildings[ty].name_key,
+            "kind": building.kind,
+            "city": building.city,
+            "city_name": self.state.cities[building.city.index()].name,
+            "address": address,
+        })
+    }
+
+    /// A building with the citizens who live or work there, by name.
+    fn q_building_profile(&self, id: u64) -> Result<Value, QueryError> {
+        if id as usize >= self.state.buildings.len() {
+            return Err(QueryError::NotFound { kind: "building", id });
+        }
+        let b = id as u32;
+        let c = &self.state.citizens;
+        let (seed, wg) = (self.state.settings.seed, self.worldgen());
+        let person = |i: usize| {
+            let (given, family) = crate::citizens::name_of(seed, wg, i as u32);
+            let class = ["poor", "middle", "wealthy"][c.class[i] as usize];
+            json!({"citizen": i, "given_name": given, "family_name": family, "class": class})
+        };
+        let residents: Vec<Value> = (0..c.len()).filter(|&i| c.home[i] == b).map(person).collect();
+        let workers: Vec<Value> = (0..c.len()).filter(|&i| c.work[i] == b).map(person).collect();
+        let building = &self.state.buildings[id as usize];
+        let mut v = self.building_place(b);
+        v["residents_max"] = json!(building.residents);
+        v["jobs"] = json!(building.workers);
+        v["residents"] = json!(residents);
+        v["workers"] = json!(workers);
+        Ok(v)
     }
 
     fn q_firm_licenses(&self, firm: FirmId) -> Value {

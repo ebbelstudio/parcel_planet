@@ -7,7 +7,7 @@
 
 use crate::roads::{Access, NONE, P, RoadNet, cumulative, dist, point_at, right, unit};
 use crate::town::{Access as PlotAccess, CityStreets, RoadClass, Yard};
-use content::TrafficBalance;
+use crate::params::TrafficBalance;
 use serde::Serialize;
 
 /// Kind of a parking stand.

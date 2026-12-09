@@ -199,7 +199,9 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
     s.citizens = Some(60_000);
     let g = Game::new(s, Arc::new(c)).expect("game starts").0;
     let apart = i64::from(g.worldgen().streets.junction_apart_m) * 10;
-    let (mut slanted, mut cut_blocks) = (0, 0);
+    let (mut slanted, mut cut_blocks, mut opened) = (0, 0, 0);
+    let mut longest = 0;
+    let square_cut = g.worldgen().streets.net.square_cut_m as i32 / 2 * 2 * 10;
     for st in &g.state().streets {
         let mut arms = vec![0; st.nodes.len()];
         for s in &st.segments {
@@ -257,11 +259,19 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
                 assert!(cell.diagonals.iter().all(Option::is_none));
                 continue;
             }
-            cut_blocks += 1;
             assert_eq!(cuts.len(), 1, "one corner is cut off: {cell:?}");
             let k = cuts[0];
             let leg = i32::from(cell.cut[k]);
             assert_eq!(leg % 20, 0, "legs in whole cells: {cell:?}");
+            // At the corner of the market or of a small square the cut
+            // is short and no street runs along it.
+            if cell.diagonals[k].is_none() {
+                assert_eq!(leg, square_cut, "{cell:?}");
+                opened += 1;
+                continue;
+            }
+            cut_blocks += 1;
+            longest = longest.max(leg);
             assert!(leg <= cell.rect.w_dm.min(cell.rect.h_dm), "{cell:?}");
             // A trapezoid keeps a side along its upper street.
             assert!(cell.rect.w_dm.max(cell.rect.h_dm) - leg >= 300, "{cell:?}");
@@ -271,6 +281,13 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
     }
     assert!(slanted >= 8, "{slanted} stretches of diagonal streets");
     assert!(cut_blocks >= 8, "{cut_blocks} blocks with a corner cut off");
+    println!("{opened} corners cut off at the market and the squares");
+    // A band at a diagonal is split into rows even where the streets
+    // from the other side leave few places free: no triangle as deep as
+    // a whole band is left, with a middle no plot reaches (was up to 388 m).
+    println!("longest leg cut off at a diagonal: {longest} dm");
+    assert!(longest <= 1200, "a block loses {longest} dm to a diagonal");
+    assert!(opened >= 4, "{opened} corners open up a market or a square");
 }
 
 /// Keith, 09.12.2026: towns are not built in blocks only. Outside the

@@ -5,7 +5,7 @@ Stand 08.12.2026, Vorgaben von Keith vom 08.12.2026:
 - Sie steigen sichtbar in ihre Autos ein und aus: vom Haus zum Auto, einsteigen, am Ziel aussteigen und zum Gebäude gehen.
 - Bewegungen in der Stadt laufen langsamer als die Uhr (Weg 1), damit Autos bei Normaltempo nicht rasen.
 
-Zuständig ist das Fundament (`crates/sim/src/walkways.rs`, `crates/sim/src/pedestrians.rs`, Ampeln in `crates/sim/src/roads.rs`). Die Darstellung spielt die Wege nach den Abfragen unten ab und entscheidet selbst nichts. Werte stehen in `balance/traffic.ron`.
+Zuständig ist das Fundament (`engine/townkit/src/walkways.rs`, `engine/townkit/src/pedestrians.rs`, Ampeln in `engine/townkit/src/roads.rs`). Die Darstellung spielt die Wege nach den Abfragen unten ab und entscheidet selbst nichts. Werte stehen in `balance/traffic.ron`.
 
 ## Straßenzeit
 

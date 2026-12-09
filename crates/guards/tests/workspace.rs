@@ -49,6 +49,7 @@ fn sim_stays_engine_free() {
         "crates/sim/Cargo.toml",
         "crates/protocol/Cargo.toml",
         "crates/content/Cargo.toml",
+        "engine/townkit/Cargo.toml",
     ] {
         for dep in dependencies(manifest) {
             for banned in ["bevy", "wgpu", "winit", "tokio", "reqwest", "rand"] {
@@ -68,6 +69,7 @@ fn game_logic_crates_deny_float_arithmetic() {
         "engine/det/src/lib.rs",
         "engine/grid/src/lib.rs",
         "engine/blueprint/src/lib.rs",
+        "engine/townkit/src/lib.rs",
     ] {
         assert!(
             read(lib).contains("#![deny(clippy::float_arithmetic)]"),

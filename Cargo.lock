@@ -2240,6 +2240,7 @@ dependencies = [
  "half",
  "l10n",
  "memory-stats",
+ "orbitcam",
  "procgen",
  "protocol",
  "ron",
@@ -2366,6 +2367,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "townkit",
 ]
 
 [[package]]
@@ -4614,6 +4616,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbitcam"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ordered-float"
 version = "5.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5302,6 +5313,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "townkit",
  "tracing",
 ]
 
@@ -5754,6 +5766,14 @@ dependencies = [
  "serde_json",
  "telemetry",
  "tempfile",
+]
+
+[[package]]
+name = "townkit"
+version = "0.1.0"
+dependencies = [
+ "det",
+ "serde",
 ]
 
 [[package]]

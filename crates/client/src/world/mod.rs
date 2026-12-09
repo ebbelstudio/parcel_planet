@@ -571,7 +571,7 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         affects_lightmapped_meshes: true,
     });
     world.insert_resource(ClearColor(palette.get(&style.clear_color)));
-    let cam = camera::CityCamera::start(style);
+    let cam = camera::start(style);
     let transform = cam.transform(0.0);
     world.spawn((lens(style, palette), transform, cam));
 
@@ -1453,7 +1453,31 @@ fn populate(
         debug!(system = "client", in_street = ?in_street, "houses stand in a street's space");
     }
     view.in_street = in_street;
+    world.insert_resource(house_boxes(&plot_list, frame, grid, &style.selection));
     items
+}
+
+/// Boxes of the houses on the plots for picking and outlining
+/// (`select::Houses`): the house the game gives, else the whole plot (a
+/// hall's yard is picked with it); storeys give the height.
+fn house_boxes(plots: &[plots::Plot], frame: WorldFrame, grid: &HeightGrid, s: &style::SelectionStyle) -> select::Houses {
+    select::Houses(
+        plots
+            .iter()
+            .filter_map(|p| {
+                let building = p.building?;
+                let (centre, w, d) = p.house.unwrap_or((p.centre, p.width, p.depth));
+                let height = if p.storeys == 0 { s.hall_m } else { f32::from(p.storeys) * s.storey_m + s.roof_m };
+                Some(select::HouseBox {
+                    building,
+                    base: frame.to_scene(centre.0, centre.1, grid.height_at(centre.0, centre.1)),
+                    half: Vec2::new(w * 0.5, d * 0.5),
+                    yaw: p.yaw(),
+                    height,
+                })
+            })
+            .collect(),
+    )
 }
 
 /// Runs the game at normal speed and collects the events of this frame.

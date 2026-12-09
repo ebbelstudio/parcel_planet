@@ -403,7 +403,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
     }
     let cell = g.worldgen().build_grid.module_m as i32 * 10;
     for (layout, city) in st.streets.iter().zip(&st.cities) {
-        assert_eq!(layout.city, city.id);
+        assert_eq!(layout.city, city.id.0);
         let has_centre = city.population >= sg.centre.min_population;
         // (A town whose middle lies on a bank has no room for a market.)
         assert!(layout.square.is_some() <= has_centre, "{}", city.population);
@@ -1998,7 +1998,8 @@ fn plots_along_a_diagonal_street_face_it() {
     let g = game(5, 4, 60_000);
     let mut turned = 0;
     for st in &g.state().streets {
-        for p in st.plots.iter().filter(|p| p.front_deg % 90 != 0) {
+        // (At a corner cut off without a street the plots face a square.)
+        for p in st.plots.iter().filter(|p| p.front_deg % 90 != 0 && !p.on_path) {
             turned += 1;
             let s = &st.segments[p.segment as usize];
             let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);

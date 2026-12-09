@@ -553,7 +553,7 @@ Regeln, damit es so bleibt:
 
 ## Schnittstellen
 
-Der Generator ist ein eigenes Modul der Simulation (`crates/sim/src/town/`, ein Untermodul je Schritt). Er bekommt einen Bauplatz von der Welt, liefert einen Plan an die Simulation und über Abfragen an Client und Testschnittstelle. procgen und Client rechnen nie selbst am Plan.
+Der Generator ist ein eigenes Modul der Simulation (`engine/townkit/src/town/`, ein Untermodul je Schritt). Er bekommt einen Bauplatz von der Welt, liefert einen Plan an die Simulation und über Abfragen an Client und Testschnittstelle. procgen und Client rechnen nie selbst am Plan.
 
 ### Von der Welt zur Stadt
 

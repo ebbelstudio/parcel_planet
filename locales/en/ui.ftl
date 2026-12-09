@@ -172,8 +172,8 @@ ui-citizen-class = Social class
 ui-citizen-class-poor = Modest means
 ui-citizen-class-middle = Middle class
 ui-citizen-class-wealthy = Wealthy
-ui-citizen-home = Lives in
-ui-citizen-work = Works at
+ui-citizen-home = Home
+ui-citizen-work = Workplace
 ui-citizen-no-work = Out of work
 ui-citizen-place = { $building } in { $city }
 ui-citizen-now = Right now
@@ -191,3 +191,18 @@ ui-citizen-loyalty = Loyalty to delivery services
 ui-citizen-no-data = No data yet
 ui-citizen-follow = Follow with camera
 ui-citizen-following = Camera follows
+# Address: street name from the city, ending by kind of street
+ui-address-lane = { $number } { $street } Lane
+ui-address-street = { $number } { $street } Street
+ui-address-main = { $number } { $street } Avenue
+ui-citizen-work-address-lane = { $building }, { $number } { $street } Lane
+ui-citizen-work-address-street = { $building }, { $number } { $street } Street
+ui-citizen-work-address-main = { $building }, { $number } { $street } Avenue
+
+## Selected building (click on a house)
+ui-building-title = Building
+ui-building-no-address = No address, { $city }
+ui-building-residents = Residents: { $count } of { $max }
+ui-building-workers = Staff: { $count } of { $max }
+ui-building-nobody = Nobody
+ui-building-more = and { $count } more

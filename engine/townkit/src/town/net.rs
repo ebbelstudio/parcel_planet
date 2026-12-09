@@ -14,9 +14,9 @@
 use super::geom::{Grid, P, dist2, in_core};
 use super::site::{DRY, RIVER, SEA, SiteMap};
 use super::{RoadClass, Site};
+use crate::params::StreetGen;
 use crate::rng::Rng;
 use crate::trig::{angle_of, dir};
-use content::StreetGen;
 use std::collections::BTreeMap;
 
 /// A street as a polyline.
@@ -926,7 +926,42 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 return Some(rows);
             }
         }
-        None
+        if !slanted {
+            return None;
+        }
+        // No even rows fit between the streets that end on the diagonal
+        // from its other side: rather than leave one triangle as deep as
+        // the band, with a middle no plot reaches, take row by row the
+        // street that fits nearest to a row of the usual depth.
+        let least = (lo * 3 / 4 / self.step).max(1) * self.step;
+        let want = (3 * lo + hi) / 4;
+        let (mut rows, mut from) = (Vec::new(), band.q);
+        let end = band.q + band.t;
+        loop {
+            let most = end - from - gap - least;
+            let fitting = |net: &Self, d: i64, crossing: bool| {
+                let axis = from + d + gap / 2;
+                net.fits(qd, true, axis, &[sides.0, sides.1])
+                    && (crossing || !net.meets(qd, true, axis, &[sides.0]))
+            };
+            let depths = || {
+                (0..)
+                    .map(|i| least + i * self.step)
+                    .take_while(|&d| d <= most)
+            };
+            let next = [false, true].into_iter().find_map(|crossing| {
+                depths()
+                    .filter(|&d| fitting(self, d, crossing))
+                    .min_by_key(|&d| (d - want).abs())
+            });
+            let Some(d) = next else {
+                break;
+            };
+            rows.push(d);
+            from += d + gap;
+        }
+        rows.push(end - from);
+        (rows.len() > 1).then_some(rows)
     }
 
     /// Building land that stands: inside the town, all of it dry with a

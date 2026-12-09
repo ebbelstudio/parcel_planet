@@ -23,7 +23,7 @@ use crate::roads::{
     right, slice, unit,
 };
 use crate::town::CityStreets;
-use content::TrafficBalance;
+use crate::params::TrafficBalance;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 

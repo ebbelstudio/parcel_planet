@@ -9,7 +9,7 @@
 use super::geom::CellRect;
 use super::{Block, BlockKind, Plot, Site, Yard};
 use crate::rng::Rng;
-use content::StreetGen;
+use crate::params::StreetGen;
 
 /// Side of a block or plot, in the order the sides of a block are given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -341,8 +341,8 @@ impl Shape {
     pub fn plot(
         &self,
         kind: Use,
-        style: &content::PlotStyle,
-        p: &content::StreetGen,
+        style: &crate::params::PlotStyle,
+        p: &crate::params::StreetGen,
         m: (i32, i32),
         central: bool,
         block: u32,
@@ -408,7 +408,7 @@ impl Shape {
             house: None,
             outbuilding: None,
             storeys: 0,
-            ground_use: content::GroundUse::Home,
+            ground_use: crate::params::GroundUse::Home,
             ground_building: None,
             hall_yard: None,
             stalls: 0,
@@ -503,13 +503,18 @@ fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
     // turned to face it. Turned plots are rectangles between points of
     // the grid: `deep` steps deep, and as far from the ends of the
     // diagonal, where the land behind them runs out.
+    // A large corner takes deeper plots, up to the deepest of the style
+    // (in an estate as deep as leaves half the diagonal for fronts): less
+    // land stays empty behind the row.
     let m = style.module_dm.max(1);
-    let deep = (least * 1000 + m * DIAGONAL - 1) / (m * DIAGONAL);
+    let shallow = (least * 1000 + m * DIAGONAL - 1) / (m * DIAGONAL);
+    let deepest = (i64::from(style.depth_max_dm) * 1000 / i64::from(m * DIAGONAL)) as i32;
+    let deep = (leg / m / 4).min(deepest).max(shallow);
     let row = CellRect {
         x_dm: b.x_dm,
         y_dm: b.y_dm,
         w_dm: (leg / m - 2 * deep) * m,
-        h_dm: least,
+        h_dm: (deep * DIAGONAL / 1000 * m).max(least),
     };
     let parts = [
         (beside, [s, e, n, false], false),
@@ -759,7 +764,7 @@ pub fn layout(
     let mut order: Vec<usize> = (0..blocks.len()).collect();
     order.sort_by_key(|&b| {
         let o = &blocks[b];
-        let estate = o.zone >= content::Zone::Trade;
+        let estate = o.zone >= crate::params::Zone::Trade;
         let far = o.cells.first().map_or(0, |c| {
             let (dx, dy) = (
                 i64::from(c.rect.x_dm + c.rect.w_dm / 2 - m.0),
@@ -789,7 +794,7 @@ pub fn layout(
         if block.kind != BlockKind::Housing {
             continue;
         }
-        let estate = block.zone >= content::Zone::Trade;
+        let estate = block.zone >= crate::params::Zone::Trade;
         let (fronts, plot_style, kind) = if estate {
             (&estate_fronts, &p.plots, Use::Detached)
         } else if block.central && !row_queue.is_empty() {
@@ -1020,7 +1025,11 @@ pub fn layout(
             let segment = side
                 .and_then(|s| first_seg.get(s.segment as usize).copied())
                 .unwrap_or(0);
-            plots.push(shape.plot(kind, plot_style, p, m, central, bi as u32, segment, rng));
+            let mut plot = shape.plot(kind, plot_style, p, m, central, bi as u32, segment, rng);
+            // A corner cut off without a street (at a square): the plots
+            // face the open corner and belong to the nearest street.
+            plot.on_path = side.is_none_or(|s| s.usage == super::RoadUse::Footpath);
+            plots.push(plot);
         }
         // Neighbours in a row, seen from the road: plots that face the
         // same way and share an end of their fronts.

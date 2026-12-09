@@ -218,8 +218,13 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "citizen.profile",
-        description: "What the view shows of a selected citizen: given and family name, sex, class, home and workplace (type, name key, city), what they do now, own car; parcels and loyalty stay null until shipments and brand loyalty exist (listed in missing).",
+        description: "What the view shows of a selected citizen: given and family name, sex, class, home and workplace (type, name key, city, address), what they do now, own car; parcels and loyalty stay null until shipments and brand loyalty exist (listed in missing).",
         example_args: r#"{"citizen": 0}"#,
+    },
+    QueryInfo {
+        name: "building.profile",
+        description: "What the view shows of a selected building: type, name key, city, address (street name, class, house number) and the citizens who live and work there by name.",
+        example_args: r#"{"building": 0}"#,
     },
     QueryInfo {
         name: "city.cars",

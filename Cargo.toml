@@ -11,6 +11,8 @@ publish = false
 [workspace.dependencies]
 det = { path = "engine/det" }
 meshkit = { path = "engine/meshkit" }
+orbitcam = { path = "engine/orbitcam" }
+townkit = { path = "engine/townkit" }
 sim = { path = "crates/sim" }
 protocol = { path = "crates/protocol" }
 l10n = { path = "engine/l10n" }
@@ -62,6 +64,9 @@ opt-level = 2
 # Tests and tools are fast to build; the simulation is always optimized a bit
 # so that debug test runs stay inside the time budget.
 [profile.dev.package.sim]
+opt-level = 1
+
+[profile.dev.package.townkit]
 opt-level = 1
 
 # The world generator is number crunching over hundreds of thousands of cells.

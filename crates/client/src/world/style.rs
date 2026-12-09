@@ -296,6 +296,13 @@ pub struct SelectionStyle {
     pub slack_px: f32,
     /// Following starts no farther away than this.
     pub follow_distance_m: f32,
+    /// Box of a house for picking and its outline: height of a storey, of
+    /// the roof on top, and of a building without storeys (a hall).
+    pub storey_m: f32,
+    pub roof_m: f32,
+    pub hall_m: f32,
+    /// People listed by name in the building panel; the rest are counted.
+    pub people_shown: usize,
 }
 
 /// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.
@@ -493,20 +500,8 @@ pub struct PlotStyle {
     pub wedge_max_m: f64,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CameraStyle {
-    pub pitch_deg: f32,
-    pub min_pitch_deg: f32,
-    pub max_pitch_deg: f32,
-    pub start_distance_m: f32,
-    pub min_distance_m: f32,
-    pub max_distance_m: f32,
-    pub zoom_factor: f32,
-    pub pan_speed: f32,
-    pub rotate_speed_deg: f32,
-    pub fov_deg: f32,
-}
+/// Limits and speeds of the city camera (engine crate `orbitcam`).
+pub type CameraStyle = orbitcam::OrbitSettings;
 
 /// The planet around the city (`world::globe_view`).
 #[derive(Clone, Debug, Deserialize)]
