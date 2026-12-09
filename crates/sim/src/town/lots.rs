@@ -42,6 +42,9 @@ pub struct LotStyle<'s> {
     pub fronts_dm: &'s [i32],
     /// Deepest plot; a block deeper than two of them keeps a green middle.
     pub depth_max_dm: i32,
+    /// Shallowest plot; a block too shallow for two rows has one, from
+    /// street to street.
+    pub depth_min_dm: i32,
     /// Module of the building grid (a cell).
     pub module_dm: i32,
     /// Where two streets meet stands a corner house on a plot of its own,
@@ -115,6 +118,7 @@ fn cut_wide(
     let c = style.corner_dm / m * m;
     // Depth of two rows back to back, or of one, with a green rest.
     let pair = |a: bool, b: bool, across: i32| match (a, b) {
+        (true, true) if across < 2 * style.depth_min_dm => (across, 0),
         // (A rest too narrow for a garden goes to the plots.)
         (true, true) if across <= 2 * dmax + lo => {
             let near = across / 2 / m * m;
@@ -560,6 +564,7 @@ pub fn layout(
                 plot_style.depth_max_m as i32 * 10
             },
             module_dm: module,
+            depth_min_dm: plot_style.depth_min_m as i32 * 10,
             corner_dm: if kind == Use::Row {
                 plot_style.corner_m as i32 * 10
             } else {
@@ -809,6 +814,7 @@ mod tests {
         depth_max_dm: 320,
         module_dm: 20,
         corner_dm: 0,
+        depth_min_dm: 160,
     };
 
     fn touches(l: &CellRect, b: &CellRect, side: Side) -> bool {
