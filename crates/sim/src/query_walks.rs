@@ -153,7 +153,12 @@ impl Game {
             .filter(|(_, j)| j.signal)
             .map(|(ji, j)| {
                 let ji = ji as u32;
-                let (green, until) = net.signal_state(ji, now);
+                let (signal, until) = net.signal_state(ji, now);
+                let (green, clearing) = match signal {
+                    crate::roads::Signal::Green(k) => (Some(k), None),
+                    crate::roads::Signal::Clear(k) => (None, Some(k)),
+                    crate::roads::Signal::Walk => (None, None),
+                };
                 let arms: Vec<Value> = j
                     .arms
                     .iter()
@@ -173,7 +178,8 @@ impl Game {
                             "way": a.way,
                             "heading_deg": crate::trig::angle_of(a.out.0, a.out.1),
                             "stop_line": stop,
-                            "green_from_ms": k as u64 * net.car_green_ms,
+                            "green_from_ms": k as u64 * net.arm_phase_ms(),
+                            "clear_from_ms": k as u64 * net.arm_phase_ms() + net.car_green_ms,
                         })
                     })
                     .collect();
@@ -183,12 +189,14 @@ impl Game {
                     "cycle_ms": net.signal_cycle(ji),
                     "offset_ms": j.signal_offset_ms % net.signal_cycle(ji).max(1),
                     "car_green_ms": net.car_green_ms,
+                    "car_clear_ms": net.car_clear_ms,
                     "walk_green_ms": net.walk_green_ms,
-                    "walk_from_ms": j.arms.len() as u64 * net.car_green_ms,
+                    "walk_from_ms": j.arms.len() as u64 * net.arm_phase_ms(),
                     "arms": arms,
                     "now": {
                         "green_arm": green,
-                        "walk": green.is_none(),
+                        "clearing_arm": clearing,
+                        "walk": signal == crate::roads::Signal::Walk,
                         "until_ms": until,
                     },
                 })
@@ -197,7 +205,7 @@ impl Game {
         json!({
             "city": city,
             "now_ms": now,
-            "rule": "phase at t: (t + offset_ms) mod cycle_ms; arm k green from k * car_green_ms for car_green_ms, people from walk_from_ms",
+            "rule": "phase at t: (t + offset_ms) mod cycle_ms; arm k green from green_from_ms for car_green_ms, then amber and all red (cars clear the junction) for car_clear_ms; people from walk_from_ms for walk_green_ms",
             "signals": lights,
         })
     }

@@ -133,9 +133,10 @@ impl Module {
 /// The plot a kit house is assembled for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KitLot {
-    /// Width along the street; whole grid cells.
-    pub w: f32,
-    pub d: f32,
+    /// Grid cells along the street (at least two).
+    pub cols: u16,
+    /// Grid cells from the street to the yard (at least two).
+    pub rows: u16,
     pub storeys: u8,
     pub ground: GroundUse,
     /// No neighbour on the +X side.
@@ -144,12 +145,82 @@ pub struct KitLot {
     pub open_right: bool,
     /// Stable key of the house (building or plot id).
     pub key: u64,
+    /// How the cells of the plot are stretched on the planet.
+    pub stretch: Stretch,
+}
+
+/// The footprint of a house is a rectangle of grid cells, and a cell of the
+/// planet grid is always `kit.grid` from north to south but between 5 %
+/// narrower and 5 % wider from east to west. The house is planned on the
+/// nominal cells and stretched as a whole, so that it fills its cells
+/// exactly and meets its neighbours and the street without a gap.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stretch {
+    /// Factor along the street (X of the house).
+    pub along: f32,
+    /// Factor from street to yard (Z of the house).
+    pub across: f32,
+}
+
+impl Default for Stretch {
+    fn default() -> Self {
+        Self { along: 1.0, across: 1.0 }
+    }
+}
+
+impl Stretch {
+    /// The stretch in a grid row whose cells are `row_factor_ppm` millionths
+    /// of the nominal cell wide (`PlanetGrid::row_factor_ppm`), for a house
+    /// whose street runs east-west (`true`) or north-south.
+    pub fn of_row(row_factor_ppm: u32, street_east_west: bool) -> Self {
+        let f = row_factor_ppm as f32 / 1e6;
+        if street_east_west { Self { along: f, across: 1.0 } } else { Self { along: 1.0, across: f } }
+    }
+
+    pub fn apply(self, p: V3) -> V3 {
+        [p[0] * self.along, p[1], p[2] * self.across]
+    }
+
+    /// Scale of a module or mesh that stands in the house frame turned by a
+    /// multiple of a right angle, in its own frame.
+    pub fn scale(self, yaw: f32) -> V3 {
+        if yaw.sin().abs() > 0.5 { [self.across, 1.0, self.along] } else { [self.along, 1.0, self.across] }
+    }
+
+    fn is_none(self) -> bool {
+        self == Self::default()
+    }
 }
 
 impl KitLot {
-    /// A house inside a row.
-    pub fn new(w: f32, d: f32, storeys: u8, ground: GroundUse, key: u64) -> Self {
-        Self { w, d, storeys: storeys.max(1), ground, open_left: false, open_right: false, key }
+    /// A house inside a row on `cols` by `rows` grid cells.
+    pub fn new(cols: u16, rows: u16, storeys: u8, ground: GroundUse, key: u64) -> Self {
+        Self { cols: cols.max(2), rows: rows.max(2), storeys: storeys.max(1), ground, open_left: false, open_right: false, key, stretch: Stretch::default() }
+    }
+
+    /// The lot for a plot measured in metres, on the whole cells it covers.
+    pub fn from_metres(kit: &Kit, w: f32, d: f32, storeys: u8, ground: GroundUse, key: u64) -> Self {
+        Self::new(kit.cells(w), kit.cells(d), storeys, ground, key)
+    }
+
+    pub fn stretched(mut self, stretch: Stretch) -> Self {
+        self.stretch = stretch;
+        self
+    }
+
+    /// Nominal width along the street.
+    pub fn w(&self, kit: &Kit) -> f32 {
+        kit.span(self.cols)
+    }
+
+    /// Nominal depth.
+    pub fn d(&self, kit: &Kit) -> f32 {
+        kit.span(self.rows)
+    }
+
+    /// Width and depth on the planet, with the stretch of the grid row.
+    pub fn size(&self, kit: &Kit) -> [f32; 2] {
+        [self.w(kit) * self.stretch.along, self.d(kit) * self.stretch.across]
     }
 
     pub fn open(mut self, left: bool, right: bool) -> Self {
@@ -215,14 +286,14 @@ impl KitHouse {
 /// Plans the house for `lot`: same seed and key, same house.
 pub fn plan(kit: &Kit, seed: u64, lot: &KitLot) -> KitHouse {
     let mut rng = Rng::for_object(seed, "modkit", &[lot.key]);
-    let g = kit.num("kit.grid");
     let storey = kit.num("kit.storey_h");
-    let cells = ((lot.w / g + 0.01).floor() as usize).max(2);
+    let cells = usize::from(lot.cols);
+    let depth = lot.d(kit);
     let trade = lot.ground != GroundUse::Home;
     let ground_h = if trade { kit.num("kit.shop_h") } else { storey };
     let wall_h = ground_h + storey * f32::from(lot.storeys - 1);
     let pitch = kit.num("kit.roof_pitch_deg").to_radians().tan();
-    let roof_h = (lot.d / 2.0 * pitch).min(kit.num("house.roof_max_h"));
+    let roof_h = (depth / 2.0 * pitch).min(kit.num("house.roof_max_h"));
 
     let brick = rng.chance(kit.num("house.brick_share"));
     let wall = *rng.pick(kit.colors(if brick { "house.brick" } else { "house.plaster" }));
@@ -240,7 +311,7 @@ pub fn plan(kit: &Kit, seed: u64, lot: &KitLot) -> KitHouse {
         metal: *rng.pick(kit.colors("house.rail")),
     };
     let mut h = KitHouse { lot: *lot, cells, tint, ground_h, wall_h, roof_h, placements: Vec::new(), door_cell: 0, trade_cell: None };
-    let (front, back) = (lot.d / 2.0, -lot.d / 2.0);
+    let (front, back) = (depth / 2.0, -depth / 2.0);
 
     // One window type per house, with a chance of the other on single storeys.
     let shutters = rng.chance(kit.num("kit.p_shutters"));
@@ -541,7 +612,7 @@ pub fn shell(kit: &Kit, h: &KitHouse) -> Mesh {
     let mut m = Mesh::new();
     let g = kit.num("kit.grid");
     let hw = h.cells as f32 * g / 2.0;
-    let hd = h.lot.d / 2.0;
+    let hd = h.lot.d(kit) / 2.0;
     let pitch = kit.num("kit.roof_pitch_deg").to_radians().tan();
     let run = h.roof_h / pitch;
     let top = h.wall_h + h.roof_h;
@@ -590,7 +661,8 @@ pub fn assemble(kit: &Kit, h: &KitHouse) -> Mesh {
 pub fn assemble_parts(kit: &Kit, h: &KitHouse) -> House {
     let mut m = shell(kit, h);
     let mut doors = Vec::new();
-    let front = h.lot.d / 2.0;
+    let st = h.lot.stretch;
+    let front = h.lot.d(kit) / 2.0;
     let door_x = h.cell_x(kit, h.door_cell, 1);
     let mut cache: Vec<(Module, Mesh)> = Vec::new();
     for p in &h.placements {
@@ -600,9 +672,13 @@ pub fn assemble_parts(kit: &Kit, h: &KitHouse) -> House {
         let mesh = &cache.iter().find(|(k, _)| *k == p.module).expect("just cached").1;
         let place = Place::at(p.at).yaw(p.yaw);
         m.extend_placed(mesh, &place);
-        if let Some((leaf, hinge)) = door_leaf(p.module, &h.tint) {
+        if let Some((mut leaf, hinge)) = door_leaf(p.module, &h.tint) {
             let main = p.at[1] == 0.0 && (p.at[2] - front).abs() < 1e-4 && (p.at[0] - door_x).abs() < 1e-4;
-            doors.push(DoorLeaf { mesh: leaf, hinge: place.apply(hinge), yaw: p.yaw, open_yaw: FRAC_PI_2 * 0.95, main });
+            if !st.is_none() {
+                let s = st.scale(p.yaw);
+                leaf.deform(|q| [q[0] * s[0], q[1], q[2] * s[2]]);
+            }
+            doors.push(DoorLeaf { mesh: leaf, hinge: st.apply(place.apply(hinge)), yaw: p.yaw, open_yaw: FRAC_PI_2 * 0.95, main });
         }
     }
     m.socket("socket_door", [door_x, 0.0, front], [0.0, 0.0, 1.0]);
@@ -610,6 +686,9 @@ pub fn assemble_parts(kit: &Kit, h: &KitHouse) -> House {
     if let Some(c) = h.trade_cell {
         let cells = if h.lot.ground == GroundUse::Workshop { 2 } else { 1 };
         m.socket("socket_sign", [h.cell_x(kit, c, cells), h.ground_h - 0.5, front + 0.1], [0.0, 0.0, 1.0]);
+    }
+    if !st.is_none() {
+        m.deform(|p| st.apply(p));
     }
     House { body: m, doors }
 }
@@ -621,26 +700,28 @@ pub fn house(kit: &Kit, seed: u64, lot: &KitLot) -> Mesh {
 
 /// A row of kit houses wall to wall along X, centred on the origin.
 pub fn row(kit: &Kit, seed: u64, lots: &[KitLot]) -> Mesh {
-    let total: f32 = lots.iter().map(|l| l.w).sum();
+    let total: f32 = lots.iter().map(|l| l.size(kit)[0]).sum();
     let mut m = Mesh::new();
     // +X is left seen from the houses, so the row runs from +X to -X
     let mut x = total / 2.0;
     for (i, lot) in lots.iter().enumerate() {
         let lot = lot.open(i == 0, i + 1 == lots.len());
-        m.extend_placed(&house(kit, seed, &lot), &Place::at([x - lot.w / 2.0, 0.0, 0.0]));
-        x -= lot.w;
+        let w = lot.size(kit)[0];
+        m.extend_placed(&house(kit, seed, &lot), &Place::at([x - w / 2.0, 0.0, 0.0]));
+        x -= w;
     }
     m
 }
 
 /// What the view (or a preview tool) needs to build the house from the
-/// delivered modules: per module its template id, pivot and yaw, the colour
-/// of every role (linear RGB), and [`code_parts`] for everything else.
+/// delivered modules: per module its template id, pivot, yaw and scale (the
+/// stretch of the grid row), the colour of every role (linear RGB), and
+/// [`code_parts`] for everything else.
 pub fn plan_json(kit: &Kit, h: &KitHouse) -> serde_json::Value {
     let t = &h.tint;
     let roles = [("wall", t.wall), ("trim", t.trim), ("glass", t.glass), ("frame", t.frame), ("door", t.door), ("accent", t.accent), ("roof", t.roof), ("metal", t.metal)];
     let tint: serde_json::Map<String, serde_json::Value> = roles.into_iter().map(|(name, c)| (name.to_string(), serde_json::json!(kit.palette.linear(c)[..3]))).collect();
-    let placements: Vec<serde_json::Value> = h.placements.iter().filter_map(|p| p.module.template().map(|id| serde_json::json!({"module": id, "at": p.at, "yaw": p.yaw}))).collect();
+    let placements: Vec<serde_json::Value> = h.placements.iter().filter_map(|p| p.module.template().map(|id| serde_json::json!({"module": id, "at": h.lot.stretch.apply(p.at), "yaw": p.yaw, "scale": h.lot.stretch.scale(p.yaw)}))).collect();
     serde_json::json!({"key": h.lot.key, "tint": tint, "placements": placements})
 }
 
@@ -650,6 +731,9 @@ pub fn code_parts(kit: &Kit, h: &KitHouse) -> Mesh {
     let mut m = shell(kit, h);
     for p in h.placements.iter().filter(|p| p.module.template().is_none()) {
         m.extend_placed(&placeholder(kit, p.module, &h.tint), &Place::at(p.at).yaw(p.yaw));
+    }
+    if !h.lot.stretch.is_none() {
+        m.deform(|p| h.lot.stretch.apply(p));
     }
     m
 }

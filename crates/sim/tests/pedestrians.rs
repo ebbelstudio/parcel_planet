@@ -208,7 +208,7 @@ fn cars_enter_junctions_with_lights_only_on_green() {
                 && net.junctions[j as usize].signal
             {
                 let (green, _) = net.signal_state(j, h.in_ms);
-                assert_eq!(green, Some(net.dirs[from as usize].to_arm));
+                assert_eq!(green, sim::roads::Signal::Green(net.dirs[from as usize].to_arm));
                 checked += 1;
             }
         }

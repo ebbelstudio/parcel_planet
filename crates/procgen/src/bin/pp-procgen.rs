@@ -63,20 +63,20 @@ fn main() {
             // four rows of three houses, then one house per ground-floor use
             for row in 0..8u64 {
                 let lots: Vec<KitLot> = if row < 4 {
-                    (0..3u64).map(|i| KitLot::new(6.0 + 2.0 * ((row + i) % 3) as f32, 10.0, 2 + ((row + 2 * i) % 3) as u8, uses[((row + i) % 4) as usize], 900 + row * 10 + i)).collect()
+                    (0..3u64).map(|i| KitLot::new(3 + ((row + i) % 3) as u16, 5, 2 + ((row + 2 * i) % 3) as u8, uses[((row + i) % 4) as usize], 900 + row * 10 + i)).collect()
                 } else {
-                    vec![KitLot::new(8.0, 9.0, 2 + (row % 2) as u8, uses[(row - 4) as usize], 950 + row)]
+                    vec![KitLot::new(4, 5, 2 + (row % 2) as u8, uses[(row - 4) as usize], 950 + row)]
                 };
-                let total: f32 = lots.iter().map(|l| l.w).sum();
+                let total: f32 = lots.iter().map(|l| l.w(&kit)).sum();
                 let (mut x, mut houses, mut code) = (total / 2.0, Vec::new(), Mesh::new());
                 for (i, lot) in lots.iter().enumerate() {
                     let h = plan(&kit, seed, &lot.open(i == 0, i + 1 == lots.len()));
-                    let at = [x - lot.w / 2.0, 0.0, 0.0];
+                    let at = [x - lot.w(&kit) / 2.0, 0.0, 0.0];
                     code.extend_placed(&code_parts(&kit, &h), &Place::at(at));
                     let mut j = plan_json(&kit, &h);
                     j["offset"] = json!(at);
                     houses.push(j);
-                    x -= lot.w;
+                    x -= lot.w(&kit);
                 }
                 let id = if row < 4 { format!("kitrow_{row}") } else { format!("kithouse_{}", ["home", "shop", "kiosk", "workshop"][(row - 4) as usize]) };
                 std::fs::write(format!("{dir}/{id}.code.glb"), procgen::glb::to_glb(&code, &kit.palette, &id)).expect("write glb");
