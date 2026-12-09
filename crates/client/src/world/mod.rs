@@ -24,6 +24,7 @@ pub mod camera;
 pub mod cover;
 pub mod frame;
 pub mod house_doors;
+pub mod lots;
 pub mod minimap;
 pub mod models;
 pub mod parked;
@@ -230,6 +231,7 @@ impl Plugin for WorldPlugin {
             MaterialPlugin::<build_grid::GridMaterial>::default(),
             anim::FigurePlugin { root: self.root.clone() },
             doors::DoorPlugin { root: self.root.clone() },
+            lots::LotPlugin,
         ))
             .insert_resource(style)
             .insert_resource(palette)
@@ -276,7 +278,7 @@ impl Plugin for WorldPlugin {
                 (
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
-                    camera::control.run_if(minimap::pointer_free),
+                    camera::control.run_if(minimap::pointer_free).run_if(lots::camera_free),
                     (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
