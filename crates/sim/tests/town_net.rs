@@ -37,8 +37,8 @@ fn at(st: &CityStreets, n: u32) -> (i64, i64) {
 
 /// Every street runs along a row or a column of the grid and takes up
 /// whole cells: both its edges lie on cell lines
-/// (docs/konzepte/bauraster.md). Diagonals are switched off in the data
-/// until the plots of blocks with a cut corner are laid out.
+/// (docs/konzepte/bauraster.md). The only other streets are diagonals at
+/// 45 degrees.
 #[test]
 fn streets_run_along_the_grid_in_whole_cells() {
     let g = game();
@@ -48,8 +48,13 @@ fn streets_run_along_the_grid_in_whole_cells() {
         assert!(st.segments.len() > 50, "a town has streets");
         for s in &st.segments {
             let (a, b) = (at(st, s.a), at(st, s.b));
+            let (dx, dy) = ((a.0 - b.0).abs(), (a.1 - b.1).abs());
+            // A diagonal street runs through the corners of cells.
+            if dx == dy && dx > 0 {
+                continue;
+            }
             assert!(
-                (a.0 == b.0) != (a.1 == b.1),
+                (dx == 0) != (dy == 0),
                 "street from {a:?} to {b:?} runs neither along a row nor a column"
             );
             let half = i64::from(CityStreets::width_dm(sg, s.class)) / 2;
@@ -199,6 +204,25 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
                 );
             }
         }
+        // Nearly every block beside a diagonal is a rectangle of cells
+        // with a cut corner, however many streets end on its slant.
+        let beside: Vec<_> = st
+            .blocks
+            .iter()
+            .filter(|b| {
+                let k = b.outline.len();
+                (0..k).any(|i| {
+                    let (p, q) = (b.outline[i], b.outline[(i + 1) % k]);
+                    p.0 != q.0 && (p.0 - q.0).abs() == (p.1 - q.1).abs()
+                })
+            })
+            .collect();
+        let whole = beside.iter().filter(|b| b.cell.is_some()).count();
+        assert!(
+            whole * 10 >= beside.len() * 9,
+            "{whole} of {} blocks beside a diagonal are cut rectangles",
+            beside.len()
+        );
         for cell in st.blocks.iter().filter_map(|b| b.cell.as_ref()) {
             let cuts: Vec<usize> = (0..4).filter(|&k| cell.cut[k] > 0).collect();
             if cuts.is_empty() {
