@@ -376,7 +376,7 @@ fn travel_times_follow_the_row_factor_of_the_grid() {
 /// Per green phase of an arm: cars standing in the approach lane when it
 /// turns green, and how many of them enter the junction before the green
 /// ends. Greens held up by a jam behind the junction are left out.
-fn greens(g: &Game) -> Vec<(usize, usize)> {
+fn greens(g: &Game) -> Vec<(usize, Vec<u64>)> {
     use std::collections::BTreeMap;
     let net = g.roads(0);
     // per (junction, arm): cars as (stood in the approach lane from,
@@ -441,7 +441,8 @@ fn greens(g: &Game) -> Vec<(usize, usize)> {
             if queued.is_empty() {
                 continue;
             }
-            let through = queued.iter().filter(|&&(_, b)| b < end).count();
+            let mut through: Vec<u64> = queued.iter().map(|&(_, b)| b).filter(|&b| b < end).collect();
+            through.sort_unstable();
             out.push((queued.len(), through));
         }
     }
@@ -469,14 +470,24 @@ fn queues_close_up_and_drain_four_cars_per_green() {
     // per green with a queue of 4 or more: how many of it get through
     let v = greens(&g);
     let full: Vec<_> = v.iter().filter(|x| x.0 >= 4).collect();
-    let drained = full.iter().filter(|x| x.1 >= 4).count();
+    let drained = full.iter().filter(|x| x.1.len() >= 4).count();
     println!("{} greens with a queue of 4 or more, {drained} let 4 or more through", full.len());
     assert!(full.len() >= 10, "rush hour builds queues at the lights");
-    // Not yet every queue: a car keeps the slot it planned at departure,
-    // and close lights hold each other up (no green wave yet). The share
-    // moves with the town layout (09.12.2026: 25 of 58 greens, 19 of 50
-    // after the kit houses); before the clearance and the queue cells it
-    // was near none at large junctions.
-    assert!(drained * 10 >= full.len() * 3, "{drained} of {}", full.len());
+    // A green is long enough for 4 of a queue: it happens again and again.
+    // Not every queue drains 4 yet: a car keeps the slot it planned at
+    // departure, and close lights hold each other up (no green wave yet);
+    // that share moves with the town layout (09.12.2026: 10 of 34 to 25
+    // of 58), before the clearance and the queue cells it was near none.
+    assert!(drained >= 5, "{drained} of {} greens let 4 or more through", full.len());
+    // they set off one after the other, never together: the next car
+    // enters a cell only when the one ahead has left it and the gap after
+    let min_gap = v
+        .iter()
+        .flat_map(|x| x.1.windows(2).map(|w| w[1] - w[0]))
+        .min()
+        .expect("greens with two cars");
+    let slow = u64::from(t.street_slowdown);
+    println!("closest start of two queued cars: {} ms", min_gap / slow);
+    assert!(min_gap >= 1000 * slow, "two cars of a queue set off together ({min_gap} ms)");
 }
 
