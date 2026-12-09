@@ -156,7 +156,7 @@ fn spawn_panel(mut commands: Commands, theme: Res<Theme>) {
     // Below the ranking card on the right, above the minimap; narrow, so
     // that it covers little of the world.
     let top = edge + f32::from(tk.hud.badge) * 1.75;
-    let width = f32::from(tk.size.panel_min_width) * 1.5;
+    let width = f32::from(tk.size.panel_min_width) * 1.875;
     commands
         .spawn(panel(
             id(PANEL),
