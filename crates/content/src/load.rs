@@ -327,6 +327,8 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let industries = ctx.index("industry", industries, |i| i.id.clone());
     let grid_parts = ctx.read_entries::<GridPart>("content/grid_parts");
     let grid_parts = ctx.index("grid_part", grid_parts, |p| p.id.clone());
+    let standard_plots = ctx.read_entries::<StandardPlot>("content/standard_plots");
+    let standard_plots = ctx.index("standard_plot", standard_plots, |p| p.id.clone());
 
     let time = ctx.read_single::<TimeBalance>("balance/time.ron");
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
@@ -371,6 +373,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         resources,
         industries,
         grid_parts,
+        standard_plots,
         balance: Balance {
             time,
             citizens,
@@ -470,6 +473,7 @@ fn validate_land(ctx: &mut Ctx<'_>, l: &LandBalance) {
 
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
+    validate_standard_plots(ctx, c);
     validate_ranking(ctx, c);
     validate_fleet(ctx, &c.balance.fleet);
     validate_traffic(ctx, &c.balance.traffic);
@@ -990,6 +994,18 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
 }
 
 /// Grid editor parts: roles, sizes, staff and scanner read values.
+fn validate_standard_plots(ctx: &mut Ctx<'_>, c: &ContentSet) {
+    for p in c.standard_plots.values() {
+        let id = p.id.as_str();
+        if !is_valid_text_key(&p.name_key) {
+            ctx.entry_error("standard_plot", id, "name_key", "text key must use a-z, 0-9 and - only");
+        }
+        if p.cols == 0 || p.rows == 0 {
+            ctx.entry_error("standard_plot", id, "cols", "cols and rows must be above 0");
+        }
+    }
+}
+
 fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
     for p in c.grid_parts.values() {
         let id = p.id.as_str();

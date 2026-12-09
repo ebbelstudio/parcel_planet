@@ -350,6 +350,9 @@ pub enum BlockKind {
     Park,
     /// Too small to build on: a little square or green.
     Green,
+    /// A small square of the town, laid out by the street net: paved, no
+    /// plots; the blocks around it front it.
+    Square,
 }
 
 /// A block: the area between streets. The outline runs along the street

@@ -18,6 +18,7 @@ control = { path = "engine/control" }
 content = { path = "crates/content" }
 planet = { path = "crates/planet" }
 grid = { path = "crates/grid" }
+blueprint = { path = "crates/blueprint" }
 server = { path = "crates/server" }
 ui_kit = { path = "engine/ui_kit" }
 

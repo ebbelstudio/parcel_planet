@@ -108,6 +108,8 @@ struct Corner {
     /// Distance from the node along each arm where the arc ends.
     reach_a: f32,
     reach_b: f32,
+    /// Centre of the arc.
+    centre: Vec2,
 }
 
 impl Corner {
@@ -136,7 +138,27 @@ impl Corner {
         let sweep = v0.angle_to(v1);
         let steps = (sweep.abs() / 10f32.to_radians()).ceil().max(1.0) as usize;
         let arc = (0..=steps).map(|k| centre + Vec2::from_angle(sweep * k as f32 / steps as f32).rotate(v0)).collect();
-        Some(Corner { arc, reach_a: s + d, reach_b: u + d })
+        Some(Corner { arc, reach_a: s + d, reach_b: u + d, centre })
+    }
+
+    /// The far side of a bend round this corner: the arc pushed out by the
+    /// street's width from `a`'s edge to `b`'s, plus `extra` (half the
+    /// widths beyond the carriageway at each end, for the sidewalk), so
+    /// that the street keeps its width in the bend. Points from `b`'s side
+    /// to `a`'s.
+    fn outside(&self, a: Arm, b: Arm, extra: (f32, f32)) -> Vec<Vec2> {
+        let last = self.arc.len().saturating_sub(1).max(1) as f32;
+        self.arc
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(k, p)| {
+                let t = k as f32 / last;
+                let across = (2.0 * a.half_road + extra.0) * (1.0 - t) + (2.0 * b.half_road + extra.1) * t;
+                let out = *p - self.centre;
+                self.centre + out.normalize_or_zero() * (out.length() + across)
+            })
+            .collect()
     }
 }
 
@@ -180,6 +202,22 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
         let corner = Corner::of(a, b, curb_radius);
         // where the house lines meet (a straight line when the arms open wide)
         let house = (angle_between(a.dir, b.dir) < std::f32::consts::PI - 0.05).then(|| meet(wa, a.dir, wb, b.dir)).flatten();
+        // the outside of a bend (two arms, the corner on the other side):
+        // asphalt and sidewalk follow the inner curb at the street's width
+        let bend = (arms.len() == 2 && corner.is_none()).then(|| Corner::of(b, a, curb_radius)).flatten();
+        if let Some(inner) = &bend {
+            let road_out = inner.outside(b, a, (0.0, 0.0));
+            let wide = (b.half_width - b.half_road, a.half_width - a.half_road);
+            let walk_out = inner.outside(b, a, wide);
+            road.extend(road_out.iter().copied().map(pt));
+            let mut walk_poly: Vec<[f32; 2]> = vec![pt(ra), pt(wa)];
+            walk_poly.extend(walk_out.iter().copied().map(pt));
+            walk_poly.push(pt(wb));
+            walk_poly.push(pt(rb));
+            walk_poly.extend(road_out.iter().rev().copied().map(pt));
+            super::poly::fill(&mut m, &walk_poly, walk_y, walk);
+            continue;
+        }
         let mut walk_poly = vec![pt(ra), pt(wa)];
         walk_poly.extend(house.map(pt));
         walk_poly.push(pt(wb));
@@ -891,6 +929,38 @@ mod tests {
         assert!(last.distance(Vec2::new(2.0, 7.5)) < 1e-3, "{last}");
         assert!(c.arc.iter().all(|p| (p.distance(Vec2::new(7.0, 7.5)) - 5.0).abs() < 1e-3));
         assert!(Corner::of(arm(0.0, 5.0), arm(180.0, 5.0), 5.0).is_none());
+    }
+
+    #[test]
+    fn bends_between_two_kinds_of_street_keep_their_width_on_the_outside() {
+        let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        // a right-angled bend, 8 m carriageway on both arms
+        let arms = [arm(0.0, 8.0), arm(90.0, 8.0)];
+        let (m, road) = junction_plate(&kit, &arms, trim(&arms, 5.0), 5.0);
+        assert!(m.normals.iter().all(|n| n[1] > 0.99));
+        // the inner curb arc has its centre at (9, 9), radius 5; every
+        // outer point lies one carriageway (8 m) further out, so the
+        // asphalt is as wide in the bend as on the straight
+        let centre = Vec2::new(9.0, 9.0);
+        let outer: Vec<f32> = road.iter().map(|p| Vec2::from(*p).distance(centre)).filter(|d| *d > 10.0 && *d < 16.0).collect();
+        assert!(!outer.is_empty());
+        assert!(outer.iter().all(|d| (d - 13.0).abs() < 1e-3), "{outer:?}");
+        // no corner cut across: the outer corner (-4, -4) lies on the asphalt
+        assert!(super::super::poly::contains(&road, [-3.0, -3.0]) || road.iter().any(|p| Vec2::from(*p).distance(centre) > 12.9));
+        let narrowest = (1..20)
+            .map(|k| {
+                let a = std::f32::consts::PI + std::f32::consts::FRAC_PI_2 * k as f32 / 20.0;
+                let dir = Vec2::new(a.cos(), a.sin());
+                // from the inner curb outwards along the radius to the outer edge
+                let inner = centre + dir * 5.0;
+                let mut d = 0.0;
+                while super::super::poly::contains(&road, (inner + dir * (d + 0.05)).to_array()) && d < 20.0 {
+                    d += 0.05;
+                }
+                d
+            })
+            .fold(f32::MAX, f32::min);
+        assert!(narrowest > 7.8, "narrowest {narrowest}");
     }
 
     #[test]

@@ -1,0 +1,15 @@
+[package]
+name = "blueprint"
+description = "Blueprints on the planet grid after Dyson Sphere Program: areas in cells, parts in metres, text with a checksum."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+grid.workspace = true
+serde.workspace = true
+ron.workspace = true

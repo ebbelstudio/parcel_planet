@@ -97,6 +97,21 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"lat_udeg": 48000000, "lon_udeg": 11000000, "w_dm": 640, "h_dm": 320}"#,
     },
     QueryInfo {
+        name: "blueprint.parcels",
+        description: "Standard plots for blueprints: id, text key, size in cells and metres, and an empty blueprint of each (one area, no parts) to start from.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "blueprint.lots",
+        description: "Blueprints of a firm's bought lots (lot: only that one) as text: per lot one area per rectangle, anchored at the south-west corner (x_m, y_m from the city's grid origin), and problems; a lot over a seam keeps its anchor row and pastes only there. name sets the blueprints' name. Only the owner sees them.",
+        example_args: r#"{"firm": 0, "name": "my depot"}"#,
+    },
+    QueryInfo {
+        name: "blueprint.check",
+        description: "Checks a blueprint (text) at x_m/y_m in a city, turned by rot quarter turns counter-clockwise and mirrored east-west with mirror: text (ok, syntax, checksum, invalid with problems), turn (multi_band: a blueprint over a seam cannot turn), anchor snapped to the cell, grid problems per area (seam with row, ice, off_planet, size, band), parts that are unknown or of the wrong size, with firm the cells that lie off that firm's lots in the city, and the placed areas and parts as grid rectangles. ok=true means it can be pasted there.",
+        example_args: r#"{"city": 0, "x_m": 64, "y_m": 32, "rot": 1, "blueprint": "..."}"#,
+    },
+    QueryInfo {
         name: "world.countries",
         description: "Countries for maps: name, three-letter code, colour index (0 to colours-1, dealt from the seed), lead biome, capital city, neighbours with a land border, number of land masses, area, population and cities with the digit of their postal district.",
         example_args: r#"{}"#,
@@ -168,7 +183,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "city.blocks",
-        description: "Blocks of a city, the areas enclosed by streets: kind (housing, market, park, green), whether central, area and outline (dm). A park carries `park`: its kind (meadow, playground, fountain) and its entrances (x_dm, y_dm on the edge of its land, side s/e/n/w, or sw/se/ne/nw at a cut corner).",
+        description: "Blocks of a city, the areas enclosed by streets: kind (housing, market, park, green, square), whether central, area and outline (dm). A park carries `park`: its kind (meadow, playground, fountain) and its entrances (x_dm, y_dm on the edge of its land, side s/e/n/w, or sw/se/ne/nw at a cut corner).",
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {

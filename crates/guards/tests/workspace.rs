@@ -67,6 +67,7 @@ fn game_logic_crates_deny_float_arithmetic() {
         "crates/content/src/lib.rs",
         "engine/det/src/lib.rs",
         "crates/grid/src/lib.rs",
+        "crates/blueprint/src/lib.rs",
     ] {
         assert!(
             read(lib).contains("#![deny(clippy::float_arithmetic)]"),

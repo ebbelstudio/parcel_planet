@@ -140,6 +140,9 @@ impl Game {
             "world.globe" => self.q_globe(args),
             "grid.info" => Ok(self.q_grid_info()),
             "grid.cell" => self.q_grid_cell(args),
+            "blueprint.parcels" => Ok(self.q_blueprint_parcels()),
+            "blueprint.lots" => self.q_blueprint_lots(viewer, args),
+            "blueprint.check" => self.q_blueprint_check(viewer, args),
             "world.countries" => Ok(self.q_world_countries()),
             "world.borders" => self.q_borders(args),
             "world.network" => self.q_network(args),
@@ -985,7 +988,7 @@ impl Game {
         Ok(json!({ "count": items.len(), "items": items }))
     }
 
-    fn firm_arg(&self, args: &Value) -> Result<FirmId, QueryError> {
+    pub(crate) fn firm_arg(&self, args: &Value) -> Result<FirmId, QueryError> {
         self.existing_firm(arg_u64(args, "firm")?)
     }
 
