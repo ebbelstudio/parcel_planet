@@ -29,12 +29,15 @@ TrafficBalance(
     sidewalk_dm: (20, 27, 35),
     // Parkstände (Keith, 08.12.2026): Parkbuchten im Parkstreifen alle 6 m (wie markiert), 1,5 m frei
     // vor jeder Einfahrt und 5 m hinter der Haltelinie bzw. vom Wegende. Busbuchten mitten auf
-    // Hauptstraßen ab 150 m: 15 m Halt und je 10 m Anlauf, 2,5 m tief. Wohnwege (6 m Fahrbahn) haben
+    // Haupt- und Sammelstraßen ab 80 m, Haltestellen mindestens 350 m auseinander (Keith, 09.12.2026:
+    // Busse im Linienbetrieb, Haltestellen alle 300 bis 500 m wie in echten Städten); Hauptstraßen
+    // zuerst. 15 m Halt und je 10 m Anlauf, 2,5 m tief. Wohnwege (6 m Fahrbahn) haben
     // keine Straßenstände, dort parken Autos im Hof, in der Garage oder auf Parkplätzen.
     bay_dm: 60,
     bay_drive_clear_dm: 15,
     bay_junction_clear_dm: 50,
-    bus_bay_min_way_dm: 1500,
+    bus_bay_min_way_dm: 800,
+    bus_stop_gap_dm: 3500,
     bus_bay_dm: 350,
     bus_bay_depth_dm: 25,
     // Straßenform wie im Client (crates/client/world-style.ron): Kurvenradius der Mittellinie,
@@ -55,6 +58,16 @@ TrafficBalance(
     signal_car_green_ms: 15000,
     signal_walk_green_ms: 12000,
     signal_clear_ms: 3000,
+    // Buslinien (Keith, 09.12.2026): Busse fahren im Takt auf festen Linien von Bucht zu Bucht und
+    // halten sich wie Autos an Zellen und Ampeln; Fahrgäste teilen sich den Bus. Ein Bus belegt
+    // bus_cells Zellen (12 m). Haltestellen: nächste Bucht 300 m bis 1,5 km entfernt.
+    bus_interval_minutes: 15,
+    bus_service_hours: (5, 23),
+    bus_dwell_ms: 15000,
+    bus_cells: 2,
+    bus_stop_spacing_dm: (3000, 15000),
+    bus_lines_max: 6,
+    bus_line_stops_max: 10,
     // Dauer der Übergänge: aus dem Haus treten bzw. hinein, ins Auto steigen, aussteigen.
     door_ms: 1500,
     board_ms: 2000,

@@ -359,7 +359,7 @@ fn house_box(p: &crate::town::Plot, (a, f, c): (P, P, P)) -> Option<(i64, i64, i
 
 /// Stands in the parking strips of streets and main roads, one every
 /// `bay_dm`, clear of drives and junctions; a bus bay in the middle of
-/// long main roads.
+/// long main roads and streets, `bus_stop_gap_dm` apart.
 fn street_stands(net: &RoadNet, st: &CityStreets, t: &TrafficBalance, out: &mut Vec<Stand>) {
     let bay = i64::from(t.bay_dm);
     let pick = |v: (u32, u32, u32), c: RoadClass| i64::from([v.0, v.1, v.2][c.index()]);
@@ -377,6 +377,29 @@ fn street_stands(net: &RoadNet, st: &CityStreets, t: &TrafficBalance, out: &mut 
         let cum = cumulative(&way.centre);
         drives[w as usize].push(crate::roads::project(&way.centre, &cum, acc.front).0);
     }
+    // bus stops: main roads first, then streets, longest first; a stop
+    // keeps `bus_stop_gap_dm` from every other
+    let mut cand: Vec<usize> = (0..net.ways.len())
+        .filter(|&wi| {
+            let w = &net.ways[wi];
+            matches!(w.class, RoadClass::Main | RoadClass::Street)
+                && pick(t.parking_dm, w.class) > 0
+                && cumulative(&w.centre).last().copied().unwrap_or(0) >= i64::from(t.bus_bay_min_way_dm)
+        })
+        .collect();
+    let way_len = |wi: usize| cumulative(&net.ways[wi].centre).last().copied().unwrap_or(0);
+    cand.sort_by_key(|&wi| (net.ways[wi].class != RoadClass::Main, std::cmp::Reverse(way_len(wi)), wi));
+    let mut bus_way = vec![false; net.ways.len()];
+    let mut stops: Vec<P> = Vec::new();
+    for wi in cand {
+        let c = &net.ways[wi].centre;
+        let cum = cumulative(c);
+        let m = point_at(c, &cum, way_len(wi) / 2);
+        if stops.iter().all(|&q| dist(q, m) >= i64::from(t.bus_stop_gap_dm)) {
+            stops.push(m);
+            bus_way[wi] = true;
+        }
+    }
     for (wi, way) in net.ways.iter().enumerate() {
         let parking = pick(t.parking_dm, way.class);
         if parking == 0 {
@@ -393,7 +416,7 @@ fn street_stands(net: &RoadNet, st: &CityStreets, t: &TrafficBalance, out: &mut 
         };
         let d0 = &net.dirs[way.dirs[0] as usize];
         let (from, to) = (end_clear(d0.from_j), len - end_clear(d0.to_j));
-        let bus = way.class == RoadClass::Main && len >= i64::from(t.bus_bay_min_way_dm);
+        let bus = bus_way[wi];
         let mid = len / 2;
         let bus_half = i64::from(t.bus_bay_dm) / 2;
         if bus {

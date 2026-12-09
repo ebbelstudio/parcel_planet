@@ -194,7 +194,7 @@ fn cars_never_drive_through_each_other() {
         seen > 100 && most > 5,
         "{seen} car positions seen, at most {most} at once"
     );
-    assert!(g.check_invariants().is_empty());
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
 }
 
 /// Morning rush hour of a small town, 7:30.
@@ -550,4 +550,22 @@ fn moving_cars_never_overlap() {
     }
     println!("{} close pairs, e.g. {:?}", close.len(), &close[..close.len().min(5)]);
     assert!(close.is_empty(), "{} times two cars in one place", close.len());
+}
+
+/// Keith, 09.12.2026: buses are shared and run to a timetable. A city has
+/// bus lines; in the rush hour a few buses drive them (not one per
+/// passenger), and their windows never collide with the cars'.
+#[test]
+fn buses_run_on_lines_to_a_timetable() {
+    let g = rush_hour();
+    let v = g.query("city.buses", &json!({"city": 0})).unwrap();
+    let lines = v["lines"].as_array().unwrap();
+    let buses = v["buses"].as_array().unwrap();
+    println!("{} lines, {} buses, stops {:?}", lines.len(), buses.len(), lines.iter().map(|l| l["stops"].as_array().unwrap().len()).collect::<Vec<_>>());
+    assert!(!lines.is_empty(), "the test town has bus lines");
+    assert!(lines.iter().all(|l| l["stops"].as_array().unwrap().len() >= 2));
+    assert!(!buses.is_empty(), "buses run at 7:30");
+    // at most a few buses per line: interval 15 min
+    assert!(buses.len() <= lines.len() * 8, "{} buses on {} lines", buses.len(), lines.len());
+    assert!(g.occupancy(0).collisions().is_empty(), "no two vehicles in one cell at a time");
 }
