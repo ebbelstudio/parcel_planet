@@ -30,10 +30,6 @@ use std::sync::Arc;
 pub const SAVE_FORMAT_VERSION: u16 = 13;
 
 // Keys for stateless citizen rolls.
-/// East-west length of a grid decimetre in a city, parts per million.
-/// One until the cities carry their origin on the building grid; then it
-/// is the row factor there (docs/konzepte/bauraster-umstellung.md).
-const CITY_EAST_PPM: u32 = 1_000_000;
 const ROLL_WORK_START: u64 = 1;
 const ROLL_ERRAND: u64 = 2;
 const ROLL_ERRAND_TIME: u64 = 3;
@@ -438,7 +434,13 @@ impl Game {
                 state
                     .streets
                     .iter()
-                    .map(|st| RoadNet::build(st, widths, &content.balance.traffic, CITY_EAST_PPM))
+                    .enumerate()
+                    .map(|(ci, st)| {
+                        // east-west length of a grid decimetre at the city's
+                        // origin (docs/konzepte/bauraster-umstellung.md)
+                        let east_ppm = land.grid.row_factor_ppm(land.grid.row_of(land.origin(ci as u8)));
+                        RoadNet::build(st, widths, &content.balance.traffic, east_ppm)
+                    })
                     .collect::<Vec<_>>(),
             )
         };
