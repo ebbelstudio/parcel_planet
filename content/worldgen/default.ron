@@ -33,6 +33,8 @@ WorldGen(
             crossing_per_border_m: 120000,
             crossings_max: 3,
             crossing_spacing_m: 60000,
+            // Stadtmitten halten diesen Abstand zu den Nähten des Baurasters und zur Eiskappe.
+            seam_clearance_m: 3000,
             network: (
                 rail_max_rise_permille: 25,
                 rail_detour_percent: 30,
@@ -83,6 +85,8 @@ WorldGen(
             crossing_per_border_m: 12000,
             crossings_max: 3,
             crossing_spacing_m: 6000,
+            // Die Bänder des Testplaneten sind nur rund 2 km hoch: mehr Abstand als 900 m ließe kaum Platz für Städte.
+            seam_clearance_m: 900,
             network: (
                 rail_max_rise_permille: 25,
                 rail_detour_percent: 30,
@@ -128,6 +132,8 @@ WorldGen(
         // Feines Gelände um eine Stadt: Ufer, Seen und Flussbetten zwischen den groben Zellen des Planeten.
         fine: (
             half_m: 8000,
+            // Außerhalb der Stadtkarte geht ihr Gelände auf dieser Strecke in das Gelände der Weltkugel über.
+            globe_blend_m: 2000,
             node_m: 128,
             // Buchten und Landzungen: Rasterweite und Ausschlag der Uferlinie.
             coast_cell_m: 900,

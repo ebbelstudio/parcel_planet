@@ -2,7 +2,7 @@
 
 use content::{ContentSet, Ground};
 use protocol::*;
-use serde_json::json;
+use serde_json::{Value, json};
 use sim::Game;
 use sim::terrain::nearest_river;
 use std::collections::BTreeSet;
@@ -99,6 +99,11 @@ fn buildings_keep_clear_of_water_and_rivers_run_in_a_bed() {
                 for off in [-1, 1] {
                     let reach = i64::from(r.width_m) + i64::from(t.bank_width_m) + 5;
                     let side = terrain.sample(r.face, x + off * reach, y + off * reach);
+                    // Past the edge of the city's ground the river is not
+                    // carved yet: there the ground of the globe begins.
+                    if (x + off * reach).abs() >= half || (y + off * reach).abs() >= half {
+                        continue;
+                    }
                     if side.ground != Ground::Water {
                         assert!(side.height_dm >= level - 10, "{side:?} beside {s:?}");
                     }
@@ -565,6 +570,279 @@ fn countries_and_borders_can_be_drawn() {
         .collect();
     assert!(text.contains('0') && text.contains('.'));
     assert!(g.query("world.globe", &json!({"layer": "roads"})).is_err());
+}
+
+#[test]
+fn cities_lie_on_the_grid_and_points_go_to_the_globe_and_back() {
+    let g = game(5);
+    let grid = &g.land().grid;
+    let charts = g.query("world.charts", &json!({})).unwrap();
+    let list = charts["charts"].as_array().unwrap();
+    assert_eq!(list.len(), g.state().cities.len());
+    let cities = g.query("city.list", &json!({})).unwrap();
+    let int = |v: &Value| v.as_i64().unwrap() as i32;
+    let clearance_m = i64::from(content().worldgen["default"].planets["test"].seam_clearance_m);
+    for (i, c) in list.iter().enumerate() {
+        let city = c["city"].as_u64().unwrap();
+        let origin = grid::GridPos {
+            x_dm: int(&c["origin"]["x_dm"]),
+            y_dm: int(&c["origin"]["y_dm"]),
+        };
+        // The origin is the one every thread reads, on a 32-m line, in one
+        // band, off the ice and clear of the seams.
+        assert_eq!(origin, g.land().origin(i as u8));
+        assert_eq!(cities["cities"][i]["grid_origin"], c["origin"]);
+        assert_eq!(grid.snap(origin, grid::Step::Large), origin);
+        let row = grid.row_of(origin);
+        assert!(grid.buildable_row(row));
+        assert_eq!(int(&c["band"]), i32::from(grid.band_of_row(row).0));
+        let (south, north) = grid.rows_to_seams(row);
+        assert_eq!(
+            (
+                int(&c["rows_to_seam"]["south"]),
+                int(&c["rows_to_seam"]["north"])
+            ),
+            (south, north)
+        );
+        assert!(
+            i64::from(south.min(north)) * 2 >= clearance_m - 20,
+            "city {city}: {south}, {north} rows to the seams"
+        );
+        assert_eq!(
+            c["time_zone"].as_u64(),
+            Some(u64::from(grid.time_zone(origin)))
+        );
+        let half_dm = c["half_m"].as_i64().unwrap() as i32 * 10;
+
+        // The town has a footprint around its origin.
+        let foot = &c["footprint"];
+        let (built, planned) = (int(&foot["radius_dm"]), int(&foot["planned_radius_dm"]));
+        assert!(
+            built > 1_000 && built <= planned && planned <= 2 * half_dm,
+            "{foot}"
+        );
+        let outline = foot["outline"].as_array().unwrap();
+        assert!(outline.len() >= 3);
+        // Counter-clockwise and convex, and each corner is on the grid
+        // where the offset from the origin puts it.
+        let pt = |k: usize| {
+            let p = &outline[k % outline.len()];
+            (p[0].as_i64().unwrap(), p[1].as_i64().unwrap())
+        };
+        for k in 0..outline.len() {
+            let (o, a, b) = (pt(k), pt(k + 1), pt(k + 2));
+            assert!((a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0) > 0);
+            let at = &foot["outline_grid"][k];
+            let there = grid::GridPos {
+                x_dm: int(&at[0]),
+                y_dm: int(&at[1]),
+            };
+            if grid.band_of_row(grid.row_of(there)) == grid.band_of_row(row) {
+                assert_eq!(there, grid.offset(origin, o.0 as i32, o.1 as i32));
+            }
+        }
+
+        // Local point to the globe and back: at the origin, in town, at the edge.
+        for (x, y) in [
+            (0, 0),
+            (12_340, -5_670),
+            (-half_dm, half_dm),
+            (half_dm, -77),
+        ] {
+            let there = g
+                .query("world.locate", &json!({"city": city, "x_dm": x, "y_dm": y}))
+                .unwrap();
+            let chart = &there["chart"];
+            assert_eq!(chart["city"], city, "{there}");
+            assert_eq!(chart["inside"], true);
+            assert_eq!((int(&chart["x_dm"]), int(&chart["y_dm"])), (x, y));
+
+            // In the band of the origin the point is the grid's offset, and
+            // the grid puts it at the same place in space.
+            let at = grid::GridPos {
+                x_dm: int(&there["grid"]["x_dm"]),
+                y_dm: int(&there["grid"]["y_dm"]),
+            };
+            if grid.band_of_row(grid.row_of(at)) == grid.band_of_row(row) {
+                assert_eq!(at, grid.offset(origin, x, y));
+            }
+            let height_mm = there["height_dm"].as_i64().unwrap() * 100;
+            assert_eq!(there["surface_mm"], json!(grid.point_mm(at, height_mm)));
+
+            // From that point in space back to the same place.
+            let back = g
+                .query("world.locate", &json!({"point_mm": there["surface_mm"]}))
+                .unwrap();
+            let chart = &back["chart"];
+            // Towns stand so close on the small test planet that the edge
+            // of one town's ground lies on the ground of a neighbour.
+            if x.abs() < half_dm / 4 && y.abs() < half_dm / 4 {
+                assert_eq!(chart["city"], city);
+            }
+            if chart["city"] == city {
+                let (bx, by) = (int(&chart["x_dm"]), int(&chart["y_dm"]));
+                assert!(
+                    (bx - x).abs() <= 10 && (by - y).abs() <= 10,
+                    "({x}, {y}) -> ({bx}, {by})"
+                );
+            }
+
+            // On its own ground the globe has the ground of the city.
+            if x % 10 == 0 && y % 10 == 0 {
+                let town = g
+                    .query(
+                        "terrain.sample",
+                        &json!({"face": city, "x": x / 10, "y": y / 10}),
+                    )
+                    .unwrap();
+                assert_eq!(there["height_dm"], town["height_dm"], "({x}, {y})");
+                assert_eq!(there["ground"] == "water", town["ground"] == "water");
+            }
+        }
+    }
+    // Bad points are refused.
+    assert!(
+        g.query("world.locate", &json!({"point_mm": [0, 0, 0]}))
+            .is_err()
+    );
+    assert!(
+        g.query(
+            "world.locate",
+            &json!({"city": 0, "x_dm": 1 << 30, "y_dm": 0})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query("world.locate", &json!({"city": 99, "x_dm": 0, "y_dm": 0}))
+            .is_err()
+    );
+}
+
+#[test]
+fn globe_tiles_join_each_other_and_the_ground_of_the_cities() {
+    let g = game(5);
+    let tile = |args: Value| g.query("world.tile", &args).unwrap();
+    let rows = |t: &Value, key: &str| -> Vec<Vec<Value>> {
+        t[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| match r {
+                Value::String(s) => s.chars().map(|c| json!(c.to_string())).collect(),
+                other => other.as_array().unwrap().clone(),
+            })
+            .collect()
+    };
+    // Neighbours on one level share an edge, in every layer.
+    let (a, b) = (
+        tile(json!({"face": 0, "level": 3, "x": 2, "y": 5, "n": 8})),
+        tile(json!({"face": 0, "level": 3, "x": 3, "y": 5, "n": 8})),
+    );
+    for key in ["height_dm", "water_dm", "ground", "biome"] {
+        let (ra, rb) = (rows(&a, key), rows(&b, key));
+        assert_eq!(ra.len(), 9);
+        for j in 0..9 {
+            assert_eq!(ra[j].len(), 9);
+            assert_eq!(ra[j][8], rb[j][0], "{key} row {j}");
+        }
+    }
+    // The level above carries every second corner of the finer tile.
+    let fine = tile(json!({"face": 0, "level": 4, "x": 4, "y": 10, "n": 8}));
+    let (ha, hf) = (rows(&a, "height_dm"), rows(&fine, "height_dm"));
+    for j in 0..=4 {
+        for i in 0..=4 {
+            assert_eq!(ha[j][i], hf[2 * j][2 * i]);
+        }
+    }
+    // Land and sea both show on a whole face, water lies below its surface.
+    let face = tile(json!({"face": 0, "level": 0, "x": 0, "y": 0, "n": 32, "dirs": true}));
+    let (h, w) = (rows(&face, "height_dm"), rows(&face, "water_dm"));
+    assert_eq!(rows(&face, "dirs").len(), 33);
+    let mut wet = 0;
+    for j in 0..33 {
+        for i in 0..33 {
+            match w[j][i].as_i64() {
+                Some(level) => {
+                    wet += 1;
+                    assert!(h[j][i].as_i64().unwrap() < level);
+                }
+                None => assert!(h[j][i].as_i64().unwrap() > 0),
+            }
+        }
+    }
+    assert!(wet > 0 && wet < 33 * 33, "{wet} wet corners");
+
+    // A fine tile over a city: the corners on the chart are the city's
+    // ground, and the ground has no step where the chart ends.
+    let charts = g.query("world.charts", &json!({})).unwrap();
+    let chart = &charts["charts"][0];
+    let (half_dm, blend_dm) = (
+        chart["half_m"].as_i64().unwrap() * 10,
+        charts["blend_m"].as_i64().unwrap() * 10,
+    );
+    let at = |x: i64, y: i64| {
+        g.query(
+            "world.locate",
+            &json!({"city": chart["city"], "x_dm": x, "y_dm": y}),
+        )
+        .unwrap()
+    };
+    // Walk east out of the city's ground through the band, 20 m at a time.
+    let grid = &g.land().grid;
+    let origin = g.land().origin(0);
+    let mut last = at(half_dm, 0)["height_dm"].as_i64().unwrap();
+    let (mut shares, mut left) = (Vec::new(), false);
+    for n in 1..=(blend_dm / 200 + 20) {
+        let pos = grid.point_mm(grid.offset(origin, (half_dm + n * 200) as i32, 0), 0);
+        let p = g.query("world.locate", &json!({"point_mm": pos})).unwrap();
+        let h = p["height_dm"].as_i64().unwrap();
+        assert!((h - last).abs() <= 150, "step {n}: {last} -> {h}");
+        last = h;
+        // On the small test planet the ground of a neighbour may begin here.
+        let own = p["chart"]["city"] == chart["city"];
+        match p["chart"]["share_permille"].as_i64().filter(|_| own) {
+            Some(s) => {
+                assert!(!left);
+                assert_eq!(p["chart"]["inside"], false);
+                shares.push(s);
+            }
+            None => left = true,
+        }
+    }
+    assert!(left, "the band ends");
+    assert!(
+        shares.windows(2).all(|w| w[0] >= w[1]) && shares[0] > 900,
+        "{shares:?}"
+    );
+    assert!(*shares.last().unwrap() < 100);
+
+    // The tile that holds the anchor names the city.
+    let dir = at(0, 0)["dir"].as_array().unwrap().clone();
+    let d: Vec<f64> = dir.iter().map(|v| v.as_f64().unwrap()).collect();
+    let mut found = false;
+    for f in 0..6 {
+        let t = tile(json!({"face": f, "level": 0, "x": 0, "y": 0, "n": 2}));
+        let n: Vec<f64> = t["axes"]["normal"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
+        let along = (0..3).map(|k| d[k] * n[k]).sum::<f64>();
+        if along >= d.iter().map(|v| v.abs()).fold(0.0, f64::max) - 0.5 {
+            found |= t["cities"].as_array().unwrap().contains(&chart["city"]);
+        }
+    }
+    assert!(found, "no face tile names the city");
+
+    for bad in [
+        json!({"face": 6, "level": 0, "x": 0, "y": 0}),
+        json!({"face": 0, "level": 15, "x": 0, "y": 0}),
+        json!({"face": 0, "level": 2, "x": 4, "y": 0}),
+        json!({"face": 0, "level": 2, "x": 0, "y": 0, "n": 12}),
+    ] {
+        assert!(g.query("world.tile", &bad).is_err(), "{bad}");
+    }
 }
 
 #[test]

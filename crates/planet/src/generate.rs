@@ -8,6 +8,7 @@
 use crate::cube::{Grid, NONE, UNIT, V3, cross, dot, length, normalize, sub};
 use crate::noise::{fbm, value3};
 use crate::rng::Rng;
+use grid::{GridPos, PlanetGrid, Step};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashSet, VecDeque};
 
@@ -45,12 +46,17 @@ pub struct Params {
     /// Demand the checks of the full planet; off for small test planets,
     /// which only need their towns.
     pub strict: bool,
+    /// The building grid of the planet: towns stand in one of its bands.
+    pub grid: grid::Params,
+    /// A town centre keeps this distance from the seams of the building
+    /// grid and from the ice caps.
+    pub seam_clearance_m: i64,
 }
 
 impl Default for Params {
     fn default() -> Self {
         Params {
-            radius_m: 350_000,
+            radius_m: 350_141,
             cells: 256,
             land_permille: 320,
             plates: 14,
@@ -70,6 +76,17 @@ impl Default for Params {
             peak_dm: 25_000,
             erosion_rounds: 8,
             strict: true,
+            grid: grid::Params {
+                radius_m: 350_141,
+                rows_per_quarter: 275_000,
+                module_m: 2,
+                tolerance_permille: 50,
+                col_multiple: 384,
+                meridians: 24,
+                seam_rows: 16,
+                ice_row: 231_344,
+            },
+            seam_clearance_m: 3_000,
         }
     }
 }
@@ -98,6 +115,9 @@ pub const HABITABLE: [Biome; 5] = [
 #[derive(Clone, Debug)]
 pub struct City {
     pub cell: u32,
+    /// Origin of the town on the building grid, on a line of the large
+    /// step: its local coordinates count from here.
+    pub origin: GridPos,
     pub country: u8,
     pub capital: bool,
     pub port: bool,
@@ -159,6 +179,8 @@ impl Checks {
 
 pub struct World {
     pub grid: Grid,
+    /// The building grid: bands of latitude with their seams.
+    pub build_grid: PlanetGrid,
     pub seed: u64,
     pub attempt: u32,
     pub plate: Vec<u8>,
@@ -846,6 +868,53 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
     }
     let buildable = |c: usize| raw_suit[c] >= 250;
 
+    // Towns stand between the seams of the building grid and off the ice:
+    // no town centre in a strip along a seam. Latitude is the height over
+    // the equator, so the strips are ranges of z.
+    let build_grid = PlanetGrid::new(p.grid);
+    {
+        let row_dm = build_grid.row_dm();
+        let clear_dm = (p.seam_clearance_m * 10) as i32;
+        let top = build_grid.rows().1 * row_dm - 1;
+        let z_at = |y_dm: i32| {
+            build_grid.point_mm(
+                GridPos {
+                    x_dm: 0,
+                    y_dm: y_dm.clamp(-top, top),
+                },
+                0,
+            )[2]
+        };
+        let radius_mm = i64::from(p.grid.radius_m) * 1000;
+        let seams = build_grid.seams();
+        let strips: Vec<(i64, i64)> = seams
+            .iter()
+            .enumerate()
+            .map(|(k, &row)| {
+                let y = row * row_dm;
+                // The outermost seams are the edges of the ice caps.
+                let lo = if k == 0 { -top } else { y - clear_dm };
+                let hi = if k + 1 == seams.len() {
+                    top
+                } else {
+                    y + clear_dm
+                };
+                (z_at(lo), z_at(hi))
+            })
+            .collect();
+        for c in 0..cells {
+            if suit[c] == 0 {
+                continue;
+            }
+            let z = grid.dirs[c][2] * radius_mm / UNIT;
+            if strips.iter().any(|&(lo, hi)| (lo..=hi).contains(&z)) {
+                suit[c] = 0;
+            }
+        }
+    }
+    let origin_of =
+        |c: u32| build_grid.snap(build_grid.locate_mm(grid.dirs[c as usize]), Step::Large);
+
     let landmass = label_land(&grid, &|c| height[c] > 0);
     // Steps over land to the nearest sea shore a harbour can stand on.
     let mut coast_dist = vec![u32::MAX; cells];
@@ -1025,6 +1094,7 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
             used.push(landmass[found as usize]);
             cities.push(City {
                 cell: found,
+                origin: origin_of(found),
                 country: ci as u8,
                 capital: true,
                 port: false,
@@ -1255,6 +1325,7 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
             if best.1 != NONE {
                 cities.push(City {
                     cell: best.1,
+                    origin: origin_of(best.1),
                     country: st,
                     capital: false,
                     port: false,
@@ -1649,6 +1720,7 @@ fn build_attempt(seed: u64, attempt: u32, p: &Params, give_up_early: bool) -> Op
         crossings,
         approaches,
         cities,
+        build_grid,
         lead_biome,
         wanted_biome: want,
         biome_km2,
@@ -1934,7 +2006,41 @@ pub(crate) mod tests {
             lead_biome_km2: 5,
             peak_dm: 4_000,
             strict: false,
+            grid: grid::Params {
+                radius_m: 25_000,
+                rows_per_quarter: 19_635,
+                ice_row: 16_464,
+                ..Params::default().grid
+            },
+            seam_clearance_m: 900,
             ..Params::default()
+        }
+    }
+
+    #[test]
+    fn towns_stand_between_the_seams_on_the_large_grid() {
+        let p = small();
+        for seed in 1..=4 {
+            let w = attempt_world(seed, 0, &p);
+            let g = &w.build_grid;
+            assert!(!w.cities.is_empty());
+            for city in &w.cities {
+                assert_eq!(g.snap(city.origin, Step::Large), city.origin);
+                let row = g.row_of(city.origin);
+                assert!(g.buildable_row(row), "seed {seed}: town on the ice");
+                let (south, north) = g.rows_to_seams(row);
+                // The centre of the cell keeps the clearance; the origin
+                // is that point moved to the next line, 16 m at most.
+                let least = i64::from(south.min(north)) * i64::from(p.grid.module_m);
+                assert!(least >= p.seam_clearance_m - 20, "seed {seed}: {least} m");
+                // The origin lies in the town's cell or right beside it.
+                let at = normalize(g.point_mm(city.origin, 0));
+                let gap = length(sub(at, w.grid.dirs[city.cell as usize])) * p.radius_m / UNIT;
+                assert!(
+                    gap <= 40,
+                    "seed {seed}: origin {gap} m from the cell centre"
+                );
+            }
         }
     }
 

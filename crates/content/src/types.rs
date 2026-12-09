@@ -444,6 +444,12 @@ impl WorldGen {
             out.push((format!("{name}.front_m.0"), p.front_m.0));
             out.push((format!("{name}.front_m.1"), p.front_m.1));
         }
+        for (name, p) in &self.planets {
+            out.push((
+                format!("planets.{name}.seam_clearance_m"),
+                p.seam_clearance_m,
+            ));
+        }
         let (workshop, warehouse, factory, market) = s.hall_apron_m;
         for (k, v) in [("workshop", workshop), ("warehouse", warehouse), ("factory", factory), ("market", market)] {
             out.push((format!("streets.hall_apron_m.{k}"), v));
@@ -776,6 +782,9 @@ pub struct PlanetGen {
     pub crossing_per_border_m: u32,
     pub crossings_max: u32,
     pub crossing_spacing_m: u32,
+    /// A town centre keeps this distance from the seams of the building
+    /// grid and from the ice caps.
+    pub seam_clearance_m: u32,
     pub network: NetworkGen,
     pub country_area_km2: u32,
     pub lead_biome_km2: u32,
@@ -837,6 +846,9 @@ impl PlanetGen {
 pub struct FineGen {
     /// Half the side of the square of ground a town can see.
     pub half_m: u32,
+    /// Beyond that square the town's ground runs out into the ground of
+    /// the globe over this distance.
+    pub globe_blend_m: u32,
     /// Spacing of the points that carry the planet's coarse values.
     pub node_m: u32,
     /// Bays and headlands: lattice spacing and how far the shore swings, in
