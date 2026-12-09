@@ -1,9 +1,11 @@
 //! Planar street graph of a town: lines cut where they cross, junctions
 //! merged, dead ends removed, and the faces between the streets found.
 
-use super::{RoadClass, RoadUse};
-use super::geom::{BlockSide, CellBlock, CellRect, Grid, P, area2, cross, crossing, dist, dist2, length, simplify};
+use super::geom::{
+    BlockSide, CellBlock, CellRect, Grid, P, area2, cross, crossing, dist, dist2, length, simplify,
+};
 use super::net::Line;
+use super::{RoadClass, RoadUse};
 use crate::trig::angle_of;
 use std::collections::BTreeMap;
 
@@ -233,7 +235,11 @@ pub fn build(
         if let Some(i) = close.filter(|_| gone.is_none()) {
             let (a, b) = (edges[i].a, edges[i].b);
             let weight = |n: u32| out[n as usize].iter().map(|h| rank(h.1)).max();
-            let (keep, drop) = if weight(b) > weight(a) { (b, a) } else { (a, b) };
+            let (keep, drop) = if weight(b) > weight(a) {
+                (b, a)
+            } else {
+                (a, b)
+            };
             let (at, old) = (nodes[keep as usize], nodes[drop as usize]);
             // The streets of the other junction, each with its new course:
             // points near the old end go, so the street runs over to the
@@ -592,5 +598,54 @@ mod tests {
         }
         // A straight street stays as it is.
         assert_eq!(round(&[(0, 0), (100, 0), (300, 0)], 120, 6).len(), 3);
+    }
+
+    /// Streets that end exactly on another make a junction there, and
+    /// the land between the edges of the streets is a rectangle of cells
+    /// with the class of the street on each side.
+    #[test]
+    fn faces_of_a_grid_are_rectangles_of_cells() {
+        let line = |a: P, b: P, class| Line {
+            pts: vec![a, b],
+            class,
+            market: false,
+        };
+        // A main road in the south, streets around, a lane in the middle.
+        let lines = [
+            line((80, 90), (1540, 90), RoadClass::Main),
+            line((80, 860), (1540, 860), RoadClass::Street),
+            line((80, 90), (80, 860), RoadClass::Street),
+            line((1540, 90), (1540, 860), RoadClass::Street),
+            line((810, 90), (810, 860), RoadClass::Lane),
+        ];
+        let g = build(&lines, (800, 400), 2000, 160, (60, 320), |_| false);
+        assert_eq!((g.nodes.len(), g.edges.len()), (6, 7));
+        let faces = g.faces();
+        let cells: Vec<CellBlock> = g
+            .cell_blocks(&faces, [50, 80, 90], 20)
+            .into_iter()
+            .flatten()
+            .collect();
+        assert_eq!(cells.len(), 2, "the face around the town is no block");
+        let west = cells
+            .iter()
+            .find(|c| c.rect.x_dm == 160)
+            .expect("west block");
+        let east = cells
+            .iter()
+            .find(|c| c.rect.x_dm == 860)
+            .expect("east block");
+        for c in [west, east] {
+            assert_eq!((c.rect.y_dm, c.rect.w_dm, c.rect.h_dm), (180, 600, 600));
+            assert_eq!(c.cut, [0; 4]);
+        }
+        let classes = |c: &CellBlock| c.sides.map(|s| s.expect("a street on every side").class);
+        use RoadClass::{Lane, Main, Street};
+        assert_eq!(classes(west), [Main, Lane, Street, Street]);
+        assert_eq!(classes(east), [Main, Street, Street, Lane]);
+        // The side names the stretch of the street that runs along it.
+        let south = &g.edges[west.sides[0].unwrap().segment as usize];
+        assert_eq!(south.class, Main);
+        assert!(south.shape.iter().all(|p| p.1 == 90 && p.0 <= 810));
     }
 }

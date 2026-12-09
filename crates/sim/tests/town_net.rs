@@ -99,7 +99,10 @@ fn junctions_keep_apart_and_only_main_roads_end_blind() {
                 assert!(len >= apart, "junctions {a:?} and {b:?} are {len} dm apart");
             }
         }
-        assert!(tees > 3 * crossings, "{tees} T-junctions, {crossings} crossings");
+        assert!(
+            tees > 3 * crossings,
+            "{tees} T-junctions, {crossings} crossings"
+        );
         assert!(lines.len() > 10);
     }
 }
@@ -134,7 +137,10 @@ fn blocks_are_rectangles_of_whole_cells() {
             let h = o.iter().map(|p| p.1).max().unwrap() - o.iter().map(|p| p.1).min().unwrap();
             depths.push(w.min(h));
         }
-        assert!(rect * 100 >= all * 90, "{rect} of {all} blocks are rectangles");
+        assert!(
+            rect * 100 >= all * 90,
+            "{rect} of {all} blocks are rectangles"
+        );
         depths.sort_unstable();
         // Axis to axis: the building land and at most a main road.
         let (lo, hi) = (depths[depths.len() / 10], depths[depths.len() * 9 / 10]);

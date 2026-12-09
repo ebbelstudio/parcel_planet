@@ -236,7 +236,7 @@ WorldGen(
         net: (
             // Tiefe des Baulands zwischen zwei gleichlaufenden Straßen (zwei Grundstücksreihen Rücken an Rücken)
             // und Länge zwischen zwei Querstraßen, jeweils (kleinste, größte). Gerechnet wird in Schritten von 4 m.
-            depth_m: ((40, 64), (48, 80)),
+            depth_m: ((44, 64), (56, 80)),
             block_m: ((72, 152), (112, 240)),
             // Gewerbe- und Industriegebiet: größere Blöcke (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
             estate_depth_m: ((96, 120), (160, 200)),
