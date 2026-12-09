@@ -35,14 +35,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Weltkugel und Gelände
 - Thread: Weltkonzept
 - Spec: `docs/specs/weltkugel.md`
-- Dateien: `crates/planet/`, `crates/sim/src/land.rs`, `crates/sim/src/terrain.rs`, `content/worldgen/`
+- Dateien: `engine/planet/`, `crates/sim/src/land.rs`, `crates/sim/src/terrain.rs`, `content/worldgen/`
 - Darf nicht kaputtgehen: gleicher Startwert ergibt denselben Planeten; Städte stehen auf trockenem Land; Wasser fließt bergab; ein Spielstand bringt seinen Planeten zurück.
 - Wächter: `same_seed_same_world`, `towns_stand_on_dry_land_of_their_country`, `water_lies_below_its_banks_and_runs_downhill`, `a_save_game_brings_its_planet_back`, `terrain_is_deterministic_and_varied`, `towns_stand_on_land_and_the_sea_lies_below_it`
 
 ## Staaten, Grenzen und Verkehrsnetz
 - Thread: Staaten
 - Spec: `docs/specs/weltkugel.md`
-- Dateien: `crates/planet/src/borders.rs`, `crates/planet/src/network.rs`
+- Dateien: `engine/planet/src/borders.rs`, `engine/planet/src/network.rs`
 - Darf nicht kaputtgehen: Staaten ohne Exklaven; Straßen überqueren Grenzen nur an Übergängen; das Netz ist zusammenhängend; jeder Staat hat einen Hafen.
 - Wächter: `countries_have_no_exclaves_and_every_cell_a_district`, `roads_cross_borders_only_at_crossings`, `network_is_whole_and_routes_add_up`, `every_country_has_a_port_on_its_shore`, `network_routes_and_facilities_can_be_asked`
 
@@ -73,7 +73,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/stadtgenerierung.md` (Abschnitt „Straßennetz im Kugelraster“), Konzept `docs/konzepte/bauraster.md`
 - Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `crates/sim/src/town/geom.rs`, `content/worldgen/default.ron` (Abschnitt streets.net)
 - Darf nicht kaputtgehen: Jede Straße läuft entlang einer Rasterlinie und belegt ganze 2-m-Zellen; das Bauland jedes Blocks ist ein Rechteck aus ganzen Zellen; zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens 32 m auseinander; blind enden nur Hauptstraßen; `Graph::cell_blocks` liefert je Block Rechteck und Straßenklasse je Seite. Diagonalen (in den Daten noch abgeschaltet): Straßen unter 45° von einer Marktecke, Blöcke daneben mit genau einer abgeschrägten Ecke in ganzen Zellen.
-- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`, `diagonals_cut_corners_off_rectangles_of_cells`, `a_diagonal_cuts_a_corner_off_a_block`
+- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`, `diagonals_cut_corners_off_rectangles_of_cells`, `a_diagonal_cuts_a_corner_off_a_block`, `the_net_is_loosened_up_outside_the_core`, `a_block_around_a_bend_comes_in_rectangles`, `a_block_around_a_cul_de_sac_comes_in_rectangles`, `a_block_at_the_corner_of_a_square_is_cut`
+- Aufgelockertes Netz (09.12.2026): außerhalb des Kerns Sackgassen mit Wendeplatz und Fußweg (Nutzung footpath), zusammengelegte Blöcke in L- und T-Form aus Zellrechtecken, kleine Plätze im Kern; alles auf Rasterlinien
 
 ## Wetter
 - Thread: Weltkonzept
@@ -281,14 +282,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Globales Bauraster (nach Dyson Sphere Program)
 - Thread: Bauraster
 - Spec: `docs/konzepte/bauraster.md`
-- Dateien: `crates/grid/`, `crates/sim/src/query_grid.rs`, `crates/sim/src/land.rs`, `content/worldgen/default.ron`, `crates/content/src/types.rs`
+- Dateien: `engine/grid/`, `crates/sim/src/query_grid.rs`, `crates/sim/src/land.rs`, `content/worldgen/default.ron`, `crates/content/src/types.rs`
 - Darf nicht kaputtgehen: 2-m-Zeilen, 14 Bänder je Halbkugel bis zur Eiskante bei 75,7° mit höchstens ±5 % Stauchung, Spaltenzahlen durch 384 teilbar, 24 Meridiane auf Zellkanten; Kugelpunkt und Rasterposition rechnen ganzzahlig hin und zurück; kein Rechteck über eine Naht oder auf Eis.
 - Wächter: `planet_grid_keeps_its_promises`, `standard_bands_match_the_plan`, `locate_inverts_point_everywhere`, `rectangles_stay_in_one_band_and_off_the_ice`, `snapping_and_crossing_seams`
 
 ## Blaupausen auf dem Kugelraster
 - Thread: Bauraster
 - Spec: `docs/konzepte/bauraster.md`
-- Dateien: `crates/blueprint/`, `crates/sim/src/query_blueprint.rs`, `content/standard_plots/standard_plots.ron`
+- Dateien: `engine/blueprint/`, `crates/sim/src/query_blueprint.rs`, `content/standard_plots/standard_plots.ron`
 - Darf nicht kaputtgehen: Blaupausen-Text mit Prüfsumme, veränderter Text wird abgelehnt; vier Vierteldrehungen und zweimal Spiegeln ergeben die Blaupause wieder; Bereiche rasten auf ganze Zellen und überdecken keine Naht und kein Eis; eine Blaupause über eine Naht passt nur an ihrer Ankerzeile; `blueprint.check` meldet unbekannte Bauteile, falsche Größen und Zellen außerhalb der eigenen Grundstücke.
 - Wächter: `text_round_trips_and_detects_tampering`, `four_turns_and_two_mirrors_give_the_same_blueprint`, `placing_follows_cells_and_refuses_seams_and_ice`, `blueprints_over_a_seam_paste_only_at_their_row`, `a_lot_becomes_a_blueprint_that_fits_only_on_own_land`
 
@@ -316,7 +317,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Städte auf dem Kugelraster und Gelände der ganzen Kugel
 - Thread: Weltkugel
 - Spec: `docs/specs/weltkugel.md` (Abschnitt Städte auf dem Bauraster), `docs/konzepte/alles-auf-der-kugel.md`, `docs/specs/ortszeit.md`
-- Dateien: `crates/planet/src/chart.rs`, `crates/planet/src/globe.rs`, `crates/planet/src/fine.rs`, `crates/planet/src/generate.rs`, `crates/sim/src/land.rs`, `crates/sim/src/query_globe.rs`, `crates/sim/src/localtime.rs`
+- Dateien: `engine/planet/src/chart.rs`, `engine/planet/src/globe.rs`, `engine/planet/src/fine.rs`, `engine/planet/src/generate.rs`, `crates/sim/src/land.rs`, `crates/sim/src/query_globe.rs`, `crates/sim/src/localtime.rs`
 - Darf nicht kaputtgehen: jede Stadt hat einen Ursprung auf einer 32-m-Linie des Baurasters, in einem Band, ab vom Eis und mit Abstand zu den Nähten (`Land::origin`, `Land::seam_rows`, `city.list` Feld `grid_origin`); örtliche Punkte sind Rasterdezimeter ab dem Ursprung und liegen im Band genau bei `grid.offset`; ein Punkt geht über `world.locate` auf die Kugel und zurück; das Stadtgelände ist auch über Nähte hinweg ein Blatt; `world.tile` liefert Kacheln der Kugel, die ohne Lücke aneinander und an das Stadtgelände schließen; Zeitzonen sind die Meridianstreifen des Rasters.
 - Wächter: `towns_stand_between_the_seams_on_the_large_grid`, `chart_axes_point_east_and_north`, `project_undoes_on_sphere`, `tiles_share_their_corners`, `globe_ground_has_no_steps`, `globe_and_chart_agree_away_from_rivers`, `cities_lie_on_the_grid_and_points_go_to_the_globe_and_back`, `globe_tiles_join_each_other_and_the_ground_of_the_cities`, `east_is_ahead_and_zones_are_whole_hours`
 

@@ -74,6 +74,9 @@ pub struct WorldStyle {
     /// Half the width of a car and of a bus: they keep this far from the curb.
     pub car_half_width_m: f32,
     pub bus_half_width_m: f32,
+    /// Length of a bus, metres: the game plans its front, the model stands
+    /// with its middle half this far behind.
+    pub bus_length_m: f32,
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,

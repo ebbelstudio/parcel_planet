@@ -28,6 +28,11 @@
 # crate the KEEP_UNITS newest folders stay, older ones go once they are
 # older than an hour. Worktrees with a running build are skipped.
 #
+# Every mode keeps all target/ folders out of Time Machine backups
+# (tmutil addexclusion). The mark sits on the folder itself, so a target/
+# that cargo creates anew gets it on the next run. Local APFS snapshots
+# still hold the whole disk; only the copy on the backup drive gets smaller.
+#
 # --dry-run: only print what would be removed (works with both modes).
 set -eu
 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
@@ -134,6 +139,22 @@ remove() {
     fi
 }
 
+# Keeps build folders out of Time Machine backups.
+exclude_from_backup() {
+    command -v tmutil >/dev/null 2>&1 || return 0
+    for w in "$root" "$root"/.worktrees/*; do
+        [ -d "$w/target" ] || continue
+        tmutil isexcluded "$w/target" 2>/dev/null | grep -q '^\[Excluded\]' && continue
+        if [ -n "$dry" ]; then
+            log "would exclude $w/target from Time Machine"
+        elif tmutil addexclusion "$w/target" 2>/dev/null; then
+            log "excluded $w/target from Time Machine"
+        else
+            log "could not exclude $w/target from Time Machine"
+        fi
+    done
+}
+
 # Removes old build units of the workspace crates in checkout $1.
 prune_units() {
     w=$1
@@ -174,6 +195,7 @@ if [ -n "$after_merge" ]; then
     count=$(prune_units "$after_merge" | wc -l | tr -d ' ')
     log "after merge: pruned $count old build units in $after_merge"
     [ -d "$after_merge/target/debug/incremental" ] && remove "$after_merge/target/debug/incremental"
+    exclude_from_backup
     exit 0
 fi
 
@@ -194,6 +216,7 @@ if [ -z "$auto" ]; then
             remove "$inc"
         fi
     done
+    exclude_from_backup
     df -h "$root" | tail -1
     exit 0
 fi
@@ -243,4 +266,5 @@ if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
     done
 fi
 
+exclude_from_backup
 log "done, $(free_gb) GB free"

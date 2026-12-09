@@ -262,6 +262,8 @@ impl Game {
             "city.route" => self.q_city_route(arg_u64(args, "from")?, arg_u64(args, "to")?),
             "car.trip" => self.q_car_trip(arg_u64(args, "car")?),
             "city.traffic" => Ok(self.q_city_traffic(self.city_arg(args)?)),
+            "bus.trip" => self.q_bus_trip(arg_u64(args, "bus")?),
+            "city.buses" => Ok(self.q_city_buses(self.city_arg(args)?)),
             "city.lanes" => Ok(self.q_city_lanes(self.city_arg(args)?)),
             "city.sidewalks" => Ok(self.q_city_sidewalks(self.city_arg(args)?)),
             "city.parking" => Ok(self.q_city_parking(self.city_arg(args)?)),
@@ -1279,7 +1281,7 @@ impl Game {
             "state": state,
             "location": c.location[i],
             "purpose": purpose_from_u8(c.purpose[i]),
-            "travel_mode": c.travel_mode(id as u32, &self.rules.modes),
+            "travel_mode": self.way_mode(id as u32),
             "car": c.car_of(id as u32),
             "next_event": {"tick": c.next_tick[i], "kind": next},
         }))

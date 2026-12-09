@@ -63,6 +63,8 @@ pub enum RoadUse {
     /// Access street of a trade or industrial estate, built for lorries.
     /// Where one ends blind, it ends in a turning head.
     Estate,
+    /// A footpath: no cars at all, no lanes, no parking, no fronts.
+    Footpath,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -510,9 +512,21 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
                 )
         },
     );
-    let faces = graph.faces();
-    let mut usage = vec![RoadUse::Street; graph.edges.len()];
     let core = |q: P| geom::in_core(q, m, centre_radius, p.centre.edge_swing_permille);
+    let mut graph = graph;
+    net::loosen(&mut graph, rng, p, site, core);
+    let faces = graph.faces();
+    let mut usage: Vec<RoadUse> = graph
+        .edges
+        .iter()
+        .map(|e| {
+            if e.path {
+                RoadUse::Footpath
+            } else {
+                RoadUse::Street
+            }
+        })
+        .collect();
     for i in pedestrian_zone(&graph, &p.pedestrian, site.population, core) {
         usage[i] = RoadUse::Pedestrian;
     }
@@ -560,10 +574,13 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // (Their building land on the grid, between the edges of the streets.)
     let half = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
         .map(|c| i64::from(CityStreets::width_dm(p, c)) / 2);
-    let shaping = graph::Shaping {
-        part_min: i64::from(p.plots.depth_min_m.min(p.centre.plots.depth_min_m)) * 10,
-        ..Default::default()
-    };
+    // (No corners cut off at the market and the small squares yet: the
+    // third argument, `net.square_cut_m`.)
+    let shaping = graph.shaping(
+        i64::from(p.plots.depth_min_m.min(p.centre.plots.depth_min_m)) * 10,
+        0,
+        0,
+    );
     let mut cells = graph.cell_parts(&faces, half, i64::from(site.module_m.max(1)) * 10, &shaping);
     let mut blocks: Vec<Block> = Vec::new();
     let mut block_of_face: Vec<Option<u32>> = vec![None; faces.len()];
@@ -585,8 +602,14 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             .collect();
         let c = centroid(&outline);
         let area_dm2 = f.area2 / 2;
+        // (A small square: the block between exactly its four streets.)
+        let (xs, ys) = (outline.iter().map(|q| q.0), outline.iter().map(|q| q.1));
+        let lo = (xs.clone().min().unwrap_or(0), ys.clone().min().unwrap_or(0));
+        let hi = (xs.max().unwrap_or(0), ys.max().unwrap_or(0));
         let kind = if square.is_some() && inside(&outline, m) {
             BlockKind::Market
+        } else if graph.squares.contains(&(lo, hi)) {
+            BlockKind::Square
         } else if area_dm2 < 600 * 100 {
             BlockKind::Green
         } else {

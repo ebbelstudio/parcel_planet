@@ -242,6 +242,16 @@ pub const QUERIES: &[QueryInfo] = &[
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {
+        name: "bus.trip",
+        description: "A bus's run along its line in the form of car.trip: all hops of all legs with waypoints and windows; between legs it stands at the stop.",
+        example_args: r#"{"bus": 1073741824}"#,
+    },
+    QueryInfo {
+        name: "city.buses",
+        description: "Bus lines of a city with their stops (bus bays) and every bus now: line, position in dm, heading, and whether it stands at a stop or drives.",
+        example_args: r#"{"city": 0}"#,
+    },
+    QueryInfo {
         name: "city.lanes",
         description: "Road net of a city: ways with their drawn centre line, right-hand lanes with cell boundaries, junctions and turning circles.",
         example_args: r#"{"city": 0}"#,

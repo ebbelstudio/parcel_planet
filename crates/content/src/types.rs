@@ -548,6 +548,11 @@ pub struct StreetGen {
     pub max_slope_permille: u32,
     /// Outside the centre a street of at least this length may end blind.
     pub dead_end_min_m: u32,
+    /// Side of the square a cul-de-sac ends in; the lane and the footpath
+    /// behind it take land as wide.
+    pub turn_square_m: u32,
+    /// Width of a footpath (usage "footpath").
+    pub path_width_m: u32,
     /// The town edge swings in and out by up to this share of the radius.
     pub edge_noise_permille: u32,
     /// Measures of the building land between the streets.
@@ -640,6 +645,22 @@ pub struct NetGen {
     /// through its quarter.
     pub diagonal_min_population: u32,
     pub diagonals: (u32, u32),
+    /// Outside the core, of a hundred streets between two blocks: so
+    /// many are a cul-de-sac with a footpath on to the street behind,
+    /// so many are left out, which joins two blocks to an L or a T.
+    pub court_percent: u32,
+    pub merge_percent: u32,
+    /// Of a hundred such streets that end in a crossing, in the core as
+    /// well: so many are left out, which makes the crossing a T-junction.
+    pub cross_percent: u32,
+    /// Least length of the footpath behind a cul-de-sac.
+    pub path_min_m: u32,
+    /// One small square in the core per this many citizens (0: none),
+    /// a block with sides of (least, most); the blocks that touch a
+    /// square or the market with a corner have it cut off by so much.
+    pub citizens_per_square: u32,
+    pub square_side_m: (u32, u32),
+    pub square_cut_m: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1328,9 +1349,11 @@ pub struct TrafficBalance {
     pub bay_dm: u32,
     pub bay_drive_clear_dm: u32,
     pub bay_junction_clear_dm: u32,
-    /// Bus bays in the middle of main roads at least this long: length
+    /// Bus bays in the middle of main roads and streets at least this
+    /// long, no two stops closer than `bus_stop_gap_dm` (straight): length
     /// with tapers and depth from the carriageway edge.
     pub bus_bay_min_way_dm: u32,
+    pub bus_stop_gap_dm: u32,
     pub bus_bay_dm: u32,
     pub bus_bay_depth_dm: u32,
     /// Street geometry as the client draws it: radius of rounded bends of
@@ -1352,6 +1375,20 @@ pub struct TrafficBalance {
     /// Clearance after each green for cars (amber and all red): no car
     /// enters, the ones that entered on green clear the junction.
     pub signal_clear_ms: u32,
+    /// Bus lines (Keith, 09.12.2026: buses are shared, not one per
+    /// passenger): a bus leaves the first stop of each line every
+    /// `bus_interval_minutes` of the clock within the service hours,
+    /// stands `bus_dwell_ms` (street time) at each bus bay and takes
+    /// `bus_cells` cells of a lane (it is longer than a car).
+    pub bus_interval_minutes: u32,
+    pub bus_service_hours: (u32, u32),
+    pub bus_dwell_ms: u32,
+    pub bus_cells: u32,
+    /// Stops of a line: the next bay at least the first and at most the
+    /// second distance away (straight); at most `bus_lines_max` lines.
+    pub bus_stop_spacing_dm: (u32, u32),
+    pub bus_lines_max: u32,
+    pub bus_line_stops_max: u32,
     /// Stepping out of or into a building, getting into and out of a car.
     pub door_ms: u32,
     pub board_ms: u32,

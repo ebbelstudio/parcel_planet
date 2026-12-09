@@ -62,6 +62,76 @@ pub struct Travellers {
     classes: HashMap<u64, u8>,
     pub departures_seen: u64,
     pub dropped_over_limit: u64,
+    /// Departures by bus (the passengers ride the shared buses).
+    pub bus_riders: u64,
+}
+
+/// Buses of the game's lines in the shown city, by bus id.
+#[derive(Resource, Default)]
+pub struct Buses {
+    pub by_bus: HashMap<u64, Entity>,
+    last_tick: Option<u64>,
+}
+
+/// Each tick: a bus for every bus of the game on the road in the shown
+/// city, driving its planned run (`bus.trip`); buses that left the road go.
+pub fn sync_buses(
+    mut commands: Commands,
+    link: Res<GameLink>,
+    (style, palette): (Res<WorldStyle>, Res<Palette>),
+    mut buses: ResMut<Buses>,
+) {
+    let tick = link.session.tick().0;
+    if buses.last_tick == Some(tick) {
+        return;
+    }
+    buses.last_tick = Some(tick);
+    let Ok(v) = link.query("city.buses", &json!({"city": link.city})) else {
+        return;
+    };
+    let now: Vec<u64> = v["buses"].as_array().into_iter().flatten().filter_map(|b| b["bus"].as_u64()).collect();
+    let gone: Vec<u64> = buses.by_bus.keys().filter(|b| !now.contains(b)).copied().collect();
+    for b in gone {
+        if let Some(e) = buses.by_bus.remove(&b) {
+            commands.entity(e).despawn();
+        }
+    }
+    let ms_per_tick = f64::from(link.seconds_per_tick) * 1000.0;
+    for b in now {
+        if buses.by_bus.contains_key(&b) {
+            continue;
+        }
+        let Some(trip) = link.query("bus.trip", &json!({"bus": b})).ok().and_then(|v| Trip::read(&v)) else {
+            continue;
+        };
+        let (Some(first), Some(last)) = (trip.pieces.first(), trip.pieces.last()) else {
+            continue;
+        };
+        let (depart, arrival) = (first.in_ms / ms_per_tick, last.out_ms / ms_per_tick);
+        let traveller = Traveller {
+            citizen: b,
+            trip: Some(trip),
+            length: f64::from(style.bus_length_m),
+            path: Vec::new(),
+            depart,
+            arrival: arrival.max(depart + 1.0),
+            mode: TravelMode::Bus,
+        };
+        let e = commands
+            .spawn((
+                traveller,
+                Transform::default(),
+                Visibility::default(),
+                WantsModel { id: bus_model(b).to_owned() },
+                CarDoor::default(),
+                Tint {
+                    material: PAINT,
+                    color: palette.get(&style.bus_color),
+                },
+            ))
+            .id();
+        buses.by_bus.insert(b, e);
+    }
 }
 
 /// Model id of a citizen's car: `veh_car_<wealth>_<a–c>`, fixed by the citizen id.
@@ -223,6 +293,12 @@ pub fn handle_events(
                 travellers.departures_seen += 1;
                 for old in [travellers.by_citizen.remove(&citizen), travellers.walkers.remove(&citizen)].into_iter().flatten() {
                     commands.entity(old).despawn();
+                }
+                // bus passengers ride the shared buses of the lines
+                // (`sync_buses`), not a bus of their own (Keith, 09.12.2026)
+                if *mode == TravelMode::Bus {
+                    travellers.bus_riders += 1;
+                    continue;
                 }
                 if travellers.by_citizen.len() >= style.max_travellers {
                     travellers.dropped_over_limit += 1;
@@ -410,7 +486,8 @@ pub fn drop_stale(
 ) {
     let now = link.now();
     for (e, t) in &query {
-        if now > t.arrival + 60.0 {
+        // buses go with the game's bus list (`sync_buses`)
+        if t.mode != TravelMode::Bus && now > t.arrival + 60.0 {
             travellers.by_citizen.remove(&t.citizen);
             commands.entity(e).despawn();
         }
