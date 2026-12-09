@@ -75,8 +75,10 @@ pub struct Plot {
     /// Centre of the front rectangle (the part of the plot the house
     /// stands in).
     pub centre: (f64, f64),
-    /// Four corners: front start, front end, back end, back start.
-    pub outline: [(f64, f64); 4],
+    /// Corners in order: front start, front end, back end, back start; a
+    /// plot on the building grid with a cut (45°) corner has one more,
+    /// where the cut is.
+    pub outline: Vec<(f64, f64)>,
     pub yard: Yard,
     pub access: Access,
     /// Neighbour plot ids in the row.
@@ -143,10 +145,7 @@ impl Plot {
             .map(|p| Plot {
                 id: p["id"].as_u64().unwrap_or(0),
                 centre: (m(&p["x_dm"]), m(&p["y_dm"])),
-                outline: {
-                    let o = |i: usize| (m(&p["outline"][i][0]), m(&p["outline"][i][1]));
-                    [o(0), o(1), o(2), o(3)]
-                },
+                outline: p["outline"].as_array().into_iter().flatten().map(|c| (m(&c[0]), m(&c[1]))).collect(),
                 yard: Yard::from_key(p["yard"].as_str().unwrap_or_default()),
                 access: Access::from_key(p["access"].as_str().unwrap_or_default()),
                 left: p["left"].as_u64(),
@@ -209,8 +208,8 @@ impl Plot {
     }
 
     /// The outline in the plot frame.
-    pub fn outline_local(&self) -> [[f32; 2]; 4] {
-        self.outline.map(|p| self.local(p))
+    pub fn outline_local(&self) -> Vec<[f32; 2]> {
+        self.outline.iter().map(|&p| self.local(p)).collect()
     }
 
     /// The house footprint in the plot frame: min and max corner.
@@ -875,14 +874,14 @@ fn courtyard_things(kit: &Kit, style: &PlotStyle, [x_lo, z_lo, x_hi]: [f32; 3], 
 
 /// The back of a plot as a rectangle inside its outline, in the plot
 /// frame: left x, back z, right x. The outline often reaches far behind
-/// the front rectangle (`depth`) and may taper; this is the part every
-/// corner covers.
+/// the front rectangle (`depth`) and may taper or have a cut corner; this
+/// is the part every corner covers.
 fn back_area(plot: &Plot) -> [f32; 3] {
     let o = plot.outline_local();
-    let hd = plot.depth / 2.0;
-    let x_lo = o[0][0].max(o[3][0]).max(-plot.width / 2.0);
-    let x_hi = o[1][0].min(o[2][0]).min(plot.width / 2.0);
-    let z_lo = o[2][1].max(o[3][1]).min(-hd);
+    let (hw, hd) = (plot.width / 2.0, plot.depth / 2.0);
+    let x_lo = o.iter().filter(|c| c[0] < 0.0).fold(-hw, |a, c| a.max(c[0]));
+    let x_hi = o.iter().filter(|c| c[0] > 0.0).fold(hw, |a, c| a.min(c[0]));
+    let z_lo = o.iter().filter(|c| c[1] < 0.0).fold(f32::MIN, |a, c| a.max(c[1])).min(-hd);
     [x_lo, z_lo, x_hi]
 }
 
@@ -1041,11 +1040,30 @@ fn way_in(kit: &Kit, plot: &Plot, style: &PlotStyle, house: ([f32; 2], [f32; 2])
     Some(lane)
 }
 
+/// The outline edges a yard is fenced along: all but the street front
+/// (first to second corner, or both ends on the front line) and a cut
+/// corner on it (one end on the
+/// front line, running at a slant), from the front start round the back.
+fn yard_edges(p: &Plot) -> Vec<((f64, f64), (f64, f64))> {
+    let o = &p.outline;
+    let front = p.depth / 2.0 - 0.3;
+    let on_front = |c: (f64, f64)| p.local(c)[1] >= front;
+    (1..o.len())
+        .rev()
+        .map(|i| (o[(i + 1) % o.len()], o[i]))
+        .filter(|&(a, b)| {
+            let (la, lb) = (p.local(a), p.local(b));
+            let slant = (la[0] - lb[0]).abs() > 0.3 && (la[1] - lb[1]).abs() > 0.3;
+            !(on_front(a) && on_front(b)) && !((on_front(a) || on_front(b)) && slant)
+        })
+        .collect()
+}
+
 /// An edge between two points rounded to 20 cm, the same from both ends.
 type EdgeKey = ((i64, i64), (i64, i64));
 
-/// Fences and hedges along the sides and backs of all yards, once per
-/// shared edge, cut where a house stands on it, and a low front fence with
+/// Fences and hedges along the sides and backs of all yards (every outline
+/// edge but the street front and a cut corner on it), once per shared edge, cut where a house stands on it, and a low front fence with
 /// a gap for the path in front gardens. Paved and parking yards are hedged,
 /// green yards hedged by `hedge_percent`. Returns each fence mesh with the
 /// plot whose frame it is in.
@@ -1058,8 +1076,7 @@ pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot], hedge_percent: u8) -> Vec<(
     // houses that touch an edge: of every plot that has it
     let mut owners: HashMap<EdgeKey, Vec<usize>> = HashMap::default();
     for (i, p) in plots.iter().enumerate() {
-        let o = p.outline;
-        for (a, b) in [(o[0], o[3]), (o[3], o[2]), (o[2], o[1])] {
+        for (a, b) in yard_edges(p) {
             owners.entry(edge_key(a, b)).or_default().push(i);
         }
     }
@@ -1074,8 +1091,7 @@ pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot], hedge_percent: u8) -> Vec<(
         let hedged = !p.yard.green() || (p.id.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40) % 100 < u64::from(hedge_percent);
         // sealed courtyards are walled, as in a town centre
         let kind = if p.yard == Yard::Paved { Boundary::BrickWall } else if hedged { Boundary::Hedge } else { Boundary::Picket };
-        let o = p.outline;
-        for (n, (a, b)) in [(o[0], o[3]), (o[3], o[2]), (o[2], o[1])].into_iter().enumerate() {
+        for (n, (a, b)) in yard_edges(p).into_iter().enumerate() {
             let k = edge_key(a, b);
             if !done.insert(k) {
                 continue;
@@ -1100,7 +1116,7 @@ pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot], hedge_percent: u8) -> Vec<(
             }
             for (part, pts) in parts.iter().enumerate() {
                 if (pts[1][0] - pts[0][0]).hypot(pts[1][1] - pts[0][1]) > 0.5 {
-                    m.extend(&procgen::linear::boundary(kit, seed, kind, pts, 0, p.id * 16 + n as u64 * 4 + part as u64));
+                    m.extend(&procgen::linear::boundary(kit, seed, kind, pts, 0, p.id * 32 + n as u64 * 4 + part as u64));
                 }
             }
         }
@@ -1112,7 +1128,7 @@ pub fn fences(kit: &Kit, seed: u64, plots: &[&Plot], hedge_percent: u8) -> Vec<(
                 let door = (h0[0] + h1[0]) / 2.0;
                 for (n, pts) in [[[-hw, hd], [door - gap, hd]], [[door + gap, hd], [hw, hd]]].iter().enumerate() {
                     if (pts[1][0] - pts[0][0]).abs() > 0.5 {
-                        m.extend(&procgen::linear::boundary(kit, seed, Boundary::Picket, pts, 0, p.id * 16 + 12 + n as u64));
+                        m.extend(&procgen::linear::boundary(kit, seed, Boundary::Picket, pts, 0, p.id * 32 + 28 + n as u64));
                     }
                 }
             }
@@ -1360,7 +1376,7 @@ mod tests {
             // a town plot: the front rectangle 16 m deep, the garden behind it to 40 m
             let mut p = Plot { width: 10.0, depth: 16.0, yard: kind, front_deg: 30.0, ..Default::default() };
             p.house = Some((p.face([0.0, 2.0]), 8.0, 10.0));
-            p.outline = [[-5.0, 8.0], [5.0, 8.0], [5.0, -32.0], [-5.0, -32.0]].map(|c| p.face(c));
+            p.outline = [[-5.0, 8.0], [5.0, 8.0], [5.0, -32.0], [-5.0, -32.0]].iter().map(|&c| p.face(c)).collect();
             let y = yard_with(&kit, 1, &p, &all, None);
             let t = &y.taken;
             assert!(t.len() >= 4, "{kind:?}: bins, line, beds and logs, got {t:?}");
@@ -1383,7 +1399,7 @@ mod tests {
         let all = PlotStyle { courtyard_tree_percent: 100, ..style.clone() };
         let mut p = Plot { width: 10.0, depth: 16.0, yard: Yard::Paved, front_deg: 30.0, ..Default::default() };
         p.house = Some((p.face([0.0, 2.0]), 8.0, 10.0));
-        p.outline = [[-5.0, 8.0], [5.0, 8.0], [5.0, -32.0], [-5.0, -32.0]].map(|c| p.face(c));
+        p.outline = [[-5.0, 8.0], [5.0, 8.0], [5.0, -32.0], [-5.0, -32.0]].iter().map(|&c| p.face(c)).collect();
         let y = yard_with(&kit, 1, &p, &all, None);
         let b = y.mesh.bounds().unwrap();
         assert!(b.min[2] <= -31.9, "paved to the back edge: {b:?}");
@@ -1403,18 +1419,18 @@ mod tests {
         // a business with a drive: a car park behind the house
         let mut p = Plot { width: 24.0, depth: 24.0, yard: Yard::Parking, access: Access::Drive, front_deg: 10.0, stalls: 14, ..Default::default() };
         p.house = Some((p.face([3.0, 4.0]), 14.0, 10.0));
-        p.outline = [[-12.0, 12.0], [12.0, 12.0], [12.0, -30.0], [-12.0, -30.0]].map(|c| p.face(c));
+        p.outline = [[-12.0, 12.0], [12.0, 12.0], [12.0, -30.0], [-12.0, -30.0]].iter().map(|&c| p.face(c)).collect();
         let y = yard_with(&kit, 1, &p, &style, Some((-9.0, -5.0)));
         assert!(y.car_parks == 1 && (8..=14).contains(&y.stalls), "{} stalls in {} lots", y.stalls, y.car_parks);
         // a shop without a yard for cars: its stalls in front of the house
         let mut g = Plot { width: 18.0, depth: 20.0, yard: Yard::Garden, stalls: 2, ..Default::default() };
         g.house = Some((g.face([0.0, -1.0]), 16.0, 10.0));
-        g.outline = [[-9.0, 10.0], [9.0, 10.0], [9.0, -10.0], [-9.0, -10.0]].map(|c| g.face(c));
+        g.outline = [[-9.0, 10.0], [9.0, 10.0], [9.0, -10.0], [-9.0, -10.0]].iter().map(|&c| g.face(c)).collect();
         assert_eq!(yard_with(&kit, 1, &g, &style, None).stalls, 2, "front bays, no more than wanted");
         // a hall without stalls gets no car park, a narrow one bays beside the hall
         let mut h = Plot { width: 18.0, depth: 24.0, hall_yard: Some(Side::Back), ..Default::default() };
         h.house = Some((h.face([0.0, 2.0]), 12.0, 16.0));
-        h.outline = [[-9.0, 12.0], [9.0, 12.0], [9.0, -12.0], [-9.0, -12.0]].map(|c| h.face(c));
+        h.outline = [[-9.0, 12.0], [9.0, 12.0], [9.0, -12.0], [-9.0, -12.0]].iter().map(|&c| h.face(c)).collect();
         assert_eq!(yard_with(&kit, 1, &h, &style, None).car_parks, 0);
         h.stalls = 6;
         let y = yard_with(&kit, 1, &h, &style, None);
@@ -1422,7 +1438,7 @@ mod tests {
         // a deep hall plot: the car park behind the trucks' yard, with a drive to the street
         let mut h = Plot { width: 24.0, depth: 24.0, hall_yard: Some(Side::Back), stalls: 10, ..Default::default() };
         h.house = Some((h.face([0.0, 2.0]), 12.0, 16.0));
-        h.outline = [[-12.0, 12.0], [12.0, 12.0], [12.0, -45.0], [-12.0, -45.0]].map(|c| h.face(c));
+        h.outline = [[-12.0, 12.0], [12.0, 12.0], [12.0, -45.0], [-12.0, -45.0]].iter().map(|&c| h.face(c)).collect();
         let y = yard_with(&kit, 1, &h, &style, None);
         assert!(y.car_parks == 1 && y.drives == 1 && y.stalls >= 10, "{} stalls, {} drives", y.stalls, y.drives);
     }
@@ -1434,7 +1450,7 @@ mod tests {
         // supermarket: a deep forecourt becomes its car park
         let rect = |p: &mut Plot| {
             let (w, d) = (p.width / 2.0, p.depth / 2.0);
-            p.outline = [[-w, d], [w, d], [w, -d], [-w, -d]].map(|c| p.face(c));
+            p.outline = [[-w, d], [w, d], [w, -d], [-w, -d]].iter().map(|&c| p.face(c)).collect();
         };
         let mut p = Plot { width: 70.0, depth: 70.0, hall_yard: Some(Side::Back), ..Default::default() };
         rect(&mut p);
@@ -1478,6 +1494,37 @@ mod tests {
         let mut paved = plot(0.0);
         paved.yard = Yard::Paved;
         assert_eq!(fences(&kit, 1, &[&paved], 0).len(), 1);
+    }
+
+    #[test]
+    fn grid_plots_with_a_cut_corner_keep_yard_and_fences_inside() {
+        let (kit, style) = (kit(), style());
+        let all = PlotStyle { washing_line_percent: 100, beds_percent: 100, log_pile_percent: 100, ..style.clone() };
+        // a corner plot on the building grid: 14 m front, 40 m deep, front
+        // to the north, the front end corner cut by 4 m (45 degrees)
+        let mut p = Plot { width: 14.0, depth: 16.0, yard: Yard::Garden, front_deg: 0.0, ..Default::default() };
+        p.house = Some((p.face([0.0, 1.0]), 10.0, 10.0));
+        let cut = [[-7.0, 8.0], [3.0, 8.0], [7.0, 4.0], [7.0, -32.0], [-7.0, -32.0]];
+        p.outline = cut.iter().map(|&c| p.face(c)).collect();
+        assert_eq!(Plot::list(&json!({"plots": [{"outline": [[0, 0], [10, 0], [20, 10], [20, 20], [0, 20]]}]}))[0].outline.len(), 5, "all corners are read");
+        // the street front and the cut on it get no fence, the rest does
+        let edges: Vec<[[f32; 2]; 2]> = yard_edges(&p).into_iter().map(|(a, b)| [p.local(a), p.local(b)]).collect();
+        assert_eq!(edges.len(), 3, "{edges:?}");
+        assert!(edges.iter().all(|e| e[0][1].min(e[1][1]) < 7.0 && ((e[0][0] - e[1][0]).abs() < 1e-3 || (e[0][1] - e[1][1]).abs() < 1e-3)), "{edges:?}");
+        // a cut corner at the back is fenced like any other edge
+        let mut back = p.clone();
+        back.outline = [[-7.0, 8.0], [7.0, 8.0], [7.0, -28.0], [3.0, -32.0], [-7.0, -32.0]].iter().map(|&c| p.face(c)).collect();
+        assert_eq!(yard_edges(&back).len(), 4);
+        // everything in the yard stays behind the cut, inside the plot
+        let ring = p.outline_local();
+        let y = yard_with(&kit, 1, &p, &all, None);
+        assert!(!y.taken.is_empty());
+        for r in &y.taken {
+            for c in [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]] {
+                assert!(poly::contains(&ring, c), "{r:?} inside the cut plot");
+            }
+        }
+        assert!(!fences(&kit, 1, &[&p], 0).is_empty());
     }
 
     #[test]
