@@ -108,7 +108,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/strassenverkehr.md`
 - Dateien: `crates/client/src/world/walk.rs`, `crates/client/src/world/agents.rs`, `crates/client/src/world/signals.rs`
 - Darf nicht kaputtgehen: Fußgänger folgen den Abschnitten aus `citizen.walk` (aus der Tür, Gehweg, Warten an der Ampel mit Blick über die Straße, Zebrastreifen, zum Auto, hinein); im Auto ist die Figur unsichtbar und das Auto fährt; Fahrer und Busfahrgäste gehen zu Fuß zum Fahrzeug und vom Fahrzeug; jede gezeichnete Ampel folgt dem Phasenplan aus `junction.signals` ihres Arms (rot, gelb am Ende der Grünzeit, grün), Selbstprüfung `world.stats` → `view.signals` (`drawn` gleich `following`).
-- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_then_red_by_the_plan`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
+- Wächter: `figures_follow_their_legs_and_wait_facing_the_crossing`, `citizens_at_home_have_no_walk`, `lights_show_green_then_amber_and_all_red_while_the_junction_clears`, `drawn_lights_follow_the_nearest_junction_and_the_arm_they_stand_on`, `dark_traffic_light_has_the_same_sockets_and_no_lit_lens`
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
