@@ -5,10 +5,10 @@
 //! the planet's north, the focus stays within `max_lat_deg`).
 //!
 //! The city stays flat (its ground drops at most a few metres below a
-//! sphere over 1.5 km); under it the planet is lowered and an edge runs
-//! from the city ground down to it. The planet comes from `world.globe`
-//! (cells of a cube sphere with biome and height), the place and the
-//! directions from `world.locate`.
+//! sphere over 1.5 km); the planet's ground (`planet_tiles`, finer near
+//! the camera) meets it on the city's flat map and curves away with the
+//! sphere further out. Coarse heights for the camera come from
+//! `world.globe`, the place and the directions from `world.locate`.
 //!
 //! Coordinates: the scene origin is the city origin (chart 0, 0), +Y its
 //! up, -Z its north, +X its east. The planet's centre lies at (0, -R, 0).
@@ -39,7 +39,7 @@ const FACES: [([f64; 3], [f64; 3], [f64; 3]); 6] = [
 
 /// Planet direction of a point on a cube face, `a` and `b` from -1 to 1,
 /// equi-angular like the planet grid.
-fn face_dir(face: usize, a: f64, b: f64) -> DVec3 {
+pub(super) fn face_dir(face: usize, a: f64, b: f64) -> DVec3 {
     let (n, u, v) = FACES[face];
     let (ta, tb) = ((a * std::f64::consts::FRAC_PI_4).tan(), (b * std::f64::consts::FRAC_PI_4).tan());
     (DVec3::from(n) + DVec3::from(u) * ta + DVec3::from(v) * tb).normalize()
@@ -248,29 +248,24 @@ pub fn spawn(world: &mut World, frame: WorldFrame, grid: &HeightGrid, city: u64)
     let (a, b) = (frame.to_scene(grid.x0 as f64, grid.y0 as f64, 0.0), frame.to_scene(x1 as f64, y1 as f64, 0.0));
     let rect = [a.x.min(b.x), a.z.min(b.z), a.x.max(b.x), a.z.max(b.z)];
     let city_ground = CityGround { rect, fade_m: 3000.0 };
-    // the planet under the city drops below the lowest point of its edge
-    let (nx, ny) = (grid.nx, grid.ny);
-    let lowest = (0..nx)
-        .flat_map(|i| [(i, 0), (i, ny - 1)])
-        .chain((0..ny).flat_map(|j| [(0, j), (nx - 1, j)]))
-        .map(|(i, j)| grid.h(i, j))
-        .fold(f32::INFINITY, f32::min)
-        .max(0.0);
+    let place = super::planet_tiles::Placement {
+        planet,
+        city: city_ground,
+        inset_m: g.city_inset_m,
+        city_sink_m: g.city_sink_m,
+        water_sink_m: g.sink_m,
+    };
+    super::planet_tiles::spawn_roots(world, &place)?;
     let up_planet = planet.to_scene.transpose() * DVec3::Y;
-    info!(system = "client", edge_low_m = lowest, cell_m = ground.height(up_planet), top_m, n = globe.n, "planet around the city");
-    let mesh = globe_mesh(&planet, &globe, &ground, &palette, &g, rect, lowest, city);
-    let skirt = skirt_mesh(grid, frame, &palette, &g, lowest);
-    let mesh = world.resource_mut::<Assets<Mesh>>().add(mesh);
-    let skirt = world.resource_mut::<Assets<Mesh>>().add(skirt);
+    info!(system = "client", cell_m = ground.height(up_planet), top_m, n = globe.n, "planet around the city");
+    let discs = world.resource_mut::<Assets<Mesh>>().add(city_discs(&planet, &globe, &ground, &palette, &g, city));
     let material = world.resource_mut::<Assets<StandardMaterial>>().add(StandardMaterial {
         base_color: Color::WHITE,
         perceptual_roughness: 1.0,
         reflectance: 0.1,
         ..default()
     });
-    for m in [mesh, skirt] {
-        world.spawn((PlanetPart, Mesh3d(m), MeshMaterial3d(material.clone()), Transform::IDENTITY, NotShadowCaster, NotShadowReceiver));
-    }
+    world.spawn((PlanetPart, Mesh3d(discs), MeshMaterial3d(material), Transform::IDENTITY, NotShadowCaster, NotShadowReceiver));
     world.insert_resource(planet);
     world.insert_resource(ground);
     world.insert_resource(city_ground);
@@ -281,128 +276,34 @@ pub fn spawn(world: &mut World, frame: WorldFrame, grid: &HeightGrid, city: u64)
 #[derive(Component)]
 pub struct PlanetPart;
 
-/// The planet: one flat colour per cell, the real heights; under the city
-/// ground the planet drops below the city's lowest point. Other cities
-/// are flat discs. Positions in scene metres (computed in f64).
-#[allow(clippy::too_many_arguments)]
-fn globe_mesh(
-    planet: &Planet,
-    globe: &Globe,
-    ground: &PlanetGround,
-    palette: &Palette,
-    style: &GlobeViewStyle,
-    rect: [f32; 4],
-    lowest: f32,
-    current: u64,
-) -> Mesh {
-    let n = globe.n;
-    let cell_m = planet.radius * std::f64::consts::FRAC_PI_2 / n as f64;
-    // corners within this flat distance of the city ground lie under it
-    let hole = f64::from(rect[0].abs().max(rect[2].abs()).hypot(rect[1].abs().max(rect[3].abs()))) + 1.5 * cell_m;
-    let floor = f64::from(lowest - style.hole_margin_m);
-    let sink = f64::from(style.sink_m);
-    let height = |f: usize, j: usize, i: usize| f64::from(ground.height_m[f * n * n + j.min(n - 1) * n + i.min(n - 1)]);
-    let corner = |f: usize, j: usize, i: usize| {
-        let at = |k: usize| 2.0 * k as f64 / n as f64 - 1.0;
-        // a corner takes the mean of the cells round it
-        let h = (height(f, j.saturating_sub(1), i.saturating_sub(1))
-            + height(f, j.saturating_sub(1), i)
-            + height(f, j, i.saturating_sub(1))
-            + height(f, j, i))
-            / 4.0;
-        let d = planet.to_scene * face_dir(f, at(i), at(j));
-        let flat = planet.point(d, 0.0);
-        let h = if d.y > 0.0 && flat.x.hypot(flat.z) < hole { h.min(floor) } else { h };
-        (planet.point(d, h - sink), d)
-    };
-    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(6 * n * n * 4);
-    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(6 * n * n * 4);
-    let mut colors: Vec<[f32; 4]> = Vec::with_capacity(6 * n * n * 4);
-    let mut indices: Vec<u32> = Vec::with_capacity(6 * n * n * 6);
-    let mut quad = |pts: [(DVec3, DVec3); 4], c: [f32; 4], positions: &mut Vec<[f32; 3]>, normals: &mut Vec<[f32; 3]>, colors: &mut Vec<[f32; 4]>| {
-        let base = positions.len() as u32;
-        // flat shading shows the relief: the normal of the quad, outwards
-        let face = (pts[2].0 - pts[0].0).cross(pts[3].0 - pts[1].0);
-        let face = if face.dot(pts[0].1) < 0.0 { -face } else { face };
-        let normal = face.try_normalize().unwrap_or(pts[0].1).as_vec3().to_array();
-        for (p, _) in pts {
-            positions.push(p.as_vec3().to_array());
-            normals.push(normal);
-            colors.push(c);
-        }
-        let (pa, pb, pc) = (pts[0].0, pts[1].0, pts[2].0);
-        if (pb - pa).cross(pc - pa).dot(pts[0].1) > 0.0 {
-            indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
-        } else {
-            indices.extend([base, base + 2, base + 1, base, base + 3, base + 2]);
-        }
-    };
-    for f in 0..6 {
-        for j in 0..n {
-            for i in 0..n {
-                let c = palette.get(&globe.cells[f * n * n + j * n + i].0).to_linear().to_f32_array();
-                quad([corner(f, j, i), corner(f, j, i + 1), corner(f, j + 1, i + 1), corner(f, j + 1, i)], c, &mut positions, &mut normals, &mut colors);
-            }
-        }
-    }
-    // the other cities as flat discs a little above their cell
+/// The other cities seen from afar: flat discs a little above their cell.
+fn city_discs(planet: &Planet, globe: &Globe, ground: &PlanetGround, palette: &Palette, style: &GlobeViewStyle, current: u64) -> Mesh {
     let c = palette.get(&style.city).to_linear().to_f32_array();
     let r = f64::from(style.city_radius_m);
     const STEPS: usize = 20;
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut normals: Vec<[f32; 3]> = Vec::new();
+    let mut colors: Vec<[f32; 4]> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
     for city in globe.cities.iter().filter(|c| c.id != current) {
         // minimap scene axes back to planet axes
         let pd = DVec3::new(f64::from(city.dir.x), -f64::from(city.dir.z), f64::from(city.dir.y)).normalize_or_zero();
         let d = planet.to_scene * pd;
         let (east, up, south) = planet.frame_at(d);
-        let centre = planet.point(d, f64::from(ground.height(pd)) - sink + 8.0);
-        for k in 0..STEPS {
-            let ang = |k: usize| std::f64::consts::TAU * k as f64 / STEPS as f64;
-            let at = |a: f64| centre + (east * a.cos() + south * a.sin()) * r;
-            quad([(centre, up), (at(ang(k)), up), (at(ang(k + 1)), up), (centre, up)], c, &mut positions, &mut normals, &mut colors);
-        }
-    }
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
-        .with_inserted_indices(Indices::U32(indices))
-}
-
-/// The edge round the city ground: from its border down below the
-/// planet's surface under the city.
-fn skirt_mesh(grid: &HeightGrid, frame: WorldFrame, palette: &Palette, style: &GlobeViewStyle, lowest: f32) -> Mesh {
-    let bottom = lowest - style.hole_margin_m - style.sink_m - 10.0;
-    let c = palette.get(&style.skirt).to_linear().to_f32_array();
-    let (nx, ny) = (grid.nx, grid.ny);
-    // border samples counter-clockwise in face coordinates
-    let mut ring: Vec<(usize, usize)> = (0..nx).map(|i| (i, 0)).collect();
-    ring.extend((1..ny).map(|j| (nx - 1, j)));
-    ring.extend((0..nx - 1).rev().map(|i| (i, ny - 1)));
-    ring.extend((1..ny - 1).rev().map(|j| (0, j)));
-    ring.push((0, 0));
-    let at = |(i, j): (usize, usize)| {
-        let (x, y) = ((grid.x0 + i as i64 * grid.step) as f64, (grid.y0 + j as i64 * grid.step) as f64);
-        (frame.to_scene(x, y, grid.h(i, j)), frame.to_scene(x, y, bottom))
-    };
-    let (mut positions, mut normals, mut colors, mut indices) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    let middle = {
-        let (a, b) = (at((0, 0)).0, at((nx - 1, ny - 1)).0);
-        (a + b) / 2.0
-    };
-    for pair in ring.windows(2) {
-        let ((t0, b0), (t1, b1)) = (at(pair[0]), at(pair[1]));
-        let out = ((t0 + t1) / 2.0 - middle).with_y(0.0).normalize_or_zero();
+        let centre = planet.point(d, f64::from(ground.height(pd)) + 8.0);
         let base = positions.len() as u32;
-        for p in [t0, t1, b1, b0] {
-            positions.push(p.to_array());
-            normals.push(out.to_array());
+        positions.push(centre.as_vec3().to_array());
+        for k in 0..STEPS {
+            let a = std::f64::consts::TAU * k as f64 / STEPS as f64;
+            positions.push((centre + (east * a.cos() + south * a.sin()) * r).as_vec3().to_array());
+        }
+        for _ in 0..=STEPS {
+            normals.push(up.as_vec3().to_array());
             colors.push(c);
         }
-        // facing outwards
-        if (t1 - t0).cross(b0 - t0).dot(out) > 0.0 {
-            indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
-        } else {
-            indices.extend([base, base + 2, base + 1, base, base + 3, base + 2]);
+        for k in 0..STEPS as u32 {
+            // counter-clockwise seen from above: east, then north
+            indices.extend([base, base + 1 + (k + 1) % STEPS as u32, base + 1 + k]);
         }
     }
     Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
@@ -498,6 +399,7 @@ pub fn state(world: &mut World) -> Value {
         "focus_lat_deg": planet.latitude(n).to_degrees(),
         "focus_from_city_m": f64::from(cam.focus.length()),
         "top_down": top_down(&style, cam.distance_m),
+        "tiles": super::planet_tiles::state(world),
     })
 }
 
