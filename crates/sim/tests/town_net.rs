@@ -113,9 +113,11 @@ fn junctions_keep_apart_and_only_main_roads_end_blind() {
     }
 }
 
-/// The land between the streets is a rectangle of the grid for nearly
-/// every block, and its depth is a whole number of double cells, so two
-/// rows of plots back to back are equally deep.
+/// The land between the streets is a rectangle of the grid for most
+/// blocks and made of such rectangles for nearly all of them (a block
+/// around a bend or beside a block it was joined with), and its depth is
+/// a whole number of double cells, so two rows of plots back to back
+/// are equally deep.
 #[test]
 fn blocks_are_rectangles_of_whole_cells() {
     let g = game();
@@ -144,9 +146,34 @@ fn blocks_are_rectangles_of_whole_cells() {
             depths.push(w.min(h));
         }
         assert!(
-            rect * 100 >= all * 90,
+            rect * 100 >= all * 75,
             "{rect} of {all} blocks are rectangles"
         );
+        let parts = st
+            .blocks
+            .iter()
+            .filter(|b| b.kind != BlockKind::Market && !b.cells.is_empty())
+            .count();
+        assert!(
+            parts * 100 >= all * 90,
+            "{parts} of {all} blocks are made of rectangles of cells"
+        );
+        for b in &st.blocks {
+            for (i, c) in b.cells.iter().enumerate() {
+                let r = c.rect;
+                assert!(r.w_dm >= 160 && r.h_dm >= 160, "part {r:?} is a scrap");
+                assert!(
+                    b.cells[..i].iter().all(|o| {
+                        let o = o.rect;
+                        o.x_dm + o.w_dm <= r.x_dm
+                            || r.x_dm + r.w_dm <= o.x_dm
+                            || o.y_dm + o.h_dm <= r.y_dm
+                            || r.y_dm + r.h_dm <= o.y_dm
+                    }),
+                    "parts of a block overlap at {r:?}"
+                );
+            }
+        }
         depths.sort_unstable();
         // Axis to axis: the building land and at most a main road.
         let (lo, hi) = (depths[depths.len() / 10], depths[depths.len() * 9 / 10]);
