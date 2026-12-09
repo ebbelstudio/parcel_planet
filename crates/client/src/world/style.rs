@@ -49,6 +49,8 @@ pub struct WorldStyle {
     pub cover_radius_m: f64,
     pub flower_radius_m: f64,
     pub water_fill_m: f32,
+    /// Lines of the lot tool (`world/lots.rs`).
+    pub lot_tool: LotToolStyle,
     pub water_alpha: f32,
     pub water_flow_m_per_s: f32,
     pub road_class: String,
@@ -78,6 +80,31 @@ pub struct WorldStyle {
     pub daylight: DaylightStyle,
     pub furniture: FurnitureStyle,
     pub signals: SignalStyle,
+    pub build_grid: BuildGridStyle,
+}
+
+/// Grid overlay and pointer of the build mode (world::build_grid).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuildGridStyle {
+    pub cell: String,
+    pub block: String,
+    pub large: String,
+    pub seam: String,
+    pub meridian: String,
+    pub pointer: String,
+    /// Opacity of cell, block and large lines and of seams and meridians.
+    pub alpha: (f32, f32, f32, f32),
+    /// Line widths in pixels, same order.
+    pub width_px: (f32, f32, f32, f32),
+    /// Spacing on screen in pixels at which a set of lines is gone and full.
+    pub fade_px: (f32, f32),
+    pub lift_m: f32,
+    pub depth_bias: f32,
+    /// Size of the pointer mark.
+    pub pointer_m: f32,
+    /// Seams and meridians farther from the camera focus are not passed on.
+    pub reach_m: f64,
 }
 
 /// Lamps of the traffic lights (`world::signals`).
@@ -89,7 +116,7 @@ pub struct SignalStyle {
     /// Emissive strength of a lit lamp.
     pub glow: f32,
     pub lamp_radius_m: f32,
-    /// Share of the green time at its end that shows amber.
+    /// Share of the clearing phase after the green that shows amber (then all red).
     pub amber_share: f32,
     /// How far (m) the game's junction may lie from the drawn one, and how
     /// far (degrees) its arm from the drawn arm, for a light to follow it.
@@ -230,6 +257,16 @@ pub struct MinimapStyle {
     /// reaches around a city.
     pub radius_m: f32,
     pub land_deg: f32,
+}
+
+/// Outline and problem marks of the lot tool: line width in pixels, height
+/// above the ground, half size of a problem cross.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LotToolStyle {
+    pub line_px: f32,
+    pub lift_m: f32,
+    pub cross_m: f32,
 }
 
 /// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.

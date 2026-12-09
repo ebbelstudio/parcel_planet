@@ -30,3 +30,7 @@ setup-standard-name = Standard
 setup-small-test-name = Small test world
 setup-markets-test-name = Test world with open markets
 setup-load-test-name = Load test
+site-depot = Delivery depot
+site-parcel-centre = Parcel centre
+site-seaport = Seaport
+site-cargo-airport = Cargo airport

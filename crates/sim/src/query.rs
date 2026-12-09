@@ -98,6 +98,11 @@ impl Game {
                 Ok(self.q_firm_rights(firm))
             }
             "customs.rates" => Ok(self.q_customs_rates()),
+            "lot.preview" => self.q_lot_preview(viewer, args),
+            "firm.lots" => {
+                let firm = self.firm_arg(args)?;
+                Ok(self.q_firm_lots(firm))
+            }
             "customs.plan" => self.q_customs_plan(args),
             "city.list" => Ok(json!({
                 "cities": self.state.cities.iter().map(|c| {
@@ -996,7 +1001,7 @@ impl Game {
         }
     }
 
-    fn existing_firm(&self, id: u64) -> Result<FirmId, QueryError> {
+    pub(crate) fn existing_firm(&self, id: u64) -> Result<FirmId, QueryError> {
         if id >= self.state.firms.len() as u64 {
             return Err(QueryError::NotFound { kind: "firm", id });
         }
@@ -1065,7 +1070,7 @@ impl Game {
     /// value minus debts (a negative cash balance until loans exist).
     pub fn company_value(&self, firm: FirmId) -> i64 {
         let cash = self.state.ledger.balance(&Account::Firm(firm)).0;
-        cash + self.vehicle_values(firm).map(|(_, _, v)| v).sum::<i64>()
+        cash + self.vehicle_values(firm).map(|(_, _, v)| v).sum::<i64>() + self.land_value(firm)
     }
 
     fn q_balance_sheet(&self, firm: FirmId) -> Value {
@@ -1077,7 +1082,8 @@ impl Game {
             })
             .collect();
         let vehicles_value: i64 = self.vehicle_values(firm).map(|(_, _, v)| v).sum();
-        let assets = cash.max(0) + vehicles_value;
+        let land_value = self.land_value(firm);
+        let assets = cash.max(0) + vehicles_value + land_value;
         let liabilities = (-cash).max(0);
         json!({
             "firm": firm,
@@ -1086,6 +1092,7 @@ impl Game {
             "cash_cents": cash,
             "vehicles": vehicles,
             "vehicles_value_cents": vehicles_value,
+            "land_value_cents": land_value,
             "assets_cents": assets,
             "liabilities_cents": liabilities,
             "equity_cents": assets - liabilities,
