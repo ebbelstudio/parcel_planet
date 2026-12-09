@@ -1,11 +1,10 @@
-//! Oblique city camera: looks down at a focus point on the ground, can pan,
-//! zoom and turn. Mouse: left drag pans, right drag turns and tilts, wheel
-//! zooms. Keys: WASD or arrows pan, Q/E turn, R/F tilt.
+//! City camera: the engine orbit camera (`orbitcam`) with the game's
+//! presets, the planet pan and the placement over the loaded terrain.
 
 use super::frame::WorldFrame;
 use super::style::WorldStyle;
 use super::terrain::HeightGrid;
-use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll, MouseScrollUnit};
+use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
 use bevy::prelude::*;
 use serde_json::{Value, json};
 
@@ -14,88 +13,53 @@ use serde_json::{Value, json};
 #[derive(Component, Clone, Copy, Debug)]
 pub struct Following(pub Entity);
 
-#[derive(Component, Clone, Debug, PartialEq)]
-pub struct CityCamera {
-    /// Point on the ground the camera looks at, scene x and z.
-    pub focus: Vec2,
-    pub yaw_deg: f32,
-    pub pitch_deg: f32,
-    pub distance_m: f32,
-}
+/// The city camera: the engine's orbit camera.
+pub use orbitcam::OrbitCamera as CityCamera;
 
 /// Named camera positions of the test interface (`camera.set`).
 #[cfg(test)]
 pub const PRESETS: [&str; 4] = ["city_overview", "street", "city_low", "harbour"];
 
-impl CityCamera {
-    pub fn start(style: &WorldStyle) -> Self {
-        Self {
+pub fn start(style: &WorldStyle) -> CityCamera {
+    CityCamera::start(&style.camera)
+}
+
+pub fn preset(name: &str, style: &WorldStyle, city_extent_m: f32) -> Option<CityCamera> {
+    let c = &style.camera;
+    Some(match name {
+        "city_overview" => CityCamera {
             focus: Vec2::ZERO,
             yaw_deg: 30.0,
-            pitch_deg: style.camera.pitch_deg,
-            distance_m: style.camera.start_distance_m,
-        }
-    }
+            pitch_deg: 55.0,
+            distance_m: (city_extent_m * 1.6).clamp(c.min_distance_m, c.max_distance_m),
+        },
+        "city_low" => CityCamera {
+            focus: Vec2::ZERO,
+            yaw_deg: 30.0,
+            pitch_deg: c.pitch_deg,
+            distance_m: c.start_distance_m,
+        },
+        "street" => CityCamera {
+            // On the street east of the central plot.
+            focus: Vec2::new(20.0, -10.0),
+            yaw_deg: 20.0,
+            pitch_deg: 32.0,
+            distance_m: 70.0,
+        },
+        _ => return None,
+    })
+}
 
-    pub fn preset(name: &str, style: &WorldStyle, city_extent_m: f32) -> Option<Self> {
-        let c = &style.camera;
-        Some(match name {
-            "city_overview" => Self {
-                focus: Vec2::ZERO,
-                yaw_deg: 30.0,
-                pitch_deg: 55.0,
-                distance_m: (city_extent_m * 1.6).clamp(c.min_distance_m, c.max_distance_m),
-            },
-            "city_low" => Self {
-                focus: Vec2::ZERO,
-                yaw_deg: 30.0,
-                pitch_deg: c.pitch_deg,
-                distance_m: c.start_distance_m,
-            },
-            "street" => Self {
-                // On the street east of the central plot.
-                focus: Vec2::new(20.0, -10.0),
-                yaw_deg: 20.0,
-                pitch_deg: 32.0,
-                distance_m: 70.0,
-            },
-            _ => return None,
-        })
-    }
-
-    /// Looking out over the roadstead from the land behind the port.
-    pub fn harbour(h: &super::sea::Harbour, frame: WorldFrame) -> Self {
-        let (x, y) = h.offshore(215.0, 0.0);
-        let p = frame.to_scene(x, y, 0.0);
-        let (dx, dy) = h.seaward();
-        Self {
-            focus: Vec2::new(p.x, p.z),
-            yaw_deg: (-dx as f32).atan2(dy as f32).to_degrees(),
-            pitch_deg: 24.0,
-            distance_m: 170.0,
-        }
-    }
-
-    pub fn transform(&self, ground: f32) -> Transform {
-        let target = Vec3::new(self.focus.x, ground, self.focus.y);
-        let rot = Quat::from_euler(
-            EulerRot::YXZ,
-            self.yaw_deg.to_radians(),
-            -self.pitch_deg.to_radians(),
-            0.0,
-        );
-        let eye = target + rot * Vec3::new(0.0, 0.0, self.distance_m);
-        Transform::from_translation(eye).looking_at(target, Vec3::Y)
-    }
-
-    pub fn to_json(&self) -> Value {
-        json!({
-            "focus_x": self.focus.x,
-            "focus_z": self.focus.y,
-            "yaw_deg": self.yaw_deg,
-            "pitch_deg": self.pitch_deg,
-            "distance_m": self.distance_m,
-        })
+/// Looking out over the roadstead from the land behind the port.
+pub fn harbour(h: &super::sea::Harbour, frame: WorldFrame) -> CityCamera {
+    let (x, y) = h.offshore(215.0, 0.0);
+    let p = frame.to_scene(x, y, 0.0);
+    let (dx, dy) = h.seaward();
+    CityCamera {
+        focus: Vec2::new(p.x, p.z),
+        yaw_deg: (-dx as f32).atan2(dy as f32).to_degrees(),
+        pitch_deg: 24.0,
+        distance_m: 170.0,
     }
 }
 
@@ -114,73 +78,12 @@ pub fn control(
     let Ok(mut cam) = cams.single_mut() else {
         return;
     };
-    let c = &style.camera;
-    let dt = time.delta_secs();
-    let mut next = cam.clone();
-
-    // Pan speed grows with distance, so it feels the same at every zoom.
-    let pan = c.pan_speed * next.distance_m;
-    let mut dir = Vec2::ZERO;
-    for (key, d) in [
-        (KeyCode::KeyW, Vec2::new(0.0, -1.0)),
-        (KeyCode::ArrowUp, Vec2::new(0.0, -1.0)),
-        (KeyCode::KeyS, Vec2::new(0.0, 1.0)),
-        (KeyCode::ArrowDown, Vec2::new(0.0, 1.0)),
-        (KeyCode::KeyA, Vec2::new(-1.0, 0.0)),
-        (KeyCode::ArrowLeft, Vec2::new(-1.0, 0.0)),
-        (KeyCode::KeyD, Vec2::new(1.0, 0.0)),
-        (KeyCode::ArrowRight, Vec2::new(1.0, 0.0)),
-    ] {
-        if keys.pressed(key) {
-            dir += d;
-        }
-    }
-    let yaw = next.yaw_deg.to_radians();
-    let rotate = |v: Vec2| Vec2::new(v.x * yaw.cos() + v.y * yaw.sin(), -v.x * yaw.sin() + v.y * yaw.cos());
+    let input = orbitcam::OrbitInput::read(&keys, &buttons, &motion, &scroll);
     // on the planet the focus moves along great circles, under the pole lock
-    let mut step = rotate(dir.normalize_or_zero()) * pan * dt;
-    if buttons.pressed(MouseButton::Left) && motion.delta != Vec2::ZERO {
-        // Drag the ground: about one screen height per camera distance.
-        step -= rotate(motion.delta) * next.distance_m * 0.0015;
-    }
-    next.focus = match &planet {
-        Some(p) => p.pan(next.focus, step),
-        None => next.focus + step,
-    };
-
-    let turn = c.rotate_speed_deg * dt;
-    if keys.pressed(KeyCode::KeyQ) {
-        next.yaw_deg += turn;
-    }
-    if keys.pressed(KeyCode::KeyE) {
-        next.yaw_deg -= turn;
-    }
-    if keys.pressed(KeyCode::KeyR) {
-        next.pitch_deg += turn * 0.5;
-    }
-    if keys.pressed(KeyCode::KeyF) {
-        next.pitch_deg -= turn * 0.5;
-    }
-    if buttons.pressed(MouseButton::Right) {
-        next.yaw_deg -= motion.delta.x * 0.25;
-        next.pitch_deg += motion.delta.y * 0.15;
-    }
-
-    let lines = match scroll.unit {
-        MouseScrollUnit::Line => scroll.delta.y,
-        MouseScrollUnit::Pixel => scroll.delta.y / 40.0,
-    };
-    if lines != 0.0 {
-        next.distance_m /= c.zoom_factor.powf(lines);
-    }
-    for (key, sign) in [(KeyCode::Equal, 1.0), (KeyCode::Minus, -1.0)] {
-        if keys.pressed(key) {
-            next.distance_m /= c.zoom_factor.powf(sign * dt * 6.0);
-        }
-    }
-
-    next.pitch_deg = next.pitch_deg.clamp(c.min_pitch_deg, c.max_pitch_deg);
-    next.distance_m = next.distance_m.clamp(c.min_distance_m, max_distance(&style, planet.is_some()));
+    let next = cam.step(&input, &style.camera, time.delta_secs(), max_distance(&style, planet.is_some()), |f, d| match &planet {
+        Some(p) => p.pan(f, d),
+        None => f + d,
+    });
     if next != *cam {
         *cam = next;
     }
@@ -304,9 +207,9 @@ pub fn set_preset(world: &mut World, name: &str, adjust: Adjust) -> Option<Value
     let view = world.get_resource::<super::CityView>()?;
     let preset = if name == "harbour" {
         let frame = *world.get_resource::<WorldFrame>()?;
-        CityCamera::harbour(&view.harbour?, frame)
+        harbour(&view.harbour?, frame)
     } else {
-        CityCamera::preset(name, &style, view.extent_m)?
+        preset(name, &style, view.extent_m)?
     };
     let c = &style.camera;
     let preset = CityCamera {
@@ -353,7 +256,7 @@ mod tests {
     #[test]
     fn camera_looks_down_at_the_focus() {
         let style = WorldStyle::builtin().unwrap();
-        let cam = CityCamera::start(&style);
+        let cam = start(&style);
         let t = cam.transform(5.0);
         let focus = Vec3::new(cam.focus.x, 5.0, cam.focus.y);
         assert!((t.translation.distance(focus) - cam.distance_m).abs() < 0.01);
@@ -361,15 +264,15 @@ mod tests {
         let forward = t.forward();
         assert!((forward.dot((focus - t.translation).normalize()) - 1.0).abs() < 1e-4);
         for name in PRESETS.iter().filter(|n| **n != "harbour") {
-            assert!(CityCamera::preset(name, &style, 800.0).is_some(), "{name}");
+            assert!(preset(name, &style, 800.0).is_some(), "{name}");
         }
         // The harbour preset looks seaward from the land behind the port.
         let h = crate::world::sea::Harbour { port: 0, shore: (0.0, -1000.0), sea_dir_deg: 180.0 };
         let frame = WorldFrame { face: 0, cx: 0, cy: 0 };
-        let cam = CityCamera::harbour(&h, frame);
+        let cam = harbour(&h, frame);
         let t = cam.transform(0.0);
         // sea to the south (scene +Z): the camera stands north of the focus
         assert!(t.translation.z < cam.focus.y, "{t:?}");
-        assert!(CityCamera::preset("globe", &style, 800.0).is_none());
+        assert!(preset("globe", &style, 800.0).is_none());
     }
 }
