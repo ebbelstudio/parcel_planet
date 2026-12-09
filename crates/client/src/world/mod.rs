@@ -16,6 +16,7 @@ pub mod agents;
 pub mod anim;
 pub mod blocks;
 pub mod build_grid;
+pub mod globe_view;
 pub mod daylight;
 pub mod estate;
 pub mod doors;
@@ -288,6 +289,7 @@ impl Plugin for WorldPlugin {
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
                     (build_grid::keys, build_grid::pointer, build_grid::update).chain().after(camera::place),
+                    globe_view::follow_distance.after(camera::place).after(daylight::update),
                 ),
             );
     }
@@ -365,6 +367,10 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<HeightGrid>();
     world.remove_resource::<WorldFrame>();
     world.remove_resource::<build_grid::GridFrame>();
+    world.remove_resource::<globe_view::Planet>();
+    world.remove_resource::<globe_view::PlanetGround>();
+    world.remove_resource::<globe_view::CityGround>();
+
     world.remove_resource::<sea::Sea>();
     world.remove_resource::<sea::WaveUpload>();
     world.remove_resource::<models::StaticInstances>();
@@ -418,6 +424,10 @@ fn build_world(world: &mut World, running: Option<Running>) {
             world.insert_resource(link);
             world.insert_resource(view);
             world.insert_resource(frame);
+            let city_id = world.resource::<GameLink>().city;
+            if globe_view::spawn(world, frame, &grid, city_id).is_none() {
+                warn!(system = "client", "the planet around the city could not be built");
+            }
             world.insert_resource(grid);
             sea::spawn(world, kit, seed, harbour, area);
         }
@@ -1539,6 +1549,7 @@ fn flow_water(
 
 /// State of the world view for the test interface (`world.stats`).
 pub fn stats(world: &mut World) -> Value {
+    let globe = globe_view::state(world);
     let Some(view) = world.get_resource::<CityView>() else {
         return json!({"active": false});
     };
@@ -1576,6 +1587,7 @@ pub fn stats(world: &mut World) -> Value {
         "junction_stubs": view.junction_stubs,
         "parking": view.parking,
         "build": build_grid::state(world),
+        "globe": globe,
         "signals": world.get_resource::<signals::SignalStats>().map(|s| json!({"drawn": s.drawn, "following": s.following, "junctions": s.junctions})),
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,

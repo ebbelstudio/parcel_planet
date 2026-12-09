@@ -72,9 +72,14 @@ impl GridFrame {
     }
 
     /// Grid position of a local point (face metres), once the origin is known.
+    /// Same rule as the game's chart (`planet::chart::Chart::grid_pos`): east
+    /// steps count in the origin's band and keep their longitude in another.
     pub fn grid_pos(&self, local: (f64, f64)) -> Option<GridPos> {
         let (g, o) = self.placed()?;
-        Some(g.offset(o, (local.0 * DM).round() as i32, (local.1 * DM).round() as i32))
+        let y_dm = o.y_dm + (local.1 * DM).round() as i32;
+        let x_dm = o.x_dm + (local.0 * DM).round() as i32;
+        let x_dm = g.transfer_x(x_dm, g.row_of(o), g.row_of(GridPos { x_dm: 0, y_dm }));
+        Some(g.wrap(GridPos { x_dm, y_dm }))
     }
 
     /// The nearest point of a step to a local point: the game's `snap`
