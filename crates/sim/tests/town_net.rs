@@ -200,6 +200,7 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
     let g = Game::new(s, Arc::new(c)).expect("game starts").0;
     let apart = i64::from(g.worldgen().streets.junction_apart_m) * 10;
     let (mut slanted, mut cut_blocks, mut opened) = (0, 0, 0);
+    let mut longest = 0;
     let square_cut = g.worldgen().streets.net.square_cut_m as i32 / 2 * 2 * 10;
     for st in &g.state().streets {
         let mut arms = vec![0; st.nodes.len()];
@@ -270,6 +271,7 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
                 continue;
             }
             cut_blocks += 1;
+            longest = longest.max(leg);
             assert!(leg <= cell.rect.w_dm.min(cell.rect.h_dm), "{cell:?}");
             // A trapezoid keeps a side along its upper street.
             assert!(cell.rect.w_dm.max(cell.rect.h_dm) - leg >= 300, "{cell:?}");
@@ -280,6 +282,11 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
     assert!(slanted >= 8, "{slanted} stretches of diagonal streets");
     assert!(cut_blocks >= 8, "{cut_blocks} blocks with a corner cut off");
     println!("{opened} corners cut off at the market and the squares");
+    // A band at a diagonal is split into rows even where the streets
+    // from the other side leave few places free: no triangle as deep as
+    // a whole band is left, with a middle no plot reaches (was up to 388 m).
+    println!("longest leg cut off at a diagonal: {longest} dm");
+    assert!(longest <= 1200, "a block loses {longest} dm to a diagonal");
     assert!(opened >= 4, "{opened} corners open up a market or a square");
 }
 
