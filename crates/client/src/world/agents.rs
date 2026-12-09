@@ -64,6 +64,48 @@ pub struct Travellers {
     pub dropped_over_limit: u64,
     /// Departures by bus (the passengers ride the shared buses).
     pub bus_riders: u64,
+    /// The ways already running when the view started were taken over
+    /// (Prüfbericht 09.12.2026: they were missing until their arrival).
+    adopted: bool,
+    /// Travellers taken over that way.
+    pub adopted_count: u64,
+}
+
+/// A citizen setting off (from an event, or already on the way when the
+/// view started).
+struct Departure {
+    citizen: u64,
+    from: u64,
+    to: u64,
+    mode: TravelMode,
+    depart: f64,
+    arrival: f64,
+}
+
+/// Citizens of the shown city already on their way: from `city.walkers`,
+/// with the plan of each (`citizen.walk`, `citizen.get`).
+fn running_ways(link: &GameLink) -> Vec<Departure> {
+    let Ok(v) = link.query("city.walkers", &json!({"city": link.city})) else {
+        return Vec::new();
+    };
+    let ms_per_tick = f64::from(link.seconds_per_tick) * 1000.0;
+    let mut out = Vec::new();
+    for p in v["people"].as_array().into_iter().flatten() {
+        let Some(citizen) = p["citizen"].as_u64() else { continue };
+        let Ok(w) = link.query("citizen.walk", &json!({"citizen": citizen})) else { continue };
+        let Ok(c) = link.query("citizen.get", &json!({"citizen": citizen})) else { continue };
+        let w = &w["walk"];
+        let mode = match c["travel_mode"].as_str() {
+            Some("car") => TravelMode::Car,
+            Some("bus") => TravelMode::Bus,
+            _ => TravelMode::Walk,
+        };
+        let (Some(from), Some(to), Some(d), Some(a)) = (w["from"].as_u64(), w["to"].as_u64(), w["depart_ms"].as_f64(), w["arrive_ms"].as_f64()) else {
+            continue;
+        };
+        out.push(Departure { citizen, from, to, mode, depart: d / ms_per_tick, arrival: (a / ms_per_tick).ceil() });
+    }
+    out
 }
 
 /// Buses of the game's lines in the shown city, by bus id.
@@ -273,6 +315,12 @@ pub fn handle_events(
     mut travellers: ResMut<Travellers>,
     mut parked: Option<ResMut<ParkedCars>>,
 ) {
+    let mut departures = Vec::new();
+    if !travellers.adopted {
+        travellers.adopted = true;
+        departures = running_ways(&link);
+        travellers.adopted_count = departures.len() as u64;
+    }
     for env in &events.0 {
         match &env.event {
             Event::CitizenDeparted {
@@ -283,119 +331,15 @@ pub fn handle_events(
                 arrival,
                 ..
             } => {
-                let (Some(&a), Some(&b)) = (
-                    view.buildings.get(&u64::from(from.0)),
-                    view.buildings.get(&u64::from(to.0)),
-                ) else {
-                    continue;
-                };
-                let citizen = u64::from(citizen.0);
                 travellers.departures_seen += 1;
-                for old in [travellers.by_citizen.remove(&citizen), travellers.walkers.remove(&citizen)].into_iter().flatten() {
-                    commands.entity(old).despawn();
-                }
-                // bus passengers ride the shared buses of the lines
-                // (`sync_buses`), not a bus of their own (Keith, 09.12.2026):
-                // only the figure, on foot to the stop, waiting, hidden in
-                // the bus and on foot from the stop
-                if *mode == TravelMode::Bus {
-                    travellers.bus_riders += 1;
-                    if let Some(walk) = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v)) {
-                        let class = class_of(&link, &mut travellers, citizen);
-                        let w = commands
-                            .spawn((
-                                Walker { citizen, walk, arrival: arrival.0 as f64, vehicle: None },
-                                Figure { model: citizen_model(citizen, class) },
-                                Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 },
-                                Transform::default(),
-                                Visibility::default(),
-                            ))
-                            .id();
-                        travellers.walkers.insert(citizen, w);
-                    }
-                    continue;
-                }
-                if travellers.by_citizen.len() >= style.max_travellers {
-                    travellers.dropped_over_limit += 1;
-                    continue;
-                }
-                let radius = match mode {
-                    TravelMode::Walk => style.walker_turn_radius_m,
-                    _ => style.vehicle_turn_radius_m,
-                };
-                let (from_at, to_at) = ((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64));
-                let path = match mode {
-                    TravelMode::Walk => offset_path(&view.net.path(from_at, to_at), f64::from(view.walk_offset_m)),
-                    TravelMode::Bus => drive_path(&view.net, &view.kit, from_at, to_at, f64::from(style.bus_half_width_m)),
-                    TravelMode::Car => drive_path(&view.net, &view.kit, from_at, to_at, f64::from(style.car_half_width_m)),
-                };
-                let path = round_corners(&path, radius);
-                // a car drives the plan of the game: out of the plot, along
-                // the lanes, through the junctions and into the plot
-                if *mode == TravelMode::Car
-                    && let Some(p) = parked.as_mut()
-                {
-                    // the car leaves its stand as the driver sets off
-                    p.read_now = true;
-                }
-                let trip = (*mode == TravelMode::Car)
-                    .then(|| parked.as_ref()?.car_of.get(&citizen).copied())
-                    .flatten()
-                    .and_then(|car| link.query("car.trip", &json!({"car": car})).ok())
-                    .and_then(|v| Trip::read(&v));
-                let length = f64::from(link.session.game().content().balance.traffic.car_length_dm) / 10.0;
-                let traveller = Traveller {
-                    citizen,
-                    trip,
-                    length,
-                    path,
-                    depart: env.tick.0 as f64,
-                    arrival: (arrival.0 as f64).max(env.tick.0 as f64 + 1.0),
+                departures.push(Departure {
+                    citizen: u64::from(citizen.0),
+                    from: u64::from(from.0),
+                    to: u64::from(to.0),
                     mode: *mode,
-                };
-                let class = class_of(&link, &mut travellers, citizen);
-                let arrival_tick = traveller.arrival;
-                let walk = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v));
-                let (model, paint) = match mode {
-                    TravelMode::Walk => (citizen_model(citizen, class), None),
-                    TravelMode::Bus => (bus_model(citizen).to_owned(), Some(&style.bus_color)),
-                    TravelMode::Car => (
-                        car_model(citizen, class),
-                        style.car_colors.get(citizen as usize % style.car_colors.len().max(1)),
-                    ),
-                };
-                let mut e = commands.spawn((traveller, Transform::default(), Visibility::default()));
-                let figure = |model: String| (Figure { model }, Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 });
-                if *mode == TravelMode::Walk {
-                    e.insert(figure(model));
-                    if let Some(walk) = walk.clone() {
-                        e.insert(Walker { citizen, walk, arrival: arrival_tick, vehicle: None });
-                    }
-                } else {
-                    e.insert((WantsModel { id: model }, CarDoor::default()));
-                }
-                if let Some(paint) = paint {
-                    e.insert(Tint {
-                        material: PAINT,
-                        color: palette.get(paint),
-                    });
-                }
-                travellers.by_citizen.insert(citizen, e.id());
-                // the way to the car or the stop and from it, on foot
-                if *mode != TravelMode::Walk
-                    && let Some(walk) = walk
-                {
-                    let vehicle = (*mode == TravelMode::Car).then_some(e.id());
-                    let w = commands
-                        .spawn((
-                            Walker { citizen, walk, arrival: arrival_tick, vehicle },
-                            figure(citizen_model(citizen, class)),
-                            Transform::default(),
-                            Visibility::default(),
-                        ))
-                        .id();
-                    travellers.walkers.insert(citizen, w);
-                }
+                    depart: env.tick.0 as f64,
+                    arrival: arrival.0 as f64,
+                });
             }
             Event::CitizenArrived { citizen, .. } => {
                 let citizen = u64::from(citizen.0);
@@ -410,6 +354,122 @@ pub fn handle_events(
                 }
             }
             _ => {}
+        }
+    }
+    for d in departures {
+        let Departure { citizen, from, to, depart, .. } = d;
+        let mode = &d.mode;
+        let arrival_at = d.arrival;
+        let (Some(&a), Some(&b)) = (view.buildings.get(&from), view.buildings.get(&to)) else {
+            continue;
+        };
+        for old in [travellers.by_citizen.remove(&citizen), travellers.walkers.remove(&citizen)].into_iter().flatten() {
+            commands.entity(old).despawn();
+        }
+        // bus passengers ride the shared buses of the lines
+        // (`sync_buses`), not a bus of their own (Keith, 09.12.2026):
+        // only the figure, on foot to the stop, waiting, hidden in
+        // the bus and on foot from the stop
+        if *mode == TravelMode::Bus {
+            travellers.bus_riders += 1;
+            if let Some(walk) = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v)) {
+                let class = class_of(&link, &mut travellers, citizen);
+                let w = commands
+                    .spawn((
+                        Walker { citizen, walk, arrival: arrival_at, vehicle: None },
+                        Figure { model: citizen_model(citizen, class) },
+                        Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 },
+                        Transform::default(),
+                        Visibility::default(),
+                    ))
+                    .id();
+                travellers.walkers.insert(citizen, w);
+            }
+            continue;
+        }
+        if travellers.by_citizen.len() >= style.max_travellers {
+            travellers.dropped_over_limit += 1;
+            continue;
+        }
+        let radius = match mode {
+            TravelMode::Walk => style.walker_turn_radius_m,
+            _ => style.vehicle_turn_radius_m,
+        };
+        let (from_at, to_at) = ((a.0 as f64, a.1 as f64), (b.0 as f64, b.1 as f64));
+        let path = match mode {
+            TravelMode::Walk => offset_path(&view.net.path(from_at, to_at), f64::from(view.walk_offset_m)),
+            TravelMode::Bus => drive_path(&view.net, &view.kit, from_at, to_at, f64::from(style.bus_half_width_m)),
+            TravelMode::Car => drive_path(&view.net, &view.kit, from_at, to_at, f64::from(style.car_half_width_m)),
+        };
+        let path = round_corners(&path, radius);
+        // a car drives the plan of the game: out of the plot, along
+        // the lanes, through the junctions and into the plot
+        if *mode == TravelMode::Car
+            && let Some(p) = parked.as_mut()
+        {
+            // the car leaves its stand as the driver sets off
+            p.read_now = true;
+        }
+        let car = parked.as_ref().and_then(|p| p.car_of.get(&citizen).copied()).or_else(|| {
+            link.query("citizen.get", &json!({"citizen": citizen})).ok()?["car"].as_u64()
+        });
+        let trip = (*mode == TravelMode::Car)
+            .then_some(car)
+            .flatten()
+            .and_then(|car| link.query("car.trip", &json!({"car": car})).ok())
+            .and_then(|v| Trip::read(&v));
+        let length = f64::from(link.session.game().content().balance.traffic.car_length_dm) / 10.0;
+        let traveller = Traveller {
+            citizen,
+            trip,
+            length,
+            path,
+            depart,
+            arrival: arrival_at.max(depart + 1.0),
+            mode: *mode,
+        };
+        let class = class_of(&link, &mut travellers, citizen);
+        let arrival_tick = traveller.arrival;
+        let walk = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v));
+        let (model, paint) = match mode {
+            TravelMode::Walk => (citizen_model(citizen, class), None),
+            TravelMode::Bus => (bus_model(citizen).to_owned(), Some(&style.bus_color)),
+            TravelMode::Car => (
+                car_model(citizen, class),
+                style.car_colors.get(citizen as usize % style.car_colors.len().max(1)),
+            ),
+        };
+        let mut e = commands.spawn((traveller, Transform::default(), Visibility::default()));
+        let figure = |model: String| (Figure { model }, Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 });
+        if *mode == TravelMode::Walk {
+            e.insert(figure(model));
+            if let Some(walk) = walk.clone() {
+                e.insert(Walker { citizen, walk, arrival: arrival_tick, vehicle: None });
+            }
+        } else {
+            e.insert((WantsModel { id: model }, CarDoor::default()));
+        }
+        if let Some(paint) = paint {
+            e.insert(Tint {
+                material: PAINT,
+                color: palette.get(paint),
+            });
+        }
+        travellers.by_citizen.insert(citizen, e.id());
+        // the way to the car or the stop and from it, on foot
+        if *mode != TravelMode::Walk
+            && let Some(walk) = walk
+        {
+            let vehicle = (*mode == TravelMode::Car).then_some(e.id());
+            let w = commands
+                .spawn((
+                    Walker { citizen, walk, arrival: arrival_tick, vehicle },
+                    figure(citizen_model(citizen, class)),
+                    Transform::default(),
+                    Visibility::default(),
+                ))
+                .id();
+            travellers.walkers.insert(citizen, w);
         }
     }
 }
