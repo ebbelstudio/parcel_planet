@@ -708,12 +708,15 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             None => (0, -hm),
         };
         while p < reach && self.streets.len() < MAX_STREETS {
-            // A district that would run into the estate belongs to it.
+            // A district that would run into the estate belongs to it,
+            // but at a diagonal the core keeps its small blocks: a large
+            // block with a cut corner has a middle no plot reaches.
+            let near = qd.pt(p + 400, q + t / 2);
             let c = [400, 1200, 2000]
                 .into_iter()
                 .map(|d| qd.pt(p + d, q + t / 2))
-                .find(|&c| self.estate_at(c).is_some())
-                .unwrap_or(qd.pt(p + 400, q + t / 2));
+                .find(|&c| self.estate_at(c).is_some() && !(left == DIAG && self.central(near)))
+                .unwrap_or(near);
             let estate = self.estate_at(c).is_some();
             let depth = self.depth(c);
             let (llo, lhi) = self.length(c);
