@@ -24,6 +24,7 @@
 
 mod geom;
 mod graph;
+pub mod lots;
 mod net;
 mod parcels;
 mod site;
