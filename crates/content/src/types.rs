@@ -354,6 +354,14 @@ pub enum HallYard {
 }
 
 /// Parameters of world and city generation.
+/// Given names of citizens by sex.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GivenNames {
+    pub female: Vec<String>,
+    pub male: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldGen {
@@ -362,6 +370,9 @@ pub struct WorldGen {
     pub syllables: Vec<String>,
     pub name_syllables_min: u8,
     pub name_syllables_max: u8,
+    /// Given names of citizens, language-neutral (not translated): female
+    /// and male. A citizen's family name is made of `syllables`.
+    pub given_names: GivenNames,
     /// Building types with relative weights per kind. Homes are placed until
     /// every citizen has a flat, workplaces until every job seeker has a job.
     pub homes: Vec<(BuildingTypeId, u32)>,

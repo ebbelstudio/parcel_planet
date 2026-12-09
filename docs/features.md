@@ -334,3 +334,11 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/blocks.rs` (park_plan, draw_park), `engine/meshkit/src/town.rs` (Abschnitt parks), Werte park_* in `crates/client/world-style.ron`, park.* und play.* in `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: Parks auf dem Bauraster haben je Straßenseite einen Eingang (aus city.blocks Feld park, sonst Mitte der Seite, lange Seiten zwei), Wege nur in 0°, 90° und 45°, die vom Rasen-Rand ausgehen; große Parks haben einen Rundweg mit 45°-Ecken und vier Achsen zur Mitte; die Mitte liegt auf einer 2-m-Linie und ist je nach Typ ein Brunnenplatz, ein eingezäunter Spielplatz mit Durchgängen für die Wege oder ein kleiner Platz mit Bänken; kein Baum steht auf Wegen, der Mitte oder Bänken; Spielgeräte und Parkbank sind Code-Modelle in der Galerie (GLB).
 - Wächter: `grid_parks_get_entrances_on_street_sides_paths_in_the_grid_and_a_middle`, `blocks_read_metres_and_parks_get_lawn_paths_and_trees`, `every_gallery_piece_is_valid_mesh_data`, `small_pieces_stay_inside_the_prop_budget`
+
+## Einwohner und Autos auswählen
+- Thread: Pop und Auto auswählen
+- Keith: „wenn ein auto oder ein pop angeklickt wird, das dieser auf der spielwelt quasi als markiert gilt … die kamera diesen verfolgt … dialog rechts“ (09.12.2026)
+- Spec: `docs/design-dokument.md`
+- Dateien: `crates/client/src/world/select.rs`, `crates/sim/src/citizens.rs` (name_of), `crates/sim/src/query.rs` (q_citizen_profile), `crates/client/src/world/parked.rs` (ParkedCar owner)
+- Darf nicht kaputtgehen: Klick auf Figur oder Auto wählt den Einwohner (Auto = Besitzer), Ring und Nadel markieren ihn; der Dialog zeigt Name, Schicht, Wohnung, Arbeit, Tätigkeit, Auto; Pakete und Treue bleiben leer („Noch keine Daten“), solange die Sim sie nicht kennt; Namen sind deterministisch aus Startwert und ID.
+- Wächter: `citizen_profile_names_home_work_and_what_is_missing`, `panel_shows_profile_and_leaves_missing_data_empty`, `picks_the_thing_under_the_cursor_and_nothing_beside_it`, `every_state_has_a_text_key`
