@@ -356,7 +356,7 @@ pub fn pointer(
 
 /// Shows or hides the overlay, moves its anchor to the camera, passes the
 /// seams and meridians near it and places the pointer mark.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn update(
     mut commands: Commands,
     mode: Res<BuildMode>,

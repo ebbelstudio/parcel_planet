@@ -114,7 +114,7 @@ pub struct SignalStyle {
     /// Emissive strength of a lit lamp.
     pub glow: f32,
     pub lamp_radius_m: f32,
-    /// Share of the green time at its end that shows amber.
+    /// Share of the clearing phase after the green that shows amber (then all red).
     pub amber_share: f32,
     /// How far (m) the game's junction may lie from the drawn one, and how
     /// far (degrees) its arm from the drawn arm, for a light to follow it.
