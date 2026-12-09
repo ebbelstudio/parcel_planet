@@ -536,7 +536,7 @@ impl Graph {
     /// land that is no such block. A side names its street only where
     /// the street runs along all of it; where two parts of a block meet
     /// there is none.
-        pub fn cell_parts(
+    pub fn cell_parts(
         &self,
         faces: &[Face],
         half: [i64; 3],
@@ -752,7 +752,6 @@ impl Graph {
     }
 
     /// What the land of the blocks is cut back for, once loosened.
-    #[allow(dead_code)] // until the blocks of a town carry their parts
     pub fn shaping(&self, part_min: i64, court: i64, chamfer: i64) -> Shaping {
         let market = self
             .edges
