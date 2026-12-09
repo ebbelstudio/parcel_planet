@@ -216,6 +216,128 @@ pub fn cut_block(rect: CellRect, streets: [bool; 4], style: &LotStyle, rng: &mut
     lots
 }
 
+/// What stands on a plot, as far as its measures go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Use {
+    /// Wall to wall with the neighbours, on the pavement line.
+    Row,
+    /// The house at the corner of two rows.
+    Corner,
+    /// A house in its garden.
+    Detached,
+}
+
+impl Side {
+    /// Compass direction a front on this side faces.
+    pub fn front_deg(self) -> u16 {
+        match self {
+            Side::North => 0,
+            Side::East => 90,
+            Side::South => 180,
+            Side::West => 270,
+        }
+    }
+}
+
+impl Lot {
+    /// Corners in the order of `Plot::outline`: the front from its start
+    /// to its end, then the back, counter-clockwise.
+    pub fn quad(&self, front: Side) -> [(i32, i32); 4] {
+        let r = self.rect;
+        let (x0, y0, x1, y1) = (r.x_dm, r.y_dm, r.x_dm + r.w_dm, r.y_dm + r.h_dm);
+        let ccw = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
+        let k = Side::ALL.iter().position(|&s| s == front).unwrap_or(0);
+        [ccw[k], ccw[(k + 1) % 4], ccw[(k + 2) % 4], ccw[(k + 3) % 4]]
+    }
+
+    /// The plot of a lot with a front. `m` is the middle of the town.
+    #[allow(clippy::too_many_arguments)]
+    pub fn plot(
+        &self,
+        kind: Use,
+        style: &content::PlotStyle,
+        p: &content::StreetGen,
+        m: (i32, i32),
+        central: bool,
+        block: u32,
+        segment: u32,
+        rng: &mut Rng,
+    ) -> Option<super::Plot> {
+        use super::{Access, Plot, Yard};
+        let front = self.front?;
+        let quad = self.quad(front);
+        let (along, deep) = match front {
+            Side::South | Side::North => (self.rect.w_dm, self.rect.h_dm),
+            _ => (self.rect.h_dm, self.rect.w_dm),
+        };
+        let back_min = style.back_min_m as i32 * 10;
+        // Front garden, largest house (width, depth).
+        let (garden, max_w, max_d) = match kind {
+            Use::Row => (0, along, deep - back_min),
+            Use::Corner => (0, along, (style.corner_m as i32 * 10).min(deep)),
+            Use::Detached => {
+                let (lo, hi) = style.front_m;
+                let garden = (lo + rng.below(u64::from(hi - lo) + 1) as u32) as i32 * 10;
+                (
+                    garden,
+                    along - 2 * style.side_min_m as i32 * 10,
+                    deep - garden - back_min,
+                )
+            }
+        };
+        // Middle of the rectangle the houses are placed in: the whole lot.
+        let c = (
+            self.rect.x_dm + self.rect.w_dm / 2,
+            self.rect.y_dm + self.rect.h_dm / 2,
+        );
+        let (yg, yc, yp) = style.yard_permille;
+        let roll = rng.below(1000) as u32;
+        let yard = if roll < yg {
+            Yard::Garden
+        } else if roll < yg + yc {
+            Yard::Garage
+        } else if roll < yg + yc + yp {
+            Yard::Parking
+        } else {
+            Yard::Paved
+        };
+        let (dx, dy) = (i64::from(c.0 - m.0), i64::from(c.1 - m.1));
+        let band = i64::from(p.stage_m.max(1)) * 10;
+        Some(Plot {
+            outline: quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16)),
+            yard,
+            access: Access::None,
+            x_dm: c.0,
+            y_dm: c.1,
+            front_deg: front.front_deg(),
+            width_dm: along as u32,
+            depth_dm: deep as u32,
+            front_dm: garden as u32,
+            house_max_dm: (max_w.max(0) as u32, max_d.max(0) as u32),
+            house_side: 0,
+            attached: kind != Use::Detached,
+            corner: self.front2.is_some(),
+            landmark: false,
+            left: None,
+            right: None,
+            open_left: false,
+            open_right: false,
+            central,
+            segment,
+            block: Some(block),
+            stage: ((dx * dx + dy * dy).isqrt() / band).min(i64::from(u16::MAX)) as u16,
+            building: None,
+            house: None,
+            outbuilding: None,
+            storeys: 0,
+            ground_use: content::GroundUse::Home,
+            ground_building: None,
+            hall_yard: None,
+            stalls: 0,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,6 +426,42 @@ mod tests {
             }
         }
         assert!(built > 10_000);
+    }
+
+    /// The plot of a lot keeps the order of corners and the compass
+    /// direction the client reads (S/E/N/W front: 180/90/0/270).
+    #[test]
+    fn lots_become_plots_with_their_front_on_the_street() {
+        let lot = |front| Lot {
+            rect: CellRect {
+                x_dm: 100,
+                y_dm: 200,
+                w_dm: 120,
+                h_dm: 240,
+            },
+            front: Some(front),
+            front2: None,
+        };
+        assert_eq!(
+            lot(Side::South).quad(Side::South),
+            [(100, 200), (220, 200), (220, 440), (100, 440)]
+        );
+        assert_eq!(
+            lot(Side::East).quad(Side::East),
+            [(220, 200), (220, 440), (100, 440), (100, 200)]
+        );
+        assert_eq!(lot(Side::North).quad(Side::North)[0], (220, 440));
+        assert_eq!(lot(Side::West).quad(Side::West)[0], (100, 440));
+        for side in Side::ALL {
+            // The front edge lies on the side the plot faces.
+            let q = lot(side).quad(side);
+            let (dx, dy) = crate::trig::dir(i64::from(side.front_deg()));
+            let mid = ((q[0].0 + q[1].0) / 2 - 160, (q[0].1 + q[1].1) / 2 - 320);
+            assert!(
+                i64::from(mid.0) * dx + i64::from(mid.1) * dy > 0,
+                "{side:?}"
+            );
+        }
     }
 
     /// A simple grid plan to look at: PP_SVG_DIR=<dir> cargo test -p sim
