@@ -1654,6 +1654,12 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     if pairs.iter().any(|r| r.0 == 0 || r.0 > r.1) || st.junction_apart_m == 0 || n.gap_max_m == 0 {
         bad.push("net measures must start above 0 and rise");
     }
+    if n.court_percent + n.merge_percent > 100 || n.square_side_m.0 > n.square_side_m.1 {
+        bad.push("court_percent and merge_percent are shares of a hundred, square_side_m must rise");
+    }
+    if st.turn_square_m < l || (st.turn_square_m - l) % 4 != 0 {
+        bad.push("turn_square_m is the lane's width plus whole cells of 2 m on both sides");
+    }
     if n.diagonals.0 > n.diagonals.1 || n.diagonals.1 > 4 {
         bad.push("diagonals must rise and are at most 4, one for each quarter");
     }

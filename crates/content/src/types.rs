@@ -537,6 +537,11 @@ pub struct StreetGen {
     pub max_slope_permille: u32,
     /// Outside the centre a street of at least this length may end blind.
     pub dead_end_min_m: u32,
+    /// Side of the square a cul-de-sac ends in; the lane and the footpath
+    /// behind it take land as wide.
+    pub turn_square_m: u32,
+    /// Width of a footpath (usage "footpath").
+    pub path_width_m: u32,
     /// The town edge swings in and out by up to this share of the radius.
     pub edge_noise_permille: u32,
     /// Measures of the building land between the streets.
@@ -629,6 +634,19 @@ pub struct NetGen {
     /// through its quarter.
     pub diagonal_min_population: u32,
     pub diagonals: (u32, u32),
+    /// Outside the core, of a hundred streets between two blocks: so
+    /// many are a cul-de-sac with a footpath on to the street behind,
+    /// so many are left out, which joins two blocks to an L or a T.
+    pub court_percent: u32,
+    pub merge_percent: u32,
+    /// Least length of the footpath behind a cul-de-sac.
+    pub path_min_m: u32,
+    /// One small square in the core per this many citizens (0: none),
+    /// a block with sides of (least, most); the blocks that touch a
+    /// square or the market with a corner have it cut off by so much.
+    pub citizens_per_square: u32,
+    pub square_side_m: (u32, u32),
+    pub square_cut_m: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

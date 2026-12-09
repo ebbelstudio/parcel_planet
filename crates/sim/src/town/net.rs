@@ -1080,3 +1080,35 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         lines
     }
 }
+
+/// Loosens the net of a town up with the measures of the data.
+pub fn loosen(
+    graph: &mut super::graph::Graph,
+    rng: &mut Rng,
+    p: &StreetGen,
+    site: &Site<'_>,
+    core: impl Fn(P) -> bool,
+) {
+    let n = &p.net;
+    let dm = |m: u32| i64::from(m) * 10;
+    let half = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
+        .map(|c| i64::from(super::CityStreets::width_dm(p, c)) / 2);
+    let cell = dm(site.module_m.max(1));
+    let squares = match n.citizens_per_square {
+        0 => 0,
+        per => (site.population / per) as usize,
+    };
+    let l = super::graph::Loosen {
+        court_percent: u64::from(n.court_percent),
+        merge_percent: u64::from(n.merge_percent),
+        court: dm(p.turn_square_m) / 2,
+        lane_min: dm(p.dead_end_min_m),
+        path_min: dm(n.path_min_m),
+        // Estates keep their large blocks and their through streets.
+        deep_max: dm(n.depth_m.1.1) + 4 * cell,
+        long_max: dm(n.block_m.1.1) + 4 * cell,
+        squares,
+        square_side: (dm(n.square_side_m.0), dm(n.square_side_m.1)),
+    };
+    graph.loosen(rng, half, cell, &l, core);
+}

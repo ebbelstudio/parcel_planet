@@ -209,6 +209,9 @@ WorldGen(
         max_slope_permille: 160,
         // Eine Hauptstraße darf ab dieser Länge blind aus der Stadt führen; andere Straßen enden nicht blind.
         dead_end_min_m: 40,
+        // Sackgassen enden in einem Wendeplatz mit dieser Seitenlänge; Gasse und Fußweg dahinter belegen Land in dieser Breite (Platz für Parkstreifen und Bäume).
+        turn_square_m: 18,
+        path_width_m: 4,
         edge_noise_permille: 160,
         // Fußgängerzone: eine Einkaufsstraße ab dem Marktplatz, für Autos gesperrt (Nutzung "pedestrian" in city.streets).
         // Ab min_citizens Einwohnern, Länge von length_m.0 bis length_m.1 bei full_citizens Einwohnern.
@@ -237,6 +240,14 @@ WorldGen(
             // Diagonalen: Städte ab so vielen Einwohnern bekommen so viele (von, bis) Straßen unter 45° von einer Marktecke durch ihr Viertel. Noch abgeschaltet (Wert über jeder Stadtgröße), bis der Zuschnitt Blöcke mit abgeschrägter Ecke füllt; gedacht sind 15000.
             diagonal_min_population: 4000000000,
             diagonals: (1, 2),
+            // Aufgelockertes Netz außerhalb des Kerns: Von 100 Straßen zwischen zwei Blöcken werden so viele zur Sackgasse mit Wendeplatz und Fußweg zur Straße dahinter (court_percent), so viele entfallen ganz, wodurch zwei Blöcke zu einem L oder T werden (merge_percent).
+            court_percent: 30,
+            merge_percent: 12,
+            path_min_m: 16,
+            // Kleine Stadtplätze im Kern: einer je so viele Einwohner, ein Block mit Seiten von bis. Blöcke, die einen Platz oder den Markt mit einer Ecke berühren, bekommen dort eine Schräge.
+            citizens_per_square: 15000,
+            square_side_m: (24, 72),
+            square_cut_m: 6,
         ),
         area_per_building_m2: 300,
         reserve_permille: 1050,

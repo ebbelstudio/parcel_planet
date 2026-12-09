@@ -3,7 +3,7 @@
 use content::ContentSet;
 use protocol::*;
 use sim::Game;
-use sim::town::{BlockKind, CityStreets, RoadClass};
+use sim::town::{BlockKind, CityStreets, RoadClass, RoadSegment, RoadUse};
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
@@ -243,4 +243,54 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
     }
     assert!(slanted >= 8, "{slanted} stretches of diagonal streets");
     assert!(cut_blocks >= 8, "{cut_blocks} blocks with a corner cut off");
+}
+
+/// Keith, 09.12.2026: towns are not built in blocks only. Outside the
+/// core some lanes end in a square to turn in, with a footpath on to the
+/// street behind, and some streets turn a corner where a street between
+/// two blocks was left out. All of it stays on the grid.
+#[test]
+fn the_net_is_loosened_up_outside_the_core() {
+    let g = game();
+    let (mut paths, mut bends, mut streets) = (0, 0, 0);
+    for st in &g.state().streets {
+        let at = |i: u32| at(st, i);
+        let mut arms: Vec<Vec<&RoadSegment>> = vec![Vec::new(); st.nodes.len()];
+        for s in &st.segments {
+            arms[s.a as usize].push(s);
+            arms[s.b as usize].push(s);
+            let (a, b) = (at(s.a), at(s.b));
+            assert!(
+                s.usage != RoadUse::Footpath || (a.0 == b.0) != (a.1 == b.1),
+                "footpath from {a:?} to {b:?} off the grid"
+            );
+        }
+        streets += st.segments.len();
+        for (n, arms) in arms.iter().enumerate() {
+            let path: Vec<_> = arms
+                .iter()
+                .filter(|s| s.usage == RoadUse::Footpath)
+                .collect();
+            if path.len() == 1 && arms.len() == 2 {
+                // The end of a cul-de-sac: lane and path in one line.
+                let other = |s: &RoadSegment| at(if s.a as usize == n { s.b } else { s.a });
+                let (p, q, o) = (other(arms[0]), other(arms[1]), at(n as u32));
+                assert!(
+                    (p.0 == o.0 && q.0 == o.0) || (p.1 == o.1 && q.1 == o.1),
+                    "footpath leaves the cul-de-sac at {o:?} round a corner"
+                );
+                assert!(arms.iter().all(|s| s.class == RoadClass::Lane));
+                paths += 1;
+            } else if arms.len() == 2 {
+                let other = |s: &RoadSegment| at(if s.a as usize == n { s.b } else { s.a });
+                let (p, q, o) = (other(arms[0]), other(arms[1]), at(n as u32));
+                if (p.0 == o.0) != (q.0 == o.0) && (p.1 == o.1) != (q.1 == o.1) {
+                    bends += 1;
+                }
+            }
+        }
+    }
+    println!("{paths} culs-de-sac with a footpath, {bends} bends, {streets} segments");
+    assert!(paths >= 6, "{paths} culs-de-sac in four towns");
+    assert!(bends >= 120, "{bends} streets turn a corner in four towns");
 }

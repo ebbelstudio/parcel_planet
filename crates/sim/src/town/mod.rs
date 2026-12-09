@@ -63,6 +63,8 @@ pub enum RoadUse {
     /// Access street of a trade or industrial estate, built for lorries.
     /// Where one ends blind, it ends in a turning head.
     Estate,
+    /// A footpath: no cars at all, no lanes, no parking, no fronts.
+    Footpath,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -505,9 +507,15 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
                 )
         },
     );
-    let faces = graph.faces();
-    let mut usage = vec![RoadUse::Street; graph.edges.len()];
     let core = |q: P| geom::in_core(q, m, centre_radius, p.centre.edge_swing_permille);
+    let mut graph = graph;
+    net::loosen(&mut graph, rng, p, site, core);
+    let faces = graph.faces();
+    let mut usage: Vec<RoadUse> = graph
+        .edges
+        .iter()
+        .map(|e| if e.path { RoadUse::Footpath } else { RoadUse::Street })
+        .collect();
     for i in pedestrian_zone(&graph, &p.pedestrian, site.population, core) {
         usage[i] = RoadUse::Pedestrian;
     }

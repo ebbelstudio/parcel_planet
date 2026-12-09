@@ -6,6 +6,7 @@ use super::geom::{
 };
 use super::net::Line;
 use super::{RoadClass, RoadUse};
+use crate::rng::Rng;
 use crate::trig::angle_of;
 use std::collections::BTreeMap;
 
@@ -16,6 +17,11 @@ pub struct Edge {
     pub shape: Vec<P>,
     pub class: RoadClass,
     pub market: bool,
+    /// A footpath: the way on from the end of a cul-de-sac.
+    pub path: bool,
+    /// Half the width of the land the street takes where that is more
+    /// than its class asks for; 0 otherwise.
+    pub wide: i64,
 }
 
 /// What the land of blocks is cut back for besides the streets.
@@ -37,6 +43,29 @@ pub struct Shaping {
 pub struct Graph {
     pub nodes: Vec<P>,
     pub edges: Vec<Edge>,
+    /// Blocks that are small squares of the town, by the corners of
+    /// their streets: (south-west, north-east).
+    pub squares: Vec<(P, P)>,
+}
+
+/// How a net of plain blocks is loosened up (`Graph::loosen`).
+pub struct Loosen {
+    /// Of a hundred streets between two blocks outside the core: so
+    /// many become a cul-de-sac with a footpath, so many are left out.
+    pub court_percent: u64,
+    pub merge_percent: u64,
+    /// Half the side of the square at the end of a cul-de-sac.
+    pub court: i64,
+    /// Least length of a cul-de-sac and of the footpath behind it.
+    pub lane_min: i64,
+    pub path_min: i64,
+    /// Only blocks no deeper and no longer than this change; a block
+    /// made of two is no deeper either.
+    pub deep_max: i64,
+    pub long_max: i64,
+    /// Small squares in the core: how many, and their sides.
+    pub squares: usize,
+    pub square_side: (i64, i64),
 }
 
 /// A face of the graph: its boundary as (edge, reversed), walked with the
@@ -144,6 +173,8 @@ pub fn build(
                 shape,
                 class: l.class,
                 market: l.market,
+                path: false,
+                wide: 0,
             });
         }
     }
@@ -376,7 +407,11 @@ pub fn build(
         }
         e.shape = simplify(&e.shape, 6);
     }
-    Graph { nodes: kept, edges }
+    Graph {
+        nodes: kept,
+        edges,
+        squares: Vec::new(),
+    }
 }
 
 /// How far building land keeps from the axis of a diagonal street along
@@ -515,7 +550,7 @@ impl Graph {
         for e in &self.edges {
             let n = e.shape.len();
             for (at, next) in [(e.shape[0], e.shape[1]), (e.shape[n - 1], e.shape[n - 2])] {
-                let h = half[e.class.index()];
+                let h = half[e.class.index()].max(e.wide);
                 let end = ends.entry(at).or_default();
                 if at.1 == next.1 {
                     end.0 = end.0.max(h);
@@ -540,6 +575,201 @@ impl Graph {
                 }
             })
             .collect()
+    }
+
+    /// Half the width of the land a street takes.
+    fn half_of(&self, e: u32, half: [i64; 3]) -> i64 {
+        let e = &self.edges[e as usize];
+        half[e.class.index()].max(e.wide)
+    }
+
+    /// Loosens a net of plain blocks up (Keith, 09.12.2026: towns are
+    /// not built in blocks only). Outside the core a street between two
+    /// blocks becomes a cul-de-sac with a square to turn in and a
+    /// footpath on to the street behind, or is left out, so the two
+    /// blocks are one in the shape of an L or a T. In the core a few
+    /// small blocks are squares. Main roads and the market stay.
+    pub fn loosen(
+        &mut self,
+        rng: &mut Rng,
+        half: [i64; 3],
+        cell: i64,
+        l: &Loosen,
+        core: impl Fn(P) -> bool,
+    ) {
+        let faces = self.faces();
+        let blocks = self.cell_blocks(&faces, half, cell);
+        let plain =
+            |i: usize| blocks[i].filter(|b| b.cut == [0; 4] && b.sides.iter().all(Option::is_some));
+        let mut beside = vec![[None; 2]; self.edges.len()];
+        for (i, f) in faces.iter().enumerate() {
+            for &(e, rev) in &f.edges {
+                beside[e as usize][usize::from(rev)] = Some(i);
+            }
+        }
+        let mut arms = vec![0u32; self.nodes.len()];
+        for e in &self.edges {
+            arms[e.a as usize] += 1;
+            arms[e.b as usize] += 1;
+        }
+        let mut used = vec![false; faces.len()];
+
+        // Squares: small blocks of the core away from the market.
+        let mut open: Vec<usize> = (0..faces.len())
+            .filter(|&i| {
+                let Some(b) = plain(i) else {
+                    return false;
+                };
+                let r = b.rect;
+                let (w, h) = (i64::from(r.w_dm), i64::from(r.h_dm));
+                let mid = (i64::from(r.x_dm) + w / 2, i64::from(r.y_dm) + h / 2);
+                let fits = |v: i64| l.square_side.0 <= v && v <= l.square_side.1;
+                fits(w)
+                    && fits(h)
+                    && core(mid)
+                    && faces[i].edges.iter().all(|&(e, _)| {
+                        let e = &self.edges[e as usize];
+                        !e.market && e.class != RoadClass::Main
+                    })
+            })
+            .collect();
+        while self.squares.len() < l.squares && !open.is_empty() {
+            let i = open.swap_remove(rng.below(open.len() as u64) as usize);
+            let pts = faces[i]
+                .edges
+                .iter()
+                .flat_map(|&(e, _)| self.edges[e as usize].shape.iter().copied());
+            let (xs, ys) = (pts.clone().map(|q| q.0), pts.map(|q| q.1));
+            let lo = (xs.clone().min().unwrap_or(0), ys.clone().min().unwrap_or(0));
+            let hi = (xs.max().unwrap_or(0), ys.max().unwrap_or(0));
+            // Squares keep apart: no two in one neighbourhood.
+            let apart = 8 * l.square_side.1;
+            if self
+                .squares
+                .iter()
+                .any(|s| (s.0.0 - lo.0).abs() + (s.0.1 - lo.1).abs() < apart)
+            {
+                continue;
+            }
+            self.squares.push((lo, hi));
+            used[i] = true;
+        }
+
+        let mut dead = vec![false; self.edges.len()];
+        for e in 0..dead.len() {
+            let roll = rng.below(100);
+            let at = rng.below(1 << 16);
+            let edge = &self.edges[e];
+            if edge.market || edge.path || edge.class == RoadClass::Main || edge.shape.len() != 2 {
+                continue;
+            }
+            let (pa, pb) = (edge.shape[0], edge.shape[1]);
+            let along = pa.1 == pb.1;
+            if !along && pa.0 != pb.0 {
+                continue;
+            }
+            let [Some(f0), Some(f1)] = beside[e] else {
+                continue;
+            };
+            if f0 == f1 || used[f0] || used[f1] {
+                continue;
+            }
+            let (Some(b0), Some(b1)) = (plain(f0), plain(f1)) else {
+                continue;
+            };
+            let size = |b: &CellBlock| (i64::from(b.rect.w_dm), i64::from(b.rect.h_dm));
+            let calm = [b0, b1].iter().all(|b| {
+                let (w, h) = size(b);
+                w.min(h) <= l.deep_max && w.max(h) <= l.long_max
+            });
+            let mid = ((pa.0 + pb.0) / 2, (pa.1 + pb.1) / 2);
+            let (a, b) = (edge.a as usize, edge.b as usize);
+            if !calm || core(mid) || arms[a] < 3 || arms[b] < 3 {
+                continue;
+            }
+            let len = (pb.0 - pa.0).abs() + (pb.1 - pa.1).abs();
+            if roll < l.court_percent {
+                // A street is too wide for a cul-de-sac, and a lane in
+                // its place would lie off the cell lines.
+                let spare = len - l.lane_min - l.path_min;
+                if spare < 0 || edge.class != RoadClass::Lane {
+                    continue;
+                }
+                let lane = l.lane_min + (at % (spare / cell + 1) as u64) as i64 * cell;
+                // From either end.
+                let rev = at & (1 << 15) != 0;
+                let (from, to) = if rev { (pb, pa) } else { (pa, pb) };
+                let d = ((to.0 - from.0).signum(), (to.1 - from.1).signum());
+                let end = (from.0 + d.0 * lane, from.1 + d.1 * lane);
+                let hc = half[edge.class.index()];
+                let wide = hc + (l.court - hc).max(0) / cell * cell;
+                let node = self.nodes.len() as u32;
+                self.nodes.push(end);
+                arms.push(2);
+                let edge = &mut self.edges[e];
+                let far = if rev { edge.a } else { edge.b };
+                if rev {
+                    edge.a = node;
+                    edge.shape = vec![end, from];
+                } else {
+                    edge.b = node;
+                    edge.shape = vec![from, end];
+                }
+                edge.wide = wide;
+                self.edges.push(Edge {
+                    a: node,
+                    b: far,
+                    shape: vec![end, to],
+                    class: RoadClass::Lane,
+                    market: false,
+                    path: true,
+                    wide,
+                });
+            } else if roll < l.court_percent + l.merge_percent {
+                // Two blocks side by side over their whole length make
+                // one rectangle: only if that is no deeper than a block.
+                let (r0, r1) = (b0.rect, b1.rect);
+                let same = if along {
+                    (r0.x_dm, r0.w_dm) == (r1.x_dm, r1.w_dm)
+                } else {
+                    (r0.y_dm, r0.h_dm) == (r1.y_dm, r1.h_dm)
+                };
+                let (s0, s1) = (size(&b0), size(&b1));
+                let across = if along { s0.1 + s1.1 } else { s0.0 + s1.0 };
+                if same && across + 2 * half[edge.class.index()] > l.deep_max {
+                    continue;
+                }
+                dead[e] = true;
+                arms[a] -= 1;
+                arms[b] -= 1;
+            } else {
+                continue;
+            }
+            used[f0] = true;
+            used[f1] = true;
+        }
+        let mut keep = dead.iter().map(|d| !d).chain(std::iter::repeat(true));
+        self.edges.retain(|_| keep.next().unwrap_or(true));
+    }
+
+    /// What the land of the blocks is cut back for, once loosened.
+    #[allow(dead_code)] // until the blocks of a town carry their parts
+    pub fn shaping(&self, part_min: i64, court: i64, chamfer: i64) -> Shaping {
+        let market = self
+            .edges
+            .iter()
+            .filter(|e| e.market)
+            .flat_map(|e| [self.nodes[e.a as usize], self.nodes[e.b as usize]]);
+        let squares = self
+            .squares
+            .iter()
+            .flat_map(|&(lo, hi)| [lo, (hi.0, lo.1), hi, (lo.0, hi.1)]);
+        Shaping {
+            part_min,
+            court,
+            chamfer,
+            chamfer_at: market.chain(squares).collect(),
+        }
     }
 
     /// Stretches of the boundary of a face with the edge they belong to.
@@ -603,7 +833,7 @@ impl Graph {
             let h = if court {
                 shaping.court
             } else {
-                half[edge.class.index()]
+                self.half_of(e, half)
             };
             let along = a.1 == b.1;
             let over = |p: P| match ends.get(&p) {
@@ -862,6 +1092,7 @@ impl Graph {
                 // value of its line towards the corner).
                 let mut sides: [Option<BlockSide>; 4] = [None; 4];
                 let mut from = [i64::MAX; 4];
+                let mut widths = [0i64; 4];
                 let mut slants: [Option<(BlockSide, i64, i64)>; 4] = [None; 4];
                 // Towards the corners south-west, south-east, north-east
                 // and north-west.
@@ -912,6 +1143,7 @@ impl Graph {
                         segment: e,
                     });
                     side.class = side.class.max(class);
+                    widths[k] = widths[k].max(self.half_of(e, half));
                     if at < from[k] {
                         from[k] = at;
                         side.segment = e;
@@ -919,7 +1151,7 @@ impl Graph {
                 }
                 // The land keeps half a street from every axis; a side
                 // that a diagonal took away sets no bound of its own.
-                let [s, e, n, w] = sides.map(|s| s.map(|s| half[s.class.index()]));
+                let [s, e, n, w] = [0, 1, 2, 3].map(|k| sides[k].map(|_| widths[k]));
                 let mut lo = (w.map(|w| x0 + w), s.map(|s| y0 + s));
                 let mut hi = (e.map(|e| x1 - e), n.map(|n| y1 - n));
                 // From a diagonal it keeps as far along a row as the
