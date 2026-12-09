@@ -32,6 +32,13 @@ pub struct WorldStyle {
     pub sky_reflection_color: String,
     pub ambient_brightness: f32,
     pub shadow_distance_m: f32,
+    /// Shadows reach this many camera distances, at least `shadow_min_m`
+    /// and at most `shadow_distance_m`: the shadow maps stay sharp near the
+    /// street and still cover the whole city from above.
+    pub shadow_reach: f32,
+    pub shadow_min_m: f32,
+    /// Size (texels) of each shadow cascade's map.
+    pub shadow_map_px: usize,
     pub clear_color: String,
     pub fog_color: String,
     pub fog_start_m: f32,
@@ -470,6 +477,12 @@ pub struct PlotStyle {
     /// Block outlines run along street centres: moved in by this much.
     pub block_inset_m: f32,
     pub market_inset_m: f32,
+    /// The market paving lies over the sidewalks round it (a hair above
+    /// them) up to this far from the curb, its corners rounded like the
+    /// curbs; moved in by the house-line distance it left the corners at
+    /// the junctions bare (Keith's screenshot 09.12.2026).
+    pub market_paving_inset_m: f32,
+    pub market_corner_radius_m: f32,
     pub park_tree_spacing_m: f32,
     pub pond_min_m2: f32,
     /// Parks on the building grid (Keith: real parks with paths and a

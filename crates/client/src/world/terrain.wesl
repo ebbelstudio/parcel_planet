@@ -22,11 +22,27 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var t_water: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(112) var s_water: sampler;
 
+// Smooth value noise in 0..1.
+fn hash2(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+}
+fn noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), u.x),
+               mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), u.x), u.y);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var pbr_input = pbr_input_from_standard_material(in, is_front);
 
     let uv = in.world_position.xz / params.x;
+    // A second layer, turned and stretched, faded in and out over a few
+    // tiles: the repeat of one tile no longer reads as a grid.
+    let uv2 = mat2x2<f32>(0.80, -0.60, 0.60, 0.80) * uv * 0.71 + vec2<f32>(0.37, 0.13);
+    let k = smoothstep(0.3, 0.7, noise(uv * 0.23));
     var w0 = vec4<f32>(1.0, 0.0, 0.0, 0.0);
     var w1 = vec2<f32>(0.0, 0.0);
 @if(VERTEX_COLORS)
@@ -39,12 +55,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     w1 = pow(w1, vec2<f32>(2.0));
     let total = max(w0.x + w0.y + w0.z + w0.w + w1.x + w1.y, 0.0001);
 
-    var c = textureSample(t_grass, s_grass, uv) * w0.x
-        + textureSample(t_soil, s_soil, uv) * w0.y
-        + textureSample(t_sand, s_sand, uv) * w0.z
-        + textureSample(t_rock, s_rock, uv) * w0.w
-        + textureSample(t_snow, s_snow, uv) * w1.x
-        + textureSample(t_water, s_water, uv) * w1.y;
+    var c = mix(textureSample(t_grass, s_grass, uv), textureSample(t_grass, s_grass, uv2), k) * w0.x
+        + mix(textureSample(t_soil, s_soil, uv), textureSample(t_soil, s_soil, uv2), k) * w0.y
+        + mix(textureSample(t_sand, s_sand, uv), textureSample(t_sand, s_sand, uv2), k) * w0.z
+        + mix(textureSample(t_rock, s_rock, uv), textureSample(t_rock, s_rock, uv2), k) * w0.w
+        + mix(textureSample(t_snow, s_snow, uv), textureSample(t_snow, s_snow, uv2), k) * w1.x
+        + mix(textureSample(t_water, s_water, uv), textureSample(t_water, s_water, uv2), k) * w1.y;
     c = c / total;
 
     pbr_input.material.base_color = vec4<f32>(c.rgb, 1.0);

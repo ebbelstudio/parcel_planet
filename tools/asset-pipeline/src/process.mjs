@@ -249,6 +249,8 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   const out = processedPath(model);
   mkdirSync(join(out, '..'), { recursive: true });
   await io().write(out, doc);
+  // fill the background between UV islands, else filtering shows it as a seam on every edge
+  if (png) await (await import('./dilate.mjs')).dilateFile(out);
   writeMeta(model, { rotate_y_deg: rot, scale: s });
   console.log(`[${id}] wrote ${out.slice(MODELS_DIR.length - 'assets/models'.length)} (${faces.length} triangles, ${parts.size} parts)`);
   return out;

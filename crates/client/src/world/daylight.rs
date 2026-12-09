@@ -114,6 +114,43 @@ pub fn update(
     }
 }
 
+/// Shadow cascades for a camera `distance` (m) from its focus: the shadows
+/// reach `shadow_reach` times as far (within `shadow_min_m` and
+/// `shadow_distance_m`), the first cascade covers the focus. A fixed reach
+/// of 900 m spread the maps so thin that shadows near the street came out
+/// jagged (Keith's screenshot 09.12.2026).
+pub fn cascades(style: &WorldStyle, distance: f32) -> bevy::light::CascadeShadowConfig {
+    let reach = (distance * style.shadow_reach).clamp(style.shadow_min_m, style.shadow_distance_m.max(style.shadow_min_m));
+    bevy::light::CascadeShadowConfigBuilder {
+        num_cascades: 4,
+        first_cascade_far_bound: (distance * 1.2).clamp(10.0, reach * 0.5),
+        maximum_distance: reach,
+        ..default()
+    }
+    .build()
+}
+
+/// Moves the shadow cascades with the camera distance (`cascades`); only
+/// when the distance changed by more than a tenth.
+pub fn fit_shadows(
+    style: Res<WorldStyle>,
+    cams: Query<&super::camera::CityCamera, Changed<super::camera::CityCamera>>,
+    mut sun: Query<&mut bevy::light::CascadeShadowConfig, With<Sun>>,
+    mut last: Local<f32>,
+) {
+    let Ok(cam) = cams.single() else {
+        return;
+    };
+    let d = cam.distance_m;
+    if *last > 0.0 && (d / *last - 1.0).abs() < 0.1 {
+        return;
+    }
+    *last = d;
+    for mut config in &mut sun {
+        *config = cascades(&style, d);
+    }
+}
+
 /// Holds the view at an hour (`Some`) or lets it follow the game clock.
 pub fn set_hour(world: &mut World, hour: Option<f32>) -> Option<Value> {
     let mut day = world.get_resource_mut::<Daylight>()?;

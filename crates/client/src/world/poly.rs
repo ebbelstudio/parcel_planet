@@ -59,12 +59,27 @@ pub fn reach_z(pts: &[[f32; 2]], from: [f32; 2], max: f32) -> f32 {
 
 /// Triangles of a simple polygon (ear clipping), as index triples.
 pub fn triangulate(pts: &[[f32; 2]]) -> Vec<[usize; 3]> {
-    let mut idx: Vec<usize> = (0..pts.len()).collect();
+    // a point repeated (an arc starting where the polygon's edge ends)
+    // blocks every ear and left holes in junction sidewalks (Keith's
+    // screenshot 09.12.2026): repeats are dropped
+    let same = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4;
+    let mut idx: Vec<usize> = Vec::with_capacity(pts.len());
+    for i in 0..pts.len() {
+        if idx.last().is_none_or(|&l| !same(pts[l], pts[i])) {
+            idx.push(i);
+        }
+    }
+    while idx.len() > 1 && same(pts[idx[0]], pts[*idx.last().unwrap()]) {
+        idx.pop();
+    }
     if area2(pts) < 0.0 {
         idx.reverse();
     }
     let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     let mut out = Vec::new();
+    if idx.len() < 3 {
+        return out;
+    }
     let mut guard = 0;
     while idx.len() > 3 && guard < pts.len() * pts.len() {
         guard += 1;
@@ -471,6 +486,17 @@ mod tests {
         assert_eq!(reach_z(&pts, [-2.0, 0.0], 8.0), 8.0);
         assert!((reach_z(&pts, [3.0, 0.0], 8.0) - 6.0).abs() < 1e-5);
         assert_eq!(reach_z(&[], [0.0, 0.0], 8.0), 8.0);
+    }
+
+    /// The sum of the triangles' areas is the polygon's area.
+    fn covered(pts: &[[f32; 2]]) -> f32 {
+        triangulate(pts).iter().map(|t| area2(&[pts[t[0]], pts[t[1]], pts[t[2]]]).abs()).sum()
+    }
+
+    #[test]
+    fn repeated_points_leave_no_hole() {
+        let l = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0], [0.0, 0.0]];
+        assert!((covered(&l) - area2(&L).abs()).abs() < 1e-4, "{}", covered(&l));
     }
 
     const L: [[f32; 2]; 6] = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [2.0, 2.0], [2.0, 4.0], [0.0, 4.0]];

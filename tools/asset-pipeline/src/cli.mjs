@@ -14,6 +14,7 @@
 //   animate   Meshy library clips of assets/pipeline/animation.json on the reference figure
 //   tripo-prompt  print the tripo_text_to_model request of a template (Tripo runs over Claude's MCP)
 //   tripo-import <id> <file.glb> [--task=..] [--model=..] [--credits=n]  raw copy, turned to +Z, logged
+//   dilate    fill the background between UV islands of finished models (in place; ids or --dir=veh)
 //   kit       kit_fit.py: assets/raw/<id>/tripo.glb -> assets/models/kit/<id>.glb and .blend
 import { listModelIds } from './config.mjs';
 
@@ -91,6 +92,19 @@ switch (cmd) {
   case 'animate': {
     const { animateReference } = await import('./rig.mjs');
     console.log((await animateReference()).join('\n'));
+    break;
+  }
+  case 'dilate': {
+    const { dilateFile } = await import('./dilate.mjs');
+    const { readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { MODELS_DIR } = await import('./config.mjs');
+    const { loadModel } = await import('./config.mjs');
+    const { outputPath } = await import('./process.mjs');
+    const files = flags.dir
+      ? readdirSync(join(MODELS_DIR, flags.dir)).filter((f) => f.endsWith('.glb')).map((f) => join(MODELS_DIR, flags.dir, f))
+      : targets.map((id) => outputPath(loadModel(id)));
+    for (const f of files) console.log(`${f.split('/').pop()}: background ${(100 * (await dilateFile(f))).toFixed(0)} % filled`);
     break;
   }
   case 'doors': {

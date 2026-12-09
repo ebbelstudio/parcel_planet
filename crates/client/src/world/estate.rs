@@ -156,6 +156,25 @@ fn drive(kit: &Kit, side: Side, house: ([f32; 2], [f32; 2]), r: [f32; 4], park: 
     }
 }
 
+/// The polyline `path` without its parts inside any of the rectangles
+/// `holes` ([x0, z0, x1, z1]), as runs of joined points; runs shorter than
+/// a fence panel are dropped.
+fn fence_runs(path: &[[f32; 2]], holes: &[[f32; 4]]) -> Vec<Vec<[f32; 2]>> {
+    let mut pieces: Vec<[[f32; 2]; 2]> = path.windows(2).map(|w| [w[0], w[1]]).collect();
+    for h in holes {
+        pieces = pieces.into_iter().flat_map(|[a, b]| poly::outside_rect(a, b, [h[0], h[1]], [h[2], h[3]])).collect();
+    }
+    let mut runs: Vec<Vec<[f32; 2]>> = Vec::new();
+    for [a, b] in pieces {
+        match runs.last_mut() {
+            Some(run) if run.last().is_some_and(|l| (l[0] - a[0]).hypot(l[1] - a[1]) < 1e-3) => run.push(b),
+            _ => runs.push(vec![a, b]),
+        }
+    }
+    runs.retain(|r| poly::length(r) >= 0.8);
+    runs
+}
+
 /// Dresses the plot of a hall: fence, drive with gate and sign, green
 /// along the street and the loading yard. Adds to `out` (mesh and trees).
 pub fn dress(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, open: &Openings, out: &mut YardParts) -> Dressed {
@@ -251,7 +270,12 @@ pub fn dress(kit: &Kit, seed: u64, plot: &Plot, style: &PlotStyle, open: &Openin
         if o.len() == 4 {
             // front start, front end, back end, back start
             let (f0, f1, b1, b0) = (o[0], o[1], o[2], o[3]);
-            out.mesh.extend(&estate::mesh_fence(kit, &[f1, b1, b0, f0]));
+            // a car park reaching the plot's edge joins the neighbour's:
+            // no fence runs through it (Keith's screenshot 09.12.2026)
+            let holes: Vec<[f32; 4]> = park.iter().map(|p| p.0).map(|q| [q[0] - inset - 0.5, q[1] - inset - 0.5, q[2] + inset + 0.5, q[3] + inset + 0.5]).collect();
+            for run in fence_runs(&[f1, b1, b0, f0], &holes) {
+                out.mesh.extend(&estate::mesh_fence(kit, &run));
+            }
             done.fences += 1;
             // the front, except the drive and a car park open to the street
             let mut cuts: Vec<(f32, f32)> = Vec::new();
@@ -329,6 +353,19 @@ mod tests {
 
     fn kit() -> Kit {
         Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
+    }
+
+    /// Keith's screenshot 09.12.2026: fences ran through the joined car
+    /// parks of neighbouring halls.
+    #[test]
+    fn fences_leave_out_car_parks_and_keep_corners_joined() {
+        let path = [[10.0, 0.0], [10.0, 20.0], [0.0, 20.0], [0.0, 0.0]];
+        // a car park over the back edge between x 2 and 6
+        let runs = fence_runs(&path, &[[2.0, 15.0, 6.0, 25.0]]);
+        assert_eq!(runs.len(), 2, "{runs:?}");
+        assert_eq!(runs[0], vec![[10.0, 0.0], [10.0, 20.0], [6.0, 20.0]]);
+        assert_eq!(runs[1], vec![[2.0, 20.0], [0.0, 20.0], [0.0, 0.0]]);
+        assert_eq!(fence_runs(&path, &[]), vec![path.to_vec()]);
     }
 
     /// A rectangular hall plot `w` by `d` at the origin with the hall `hw`
