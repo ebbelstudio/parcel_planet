@@ -303,6 +303,9 @@ pub struct SelectionStyle {
     pub slack_px: f32,
     /// Following starts no farther away than this.
     pub follow_distance_m: f32,
+    /// and looks down at least this steeply, so houses in front do not hide
+    /// the one followed (Keith's report 09.12.2026).
+    pub follow_pitch_deg: f32,
     /// Box of a house for picking and its outline: height of a storey, of
     /// the roof on top, and of a building without storeys (a hall).
     pub storey_m: f32,

@@ -133,6 +133,12 @@ impl HeightGrid {
 
     /// Height of the terrain surface at a face point, exactly on the mesh
     /// triangles (diagonal from corner (i, j) to (i + 1, j + 1)).
+    /// Face point (x, y) in grid units: sample (i, j) is at (i, j); the
+    /// terrain's triangles are cut by the integer lines and by u - v integer.
+    pub fn cell_units(&self, (x, y): (f64, f64)) -> (f64, f64) {
+        ((x - self.x0 as f64) / self.step as f64, (y - self.y0 as f64) / self.step as f64)
+    }
+
     pub fn height_at(&self, x: f64, y: f64) -> f32 {
         let fx = ((x - self.x0 as f64) / self.step as f64).clamp(0.0, self.cells_x() as f64 - 1e-6);
         let fy = ((y - self.y0 as f64) / self.step as f64).clamp(0.0, self.cells_y() as f64 - 1e-6);

@@ -157,10 +157,12 @@ pub fn follow(world: &mut World, mode: &str) -> Option<Value> {
             let d = |p: Vec3| Vec2::new(p.x, p.z).distance(focus);
             d(a.2).total_cmp(&d(b.2))
         })?;
+    let s = world.get_resource::<WorldStyle>()?.selection.clone();
     let mut cam = world.get_mut::<CityCamera>(cam_entity)?;
     cam.focus = Vec2::new(pos.x, pos.z);
-    cam.distance_m = cam.distance_m.min(60.0);
-    cam.pitch_deg = 35.0;
+    // as when the player follows someone they picked
+    cam.distance_m = cam.distance_m.min(s.follow_distance_m);
+    cam.pitch_deg = cam.pitch_deg.max(s.follow_pitch_deg);
     let json = cam.to_json();
     world.entity_mut(cam_entity).insert(Following(target));
     Some(json!({"citizen": citizen, "camera": json}))

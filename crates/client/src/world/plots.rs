@@ -1213,12 +1213,9 @@ impl Drape {
         self.chunks
             .into_iter()
             .map(|(chunk, mesh)| {
-                // large faces get split first, so that they bend with the
-                // ground like the street surfaces and stay below them
-                let mut mesh = refine(&mesh, REFINE_MIN_EDGE_M, REFINE_TOL_M, |x, z| {
-                    let (fx, fy) = frame.to_face(Vec3::new(x, 0.0, z));
-                    grid.height_at(fx, fy)
-                });
+                // faces get cut along the terrain's triangles first, so
+                // that they bend with the ground like the street surfaces
+                let mut mesh = conform(&mesh, |x, z| grid.cell_units(frame.to_face(Vec3::new(x, 0.0, z))));
                 mesh.deform(|p| {
                     let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
                     [p[0], p[1] + grid.height_at(fx, fy) + lift, p[2]]
@@ -1229,56 +1226,74 @@ impl Drape {
     }
 }
 
-/// The mesh with faces lying on the ground (normal mostly up) split into four
-/// at their edge midpoints where the ground under them bends: the terrain
-/// (`ground` at x, z) at an edge midpoint or the centre lies more than `tol`
-/// off the plane through its corners. Faces whose ground extent is at most
-/// `min_edge` stay. Draped afterwards, the surface follows the ground and
-/// the terrain never shows through; flat ground adds no faces.
-pub fn refine(mesh: &procgen::Mesh, min_edge: f32, tol: f32, ground: impl Fn(f32, f32) -> f32) -> procgen::Mesh {
+/// The mesh with every face lying on the ground (normal mostly up) cut along
+/// the edges of the terrain's triangles: `cell` turns scene x, z into grid
+/// units, whose integer lines and diagonals (u - v integer) are those edges.
+/// Draped afterwards, each piece lies parallel to the terrain triangle under
+/// it, so surfaces stacked a few millimetres apart (asphalt, paint, paving)
+/// never cut through each other or let the ground show (Keith's report
+/// 09.12.2026: torn zebra crossings, grass on the carriageway).
+pub fn conform(mesh: &procgen::Mesh, cell: impl Fn(f32, f32) -> (f64, f64)) -> procgen::Mesh {
+    // a corner: scene position and grid coordinates (u, v)
+    type C = (V3, [f64; 2]);
+    fn cut(poly: &[C], f: &dyn Fn(&C) -> f64) -> (Vec<C>, Vec<C>) {
+        let (mut lo, mut hi) = (Vec::new(), Vec::new());
+        for k in 0..poly.len() {
+            let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+            let (fa, fb) = (f(&a), f(&b));
+            if fa <= 0.0 { lo.push(a) }
+            if fa >= 0.0 { hi.push(a) }
+            if (fa < 0.0 && fb > 0.0) || (fa > 0.0 && fb < 0.0) {
+                let t = fa / (fa - fb);
+                let p = std::array::from_fn(|i| a.0[i] + (b.0[i] - a.0[i]) * t as f32);
+                let c = (p, [a.1[0] + (b.1[0] - a.1[0]) * t, a.1[1] + (b.1[1] - a.1[1]) * t]);
+                lo.push(c);
+                hi.push(c);
+            }
+        }
+        (lo, hi)
+    }
     let mut out = procgen::Mesh::new();
     out.sockets = mesh.sockets.clone();
-    let flat = |a: V3, b: V3| (a[0] - b[0]).hypot(a[2] - b[2]);
-    let mid = |a: V3, b: V3| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0];
-    let h = |p: V3| ground(p[0], p[2]);
-    let mut todo: Vec<([V3; 3], V3, u8)> = mesh
-        .positions
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .zip(mesh.normals.as_chunks::<3>().0)
-        .zip(mesh.colors.as_chunks::<3>().0)
-        .map(|((p, n), c)| (*p, n[0], c[0]))
-        .collect();
-    while let Some((t, n, c)) = todo.pop() {
-        let longest = flat(t[0], t[1]).max(flat(t[1], t[2])).max(flat(t[2], t[0]));
-        // only faces that lie on the ground; walls and curb sides keep theirs
-        let keep = longest <= min_edge || n[1] < 0.5 || out.positions.len() > MAX_REFINED_VERTICES || {
-            let (h0, h1, h2) = (h(t[0]), h(t[1]), h(t[2]));
-            let centre = [(t[0][0] + t[1][0] + t[2][0]) / 3.0, 0.0, (t[0][2] + t[1][2] + t[2][2]) / 3.0];
-            [(mid(t[0], t[1]), (h0 + h1) / 2.0), (mid(t[1], t[2]), (h1 + h2) / 2.0), (mid(t[2], t[0]), (h2 + h0) / 2.0), (centre, (h0 + h1 + h2) / 3.0)]
-                .iter()
-                .all(|(p, plane)| (h(*p) - plane).abs() <= tol)
-        };
-        if keep {
+    let tris = mesh.positions.as_chunks::<3>().0.iter().zip(mesh.normals.as_chunks::<3>().0).zip(mesh.colors.as_chunks::<3>().0);
+    for ((t, n), c) in tris {
+        if n[0][1] < 0.5 {
             out.positions.extend(t);
-            out.normals.extend([n; 3]);
-            out.colors.extend([c; 3]);
+            out.normals.extend(n);
+            out.colors.extend(c);
             continue;
         }
-        let (ab, bc, ca) = (mid(t[0], t[1]), mid(t[1], t[2]), mid(t[2], t[0]));
-        todo.extend([([t[0], ab, ca], n, c), ([ab, t[1], bc], n, c), ([ca, bc, t[2]], n, c), ([ab, bc, ca], n, c)]);
+        let mut pieces: Vec<Vec<C>> = vec![t.iter().map(|p| { let (u, v) = cell(p[0], p[2]); (*p, [u, v]) }).collect()];
+        // cut by the grid lines u = i, v = j and the diagonals u - v = k
+        fn u(q: &[f64; 2]) -> f64 { q[0] }
+        fn v(q: &[f64; 2]) -> f64 { q[1] }
+        fn diagonal(q: &[f64; 2]) -> f64 { q[0] - q[1] }
+        for line in [u, v, diagonal] {
+            let mut next = Vec::new();
+            for poly in pieces {
+                let vals: Vec<f64> = poly.iter().map(|c| line(&c.1)).collect();
+                let (min, max) = vals.iter().fold((f64::MAX, f64::MIN), |(a, b), &x| (a.min(x), b.max(x)));
+                let mut rest = poly;
+                for k in (min.floor() as i64 + 1)..=(max.ceil() as i64 - 1) {
+                    let (lo, hi) = cut(&rest, &|c: &C| line(&c.1) - k as f64);
+                    if lo.len() >= 3 { next.push(lo) }
+                    rest = hi;
+                }
+                if rest.len() >= 3 { next.push(rest) }
+            }
+            pieces = next;
+        }
+        // convex pieces: a fan keeps the winding of the face
+        for poly in pieces {
+            for k in 1..poly.len() - 1 {
+                out.positions.extend([poly[0].0, poly[k].0, poly[k + 1].0]);
+                out.normals.extend([n[0]; 3]);
+                out.colors.extend([c[0]; 3]);
+            }
+        }
     }
     out
 }
-
-/// Faces this short (m) are never split by `refine`.
-pub const REFINE_MIN_EDGE_M: f32 = 1.0;
-/// How far (m) the ground may bend away under a face before `refine` splits it.
-pub const REFINE_TOL_M: f32 = 0.03;
-
-/// Safety limit for `refine` per chunk.
-const MAX_REFINED_VERTICES: usize = 4_000_000;
 
 #[cfg(test)]
 mod tests {
@@ -1286,16 +1301,25 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn refined_faces_keep_their_area_and_stay_small() {
+    fn conformed_faces_keep_their_area_and_each_lie_in_one_terrain_triangle() {
         let mut m = procgen::Mesh::new();
-        poly::fill(&mut m, &[[0.0, 0.0], [20.0, 0.0], [20.0, 10.0], [0.0, 10.0]], 0.1, 3);
-        assert_eq!(refine(&m, 1.0, 0.03, |_, _| 0.0).positions.len(), m.positions.len(), "flat ground adds no faces");
-        let r = refine(&m, 4.0, 0.03, |x, z| (x * 0.7).sin() + (z * 0.4).cos());
+        poly::fill(&mut m, &[[0.3, 0.2], [20.6, 0.0], [20.0, 10.4], [0.0, 10.0]], 0.1, 3);
+        let cell = |x: f32, z: f32| (f64::from(x) / 4.0, f64::from(z) / 4.0);
+        let r = conform(&m, cell);
         let area = |m: &procgen::Mesh| -> f32 {
             m.positions.as_chunks::<3>().0.iter().map(|t| ((t[1][0] - t[0][0]) * (t[2][2] - t[0][2]) - (t[2][0] - t[0][0]) * (t[1][2] - t[0][2])).abs() / 2.0).sum()
         };
         assert!((area(&r) - area(&m)).abs() < 1e-2);
-        assert!(r.positions.as_chunks::<3>().0.iter().all(|t| (t[0][0] - t[1][0]).hypot(t[0][2] - t[1][2]) <= 4.0 + 1e-4));
+        for t in r.positions.as_chunks::<3>().0 {
+            let (cu, cv) = cell((t[0][0] + t[1][0] + t[2][0]) / 3.0, (t[0][2] + t[1][2] + t[2][2]) / 3.0);
+            let (i, j) = (cu.floor(), cv.floor());
+            let upper = cu - i >= cv - j;
+            for p in t {
+                let (u, v) = cell(p[0], p[2]);
+                assert!(u >= i - 1e-4 && u <= i + 1.0 + 1e-4 && v >= j - 1e-4 && v <= j + 1.0 + 1e-4, "{p:?} leaves its cell");
+                assert!(if upper { u - i >= v - j - 1e-4 } else { u - i <= v - j + 1e-4 }, "{p:?} crosses the diagonal");
+            }
+        }
         assert!(r.normals.iter().all(|n| n[1] > 0.99) && r.colors.iter().all(|&c| c == 3));
     }
 

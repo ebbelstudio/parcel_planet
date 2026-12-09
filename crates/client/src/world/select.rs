@@ -719,6 +719,7 @@ fn follow(
             && let Some(style) = style
         {
             cam.distance_m = cam.distance_m.min(style.selection.follow_distance_m);
+            cam.pitch_deg = cam.pitch_deg.max(style.selection.follow_pitch_deg);
         }
         commands.entity(cam_entity).insert(Following(target));
         *ours = true;

@@ -151,6 +151,7 @@ pub fn finish_loading(
     gltfs: Res<Assets<Gltf>>,
     nodes: Res<Assets<GltfNode>>,
     meshes: Res<Assets<GltfMesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     for (id, slot) in library.slots.iter_mut() {
         let Slot::Loading(handle) = slot else {
@@ -191,6 +192,15 @@ pub fn finish_loading(
             complete &= collect(root, Transform::IDENTITY, &ctx, &mut model);
         }
         if complete {
+            // generated models have thin shells (awnings, stall roofs,
+            // canopies) seen from both sides: culling their back faces
+            // tore holes into them (Keith's report 09.12.2026)
+            for part in &model.parts {
+                if let Some(mut m) = materials.get_mut(&part.material) {
+                    m.double_sided = true;
+                    m.cull_mode = None;
+                }
+            }
             *slot = Slot::Ready(model);
         }
     }
