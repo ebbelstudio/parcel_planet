@@ -408,6 +408,19 @@ impl WorldGen {
         for (k, v) in [("lane", a), ("street", b), ("main", c)] {
             out.push((format!("streets.width_m.{k}"), v));
         }
+        out.push(("streets.junction_apart_m".into(), s.junction_apart_m));
+        let n = &s.net;
+        for (name, pairs) in [
+            ("depth_m", [n.depth_m.0, n.depth_m.1]),
+            ("block_m", [n.block_m.0, n.block_m.1]),
+            ("estate_depth_m", [n.estate_depth_m.0, n.estate_depth_m.1]),
+            ("estate_block_m", [n.estate_block_m.0, n.estate_block_m.1]),
+        ] {
+            for (i, (lo, hi)) in pairs.into_iter().enumerate() {
+                out.push((format!("streets.net.{name}.{i}.0"), lo));
+                out.push((format!("streets.net.{name}.{i}.1"), hi));
+            }
+        }
         let centre = &s.centre;
         out.push((
             "streets.centre.landmark_plot_m.0".into(),
@@ -577,38 +590,27 @@ pub struct PedestrianGen {
     pub bend_deg: u32,
 }
 
-/// Spacing and course of the side streets, measured on real towns
-/// (`docs/berichte/stadtmuster-osm.md`). Pairs are (centre, outside).
+/// Measures of the building land between the streets. Pairs are
+/// (centre, outside).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NetGen {
-    /// Distance between streets that run the same way: (least, most).
-    /// It changes slowly from place to place, so blocks differ in depth.
-    pub spacing_m: ((u32, u32), (u32, u32)),
-    /// Distance between cross streets: (least, most).
+    /// Depth of the building land between two streets that run the same
+    /// way: (least, most). Two rows of plots stand back to back in it.
+    pub depth_m: ((u32, u32), (u32, u32)),
+    /// Length of the building land between two cross streets: (least, most).
     pub block_m: ((u32, u32), (u32, u32)),
-    /// A block is split when its middle lies further from every street.
-    pub split_room_m: (u32, u32),
-    /// Trade and industrial estates have larger blocks and a thinner net
-    /// (`docs/berichte/stadtmuster-gewerbe.md`). Like `spacing_m`,
-    /// `block_m` and `split_room_m`, as pairs for (trade, industry).
-    pub estate_spacing_m: ((u32, u32), (u32, u32)),
+    /// Trade and industrial estates have larger blocks
+    /// (`docs/berichte/stadtmuster-gewerbe.md`). Like `depth_m` and
+    /// `block_m`, as pairs for (trade, industry).
+    pub estate_depth_m: ((u32, u32), (u32, u32)),
     pub estate_block_m: ((u32, u32), (u32, u32)),
-    pub estate_split_room_m: (u32, u32),
     /// Land the net lays out for an estate, in per mille of the land its
     /// plots need: streets and odd corners take the rest.
     pub estate_land_permille: u32,
-    /// Streets run straight and turn only at kinks this far apart, by at
-    /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
-    /// The distance is a range for the centre and one for the outside.
-    pub kink_every_m: ((u32, u32), (u32, u32)),
-    pub kink_max_deg: u32,
-    pub kink_min_deg: u32,
-    /// Every kink also turns by up to this much by chance: (centre, outside).
-    pub kink_jitter_deg: (u32, u32),
-    /// A street never turns further than this from the way it set out,
-    /// so it does not curl up.
-    pub turn_max_deg: u32,
+    /// A through street runs on over open land between two built parts
+    /// of the town if they are no farther apart.
+    pub gap_max_m: u32,
     /// The town reaches out along its main roads and falls back between
     /// them, by this share of the radius in all.
     pub lobe_permille: u32,

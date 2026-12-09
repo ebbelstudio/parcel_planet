@@ -168,12 +168,12 @@ WorldGen(
         cell_m: 16,
         skeleton_cell_m: 32,
         step_m: 8,
-        // Kreuzungen: näher beieinander verschmelzen sie, spitzer als dieser Winkel mündet keine Straße ein (Keith, 08.12.2026).
+        // Kreuzungen: Zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens junction_apart_m auseinander (ein Großblock des Baurasters).
         junction_min_m: 16,
         junction_min_deg: 60,
-        junction_apart_m: 24,
-        // Knicke werden zu Bögen gerundet und in Stücken von höchstens so vielen Grad ausgegeben.
-        bend_tangent_m: 14,
+        junction_apart_m: 32,
+        // Straßen knicken nur rechtwinklig; den Bogen an der Ecke zeichnet die Darstellung (0 = keine gerundeten Knicke im Netz).
+        bend_tangent_m: 0,
         bend_step_deg: 6,
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
@@ -232,27 +232,19 @@ WorldGen(
             full_citizens: 100000,
             bend_deg: 35,
         ),
-        // Netz der Nebenstraßen, gemessen an echten Orten (docs/berichte/stadtmuster-osm.md). Paare gelten für (Kern, außen).
+        // Bauland zwischen den Straßen in ganzen Zellen des Baurasters. Paare gelten für (Kern, außen).
         net: (
-            // Abstand gleichlaufender Straßen und Abstand der Querstraßen, jeweils (kleinster, größter).
-            spacing_m: ((60, 94), (82, 122)),
-            block_m: ((90, 170), (130, 260)),
-            // Ein Block wird geteilt, wenn seine Mitte weiter von jeder Straße entfernt ist.
-            split_room_m: (44, 60),
-            // Gewerbe- und Industriegebiet: größere Blöcke, dünneres Netz (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
-            estate_spacing_m: ((110, 130), (180, 220)),
-            estate_block_m: ((180, 240), (300, 400)),
-            estate_split_room_m: (70, 110),
+            // Tiefe des Baulands zwischen zwei gleichlaufenden Straßen (zwei Grundstücksreihen Rücken an Rücken)
+            // und Länge zwischen zwei Querstraßen, jeweils (kleinste, größte). Gerechnet wird in Schritten von 4 m.
+            depth_m: ((40, 64), (48, 80)),
+            block_m: ((72, 152), (112, 240)),
+            // Gewerbe- und Industriegebiet: größere Blöcke (docs/berichte/stadtmuster-gewerbe.md: Gewerbe 120 × 210 m, Industrie 200 × 350 m). Paare gelten für (Gewerbe, Industrie).
+            estate_depth_m: ((96, 120), (160, 200)),
+            estate_block_m: ((168, 224), (280, 384)),
             // So viel Land legt das Netz für das Gebiet an, in Promille der Fläche seiner Grundstücke.
             estate_land_permille: 1300,
-            // Straßen laufen gerade und knicken nur alle so viele Meter leicht ab.
-            // Im Kern öfter und unruhiger als außen.
-            kink_every_m: ((25, 60), (40, 110)),
-            kink_max_deg: 15,
-            kink_min_deg: 2,
-            kink_jitter_deg: (8, 4),
-            // Weiter dreht sich keine Straße von ihrer Anfangsrichtung weg.
-            turn_max_deg: 50,
+            // Eine durchgehende Straße läuft über freies Land weiter, wenn zwei bebaute Teile der Stadt höchstens so weit auseinander liegen.
+            gap_max_m: 400,
             // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
             lobe_permille: 300,
         ),

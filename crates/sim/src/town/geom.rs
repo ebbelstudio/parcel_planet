@@ -1,9 +1,44 @@
 //! Integer geometry for the town generator: points in decimetres, a
 //! bucket grid, oriented rectangles and polyline helpers.
 
+use super::{RoadClass, RoadUse};
 use crate::trig::{angle_of, dir};
+use serde::{Deserialize, Serialize};
 
 pub type P = (i64, i64);
+
+/// A rectangle of whole cells of the building grid, in grid decimetres
+/// from the origin of the town.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellRect {
+    pub x_dm: i32,
+    pub y_dm: i32,
+    pub w_dm: i32,
+    pub h_dm: i32,
+}
+
+/// The street on one side of a block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlockSide {
+    pub class: RoadClass,
+    pub usage: RoadUse,
+    /// The first stretch of the street along the side, walking around
+    /// the block with the block on the left: an edge of the street graph.
+    pub segment: u32,
+}
+
+/// The building land of a block between the edges of its streets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CellBlock {
+    pub rect: CellRect,
+    /// Legs of the corners cut off at 45 degrees: south-west, south-east,
+    /// north-east, north-west; 0 for a square corner.
+    pub cut: [u16; 4],
+    /// Streets on the south, east, north and west side.
+    pub sides: [Option<BlockSide>; 4],
+    /// Streets along the cut corners, in the order of `cut`.
+    pub diagonals: [Option<BlockSide>; 4],
+}
 
 pub fn dist2(a: P, b: P) -> i64 {
     (a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1)
@@ -185,46 +220,6 @@ pub fn simplify(pts: &[P], tol: i64) -> Vec<P> {
         .filter(|(_, k)| **k)
         .map(|(p, _)| *p)
         .collect()
-}
-
-/// Round the corners of an open polyline (Chaikin); the ends stay.
-pub fn smooth(pts: &[P], rounds: u32) -> Vec<P> {
-    let mut cur = pts.to_vec();
-    for _ in 0..rounds {
-        if cur.len() < 3 {
-            break;
-        }
-        let mut next = Vec::with_capacity(cur.len() * 2);
-        next.push(cur[0]);
-        for w in cur.windows(2) {
-            let (a, b) = (w[0], w[1]);
-            next.push(((3 * a.0 + b.0) / 4, (3 * a.1 + b.1) / 4));
-            next.push(((a.0 + 3 * b.0) / 4, (a.1 + 3 * b.1) / 4));
-        }
-        next.push(cur[cur.len() - 1]);
-        cur = next;
-    }
-    cur
-}
-
-/// Points every `spacing` along a polyline, with both ends.
-pub fn resample(pts: &[P], spacing: i64) -> Vec<P> {
-    let mut out = Vec::new();
-    let Some(&first) = pts.first() else {
-        return out;
-    };
-    out.push(first);
-    for w in pts.windows(2) {
-        let len = dist(w[0], w[1]);
-        let n = (len / spacing).max(1);
-        for k in 1..=n {
-            out.push((
-                w[0].0 + (w[1].0 - w[0].0) * k / n,
-                w[0].1 + (w[1].1 - w[0].1) * k / n,
-            ));
-        }
-    }
-    out
 }
 
 /// Twice the signed area of a polygon (positive: counter-clockwise).
