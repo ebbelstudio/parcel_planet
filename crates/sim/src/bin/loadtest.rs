@@ -102,10 +102,9 @@ fn globe_rows(game: &Game) -> String {
     let charts = game.query("world.charts", &json!({})).expect("charts");
     let list = charts["charts"].as_array().expect("list");
     let v3 = |v: &Value| -> [f64; 3] { [0, 1, 2].map(|k| v[k].as_f64().expect("number")) };
-    let unit = charts["unit"].as_f64().expect("unit");
 
-    // The tile of each level that holds the anchor of the first city.
-    let anchor = v3(&list[0]["anchor"]);
+    // The tile of each level that holds the origin of the first city.
+    let anchor = v3(&list[0]["point_mm"]);
     let dot = |a: [f64; 3], b: planet::V3| (0..3).map(|k| a[k] * b[k] as f64).sum::<f64>();
     let face = (0..6)
         .max_by(|&a, &b| {
@@ -129,18 +128,24 @@ fn globe_rows(game: &Game) -> String {
     }
 
     let mut worst = 0i64;
-    for c in list {
-        let (origin, east, north) = (v3(&c["origin_dm"]), v3(&c["east"]), v3(&c["north"]));
+    let land = game.land();
+    for (i, c) in list.iter().enumerate() {
         let half = c["half_m"].as_f64().expect("half") * 10.0;
         let band = charts["blend_m"].as_f64().expect("band") * 10.0;
         for (dx, dy) in [(1.0, 0.3), (-0.4, 1.0), (-1.0, -0.7), (0.2, -1.0)] {
             let mut last: Option<i64> = None;
             let mut at = half - 1000.0;
             while at <= half + band + 1000.0 {
-                let pos: Vec<i64> = (0..3)
-                    .map(|k| (origin[k] + (east[k] * dx + north[k] * dy) * at / unit) as i64)
-                    .collect();
-                let p = game.query("world.locate", &json!({"pos_dm": pos})).expect("point");
+                let pos = land.charts[i]
+                    .chart
+                    .on_sphere(planet::site::ChartPos {
+                        x_dm: (dx * at) as i32,
+                        y_dm: (dy * at) as i32,
+                    })
+                    .map(|v| v * 100);
+                let p = game
+                    .query("world.locate", &json!({"point_mm": pos}))
+                    .expect("point");
                 let h = p["height_dm"].as_i64().expect("height");
                 if let Some(l) = last {
                     worst = worst.max((h - l).abs());
@@ -152,7 +157,7 @@ fn globe_rows(game: &Game) -> String {
     }
     format!(
         "| Geländekachel der Kugel, 33 × 33 Punkte (Stufe 0 / 4 / 8 / 12) | {} ms |\n\
-         | Größter Höhensprung am Rand der Stadtkarten (20-m-Schritte, {} Städte) | {:.1} m |\n",
+         | Größter Höhensprung am Rand des Stadtgeländes (20-m-Schritte, {} Städte) | {:.1} m |\n",
         times.join(" / "),
         list.len(),
         worst as f64 / 10.0
