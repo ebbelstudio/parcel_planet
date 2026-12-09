@@ -45,6 +45,7 @@ pub fn isqrt(v: i128) -> i128 {
 }
 
 #[cfg(test)]
+#[allow(clippy::float_arithmetic)] // compares with the floating-point reference
 mod tests {
     use super::*;
 
