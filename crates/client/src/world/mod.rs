@@ -1297,7 +1297,7 @@ fn populate(
     let block_list = blocks::Block::list(&link.query("city.blocks", &json!({"city": link.city})).unwrap_or_default());
     // only plots with a house keep the meadow and its trees out: an empty
     // plot (reserve) is part of the block's green inside
-    let lots: Vec<[(f64, f64); 4]> = plot_list.iter().filter(|p| p.house.is_some()).map(|p| p.outline).collect();
+    let lots: Vec<Vec<(f64, f64)>> = plot_list.iter().filter(|p| p.house.is_some()).map(|p| p.outline.clone()).collect();
     for (n, block) in block_list.iter().enumerate() {
         // the outline follows the street edges, also round a bend that
         // cuts a corner of the block

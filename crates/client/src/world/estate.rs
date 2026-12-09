@@ -336,7 +336,7 @@ mod tests {
     fn hall_plot(w: f32, d: f32, hw: f32, hd: f32, front: f32, yard: Side, trade: Trade) -> (Plot, Openings) {
         let mut p = Plot { id: 4, building: Some(9), width: w, depth: d, hall_yard: Some(yard), ..Default::default() };
         let (x, z) = (w / 2.0, d / 2.0);
-        p.outline = [[-x, z], [x, z], [x, -z], [-x, -z]].map(|c| p.face(c));
+        p.outline = [[-x, z], [x, z], [x, -z], [-x, -z]].map(|c| p.face(c)).to_vec();
         let centre = [0.0, z - front - hd / 2.0];
         p.house = Some((p.face(centre), hw, hd));
         let mesh = procgen::industry::hall(&kit(), 1, &Hall::new(hw, hd, trade, 9).yard(yard));
@@ -381,7 +381,7 @@ mod tests {
     fn leftover_estate_land_is_green_with_trees() {
         let kit = kit();
         let mut p = Plot { id: 2, width: 30.0, depth: 40.0, ..Default::default() };
-        p.outline = [[-15.0, 20.0], [15.0, 20.0], [15.0, -20.0], [-15.0, -20.0]].map(|c| p.face(c));
+        p.outline = [[-15.0, 20.0], [15.0, 20.0], [15.0, -20.0], [-15.0, -20.0]].map(|c| p.face(c)).to_vec();
         let mut parts = YardParts::default();
         assert!(green_strip(&kit, &p, &mut parts));
         assert!(!parts.mesh.is_empty() && !parts.trees.is_empty());

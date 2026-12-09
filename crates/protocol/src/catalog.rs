@@ -168,7 +168,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "city.blocks",
-        description: "Blocks of a city, the areas enclosed by streets: kind (housing, market, park, green), whether central, area and outline (dm).",
+        description: "Blocks of a city, the areas enclosed by streets: kind (housing, market, park, green), whether central, area and outline (dm). A park carries `park`: its kind (meadow, playground, fountain) and its entrances (x_dm, y_dm on the edge of its land, side s/e/n/w, or sw/se/ne/nw at a cut corner).",
         example_args: r#"{"city": 0}"#,
     },
     QueryInfo {

@@ -88,6 +88,46 @@ impl Quad {
     }
 }
 
+/// End of a street on the diagonal of its quarter, in place of the axis
+/// of the street it ends on.
+const DIAG: i64 = i64::MIN / 4;
+
+/// A diagonal street: from the corner of the market through its quarter
+/// at 45 degrees. `o` is the origin of the quarter, the street runs
+/// through it along `s`.
+struct Diagonal {
+    o: P,
+    s: (i64, i64),
+}
+
+/// Building land: a rectangle (lower left, upper right), at a diagonal
+/// with one corner cut off (corner south-west, south-east, north-east or
+/// north-west, and the length of the legs).
+#[derive(Clone, Copy)]
+struct Land {
+    a: P,
+    b: P,
+    cut: Option<(usize, i64)>,
+}
+
+impl Land {
+    fn holds(&self, q: P) -> bool {
+        let (a, b) = (self.a, self.b);
+        if !(a.0 < q.0 && q.0 < b.0 && a.1 < q.1 && q.1 < b.1) {
+            return false;
+        }
+        self.cut.is_none_or(|(k, leg)| {
+            let dx = if k == 0 || k == 3 {
+                q.0 - a.0
+            } else {
+                b.0 - q.0
+            };
+            let dy = if k <= 1 { q.1 - a.1 } else { b.1 - q.1 };
+            dx + dy > leg
+        })
+    }
+}
+
 /// A band of a quarter: where its building land starts, how deep it is
 /// and the axes of the streets below and above it.
 #[derive(Clone, Copy)]
@@ -113,17 +153,25 @@ pub struct Net<'s, 't, 'a> {
     /// Headings of the main roads: the town reaches out along them.
     lobes: Vec<i64>,
     streets: Vec<Street>,
-    /// Building land between the streets: (lower left, upper right).
-    blocks: Vec<(P, P)>,
-    /// Junctions on every grid line that carries a street, by (column?,
-    /// coordinate): where along the line another street meets it.
-    joints: BTreeMap<(bool, i64), Vec<i64>>,
+    /// Building land between the streets.
+    blocks: Vec<Land>,
+    /// Junctions on every line that carries a street: where along the
+    /// line another street meets it. Lines are rows (0, y), columns
+    /// (1, x) and diagonals (2, index), the place on a diagonal counts
+    /// from the origin of its quarter along one axis.
+    joints: BTreeMap<(u8, i64), Vec<i64>>,
+    diagonals: Vec<Diagonal>,
+    /// The quarter being laid out lies beside a diagonal: its index and
+    /// how far the building land keeps from its axis along a row.
+    slant: Option<(usize, i64)>,
     /// Half width of a lane, a street and a main road.
     half: [i64; 3],
     /// Building land is measured in steps of two cells, so that two rows
     /// of plots back to back are equally deep.
     step: i64,
     apart: i64,
+    /// `apart` along a diagonal, measured along one axis.
+    apart_slant: i64,
 }
 
 impl<'s, 't, 'a> Net<'s, 't, 'a> {
@@ -142,6 +190,9 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             streets: Vec::new(),
             blocks: Vec::new(),
             joints: BTreeMap::new(),
+            diagonals: Vec::new(),
+            slant: None,
+            apart_slant: 0,
             half: [l, s, w].map(|w| i64::from(w) * 5),
             step: 40,
             apart: i64::from(p.junction_apart_m) * 10,
@@ -254,38 +305,51 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     /// No other street meets the grid line too close to this place: at
     /// the very place it makes a crossing, well apart a junction of its
     /// own.
-    fn free(&self, line: (bool, i64), at: i64) -> bool {
+    fn free(&self, line: (u8, i64), at: i64) -> bool {
+        let apart = if line.0 == 2 {
+            self.apart_slant
+        } else {
+            self.apart
+        };
         self.joints
             .get(&line)
-            .is_none_or(|j| j.iter().all(|&e| e == at || (e - at).abs() >= self.apart))
+            .is_none_or(|j| j.iter().all(|&e| e == at || (e - at).abs() >= apart))
     }
 
     /// Grid line and place on it of a street in a quarter: along the
     /// bands (`along`) at `axis` across them, or across the bands at
     /// `axis` along them.
-    fn line(qd: &Quad, along: bool, axis: i64) -> (bool, i64) {
+    fn line(qd: &Quad, along: bool, axis: i64) -> (u8, i64) {
         if along {
-            (qd.flip, qd.wq(axis))
+            (u8::from(qd.flip), qd.wq(axis))
         } else {
-            (!qd.flip, qd.wp(axis))
+            (u8::from(!qd.flip), qd.wp(axis))
+        }
+    }
+
+    /// The line a street at `axis` ends on, and where: the street at the
+    /// axis `end`, or the diagonal of the quarter.
+    fn joint(&self, qd: &Quad, along: bool, axis: i64, end: i64) -> ((u8, i64), i64) {
+        match self.slant {
+            Some((i, _)) if end == DIAG => ((2, i as i64), axis),
+            _ => (Self::line(qd, !along, end), Self::line(qd, along, axis).1),
         }
     }
 
     /// Whether a street at `axis` may end on the streets at `ends`.
     fn fits(&self, qd: &Quad, along: bool, axis: i64, ends: &[i64]) -> bool {
-        let (_, c) = Self::line(qd, along, axis);
-        ends.iter()
-            .all(|&e| self.free(Self::line(qd, !along, e), c))
+        ends.iter().all(|&e| {
+            let (line, at) = self.joint(qd, along, axis, e);
+            self.free(line, at)
+        })
     }
 
     /// Whether a street at `axis` would end opposite another street on
     /// one of the streets at `ends`.
     fn meets(&self, qd: &Quad, along: bool, axis: i64, ends: &[i64]) -> bool {
-        let (_, c) = Self::line(qd, along, axis);
         ends.iter().any(|&e| {
-            self.joints
-                .get(&Self::line(qd, !along, e))
-                .is_some_and(|j| j.contains(&c))
+            let (line, at) = self.joint(qd, along, axis, e);
+            self.joints.get(&line).is_some_and(|j| j.contains(&at))
         })
     }
 
@@ -369,15 +433,19 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     /// of the streets it ends on.
     fn lay(&mut self, qd: &Quad, along: bool, axis: i64, (from, to): (i64, i64), class: RoadClass) {
         let (vert, c) = Self::line(qd, along, axis);
-        let ends = [from, to].map(|e| Self::line(qd, !along, e).1);
-        for e in ends {
-            let j = self.joints.entry((!vert, e)).or_default();
-            if !j.contains(&c) {
-                j.push(c);
+        let mut ends = [0; 2];
+        for (k, e) in [from, to].into_iter().enumerate() {
+            let (line, at) = self.joint(qd, along, axis, e);
+            let j = self.joints.entry(line).or_default();
+            if !j.contains(&at) {
+                j.push(at);
             }
+            // A street meets the diagonal where both are as far along.
+            let e = if e == DIAG { axis } else { e };
+            ends[k] = Self::line(qd, !along, e).1;
         }
         self.streets.push(Street {
-            vert,
+            vert: vert == 1,
             c,
             a: ends[0].min(ends[1]),
             b: ends[0].max(ends[1]),
@@ -388,10 +456,22 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         });
     }
 
-    fn block(&mut self, qd: &Quad, (p0, p1): (i64, i64), (q0, q1): (i64, i64)) {
+    /// Building land of a quarter. With `leg` the corner towards the
+    /// diagonal is cut off: the one at the start of `p` and the end of `q`.
+    fn block(&mut self, qd: &Quad, (p0, p1): (i64, i64), (q0, q1): (i64, i64), leg: i64) {
         let (a, b) = (qd.pt(p0, q0), qd.pt(p1, q1));
-        self.blocks
-            .push(((a.0.min(b.0), a.1.min(b.1)), (a.0.max(b.0), a.1.max(b.1))));
+        let (lo, hi) = ((a.0.min(b.0), a.1.min(b.1)), (a.0.max(b.0), a.1.max(b.1)));
+        let cut = (leg > 0).then(|| {
+            let c = qd.pt(p0, q1);
+            let k = match (c.0 == lo.0, c.1 == lo.1) {
+                (true, true) => 0,
+                (false, true) => 1,
+                (false, false) => 2,
+                (true, false) => 3,
+            };
+            (k, leg)
+        });
+        self.blocks.push(Land { a: lo, b: hi, cut });
     }
 
     /// How far a main road runs from `from` towards `to`: over rivers a
@@ -476,7 +556,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             (false, y1, x0),
             (false, y1, x1),
         ] {
-            let j = self.joints.entry((vert, c)).or_default();
+            let j = self.joints.entry((u8::from(vert), c)).or_default();
             if !j.contains(&at) {
                 j.push(at);
             }
@@ -515,20 +595,53 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             });
         }
         self.seat_estate(site);
+        // Along a diagonal junctions lie as far apart as elsewhere.
+        self.apart_slant = (1..)
+            .map(|k| k * cell)
+            .find(|d| 2 * d * d >= self.apart * self.apart)
+            .unwrap_or(self.apart);
+        // Larger towns get diagonal streets from corners of the market.
+        let mut slanted = [false; 4];
+        if self.square.is_some() && site.population >= p.net.diagonal_min_population {
+            let (lo, hi) = p.net.diagonals;
+            let n = lo + rng.below(u64::from(hi.saturating_sub(lo)) + 1) as u32;
+            for _ in 0..n.min(4) {
+                let free: Vec<usize> = (0..4).filter(|&k| !slanted[k]).collect();
+                slanted[free[rng.below(free.len() as u64) as usize]] = true;
+            }
+        }
 
         // The quarters between the main roads.
-        for (c, s) in [
+        let hs = self.half[1];
+        for (k, (c, s)) in [
             ((x0, y1), (1, 1)),
             ((x0, y0), (-1, 1)),
             ((x1, y0), (-1, -1)),
             ((x1, y1), (1, -1)),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let qd = Quad {
                 o: (c.0 + s.0 * hm, c.1 + s.1 * hm),
                 s,
                 flip: rng.below(2) == 1,
             };
-            self.quarter(rng, &qd, reach);
+            if !slanted[k] {
+                self.quarter(rng, &qd, reach);
+                continue;
+            }
+            // The diagonal cuts the quarter into two wedges, each laid
+            // out with its bands along its own main road.
+            let gap = super::graph::slant_gap(hs, cell);
+            let i = self.diagonals.len();
+            self.diagonals.push(Diagonal { o: qd.o, s });
+            self.joints.entry((2, i as i64)).or_default().push(-hm);
+            self.slant = Some((i, gap));
+            for flip in [qd.flip, !qd.flip] {
+                self.quarter(rng, &Quad { flip, ..qd }, reach);
+            }
+            self.slant = None;
         }
         let lines = self.lines();
         let seat = self.estate.map(|e| e.0);
@@ -541,6 +654,10 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let [_, hs, hm] = self.half;
         let mut q = 0;
         let mut low = -hm;
+        // Where the streets along the bands begin: on the main road or
+        // on the diagonal, and from there they must reach on.
+        let from = if self.slant.is_some() { DIAG } else { -hm };
+        let begin = |axis: i64| if from == DIAG { axis } else { -hm };
         // The street that closes a band, and how far the band reaches.
         let mut open: Option<(i64, i64)> = None;
         while q < reach && self.streets.len() < MAX_STREETS {
@@ -551,7 +668,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let t0 = rows * d + (rows - 1) * 2 * hs;
             let range = (t0, t0 + 2 * self.step, t0 + 2 * self.apart);
             let Some((top, _)) =
-                self.choose(rng, qd, true, q, range, (RoadClass::Street, false), &[-hm])
+                self.choose(rng, qd, true, q, range, (RoadClass::Street, false), &[from])
             else {
                 break;
             };
@@ -563,18 +680,18 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             };
             let end = self.band(rng, qd, band, reach);
             if let Some((axis, before)) = open
-                && before.max(end) > -hm
+                && before.max(end) > begin(axis)
             {
-                self.lay(qd, true, axis, (-hm, before.max(end)), RoadClass::Street);
+                self.lay(qd, true, axis, (from, before.max(end)), RoadClass::Street);
             }
             open = Some((band.top, end));
             q = top + 2 * hs;
             low = band.top;
         }
         if let Some((axis, end)) = open
-            && end > -hm
+            && end > begin(axis)
         {
-            self.lay(qd, true, axis, (-hm, end), RoadClass::Street);
+            self.lay(qd, true, axis, (from, end), RoadClass::Street);
         }
     }
 
@@ -583,8 +700,13 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     fn band(&mut self, rng: &mut Rng, qd: &Quad, band: Band, reach: i64) -> i64 {
         let [hl, hs, hm] = self.half;
         let Band { q, t, low, top } = band;
-        let mut p = 0;
-        let mut left = -hm;
+        // Beside a diagonal the land of the band begins at a slant: `p`
+        // is where its whole depth is building land.
+        let gap = self.slant.map_or(0, |s| s.1);
+        let (mut p, mut left) = match self.slant {
+            Some(_) => (q + t + gap, DIAG),
+            None => (0, -hm),
+        };
         while p < reach && self.streets.len() < MAX_STREETS {
             // A district that would run into the estate belongs to it.
             let c = [400, 1200, 2000]
@@ -596,7 +718,9 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             let depth = self.depth(c);
             let (llo, lhi) = self.length(c);
             let ends = [low, top];
-            let flat = estate || rng.below(100) < FLAT_PERCENT;
+            // At the diagonal the rows run up to it, like a herringbone.
+            let slanted = left == DIAG;
+            let flat = estate || rng.below(100) < FLAT_PERCENT || slanted;
             // Lorries need more than a lane.
             let inner = if self.central(c) && !estate {
                 RoadClass::Lane
@@ -657,14 +781,25 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                         if r + 1 < rows.len() {
                             self.lay(qd, true, over, (left, right + hb), RoadClass::Street);
                         }
-                        let mut cur = p;
+                        // The first block at a diagonal: its corner is
+                        // cut off as deep as the row, and it is as long
+                        // as the others along its middle.
+                        let mut leg = if slanted { d } else { 0 };
+                        let mut cur = if slanted { qb + gap } else { p };
                         loop {
+                            let least = if leg > 0 {
+                                (lens.0 - leg / 2).max(self.apart) / self.step * self.step
+                            } else {
+                                lens.0
+                            };
                             // The last block of the row is no stump.
-                            let most = lens.1.min(right - cur - 2 * hs - lens.0 * 6 / 10);
-                            if most < lens.0 {
+                            let most = (lens.1 - leg / 2)
+                                .max(least)
+                                .min(right - cur - 2 * hs - lens.0 * 6 / 10);
+                            if most < least {
                                 break;
                             }
-                            let range = (lens.0, most, most);
+                            let range = (least, most, most);
                             let Some((e, class)) = self.choose(
                                 rng,
                                 qd,
@@ -677,11 +812,12 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                                 break;
                             };
                             let h = self.half[class.index()];
-                            self.block(qd, (cur, e), (qa, qb));
+                            self.block(qd, (cur - leg, e), (qa, qb), leg);
                             self.lay(qd, false, e + h, (under, over), class);
                             cur = e + 2 * h;
+                            leg = 0;
                         }
-                        self.block(qd, (cur, right), (qa, qb));
+                        self.block(qd, (cur - leg, right), (qa, qb), leg);
                         qa = qb + 2 * hs;
                     }
                     self.lay(qd, false, right + hb, (low, top), border);
@@ -693,6 +829,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             // Blocks across the whole band, side by side.
             let mut cur = p;
             let mut right = None;
+            let mut leg = if slanted { t } else { 0 };
             for i in 0..n {
                 let last = i + 1 == n;
                 let want = if last { RoadClass::Street } else { inner };
@@ -702,9 +839,10 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     break;
                 };
                 let h = self.half[class.index()];
-                self.block(qd, (cur, e), (q, q + t));
+                self.block(qd, (cur - leg, e), (q, q + t), leg);
                 self.lay(qd, false, e + h, (low, top), class);
                 cur = e + 2 * h;
+                leg = 0;
                 right = Some(e + h);
                 if last {
                     break;
@@ -776,7 +914,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
 
     /// Building land that stands: inside the town, all of it dry with a
     /// street's width around it, and not too steep.
-    fn stands(&mut self, (a, b): (P, P)) -> bool {
+    fn stands(&mut self, land: Land) -> bool {
+        let (a, b) = (land.a, land.b);
         let c = ((a.0 + b.0) / 2, (a.1 + b.1) / 2);
         if !self.inside(c) {
             return false;
@@ -826,25 +965,22 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     /// standing land beside them.
     fn lines(&mut self) -> Vec<Line> {
         let blocks = std::mem::take(&mut self.blocks);
-        let standing: Vec<(P, P)> = blocks.into_iter().filter(|&b| self.stands(b)).collect();
+        let standing: Vec<Land> = blocks.into_iter().filter(|&b| self.stands(b)).collect();
         let half = self.radius * 3 / 2 + 1000;
         let mut grid = Grid::new(self.m.0, self.m.1, half, 640);
-        for (i, &(a, b)) in standing.iter().enumerate() {
-            grid.insert(i as u32, a, b);
+        for (i, b) in standing.iter().enumerate() {
+            grid.insert(i as u32, b.a, b.b);
         }
         let mut near = Vec::new();
         let mut built = |q: P| {
             grid.query(q, q, &mut near);
-            near.iter().any(|&i| {
-                let (a, b) = standing[i as usize];
-                a.0 < q.0 && q.0 < b.0 && a.1 < q.1 && q.1 < b.1
-            })
+            near.iter().any(|&i| standing[i as usize].holds(q))
         };
         let streets = std::mem::take(&mut self.streets);
         let mut lines = Vec::new();
         for s in &streets {
             let mut cuts = vec![s.a, s.b];
-            if let Some(j) = self.joints.get(&(s.vert, s.c)) {
+            if let Some(j) = self.joints.get(&(u8::from(s.vert), s.c)) {
                 cuts.extend(j.iter().copied().filter(|&v| s.a < v && v < s.b));
             }
             // A main road ends where the land carries it no farther, but
@@ -902,6 +1038,29 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     pts: vec![at(cuts[from]), at(cuts[i])],
                     class: s.class,
                     market: s.market,
+                });
+            }
+        }
+        // A diagonal runs from the market as far as land stands beside
+        // it, without a gap.
+        let hm = self.half[2];
+        for (i, d) in self.diagonals.iter().enumerate() {
+            let mut cuts = self.joints.get(&(2, i as i64)).cloned().unwrap_or_default();
+            cuts.sort_unstable();
+            cuts.dedup();
+            let at = |v: i64| (d.o.0 + d.s.0 * v, d.o.1 + d.s.1 * v);
+            let beside = self.half[1] * 2 + self.step;
+            let last = cuts.windows(2).rposition(|w| {
+                let mid = (w[0] + w[1]) / 2;
+                [(beside, 0), (0, beside)]
+                    .into_iter()
+                    .any(|(dp, dq)| built((d.o.0 + d.s.0 * (mid + dp), d.o.1 + d.s.1 * (mid + dq))))
+            });
+            if let Some(last) = last {
+                lines.push(Line {
+                    pts: vec![at(-hm), at(cuts[last + 1])],
+                    class: RoadClass::Street,
+                    market: false,
                 });
             }
         }
