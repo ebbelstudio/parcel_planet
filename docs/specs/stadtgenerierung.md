@@ -49,7 +49,7 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
   - Messung über zwölf Städte: Blockmitte zu 85 bis 92 Prozent von Grundstücken belegt (vorher rund 70), Streifen an der Straße zu 79 bis 86 Prozent (vorher rund 66). Der Rest sind kleine Keile an schiefen Ecken, sie bleiben Grund des Blocks. (Test: `built_blocks_are_full_of_plots`)
   - Welterzeugung 100.000 Einwohner: 467 ms.
 - Dichte und runde Straßen (Keith, 07.12.2026: „die Straßen sind noch ziemlich eckig und die Städte sind immer noch nicht dicht bebaut, außerdem kann in einer Innenstadt auch mal ein Stadthaus mit ganz wenig oder keinem Grundstück stehen“):
-  - Knicke der Straßen werden zu Bögen gerundet (`bend_tangent_m`, `bend_step_deg`): zwischen zwei Segmenten einer Straße liegen höchstens etwa 6 Grad, harte Winkel gibt es nur noch an Kreuzungen. Grundstücke und Häuser folgen dem Bogen. Die Fahrbahn zeichnet der Client als gleichmäßig versetzte Linie, damit sie in der Kurve gleich breit bleibt. (Test: `bends_become_arcs_that_turn_gently_and_keep_their_ends`)
+  - (Entfallen mit dem Rasternetz, 09.12.2026: Straßen knicken nur rechtwinklig, den Bogen zeichnet die Darstellung.) Knicke der Straßen wurden zu Bögen gerundet: zwischen zwei Segmenten einer Straße liegen höchstens etwa 6 Grad, harte Winkel gibt es nur noch an Kreuzungen. Grundstücke und Häuser folgen dem Bogen. Die Fahrbahn zeichnet der Client als gleichmäßig versetzte Linie, damit sie in der Kurve gleich breit bleibt. (Test: `bends_become_arcs_that_turn_gently_and_keep_their_ends`)
   - Grundstücke außen sind so breit wie die Gebäude, die die Stadt braucht (`Site.fronts_m`: Hausbreite plus Seitenabstand plus 2 m), 24 m tief statt 30, Vorgarten 2 bis 4 m. Fläche je Gebäude 720 statt 900 m², Reserve 5 statt 20 Prozent.
   - Der Kern wächst nicht mit, wenn eine Stadt größer neu ausgelegt wird (`Site.core_radius_m`), sonst hätte er mehr Reihenplätze als die Stadt Wohnhäuser hat. Einen Kern gibt es ab 400 Einwohnern, er reicht bis 45 Prozent des Radius.
   - Stadthäuser: Ein Viertel der Reihengrundstücke im Kern ist nur so tief wie das Haus (`townhouse_permille`), ohne Hof. Das Land dahinter nehmen die Nachbarn von der anderen Straße.
@@ -85,6 +85,21 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 - **Nebengebäude (Stadtmuster, 08.12.2026):** Ein Grundstück kann hinten einen Schuppen oder ein Hinterhaus haben (`Plot.outbuilding`: Art, Lage, Maße, Ausrichtung wie das Haus). Anteile und Maße stehen je Grundstücksstil in `shed_permille`, `shed_m`, `rear_house_permille`, `rear_house_m`. Gemessen an echten Städten: 0,12 bis 0,27 Schuppen und 3 bis 14 Prozent Hinterhäuser je Haus; erzeugt werden 8 bis 9 Prozent. Hinterhäuser haben noch keine Bewohner. (Test: `cities_get_streets_blocks_plots_and_houses`)
 - **Kirchplatz:** Rathaus und Kirche stehen auf einem Grundstück von 32 × 34 m mit Grün und wachsen wie Gärten in den Block, damit um sie keine leere Pflasterfläche bleibt.
 
+### Straßennetz im Kugelraster (Keith, 09.12.2026)
+
+Das Netz liegt seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`, `docs/konzepte/bauraster-umstellung.md`) auf Rasterlinien (`crates/sim/src/town/net.rs`). Die Abschnitte darunter zu Knicken, Richtungsfeld, Ring, Blockteilung und Aufräumen des Graphen beschreiben das alte Netz und gelten nur noch, wo sie hier nicht ersetzt sind.
+
+- **Ganze Zellen:** Jede Straße läuft entlang einer Zeile oder Spalte und belegt ganze 2-m-Zellen: Gasse 10 m, Straße 16 m, Hauptstraße 18 m (`streets.width_m`). Das Bauland zwischen den Straßenrändern ist ein Rechteck aus ganzen Zellen, fast immer in 4-m-Schritten tief.
+- **Aufbau:** Der Marktplatz ist ein Rechteck um die Mitte. Von jeder Ecke geht eine Hauptstraße in Verlängerung einer Marktseite ab, dazwischen liegen vier Viertel. Jedes Viertel besteht aus Bändern zwischen durchgehenden Straßen, jedes Band aus Vierteln mit Blöcken längs (Reihen zwischen Längsstraßen, jede Reihe mit eigenen Querstraßen) oder quer zum Band.
+- **Blockmaße:** `streets.net.depth_m` und `block_m` als Paare (Kern, außen), im Gewerbe- und Industriegebiet `estate_depth_m` und `estate_block_m` als Paare (Gewerbe, Industrie). Ein Viertel, das ins Gewerbegebiet hineinläuft, bekommt dessen Maße und Straßen statt Gassen.
+- **Einmündungen:** Zwei Straßen, die an derselben Straße enden, liegen genau gegenüber oder mindestens `streets.junction_apart_m` (32 m) auseinander. Eine Straße nimmt eine eigene Einmündung, auch etwas über ihr Maß hinaus, bevor sie gegenüber einer anderen endet. Passt beides nicht, rückt sie in einzelnen Zellen und wechselt zwischen Gasse und Straße.
+- **Gelände:** Ein Block steht nur auf trockenem Land innerhalb des Ortsrands mit höchstens `max_slope_permille` Gefälle; sonst bleibt er grün. Ein Straßenstück gibt es nur neben stehendem Bauland. Durchgehende Straßen überbrücken Lücken bis `streets.net.gap_max_m`, Flüsse bis `bridge_max_m`.
+- **Enden:** Blind enden nur Hauptstraßen am Ortsrand (ab `dead_end_min_m`).
+- **Schnittstelle zum Zuschnitt:** `Graph::cell_blocks` liefert je Block das Zellrechteck (`CellRect`), die abgeschrägten Ecken (`cut`, bisher immer 0) und je Seite Klasse, Nutzung und Straßenstück (`BlockSide`); Typen in `crates/sim/src/town/geom.rs`.
+- **Gemessen (Startwert 5, vier Städte):** höchstens 10 % der Kreuzungen haben vier Arme, keine spitzen Einmündungen, 1 bis 3 blinde Enden je Stadt. Gegen echte Orte (`tools/city-samples/measure-generator.sh`): Anteil dreiarmiger Knoten 0,83 bis 0,95 (echt 0,86 bis 0,93), Straßenlänge 10,1 km je km² (echt 6,6 bis 9,4). Die Ausrichtung ist mit 1,0 noch ein reines Gitter (echt 0,12 bis 0,19).
+- **Wächter:** `crates/sim/tests/town_net.rs` (`streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`), dazu `graph::tests::faces_of_a_grid_are_rectangles_of_cells`.
+- **Offen (nächste Stufe):** Diagonalen unter 45°, abgeschrägte Platz- und Blockecken, Nahtstraße an der Flächengrenze, Parks als eigene Blöcke.
+
 ### Straßennetz nach gemessenen Stadtmustern (Keith, 08.12.2026)
 
 Grundlage ist die Auswertung von 462 echten Orten in `docs/berichte/stadtmuster-osm.md`. Der Generator wird mit denselben Kennzahlen gemessen wie die echten Orte (`tools/city-samples/measure-generator.sh`, Test `dump_city_samples`). Alle Werte stehen in `content/worldgen/default.ron` unter `streets.net`.
@@ -102,6 +117,22 @@ Grundlage ist die Auswertung von 462 echten Orten in `docs/berichte/stadtmuster-
 Der Straßenraum von Grundstücksgrenze zu Grundstücksgrenze ist 10 m beim Wohnweg, 16 m bei der Straße und 18 m bei der Hauptstraße (`streets.width_m` in content/worldgen, vorher 5, 8 und 12 m). Darin liegen Fahrbahn, Parkstreifen und Gehwege: Wohnweg 4,0 m Fahrbahn und 2,5 m Gehweg je Seite plus 0,5 m Rand, Straße 6,0 m plus 2,0 m Parkstreifen und 3,0 m Gehweg je Seite, Hauptstraße 7,0 m plus 2,0 m und 3,5 m je Seite. Die Breiten sind Vielfache des 2-m-Baurasters. Gemessen passt das zu echten Städten: Hausfronten stehen im Kern 6 bis 9 m von der Straßenachse (`docs/berichte/stadtmuster-ganze-staedte.md`). Die Abstände im Netz zählen von Achse zu Achse und bleiben unverändert, die Blöcke werden je Seite 2 bis 4 m schmaler. Die Aufteilung des Querschnitts zeichnet der Client, zuständig ist der Thread Straßenverkehr.
 
 Damit die Grundstücke ihre Tiefe behalten, sind die Abstände gleichlaufender Straßen (`streets.net.spacing_m`, von Achse zu Achse gemessen) um die Mehrbreite gewachsen: im Kern 60 bis 94 m, außen 82 bis 122 m. Die Blockkurzseite außen liegt damit bei 100 m, echte Orte haben 94 bis 99 m.
+
+## Grundstücke im Kugelraster (09.12.2026)
+
+Seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`) schneidet `crates/sim/src/town/lots.rs` die Grundstücke. Der frühere Zuschnitt entlang von Straßensehnen (`parcels.rs`, Stationierung nach Manor Lords) ist entfernt.
+
+- **Zellrechtecke:** Jedes Grundstück ist ein Rechteck aus ganzen 2-m-Zellen im Bauland seines Blocks, die Front liegt an einer Straße, das Haus steht mit der Front zur Straße. Spitze Grundstücke und Fächer gibt es nicht mehr.
+- **Blockschnitt:** Zwei Reihen Rücken an Rücken entlang der langen Seiten, an den Blockenden Grundstücke zur Seitenstraße. Ein Block, der für zwei Reihen zu flach ist, hat eine Reihe von Straße zu Straße. Grün bleibt nur die Mitte sehr tiefer Blöcke.
+- **Eckhäuser:** Im Kern hat jede Blockecke ein eigenes Eckgrundstück; das Eckhaus schließt die Zeile beider Straßen.
+- **Nach Bedarf:** Jedes geplante Gebäude meldet genau ein Grundstück an (`town::PlotAsk`): seine Front in einer Zeile, seine Front mit Garten oder beides. Erst werden die Zeilen des Kerns von der Mitte nach außen geschnitten; was dort keinen Platz findet, bekommt ein Gartengrundstück, die breitesten direkt am Kern. Ein Reihenhaus fasst mehr Bewohner als das kleine Haus, für das es steht, deshalb werden weniger Grundstücke angemeldet als kleine Häuser geplant sind. Ein begonnener Block wird zu Ende geschnitten, weiter außen liegen Reservegrundstücke.
+- **Gewerbe und Industrie:** Jede geplante Halle und jeder Betrieb bekommt sein Grundstück, die größten zuerst, Industrie vor Gewerbe, von der Stadt nach außen. Das Grundstück trägt Vorhof und Ränder der Halle (`HallPlot`); Zufahrt und Wendefläche regelt `hall_size`. Land, das niemand anmeldet, bleibt frei. Das Gebiet wächst nicht mehr mit, wenn die Stadt größer neu ausgelegt wird.
+- **Landmarken:** Rathaus und Kirche stehen dem Marktplatz gegenüber, auf zusammengelegten Grundstücken möglichst mittig zur Platzseite.
+- **Straßenstück:** Jedes Grundstück gehört zum nächstliegenden Teilstück entlang seiner Front (`lots::assign_segments`), auch wenn eine Blockseite über mehrere Einmündungen läuft.
+- **Gärten:** Jenseits der Zeilen steht das Haus im Garten; dort werden Gärten höchstens so oft gepflastert wie am Stadtrand.
+- **Offen:** Schrägen an Diagonalen (Stufe 2 des Netzes, `CellBlock::cut`), Ladenzeile an der Fußgängerzone, durchgesteckte Grundstücke für die größten Hallen.
+
+Bild: `docs/berichte/bilder/stadtplan-kugelraster.png`.
 
 ## Schnittstellen
 

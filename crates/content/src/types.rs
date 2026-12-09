@@ -408,6 +408,19 @@ impl WorldGen {
         for (k, v) in [("lane", a), ("street", b), ("main", c)] {
             out.push((format!("streets.width_m.{k}"), v));
         }
+        out.push(("streets.junction_apart_m".into(), s.junction_apart_m));
+        let n = &s.net;
+        for (name, pairs) in [
+            ("depth_m", [n.depth_m.0, n.depth_m.1]),
+            ("block_m", [n.block_m.0, n.block_m.1]),
+            ("estate_depth_m", [n.estate_depth_m.0, n.estate_depth_m.1]),
+            ("estate_block_m", [n.estate_block_m.0, n.estate_block_m.1]),
+        ] {
+            for (i, (lo, hi)) in pairs.into_iter().enumerate() {
+                out.push((format!("streets.net.{name}.{i}.0"), lo));
+                out.push((format!("streets.net.{name}.{i}.1"), hi));
+            }
+        }
         let centre = &s.centre;
         out.push((
             "streets.centre.landmark_plot_m.0".into(),
@@ -440,31 +453,22 @@ impl WorldGen {
     }
 }
 
-/// Streets, blocks and plots of a city: main roads search their way over
-/// the terrain, side streets follow a direction field (main roads, shores,
-/// contour lines, the market), the faces of the network are the blocks and
-/// plots line their edges. Width-like triples are (lane, street, main road).
+/// Streets, blocks and plots of a city: the streets run along the rows
+/// and columns of the building grid, the faces of the network are the
+/// blocks and plots line their edges. Width-like triples are (lane, street, main road).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StreetGen {
-    /// Raster of the site map (height, water, direction field).
+    /// Raster of the site map (height, water).
     pub cell_m: u32,
-    /// Raster of the path search for main roads.
-    pub skeleton_cell_m: u32,
-    /// Length of one step of a side street following the direction field.
-    pub step_m: u32,
     /// Junctions closer than this merge into one.
     pub junction_min_m: u32,
     /// Two streets leave a junction at least this far apart in direction;
     /// of a sharper pair the lesser street is taken out.
     pub junction_min_deg: u32,
-    /// Two junctions on one street lie at least this far apart; of a
-    /// closer pair one loses its lesser side street.
+    /// Two streets that end on the same street meet it exactly opposite
+    /// each other or at least this far apart.
     pub junction_apart_m: u32,
-    /// Bends are rounded: the arc leaves the street at most this far
-    /// before the bend, in pieces that turn at most `bend_step_deg`.
-    pub bend_tangent_m: u32,
-    pub bend_step_deg: u32,
     /// A garage or parking in the yard needs a way in: a drive this wide
     /// beside a detached house, or a gateway through a row house at least
     /// this wide.
@@ -522,35 +526,14 @@ pub struct StreetGen {
     pub bridge_max_m: u32,
     /// Road width including pavements.
     pub width_m: (u32, u32, u32),
-    /// Path cost of main roads: extra per mille of length for each per
-    /// mille of slope squared (divided by 1000), factor for bridge
-    /// metres, per mille of the cost on cells another main road uses.
-    pub slope_cost: u32,
-    pub bridge_cost: u32,
-    pub reuse_permille: u32,
-    /// Side streets end where the ground is steeper than this.
+    /// Land steeper than this from one side of a block to the other
+    /// stays green.
     pub max_slope_permille: u32,
-    /// Main roads leaving the centre (towards neighbours, port, elsewhere).
-    pub main_roads: (u32, u32),
-    /// Length of a side street in each direction from where it starts.
-    pub street_length_m: (u32, u32),
-    /// A cross street ends at the first to n-th street it meets.
-    pub cross_stops: (u32, u32),
-    /// Share of side streets that end at a main road instead of crossing.
-    pub main_stop_permille: u32,
-    /// Cities from this many citizens get a ring road, at this share of
-    /// the city radius.
-    pub ring_min_population: u32,
     /// Outside the centre a street of at least this length may end blind.
     pub dead_end_min_m: u32,
-    pub ring_radius_permille: u32,
-    /// How far the ring road swings in and out of its radius.
-    pub ring_swing_permille: u32,
     /// The town edge swings in and out by up to this share of the radius.
     pub edge_noise_permille: u32,
-    /// Weights of the direction field.
-    pub field: FieldGen,
-    /// Spacing and course of the side streets.
+    /// Measures of the building land between the streets.
     pub net: NetGen,
     /// The shopping street of larger towns.
     pub pedestrian: PedestrianGen,
@@ -604,59 +587,30 @@ pub struct PedestrianGen {
     pub bend_deg: u32,
 }
 
-/// Spacing and course of the side streets, measured on real towns
-/// (`docs/berichte/stadtmuster-osm.md`). Pairs are (centre, outside).
+/// Measures of the building land between the streets. Pairs are
+/// (centre, outside).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NetGen {
-    /// Distance between streets that run the same way: (least, most).
-    /// It changes slowly from place to place, so blocks differ in depth.
-    pub spacing_m: ((u32, u32), (u32, u32)),
-    /// Distance between cross streets: (least, most).
+    /// Depth of the building land between two streets that run the same
+    /// way: (least, most). Two rows of plots stand back to back in it.
+    pub depth_m: ((u32, u32), (u32, u32)),
+    /// Length of the building land between two cross streets: (least, most).
     pub block_m: ((u32, u32), (u32, u32)),
-    /// A block is split when its middle lies further from every street.
-    pub split_room_m: (u32, u32),
-    /// Trade and industrial estates have larger blocks and a thinner net
-    /// (`docs/berichte/stadtmuster-gewerbe.md`). Like `spacing_m`,
-    /// `block_m` and `split_room_m`, as pairs for (trade, industry).
-    pub estate_spacing_m: ((u32, u32), (u32, u32)),
+    /// Trade and industrial estates have larger blocks
+    /// (`docs/berichte/stadtmuster-gewerbe.md`). Like `depth_m` and
+    /// `block_m`, as pairs for (trade, industry).
+    pub estate_depth_m: ((u32, u32), (u32, u32)),
     pub estate_block_m: ((u32, u32), (u32, u32)),
-    pub estate_split_room_m: (u32, u32),
     /// Land the net lays out for an estate, in per mille of the land its
     /// plots need: streets and odd corners take the rest.
     pub estate_land_permille: u32,
-    /// Streets run straight and turn only at kinks this far apart, by at
-    /// most `kink_max_deg`; a smaller turn than `kink_min_deg` is skipped.
-    /// The distance is a range for the centre and one for the outside.
-    pub kink_every_m: ((u32, u32), (u32, u32)),
-    pub kink_max_deg: u32,
-    pub kink_min_deg: u32,
-    /// Every kink also turns by up to this much by chance: (centre, outside).
-    pub kink_jitter_deg: (u32, u32),
-    /// A street never turns further than this from the way it set out,
-    /// so it does not curl up.
-    pub turn_max_deg: u32,
+    /// A through street runs on over open land between two built parts
+    /// of the town if they are no farther apart.
+    pub gap_max_m: u32,
     /// The town reaches out along its main roads and falls back between
     /// them, by this share of the radius in all.
     pub lobe_permille: u32,
-}
-
-/// Direction field of the side streets: each source pulls the street
-/// direction towards its own with a weight that fades with distance
-/// (half at `reach_m`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FieldGen {
-    /// Constant direction of the town, so the field is never empty.
-    pub base: u32,
-    /// Along main roads, quays and the ring: (weight, reach).
-    pub main: (u32, u32),
-    /// Along river banks and the coast.
-    pub shore: (u32, u32),
-    /// Rings around the market square.
-    pub market: (u32, u32),
-    /// Along contour lines: weight per per mille of slope, and its cap.
-    pub contour: (u32, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
