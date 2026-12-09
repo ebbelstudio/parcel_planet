@@ -882,7 +882,13 @@ fn joined(ty: &content::Building, attached: bool) -> bool {
 
 /// The lot on whole cells of the planet grid; notes its size from the game
 /// in `off` when that had to change.
-fn on_cells(lot: procgen::building::Lot, kit: &procgen::Kit, off: &mut Vec<(f32, f32)>) -> procgen::building::Lot {
+fn on_cells(lot: procgen::building::Lot, kit: &procgen::Kit, plot: &plots::Plot, off: &mut Vec<(f32, f32)>) -> procgen::building::Lot {
+    // a plot turned to a diagonal street has its own sides at 45 degrees to
+    // the grid: its house keeps the true length (a multiple of a cell's
+    // diagonal), else the row would open gaps between neighbours
+    if plot.front_deg.rem_euclid(90.0) > 0.5 {
+        return lot;
+    }
     let snapped = lot.on_grid(kit);
     if (snapped.w - lot.w).abs() > 0.01 || (snapped.d - lot.d).abs() > 0.01 {
         off.push((lot.w, lot.d));
@@ -1097,7 +1103,7 @@ fn populate(
             let ((x, y), _, _) = p.house.expect("code_lot needs a house place");
             // whole cells of the planet grid; the game's footprints should
             // already be, `code_houses_off_cells` counts those that were not
-            let lot = on_cells(lot, &kit, &mut off_cells);
+            let lot = on_cells(lot, &kit, p, &mut off_cells);
             let (w, d) = (lot.w, lot.d);
             let design = procgen::building::Design::roll(&kit, seed, &lot);
             let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
@@ -1175,7 +1181,7 @@ fn populate(
         let mesh = if rear {
             let wealth = plot_wealth.get(&p.id).copied().unwrap_or(0);
             let lot = procgen::building::Lot::new(w, d, procgen::building::Use::Home, wealth, key).storeys(style.code_houses.storeys.0);
-            let lot = on_cells(lot, &kit, &mut off_cells);
+            let lot = on_cells(lot, &kit, p, &mut off_cells);
             procgen::building::house(&kit, seed, &lot)
         } else {
             procgen::building::shed(&kit, seed, w, d, key)
@@ -1812,9 +1818,15 @@ mod tests {
         let kit = procgen::Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
         let mut off = Vec::new();
         let lot = procgen::building::Lot::new(8.0, 12.0, procgen::building::Use::Home, 1, 7);
-        assert_eq!(on_cells(lot, &kit, &mut off), lot);
+        let p = row_plot();
+        assert_eq!(on_cells(lot, &kit, &p, &mut off), lot);
         assert!(off.is_empty());
-        let odd = on_cells(procgen::building::Lot::new(9.2, 11.1, procgen::building::Use::Home, 1, 7), &kit, &mut off);
+        let odd = procgen::building::Lot::new(9.2, 11.1, procgen::building::Use::Home, 1, 7);
+        // a plot turned to a diagonal keeps its house's true length
+        let turned = plots::Plot { front_deg: 315.0, ..row_plot() };
+        assert_eq!(on_cells(odd, &kit, &turned, &mut off), odd);
+        assert!(off.is_empty());
+        let odd = on_cells(odd, &kit, &p, &mut off);
         assert_eq!((odd.w, odd.d, off), (10.0, 12.0, vec![(9.2, 11.1)]));
     }
 
