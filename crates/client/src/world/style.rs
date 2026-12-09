@@ -477,6 +477,10 @@ pub struct PlotStyle {
     /// 45-degree corners in parks at least `park_ring_min_m` across, the
     /// middle by kind (paved square with a fountain, playground, small
     /// square with benches), benches along the paths.
+    /// Deepest wedge between a stepped row and a diagonal street that is
+    /// paved as a square; trees on small town squares this far apart.
+    pub wedge_square_max_m: f32,
+    pub square_tree_spacing_m: f32,
     pub park_path_w_m: f32,
     pub park_ring_min_m: f32,
     pub park_ring_inset_m: f32,
@@ -498,20 +502,8 @@ pub struct PlotStyle {
     pub wedge_max_m: f64,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CameraStyle {
-    pub pitch_deg: f32,
-    pub min_pitch_deg: f32,
-    pub max_pitch_deg: f32,
-    pub start_distance_m: f32,
-    pub min_distance_m: f32,
-    pub max_distance_m: f32,
-    pub zoom_factor: f32,
-    pub pan_speed: f32,
-    pub rotate_speed_deg: f32,
-    pub fov_deg: f32,
-}
+/// Limits and speeds of the city camera (engine crate `orbitcam`).
+pub type CameraStyle = orbitcam::OrbitSettings;
 
 /// The planet around the city (`world::globe_view`).
 #[derive(Clone, Debug, Deserialize)]

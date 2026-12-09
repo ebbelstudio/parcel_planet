@@ -1193,9 +1193,13 @@ pub fn generate(
                 } else {
                     0
                 };
+                let (south, north) = land.seam_rows(center.face);
+                let row = i64::from(land.grid.row_dm());
                 let site = town::Site {
                     city: id,
                     face: center.face,
+                    // (The origin lies on the lower edge of its row.)
+                    seams_dm: (-i64::from(south) * row, (i64::from(north) + 1) * row),
                     centre_m: (center.x_m, center.y_m),
                     population: pop,
                     radius_m: radius as u32,

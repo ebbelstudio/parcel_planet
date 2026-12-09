@@ -131,6 +131,10 @@ pub struct Plot {
     pub yard: Yard,
     /// How cars reach a garage or parking spaces in the yard.
     pub access: Access,
+    /// The house faces a footpath: no car reaches the plot, its people
+    /// park at the street it belongs to.
+    #[serde(default)]
+    pub on_path: bool,
     /// Rectangle on the front edge that lies inside the outline: its
     /// centre, the compass direction the front faces (towards the road),
     /// its width along the road and its depth. Houses are placed in it.
@@ -406,6 +410,10 @@ impl CityStreets {
 pub struct Site<'a> {
     pub city: CityId,
     pub face: u8,
+    /// The seams of the building grid south and north of the town, as
+    /// y in decimetres from its origin: no building land lies across
+    /// one, a street runs along it where the town reaches it.
+    pub seams_dm: (i64, i64),
     pub centre_m: (i32, i32),
     pub population: u32,
     /// Side streets stay within this radius.
@@ -515,7 +523,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     );
     let core = |q: P| geom::in_core(q, m, centre_radius, p.centre.edge_swing_permille);
     let mut graph = graph;
-    net::loosen(&mut graph, rng, p, site, core);
+    net::loosen(&mut graph, rng, p, site, &mut map, core);
     let faces = graph.faces();
     let mut usage: Vec<RoadUse> = graph
         .edges
@@ -575,12 +583,12 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // (Their building land on the grid, between the edges of the streets.)
     let half = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
         .map(|c| i64::from(CityStreets::width_dm(p, c)) / 2);
-    // (No corners cut off at the market and the small squares yet: the
-    // third argument, `net.square_cut_m`.)
+    // (Blocks that touch the market or a small square with one corner
+    // have it cut off.)
     let shaping = graph.shaping(
         i64::from(p.plots.depth_min_m.min(p.centre.plots.depth_min_m)) * 10,
         0,
-        0,
+        i64::from(p.net.square_cut_m) * 10,
     );
     let mut cells = graph.cell_parts(&faces, half, i64::from(site.module_m.max(1)) * 10, &shaping);
     let mut blocks: Vec<Block> = Vec::new();
@@ -732,6 +740,21 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     }
     let mut plots = lots::layout(p, site, (m.0 as i32, m.1 as i32), &blocks, &first_seg, rng);
     lots::assign_segments(&mut plots, &nodes, &segments);
+    // A plot at a footpath belongs to the nearest street cars drive on:
+    // there it is reached and parked at.
+    for plot in plots.iter_mut().filter(|q| q.on_path) {
+        let at = (i64::from(plot.x_dm), i64::from(plot.y_dm));
+        let node = |k: u32| nodes[k as usize];
+        let near = (0..segments.len())
+            .filter(|&i| segments[i].usage != RoadUse::Footpath)
+            .min_by_key(|&i| {
+                let s = &segments[i];
+                (geom::dist2(geom::project(node(s.a), node(s.b), at), at), i)
+            });
+        if let Some(i) = near {
+            plot.segment = i as u32;
+        }
+    }
 
     let square = square.map(|(a, b)| Square {
         x_dm: m.0 as i32,
@@ -1052,7 +1075,9 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
     if !matches!(plot.yard, Yard::Garage | Yard::Parking) {
         return;
     }
-    plot.access = if plot.attached {
+    plot.access = if plot.on_path {
+        Access::None
+    } else if plot.attached {
         if house.width_dm >= p.passage_house_m * 10 && house.depth_dm < plot.depth_dm {
             Access::Passage
         } else {
@@ -1074,6 +1099,9 @@ pub fn settle_yard(plot: &mut Plot, p: &StreetGen) {
 
 /// A drive fits beside the house of a detached plot.
 pub fn drive_fits(plot: &Plot, p: &StreetGen) -> bool {
+    if plot.on_path {
+        return false;
+    }
     let Some(house) = plot.house else {
         return false;
     };
@@ -1247,6 +1275,16 @@ pub fn mark_built(layout: &mut CityStreets) {
                     todo.push(other);
                 }
             }
+        }
+    }
+    // A footpath has no houses of its own: it is laid once the streets
+    // at both its ends exist, so that it never ends in a field.
+    for i in 0..layout.segments.len() {
+        let s = layout.segments[i];
+        if s.usage == RoadUse::Footpath && !reached[i] {
+            reached[i] = [s.a, s.b]
+                .iter()
+                .all(|&k| next[k as usize].iter().any(|&(_, j)| reached[j as usize]));
         }
     }
     for (s, r) in layout.segments.iter_mut().zip(reached) {

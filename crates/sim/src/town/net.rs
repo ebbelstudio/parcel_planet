@@ -172,6 +172,8 @@ pub struct Net<'s, 't, 'a> {
     apart: i64,
     /// `apart` along a diagonal, measured along one axis.
     apart_slant: i64,
+    /// Seams of the building grid south and north of the town (y).
+    seams: (i64, i64),
 }
 
 impl<'s, 't, 'a> Net<'s, 't, 'a> {
@@ -196,6 +198,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             half: [l, s, w].map(|w| i64::from(w) * 5),
             step: 40,
             apart: i64::from(p.junction_apart_m) * 10,
+            seams: (i64::MIN / 4, i64::MAX / 4),
             site,
         }
     }
@@ -507,6 +510,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     ) -> (Vec<Line>, Option<(i64, i64)>, Option<P>) {
         let p = self.p;
         let m = self.m;
+        self.seams = site.seams_dm;
         let cell = i64::from(site.module_m.max(1)) * 10;
         self.step = 2 * cell;
         let hm = self.half[2];
@@ -978,7 +982,43 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
     /// standing land beside them.
     fn lines(&mut self) -> Vec<Line> {
         let blocks = std::mem::take(&mut self.blocks);
-        let standing: Vec<Land> = blocks.into_iter().filter(|&b| self.stands(b)).collect();
+        // No land lies across a seam of the grid: a block that reaches
+        // one ends at the street along it.
+        let (south, north) = self.seams;
+        let hs = self.half[1];
+        let least = self.apart / 2;
+        let standing: Vec<Land> = blocks
+            .into_iter()
+            .filter_map(|mut b| {
+                let (lo, hi) = (south + hs, north - hs);
+                if b.a.1 >= lo && b.b.1 <= hi {
+                    return Some(b);
+                }
+                b.a.1 = b.a.1.max(lo);
+                b.b.1 = b.b.1.min(hi);
+                (b.cut.is_none() && b.b.1 - b.a.1 >= least).then_some(b)
+            })
+            .filter(|&b| self.stands(b))
+            .collect();
+        // Along a seam a street runs as far as land stands beside it.
+        let mut seam_streets = Vec::new();
+        for (seam, beside) in [(south, south + hs), (north, north - hs)] {
+            let at: Vec<&Land> = standing
+                .iter()
+                .filter(|b| b.a.1 == beside || b.b.1 == beside)
+                .collect();
+            let (Some(x0), Some(x1)) = (
+                at.iter().map(|b| b.a.0).min(),
+                at.iter().map(|b| b.b.0).max(),
+            ) else {
+                continue;
+            };
+            seam_streets.push(Line {
+                pts: vec![(x0 - 2 * hs, seam), (x1 + 2 * hs, seam)],
+                class: RoadClass::Street,
+                market: false,
+            });
+        }
         let half = self.radius * 3 / 2 + 1000;
         let mut grid = Grid::new(self.m.0, self.m.1, half, 640);
         for (i, b) in standing.iter().enumerate() {
@@ -1047,8 +1087,18 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     i += 1;
                 }
                 let at = |v: i64| if s.vert { (s.c, v) } else { (v, s.c) };
+                // Streets end at the seams.
+                let (mut a, mut b) = (cuts[from], cuts[i]);
+                if s.vert {
+                    (a, b) = (a.max(south), b.min(north));
+                } else if s.c <= south + 2 * hs || s.c >= north - 2 * hs {
+                    continue;
+                }
+                if a >= b {
+                    continue;
+                }
                 lines.push(Line {
-                    pts: vec![at(cuts[from]), at(cuts[i])],
+                    pts: vec![at(a), at(b)],
                     class: s.class,
                     market: s.market,
                 });
@@ -1077,6 +1127,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 });
             }
         }
+        lines.extend(seam_streets);
         lines
     }
 }
@@ -1087,6 +1138,7 @@ pub fn loosen(
     rng: &mut Rng,
     p: &StreetGen,
     site: &Site<'_>,
+    map: &mut SiteMap<'_, '_>,
     core: impl Fn(P) -> bool,
 ) {
     let n = &p.net;
@@ -1102,6 +1154,7 @@ pub fn loosen(
         court_percent: u64::from(n.court_percent),
         merge_percent: u64::from(n.merge_percent),
         cross_percent: u64::from(n.cross_percent),
+        grown_percent: u64::from(n.grown_percent),
         court: dm(p.turn_square_m) / 2,
         lane_min: dm(p.dead_end_min_m),
         path_min: dm(n.path_min_m),
@@ -1111,5 +1164,26 @@ pub fn loosen(
         squares,
         square_side: (dm(n.square_side_m.0), dm(n.square_side_m.1)),
     };
-    graph.loosen(rng, half, cell, &l, core);
+    // Grown quarters: water within reach, or the land rises around.
+    let reach = dm(n.grown_reach_m);
+    let grown = |q: P| {
+        let around = [
+            (1, 0),
+            (1, 1),
+            (0, 1),
+            (-1, 1),
+            (-1, 0),
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+        ]
+        .map(|(x, y)| (q.0 + x * reach, q.1 + y * reach));
+        if around.iter().any(|&a| map.kind(a) != DRY) {
+            return true;
+        }
+        let heights = around.map(|a| map.height(a));
+        let rise = heights.iter().max().unwrap_or(&0) - heights.iter().min().unwrap_or(&0);
+        rise * 1000 > i64::from(n.grown_slope_permille) * 2 * reach
+    };
+    graph.loosen(rng, half, cell, &l, core, grown);
 }

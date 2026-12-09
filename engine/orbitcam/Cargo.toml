@@ -1,0 +1,15 @@
+[package]
+name = "orbitcam"
+description = "Orbit camera for Bevy games: a focus on the ground, turn, tilt and zoom from street level to orbit, mouse and keyboard control, panning along any surface the game supplies. No game knowledge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy.workspace = true
+serde.workspace = true
+serde_json.workspace = true

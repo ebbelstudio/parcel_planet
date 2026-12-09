@@ -19,6 +19,7 @@ control.workspace = true
 memory-stats.workspace = true
 telemetry.workspace = true
 procgen = { path = "../procgen" }
+orbitcam.workspace = true
 grid.workspace = true
 ui_kit = { workspace = true, features = ["bevy"] }
 l10n.workspace = true

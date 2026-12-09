@@ -571,7 +571,7 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         affects_lightmapped_meshes: true,
     });
     world.insert_resource(ClearColor(palette.get(&style.clear_color)));
-    let cam = camera::CityCamera::start(style);
+    let cam = camera::start(style);
     let transform = cam.transform(0.0);
     world.spawn((lens(style, palette), transform, cam));
 

@@ -2,6 +2,7 @@
 
 use content::ContentSet;
 use protocol::*;
+use serde_json::json;
 use sim::Game;
 use sim::town::{BlockKind, CityStreets, RoadClass, RoadSegment, RoadUse};
 use std::collections::BTreeMap;
@@ -198,7 +199,8 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
     s.citizens = Some(60_000);
     let g = Game::new(s, Arc::new(c)).expect("game starts").0;
     let apart = i64::from(g.worldgen().streets.junction_apart_m) * 10;
-    let (mut slanted, mut cut_blocks) = (0, 0);
+    let (mut slanted, mut cut_blocks, mut opened) = (0, 0, 0);
+    let square_cut = g.worldgen().streets.net.square_cut_m as i32 / 2 * 2 * 10;
     for st in &g.state().streets {
         let mut arms = vec![0; st.nodes.len()];
         for s in &st.segments {
@@ -256,11 +258,18 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
                 assert!(cell.diagonals.iter().all(Option::is_none));
                 continue;
             }
-            cut_blocks += 1;
             assert_eq!(cuts.len(), 1, "one corner is cut off: {cell:?}");
             let k = cuts[0];
             let leg = i32::from(cell.cut[k]);
             assert_eq!(leg % 20, 0, "legs in whole cells: {cell:?}");
+            // At the corner of the market or of a small square the cut
+            // is short and no street runs along it.
+            if cell.diagonals[k].is_none() {
+                assert_eq!(leg, square_cut, "{cell:?}");
+                opened += 1;
+                continue;
+            }
+            cut_blocks += 1;
             assert!(leg <= cell.rect.w_dm.min(cell.rect.h_dm), "{cell:?}");
             // A trapezoid keeps a side along its upper street.
             assert!(cell.rect.w_dm.max(cell.rect.h_dm) - leg >= 300, "{cell:?}");
@@ -270,6 +279,8 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
     }
     assert!(slanted >= 8, "{slanted} stretches of diagonal streets");
     assert!(cut_blocks >= 8, "{cut_blocks} blocks with a corner cut off");
+    println!("{opened} corners cut off at the market and the squares");
+    assert!(opened >= 4, "{opened} corners open up a market or a square");
 }
 
 /// Keith, 09.12.2026: towns are not built in blocks only. Outside the
@@ -320,4 +331,61 @@ fn the_net_is_loosened_up_outside_the_core() {
     println!("{paths} culs-de-sac with a footpath, {bends} bends, {streets} segments");
     assert!(paths >= 6, "{paths} culs-de-sac in four towns");
     assert!(bends >= 120, "{bends} streets turn a corner in four towns");
+}
+
+/// A town that reaches a seam of the building grid ends there: no
+/// building land lies across the seam, no street runs beyond it, and the
+/// seam itself is a street (docs/konzepte/bauraster.md).
+#[test]
+fn a_street_runs_along_a_seam_and_no_land_lies_across_it() {
+    // Towns large enough that one of them reaches a seam.
+    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+    s.cities = Some(4);
+    s.citizens = Some(100_000);
+    let g = Game::new(s, content()).expect("game starts").0;
+    let row = i64::from(g.worldgen().build_grid.module_m) * 10;
+    let charts = g.query("world.charts", &json!({})).unwrap();
+    let mut along = 0;
+    for (i, st) in g.state().streets.iter().enumerate() {
+        let seam = &charts["charts"][i]["rows_to_seam"];
+        let south = -seam["south"].as_i64().unwrap() * row;
+        let north = (seam["north"].as_i64().unwrap() + 1) * row;
+        // No street ends blind on a seam: it meets the street along it.
+        let mut arms = vec![0; st.nodes.len()];
+        for s in &st.segments {
+            arms[s.a as usize] += 1;
+            arms[s.b as usize] += 1;
+        }
+        for (n, &k) in arms.iter().enumerate() {
+            let q = at(st, n as u32);
+            assert!(
+                k != 1 || (q.1 != south && q.1 != north),
+                "city {i}: a street ends blind on a seam at {q:?}"
+            );
+        }
+        for r in st
+            .blocks
+            .iter()
+            .flat_map(|b| b.cells.iter().map(|c| c.rect))
+        {
+            let (y0, y1) = (i64::from(r.y_dm), i64::from(r.y_dm + r.h_dm));
+            assert!(
+                south < y0 && y1 < north,
+                "city {i}: land from {y0} to {y1} at a seam ({south}, {north})"
+            );
+        }
+        for s in &st.segments {
+            let (a, b) = (at(st, s.a), at(st, s.b));
+            assert!(
+                south <= a.1.min(b.1) && a.1.max(b.1) <= north,
+                "city {i}: street from {a:?} to {b:?} beyond a seam ({south}, {north})"
+            );
+            if a.1 == b.1 && (a.1 == south || a.1 == north) {
+                assert_eq!(s.class, RoadClass::Street);
+                along += 1;
+            }
+        }
+    }
+    println!("{along} stretches of street along a seam");
+    assert!(along > 0, "no town reaches a seam");
 }

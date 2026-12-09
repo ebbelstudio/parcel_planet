@@ -116,6 +116,8 @@ WorldStyle(
         market_inset_m: 4.0,
         park_tree_spacing_m: 11.0,
         pond_min_m2: 3000.0,
+        wedge_square_max_m: 30.0,
+        square_tree_spacing_m: 7.0,
         park_path_w_m: 2.0,
         park_ring_min_m: 44.0,
         park_ring_inset_m: 8.0,

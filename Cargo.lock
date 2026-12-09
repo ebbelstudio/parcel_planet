@@ -2240,6 +2240,7 @@ dependencies = [
  "half",
  "l10n",
  "memory-stats",
+ "orbitcam",
  "procgen",
  "protocol",
  "ron",
@@ -4611,6 +4612,15 @@ checksum = "5df339f526ea9a60e371768d50efc2f2508c7203290731565d1f7a6f71d21747"
 dependencies = [
  "libc",
  "libredox",
+]
+
+[[package]]
+name = "orbitcam"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -3,7 +3,7 @@
 use content::{BuildingForm, ContentSet};
 use protocol::*;
 use sim::Game;
-use sim::town::{BlockKind, CityStreets, RoadClass, Yard};
+use sim::town::{Access, BlockKind, CityStreets, RoadClass, RoadUse, Yard};
 use std::sync::{Arc, OnceLock};
 
 fn content() -> Arc<ContentSet> {
@@ -414,19 +414,29 @@ fn cities_get_streets_blocks_plots_and_houses() {
             if let Some(b) = p.block {
                 assert_eq!(layout.blocks[b as usize].kind, BlockKind::Housing);
             }
-            // A rectangle of whole cells of the building grid, its front
-            // on the side it faces (Bauraster, 09.12.2026).
+            // A rectangle on points of the building grid, its front on
+            // the side it faces (Bauraster, 09.12.2026): of whole cells,
+            // or turned by 45 degrees along a diagonal street.
             let o = p.corners();
             let (xs, ys) = (o.map(|q| q.0), o.map(|q| q.1));
             for v in xs.iter().chain(&ys) {
                 assert_eq!(v.rem_euclid(cell), 0, "{p:?}");
             }
-            let (w, h) = (
-                xs.iter().max().unwrap() - xs.iter().min().unwrap(),
-                ys.iter().max().unwrap() - ys.iter().min().unwrap(),
+            let (e, g) = (
+                (o[1].0 - o[0].0, o[1].1 - o[0].1),
+                (o[3].0 - o[0].0, o[3].1 - o[0].1),
             );
-            assert_eq!(area2(&o), 2 * i64::from(w) * i64::from(h), "{p:?}");
-            assert_eq!(p.front_deg % 90, 0, "{p:?}");
+            assert_eq!(e.0 * g.0 + e.1 * g.1, 0, "{p:?}");
+            assert_eq!((o[2].0 - o[1].0, o[2].1 - o[1].1), g, "{p:?}");
+            if p.front_deg % 90 == 0 {
+                assert!(e.0 == 0 || e.1 == 0, "{p:?}");
+            } else {
+                assert_eq!(p.front_deg % 90, 45, "{p:?}");
+                assert_eq!(e.0.abs(), e.1.abs(), "{p:?}");
+            }
+            // The front faces away from the plot.
+            let f = sim::trig::dir(i64::from(p.front_deg));
+            assert!(i64::from(g.0) * f.0 + i64::from(g.1) * f.1 < 0, "{p:?}");
         }
         // (The plots of an estate are as deep as its halls need them.)
         let estate = |p: &sim::town::Plot| {
@@ -1822,7 +1832,6 @@ fn core_blocks_are_shallow() {
 /// industrial estate are marked as its access streets.
 #[test]
 fn streets_are_marked_by_use() {
-    use sim::town::RoadUse;
     let len_m = |st: &CityStreets, s: &sim::town::RoadSegment| {
         let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
         (f64::from(a.x_dm - b.x_dm).hypot(f64::from(a.y_dm - b.y_dm)) / 10.0) as u32
@@ -1939,4 +1948,88 @@ fn hall_plots_are_rectangles_square_to_the_street() {
         "{} of {halls} hall plots are not square: {skew:?}",
         skew.len()
     );
+}
+
+/// A house may face a footpath, but its plot belongs to a street cars
+/// drive on, near enough to walk from the car, and has no drive.
+#[test]
+fn plots_at_footpaths_belong_to_a_street_nearby() {
+    let g = game(5, 4, 60_000);
+    let mut seen = 0;
+    for st in &g.state().streets {
+        for p in &st.plots {
+            let s = st.segments[p.segment as usize];
+            assert!(
+                s.usage != RoadUse::Footpath,
+                "plot at {:?}",
+                (p.x_dm, p.y_dm)
+            );
+            if !p.on_path {
+                continue;
+            }
+            seen += 1;
+            assert_eq!(
+                p.access,
+                Access::None,
+                "no car reaches {:?}",
+                (p.x_dm, p.y_dm)
+            );
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            let (ax, ay) = (f64::from(a.x_dm), f64::from(a.y_dm));
+            let (dx, dy) = (f64::from(b.x_dm) - ax, f64::from(b.y_dm) - ay);
+            let (px, py) = (f64::from(p.x_dm) - ax, f64::from(p.y_dm) - ay);
+            let t = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+            let far = (px - t * dx).hypot(py - t * dy) / 10.0;
+            assert!(
+                far <= 60.0,
+                "{far:.0} m from its street: {:?}",
+                (p.x_dm, p.y_dm)
+            );
+        }
+    }
+    assert!(seen > 10, "{seen} plots at footpaths");
+}
+
+/// Along a diagonal street the houses face it (Keith, 09.12.2026): their
+/// plots are turned by 45 degrees, belong to a stretch of the diagonal
+/// street right before their front, and the houses stand on them.
+#[test]
+fn plots_along_a_diagonal_street_face_it() {
+    let g = game(5, 4, 60_000);
+    let mut turned = 0;
+    for st in &g.state().streets {
+        // (At a corner cut off without a street the plots face a square.)
+        for p in st.plots.iter().filter(|p| p.front_deg % 90 != 0 && !p.on_path) {
+            turned += 1;
+            let s = &st.segments[p.segment as usize];
+            let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);
+            let d = (i64::from(b.x_dm - a.x_dm), i64::from(b.y_dm - a.y_dm));
+            assert!(s.usage != RoadUse::Footpath, "{p:?}");
+            // The street runs along the front.
+            let o = p.corners();
+            let e = (i64::from(o[1].0 - o[0].0), i64::from(o[1].1 - o[0].1));
+            assert_eq!(d.0 * e.1 - d.1 * e.0, 0, "{p:?} {a:?} {b:?}");
+            // It passes before the front, no farther than across its
+            // pavement and verge.
+            let mid = (
+                f64::from(o[0].0 + o[1].0) / 2.0 - f64::from(a.x_dm),
+                f64::from(o[0].1 + o[1].1) / 2.0 - f64::from(a.y_dm),
+            );
+            let len = (d.0 as f64).hypot(d.1 as f64);
+            let off = (mid.0 * d.1 as f64 - mid.1 * d.0 as f64).abs() / len;
+            let at = (mid.0 * d.0 as f64 + mid.1 * d.1 as f64) / len;
+            assert!(off <= 300.0, "{p:?} is {off} dm from its street");
+            assert!(
+                at >= -300.0 && at <= len + 300.0,
+                "{p:?} lies past its street"
+            );
+            if p.house.is_some() {
+                for c in house_corners(p) {
+                    assert!(within(&o, c, 12.0), "{p:?} {c:?}");
+                }
+            }
+        }
+    }
+    println!("{turned} plots turned to a diagonal street");
+    assert!(turned >= 8, "{turned} plots along diagonal streets");
 }

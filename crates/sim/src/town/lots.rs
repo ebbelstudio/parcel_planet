@@ -298,7 +298,45 @@ impl Lot {
         [ccw[k], ccw[(k + 1) % 4], ccw[(k + 2) % 4], ccw[(k + 3) % 4]]
     }
 
-    /// The plot of a lot with a front. `m` is the middle of the town.
+    /// The lot as a plot would stand on it, seen from its street.
+    fn shape(&self) -> Option<Shape> {
+        let front = self.front?;
+        let (along, deep) = match front {
+            Side::South | Side::North => (self.rect.w_dm, self.rect.h_dm),
+            _ => (self.rect.h_dm, self.rect.w_dm),
+        };
+        Some(Shape {
+            quad: self.quad(front),
+            c: (
+                self.rect.x_dm + self.rect.w_dm / 2,
+                self.rect.y_dm + self.rect.h_dm / 2,
+            ),
+            along,
+            deep,
+            front_deg: front.front_deg(),
+            corner: self.front2.is_some(),
+        })
+    }
+}
+
+/// A rectangle of land with its front on a street: along the grid, or
+/// turned by 45 degrees along a diagonal street.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shape {
+    /// Corners in the order of `Plot::outline`.
+    pub quad: [(i32, i32); 4],
+    /// Its middle.
+    pub c: (i32, i32),
+    /// Width along the street and depth, in dm.
+    pub along: i32,
+    pub deep: i32,
+    pub front_deg: u16,
+    /// It faces a second street.
+    pub corner: bool,
+}
+
+impl Shape {
+    /// The plot on this land. `m` is the middle of the town.
     #[allow(clippy::too_many_arguments)]
     pub fn plot(
         &self,
@@ -310,14 +348,9 @@ impl Lot {
         block: u32,
         segment: u32,
         rng: &mut Rng,
-    ) -> Option<Plot> {
+    ) -> Plot {
         use super::Access;
-        let front = self.front?;
-        let quad = self.quad(front);
-        let (along, deep) = match front {
-            Side::South | Side::North => (self.rect.w_dm, self.rect.h_dm),
-            _ => (self.rect.h_dm, self.rect.w_dm),
-        };
+        let (along, deep, c) = (self.along, self.deep, self.c);
         let back_min = style.back_min_m as i32 * 10;
         // Front garden, largest house (width, depth).
         let (garden, max_w, max_d) = match kind {
@@ -333,11 +366,6 @@ impl Lot {
                 )
             }
         };
-        // Middle of the rectangle the houses are placed in: the whole lot.
-        let c = (
-            self.rect.x_dm + self.rect.w_dm / 2,
-            self.rect.y_dm + self.rect.h_dm / 2,
-        );
         let (yg, yc, yp) = style.yard_permille;
         let roll = rng.below(1000) as u32;
         let yard = if roll < yg {
@@ -351,13 +379,14 @@ impl Lot {
         };
         let (dx, dy) = (i64::from(c.0 - m.0), i64::from(c.1 - m.1));
         let band = i64::from(p.stage_m.max(1)) * 10;
-        Some(Plot {
-            outline: quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16)),
+        Plot {
+            outline: self.quad.map(|q| ((q.0 - c.0) as i16, (q.1 - c.1) as i16)),
             yard,
             access: Access::None,
+            on_path: false,
             x_dm: c.0,
             y_dm: c.1,
-            front_deg: front.front_deg(),
+            front_deg: self.front_deg,
             width_dm: along as u32,
             depth_dm: deep as u32,
             front_dm: garden as u32,
@@ -365,7 +394,7 @@ impl Lot {
             house_side: 0,
             attached: kind != Use::Detached,
             // (Between gardens the plot at a corner is one like the others.)
-            corner: self.front2.is_some() && kind == Use::Corner,
+            corner: self.corner && kind == Use::Corner,
             landmark: false,
             left: None,
             right: None,
@@ -383,37 +412,38 @@ impl Lot {
             ground_building: None,
             hall_yard: None,
             stalls: 0,
-        })
+        }
     }
 }
 
 /// How a block is cut: its rectangles with their street sides (the
 /// last flag marks the row along a diagonal street), the square at a
 /// shallow cut that stays clear, and the square of a deep cut with its
-/// corner (south-west, south-east, north-east, north-west).
+/// corner (south-west, south-east, north-east, north-west) and the depth
+/// of the row along the diagonal in steps of the grid.
 struct Cut {
     parts: Vec<(CellRect, [bool; 4], bool)>,
     clear: Option<CellRect>,
-    stairs: Option<(CellRect, usize)>,
+    skew: Option<(CellRect, usize, i32)>,
 }
 
+/// A step along a diagonal of the grid is this much longer than a cell,
+/// in thousandths.
+const DIAGONAL: i32 = 1414;
+
 /// The rectangles a block is cut in. A block beside a diagonal street
-/// loses a corner, and its plots stay rectangles of whole cells. Past a
-/// deep cut the block falls into the part beside the cut, from street to
-/// street, the part behind it, and a row of plots along the diagonal that
-/// step back with it like stairs (`step_back`); a shallow cut only
-/// shortens the plots at that corner.
+/// loses a corner. Past a deep cut the block falls into the part beside
+/// the cut, from street to street, the part behind it, and a row of plots
+/// along the diagonal that are turned to face it (`skew_row`); a shallow
+/// cut only shortens the plots at that corner.
 fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
     let b = cell.rect;
-    // (A footpath is no street to front: gardens end at it.)
-    let streets = cell
-        .sides
-        .map(|s| s.is_some_and(|s| s.usage != super::RoadUse::Footpath));
+    let streets = cell.sides.map(|s| s.is_some());
     let Some(k) = cell.cut.iter().position(|&l| l > 0) else {
         return Cut {
             parts: vec![(b, streets, false)],
             clear: None,
-            stairs: None,
+            skew: None,
         };
     };
     // (South-west, south-east, north-east, north-west: mirrored to the
@@ -453,7 +483,7 @@ fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
         return Cut {
             parts: vec![(b, streets, false)],
             clear: Some(square),
-            stairs: None,
+            skew: None,
         };
     }
     let [s, e, n, w] = sides(streets);
@@ -470,12 +500,21 @@ fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
         h_dm: b.h_dm - leg,
     };
     // The row along the diagonal is cut as a row on a street and then
-    // stepped back.
+    // turned to face it. Turned plots are rectangles between points of
+    // the grid: `deep` steps deep, and as far from the ends of the
+    // diagonal, where the land behind them runs out.
+    // A large corner takes deeper plots, up to the deepest of the style
+    // (in an estate as deep as leaves half the diagonal for fronts): less
+    // land stays empty behind the row.
+    let m = style.module_dm.max(1);
+    let shallow = (least * 1000 + m * DIAGONAL - 1) / (m * DIAGONAL);
+    let deepest = (i64::from(style.depth_max_dm) * 1000 / i64::from(m * DIAGONAL)) as i32;
+    let deep = (leg / m / 4).min(deepest).max(shallow);
     let row = CellRect {
         x_dm: b.x_dm,
-        y_dm: b.y_dm + leg - least,
-        w_dm: leg,
-        h_dm: least,
+        y_dm: b.y_dm,
+        w_dm: (leg / m - 2 * deep) * m,
+        h_dm: (deep * DIAGONAL / 1000 * m).max(least),
     };
     let parts = [
         (beside, [s, e, n, false], false),
@@ -489,41 +528,70 @@ fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
     Cut {
         parts,
         clear: None,
-        stairs: Some((square, k)),
+        skew: Some((square, k, deep)),
     }
 }
 
-/// Step the lots of the row along a diagonal back with it: each begins
-/// where the diagonal leaves its side nearer the cut corner, and is as
-/// deep as the land behind allows, `deepest` at most. Lots left shallower
-/// than `least` are dropped.
-fn step_back(lots: &mut Vec<Lot>, square: &CellRect, corner: usize, least: i32, deepest: i32) {
+/// Turn the lots of the row along a diagonal to face it: rectangles
+/// between points of the grid, `deep` steps deep, side by side along the
+/// diagonal of `square` at the cut `corner`. A lot is at least as wide as
+/// it was cut; what the row has left widens its lots.
+fn skew_row(lots: &[Lot], square: &CellRect, corner: usize, m: i32, deep: i32) -> Vec<Shape> {
     let (fx, fy) = (corner == 1 || corner == 2, corner >= 2);
     let leg = square.w_dm;
-    lots.retain_mut(|lot| {
-        let r = &mut lot.rect;
-        if lot.front.is_none() {
-            return false;
-        }
-        // How far the diagonal has stepped back at the lot.
-        let t = if fx {
-            square.x_dm + leg - (r.x_dm + r.w_dm)
-        } else {
-            r.x_dm - square.x_dm
-        };
-        let deep = t.min(deepest);
-        if deep < least {
-            return false;
-        }
-        r.y_dm = if fy {
-            square.y_dm + t - deep
-        } else {
-            square.y_dm + leg - t
-        };
-        r.h_dm = deep;
-        lot.front2 = None;
-        true
-    });
+    let room = leg / m - 2 * deep;
+    let mut cut: Vec<(i32, i32)> = lots
+        .iter()
+        .filter(|l| l.front.is_some())
+        .map(|l| (l.rect.x_dm, l.rect.w_dm))
+        .collect();
+    cut.sort_unstable();
+    let mut steps: Vec<i32> = cut
+        .iter()
+        .map(|&(_, w)| (w * 1000 + m * DIAGONAL - 1) / (m * DIAGONAL))
+        .collect();
+    while steps.iter().sum::<i32>() > room {
+        steps.pop();
+    }
+    if steps.is_empty() {
+        return Vec::new();
+    }
+    let rest = (room - steps.iter().sum::<i32>()) as usize;
+    let n = steps.len();
+    for k in 0..rest {
+        steps[k % n] += 1;
+    }
+    // From the corner the diagonal leaves on the west side of the square
+    // (cut at its south-west corner; mirrored for the others).
+    let at = |i: i32, j: i32| {
+        let (u, v) = ((i + j) * m, leg + (j - i) * m);
+        (
+            square.x_dm + if fx { leg - u } else { u },
+            square.y_dm + if fy { leg - v } else { v },
+        )
+    };
+    let mut from = deep;
+    steps
+        .into_iter()
+        .map(|w| {
+            let to = from + w;
+            let q = [at(from, 0), at(to, 0), at(to, deep), at(from, deep)];
+            from = to;
+            Shape {
+                // (A mirror turns the order of the corners round.)
+                quad: if fx == fy {
+                    q
+                } else {
+                    [q[1], q[0], q[3], q[2]]
+                },
+                c: ((q[0].0 + q[2].0) / 2, (q[0].1 + q[2].1) / 2),
+                along: w * m * DIAGONAL / 1000,
+                deep: deep * m * DIAGONAL / 1000,
+                front_deg: [225, 135, 45, 315][corner],
+                corner: false,
+            }
+        })
+        .collect()
 }
 
 /// Shorten the lots that reach into `square` along their street, and drop
@@ -754,10 +822,12 @@ pub fn layout(
         // remembers the street of its part it fronts.
         let mut lots = Vec::new();
         let mut street_of: Vec<(Lot, Option<super::geom::BlockSide>)> = Vec::new();
+        let mut on_path: Vec<Lot> = Vec::new();
+        let mut skews: Vec<(Shape, Option<super::geom::BlockSide>)> = Vec::new();
         for part in &block.cells {
             let cut = parts_beside_cut(part, &style);
             let mut part_lots = Vec::new();
-            let mut stairs: Vec<Lot> = Vec::new();
+            let mut diagonal_row: Vec<Lot> = Vec::new();
             for &(rect, streets, stair) in &cut.parts {
                 let cut_lots = if estate {
                     cut_block_with(rect, streets, &style, rng, &mut asked)
@@ -812,7 +882,7 @@ pub fn layout(
                     })
                 };
                 if stair {
-                    stairs.extend(cut_lots);
+                    diagonal_row.extend(cut_lots);
                 } else {
                     part_lots.extend(cut_lots);
                 }
@@ -824,18 +894,21 @@ pub fn layout(
                     fronts.first().copied().unwrap_or(module),
                 );
             }
+            // A house may face a footpath; the town then gives its plot
+            // the nearest street cars drive on.
             for lot in &part_lots {
                 let side = lot
                     .front
                     .and_then(|f| part.sides[Side::ALL.iter().position(|&s| s == f).unwrap_or(0)]);
+                if side.is_some_and(|s| s.usage == super::RoadUse::Footpath) {
+                    on_path.push(*lot);
+                }
                 street_of.push((*lot, side));
             }
-            // Along a diagonal street the plots step back with it.
-            if let Some((square, corner)) = cut.stairs {
-                let deepest = plot_style.depth_max_m as i32 * 10;
-                step_back(&mut stairs, &square, corner, style.depth_min_dm, deepest);
-                street_of.extend(stairs.iter().map(|l| (*l, part.diagonals[corner])));
-                part_lots.extend(stairs);
+            // Along a diagonal street the plots face it.
+            if let Some((square, corner, deep)) = cut.skew {
+                let row = skew_row(&diagonal_row, &square, corner, module, deep);
+                skews.extend(row.into_iter().map(|s| (s, part.diagonals[corner])));
             }
             lots.extend(part_lots);
         }
@@ -916,10 +989,11 @@ pub fn layout(
                 Use::Row if lot.front2.is_some() => Use::Corner,
                 k => k,
             };
-            let Some(mut plot) = lot.plot(use_, plot_style, p, m, central, bi as u32, segment, rng)
-            else {
+            let Some(shape) = lot.shape() else {
                 continue;
             };
+            let mut plot = shape.plot(use_, plot_style, p, m, central, bi as u32, segment, rng);
+            plot.on_path = on_path.contains(lot);
             // The largest hall the plot holds decides its forecourt and
             // the land that stays free around the hall.
             let hall =
@@ -947,37 +1021,29 @@ pub fn layout(
             }
             plots.push(plot);
         }
-        // Neighbours in a row, seen from the road: plots with the same
-        // front line that touch.
-        let mut rows: Vec<(u16, i32, i32, usize)> = (first_plot..plots.len())
+        for (shape, side) in &skews {
+            let segment = side
+                .and_then(|s| first_seg.get(s.segment as usize).copied())
+                .unwrap_or(0);
+            let mut plot = shape.plot(kind, plot_style, p, m, central, bi as u32, segment, rng);
+            // A corner cut off without a street (at a square): the plots
+            // face the open corner and belong to the nearest street.
+            plot.on_path = side.is_none_or(|s| s.usage == super::RoadUse::Footpath);
+            plots.push(plot);
+        }
+        // Neighbours in a row, seen from the road: plots that face the
+        // same way and share an end of their fronts.
+        let starts: std::collections::BTreeMap<(u16, (i32, i32)), usize> = (first_plot
+            ..plots.len())
             .filter(|&i| plots[i].attached && !plots[i].landmark)
-            .map(|i| {
-                let q = &plots[i];
-                let half = q.depth_dm as i32 / 2;
-                let (along, line) = match q.front_deg {
-                    0 => (q.x_dm, q.y_dm + half),
-                    180 => (q.x_dm, q.y_dm - half),
-                    90 => (q.y_dm, q.x_dm + half),
-                    _ => (q.y_dm, q.x_dm - half),
-                };
-                (q.front_deg, line, along, i)
-            })
+            .map(|i| ((plots[i].front_deg, plots[i].corners()[0]), i))
             .collect();
-        rows.sort_unstable();
-        for w in rows.windows(2) {
-            let ((deg, line, a, i), (deg2, line2, b, j)) = (w[0], w[1]);
-            let touch = (plots[i].width_dm + plots[j].width_dm) as i32 / 2 == b - a;
-            if deg != deg2 || line != line2 || !touch {
-                continue;
+        for &l in starts.values() {
+            let end = (plots[l].front_deg, plots[l].corners()[1]);
+            if let Some(&r) = starts.get(&end) {
+                plots[l].right = Some(r as u32);
+                plots[r].left = Some(l as u32);
             }
-            // (East is to the right of a south front, north of an east one.)
-            let (l, r) = if deg == 180 || deg == 90 {
-                (i, j)
-            } else {
-                (j, i)
-            };
-            plots[l].right = Some(r as u32);
-            plots[r].left = Some(l as u32);
         }
     }
     plots
@@ -995,6 +1061,26 @@ pub fn assign_segments(plots: &mut [Plot], nodes: &[(i64, i64)], segments: &[sup
             i64::from(q[0].0 + q[1].0) / 2,
             i64::from(q[0].1 + q[1].1) / 2,
         );
+        // A plot turned to a diagonal street: the stretch of it that runs
+        // past the front.
+        if plot.front_deg % 90 != 0 {
+            let near = (0..segments.len())
+                .filter(|&i| {
+                    let s = &segments[i];
+                    let (a, b) = (nodes[s.a as usize], nodes[s.b as usize]);
+                    a.0 != b.0 && a.1 != b.1 && s.usage != super::RoadUse::Footpath
+                })
+                .map(|i| {
+                    let s = &segments[i];
+                    let on = super::geom::project(nodes[s.a as usize], nodes[s.b as usize], mid);
+                    (super::geom::dist2(on, mid), i)
+                })
+                .min();
+            if let Some((_, i)) = near.filter(|n| n.0 <= reach * reach) {
+                plot.segment = i as u32;
+            }
+            continue;
+        }
         let level = q[0].1 == q[1].1;
         let nearest = segments
             .iter()
@@ -1172,7 +1258,7 @@ mod tests {
                 let cut = parts_beside_cut(&cell, &st);
                 let sq = cut
                     .clear
-                    .or(cut.stairs.map(|s| s.0))
+                    .or(cut.skew.map(|s| s.0))
                     .expect("a square at the cut corner");
                 let l = i32::from(leg);
                 assert_eq!((sq.w_dm, sq.h_dm), (l, l));
@@ -1180,11 +1266,11 @@ mod tests {
                 assert_eq!(sq.y_dm, if k >= 2 { 400 - l } else { -200 });
                 let mut rng = Rng::stream(7 + k as u64, 1);
                 let mut lots = Vec::new();
-                let mut stairs = Vec::new();
+                let mut row = Vec::new();
                 for &(r, streets, stair) in &cut.parts {
                     let cut_lots = cut_block(r, streets, &st, &mut rng);
                     if stair {
-                        stairs.extend(cut_lots);
+                        row.extend(cut_lots);
                     } else {
                         lots.extend(cut_lots);
                     }
@@ -1192,10 +1278,47 @@ mod tests {
                 if let Some(clear) = cut.clear {
                     keep_clear(&mut lots, &clear, 60);
                 }
-                if let Some((square, corner)) = cut.stairs {
-                    step_back(&mut stairs, &square, corner, 160, 300);
-                    assert!(stairs.len() >= 2 || leg < 400, "{k} {leg}: {stairs:?}");
-                    lots.extend(stairs.iter().copied());
+                if let Some((square, corner, deep)) = cut.skew {
+                    // Along the diagonal the plots are turned to face it:
+                    // rectangles on points of the grid, inside the half
+                    // of the square the block keeps, side by side.
+                    let skew = skew_row(&row, &square, corner, 20, deep);
+                    assert!(skew.len() >= 2 || leg < 400, "{k} {leg}: {skew:?}");
+                    let (cx, cy) = (
+                        if k == 1 || k == 2 { 1600 } else { 400 },
+                        if k >= 2 { 400 } else { -200 },
+                    );
+                    for (i, s) in skew.iter().enumerate() {
+                        let q = s.quad;
+                        assert_eq!(s.front_deg, [225, 135, 45, 315][k]);
+                        assert!(
+                            super::super::geom::area2(&q.map(|c| (i64::from(c.0), i64::from(c.1))))
+                                > 0,
+                            "{k} {leg}: {q:?} is not counter-clockwise"
+                        );
+                        for (j, c) in q.iter().enumerate() {
+                            assert!(c.0 % 20 == 0 && c.1 % 20 == 0, "{c:?} off the grid");
+                            assert!(c.0 >= sq.x_dm && c.0 <= sq.x_dm + l, "{k} {leg} {q:?}");
+                            assert!(c.1 >= sq.y_dm && c.1 <= sq.y_dm + l, "{k} {leg} {q:?}");
+                            // The front lies on the diagonal, the back behind it.
+                            let off = (c.0 - cx).abs() + (c.1 - cy).abs() - l;
+                            assert!(if j < 2 { off == 0 } else { off > 0 }, "{k} {leg} {q:?}");
+                        }
+                        // Square corners, sides at 45 degrees.
+                        let (e, g) = (
+                            (q[1].0 - q[0].0, q[1].1 - q[0].1),
+                            (q[3].0 - q[0].0, q[3].1 - q[0].1),
+                        );
+                        assert!(e.0.abs() == e.1.abs() && g.0.abs() == g.1.abs());
+                        assert_eq!(e.0 * g.0 + e.1 * g.1, 0);
+                        assert_eq!((q[2].0 - q[1].0, q[2].1 - q[1].1), g);
+                        assert!(s.along >= 60 && s.deep >= 160, "{s:?}");
+                        if let Some(next) = skew.get(i + 1) {
+                            // (A mirrored row runs the other way.)
+                            let joined = next.quad[0] == q[1] || next.quad[1] == q[0];
+                            assert!(joined, "{k} {leg}: a gap in the row");
+                        }
+                    }
                 }
                 // The cut corner of the block, and whether the lot keeps
                 // behind the diagonal through the ends of the legs.
@@ -1217,9 +1340,7 @@ mod tests {
                     assert!(r.x_dm >= 400 && r.x_dm + r.w_dm <= 1600, "{k} {leg} {r:?}");
                     assert!(r.y_dm >= -200 && r.y_dm + r.h_dm <= 400, "{k} {leg} {r:?}");
                     assert!(behind(&r) >= 0, "{k} {leg}: {r:?} beyond the diagonal");
-                    if stairs.contains(lot) {
-                        assert_eq!(behind(&r), 0, "{k} {leg}: {r:?} off the diagonal");
-                    } else if let Some(f) = lot.front {
+                    if let Some(f) = lot.front {
                         assert!(touches(&r, &rect, f), "{k} {leg}: {lot:?} off its street");
                     }
                     area += r.w_dm * r.h_dm;
