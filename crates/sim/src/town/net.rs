@@ -306,15 +306,17 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         ends: &[i64],
     ) -> Option<(i64, RoadClass)> {
         let h = self.half[class.index()];
+        // Places with a junction of their own, and places opposite a street.
         let mut all: Vec<i64> = Vec::new();
         let mut opposite: Vec<i64> = Vec::new();
         let mut d = lo;
         while d <= hi {
             let axis = cur + d + h;
             if self.fits(qd, along, axis, ends) {
-                all.push(cur + d);
                 if self.meets(qd, along, axis, ends) {
                     opposite.push(cur + d);
+                } else {
+                    all.push(cur + d);
                 }
             }
             d += self.step;
@@ -325,11 +327,16 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         if !all.is_empty() {
             return Some((all[rng.below(all.len() as u64) as usize], class));
         }
+        // A junction of its own a little further on before a crossing.
         while d <= cap {
-            if self.fits(qd, along, cur + d + h, ends) {
+            let axis = cur + d + h;
+            if self.fits(qd, along, axis, ends) && !self.meets(qd, along, axis, ends) {
                 return Some((cur + d, class));
             }
             d += self.step;
+        }
+        if !opposite.is_empty() {
+            return Some((opposite[rng.below(opposite.len() as u64) as usize], class));
         }
         let cell = self.step / 2;
         let other = if class == RoadClass::Lane {
@@ -579,7 +586,12 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         let mut p = 0;
         let mut left = -hm;
         while p < reach && self.streets.len() < MAX_STREETS {
-            let c = qd.pt(p + 400, q + t / 2);
+            // A district that would run into the estate belongs to it.
+            let c = [400, 1200, 2000]
+                .into_iter()
+                .map(|d| qd.pt(p + d, q + t / 2))
+                .find(|&c| self.estate_at(c).is_some())
+                .unwrap_or(qd.pt(p + 400, q + t / 2));
             let estate = self.estate_at(c).is_some();
             let depth = self.depth(c);
             let (llo, lhi) = self.length(c);
