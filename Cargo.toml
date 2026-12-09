@@ -16,9 +16,9 @@ l10n = { path = "engine/l10n" }
 telemetry = { path = "engine/telemetry" }
 control = { path = "engine/control" }
 content = { path = "crates/content" }
-planet = { path = "crates/planet" }
-grid = { path = "crates/grid" }
-blueprint = { path = "crates/blueprint" }
+planet = { path = "engine/planet" }
+grid = { path = "engine/grid" }
+blueprint = { path = "engine/blueprint" }
 server = { path = "crates/server" }
 ui_kit = { path = "engine/ui_kit" }
 

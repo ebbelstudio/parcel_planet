@@ -13,7 +13,7 @@ Seit dem 09.12.2026 rechnet jede Stadt auf dem Bauraster der Kugel statt auf ein
 ## Stand heute
 
 - Der Planet (350 km Radius) trägt Gelände, Staaten, Städte, Fernnetz. Das Gelände jeder Stadt ist schon ein Ausschnitt des Planeten, kein eigenes.
-- Jede Stadt hat eine flache Karte von 16 × 16 km um ihre Mitte (`crates/planet/src/chart.rs`). Die Städte liegen mindestens 70 km auseinander, die Karten überlappen also nie.
+- Jede Stadt hat eine flache Karte von 16 × 16 km um ihre Mitte (`engine/planet/src/chart.rs`). Die Städte liegen mindestens 70 km auseinander, die Karten überlappen also nie.
 - Der Client zeigt immer nur eine Stadt als flache Szene. Zur nächsten Stadt kommt man nur über einen Klick auf die Minimap, dann wird die Szene neu aufgebaut.
 - Zwischen den Städten gibt es im Bild nichts: kein Land, keine Fernstraße, keinen Übergang.
 
