@@ -403,7 +403,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
     }
     let cell = g.worldgen().build_grid.module_m as i32 * 10;
     for (layout, city) in st.streets.iter().zip(&st.cities) {
-        assert_eq!(layout.city, city.id);
+        assert_eq!(layout.city, city.id.0);
         let has_centre = city.population >= sg.centre.min_population;
         // (A town whose middle lies on a bank has no room for a market.)
         assert!(layout.square.is_some() <= has_centre, "{}", city.population);

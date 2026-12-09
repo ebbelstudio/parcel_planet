@@ -16,7 +16,7 @@ use super::site::{DRY, RIVER, SEA, SiteMap};
 use super::{RoadClass, Site};
 use crate::rng::Rng;
 use crate::trig::{angle_of, dir};
-use content::StreetGen;
+use crate::params::StreetGen;
 use std::collections::BTreeMap;
 
 /// A street as a polyline.

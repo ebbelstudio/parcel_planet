@@ -106,9 +106,9 @@ impl Addresses {
                 }
             }
             let name = (0..64u64)
-                .map(|attempt| roll_name(seed, u64::from(st.city.0), u64::from(id), attempt, syllables, parts))
+                .map(|attempt| roll_name(seed, u64::from(st.city), u64::from(id), attempt, syllables, parts))
                 .find(|n| !names.contains(n))
-                .unwrap_or_else(|| roll_name(seed, u64::from(st.city.0), u64::from(id), 0, syllables, parts));
+                .unwrap_or_else(|| roll_name(seed, u64::from(st.city), u64::from(id), 0, syllables, parts));
             names.insert(name.clone());
             streets.push(Street { name, class: s0.class, segments: chain.into_iter().collect() });
         }
@@ -199,7 +199,7 @@ mod tests {
         // 0 - 1 - 2 straight east, 1 - 3 north (a side street), 2 - 4 a
         // right angle north: the main run 0-1-2 is one street.
         let st = CityStreets {
-            city: protocol::ids::CityId(0),
+            city: 0,
             face: 0,
             square: None,
             centre_radius_dm: 0,

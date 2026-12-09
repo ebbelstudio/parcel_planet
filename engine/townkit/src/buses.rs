@@ -10,7 +10,7 @@
 use crate::parking::StandKind;
 use crate::roads::{NONE, RoadNet, Route, Scratch, dist};
 use crate::traffic::{self, Occupancy, Trip};
-use content::TrafficBalance;
+use crate::params::TrafficBalance;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 

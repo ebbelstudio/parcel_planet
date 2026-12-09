@@ -23,19 +23,17 @@
 //! deterministic for a seed.
 
 pub mod address;
-pub(crate) mod geom;
+pub mod geom;
 mod graph;
 pub mod lots;
 mod net;
 mod site;
+pub use site::{BANK, DRY, RIVER, SEA, SiteGround};
 
 use crate::rng::Rng;
-use crate::terrain::Terrain;
 use crate::trig::dir;
-use crate::world::River;
-use content::StreetGen;
+use crate::params::StreetGen;
 use geom::{P, dist, inside};
-use protocol::ids::CityId;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -183,7 +181,7 @@ pub struct Plot {
     pub storeys: u8,
     /// What the ground floor of the house is used for.
     #[serde(default)]
-    pub ground_use: content::GroundUse,
+    pub ground_use: crate::params::GroundUse,
     /// The shop or workshop in the ground floor of a house with flats
     /// above: a building of its own (global index) on the same plot.
     #[serde(default)]
@@ -191,7 +189,7 @@ pub struct Plot {
     /// A hall stands here: the side with its loading gates and ramps,
     /// seen from the street.
     #[serde(default)]
-    pub hall_yard: Option<content::HallYard>,
+    pub hall_yard: Option<crate::params::HallYard>,
     /// Parking spaces in the yard of a business, for staff and
     /// customers.
     #[serde(default)]
@@ -369,7 +367,7 @@ pub struct Block {
     pub kind: BlockKind,
     /// Building zone: what may stand on the plots of the block.
     #[serde(default)]
-    pub zone: content::Zone,
+    pub zone: crate::params::Zone,
     /// Its building land on the planet grid, between the edges of its
     /// streets, where it is one rectangle; None for other blocks.
     #[serde(default)]
@@ -386,7 +384,7 @@ pub struct Block {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CityStreets {
-    pub city: CityId,
+    pub city: u16,
     pub face: u8,
     pub square: Option<Square>,
     /// Radius of the dense centre; 0 for towns without one.
@@ -408,7 +406,7 @@ impl CityStreets {
 
 /// Where and how large a city is laid out.
 pub struct Site<'a> {
-    pub city: CityId,
+    pub city: u16,
     pub face: u8,
     /// The seams of the building grid south and north of the town, as
     /// y in decimetres from its origin: no building land lies across
@@ -460,43 +458,17 @@ pub struct HallPlot {
     pub back_m: u32,
 }
 
-/// Rivers farther away than this never matter for a town.
-const NEAR_RIVER_MARGIN_M: i64 = 2000;
-
 /// Generate streets, blocks and plots for one city. Plots carry no
 /// buildings yet.
-pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) -> CityStreets {
+pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) -> CityStreets {
     let m: P = (
         i64::from(site.centre_m.0) * 10,
         i64::from(site.centre_m.1) * 10,
     );
     let radius = i64::from(site.radius_m) * 10;
     let centre_radius = i64::from(site.core_radius_m) * 10;
-    // Only rivers near the city: every terrain sample searches the nearest
-    // river, and the rest of the face can never be the nearest one within
-    // reach of a bank.
-    let reach_m = radius * 3 / 20 + 100 + NEAR_RIVER_MARGIN_M;
-    let (mx, my) = (m.0 / 10, m.1 / 10);
-    let near_rivers: Vec<River> = t
-        .rivers
-        .iter()
-        .filter(|r| {
-            let (x0, y0, x1, y1) = r.bbox;
-            r.face == site.face
-                && i64::from(x0) <= mx + reach_m
-                && i64::from(x1) >= mx - reach_m
-                && i64::from(y0) <= my + reach_m
-                && i64::from(y1) >= my - reach_m
-        })
-        .cloned()
-        .collect();
-    let near = Terrain {
-        rivers: &near_rivers,
-        coast: t.coast,
-        ..*t
-    };
     let half = radius * 3 / 2 + 1000;
-    let mut map = site::SiteMap::new(&near, p, site.face, m, half);
+    let mut map = site::SiteMap::new(ground, p, site.face, m, half);
     let net = net::Net::new(&mut map, m, radius, centre_radius);
     let (lines, square, estate_seat) = net.build(rng, site);
     // Outside the core a street may end blind: suburbs branch out, they
@@ -635,7 +607,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         block_of_face[fi] = Some(blocks.len() as u32);
         blocks.push(Block {
             kind,
-            zone: content::Zone::Housing,
+            zone: crate::params::Zone::Housing,
             central: geom::in_core(c, m, centre_radius, p.centre.edge_swing_permille),
             area_m2: (area_dm2 / 100) as u32,
             outline: outline.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(),
@@ -710,8 +682,8 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         };
         for &(e, _) in &f.edges {
             let side = &mut sides[e as usize];
-            side.0 |= b.zone >= content::Zone::Trade;
-            side.1 |= b.kind == BlockKind::Housing && b.zone < content::Zone::Trade;
+            side.0 |= b.zone >= crate::params::Zone::Trade;
+            side.1 |= b.kind == BlockKind::Housing && b.zone < crate::params::Zone::Trade;
         }
     }
     for (e, _) in sides
@@ -795,7 +767,7 @@ fn zone_blocks(
     ring_permille: (u32, u32),
     (need_m2, net_seat): ((u64, u64), Option<P>),
 ) {
-    use content::Zone;
+    use crate::params::Zone;
     use std::collections::{BTreeMap, BTreeSet};
     type Side = ((i32, i32), (i32, i32));
     let side = |a: (i32, i32), b: (i32, i32)| -> Side { if a <= b { (a, b) } else { (b, a) } };
@@ -933,7 +905,7 @@ const PEDESTRIAN_TRIES: u32 = 2000;
 /// towns, towns without a square, and where no street is long enough.
 fn pedestrian_zone(
     graph: &graph::Graph,
-    p: &content::PedestrianGen,
+    p: &crate::params::PedestrianGen,
     citizens: u32,
     core: impl Fn(P) -> bool,
 ) -> Vec<usize> {

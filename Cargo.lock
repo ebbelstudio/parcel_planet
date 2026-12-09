@@ -2367,6 +2367,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "townkit",
 ]
 
 [[package]]
@@ -5312,6 +5313,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "townkit",
  "tracing",
 ]
 
@@ -5764,6 +5766,14 @@ dependencies = [
  "serde_json",
  "telemetry",
  "tempfile",
+]
+
+[[package]]
+name = "townkit"
+version = "0.1.0"
+dependencies = [
+ "det",
+ "serde",
 ]
 
 [[package]]

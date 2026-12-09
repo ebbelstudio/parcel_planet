@@ -56,14 +56,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Stadtgenerierung
 - Thread: Stadtgenerierung
 - Spec: `docs/specs/stadtgenerierung.md`
-- Dateien: `crates/sim/src/town/`, `crates/sim/src/world.rs`, `crates/sim/src/trig.rs`
-- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; jedes Grundstück ist ein Rechteck auf Punkten des Baurasters mit der Front an einer Straße (`crates/sim/src/town/lots.rs`): aus ganzen Zellen, an einer Diagonale um 45° gedreht mit der Front an ihr und ihrem Abschnitt als Straße; ein Haus darf am Fußweg stehen, sein Grundstück (`on_path`) gehört dann zur nächsten befahrbaren Straße und hat keine Zufahrt; geschnitten nach dem, was die Stadt bauen will; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
+- Dateien: `engine/townkit/src/town/`, `crates/sim/src/world.rs`, `crates/sim/src/trig.rs`
+- Darf nicht kaputtgehen: jede Stadt hat Straßen, Blöcke, Grundstücke und Häuser; jedes Grundstück ist ein Rechteck auf Punkten des Baurasters mit der Front an einer Straße (`engine/townkit/src/town/lots.rs`): aus ganzen Zellen, an einer Diagonale um 45° gedreht mit der Front an ihr und ihrem Abschnitt als Straße; ein Haus darf am Fußweg stehen, sein Grundstück (`on_path`) gehört dann zur nächsten befahrbaren Straße und hat keine Zufahrt; geschnitten nach dem, was die Stadt bauen will; Stadtpläne sind deterministisch; bebaute Blöcke sind voll; im Gewerbe- und Industriegebiet steht kein Wohnhaus, Industrie grenzt nie an einen Wohnblock; Hallen stehen nur im Gebiet, mit Ladeseite, der Supermarkt mit Vorplatz.
 - Wächter: `cities_get_streets_blocks_plots_and_houses`, `street_layouts_are_deterministic_and_queryable`, `built_blocks_are_full_of_plots`, `city_buildings_list_every_building_of_the_city_once`, `zones_keep_homes_and_industry_apart`, `shops_move_into_ground_floors_and_houses_have_storeys`, `blocks_are_tiled_with_cell_rectangles`, `lots_become_plots_with_their_front_on_the_street`, `plots_stay_inside_their_block`, `parks_have_a_kind_and_entrances_on_their_streets`, `lots_keep_clear_of_a_cut_corner`, `plots_along_a_diagonal_street_face_it`, `plots_at_footpaths_belong_to_a_street_nearby`
 
 ## Straßennetz nach Stadtmustern
 - Thread: Stadtmuster
 - Spec: `docs/specs/stadtgenerierung.md`, Bericht `docs/berichte/stadtmuster-osm.md`
-- Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt streets.net), `tools/city-samples/`
+- Dateien: `engine/townkit/src/town/net.rs`, `engine/townkit/src/town/graph.rs`, `content/worldgen/default.ron` (Abschnitt streets.net), `tools/city-samples/`
 - Darf nicht kaputtgehen: Straßen treffen sich als Einmündungen nahe am rechten Winkel; keine spitzen Einmündungen, keine Kreuzungen dicht nebeneinander, keine Stummel; Gewerbe- und Industriegebiete haben größere Blöcke; tiefe Blöcke im Kern teilt eine Gasse; Straßen tragen ihre Nutzung (Fußgängerzone ab 20.000 Einwohnern, Erschließungsstraßen im Gewerbe); Blockmaße kommen aus streets.net; der Generator bleibt mit `dump_city_samples` gegen echte Orte messbar.
 - Wächter: `streets_meet_in_junctions_close_to_square`, `streets_have_no_odd_junctions`, `estates_have_larger_blocks`, `core_blocks_are_shallow`, `streets_are_marked_by_use`
 
@@ -71,7 +71,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Straßennetz im Kugelraster
 - Thread: Stadtmuster
 - Spec: `docs/specs/stadtgenerierung.md` (Abschnitt „Straßennetz im Kugelraster“), Konzept `docs/konzepte/bauraster.md`
-- Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `crates/sim/src/town/geom.rs`, `content/worldgen/default.ron` (Abschnitt streets.net)
+- Dateien: `engine/townkit/src/town/net.rs`, `engine/townkit/src/town/graph.rs`, `engine/townkit/src/town/geom.rs`, `content/worldgen/default.ron` (Abschnitt streets.net)
 - Darf nicht kaputtgehen: Jede Straße läuft entlang einer Rasterlinie und belegt ganze 2-m-Zellen; das Bauland jedes Blocks ist ein Rechteck aus ganzen Zellen; zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens 32 m auseinander; blind enden nur Hauptstraßen; `Graph::cell_blocks` liefert je Block Rechteck und Straßenklasse je Seite. Diagonalen (in den Daten noch abgeschaltet): Straßen unter 45° von einer Marktecke, Blöcke daneben mit genau einer abgeschrägten Ecke in ganzen Zellen.
 - Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`, `diagonals_cut_corners_off_rectangles_of_cells`, `a_diagonal_cuts_a_corner_off_a_block`, `the_net_is_loosened_up_outside_the_core`, `a_block_around_a_bend_comes_in_rectangles`, `a_block_around_a_cul_de_sac_comes_in_rectangles`, `a_block_at_the_corner_of_a_square_is_cut`
 - Nahtstraße (09.12.2026): kein Bauland und keine Straße über eine Naht des Kugelrasters, auf der Naht läuft eine Straße; Wächter `a_street_runs_along_a_seam_and_no_land_lies_across_it`
@@ -150,7 +150,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Industriegebiete: Grundstücke, Zäune, genutzte Höfe
 - Thread: Industriegebiete authentischer machen
 - Spec: `docs/specs/stadtgenerierung.md`
-- Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `crates/sim/src/town/lots.rs`, `assets/pipeline/procgen.ron`
+- Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `engine/townkit/src/town/lots.rs`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: Hallengrundstücke sind Rechtecke rechtwinklig zur Straße und reichen bis zur Blockmitte, keine Keile; jedes Hallengrundstück (außer Supermarkt) hat einen Stabgitterzaun mit Tor oder Schranke an der Zufahrt, große Werke ein Pförtnerhaus, alle ein Firmenschild; Höfe mit Rampen haben mindestens einen Lkw, Höfe mit Toren oft einen Lieferwagen; Lkw, Auflieger, Container und Gitterboxen bleiben im Hof, aus der Zufahrt und von der Halle weg; vor der Halle ein Grünstreifen mit Baumreihe, unbebaute Reste im Gebiet sind Rasen mit Bäumen (`world.stats` → `view.estate`).
 - Wächter: `hall_plots_are_rectangles_square_to_the_street`, `estate_yards_hold_trucks_and_stock_inside_and_off_the_drive`, `estate_pieces_stay_small`, `estate_plots_are_fenced_with_a_gate_and_their_yards_are_in_use`, `leftover_estate_land_is_green_with_trees`, `halls_fill_their_footprint_and_stay_inside_the_budget`
 
@@ -213,14 +213,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Straßenverkehr: Spuren, Routen, kein Durchfahren
 - Thread: Fundament
 - Spec: `docs/specs/strassenverkehr.md`
-- Dateien: `crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`, `crates/sim/src/query_roads.rs`, `balance/traffic.ron`
+- Dateien: `engine/townkit/src/roads.rs`, `engine/townkit/src/traffic.rs`, `crates/sim/src/query_roads.rs`, `balance/traffic.ron`
 - Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter; jede Straßenart hat eine feste Spurbreite, in die jedes Fahrzeug mit Rand passt (Keith 08.12.2026), auch auf schmalen Straßen; Wenden und scharfe Abbiegungen laufen als Bogen ohne Spitzknick.
 - Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`, `vehicles_fit_their_lanes`, `cars_drive_round_corners_without_jumps`
 
 ## Fußgänger, Ampeln, Ein- und Aussteigen, Straßenzeit
 - Thread: Fundament
 - Spec: `docs/specs/fussgaenger.md`
-- Dateien: `crates/sim/src/walkways.rs`, `crates/sim/src/pedestrians.rs`, `crates/sim/src/query_walks.rs`, `crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`, `balance/traffic.ron`
+- Dateien: `engine/townkit/src/walkways.rs`, `engine/townkit/src/pedestrians.rs`, `crates/sim/src/query_walks.rs`, `engine/townkit/src/roads.rs`, `engine/townkit/src/traffic.rs`, `balance/traffic.ron`
 - Darf nicht kaputtgehen: Fußgänger gehen auf dem Gehweg und queren nur an Kreuzungen mit drei oder mehr Armen; an Ampeln nur im Fußgängergrün, sonst nie, während ein Auto durch die Kreuzung fährt; Autos fahren an Ampeln nur bei Grün ein; Fahrer gehen zum Auto, steigen ein und am Ziel aus; Bewegungen in der Stadt zählen in Straßenzeit; Wege laufen nach dem Laden gleich weiter.
 - Wächter: `sidewalks_run_on_both_sides_of_every_street`, `walkers_keep_to_the_sidewalk_and_cross_safely`, `drivers_walk_to_their_car_get_in_and_out`, `cars_enter_junctions_with_lights_only_on_green`, `walk_queries_show_people_and_sidewalks`, `walks_survive_save_and_load`
 
@@ -262,7 +262,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Parken auf Stellplätzen
 - Thread: Fundament
 - Spec: `docs/specs/parken.md`
-- Dateien: `crates/sim/src/parking.rs`, `crates/sim/src/game.rs`, `crates/sim/src/cars.rs`, `balance/traffic.ron`
+- Dateien: `engine/townkit/src/parking.rs`, `crates/sim/src/game.rs`, `crates/sim/src/cars.rs`, `balance/traffic.ron`
 - Darf nicht kaputtgehen: kein parkendes Auto auf der Fahrbahn oder in einer Busbucht; Garagen nur für die Bewohner; fast jedes Auto findet einen Stellplatz; Fahrer steigen am Stellplatz ein und aus.
 - Wächter: `street_stands_lie_beside_the_carriageway`, `every_car_has_a_stand_and_none_takes_a_bus_bay`, `drivers_get_in_and_out_where_the_car_stands`, `parking_survives_save_and_load`, `business_stalls_are_lot_stands_off_the_house`, `cars_drive_round_corners_without_jumps`
 
@@ -348,6 +348,6 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Pop und Auto auswählen
 - Keith: „ja zu beiden fragen“ (Straße mit Hausnummer statt Haustyp; Klick auf ein Haus zeigt die Bewohner), 09.12.2026
 - Spec: `docs/design-dokument.md`
-- Dateien: `crates/sim/src/town/address.rs`, `crates/sim/src/query.rs` (building_place, q_building_profile), `crates/client/src/world/select.rs` (HouseBox, Houses, Gebäude-Dialog), `crates/client/src/world/mod.rs` (house_boxes)
+- Dateien: `engine/townkit/src/town/address.rs`, `crates/sim/src/query.rs` (building_place, q_building_profile), `crates/client/src/world/select.rs` (HouseBox, Houses, Gebäude-Dialog), `crates/client/src/world/mod.rs` (house_boxes)
 - Darf nicht kaputtgehen: jedes Grundstück an einer Straße hat Straße und Hausnummer, links ungerade, rechts gerade, keine Anschrift doppelt; gerade Straßenzüge sind eine Straße, Ecken über 45° trennen; der Einwohner-Dialog zeigt Anschriften statt „Haustyp in Stadt“; ein Klick auf ein Haus umrandet es und listet Bewohner (bei Arbeitsstätten Beschäftigte) mit Namen, ein Name wählt den Einwohner; Figuren und Autos gehen beim Klick vor Häusern.
 - Wächter: `straight_runs_are_one_street_and_corners_split`, `buildings_have_street_addresses_and_list_their_residents`, `addresses_name_street_and_number_and_the_building_lists_its_people`, `a_ray_picks_the_nearest_house_it_meets`

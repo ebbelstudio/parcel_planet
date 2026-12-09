@@ -9,7 +9,6 @@
 //! No dependency on Bevy, graphics or network.
 #![deny(clippy::float_arithmetic)]
 
-pub mod buses;
 pub mod cars;
 pub mod citizens;
 pub mod clock;
@@ -29,17 +28,15 @@ mod query_roads;
 mod query_walks;
 mod queue;
 pub mod rng;
-pub mod roads;
 pub mod score;
 pub mod terrain;
-pub mod town;
-pub mod traffic;
 pub mod trig;
-pub mod walkways;
-pub mod pedestrians;
-pub mod parking;
 pub mod weather;
 pub mod world;
+
+// Towns and road traffic live in the engine crate townkit; the modules keep
+// their old paths here.
+pub use townkit::{buses, parking, pedestrians, roads, town, traffic, walkways};
 
 pub use game::{Firm, Game, GameError, Ledger, SAVE_FORMAT_VERSION, State, VehicleRecord};
 pub use invariants::{InvariantViolation, RULES};

@@ -6,7 +6,7 @@ Stand 08.12.2026, Vorgaben von Keith vom 08.12.2026:
 - Sie fahren rechts.
 - Kein Fahrzeug fährt durch ein anderes hindurch.
 
-Zuständig ist das Fundament (`crates/sim/src/roads.rs`, `crates/sim/src/traffic.rs`). Die Darstellung bewegt die Fahrzeuge nach den Abfragen unten. Werte stehen in `balance/traffic.ron`.
+Zuständig ist das Fundament (`engine/townkit/src/roads.rs`, `engine/townkit/src/traffic.rs`). Die Darstellung bewegt die Fahrzeuge nach den Abfragen unten. Werte stehen in `balance/traffic.ron`.
 
 ## Spurnetz
 

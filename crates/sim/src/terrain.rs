@@ -320,6 +320,68 @@ fn permille(seed: u64, salt: u64, face: u8, x: i64, y: i64, cell: u32) -> u32 {
     ((value_noise(seed, salt, face, x, y, cell) + ONE) * 1000 / (2 * ONE)) as u32
 }
 
+/// Rivers farther away than this never matter for a town.
+const NEAR_RIVER_MARGIN_M: i64 = 2000;
+
+/// The rivers that can matter for a town laid out around `centre_m` within
+/// `radius_m`: every terrain sample searches the nearest river, and the
+/// rest of the face can never be the nearest one within reach of a bank.
+pub fn rivers_near(rivers: &[River], face: u8, centre_m: (i32, i32), radius_m: u32) -> Vec<River> {
+    let reach_m = i64::from(radius_m) * 10 * 3 / 20 + 100 + NEAR_RIVER_MARGIN_M;
+    let (mx, my) = (i64::from(centre_m.0), i64::from(centre_m.1));
+    rivers
+        .iter()
+        .filter(|r| {
+            let (x0, y0, x1, y1) = r.bbox;
+            r.face == face
+                && i64::from(x0) <= mx + reach_m
+                && i64::from(x1) >= mx - reach_m
+                && i64::from(y0) <= my + reach_m
+                && i64::from(y1) >= my - reach_m
+        })
+        .cloned()
+        .collect()
+}
+
+/// The ground of a town for the engine's town layout (`townkit`): sea,
+/// rivers and banks from coast and rivers, heights from the terrain.
+pub struct TownGround<'t, 'a> {
+    pub t: &'t Terrain<'a>,
+    pub streets: &'t content::StreetGen,
+}
+
+impl townkit::town::SiteGround for TownGround<'_, '_> {
+    fn kind(&self, face: u8, mx: i64, my: i64) -> u8 {
+        use townkit::town::{BANK, DRY, RIVER, SEA};
+        let g = self.t.params;
+        let clear = i64::from(g.plot_clearance_m);
+        let inland = self.t.coast.inland_m(face, mx, my);
+        if inland <= 0 {
+            return SEA;
+        }
+        if let Some((d, r)) = nearest_river(self.t.rivers, face, mx, my) {
+            let half = u64::from(r.width_m / 2);
+            if d <= half {
+                return if r.width_m > self.streets.bridge_max_m { SEA } else { RIVER };
+            }
+            if d <= half + u64::from(g.bank_width_m + g.plot_clearance_m) {
+                return BANK;
+            }
+        }
+        if inland <= clear {
+            return BANK;
+        }
+        if self.t.sample(face, mx, my).ground == Ground::Water {
+            return RIVER;
+        }
+        DRY
+    }
+
+    fn height_dm(&self, face: u8, mx: i64, my: i64) -> i32 {
+        self.t.sample(face, mx, my).height_dm
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -342,3 +404,4 @@ mod tests {
         assert_eq!(segment_dist2((0, 0), (0, 0), 3, 4), 25);
     }
 }
+

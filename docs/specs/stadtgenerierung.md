@@ -9,7 +9,7 @@ Städte sehen europäisch gewachsen aus: Straßen mit Kurven, die dem Gelände, 
 ## Feste Regeln
 
 - Der Block ist die Grundeinheit. Erst das Netz, dann die Blöcke, dann die Parzellen am Blockrand. Parzellen werden nie einzeln an Straßen gestempelt.
-- Der Generator ist ein Modul der Simulation unter `crates/sim/src/town/` und ersetzt `crates/sim/src/streets.rs`. procgen und Client rechnen nie selbst am Plan.
+- Der Generator ist ein Modul der Simulation unter `engine/townkit/src/town/` und ersetzt `crates/sim/src/streets.rs`. procgen und Client rechnen nie selbst am Plan.
 - Nur Ganzzahlen in Dezimetern, Winkel über die Tabelle in `crates/sim/src/trig.rs`, Zufall nur aus dem Stadtstrom des Startwerts. Gleicher Startwert und gleiche Daten ergeben denselben Plan auf jedem Rechner.
 - Ein Durchlauf ohne Neuwürfeln: Die Welt sagt genug Bauland zu, die Stadt passt sich an.
 - Alle Maße, Abstände, Schwellen und Anteile stehen in `content/worldgen/`, nichts davon im Code.
@@ -87,7 +87,7 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 
 ### Straßennetz im Kugelraster (Keith, 09.12.2026)
 
-Das Netz liegt seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`, `docs/konzepte/bauraster-umstellung.md`) auf Rasterlinien (`crates/sim/src/town/net.rs`). Die Abschnitte darunter zu Knicken, Richtungsfeld, Ring, Blockteilung und Aufräumen des Graphen beschreiben das alte Netz und gelten nur noch, wo sie hier nicht ersetzt sind.
+Das Netz liegt seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`, `docs/konzepte/bauraster-umstellung.md`) auf Rasterlinien (`engine/townkit/src/town/net.rs`). Die Abschnitte darunter zu Knicken, Richtungsfeld, Ring, Blockteilung und Aufräumen des Graphen beschreiben das alte Netz und gelten nur noch, wo sie hier nicht ersetzt sind.
 
 - **Ganze Zellen:** Jede Straße läuft entlang einer Zeile oder Spalte und belegt ganze 2-m-Zellen: Gasse 10 m, Straße 16 m, Hauptstraße 18 m (`streets.width_m`). Das Bauland zwischen den Straßenrändern ist ein Rechteck aus ganzen Zellen, fast immer in 4-m-Schritten tief.
 - **Aufbau:** Der Marktplatz ist ein Rechteck um die Mitte. Von jeder Ecke geht eine Hauptstraße in Verlängerung einer Marktseite ab, dazwischen liegen vier Viertel. Jedes Viertel besteht aus Bändern zwischen durchgehenden Straßen, jedes Band aus Vierteln mit Blöcken längs (Reihen zwischen Längsstraßen, jede Reihe mit eigenen Querstraßen) oder quer zum Band.
@@ -95,7 +95,7 @@ Das Netz liegt seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`,
 - **Einmündungen:** Zwei Straßen, die an derselben Straße enden, liegen genau gegenüber oder mindestens `streets.junction_apart_m` (32 m) auseinander. Eine Straße nimmt eine eigene Einmündung, auch etwas über ihr Maß hinaus, bevor sie gegenüber einer anderen endet. Passt beides nicht, rückt sie in einzelnen Zellen und wechselt zwischen Gasse und Straße.
 - **Gelände:** Ein Block steht nur auf trockenem Land innerhalb des Ortsrands mit höchstens `max_slope_permille` Gefälle; sonst bleibt er grün. Ein Straßenstück gibt es nur neben stehendem Bauland. Durchgehende Straßen überbrücken Lücken bis `streets.net.gap_max_m`, Flüsse bis `bridge_max_m`.
 - **Enden:** Blind enden nur Hauptstraßen am Ortsrand (ab `dead_end_min_m`).
-- **Schnittstelle zum Zuschnitt:** `Graph::cell_blocks` liefert je Block das Zellrechteck (`CellRect`), die abgeschrägten Ecken (`cut`, bisher immer 0) und je Seite Klasse, Nutzung und Straßenstück (`BlockSide`); Typen in `crates/sim/src/town/geom.rs`.
+- **Schnittstelle zum Zuschnitt:** `Graph::cell_blocks` liefert je Block das Zellrechteck (`CellRect`), die abgeschrägten Ecken (`cut`, bisher immer 0) und je Seite Klasse, Nutzung und Straßenstück (`BlockSide`); Typen in `engine/townkit/src/town/geom.rs`.
 - **Gemessen (Startwert 5, vier Städte):** höchstens 10 % der Kreuzungen haben vier Arme, keine spitzen Einmündungen, 1 bis 3 blinde Enden je Stadt. Gegen echte Orte (`tools/city-samples/measure-generator.sh`): Anteil dreiarmiger Knoten 0,83 bis 0,95 (echt 0,86 bis 0,93), Straßenlänge 10,1 km je km² (echt 6,6 bis 9,4). Die Ausrichtung ist mit 1,0 noch ein reines Gitter (echt 0,12 bis 0,19).
 - **Wächter:** `crates/sim/tests/town_net.rs` (`streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`), dazu `graph::tests::faces_of_a_grid_are_rectangles_of_cells`.
 - **Diagonalen (Stufe 2, 09.12.2026, noch abgeschaltet):** Städte ab `streets.net.diagonal_min_population` Einwohnern bekommen `streets.net.diagonals` (von, bis) diagonale Straßen. Jede beginnt an einer Marktecke und läuft unter 45° durch ihr Viertel (Klasse Straße, Achse durch Zellecken; das Bauland hält entlang einer Zeile 12 m Abstand zur Achse, die Straße ist quer gemessen rund 17 m breit). Die Diagonale teilt das Viertel in zwei Keile, jeder mit Bändern entlang seiner Hauptstraße. Die Straßen entlang der Bänder und Reihen enden an der Diagonale wie ein Fischgrät, unter 45° und 135°; entlang der Diagonale liegen zwei Einmündungen mindestens `junction_apart_m` auseinander. Deshalb gilt `junction_min_deg` 40 statt 60.
@@ -133,7 +133,7 @@ Damit die Grundstücke ihre Tiefe behalten, sind die Abstände gleichlaufender S
 
 ## Grundstücke im Kugelraster (09.12.2026)
 
-Seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`) schneidet `crates/sim/src/town/lots.rs` die Grundstücke. Der frühere Zuschnitt entlang von Straßensehnen (`parcels.rs`, Stationierung nach Manor Lords) ist entfernt.
+Seit der Umstellung aufs Bauraster (`docs/konzepte/bauraster.md`) schneidet `engine/townkit/src/town/lots.rs` die Grundstücke. Der frühere Zuschnitt entlang von Straßensehnen (`parcels.rs`, Stationierung nach Manor Lords) ist entfernt.
 
 - **Zellrechtecke:** Jedes Grundstück ist ein Rechteck aus ganzen 2-m-Zellen im Bauland seines Blocks, die Front liegt an einer Straße, das Haus steht mit der Front zur Straße. Spitze Grundstücke und Fächer gibt es nicht mehr.
 - **Blockschnitt:** Zwei Reihen Rücken an Rücken entlang der langen Seiten, an den Blockenden Grundstücke zur Seitenstraße. Ein Block, der für zwei Reihen zu flach ist, hat eine Reihe von Straße zu Straße. Grün bleibt nur die Mitte sehr tiefer Blöcke.
@@ -221,7 +221,7 @@ Gemessen (`docs/berichte/stadtmuster-gewerbe.md`): Gewerbeblöcke etwa 120 × 21
 
 ### Keine komischen Kreuzungen (Keith, 08.12.2026)
 
-Keith zu einem Bild aus dem Gewerbegebiet: „komische straßen wie diese darf es auch nicht geben“. Der Straßengraph räumt deshalb nach dem Verschmelzen auf (`crates/sim/src/town/graph.rs`):
+Keith zu einem Bild aus dem Gewerbegebiet: „komische straßen wie diese darf es auch nicht geben“. Der Straßengraph räumt deshalb nach dem Verschmelzen auf (`engine/townkit/src/town/graph.rs`):
 
 - Verlassen zwei Straßen eine Kreuzung mit weniger als `streets.junction_min_deg` (60°) zwischen sich, fällt die geringere weg (Gasse vor Straße, bei gleicher Klasse die kürzere). Der Keil dazwischen wird Teil des Blocks. Hauptstraßen und der Markt bleiben.
 - Liegen zwei Kreuzungen an einer Straße näher als `streets.junction_apart_m` (24 m) beieinander, werden sie zu einer: Die Straßen der schwächeren schwenken zur stärkeren hinüber. Würde dabei eine Straße eine andere kreuzen, verliert stattdessen eine der beiden ihre geringere Seitenstraße.

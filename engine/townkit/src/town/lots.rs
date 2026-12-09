@@ -9,7 +9,7 @@
 use super::geom::CellRect;
 use super::{Block, BlockKind, Plot, Site, Yard};
 use crate::rng::Rng;
-use content::StreetGen;
+use crate::params::StreetGen;
 
 /// Side of a block or plot, in the order the sides of a block are given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -341,8 +341,8 @@ impl Shape {
     pub fn plot(
         &self,
         kind: Use,
-        style: &content::PlotStyle,
-        p: &content::StreetGen,
+        style: &crate::params::PlotStyle,
+        p: &crate::params::StreetGen,
         m: (i32, i32),
         central: bool,
         block: u32,
@@ -408,7 +408,7 @@ impl Shape {
             house: None,
             outbuilding: None,
             storeys: 0,
-            ground_use: content::GroundUse::Home,
+            ground_use: crate::params::GroundUse::Home,
             ground_building: None,
             hall_yard: None,
             stalls: 0,
@@ -764,7 +764,7 @@ pub fn layout(
     let mut order: Vec<usize> = (0..blocks.len()).collect();
     order.sort_by_key(|&b| {
         let o = &blocks[b];
-        let estate = o.zone >= content::Zone::Trade;
+        let estate = o.zone >= crate::params::Zone::Trade;
         let far = o.cells.first().map_or(0, |c| {
             let (dx, dy) = (
                 i64::from(c.rect.x_dm + c.rect.w_dm / 2 - m.0),
@@ -794,7 +794,7 @@ pub fn layout(
         if block.kind != BlockKind::Housing {
             continue;
         }
-        let estate = block.zone >= content::Zone::Trade;
+        let estate = block.zone >= crate::params::Zone::Trade;
         let (fronts, plot_style, kind) = if estate {
             (&estate_fronts, &p.plots, Use::Detached)
         } else if block.central && !row_queue.is_empty() {

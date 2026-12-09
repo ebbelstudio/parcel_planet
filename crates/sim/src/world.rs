@@ -1196,7 +1196,7 @@ pub fn generate(
                 let (south, north) = land.seam_rows(center.face);
                 let row = i64::from(land.grid.row_dm());
                 let site = town::Site {
-                    city: id,
+                    city: id.0,
                     face: center.face,
                     // (The origin lies on the lower edge of its row.)
                     seams_dm: (-i64::from(south) * row, (i64::from(north) + 1) * row),
@@ -1212,7 +1212,10 @@ pub fn generate(
                     estates_m2,
                     hall_plots: &hall_plots,
                 };
-                let mut layout = town::generate(&terrain, st, &mut srng, &site);
+                let near_rivers = crate::terrain::rivers_near(terrain.rivers, site.face, site.centre_m, site.radius_m);
+                let near = Terrain { rivers: &near_rivers, coast: terrain.coast, ..terrain };
+                let ground = crate::terrain::TownGround { t: &near, streets: st };
+                let mut layout = town::generate(&ground, st, &mut srng, &site);
                 if let Some((plan, placed)) = assign_plots(
                     content,
                     st,
