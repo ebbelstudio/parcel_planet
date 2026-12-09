@@ -138,6 +138,17 @@ impl Kit {
         *self.numbers.get(name).unwrap_or_else(|| panic!("procgen.ron: number '{name}' missing"))
     }
 
+    /// Whole grid cells (`kit.grid`, the cell of the planet grid) that
+    /// `metres` cover, to the nearest cell and at least one.
+    pub fn cells(&self, metres: f32) -> u16 {
+        (metres / self.num("kit.grid")).round().max(1.0) as u16
+    }
+
+    /// Nominal length of `cells` grid cells.
+    pub fn span(&self, cells: u16) -> f32 {
+        f32::from(cells) * self.num("kit.grid")
+    }
+
     /// The palette colour `steps` decay steps darker (stays put at the end of a chain).
     pub fn darker(&self, color: u8, steps: u8) -> u8 {
         (0..steps).fold(color, |c, _| self.darker[usize::from(c)])

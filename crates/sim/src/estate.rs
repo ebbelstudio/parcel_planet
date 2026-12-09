@@ -293,6 +293,48 @@ pub fn grid_spots(g: &grid::PlanetGrid, origin: GridPos, rects: &[LotRect]) -> V
     out
 }
 
+/// Two convex polygons overlap by more than `tol`.
+fn convex_overlap(a: &[P], b: &[P], tol: i64) -> bool {
+    for poly in [a, b] {
+        for i in 0..poly.len() {
+            let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
+            let axis = (p.1 - q.1, q.0 - p.0);
+            let len = (axis.0 * axis.0 + axis.1 * axis.1).isqrt();
+            if len == 0 {
+                continue;
+            }
+            let span = |poly: &[P]| {
+                let d = poly.iter().map(|v| v.0 * axis.0 + v.1 * axis.1);
+                (d.clone().min().unwrap_or(0), d.max().unwrap_or(0))
+            };
+            let ((a0, a1), (b0, b1)) = (span(a), span(b));
+            if a1 - b0 <= tol * len || b1 - a0 <= tol * len {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Squared distance from a segment to a convex polygon (0 if they touch).
+fn poly_segment_dist2(poly: &[P], a: P, b: P) -> i64 {
+    if geom::inside(poly, a) || geom::inside(poly, b) {
+        return 0;
+    }
+    let mut best = i64::MAX;
+    for i in 0..poly.len() {
+        let (p, q) = (poly[i], poly[(i + 1) % poly.len()]);
+        if geom::crossing(a, b, p, q).is_some() {
+            return 0;
+        }
+        best = best
+            .min(geom::dist2(geom::project(a, b, p), p))
+            .min(geom::dist2(geom::project(p, q, a), a))
+            .min(geom::dist2(geom::project(p, q, b), b));
+    }
+    best
+}
+
 /// A street segment near the lot: ends in dm and half its width.
 struct Street {
     a: P,
@@ -421,7 +463,7 @@ impl Game {
             for (rect, poly) in rects.iter().zip(&polys) {
                 // Touching the street edge is fine (flush lots).
                 let edge = (s.half_dm - TOUCH_DM).max(0);
-                if geom::poly_segment_dist2(poly, s.a, s.b) < edge * edge {
+                if poly_segment_dist2(poly, s.a, s.b) < edge * edge {
                     let mid = ((poly[0].0 + poly[2].0) / 2, (poly[0].1 + poly[2].1) / 2);
                     let on = geom::project(s.a, s.b, mid);
                     flag(&mut spots, Problem::Street, clamp_into(rect, on));
@@ -447,7 +489,7 @@ impl Game {
             if let Some((rect, _)) = rects
                 .iter()
                 .zip(&polys)
-                .find(|(_, p)| geom::convex_overlap(&p[..], &c, 0))
+                .find(|(_, p)| convex_overlap(&p[..], &c, 0))
             {
                 flag(&mut spots, Problem::Plot, clamp_into(rect, (cx, cy)));
             }
@@ -578,7 +620,7 @@ impl Game {
             .flat_map(|s| {
                 polys
                     .iter()
-                    .map(move |p| geom::poly_segment_dist2(p, s.a, s.b).isqrt() - s.half_dm)
+                    .map(move |p| poly_segment_dist2(p, s.a, s.b).isqrt() - s.half_dm)
             })
             .min()
             .filter(|&d| d <= ROAD_SEARCH_M * 10)

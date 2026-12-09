@@ -20,3 +20,6 @@ serde.workspace = true
 serde_json.workspace = true
 ron.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+grid.workspace = true

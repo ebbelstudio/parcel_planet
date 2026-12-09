@@ -187,6 +187,13 @@ if kind == "wall":
 if kind != "roof":
     cut(Vector((W / 2, 0, 0)), Vector((1, 0, 0)))
     cut(Vector((-W / 2, 0, 0)), Vector((-1, 0, 0)))
+    # Bauraster: a module fills its cells from east to west. Parts that stuck out
+    # past the wall (a canopy, a step) set the scale above, so the wall itself
+    # may end short of an edge; stretch it onto the cell (round shapes are roofs).
+    lo, hi = bounds()
+    if hi[0] - lo[0] > W * 0.9:
+        for v in bm.verts:
+            v.co.x = (v.co.x - (lo[0] + hi[0]) / 2) * W / (hi[0] - lo[0])
 snap()
 bmesh.ops.triangulate(bm, faces=bm.faces[:])
 bm.to_mesh(mesh)
