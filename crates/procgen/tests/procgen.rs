@@ -671,6 +671,20 @@ fn lots() -> Vec<Lot> {
         .collect()
 }
 
+/// Bauraster: the footprint of a code house snaps to whole grid cells.
+#[test]
+fn code_house_lots_snap_to_whole_grid_cells() {
+    let g = kit().num("kit.grid");
+    for lot in lots() {
+        let on = lot.on_grid(kit());
+        assert!(on.w % g == 0.0 && on.d % g == 0.0 && on.w >= 2.0 * g && on.d >= 2.0 * g, "key {}: {} by {}", lot.key, on.w, on.d);
+        assert!((on.w - lot.w).abs() <= g / 2.0 && (on.d - lot.d).abs() <= g / 2.0, "key {}: moved more than half a cell", lot.key);
+        assert_eq!(on.on_grid(kit()), on);
+        let b = building::house(kit(), 7, &Lot { open_left: false, open_right: false, ..on }).bounds().expect("not empty");
+        assert!((b.size()[0] - on.w).abs() < 1e-3, "key {}: {} wide on {}", lot.key, b.size()[0], on.w);
+    }
+}
+
 #[test]
 fn houses_differ_by_key_and_repeat_by_seed() {
     let designs: Vec<Design> = lots().iter().map(|l| Design::roll(kit(), 7, l)).collect();
@@ -1002,12 +1016,12 @@ fn kit_lots() -> Vec<KitLot> {
     let uses = [GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop];
     let mut lots = Vec::new();
     let mut key = 0;
-    // the widths the town generator hands out: 6 to 14 m, corners up to 20 m
-    for w in [6.0, 8.0, 10.0, 12.0, 14.0, 20.0] {
+    // the widths the town generator hands out: 3 to 7 cells, corners up to 10
+    for cols in [3, 4, 5, 6, 7, 10] {
         for storeys in 1..=6u8 {
             for ground in uses {
                 key += 1;
-                lots.push(KitLot::new(w, 8.0 + (key % 4) as f32 * 2.0, storeys, ground, key));
+                lots.push(KitLot::new(cols, 4 + (key % 4) as u16, storeys, ground, key));
             }
         }
     }
@@ -1016,7 +1030,7 @@ fn kit_lots() -> Vec<KitLot> {
 
 #[test]
 fn kit_modules_fill_their_grid_cell_and_stay_inside_the_budget() {
-    let tint = modkit::plan(kit(), 7, &KitLot::new(8.0, 10.0, 2, GroundUse::Home, 1)).tint;
+    let tint = modkit::plan(kit(), 7, &KitLot::new(4, 5, 2, GroundUse::Home, 1)).tint;
     for module in Module::ALL {
         let m = modkit::placeholder(kit(), module, &tint);
         let b = m.bounds().expect("not empty");
@@ -1041,12 +1055,13 @@ fn kit_houses_cover_every_cell_of_the_front_exactly_once() {
     let g = kit().num("kit.grid");
     for lot in kit_lots() {
         let h = modkit::plan(kit(), 7, &lot);
-        assert_eq!(h.cells as f32 * g, lot.w, "key {}", lot.key);
+        assert_eq!(h.cells, usize::from(lot.cols), "key {}", lot.key);
+        let (w, d) = (lot.w(kit()), lot.d(kit()));
         // wall height covered per cell column, front and back
-        for (z, name) in [(lot.d / 2.0, "front"), (-lot.d / 2.0, "back")] {
+        for (z, name) in [(d / 2.0, "front"), (-d / 2.0, "back")] {
             let mut covered = vec![0.0_f32; h.cells];
             for p in h.placements.iter().filter(|p| p.module.is_wall() && (p.at[2] - z).abs() < 1e-4) {
-                let first = ((p.at[0] + lot.w / 2.0) / g - p.module.cells() as f32 / 2.0).round() as usize;
+                let first = ((p.at[0] + w / 2.0) / g - p.module.cells() as f32 / 2.0).round() as usize;
                 for c in covered.iter_mut().skip(first).take(p.module.cells()) {
                     // modules stack without a gap: each starts where the column ends
                     assert!((*c - p.at[1]).abs() < 1e-4, "key {} {name}: {:?} at {} on a column {} high", lot.key, p.module, p.at[1], *c);
@@ -1091,10 +1106,11 @@ fn kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget() {
         assert_eq!(h, modkit::plan(kit(), 7, &lot), "key {}", lot.key);
         let m = modkit::assemble(kit(), &h);
         let b = m.bounds().expect("not empty");
-        assert!(b.min[1] >= -1e-4 && b.max[0] <= lot.w / 2.0 + 1e-3 && b.min[0] >= -lot.w / 2.0 - 1e-3, "key {} leaves its plot", lot.key);
-        // the largest houses of the centre (six storeys, or corners to 20 m) get more
-        let limit = if lot.w <= 14.0 && lot.storeys <= 5 { 4000 } else { 5600 };
-        assert!(m.triangle_count() <= limit, "key {} {} m, {} storeys: {} triangles", lot.key, lot.w, lot.storeys, m.triangle_count());
+        let hw = lot.w(kit()) / 2.0;
+        assert!(b.min[1] >= -1e-4 && b.max[0] <= hw + 1e-3 && b.min[0] >= -hw - 1e-3, "key {} leaves its plot", lot.key);
+        // the largest houses of the centre (six storeys, or corners to 10 cells) get more
+        let limit = if lot.cols <= 7 && lot.storeys <= 5 { 4000 } else { 5600 };
+        assert!(m.triangle_count() <= limit, "key {} {} cells, {} storeys: {} triangles", lot.key, lot.cols, lot.storeys, m.triangle_count());
         // same plot, other houses: the look changes
         for key in 1000..1006 {
             let other = modkit::plan(kit(), 7, &KitLot { key, ..lot });
@@ -1102,6 +1118,68 @@ fn kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget() {
         }
     }
     assert!(plans.len() > kit_lots().len() * 4, "only {} different houses", plans.len());
+}
+
+/// Bauraster: a footprint is a rectangle of whole cells of the planet grid,
+/// and the house is stretched east-west with the cells of its grid row.
+#[test]
+fn kit_houses_stand_on_whole_cells_and_stretch_with_the_grid_row() {
+    use procgen::modkit::Stretch;
+    let k = kit();
+    // one cell of the kit is one cell of every planet
+    let loaded = content::ContentSet::load_repo_default().expect("content loads");
+    let mut factors = Vec::new();
+    for w in loaded.content.worldgen.values() {
+        for planet in w.planets.values() {
+            let g = grid::PlanetGrid::new(planet.grid_params());
+            assert_eq!(k.num("kit.grid"), g.params().module_m as f32, "kit.grid is the cell of the planet grid");
+            assert_eq!(k.num("kit.storey_h") * 2.0 % 1.0, 0.0, "storeys on the fine grid");
+            for b in g.north_bands().iter().filter(|b| !b.ice) {
+                factors.extend([g.row_factor_ppm(b.start_row), g.row_factor_ppm(b.end_row - 1)]);
+            }
+        }
+    }
+    assert!(factors.iter().all(|f| (940_000..=1_060_000).contains(f)), "{factors:?}");
+    // plots in metres land on the cells they cover
+    assert_eq!((k.cells(12.0), k.cells(13.2), k.cells(0.4), k.span(7)), (6, 7, 1, 14.0));
+    let snapped = KitLot::from_metres(k, 11.3, 9.1, 3, GroundUse::Shop, 5);
+    assert_eq!((snapped.cols, snapped.rows), (6, 5));
+    let (lo, hi) = (*factors.iter().min().expect("bands"), *factors.iter().max().expect("bands"));
+    for lot in kit_lots().into_iter().step_by(5) {
+        let plain = modkit::assemble(k, &modkit::plan(k, 7, &lot));
+        for (ppm, east_west) in [(lo, true), (hi, true), (lo, false), (hi, false)] {
+            let st = Stretch::of_row(ppm, east_west);
+            let lot = lot.stretched(st);
+            let h = modkit::plan(k, 7, &lot);
+            let parts = modkit::assemble_parts(k, &h);
+            let b = parts.body.bounds().expect("not empty");
+            let [w, d] = lot.size(k);
+            let f = ppm as f32 / 1e6;
+            assert!((w / lot.w(k) - if east_west { f } else { 1.0 }).abs() < 1e-6 && (d / lot.d(k) - if east_west { 1.0 } else { f }).abs() < 1e-6);
+            // the walls stand on the edges of the stretched cells
+            assert!((b.max[0] - w / 2.0).abs() < 1e-3 && (b.min[0] + w / 2.0).abs() < 1e-3, "key {}: {} wide on {w}", lot.key, b.size()[0]);
+            // same house, only stretched: nothing is planned differently
+            assert_eq!(parts.body.triangle_count() + parts.doors.iter().map(|l| l.mesh.triangle_count()).sum::<usize>(), plain.triangle_count(), "key {}", lot.key);
+            assert_eq!(h.placements, modkit::plan(k, 7, &lot.stretched(Stretch::default())).placements, "key {}", lot.key);
+            // the door stays in its doorway
+            let door = parts.body.socket_named("socket_door").expect("door");
+            let main = parts.doors.iter().find(|l| l.main).expect("main door");
+            assert!((door.pos[2] - d / 2.0).abs() < 1e-3 && (main.hinge[2] - d / 2.0).abs() < 0.3 && (main.hinge[0] - door.pos[0]).abs() < 1.1, "key {}", lot.key);
+            // delivered modules get the same stretch
+            let j = modkit::plan_json(k, &h);
+            for p in j["placements"].as_array().expect("placements") {
+                let s: Vec<f64> = p["scale"].as_array().expect("scale").iter().filter_map(serde_json::Value::as_f64).collect();
+                assert!((s[0] as f32 - st.along).abs() < 1e-6 && s[1] == 1.0 && (s[2] as f32 - st.across).abs() < 1e-6, "key {}: {s:?}", lot.key);
+                assert!(p["at"][0].as_f64().expect("x").abs() as f32 <= w / 2.0 && p["at"][2].as_f64().expect("z").abs() as f32 <= d / 2.0 + 1e-3, "key {}", lot.key);
+            }
+        }
+    }
+    // a row of stretched houses stays wall to wall
+    let st = Stretch::of_row(hi, true);
+    let lots: Vec<KitLot> = kit_lots().into_iter().take(3).map(|l| l.stretched(st)).collect();
+    let total: f32 = lots.iter().map(|l| l.size(k)[0]).sum();
+    let b = modkit::row(k, 7, &lots).bounds().expect("not empty");
+    assert!((b.size()[0] - total).abs() < 2e-3, "row {} on {total}", b.size()[0]);
 }
 
 #[test]

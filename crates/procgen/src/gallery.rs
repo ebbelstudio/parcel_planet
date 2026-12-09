@@ -226,7 +226,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                 key += 1;
                 add(format!("pg_house_{name}_{wk}_row"), &|| house(kit, seed, &Lot::new(w, 12.0, usage, wealth, key).attached()));
                 key += 1;
-                add(format!("pg_house_{name}_{wk}_free"), &|| house(kit, seed, &Lot::new(w + 2.0, 9.0, usage, wealth, key)));
+                add(format!("pg_house_{name}_{wk}_free"), &|| house(kit, seed, &Lot::new(w + 2.0, 10.0, usage, wealth, key)));
             }
         }
         for (usage, name) in uses {
@@ -242,7 +242,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                     .map(|i| {
                         let k = 1000 + r * 100 + i;
                         let usage = if crate::rng::mix(seed ^ k).is_multiple_of(3) { Use::HomeShop } else { Use::Home };
-                        Lot::new(6.0 + (crate::rng::mix(k) % 4) as f32 * 1.5, 12.0, usage, wealth, k)
+                        Lot::new(6.0 + (crate::rng::mix(k) % 4) as f32 * 2.0, 12.0, usage, wealth, k)
                     })
                     .collect();
                 row(kit, seed, &lots)
@@ -253,12 +253,12 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     {
         use crate::modkit::{assemble, placeholder, plan, row, GroundUse, KitLot, Module};
         let uses = [(GroundUse::Home, "home"), (GroundUse::Shop, "shop"), (GroundUse::Kiosk, "kiosk"), (GroundUse::Workshop, "workshop")];
-        let tint = plan(kit, seed, &KitLot::new(8.0, 10.0, 2, GroundUse::Home, 1)).tint;
+        let tint = plan(kit, seed, &KitLot::new(4, 5, 2, GroundUse::Home, 1)).tint;
         for module in Module::ALL {
             add(format!("pg_kit_{}", format!("{module:?}").to_lowercase()), &|| placeholder(kit, module, &tint));
         }
         for (i, (ground, name)) in uses.into_iter().enumerate() {
-            let lot = KitLot::new(6.0 + 2.0 * i as f32, 10.0, 2 + (i % 3) as u8, ground, 700 + i as u64).open(true, true);
+            let lot = KitLot::new(3 + i as u16, 5, 2 + (i % 3) as u8, ground, 700 + i as u64).open(true, true);
             add(format!("pg_kithouse_{name}"), &|| assemble(kit, &plan(kit, seed, &lot)));
         }
         for r in 0..6u64 {
@@ -268,7 +268,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                         let k = 800 + r * 50 + i;
                         let x = crate::rng::mix(seed ^ k);
                         let ground = [GroundUse::Home, GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop][(x % 5) as usize];
-                        KitLot::new(6.0 + ((x >> 8) % 4) as f32 * 2.0, 11.0, 2 + ((x >> 16) % 3) as u8, ground, k)
+                        KitLot::new(3 + ((x >> 8) % 4) as u16, 6, 2 + ((x >> 16) % 3) as u8, ground, k)
                     })
                     .collect();
                 row(kit, seed, &lots)
