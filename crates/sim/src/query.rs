@@ -257,6 +257,7 @@ impl Game {
                 }))
             }
             "citizen.get" => self.q_citizen(arg_u64(args, "citizen")?),
+            "citizen.profile" => self.q_citizen_profile(arg_u64(args, "citizen")?),
             "city.cars" => self.q_city_cars(arg_u64(args, "city")?),
             "city.route" => self.q_city_route(arg_u64(args, "from")?, arg_u64(args, "to")?),
             "car.trip" => self.q_car_trip(arg_u64(args, "car")?),
@@ -1281,6 +1282,55 @@ impl Game {
             "travel_mode": c.travel_mode(id as u32, &self.rules.modes),
             "car": c.car_of(id as u32),
             "next_event": {"tick": c.next_tick[i], "kind": next},
+        }))
+    }
+
+    /// What the view shows of a selected citizen: name, home, work, class,
+    /// what they do now. Parcels and loyalty are `null` until the game has
+    /// shipments and brand loyalty (`missing` names them).
+    fn q_citizen_profile(&self, id: u64) -> Result<Value, QueryError> {
+        let c = &self.state.citizens;
+        if id as usize >= c.len() {
+            return Err(QueryError::NotFound { kind: "citizen", id });
+        }
+        let i = id as usize;
+        let (given, family) = crate::citizens::name_of(self.state.settings.seed, self.worldgen(), id as u32);
+        let types: Vec<_> = self.content.buildings.keys().collect();
+        let place = |b: u32| {
+            let building = &self.state.buildings[b as usize];
+            let ty = types[building.type_index as usize];
+            json!({
+                "building": b,
+                "type": ty,
+                "name_key": self.content.buildings[ty].name_key,
+                "kind": building.kind,
+                "city": building.city,
+                "city_name": self.state.cities[building.city.index()].name,
+            })
+        };
+        let state = match CitizenState::from_u8(c.state[i]) {
+            CitizenState::AtHome => "at_home",
+            CitizenState::AtWork => "at_work",
+            CitizenState::AtShop => "at_shop",
+            CitizenState::Travelling => "travelling",
+        };
+        let class = ["poor", "middle", "wealthy"][c.class[i] as usize];
+        let sex = if crate::citizens::is_female(id as u32) { "female" } else { "male" };
+        Ok(json!({
+            "citizen": id,
+            "given_name": given,
+            "family_name": family,
+            "sex": sex,
+            "class": class,
+            "home": place(c.home[i]),
+            "work": c.work_of(id as u32).map(place),
+            "state": state,
+            "purpose": purpose_from_u8(c.purpose[i]),
+            "travel_mode": c.travel_mode(id as u32, &self.rules.modes),
+            "car": c.car_of(id as u32),
+            "parcels": Value::Null,
+            "loyalty": Value::Null,
+            "missing": ["parcels", "loyalty"],
         }))
     }
 

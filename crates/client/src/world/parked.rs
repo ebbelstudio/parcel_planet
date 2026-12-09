@@ -142,6 +142,11 @@ impl ParkedCars {
         self.by_car.len()
     }
 
+    /// The drawn car of `owner` while it stands (none in a garage).
+    pub fn entity_of_owner(&self, owner: u64) -> Option<Entity> {
+        self.by_car.get(self.car_of.get(&owner)?)?.entity
+    }
+
     /// Frees the place of `car` and gives back its entity.
     fn leave(&mut self, car: u64) -> Option<Entity> {
         let s = self.by_car.remove(&car)?;
@@ -163,9 +168,11 @@ impl ParkedCars {
     }
 }
 
-/// A parked car on its place.
-#[derive(Component)]
-pub struct ParkedCar;
+/// A parked car on its place, with its owner (picking selects them).
+#[derive(Component, Clone, Copy, Debug)]
+pub struct ParkedCar {
+    pub owner: u64,
+}
 
 /// Seconds between two readings of `city.cars`.
 const READ_S: f32 = 1.0;
@@ -267,7 +274,7 @@ pub fn follow(
             },
         };
         let paint = style.car_colors.get(owner as usize % style.car_colors.len().max(1));
-        let mut e = commands.spawn((at, Visibility::default(), WantsModel { id: car_model(owner, class) }, ParkedCar));
+        let mut e = commands.spawn((at, Visibility::default(), WantsModel { id: car_model(owner, class) }, ParkedCar { owner }));
         if let Some(paint) = paint {
             e.insert(Tint { material: PAINT, color: palette.get(paint) });
         }
