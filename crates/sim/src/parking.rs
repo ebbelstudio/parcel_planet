@@ -88,6 +88,15 @@ impl Stands {
     pub fn build(net: &RoadNet, st: &CityStreets, t: &TrafficBalance) -> Stands {
         let mut list = Vec::new();
         street_stands(net, st, t, &mut list);
+        // in a tight bend bays on the inner side would overlap: keep the
+        // first of two that touch
+        let mut kept: Vec<Stand> = Vec::with_capacity(list.len());
+        for s in list {
+            if s.kind == StandKind::BusBay || !kept.iter().rev().take(8).any(|k| k.kind != StandKind::BusBay && cars_overlap(k, &s, t)) {
+                kept.push(s);
+            }
+        }
+        let mut list = kept;
         let mut on_plot = vec![Vec::new(); st.plots.len()];
         for (pi, p) in st.plots.iter().enumerate() {
             let Some(acc) = net.access.get(pi).copied().flatten() else {
@@ -312,6 +321,29 @@ fn stalls(p: &crate::town::Plot, (a, f, c): (P, P, P), yard: bool) -> Vec<(i64, 
         }
     }
     out
+}
+
+/// Whether the cars on two stands would touch (separating axes, the
+/// car's rectangle from `car_length_dm` and `car_width_dm`).
+pub fn cars_overlap(a: &Stand, b: &Stand, t: &TrafficBalance) -> bool {
+    let (hl, hw) = (i64::from(t.car_length_dm) / 2, i64::from(t.car_width_dm) / 2);
+    let d = (b.at.0 - a.at.0, b.at.1 - a.at.1);
+    if d.0.abs() > 4 * hl || d.1.abs() > 4 * hl {
+        return false;
+    }
+    // forward and side of a heading, in 1024ths
+    let axes = |deg: i64| {
+        let (s, c) = crate::trig::dir(deg);
+        [(s, c), (c, -s)]
+    };
+    let (ea, eb) = (axes(a.heading_deg), axes(b.heading_deg));
+    let reach = |e: [(i64, i64); 2], n: (i64, i64)| {
+        hl * (e[0].0 * n.0 + e[0].1 * n.1).abs() + hw * (e[1].0 * n.0 + e[1].1 * n.1).abs()
+    };
+    ea.iter().chain(eb.iter()).all(|&n| {
+        // both sides in 1024ths squared of a dm
+        (d.0 * n.0 + d.1 * n.1).abs() * 1024 < reach(ea, n) + reach(eb, n)
+    })
 }
 
 /// The house of a plot in the plot's frame: (left, right, front, back).
