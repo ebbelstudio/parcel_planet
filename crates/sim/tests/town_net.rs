@@ -2,6 +2,7 @@
 
 use content::ContentSet;
 use protocol::*;
+use serde_json::json;
 use sim::Game;
 use sim::town::{BlockKind, CityStreets, RoadClass, RoadSegment, RoadUse};
 use std::collections::BTreeMap;
@@ -320,4 +321,61 @@ fn the_net_is_loosened_up_outside_the_core() {
     println!("{paths} culs-de-sac with a footpath, {bends} bends, {streets} segments");
     assert!(paths >= 6, "{paths} culs-de-sac in four towns");
     assert!(bends >= 120, "{bends} streets turn a corner in four towns");
+}
+
+/// A town that reaches a seam of the building grid ends there: no
+/// building land lies across the seam, no street runs beyond it, and the
+/// seam itself is a street (docs/konzepte/bauraster.md).
+#[test]
+fn a_street_runs_along_a_seam_and_no_land_lies_across_it() {
+    // Towns large enough that one of them reaches a seam.
+    let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
+    s.cities = Some(4);
+    s.citizens = Some(100_000);
+    let g = Game::new(s, content()).expect("game starts").0;
+    let row = i64::from(g.worldgen().build_grid.module_m) * 10;
+    let charts = g.query("world.charts", &json!({})).unwrap();
+    let mut along = 0;
+    for (i, st) in g.state().streets.iter().enumerate() {
+        let seam = &charts["charts"][i]["rows_to_seam"];
+        let south = -seam["south"].as_i64().unwrap() * row;
+        let north = (seam["north"].as_i64().unwrap() + 1) * row;
+        // No street ends blind on a seam: it meets the street along it.
+        let mut arms = vec![0; st.nodes.len()];
+        for s in &st.segments {
+            arms[s.a as usize] += 1;
+            arms[s.b as usize] += 1;
+        }
+        for (n, &k) in arms.iter().enumerate() {
+            let q = at(st, n as u32);
+            assert!(
+                k != 1 || (q.1 != south && q.1 != north),
+                "city {i}: a street ends blind on a seam at {q:?}"
+            );
+        }
+        for r in st
+            .blocks
+            .iter()
+            .flat_map(|b| b.cells.iter().map(|c| c.rect))
+        {
+            let (y0, y1) = (i64::from(r.y_dm), i64::from(r.y_dm + r.h_dm));
+            assert!(
+                south < y0 && y1 < north,
+                "city {i}: land from {y0} to {y1} at a seam ({south}, {north})"
+            );
+        }
+        for s in &st.segments {
+            let (a, b) = (at(st, s.a), at(st, s.b));
+            assert!(
+                south <= a.1.min(b.1) && a.1.max(b.1) <= north,
+                "city {i}: street from {a:?} to {b:?} beyond a seam ({south}, {north})"
+            );
+            if a.1 == b.1 && (a.1 == south || a.1 == north) {
+                assert_eq!(s.class, RoadClass::Street);
+                along += 1;
+            }
+        }
+    }
+    println!("{along} stretches of street along a seam");
+    assert!(along > 0, "no town reaches a seam");
 }
