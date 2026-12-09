@@ -129,6 +129,8 @@ WorldStyle(
 
     // Water surface: height above the river bed, flow speed of the texture.
     water_fill_m: 2.0,
+    // Lot tool: outline width in pixels, lift above the ground, half size of a problem cross.
+    lot_tool: (line_px: 6.0, lift_m: 0.6, cross_m: 2.5),
     water_alpha: 0.82,
     water_flow_m_per_s: 0.6,
 
