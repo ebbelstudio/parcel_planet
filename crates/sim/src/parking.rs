@@ -93,9 +93,16 @@ impl Stands {
             let Some(acc) = net.access.get(pi).copied().flatten() else {
                 continue;
             };
-            let (c, fd) = ((i64::from(p.x_dm), i64::from(p.y_dm)), i64::from(p.front_deg));
+            let fd = i64::from(p.front_deg);
             let (s, co) = crate::trig::dir(fd);
             let f = (s * crate::roads::S / 1024, co * crate::roads::S / 1024);
+            // the plot's frame starts on its front edge: (x_dm, y_dm) is
+            // the centre of the house rectangle, half its depth behind
+            let half_d = i64::from(p.depth_dm) / 2;
+            let c = (
+                i64::from(p.x_dm) + f.0 * half_d / crate::roads::S,
+                i64::from(p.y_dm) + f.1 * half_d / crate::roads::S,
+            );
             let a = right(f);
             let at = |along: i64, back: i64| {
                 (
@@ -270,14 +277,21 @@ fn stalls(p: &crate::town::Plot, (a, f, c): (P, P, P), yard: bool) -> Vec<(i64, 
     };
     let want = usize::from(p.stalls);
     let mut out = Vec::new();
+    // stalls from the middle of the row outwards: on a wide plot they lie
+    // by the drive, where cars turn in from the lane
     let row = |back: i64, half_a: i64, half_b: i64, nose: i64, out: &mut Vec<(i64, i64, i64)>| {
         let step = 2 * half_a;
+        let mut free = Vec::new();
         let mut along = -w / 2 + half_a;
-        while along + half_a <= w / 2 && out.len() < want {
+        while along + half_a <= w / 2 {
             if clear(along, back, half_a, half_b) {
-                out.push((along, back, nose));
+                free.push(along);
             }
             along += step;
+        }
+        free.sort_by_key(|&x| (x.abs(), x));
+        for along in free.into_iter().take(want.saturating_sub(out.len())) {
+            out.push((along, back, nose));
         }
     };
     if yard {

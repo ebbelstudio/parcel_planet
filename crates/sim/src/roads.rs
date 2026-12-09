@@ -85,6 +85,41 @@ pub fn covered_dm(ms: u64, kmh: u32) -> i64 {
     (ms as i64).saturating_mul(i64::from(kmh)) / 360
 }
 
+/// One million: factors in parts per million.
+pub const PPM: i64 = 1_000_000;
+
+/// Real length of a polyline in dm: east-west steps count `east_ppm`
+/// parts per million of a grid decimetre (the row factor of the building
+/// grid, docs/konzepte/bauraster.md), north-south steps count in full.
+pub fn true_len(pts: &[P], east_ppm: u32) -> i64 {
+    if i64::from(east_ppm) == PPM {
+        // the same lengths as the positions along the lanes
+        return cumulative(pts).last().copied().unwrap_or(0);
+    }
+    (len_micro(pts, east_ppm) / i128::from(PPM)) as i64
+}
+
+/// Real length in millionths of a decimetre, so short steps keep their part.
+fn len_micro(pts: &[P], east_ppm: u32) -> i128 {
+    let f = i128::from(east_ppm);
+    pts.windows(2)
+        .map(|w| {
+            let dx = i128::from(w[1].0 - w[0].0) * f;
+            let dy = i128::from(w[1].1 - w[0].1) * i128::from(PPM);
+            (dx * dx + dy * dy).isqrt()
+        })
+        .sum()
+}
+
+/// Real length per grid length of a polyline, parts per million.
+fn ratio_ppm(pts: &[P], east_ppm: u32) -> u32 {
+    let geo = len_micro(pts, PPM as u32);
+    if geo == 0 {
+        return PPM as u32;
+    }
+    ((len_micro(pts, east_ppm) * i128::from(PPM) + geo / 2) / geo) as u32
+}
+
 /// Cumulative lengths along a polyline.
 pub(crate) fn cumulative(pts: &[P]) -> Vec<i64> {
     let mut out = Vec::with_capacity(pts.len());
@@ -544,6 +579,9 @@ pub struct Dir {
     pub bounds: Vec<i64>,
     /// Index of the first cell; cell k lies between bounds k and k+1.
     pub first_cell: u32,
+    /// Real length per grid length of the lane, parts per million: lanes
+    /// are laid out in grid decimetres, travel times use real lengths.
+    pub ratio_ppm: u32,
 }
 
 impl Dir {
@@ -630,6 +668,9 @@ pub struct Junction {
     pub legs: Vec<u32>,
     /// Length of each leg in dm.
     pub leg_len: Vec<u32>,
+    /// Speed of each leg: straight on at the speed of the road, turning
+    /// at `junction_speed_kmh`.
+    pub leg_kmh: Vec<u32>,
     /// The ways that meet here, counter-clockwise.
     pub arms: Vec<Arm>,
     /// People cross every arm here (three or more arms): zebra crossings,
@@ -722,6 +763,17 @@ impl Scratch {
     }
 }
 
+/// What a traffic light shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Signal {
+    /// Green for the cars of this arm.
+    Green(u32),
+    /// Amber, then red for all: the cars of this arm clear the junction.
+    Clear(u32),
+    /// Green for all pedestrians.
+    Walk,
+}
+
 /// The road net of one city.
 #[derive(Clone, Debug, Default)]
 pub struct RoadNet {
@@ -733,10 +785,13 @@ pub struct RoadNet {
     /// Lane of every cell.
     pub cell_dir: Vec<u32>,
     pub junction_kmh: u32,
+    /// Shortest cell: a car and the gap in a standing queue.
     pub spacing_dm: i64,
     max_kmh: u32,
-    /// Signal phases: green per arm in turn, then for pedestrians.
+    /// Signal phases: green per arm in turn, each followed by the
+    /// clearance (amber and all red), then green for pedestrians.
     pub car_green_ms: u64,
+    pub car_clear_ms: u64,
     pub walk_green_ms: u64,
     /// Sidewalks, corners and crossings.
     pub walk: crate::walkways::WalkNet,
@@ -744,6 +799,9 @@ pub struct RoadNet {
     pub stands: crate::parking::Stands,
     /// Street time: movements take this many times longer on the clock.
     pub slow: u64,
+    /// East-west length of a grid decimetre in this city, parts per
+    /// million (the row factor at the city's origin).
+    pub east_ppm: u32,
 }
 
 impl RoadNet {
@@ -761,6 +819,19 @@ impl RoadNet {
         covered_dm(t, kmh) / self.slow.max(1) as i64
     }
 
+    /// Game time in ms to drive `len_dm` grid decimetres along lane `d`.
+    pub fn lane_ms(&self, d: &Dir, len_dm: i64) -> u64 {
+        self.street_ms(len_dm * i64::from(d.ratio_ppm) / PPM, d.speed_kmh)
+    }
+
+    /// Real length per grid length of an element's path, parts per million.
+    pub fn elem_ratio_ppm(&self, e: Elem, pts: &[P]) -> u32 {
+        match e {
+            Elem::Cell { dir, .. } => self.dirs[dir as usize].ratio_ppm,
+            Elem::Junction { .. } => ratio_ppm(pts, self.east_ppm),
+        }
+    }
+
     /// Element index: cells first, then junctions.
     pub fn elem_count(&self) -> usize {
         self.cell_dir.len() + self.junctions.len()
@@ -774,7 +845,10 @@ impl RoadNet {
     }
 
     /// Build the net from a city's streets.
-    pub fn build(st: &CityStreets, widths_dm: [u32; 3], t: &TrafficBalance) -> RoadNet {
+    /// `east_ppm`: the row factor of the building grid at the city's
+    /// origin (`grid::PlanetGrid::row_factor_ppm`); 1,000,000 where the
+    /// city lies on no grid row yet.
+    pub fn build(st: &CityStreets, widths_dm: [u32; 3], t: &TrafficBalance, east_ppm: u32) -> RoadNet {
         let nn = st.nodes.len();
         let pos = |n: u32| -> P {
             let p = st.nodes[n as usize];
@@ -855,6 +929,7 @@ impl RoadNet {
                     outs: Vec::new(),
                     legs: Vec::new(),
                     leg_len: Vec::new(),
+                    leg_kmh: Vec::new(),
                     arms: Vec::new(),
                     crossings: false,
                     signal: false,
@@ -962,6 +1037,7 @@ impl RoadNet {
                     (full, Vec::new(), Vec::new())
                 };
                 let cum = cumulative(&lane);
+                let ratio = ratio_ppm(&lane, east_ppm);
                 let (fj, tj) = if forward {
                     (node_j[a as usize], node_j[b as usize])
                 } else {
@@ -983,6 +1059,7 @@ impl RoadNet {
                     tail,
                     bounds: Vec::new(),
                     first_cell: 0,
+                    ratio_ppm: ratio,
                 });
                 dirs.len() as u32 - 1
             };
@@ -1065,7 +1142,7 @@ impl RoadNet {
             tj.ins.push(di as u32);
         }
         // cells: boundaries at the drives where they fit
-        let spacing = i64::from(t.spacing_dm());
+        let spacing = i64::from(t.queue_dm());
         let mut wanted: Vec<Vec<i64>> = vec![Vec::new(); dirs.len()];
         for p in &st.plots {
             let w = seg_way.get(p.segment as usize).copied().unwrap_or(NONE);
@@ -1086,18 +1163,21 @@ impl RoadNet {
             w.sort_unstable();
             for &s in w.iter() {
                 let last = *bounds.last().expect("first");
-                if s - last >= spacing && len - s >= spacing {
+                // keep two cells before the stop line, so its queue stands close
+                if s - last >= spacing && len - s >= 2 * spacing {
                     bounds.push(s);
                 }
             }
             bounds.push(len);
-            // long gaps: cells of about one spacing
+            // long gaps: cells of one car and the queue gap, counted back
+            // from the end (the stop line or the next drive), so a queue
+            // stands close; the first cell takes what is left over
             let mut fine = vec![0];
             for k in 1..bounds.len() {
                 let (a, b) = (bounds[k - 1], bounds[k]);
                 let n = ((b - a) / spacing).max(1);
-                for i in 1..n {
-                    fine.push(a + (b - a) * i / n);
+                for i in (1..n).rev() {
+                    fine.push(b - i * spacing);
                 }
                 fine.push(b);
             }
@@ -1170,16 +1250,19 @@ impl RoadNet {
             spacing_dm: spacing,
             max_kmh,
             car_green_ms: u64::from(t.signal_car_green_ms) * u64::from(t.street_slowdown),
+            car_clear_ms: u64::from(t.signal_clear_ms) * u64::from(t.street_slowdown),
             walk_green_ms: u64::from(t.signal_walk_green_ms) * u64::from(t.street_slowdown),
             walk: Default::default(),
             stands: Default::default(),
             slow: u64::from(t.street_slowdown.max(1)),
+            east_ppm,
         };
         // leg times
         for j in 0..net.junctions.len() {
             let (ni, no) = (net.junctions[j].ins.len(), net.junctions[j].outs.len());
             let mut legs = vec![NONE; ni * no];
             let mut leg_len = vec![0; ni * no];
+            let mut leg_kmh = vec![net.junction_kmh; ni * no];
             for i in 0..ni {
                 for o in 0..no {
                     let (a, b) = (net.junctions[j].ins[i], net.junctions[j].outs[o]);
@@ -1191,12 +1274,22 @@ impl RoadNet {
                     }
                     let pts = net.leg(j as u32, a, b);
                     let len = cumulative(&pts).last().copied().unwrap_or(0);
-                    legs[i * no + o] = net.street_ms(len, net.junction_kmh) as u32;
+                    let real = true_len(&pts, east_ppm);
+                    let (da, db) = (&net.dirs[a as usize], &net.dirs[b as usize]);
+                    // straight on (within 30°) a car keeps the road's speed
+                    let kmh = if dot(da.end_dir(), db.start_dir()) >= S * 866 / 1000 {
+                        da.speed_kmh.min(db.speed_kmh).max(net.junction_kmh)
+                    } else {
+                        net.junction_kmh
+                    };
+                    legs[i * no + o] = net.street_ms(real, kmh) as u32;
                     leg_len[i * no + o] = len as u32;
+                    leg_kmh[i * no + o] = kmh;
                 }
             }
             net.junctions[j].legs = legs;
             net.junctions[j].leg_len = leg_len;
+            net.junctions[j].leg_kmh = leg_kmh;
         }
         net.walk = crate::walkways::WalkNet::build(&net, st, t);
         net.stands = crate::parking::Stands::build(&net, st, t);
@@ -1224,23 +1317,28 @@ impl RoadNet {
         }
     }
 
+    /// Length of one arm's phase: its green and the clearance after it.
+    pub fn arm_phase_ms(&self) -> u64 {
+        self.car_green_ms + self.car_clear_ms
+    }
+
     /// Length of the signal cycle of junction `j`.
     pub fn signal_cycle(&self, j: u32) -> u64 {
         let n = self.junctions[j as usize].arms.len() as u64;
-        n * self.car_green_ms + self.walk_green_ms
+        n * self.arm_phase_ms() + self.walk_green_ms
     }
 
-    /// Earliest start at or after `t` for something that takes `d` ms in
-    /// the window `[ws, ws + wl)` of every cycle of junction `j` (from the
-    /// window's start if it is shorter than `d`).
-    fn signal_next(&self, j: u32, ws: u64, wl: u64, t: u64, d: u64) -> u64 {
+    /// Earliest start at or after `t` for something that takes `d` ms,
+    /// starting within `[ws, ws + entry)` and done by `ws + wl` in every
+    /// cycle of junction `j` (from the window's start if `d` is longer).
+    fn signal_next(&self, j: u32, ws: u64, entry: u64, wl: u64, t: u64, d: u64) -> u64 {
         let cycle = self.signal_cycle(j).max(1);
         let off = self.junctions[j as usize].signal_offset_ms % cycle;
         let tt = t + off;
         let base = tt - tt % cycle;
         let s = base + ws;
         let need = d.min(wl);
-        let next = if tt >= s && tt + need <= s + wl {
+        let next = if tt >= s && tt < s + entry && tt + need <= s + wl {
             tt
         } else if tt < s {
             s
@@ -1251,14 +1349,14 @@ impl RoadNet {
     }
 
     /// Earliest time at or after `t` a car from `arm` may enter junction
-    /// `j` and clear it (`d` ms) within its green; `t` where there is no
-    /// signal.
+    /// `j`: on its green, clearing it (`d` ms) by the end of the clearance
+    /// after it; `t` where there is no signal.
     pub fn signal_car(&self, j: u32, arm: u32, t: u64, d: u64) -> u64 {
         if !self.junctions[j as usize].signal {
             return t;
         }
-        let g = self.car_green_ms;
-        self.signal_next(j, u64::from(arm) * g, g, t, d)
+        let ws = u64::from(arm) * self.arm_phase_ms();
+        self.signal_next(j, ws, self.car_green_ms, self.arm_phase_ms(), t, d)
     }
 
     /// Earliest time at or after `t` people may cross at junction `j`
@@ -1268,22 +1366,27 @@ impl RoadNet {
             return t;
         }
         let n = self.junctions[j as usize].arms.len() as u64;
-        self.signal_next(j, n * self.car_green_ms, self.walk_green_ms, t, d)
+        let w = self.walk_green_ms;
+        self.signal_next(j, n * self.arm_phase_ms(), w, w, t, d)
     }
 
-    /// Signal state of junction `j` at `t`: Some(arm) with green for cars,
-    /// None for the pedestrian green; and when this phase ends.
-    pub fn signal_state(&self, j: u32, t: u64) -> (Option<u32>, u64) {
+    /// Signal state of junction `j` at `t` and when this phase ends.
+    pub fn signal_state(&self, j: u32, t: u64) -> (Signal, u64) {
         let cycle = self.signal_cycle(j).max(1);
         let off = self.junctions[j as usize].signal_offset_ms % cycle;
         let p = (t + off) % cycle;
         let n = self.junctions[j as usize].arms.len() as u64;
-        let g = self.car_green_ms.max(1);
-        if p < n * g {
-            let k = p / g;
-            (Some(k as u32), t + (k + 1) * g - p)
+        let phase = self.arm_phase_ms().max(1);
+        if p < n * phase {
+            let k = p / phase;
+            let into = p - k * phase;
+            if into < self.car_green_ms {
+                (Signal::Green(k as u32), t + self.car_green_ms - into)
+            } else {
+                (Signal::Clear(k as u32), t + phase - into)
+            }
         } else {
-            (None, t + cycle - p)
+            (Signal::Walk, t + cycle - p)
         }
     }
 
@@ -1394,10 +1497,15 @@ impl RoadNet {
     /// parking stands).
     pub fn route_between(&self, sc: &mut Scratch, a: Access, b: Access) -> Option<Route> {
         let goal = b.front;
-        let time = |d: &Dir, from: i64, to: i64| self.street_ms(to - from, d.speed_kmh);
+        let time = |d: &Dir, from: i64, to: i64| self.lane_ms(d, to - from);
         let n = self.dirs.len();
         sc.reset(n);
-        let h = |di: u32| self.street_ms(dist(self.dirs[di as usize].end(), goal), self.max_kmh);
+        // never more than the real time: grid lengths shrink by the row
+        // factor where it is below one
+        let short = i64::from(self.east_ppm).min(PPM);
+        let h = |di: u32| {
+            self.street_ms(dist(self.dirs[di as usize].end(), goal) * short / PPM, self.max_kmh)
+        };
         // best complete route: (time, last lane, its end boundary, lane
         // before it or NONE for a trip along one lane only)
         let mut best: Option<(u64, u32, u32, u32)> = None;
@@ -1522,7 +1630,7 @@ impl RoadNet {
                 let len = d.bounds[k as usize + 1] - d.bounds[k as usize];
                 out.push((
                     Elem::Cell { dir: di, k },
-                    self.street_ms(len, d.speed_kmh),
+                    self.lane_ms(d, len),
                     len >= self.spacing_dm || (red_ahead && k + 1 == d.cells()),
                 ));
             }
