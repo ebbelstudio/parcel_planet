@@ -495,20 +495,8 @@ pub struct PlotStyle {
     pub wedge_max_m: f64,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CameraStyle {
-    pub pitch_deg: f32,
-    pub min_pitch_deg: f32,
-    pub max_pitch_deg: f32,
-    pub start_distance_m: f32,
-    pub min_distance_m: f32,
-    pub max_distance_m: f32,
-    pub zoom_factor: f32,
-    pub pan_speed: f32,
-    pub rotate_speed_deg: f32,
-    pub fov_deg: f32,
-}
+/// Limits and speeds of the city camera (engine crate `orbitcam`).
+pub type CameraStyle = orbitcam::OrbitSettings;
 
 /// The planet around the city (`world::globe_view`).
 #[derive(Clone, Debug, Deserialize)]
