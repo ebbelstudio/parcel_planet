@@ -108,6 +108,10 @@ impl Game {
                         "population": c.population, "face": c.center.face,
                         "x": c.center.x_m, "y": c.center.y_m,
                         "utc_offset_minutes": self.local.offset_minutes(ci),
+                        "grid_origin": {
+                            "x_dm": self.land.origin(ci as u8).x_dm,
+                            "y_dm": self.land.origin(ci as u8).y_dm,
+                        },
                         "local": { "day": t.day, "weekday": t.weekday, "hour": t.hour, "minute": t.minute },
                         "local_minute": u32::from(t.hour) * 60 + u32::from(t.minute),
                     })

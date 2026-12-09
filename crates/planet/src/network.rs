@@ -983,6 +983,14 @@ impl Network {
                     let (a, b) = (w.country[a as usize], w.country[b as usize]);
                     a != b && a != NO_COUNTRY && b != NO_COUNTRY
                 });
+            // Out of the wilderness the road enters a country at the
+            // crossing itself: the leg that leaves it already runs there.
+            let entered_at_start = e.mode == Mode::Road
+                && matches!(self.nodes[start as usize].kind, NodeKind::Crossing(_))
+                && along.first().is_some_and(|&st| {
+                    st != here && st == self.nodes[start as usize].country
+                });
+            let over_at_start = over_at_start || entered_at_start;
             let mut changes = 0;
             for &st in &along {
                 if st == here {

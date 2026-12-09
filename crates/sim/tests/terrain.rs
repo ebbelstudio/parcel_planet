@@ -99,6 +99,11 @@ fn buildings_keep_clear_of_water_and_rivers_run_in_a_bed() {
                 for off in [-1, 1] {
                     let reach = i64::from(r.width_m) + i64::from(t.bank_width_m) + 5;
                     let side = terrain.sample(r.face, x + off * reach, y + off * reach);
+                    // Past the edge of the city's ground the river is not
+                    // carved yet: there the ground of the globe begins.
+                    if (x + off * reach).abs() >= half || (y + off * reach).abs() >= half {
+                        continue;
+                    }
                     if side.ground != Ground::Water {
                         assert!(side.height_dm >= level - 10, "{side:?} beside {s:?}");
                     }
@@ -568,39 +573,58 @@ fn countries_and_borders_can_be_drawn() {
 }
 
 #[test]
-fn charts_lie_on_the_globe_and_points_go_there_and_back() {
+fn cities_lie_on_the_grid_and_points_go_to_the_globe_and_back() {
     let g = game(5);
+    let grid = &g.land().grid;
     let charts = g.query("world.charts", &json!({})).unwrap();
-    let radius_dm = charts["radius_m"].as_i64().unwrap() * 10;
-    let unit = charts["unit"].as_i64().unwrap() as f64;
     let list = charts["charts"].as_array().unwrap();
     assert_eq!(list.len(), g.state().cities.len());
-    let v3 = |v: &Value| -> [f64; 3] {
-        let a = v.as_array().unwrap();
-        [0, 1, 2].map(|k| a[k].as_f64().unwrap())
-    };
-    for c in list {
+    let cities = g.query("city.list", &json!({})).unwrap();
+    let int = |v: &Value| v.as_i64().unwrap() as i32;
+    let clearance_m = i64::from(content().worldgen["default"].planets["test"].seam_clearance_m);
+    for (i, c) in list.iter().enumerate() {
         let city = c["city"].as_u64().unwrap();
-        let (origin, east, north) = (v3(&c["origin_dm"]), v3(&c["east"]), v3(&c["north"]));
-        let half_dm = c["half_m"].as_i64().unwrap() * 10;
-        // The axes are unit vectors at right angles on the sphere's tangent.
-        let dot = |a: [f64; 3], b: [f64; 3]| (0..3).map(|k| a[k] * b[k]).sum::<f64>();
-        assert!((dot(east, east).sqrt() / unit - 1.0).abs() < 1e-4);
-        assert!((dot(east, north) / unit / unit).abs() < 1e-4);
-        assert!((dot(origin, east) / unit / radius_dm as f64).abs() < 1e-4);
-        assert!((dot(origin, origin).sqrt() - radius_dm as f64).abs() < 10.0);
-
-        // The town stands on its chart and has a footprint around the anchor.
-        let foot = &c["footprint"];
-        let (built, planned) = (
-            foot["radius_dm"].as_i64().unwrap(),
-            foot["planned_radius_dm"].as_i64().unwrap(),
+        let origin = grid::GridPos {
+            x_dm: int(&c["origin"]["x_dm"]),
+            y_dm: int(&c["origin"]["y_dm"]),
+        };
+        // The origin is the one every thread reads, on a 32-m line, in one
+        // band, off the ice and clear of the seams.
+        assert_eq!(origin, g.land().origin(i as u8));
+        assert_eq!(cities["cities"][i]["grid_origin"], c["origin"]);
+        assert_eq!(grid.snap(origin, grid::Step::Large), origin);
+        let row = grid.row_of(origin);
+        assert!(grid.buildable_row(row));
+        assert_eq!(int(&c["band"]), i32::from(grid.band_of_row(row).0));
+        let (south, north) = grid.rows_to_seams(row);
+        assert_eq!(
+            (
+                int(&c["rows_to_seam"]["south"]),
+                int(&c["rows_to_seam"]["north"])
+            ),
+            (south, north)
         );
-        assert!(built > 1_000 && built <= planned && planned <= 2 * half_dm, "{foot}");
+        assert!(
+            i64::from(south.min(north)) * 2 >= clearance_m - 20,
+            "city {city}: {south}, {north} rows to the seams"
+        );
+        assert_eq!(
+            c["time_zone"].as_u64(),
+            Some(u64::from(grid.time_zone(origin)))
+        );
+        let half_dm = c["half_m"].as_i64().unwrap() as i32 * 10;
+
+        // The town has a footprint around its origin.
+        let foot = &c["footprint"];
+        let (built, planned) = (int(&foot["radius_dm"]), int(&foot["planned_radius_dm"]));
+        assert!(
+            built > 1_000 && built <= planned && planned <= 2 * half_dm,
+            "{foot}"
+        );
         let outline = foot["outline"].as_array().unwrap();
         assert!(outline.len() >= 3);
-        assert_eq!(outline.len(), foot["outline_dirs"].as_array().unwrap().len());
-        // Counter-clockwise and convex.
+        // Counter-clockwise and convex, and each corner is on the grid
+        // where the offset from the origin puts it.
         let pt = |k: usize| {
             let p = &outline[k % outline.len()];
             (p[0].as_i64().unwrap(), p[1].as_i64().unwrap())
@@ -608,66 +632,90 @@ fn charts_lie_on_the_globe_and_points_go_there_and_back() {
         for k in 0..outline.len() {
             let (o, a, b) = (pt(k), pt(k + 1), pt(k + 2));
             assert!((a.0 - o.0) * (b.1 - o.1) - (a.1 - o.1) * (b.0 - o.0) > 0);
+            let at = &foot["outline_grid"][k];
+            let there = grid::GridPos {
+                x_dm: int(&at[0]),
+                y_dm: int(&at[1]),
+            };
+            if grid.band_of_row(grid.row_of(there)) == grid.band_of_row(row) {
+                assert_eq!(there, grid.offset(origin, o.0 as i32, o.1 as i32));
+            }
         }
 
-        // Chart to globe and back, at the anchor, in town and at the edge.
-        for (x, y) in [(0, 0), (12_340, -5_670), (-half_dm, half_dm), (half_dm, -77)] {
+        // Local point to the globe and back: at the origin, in town, at the edge.
+        for (x, y) in [
+            (0, 0),
+            (12_340, -5_670),
+            (-half_dm, half_dm),
+            (half_dm, -77),
+        ] {
             let there = g
                 .query("world.locate", &json!({"city": city, "x_dm": x, "y_dm": y}))
                 .unwrap();
             let chart = &there["chart"];
             assert_eq!(chart["city"], city, "{there}");
             assert_eq!(chart["inside"], true);
-            assert_eq!((chart["x_dm"].as_i64(), chart["y_dm"].as_i64()), (Some(x), Some(y)));
+            assert_eq!((int(&chart["x_dm"]), int(&chart["y_dm"])), (x, y));
 
-            // The formula of the catalogue gives the same point in space.
-            let flat: [f64; 3] =
-                std::array::from_fn(|k| origin[k] + (east[k] * x as f64 + north[k] * y as f64) / unit);
-            let len = dot(flat, flat).sqrt();
-            let up = radius_dm as f64 + there["height_dm"].as_f64().unwrap();
-            let surface = v3(&there["surface_dm"]);
-            for k in 0..3 {
-                assert!((flat[k] / len * up - surface[k]).abs() <= 10.0, "{there}");
+            // In the band of the origin the point is the grid's offset, and
+            // the grid puts it at the same place in space.
+            let at = grid::GridPos {
+                x_dm: int(&there["grid"]["x_dm"]),
+                y_dm: int(&there["grid"]["y_dm"]),
+            };
+            if grid.band_of_row(grid.row_of(at)) == grid.band_of_row(row) {
+                assert_eq!(at, grid.offset(origin, x, y));
             }
+            let height_mm = there["height_dm"].as_i64().unwrap() * 100;
+            assert_eq!(there["surface_mm"], json!(grid.point_mm(at, height_mm)));
 
             // From that point in space back to the same place.
             let back = g
-                .query("world.locate", &json!({"pos_dm": there["surface_dm"]}))
+                .query("world.locate", &json!({"point_mm": there["surface_mm"]}))
                 .unwrap();
             let chart = &back["chart"];
             // Towns stand so close on the small test planet that the edge
-            // of a chart lies on the chart of a neighbour.
+            // of one town's ground lies on the ground of a neighbour.
             if x.abs() < half_dm / 4 && y.abs() < half_dm / 4 {
                 assert_eq!(chart["city"], city);
             }
             if chart["city"] == city {
-                let (bx, by) = (chart["x_dm"].as_i64().unwrap(), chart["y_dm"].as_i64().unwrap());
-                assert!((bx - x).abs() <= 10 && (by - y).abs() <= 10, "({x}, {y}) -> ({bx}, {by})");
+                let (bx, by) = (int(&chart["x_dm"]), int(&chart["y_dm"]));
+                assert!(
+                    (bx - x).abs() <= 10 && (by - y).abs() <= 10,
+                    "({x}, {y}) -> ({bx}, {by})"
+                );
             }
 
-            // On the chart the globe has the ground of the city.
+            // On its own ground the globe has the ground of the city.
             if x % 10 == 0 && y % 10 == 0 {
                 let town = g
-                    .query("terrain.sample", &json!({"face": city, "x": x / 10, "y": y / 10}))
+                    .query(
+                        "terrain.sample",
+                        &json!({"face": city, "x": x / 10, "y": y / 10}),
+                    )
                     .unwrap();
-                let (a, b) = (
-                    there["height_dm"].as_i64().unwrap(),
-                    town["height_dm"].as_i64().unwrap(),
-                );
-                assert!((a - b).abs() <= 3, "({x}, {y}): globe {a}, chart {b}");
+                assert_eq!(there["height_dm"], town["height_dm"], "({x}, {y})");
                 assert_eq!(there["ground"] == "water", town["ground"] == "water");
             }
         }
     }
-    // The far side of the planet belongs to no chart; bad points are refused.
-    let c0 = v3(&list[0]["origin_dm"]);
-    let far = g
-        .query("world.locate", &json!({"pos_dm": [-c0[0] as i64, -c0[1] as i64, -c0[2] as i64]}))
-        .unwrap();
-    assert!(far["chart"].is_null() || far["chart"]["city"] != list[0]["city"]);
-    assert!(g.query("world.locate", &json!({"pos_dm": [0, 0, 0]})).is_err());
-    assert!(g.query("world.locate", &json!({"city": 0, "x_dm": 1 << 30, "y_dm": 0})).is_err());
-    assert!(g.query("world.locate", &json!({"city": 99, "x_dm": 0, "y_dm": 0})).is_err());
+    // Bad points are refused.
+    assert!(
+        g.query("world.locate", &json!({"point_mm": [0, 0, 0]}))
+            .is_err()
+    );
+    assert!(
+        g.query(
+            "world.locate",
+            &json!({"city": 0, "x_dm": 1 << 30, "y_dm": 0})
+        )
+        .is_err()
+    );
+    assert!(
+        g.query("world.locate", &json!({"city": 99, "x_dm": 0, "y_dm": 0}))
+            .is_err()
+    );
 }
 
 #[test]
@@ -733,25 +781,24 @@ fn globe_tiles_join_each_other_and_the_ground_of_the_cities() {
         charts["blend_m"].as_i64().unwrap() * 10,
     );
     let at = |x: i64, y: i64| {
-        g.query("world.locate", &json!({"city": chart["city"], "x_dm": x, "y_dm": y}))
-            .unwrap()
+        g.query(
+            "world.locate",
+            &json!({"city": chart["city"], "x_dm": x, "y_dm": y}),
+        )
+        .unwrap()
     };
-    // Walk east out of the chart through the band, 20 m at a time.
-    let edge = at(half_dm, 0);
-    let east = edge["surface_dm"].as_array().unwrap().clone();
-    let origin = chart["origin_dm"].as_array().unwrap();
-    let step: Vec<i64> = (0..3)
-        .map(|k| (east[k].as_i64().unwrap() - origin[k].as_i64().unwrap()) * 200 / half_dm)
-        .collect();
-    let mut last = edge["height_dm"].as_i64().unwrap();
+    // Walk east out of the city's ground through the band, 20 m at a time.
+    let grid = &g.land().grid;
+    let origin = g.land().origin(0);
+    let mut last = at(half_dm, 0)["height_dm"].as_i64().unwrap();
     let (mut shares, mut left) = (Vec::new(), false);
     for n in 1..=(blend_dm / 200 + 20) {
-        let pos: Vec<i64> = (0..3).map(|k| east[k].as_i64().unwrap() + step[k] * n).collect();
-        let p = g.query("world.locate", &json!({"pos_dm": pos})).unwrap();
+        let pos = grid.point_mm(grid.offset(origin, (half_dm + n * 200) as i32, 0), 0);
+        let p = g.query("world.locate", &json!({"point_mm": pos})).unwrap();
         let h = p["height_dm"].as_i64().unwrap();
         assert!((h - last).abs() <= 150, "step {n}: {last} -> {h}");
         last = h;
-        // On the small test planet the chart of a neighbour may begin here.
+        // On the small test planet the ground of a neighbour may begin here.
         let own = p["chart"]["city"] == chart["city"];
         match p["chart"]["share_permille"].as_i64().filter(|_| own) {
             Some(s) => {
@@ -763,7 +810,10 @@ fn globe_tiles_join_each_other_and_the_ground_of_the_cities() {
         }
     }
     assert!(left, "the band ends");
-    assert!(shares.windows(2).all(|w| w[0] >= w[1]) && shares[0] > 900, "{shares:?}");
+    assert!(
+        shares.windows(2).all(|w| w[0] >= w[1]) && shares[0] > 900,
+        "{shares:?}"
+    );
     assert!(*shares.last().unwrap() < 100);
 
     // The tile that holds the anchor names the city.
@@ -772,7 +822,12 @@ fn globe_tiles_join_each_other_and_the_ground_of_the_cities() {
     let mut found = false;
     for f in 0..6 {
         let t = tile(json!({"face": f, "level": 0, "x": 0, "y": 0, "n": 2}));
-        let n: Vec<f64> = t["axes"]["normal"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        let n: Vec<f64> = t["axes"]["normal"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
         let along = (0..3).map(|k| d[k] * n[k]).sum::<f64>();
         if along >= d.iter().map(|v| v.abs()).fold(0.0, f64::max) - 0.5 {
             found |= t["cities"].as_array().unwrap().contains(&chart["city"]);

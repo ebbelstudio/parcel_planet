@@ -19,6 +19,8 @@ pub struct Land {
     pub towns: Vec<u16>,
     /// Fine ground per city; the city's `face` is its index here.
     pub charts: Vec<Fine>,
+    /// Direction of each city's origin from the planet's centre.
+    anchors: Vec<V3>,
     /// Ground outside the charts: shore and hills as on them, with the
     /// hill amplitude of each biome in the order of `Biome`.
     globe_params: FineParams,
@@ -75,6 +77,8 @@ pub fn planet_params(g: &PlanetGen) -> Params {
         peak_dm: g.peak_dm as i32,
         erosion_rounds: g.erosion_rounds,
         strict: g.strict,
+        grid: g.grid_params(),
+        seam_clearance_m: i64::from(g.seam_clearance_m),
     }
 }
 
@@ -223,11 +227,18 @@ impl Land {
                 let town = &world.cities[t as usize];
                 let biome = biome_id(world.lead_biome[town.country as usize]);
                 let amp = content.biomes[&biome].hill_amplitude_dm;
-                Fine::new(&world, town.cell, &fine_params(&wg.terrain, amp))
+                Fine::new(&world, town.origin, &fine_params(&wg.terrain, amp))
             })
             .collect();
         let n = &gen_params.network;
+        let charts: Vec<Fine> = charts;
+        let anchors = charts
+            .iter()
+            .map(|f| planet::cube::normalize(f.chart.on_sphere(ChartPos { x_dm: 0, y_dm: 0 })))
+            .collect();
         Ok(Land {
+            grid: world.build_grid.clone(),
+            anchors,
             world,
             towns,
             charts,
@@ -237,7 +248,6 @@ impl Land {
                 _ => i64::from(content.biomes[&biome_id(b)].hill_amplitude_dm),
             }),
             blend_dm: i64::from(wg.terrain.fine.globe_blend_m) * 10,
-            grid: grid::PlanetGrid::new(gen_params.grid_params()),
             net_params: net_params(n),
             net: OnceLock::new(),
         })
@@ -255,18 +265,39 @@ impl Land {
         Globe::new(&self.world, &self.globe_params, self.globe_amp_dm)
     }
 
+    /// Origin of a city on the building grid, on a line of the large step.
+    /// A local point of the city lies at `grid.offset(origin, x_dm, y_dm)`.
+    pub fn origin(&self, face: u8) -> grid::GridPos {
+        self.charts[usize::from(face)].chart.origin
+    }
+
+    /// Rows from a city's origin to the seam south of it and north of it.
+    pub fn seam_rows(&self, face: u8) -> (i32, i32) {
+        self.grid.rows_to_seams(self.grid.row_of(self.origin(face)))
+    }
+
     /// The city whose chart, widened by `margin_dm`, holds a direction from
     /// the planet's centre, with the point on that chart. Where charts
     /// overlap (towns stand that close on small planets only), the city
-    /// whose anchor is nearest has the point.
+    /// whose origin is nearest has the point.
     pub fn chart_at(&self, dir: V3, margin_dm: i64) -> Option<(usize, ChartPos)> {
+        let radius_dm = self.world.grid.radius_m * 10;
         self.charts
             .iter()
+            .zip(&self.anchors)
             .enumerate()
-            .filter_map(|(i, f)| {
-                let p = f.chart.project(dir)?;
+            .filter_map(|(i, (f, anchor))| {
+                let reach = f.params.half_m * 10 + margin_dm;
+                // Cheap first: the corner of the widened chart is no farther
+                // than this from the origin, a row being 5 % wide at most.
+                let gap = planet::cube::length(planet::cube::sub(dir, *anchor)) * radius_dm
+                    / planet::UNIT;
+                if gap > reach * 3 / 2 {
+                    return None;
+                }
+                let p = f.chart.project(dir);
                 let off = i64::from(p.x_dm).abs().max(i64::from(p.y_dm).abs());
-                (off <= f.params.half_m * 10 + margin_dm).then_some((off, i, p))
+                (off <= reach).then_some((off, i, p))
             })
             .min()
             .map(|(_, i, p)| (i, p))
@@ -404,8 +435,7 @@ impl Land {
             } else {
                 continue;
             };
-            let Some(at) = next.and_then(|&c| chart.project(self.world.grid.dirs[c as usize]))
-            else {
+            let Some(at) = next.map(|&c| chart.project(self.world.grid.dirs[c as usize])) else {
                 continue;
             };
             out.push((

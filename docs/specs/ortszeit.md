@@ -1,15 +1,15 @@
 # Ortszeit und wandernde Sonne
 
-Stand 08.12.2026, Vorgabe von Keith vom 07.12.2026. Zuständig ist das Fundament (`crates/sim/src/localtime.rs`). Die Darstellung der Sonne übernehmen der Welt- und der Weltkugel-Thread. Grundlage ist der Punkt „Die Sonne wandert“ im Design-Dokument.
+Stand 09.12.2026, Vorgabe von Keith vom 07.12.2026. Zuständig ist das Fundament (`crates/sim/src/localtime.rs`). Die Darstellung der Sonne übernehmen der Welt- und der Weltkugel-Thread. Grundlage ist der Punkt „Die Sonne wandert“ im Design-Dokument.
 
 ## Modell
 
 - **Drehung:** Der Planet dreht sich einmal pro Spieltag um seine z-Achse, von West nach Ost. Längengrad 0 liegt bei +x, 90° bei +y.
 - **Sonne:** Sie steht über dem Äquator und wandert 15° pro Stunde nach Westen. Jahreszeiten gibt es vorerst nicht.
-- **Weltzeit:** die Ortszeit am Nullmeridian. Der Nullmeridian läuft durch die erste Stadt des Spiels, damit Spiele mit einer Stadt wie bisher laufen.
+- **Weltzeit:** die Zeit der Zeitzone, in der die erste Stadt des Spiels liegt, damit Spiele mit einer Stadt wie bisher laufen. „Nullmeridian“ meint hier die Mitte dieser Zone.
   - Um 12:00 Weltzeit steht die Sonne über dem Nullmeridian.
   - Die Spielticks zählen in Weltzeit (`Clock`). Der Spieltag der Buchhaltung beginnt um `day_start_hour` Weltzeit: Tageskosten, Gebühren, Wetterwechsel, Tagesstatistik.
-- **Ortszeit:** Jede Stadt hat einen festen Abstand zur Weltzeit, die Sonnenzeit ihres Längengrads (4 Minuten je Grad), gerundet auf `time_zone_step_minutes` in `balance/time.ron` (60 = volle Stunden).
+- **Ortszeit:** Jede Stadt hat einen festen Abstand zur Weltzeit. Die Zeitzonen sind die 24 Streifen zwischen den Meridianen des Baurasters (`PlanetGrid::time_zone`, seit 09.12.2026); eine Stadt hat die Zeit der Zone, in der ihr Ursprung liegt, gerundet auf `time_zone_step_minutes` in `balance/time.ron` (60 = volle Stunden).
   - Der Abstand liegt zwischen −12 und +12 Stunden. Positiv heißt: Die Stadt ist voraus, also östlich.
   - Er folgt aus dem Planeten und wird nie gespeichert.
 - **Tage und Wochentage gelten je Stadt lokal.** Tag 0 einer Stadt beginnt an ihrer Mitternacht.

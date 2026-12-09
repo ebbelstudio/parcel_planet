@@ -8,7 +8,7 @@ Stand 08.12.2026. Online führend: https://claude.ai/artifact/2K4h7Yp3umpbnxJpec
 
 Es gibt nur noch einen Raum: den Planeten. Die Kamera fährt stufenlos vom Orbit bis auf die Straße. Jede Stadt liegt an ihrem Ort auf der Kugel, das Land dazwischen ist sichtbar, und Fernstraßen, Gleise, Schiffe und Flugzeuge bewegen sich über die Kugel.
 
-Gerechnet wird weiter auf der flachen Karte jeder Stadt. Sie ist nur noch ein Messblatt, das auf der Kugel aufliegt, und für den Spieler unsichtbar. Der Client biegt jeden Punkt beim Zeichnen auf die Kugel.
+Seit dem 09.12.2026 rechnet jede Stadt auf dem Bauraster der Kugel statt auf einer flachen Karte: Ursprung auf einer 32-m-Linie, örtliche Punkte in Rasterdezimetern. Die Abschnitte „Stand heute“ und „Warum weiter flach rechnen“ beschreiben den Stand davor.
 
 ## Stand heute
 
@@ -76,9 +76,9 @@ Zoom, Drehen und Pol-Sperre gehören zu Stufe 2, Symbole zu Stufe 3, Bild im Bil
 
 ## Fragen an Keith
 
-1. **Flach rechnen, gekrümmt zeigen.** Die Simulation rechnet je Stadt weiter flach, der Client legt alles auf die Kugel. Empfehlung: ja. Du siehst davon nur die Kugel. Ruht seit dem 08.12.2026: Keith lässt ein Bauraster wie in Dyson Sphere Program planen, das entscheidet diesen Punkt.
+1. **Flach rechnen, gekrümmt zeigen.** Entschieden durch das Bauraster nach Dyson Sphere Program (Keith, 08.12.2026): Es gibt keine flache Karte je Stadt mehr. Jede Stadt hat einen Ursprung auf dem Kugelraster, örtliche Punkte sind Rasterdezimeter ab diesem Ursprung (umgesetzt am 09.12.2026, `docs/specs/weltkugel.md`, Abschnitt Städte auf dem Bauraster).
 2. **Eine Kamera vom Orbit bis zur Straße**, statt Stadtwechsel per Minimap. Entschieden: ja (Keith, 08.12.2026), die Minimap bleibt als Übersicht und Sprungziel.
-3. **Planetengröße bleibt 350 km Radius.** Die Krümmung sieht man dann erst ab etwa 20 km Höhe, in der Stadt wirkt der Boden eben. Ein kleinerer Planet würde die Krümmung schon in der Stadt zeigen, aber alle Entfernungen und Fahrzeiten ändern. Empfehlung: 350 km behalten. Ruht seit dem 08.12.2026: Die Planetengröße wird mit dem Bauraster wie in Dyson Sphere Program geprüft.
+3. **Planetengröße.** Entschieden mit dem Bauraster (Keith, 08.12.2026): Radius 350.141 m, das sind genau 275.000 Zeilen von 2 m je Viertelmeridian.
 4. **Land zwischen den Städten zuerst ohne Dörfer und Höfe:** Gelände, Wasser, Wald, Fernstraßen, Gleise. Dörfer und Erzeuger folgen mit dem Bauabschnitt Wirtschaft. Entschieden: ja (Keith, 08.12.2026).
 5. **Simuliert werden weiter alle Städte, gezeichnet nur, was nah ist.** Ferne Städte erscheinen vereinfacht. Entschieden: ja (Keith, 08.12.2026), sonst reichen Bildrate und Speicher nicht.
 6. **Reihenfolge:** erst die Stadt auf der Kugel mit stufenlosem Zoom (Stufen 1 und 2), dann das Land dazwischen, dann sichtbarer Fernverkehr. Entschieden: ja (Keith, 08.12.2026).

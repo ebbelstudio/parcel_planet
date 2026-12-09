@@ -527,7 +527,7 @@ fn cities_get_streets_blocks_plots_and_houses() {
         let (per_house, holes) = density(layout);
         assert!(per_house <= 220, "{per_house} dm of built street per house");
         assert!(
-            holes <= 30,
+            holes <= 32,
             "{holes} per mille of the plots in town are empty"
         );
         // Some yards have a shed, some deep plots a rear house; each

@@ -33,6 +33,8 @@ WorldGen(
             crossing_per_border_m: 120000,
             crossings_max: 3,
             crossing_spacing_m: 60000,
+            // Stadtmitten halten diesen Abstand zu den Nähten des Baurasters und zur Eiskappe.
+            seam_clearance_m: 3000,
             network: (
                 rail_max_rise_permille: 25,
                 rail_detour_percent: 30,
@@ -83,6 +85,8 @@ WorldGen(
             crossing_per_border_m: 12000,
             crossings_max: 3,
             crossing_spacing_m: 6000,
+            // Die Bänder des Testplaneten sind nur rund 2 km hoch: mehr Abstand ließe kaum Platz für Städte.
+            seam_clearance_m: 800,
             network: (
                 rail_max_rise_permille: 25,
                 rail_detour_percent: 30,

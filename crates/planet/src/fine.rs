@@ -15,6 +15,7 @@ use crate::generate::{Biome, World, ring};
 use crate::noise::value3_at;
 use crate::rng::splitmix64;
 use crate::site::{ChartPos, Ground, GroundSample, RiverCourse, SiteGround};
+use grid::GridPos;
 use std::sync::OnceLock;
 
 /// Fixed-point one of the blend fields.
@@ -144,6 +145,11 @@ const HALO: i64 = 16;
 
 pub struct Fine {
     pub chart: Chart,
+    /// The chart's origin in space and every node relative to it, in
+    /// decimetres: between the nodes the sphere is as good as flat (it
+    /// bulges by millimetres), so points in space are read from these.
+    centre: [i64; 3],
+    points: Vec<[i32; 3]>,
     pub params: FineParams,
     seed: u64,
     half: i64,
@@ -289,7 +295,11 @@ pub fn hill_noise(p: &FineParams, seed: u64, q: [i64; 3]) -> (i64, i64) {
 pub enum Base {
     /// Sea floor or lake.
     Water(Spot),
-    Land { h: i64, shore: bool, relief: i64 },
+    Land {
+        h: i64,
+        shore: bool,
+        relief: i64,
+    },
 }
 
 /// Sea floor, lake or land with hills from the coarse values at a point.
@@ -365,10 +375,22 @@ impl FineParams {
 }
 
 impl Fine {
-    /// Fine terrain around a coarse cell, usually the cell of a city.
-    pub fn new(world: &World, cell: u32, params: &FineParams) -> Fine {
-        let grid = &world.grid;
-        let chart = Chart::new(grid.dirs[cell as usize], grid.radius_m);
+    /// Fine terrain around the centre of a coarse cell.
+    pub fn at_cell(world: &World, cell: u32, params: &FineParams) -> Fine {
+        let g = &world.build_grid;
+        let origin = g.snap(
+            g.locate_mm(world.grid.dirs[cell as usize]),
+            grid::Step::Large,
+        );
+        Fine::new(world, origin, params)
+    }
+
+    /// Fine terrain around an origin on the building grid, usually that of
+    /// a city. Chart points are offsets from it in grid decimetres.
+    pub fn new(world: &World, origin: GridPos, params: &FineParams) -> Fine {
+        let chart = Chart::new(&world.build_grid, origin);
+        let centre = chart.on_sphere(ChartPos { x_dm: 0, y_dm: 0 });
+        let cell = world.grid.cell_of(centre);
         let p = params.clone();
         let step = p.node_m * 10;
         let half = p.half_m * 10;
@@ -378,6 +400,8 @@ impl Fine {
         let seed = noise_seed(world);
         let mut f = Fine {
             chart,
+            centre,
+            points: Vec::with_capacity((n * n) as usize),
             params: p,
             seed,
             half,
@@ -412,10 +436,13 @@ impl Fine {
         for j in 0..self.n {
             for i in 0..self.n {
                 let (x, y) = (self.origin + i * self.step, self.origin + j * self.step);
-                let v = normalize(self.chart.on_sphere(ChartPos {
+                let on = self.chart.on_sphere(ChartPos {
                     x_dm: x as i32,
                     y_dm: y as i32,
-                }));
+                });
+                self.points
+                    .push(std::array::from_fn(|k| (on[k] - self.centre[k]) as i32));
+                let v = normalize(on);
                 let c = coarse_at(world, v, p.sea_depth_max_dm, &mut near, |_, _| {});
                 let mut s = c.sign;
                 let mut lake = c.lake;
@@ -474,11 +501,21 @@ impl Fine {
         )
     }
 
-    /// Point of the chart on the sphere, the place the noise is read at.
+    /// Point of the chart in space, decimetres from the planet's centre:
+    /// the place the noise is read at.
     fn space(&self, x: i64, y: i64) -> [i64; 3] {
-        self.chart.on_sphere(ChartPos {
-            x_dm: x as i32,
-            y_dm: y as i32,
+        let (fx, fy) = (x - self.origin, y - self.origin);
+        let i = (fx / self.step).clamp(0, self.n - 2);
+        let j = (fy / self.step).clamp(0, self.n - 2);
+        let (u, v) = (fx - i * self.step, fy - j * self.step);
+        let k = (j * self.n + i) as usize;
+        let n = self.n as usize;
+        let st = self.step;
+        std::array::from_fn(|c| {
+            let at = |k: usize| i64::from(self.points[k][c]);
+            let top = at(k) * (st - u) + at(k + 1) * u;
+            let bottom = at(k + n) * (st - u) + at(k + n + 1) * u;
+            self.centre[c] + (top * (st - v) + bottom * v) / (st * st)
         })
     }
 
@@ -675,7 +712,7 @@ impl Fine {
             }
             let v: [i64; 3] =
                 std::array::from_fn(|k| d[k] + ((e[k] - d[k]) * jx + (n[k] - d[k]) * jy) / 1000);
-            let at = self.chart.project(v)?;
+            let at = self.chart.project(v);
             Some((i64::from(at.x_dm), i64::from(at.y_dm)))
         };
 
@@ -692,9 +729,15 @@ impl Fine {
             .iter()
             .map(|&c| {
                 let coarse = i64::from(world.surface_dm[c as usize]);
-                let here = node(c)
-                    .filter(|&(x, y)| x.abs() <= self.half && y.abs() <= self.half)
-                    .map_or(coarse, |(x, y)| self.plain(x, y));
+                // Past the edge the fine ground is not known: the river
+                // keeps the level of the edge it comes from or goes to,
+                // so that it does not fall off the chart.
+                let here = node(c).map_or(coarse, |(x, y)| {
+                    self.plain(
+                        x.clamp(-self.half, self.half),
+                        y.clamp(-self.half, self.half),
+                    )
+                });
                 here - p.river_incision_dm
             })
             .collect();
@@ -1041,7 +1084,7 @@ mod tests {
                 let w = attempt_world(seed, 0, &small());
                 w.cities
                     .iter()
-                    .map(|c| Fine::new(&w, c.cell, &params))
+                    .map(|c| Fine::new(&w, c.origin, &params))
                     .collect::<Vec<_>>()
             })
             .collect()
@@ -1052,8 +1095,8 @@ mod tests {
         let w = attempt_world(5, 0, &small());
         let p = FineParams::default();
         let (a, b) = (
-            Fine::new(&w, w.cities[0].cell, &p),
-            Fine::new(&w, w.cities[0].cell, &p),
+            Fine::new(&w, w.cities[0].origin, &p),
+            Fine::new(&w, w.cities[0].origin, &p),
         );
         for k in -40..40 {
             let q = at(k * 1_370, k * -910 + 333);
@@ -1107,7 +1150,7 @@ mod tests {
                 .filter(|&c| w.river[c as usize])
                 .collect();
             for &c in rivers.iter().step_by((rivers.len() / 2).max(1)).take(2) {
-                all.push(Fine::new(&w, c, &params));
+                all.push(Fine::at_cell(&w, c, &params));
             }
         }
         for f in all {

@@ -136,8 +136,7 @@ mod tests {
         let dirs = tile_dirs(1, 0, 0, 0, n);
         let k = |i: u32, j: u32| dirs[(j * (n + 1) + i) as usize];
         for (i, j) in [(0, 0), (5, 9), (n - 1, n - 1)] {
-            let mid: V3 =
-                std::array::from_fn(|a| (k(i, j)[a] + k(i + 1, j + 1)[a]) / 2);
+            let mid: V3 = std::array::from_fn(|a| (k(i, j)[a] + k(i + 1, j + 1)[a]) / 2);
             let cell = w.grid.cell_of(mid);
             assert_eq!(cell, n * n + j * n + i);
         }
@@ -152,9 +151,9 @@ mod tests {
         let (mut land, mut sea) = (0, 0);
         for c in (0..w.grid.cells()).step_by(7) {
             // Deep inside land or sea the centre of a cell is what the cell is.
-            let same = w.grid.nbr[c]
-                .iter()
-                .all(|&n| n != crate::NONE && (w.height_dm[n as usize] > 0) == (w.height_dm[c] > 0));
+            let same = w.grid.nbr[c].iter().all(|&n| {
+                n != crate::NONE && (w.height_dm[n as usize] > 0) == (w.height_dm[c] > 0)
+            });
             if !same {
                 continue;
             }
@@ -178,8 +177,7 @@ mod tests {
         let globe = Globe::new(&w, &params, AMP);
         let mut near = Vec::new();
         // Walk 40 km over land in steps of 20 m.
-        let town = w.cities[0].cell;
-        let chart = Chart::new(w.grid.dirs[town as usize], w.grid.radius_m);
+        let chart = Chart::new(&w.build_grid, w.cities[0].origin);
         let mut last: Option<i32> = None;
         for k in 0..2000 {
             let p = ChartPos {
@@ -189,7 +187,11 @@ mod tests {
             let dir = crate::cube::normalize(chart.on_sphere(p));
             let (s, _) = globe.spot(dir, &mut near);
             if let Some(l) = last {
-                assert!((s.height_dm - l).abs() <= 150, "step at {k}: {l} -> {}", s.height_dm);
+                assert!(
+                    (s.height_dm - l).abs() <= 150,
+                    "step at {k}: {l} -> {}",
+                    s.height_dm
+                );
             }
             last = Some(s.height_dm);
         }
@@ -209,8 +211,13 @@ mod tests {
         let mut near = Vec::new();
         let (mut seen, mut close) = (0, 0);
         for city in &w.cities {
-            let fine = Fine::new(&w, city.cell, &params);
-            for (x, y) in [(29_000, 0), (-29_000, 12_000), (0, -29_000), (21_000, 21_000)] {
+            let fine = Fine::new(&w, city.origin, &params);
+            for (x, y) in [
+                (29_000, 0),
+                (-29_000, 12_000),
+                (0, -29_000),
+                (21_000, 21_000),
+            ] {
                 let p = ChartPos { x_dm: x, y_dm: y };
                 let a = fine.spot(p);
                 let dir = crate::cube::normalize(fine.chart.on_sphere(p));
@@ -225,6 +232,9 @@ mod tests {
             }
         }
         assert!(seen >= 8, "only {seen} dry points");
-        assert!(close * 10 >= seen * 7, "{close} of {seen} points within 6 m");
+        assert!(
+            close * 10 >= seen * 7,
+            "{close} of {seen} points within 6 m"
+        );
     }
 }

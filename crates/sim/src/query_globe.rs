@@ -1,6 +1,6 @@
-//! Queries that put the flat charts of the cities on the globe: where each
-//! chart lies, points from chart to globe and back, and the ground of the
-//! whole planet as tiles in levels of detail.
+//! Queries that put the cities on the globe: where each city's origin lies
+//! on the building grid, local points to the globe and back, and the ground
+//! of the whole planet as tiles in levels of detail.
 
 use crate::game::Game;
 use crate::query::{QueryError, arg_i64, arg_u64};
@@ -80,53 +80,63 @@ impl Game {
                         .unwrap_or(0)
                 };
                 let outline = hull((0..st.nodes.len()).filter(|&k| built[k]).map(at).collect());
+                let g = &land.grid;
+                let origin = fine.chart.origin;
+                let row = g.row_of(origin);
+                let (south, north) = land.seam_rows(i as u8);
                 json!({
                     "city": c.id,
                     "face": i,
-                    "origin_dm": fine.chart.space(ChartPos { x_dm: 0, y_dm: 0 }),
-                    "anchor": fine.chart.anchor,
-                    "east": fine.chart.east,
-                    "north": fine.chart.north,
+                    "origin": {"x_dm": origin.x_dm, "y_dm": origin.y_dm},
+                    "band": g.band_of_row(row).0,
+                    "row": row,
+                    "col": g.col_of(origin),
+                    "rows_to_seam": {"south": south, "north": north},
+                    "row_factor_ppm": g.row_factor_ppm(row),
+                    "lat_udeg": g.lat_udeg(origin),
+                    "lon_udeg": g.lon_udeg(origin),
+                    "time_zone": g.time_zone(origin),
+                    "point_mm": g.point_mm(origin, 0),
                     "half_m": fine.params.half_m,
                     "footprint": {
                         "radius_dm": reach(&|k| built[k]),
                         "planned_radius_dm": reach(&|_| true),
                         "outline": outline.iter().map(|p| [p.0, p.1]).collect::<Vec<_>>(),
-                        "outline_dirs": outline.iter().map(|p| {
-                            millionths(planet::cube::normalize(fine.chart.on_sphere(ChartPos {
+                        "outline_grid": outline.iter().map(|p| {
+                            let at = fine.chart.grid_pos(ChartPos {
                                 x_dm: p.0 as i32,
                                 y_dm: p.1 as i32,
-                            })))
+                            });
+                            [at.x_dm, at.y_dm]
                         }).collect::<Vec<_>>(),
                     },
                 })
             })
             .collect();
         json!({
-            "radius_m": land.world.grid.radius_m,
-            "unit": UNIT,
+            "radius_m": land.grid.params().radius_m,
             "blend_m": land.blend_dm / 10,
             "charts": charts,
         })
     }
 
-    /// A point of a city's chart on the globe, or a point of the globe on
-    /// the chart of the city it belongs to, with the ground there.
+    /// A local point of a city on the globe, or a point of the globe as a
+    /// local point of the city it belongs to, with the ground there.
     pub(crate) fn q_locate(&self, args: &Value) -> Result<Value, QueryError> {
         let land = &self.land;
-        let radius_dm = land.world.grid.radius_m * 10;
+        let g = &land.grid;
         let mut asked = None;
-        let dir = if args.get("city").is_some_and(|c| !c.is_null()) {
+        let at = if args.get("city").is_some_and(|c| !c.is_null()) {
             let city = arg_u64(args, "city")?;
-            let fine = land
-                .charts
-                .get(city as usize)
-                .ok_or(QueryError::NotFound { kind: "city", id: city })?;
+            let fine = land.charts.get(city as usize).ok_or(QueryError::NotFound {
+                kind: "city",
+                id: city,
+            })?;
             let half = fine.params.half_m * 10;
             let coord = |name: &str| {
                 let v = arg_i64(args, name)?;
                 if v.abs() > half {
-                    return Err(invalid(name, "outside the chart of the city"));
+                    return Err(invalid(name, "outside the ground of the city"));
                 }
                 Ok(v as i32)
             };
@@ -135,43 +145,53 @@ impl Game {
                 y_dm: coord("y_dm")?,
             };
             asked = Some((city as usize, p));
-            planet::cube::normalize(fine.chart.on_sphere(p))
+            fine.chart.grid_pos(p)
         } else {
             let pos = args
-                .get("pos_dm")
+                .get("point_mm")
                 .and_then(Value::as_array)
                 .filter(|a| a.len() == 3)
                 .and_then(|a| a.iter().map(Value::as_i64).collect::<Option<Vec<i64>>>())
-                .ok_or_else(|| invalid("pos_dm", "city with x_dm and y_dm, or pos_dm as [x, y, z]"))?;
-            let limit = 4 * radius_dm;
+                .ok_or_else(|| {
+                    invalid(
+                        "point_mm",
+                        "city with x_dm and y_dm, or point_mm as [x, y, z]",
+                    )
+                })?;
+            let limit = 4_000 * i64::from(g.params().radius_m);
             if pos.iter().all(|&v| v == 0) || pos.iter().any(|v| v.abs() > limit) {
-                return Err(invalid("pos_dm", "a point within four radii of the centre, not the centre"));
+                return Err(invalid(
+                    "point_mm",
+                    "a point within four radii of the centre, not the centre",
+                ));
             }
-            planet::cube::normalize([pos[0], pos[1], pos[2]])
+            g.locate_mm([pos[0], pos[1], pos[2]])
         };
+        let sea = g.point_mm(at, 0);
+        let dir = planet::cube::normalize(sea);
         let mut near = Vec::new();
         let terrain = self.terrain();
-        let (sample, at) = match asked {
+        let (sample, ground) = match asked {
             Some(_) => terrain.dress_globe(land.ground_on(dir, asked, &mut near)),
             None => terrain.globe_sample(dir, &mut near),
         };
         let world = &land.world;
-        let cell = at.cell as usize;
+        let cell = ground.cell as usize;
         let country = match world.country[cell] {
             planet::generate::NO_COUNTRY => None,
             pc => self.planet_countries()[usize::from(pc)],
         };
-        let up = radius_dm + i64::from(sample.height_dm);
         Ok(json!({
+            "grid": {"x_dm": at.x_dm, "y_dm": at.y_dm},
             "dir": millionths(dir),
-            "pos_dm": dir.map(|v| v * radius_dm / UNIT),
-            "surface_dm": dir.map(|v| v * up / UNIT),
+            "point_mm": sea,
+            "surface_mm": g.point_mm(at, i64::from(sample.height_dm) * 100),
             "height_dm": sample.height_dm,
             "water_dm": sample.water_dm,
             "ground": sample.ground.as_str(),
             "biome": crate::land::biome_name(world.biome[cell]),
             "country": country,
-            "chart": at.chart.map(|(city, p, share)| json!({
+            "chart": ground.chart.map(|(city, p, share)| json!({
                 "city": self.state.cities[city].id,
                 "x_dm": p.x_dm,
                 "y_dm": p.y_dm,
@@ -243,7 +263,7 @@ impl Game {
         let from = |t: u32| 2 * i64::from(t) * i64::from(n) - den;
         let mut out = json!({
             "face": face, "level": level, "x": tx, "y": ty, "n": n,
-            "radius_m": world.grid.radius_m,
+            "radius_m": self.land.grid.params().radius_m,
             "axes": {"normal": normal, "u": u, "v": v},
             "span": {
                 "u": [from(tx), from(tx + 1)],

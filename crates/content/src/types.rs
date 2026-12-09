@@ -431,6 +431,12 @@ impl WorldGen {
             out.push((format!("{name}.front_m.0"), p.front_m.0));
             out.push((format!("{name}.front_m.1"), p.front_m.1));
         }
+        for (name, p) in &self.planets {
+            out.push((
+                format!("planets.{name}.seam_clearance_m"),
+                p.seam_clearance_m,
+            ));
+        }
         out
     }
 }
@@ -790,6 +796,9 @@ pub struct PlanetGen {
     pub crossing_per_border_m: u32,
     pub crossings_max: u32,
     pub crossing_spacing_m: u32,
+    /// A town centre keeps this distance from the seams of the building
+    /// grid and from the ice caps.
+    pub seam_clearance_m: u32,
     pub network: NetworkGen,
     pub country_area_km2: u32,
     pub lead_biome_km2: u32,
