@@ -642,6 +642,13 @@ pub struct NetGen {
     /// Of a hundred such streets that end in a crossing, in the core as
     /// well: so many are left out, which makes the crossing a T-junction.
     pub cross_percent: u32,
+    /// Grown quarters: the core, and land with water within
+    /// `grown_reach_m` or rising by more than `grown_slope_permille`
+    /// across twice that reach. There so many of a hundred streets
+    /// between two blocks are left out, and no lane ends blind.
+    pub grown_percent: u32,
+    pub grown_reach_m: u32,
+    pub grown_slope_permille: u32,
     /// Least length of the footpath behind a cul-de-sac.
     pub path_min_m: u32,
     /// One small square in the core per this many citizens (0: none),

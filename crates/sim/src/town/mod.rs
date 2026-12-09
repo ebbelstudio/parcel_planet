@@ -514,7 +514,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     );
     let core = |q: P| geom::in_core(q, m, centre_radius, p.centre.edge_swing_permille);
     let mut graph = graph;
-    net::loosen(&mut graph, rng, p, site, core);
+    net::loosen(&mut graph, rng, p, site, &mut map, core);
     let faces = graph.faces();
     let mut usage: Vec<RoadUse> = graph
         .edges

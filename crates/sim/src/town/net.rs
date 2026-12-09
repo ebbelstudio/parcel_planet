@@ -1087,6 +1087,7 @@ pub fn loosen(
     rng: &mut Rng,
     p: &StreetGen,
     site: &Site<'_>,
+    map: &mut SiteMap<'_, '_>,
     core: impl Fn(P) -> bool,
 ) {
     let n = &p.net;
@@ -1102,6 +1103,7 @@ pub fn loosen(
         court_percent: u64::from(n.court_percent),
         merge_percent: u64::from(n.merge_percent),
         cross_percent: u64::from(n.cross_percent),
+        grown_percent: u64::from(n.grown_percent),
         court: dm(p.turn_square_m) / 2,
         lane_min: dm(p.dead_end_min_m),
         path_min: dm(n.path_min_m),
@@ -1111,5 +1113,26 @@ pub fn loosen(
         squares,
         square_side: (dm(n.square_side_m.0), dm(n.square_side_m.1)),
     };
-    graph.loosen(rng, half, cell, &l, core);
+    // Grown quarters: water within reach, or the land rises around.
+    let reach = dm(n.grown_reach_m);
+    let grown = |q: P| {
+        let around = [
+            (1, 0),
+            (1, 1),
+            (0, 1),
+            (-1, 1),
+            (-1, 0),
+            (-1, -1),
+            (0, -1),
+            (1, -1),
+        ]
+        .map(|(x, y)| (q.0 + x * reach, q.1 + y * reach));
+        if around.iter().any(|&a| map.kind(a) != DRY) {
+            return true;
+        }
+        let heights = around.map(|a| map.height(a));
+        let rise = heights.iter().max().unwrap_or(&0) - heights.iter().min().unwrap_or(&0);
+        rise * 1000 > i64::from(n.grown_slope_permille) * 2 * reach
+    };
+    graph.loosen(rng, half, cell, &l, core, grown);
 }
