@@ -65,7 +65,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
     for (bi, b) in st.blocks.iter().enumerate() {
         let fill = match b.kind {
             BlockKind::Housing if !lived_in[bi] => "#dfe3cf",
-            BlockKind::Market => "#d8c9a8",
+            BlockKind::Market | BlockKind::Square => "#d8c9a8",
             BlockKind::Park => "#9cc47a",
             BlockKind::Green => "#b9d49a",
             // Land of a housing block that no plot holds is its common
@@ -294,7 +294,7 @@ fn dump_city_samples() {
                 .enumerate()
                 .filter_map(|(k, b)| {
                     let tags = match b.kind {
-                        BlockKind::Market => json!({"place": "square"}),
+                        BlockKind::Market | BlockKind::Square => json!({"place": "square"}),
                         BlockKind::Park => json!({"leisure": "park"}),
                         BlockKind::Green => json!({"landuse": "grass"}),
                         BlockKind::Housing => return None,
