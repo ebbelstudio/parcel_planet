@@ -9,7 +9,7 @@
 //! Corners of blocks in the centre get a corner plot with two fronts.
 
 use super::geom::{
-    Grid, P, along, convex_overlap, cross, crossing, dist, dist2, in_core, inside, length,
+    Grid, P, along, angle_diff, convex_overlap, cross, crossing, dist, dist2, in_core, inside, length,
     poly_segment_dist2, step,
 };
 use super::graph::{Face, Graph};
@@ -73,6 +73,9 @@ struct Placer<'i, 's, 't, 'a> {
     near: Vec<u32>,
     /// Plots that keep the outline they were cut with.
     fixed: Vec<bool>,
+    /// Plots in an estate: they grow only with both back corners at once,
+    /// so that a hall's rectangle stays one.
+    rect: Vec<bool>,
     /// A plot that is being reshaped and may overlap its old self.
     skip: Option<u32>,
     /// Plot widths in dm, sorted, without doubles: outside and centre.
@@ -423,7 +426,8 @@ impl<'i> Placer<'i, '_, '_, '_> {
         self.grid.insert(id, lo, hi);
         self.quads.push(quad);
         self.fixed
-            .push(matches!(kind, Kind::Row { town: true } | Kind::Corner));
+            .push(matches!(kind, Kind::Row { town: true } | Kind::Corner | Kind::Hall { .. }) || (self.estate && !matches!(kind, Kind::Row { .. })));
+        self.rect.push(matches!(kind, Kind::Hall { .. }) || (self.estate && !matches!(kind, Kind::Row { .. } | Kind::Corner | Kind::Landmark)));
         let attached = matches!(kind, Kind::Row { .. } | Kind::Corner);
         let band = i64::from(p.stage_m.max(1)) * 10;
         let roll = rng.below(1000) as u32;
@@ -533,6 +537,21 @@ impl<'i> Placer<'i, '_, '_, '_> {
             }
         }
         let (mut s1, narrowest) = found?;
+        // A hall's plot is a rectangle square to the chord of its front, as
+        // on a real estate: no wedges, its sides parallel (Keith, 08.12.2026).
+        let square = matches!(kind, Kind::Hall { .. });
+        let s0 = if square {
+            let chord = angle_of(s1.f.0 - s0.f.0, s1.f.1 - s0.f.1);
+            let back = [chord + 90, chord - 90]
+                .map(|a| a.rem_euclid(360))
+                .into_iter()
+                .min_by_key(|&a| angle_diff(a, s0.back_deg))
+                .unwrap_or(s0.back_deg);
+            s1.back_deg = back;
+            Side { back_deg: back, ..s0 }
+        } else {
+            s0
+        };
         // A town house takes no more land than it stands on.
         // So does a row house on a plot of half a shallow block.
         let least = i64::from(style.depth_min_m) * 10;
@@ -561,11 +580,23 @@ impl<'i> Placer<'i, '_, '_, '_> {
             ..s0
         };
         s1.depth = s1.depth.min(cap);
+        // The hall's plot reaches on to the middle of the block (twice the
+        // hall's depth at most), so that no wedge of land stays behind it.
+        let reach = match kind {
+            Kind::Hall { depth, .. } if !self.open => {
+                let (a, b) = (self.depth(ch, s0.f, s0.back_deg, None), self.depth(ch, s1.f, s1.back_deg, None));
+                a.zip(b).map(|(a, b)| a.min(b).min(depth * 2) / self.module * self.module).filter(|&r| r > depth)
+            }
+            _ => None,
+        };
         let mut quad;
         let (mut d0, mut d1);
         loop {
             (d0, d1) = match fixed {
-                Some(d) if s0.depth.min(s1.depth) >= d => (d, d),
+                Some(d) if s0.depth.min(s1.depth) >= d => {
+                    let r = reach.unwrap_or(d);
+                    (r, r)
+                }
                 Some(_) => return None,
                 // One side much deeper than the other makes a spike.
                 // Depths in whole modules of the building grid.
@@ -573,6 +604,11 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let cap = s0.depth.min(s1.depth) * 3 / 2;
                     let m = self.module;
                     (s0.depth.min(cap) / m * m, s1.depth.min(cap) / m * m)
+                }
+                // A rectangle: both sides alike.
+                None if square => {
+                    let d = s0.depth.min(s1.depth);
+                    (d, d)
                 }
                 // In a block every side reaches its middle, but one side
                 // twice as deep as the other makes a spike there too.
@@ -618,6 +654,14 @@ impl<'i> Placer<'i, '_, '_, '_> {
         }
         // Sides that cross before the back make no plot.
         let sound = |q: &[P; 4]| dist2(q[2], q[3]) >= 30 * 30 && convex(q);
+        if let (Some(d), Some(_)) = (fixed, reach)
+            && (!sound(&quad) || !self.fits(&quad))
+        {
+            // Not so far back, then: the hall's own depth.
+            (d0, d1) = (d, d);
+            quad[2] = step(s1.f, s1.back_deg, d1);
+            quad[3] = step(s0.f, s0.back_deg, d0);
+        }
         if !sound(&quad) || !self.fits(&quad) {
             // Where the plots of another street are in the way, a plot of
             // the least depth may still fit; it grows later if it can.
@@ -642,7 +686,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
             segment,
             // The rectangle for the house in whole modules of the
             // building grid; the outline runs on to the middle.
-            if fixed.is_some() {
+            if let Kind::Hall { depth, .. } = kind {
+                depth
+            } else if fixed.is_some() {
                 d0.min(d1)
             } else {
                 d0.min(d1) / self.module * self.module
@@ -709,6 +755,10 @@ impl<'i> Placer<'i, '_, '_, '_> {
     /// that no strip too narrow for a plot of its own stays empty: the
     /// side at the end of its front, or the one at the start.
     fn extend(&mut self, id: u32, ch: &Chain, to: i64, end: bool) -> bool {
+        // A hall's plot keeps its rectangle; the rest stays open land.
+        if self.estate && self.fixed[id as usize] {
+            return false;
+        }
         let (f, back_deg) = self.edge(ch, to);
         let q = self.quads[id as usize];
         let old = if end {
@@ -788,7 +838,7 @@ impl<'i> Placer<'i, '_, '_, '_> {
             })
             .collect();
         let mut active: Vec<u32> = (0..self.plots.len() as u32)
-            .filter(|&i| !self.fixed[i as usize] && self.plots[i as usize].block.is_some())
+            .filter(|&i| (!self.fixed[i as usize] || self.rect[i as usize]) && self.plots[i as usize].block.is_some())
             .collect();
         while !active.is_empty() {
             let mut next = Vec::with_capacity(active.len());
@@ -810,6 +860,9 @@ impl<'i> Placer<'i, '_, '_, '_> {
                     let (Some(b1), Some(b0)) = (b1, b0) else {
                         continue;
                     };
+                    if i > 0 && self.rect[id as usize] {
+                        break;
+                    }
                     let quad = [q[0], q[1], b1, b0];
                     // One side may not run away from the other.
                     let (d1, d0) = (dist(q[1], b1), dist(q[0], b0));
@@ -1190,6 +1243,7 @@ pub fn cut(inp: &Input<'_>, map: &mut SiteMap<'_, '_>, rng: &mut Rng) -> Vec<Plo
         road_grid: Grid::new(inp.m.0, inp.m.1, half, 300),
         near: Vec::new(),
         fixed: Vec::new(),
+        rect: Vec::new(),
         skip: None,
         module: i64::from(inp.module_m.max(1)) * 10,
         row_picks: if inp.row_fronts_m.is_empty() {

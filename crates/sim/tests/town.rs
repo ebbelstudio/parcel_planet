@@ -817,7 +817,14 @@ fn fullness(st: &CityStreets, misses: &mut Vec<(f64, f64)>) -> (i64, i64, i64) {
         }
     }
     let (mut inner, mut inner_on, mut edge, mut edge_on) = (0i64, 0i64, 0i64, 0i64);
-    for (b, _) in st.blocks.iter().zip(&built).filter(|(_, built)| **built) {
+    // (Estates are cut in rectangles; the wedges between them stay green,
+    // Keith 08.12.2026.)
+    for (b, _) in st
+        .blocks
+        .iter()
+        .zip(&built)
+        .filter(|(b, built)| **built && b.zone < content::Zone::Trade)
+    {
         let o: Vec<(f64, f64)> = b
             .outline
             .iter()
@@ -929,7 +936,10 @@ fn density(st: &CityStreets) -> (i64, i64) {
         .collect();
     built.sort_by(f64::total_cmp);
     let far = built.get(built.len() * 9 / 10).copied().unwrap_or(0.0);
-    let inner: Vec<_> = st.plots.iter().filter(|p| d(p) < far).collect();
+    // (Land left over in a trade or industrial estate is a green strip
+    // between the yards, drawn as such: no hole between houses.)
+    let estate = |p: &sim::town::Plot| p.block.is_some_and(|b| st.blocks[b as usize].zone >= content::Zone::Trade);
+    let inner: Vec<_> = st.plots.iter().filter(|p| d(p) < far && !estate(p)).collect();
     let empty = inner.iter().filter(|p| p.building.is_none()).count() as i64;
     (
         len as i64 / houses.max(1),
@@ -1812,4 +1822,36 @@ fn plots_stay_inside_their_block() {
         spikes * 100 <= plots,
         "{spikes} of {plots} plots are spikes"
     );
+}
+
+/// A hall stands on a rectangle square to its street, never on a wedge
+/// left over between bent plot lines (Keith, 08.12.2026). The plots cut
+/// for halls are rectangles; a hall that takes another plot of the estate
+/// may still stand askew, until plots are whole cell rectangles of the
+/// building grid (docs/konzepte/bauraster-umstellung.md). The share only
+/// shrinks.
+#[test]
+fn hall_plots_are_rectangles_square_to_the_street() {
+    let g = game(5, 3, 45_000);
+    let (mut halls, mut skew) = (0, Vec::new());
+    for st in &g.state().streets {
+        for p in st.plots.iter().filter(|p| p.hall_yard.is_some()) {
+            halls += 1;
+            let c: Vec<(f64, f64)> = p.outline.iter().map(|&(x, y)| (f64::from(x), f64::from(y))).collect();
+            let worst = (0..4)
+                .map(|i| {
+                    let (a, b, d) = (c[(i + 3) % 4], c[i], c[(i + 1) % 4]);
+                    let (u, v) = ((a.0 - b.0, a.1 - b.1), (d.0 - b.0, d.1 - b.1));
+                    let cos = (u.0 * v.0 + u.1 * v.1) / (u.0.hypot(u.1) * v.0.hypot(v.1)).max(1e-9);
+                    (90.0 - cos.clamp(-1.0, 1.0).acos().to_degrees()).abs()
+                })
+                .fold(0.0, f64::max);
+            if worst > 3.0 {
+                skew.push((p.segment, worst.round()));
+            }
+        }
+    }
+    println!("{} of {halls} hall plots askew", skew.len());
+    assert!(halls >= 10, "{halls} halls");
+    assert!(skew.len() * 4 <= halls, "{} of {halls} hall plots are not square: {skew:?}", skew.len());
 }
