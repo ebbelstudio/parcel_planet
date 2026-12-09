@@ -491,3 +491,15 @@ fn queues_close_up_and_drain_four_cars_per_green() {
     assert!(min_gap >= 1000 * slow, "two cars of a queue set off together ({min_gap} ms)");
 }
 
+
+/// Each city's road net measures east-west lengths with the row factor
+/// of the building grid at the city's origin.
+#[test]
+fn city_nets_use_the_row_factor_at_their_origin() {
+    let g = game(11, 1, 6000);
+    let land = g.land();
+    for ci in 0..g.state().streets.len() {
+        let row = land.grid.row_of(land.origin(ci as u8));
+        assert_eq!(i64::from(g.roads(ci as u16).east_ppm), i64::from(land.grid.row_factor_ppm(row)), "city {ci}");
+    }
+}

@@ -496,7 +496,7 @@ impl Graph {
                 // value of its line towards the corner).
                 let mut sides: [Option<BlockSide>; 4] = [None; 4];
                 let mut from = [i64::MAX; 4];
-                let mut slants: [Option<(BlockSide, i64)>; 4] = [None; 4];
+                let mut slants: [Option<(BlockSide, i64, i64)>; 4] = [None; 4];
                 // Towards the corners south-west, south-east, north-east
                 // and north-west.
                 const TOWARDS: [(i64, i64); 4] = [(-1, -1), (1, -1), (1, 1), (-1, 1)];
@@ -518,8 +518,14 @@ impl Graph {
                             usage: RoadUse::Street,
                             segment: e,
                         };
-                        if slants[k].replace((side, cx * a.0 + cy * a.1)).is_some() {
-                            return None;
+                        // Streets from beyond the diagonal cut it into
+                        // stretches: the side names the first of them.
+                        let (line, at) = (cx * a.0 + cy * a.1, dx.signum() * a.0);
+                        match &mut slants[k] {
+                            Some((_, l, _)) if *l != line => return None,
+                            Some((first, _, from)) if at < *from => (*first, *from) = (side, at),
+                            Some(_) => {}
+                            none => *none = Some((side, line, at)),
                         }
                         continue;
                     }
@@ -554,7 +560,7 @@ impl Graph {
                 // street is wide across.
                 let mut lines = [None; 4];
                 for k in 0..4 {
-                    let Some((side, at)) = slants[k] else {
+                    let Some((side, at, _)) = slants[k] else {
                         continue;
                     };
                     let (cx, cy) = TOWARDS[k];

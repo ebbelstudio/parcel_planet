@@ -28,7 +28,7 @@ Der Wächter `traffic_lanes_match_the_drawn_streets` hält die Werte in `balance
 ## Routen
 
 - A* über die Spuren nach Fahrzeit bei freier Straße. Die Geschwindigkeit hängt an der Straßenklasse (30, 40, 50 km/h), in Kreuzungen gilt 15 km/h.
-- **Bauraster (09.12.2026):** Spuren, Kreuzungen und Positionen liegen in Rasterdezimetern. Fahrzeiten rechnen mit echter Länge: Ost-West zählt ein Rasterdezimeter den Zeilenfaktor (`row_factor_ppm`, 950.000 bis 1.050.000 ppm) am Ursprung der Stadt, Nord-Süd genau 10 cm (`RoadNet::east_ppm`, je Spur `ratio_ppm`). Bis die Städte ihren Ursprung im Raster tragen, ist der Faktor 1. Test `travel_times_follow_the_row_factor_of_the_grid`.
+- **Bauraster (09.12.2026):** Spuren, Kreuzungen und Positionen liegen in Rasterdezimetern. Fahrzeiten rechnen mit echter Länge: Ost-West zählt ein Rasterdezimeter den Zeilenfaktor (`row_factor_ppm`, 950.000 bis 1.050.000 ppm) am Ursprung der Stadt, Nord-Süd genau 10 cm (`RoadNet::east_ppm`, je Spur `ratio_ppm`). Test `travel_times_follow_the_row_factor_of_the_grid`. Seit dem Stadtursprung auf dem Raster (Land::origin) gilt je Stadt der Zeilenfaktor an ihrem Ursprung. (Test: city_nets_use_the_row_factor_at_their_origin)
 - Start ist die Zufahrt des Abfahrtsgrundstücks, in eine der beiden Richtungen. Ziel ist die Zufahrt des Zielgrundstücks.
 - Gebäude ohne gebaute Straße an ihrem Grundstück haben keine Route. Ihre Autos fahren dann nach der bisherigen einfachen Reisezeit, ohne Position auf der Straße.
 
