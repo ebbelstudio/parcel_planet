@@ -337,6 +337,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let ranking = ctx.read_single::<RankingBalance>("balance/ranking.ron");
     let fleet = ctx.read_single::<FleetBalance>("balance/fleet.ron");
     let traffic = ctx.read_single::<TrafficBalance>("balance/traffic.ron");
+    let land = ctx.read_single::<LandBalance>("balance/land.ron");
 
     let (
         Some((time, time_src)),
@@ -348,8 +349,9 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         Some((ranking, _)),
         Some((fleet, _)),
         Some((traffic, _)),
+        Some((land, _)),
     ) = (
-        time, citizens, prices, economy, licenses, customs, ranking, fleet, traffic,
+        time, citizens, prices, economy, licenses, customs, ranking, fleet, traffic, land,
     )
     else {
         return Err(ctx.issues);
@@ -379,6 +381,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
             ranking,
             fleet,
             traffic,
+            land,
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
@@ -434,12 +437,44 @@ fn validate_ranking(ctx: &mut Ctx<'_>, c: &ContentSet) {
     }
 }
 
+fn validate_land(ctx: &mut Ctx<'_>, l: &LandBalance) {
+    let mut err = |field: &str, msg: &str| ctx.entry_error("balance", "land", field, msg);
+    if l.fine_m == 0 || l.cell_m == 0 || !l.cell_m.is_multiple_of(l.fine_m) {
+        err("cell_m", "cell_m must be a whole multiple of fine_m, both above 0");
+    }
+    if l.min_side_m == 0 || l.min_side_m > l.max_side_m || !l.min_side_m.is_multiple_of(l.fine_m.max(1)) {
+        err("min_side_m", "needs 0 < min_side_m <= max_side_m, in whole fine_m");
+    }
+    if l.max_rects == 0 || l.sample_m == 0 {
+        err("max_rects", "max_rects and sample_m must be greater than 0");
+    }
+    if l.price_cents_per_m2 <= 0 || l.levelling_cents_per_m3 < 0 || l.centre_radius_m == 0 {
+        err("price_cents_per_m2", "prices must be positive and centre_radius_m above 0");
+    }
+    if l.tax_ppm_per_day < 0 || l.tax_extra_ppm_per_km2 < 0 {
+        err("tax_ppm_per_day", "land tax rates must not be negative");
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for s in &l.sites {
+        if !seen.insert(s.id.as_str()) {
+            err("sites", &format!("site {} appears twice", s.id));
+        }
+        if !is_valid_text_key(&s.name_key) || !protocol::ids::is_valid_content_id(&s.id) {
+            err("sites", &format!("site {}: id or name_key is not valid", s.id));
+        }
+        if s.min_width_m > s.min_length_m || s.min_length_m > l.max_side_m {
+            err("sites", &format!("site {}: needs min_width_m <= min_length_m <= max_side_m", s.id));
+        }
+    }
+}
+
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
     validate_ranking(ctx, c);
     validate_fleet(ctx, &c.balance.fleet);
     validate_traffic(ctx, &c.balance.traffic);
     validate_customs(ctx, c);
+    validate_land(ctx, &c.balance.land);
     let l = &c.balance.licenses;
     if l.base_price_cents <= 0 || l.fee_cents < 0 {
         ctx.entry_error(

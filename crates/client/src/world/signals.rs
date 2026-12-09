@@ -17,18 +17,28 @@ pub struct Plan {
     pub offset_ms: u64,
     pub green_from_ms: u64,
     pub green_ms: u64,
+    /// After the green the junction clears (`car_clear_ms`): amber, then all red.
+    pub clear_ms: u64,
 }
 
 impl Plan {
-    /// Lamp lit at `ms`: 0 red, 1 amber, 2 green.
+    /// Lamp lit at `ms`: 0 red, 1 amber, 2 green. The game's green shows
+    /// green; the first `amber_share` of its clearing phase amber, the rest
+    /// of it red (all red while the junction empties).
     pub fn lamp(&self, ms: u64, amber_share: f32) -> usize {
         let phase = (ms + self.offset_ms) % self.cycle_ms.max(1);
-        let into = phase.wrapping_sub(self.green_from_ms);
-        if phase < self.green_from_ms || into >= self.green_ms {
+        if phase < self.green_from_ms {
             return 0;
         }
-        let amber = (self.green_ms as f32 * amber_share) as u64;
-        if into + amber >= self.green_ms { 1 } else { 2 }
+        let into = phase - self.green_from_ms;
+        let amber = (self.clear_ms as f32 * amber_share) as u64;
+        if into < self.green_ms {
+            2
+        } else if into < self.green_ms + amber {
+            1
+        } else {
+            0
+        }
     }
 }
 
@@ -49,10 +59,11 @@ pub fn read(v: &Value) -> Vec<GameSignal> {
         .filter_map(|s| {
             let n = |k: &str| s[k].as_u64();
             let (cycle_ms, offset_ms, green_ms) = (n("cycle_ms")?, n("offset_ms")?, n("car_green_ms")?);
+            let clear_ms = n("car_clear_ms").unwrap_or(0);
             let arms = s["arms"]
                 .as_array()?
                 .iter()
-                .filter_map(|a| Some((a["heading_deg"].as_f64()?, Plan { cycle_ms, offset_ms, green_from_ms: a["green_from_ms"].as_u64()?, green_ms })))
+                .filter_map(|a| Some((a["heading_deg"].as_f64()?, Plan { cycle_ms, offset_ms, green_from_ms: a["green_from_ms"].as_u64()?, green_ms, clear_ms })))
                 .collect();
             Some(GameSignal { at: (s["at"][0].as_f64()? / 10.0, s["at"][1].as_f64()? / 10.0), arms })
         })
@@ -155,16 +166,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn lights_show_green_then_amber_then_red_by_the_plan() {
-        let p = Plan { cycle_ms: 100, offset_ms: 10, green_from_ms: 20, green_ms: 50 };
-        // phase = ms + 10: green from phase 20 to 70, amber the last 10
-        assert_eq!(p.lamp(5, 0.2), 0);
-        assert_eq!(p.lamp(10, 0.2), 2);
-        assert_eq!(p.lamp(49, 0.2), 2);
-        assert_eq!(p.lamp(50, 0.2), 1);
-        assert_eq!(p.lamp(59, 0.2), 1);
-        assert_eq!(p.lamp(60, 0.2), 0);
-        assert_eq!(p.lamp(110, 0.2), 2, "the cycle repeats");
+    fn lights_show_green_then_amber_and_all_red_while_the_junction_clears() {
+        let p = Plan { cycle_ms: 100, offset_ms: 10, green_from_ms: 20, green_ms: 40, clear_ms: 20 };
+        // phase = ms + 10: green from phase 20 to 60, clearing to 80 (amber the first 3/4)
+        assert_eq!(p.lamp(5, 0.75), 0);
+        assert_eq!(p.lamp(10, 0.75), 2);
+        assert_eq!(p.lamp(49, 0.75), 2);
+        assert_eq!(p.lamp(50, 0.75), 1);
+        assert_eq!(p.lamp(64, 0.75), 1);
+        assert_eq!(p.lamp(65, 0.75), 0, "all red at the end of the clearing");
+        assert_eq!(p.lamp(80, 0.75), 0);
+        assert_eq!(p.lamp(110, 0.75), 2, "the cycle repeats");
     }
 
     #[test]

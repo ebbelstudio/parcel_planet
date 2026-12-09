@@ -15,6 +15,7 @@
 pub mod agents;
 pub mod anim;
 pub mod blocks;
+pub mod build_grid;
 pub mod daylight;
 pub mod estate;
 pub mod doors;
@@ -23,6 +24,7 @@ pub mod camera;
 pub mod cover;
 pub mod frame;
 pub mod house_doors;
+pub mod lots;
 pub mod minimap;
 pub mod models;
 pub mod parked;
@@ -139,6 +141,8 @@ pub struct CityView {
     pub parking: Value,
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
+    /// Code houses whose footprint from the game was not whole grid cells.
+    pub code_houses_off_cells: usize,
     /// Sheds and rear houses at the back of the yards.
     pub outbuildings: usize,
     /// Shops, kiosks and workshops drawn in the ground floor of a house.
@@ -200,12 +204,14 @@ struct WorldMaterials {
     terrain: Handle<TerrainMaterial>,
     water: Handle<StandardMaterial>,
     road: Handle<StandardMaterial>,
+    grid: Handle<build_grid::GridMaterial>,
 }
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "terrain.wesl");
         embedded_asset!(app, "water.wesl");
+        embedded_asset!(app, "build_grid.wesl");
         embedded_asset!(app, "water_prepass.wesl");
         sea::add_render_systems(app);
         let style = match WorldStyle::builtin() {
@@ -222,8 +228,10 @@ impl Plugin for WorldPlugin {
         app.add_plugins((
             MaterialPlugin::<TerrainMaterial>::default(),
             MaterialPlugin::<sea::WaterMaterial>::default(),
+            MaterialPlugin::<build_grid::GridMaterial>::default(),
             anim::FigurePlugin { root: self.root.clone() },
             doors::DoorPlugin { root: self.root.clone() },
+            lots::LotPlugin,
         ))
             .insert_resource(style)
             .insert_resource(palette)
@@ -236,6 +244,7 @@ impl Plugin for WorldPlugin {
             })
             .init_resource::<SimEvents>()
             .init_resource::<agents::Travellers>()
+            .init_resource::<build_grid::BuildMode>()
             .add_systems(Startup, (setup_world, crate::new_game::spawn_world_hud, minimap::spawn))
             .add_systems(
                 Update,
@@ -269,7 +278,7 @@ impl Plugin for WorldPlugin {
                 (
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
-                    camera::control.run_if(minimap::pointer_free),
+                    camera::control.run_if(minimap::pointer_free).run_if(lots::camera_free),
                     (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
@@ -278,6 +287,7 @@ impl Plugin for WorldPlugin {
                     daylight::update.after(advance_sim),
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
+                    (build_grid::keys, build_grid::pointer, build_grid::update).chain().after(camera::place),
                 ),
             );
     }
@@ -354,6 +364,7 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<CityView>();
     world.remove_resource::<HeightGrid>();
     world.remove_resource::<WorldFrame>();
+    world.remove_resource::<build_grid::GridFrame>();
     world.remove_resource::<sea::Sea>();
     world.remove_resource::<sea::WaveUpload>();
     world.remove_resource::<models::StaticInstances>();
@@ -397,6 +408,13 @@ fn build_world(world: &mut World, running: Option<Running>) {
             if let Some(mut badge) = world.get_resource_mut::<crate::new_game::WorldSeed>() {
                 badge.0 = game_seed.or(Some(seed));
             }
+            let city_info = link
+                .query("city.list", &json!({}))
+                .ok()
+                .and_then(|l| l["cities"].as_array()?.iter().find(|c| c["city"].as_u64() == Some(link.city)).cloned())
+                .unwrap_or_default();
+            let grid_info = link.query("grid.info", &json!({})).unwrap_or_default();
+            world.insert_resource(build_grid::GridFrame::from_answers(&grid_info, &city_info));
             world.insert_resource(link);
             world.insert_resource(view);
             world.insert_resource(frame);
@@ -575,10 +593,14 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
     });
     let night = daylight::NightMaterials::new(&mut mats);
     world.insert_resource(night);
+    let grid = build_grid::material(style, palette);
+    let grid = world.resource_mut::<Assets<build_grid::GridMaterial>>().add(grid);
+    world.insert_resource(build_grid::GridHandle(grid.clone()));
     world.insert_resource(WorldMaterials {
         terrain,
         water,
         road,
+        grid,
     });
 }
 
@@ -785,6 +807,7 @@ fn start_game(
         unpainted_stands: streets.unpainted_stands,
         parking: Value::Null,
         code_houses: 0,
+        code_houses_off_cells: 0,
         outbuildings: 0,
         ground_trades: 0,
         halls: 0,
@@ -837,6 +860,16 @@ fn wealth_level(w: Option<content::Wealth>) -> u8 {
 /// corner type, or a home of another form (blocks of flats) on a row plot.
 fn joined(ty: &content::Building, attached: bool) -> bool {
     matches!(ty.form, content::BuildingForm::Row | content::BuildingForm::Corner) || (attached && ty.kind == content::BuildingKind::Home)
+}
+
+/// The lot on whole cells of the planet grid; notes its size from the game
+/// in `off` when that had to change.
+fn on_cells(lot: procgen::building::Lot, kit: &procgen::Kit, off: &mut Vec<(f32, f32)>) -> procgen::building::Lot {
+    let snapped = lot.on_grid(kit);
+    if (snapped.w - lot.w).abs() > 0.01 || (snapped.d - lot.d).abs() > 0.01 {
+        off.push((lot.w, lot.d));
+    }
+    snapped
 }
 
 /// The lot for the building kit if building `id` (type `ty`) on plot `p`
@@ -959,6 +992,7 @@ fn populate(
     let mut gates: HashMap<u64, (f32, f32)> = HashMap::default();
     let mut hall_openings: HashMap<u64, estate::Openings> = HashMap::default();
     let mut code_count = 0usize;
+    let mut off_cells = Vec::new();
     let mut plot_wealth: HashMap<u64, u8> = HashMap::default();
     for b in list["buildings"].as_array().into_iter().flatten() {
         let id = b["building"].as_u64().unwrap_or(0);
@@ -1042,7 +1076,11 @@ fn populate(
         };
         // row and corner homes on a plot: some are built by the kit
         if let Some((p, lot)) = plot.and_then(|p| Some((p, code_lot(ty, p, id, &style.code_houses)?))) {
-            let ((x, y), w, d) = p.house.expect("code_lot needs a house place");
+            let ((x, y), _, _) = p.house.expect("code_lot needs a house place");
+            // whole cells of the planet grid; the game's footprints should
+            // already be, `code_houses_off_cells` counts those that were not
+            let lot = on_cells(lot, &kit, &mut off_cells);
+            let (w, d) = (lot.w, lot.d);
             let design = procgen::building::Design::roll(&kit, seed, &lot);
             let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
             keepout.add((x, y), f64::from(w.hypot(d)) / 2.0 + 1.0);
@@ -1119,6 +1157,7 @@ fn populate(
         let mesh = if rear {
             let wealth = plot_wealth.get(&p.id).copied().unwrap_or(0);
             let lot = procgen::building::Lot::new(w, d, procgen::building::Use::Home, wealth, key).storeys(style.code_houses.storeys.0);
+            let lot = on_cells(lot, &kit, &mut off_cells);
             procgen::building::house(&kit, seed, &lot)
         } else {
             procgen::building::shed(&kit, seed, w, d, key)
@@ -1134,6 +1173,10 @@ fn populate(
         view.outbuildings += 1;
     }
     view.code_houses = code_count;
+    view.code_houses_off_cells = off_cells.len();
+    if !off_cells.is_empty() {
+        warn!(system = "client", count = off_cells.len(), sizes = ?&off_cells[..off_cells.len().min(8)], "code houses not on whole grid cells");
+    }
     if !code_houses.is_empty() {
         let material = world.resource::<WorldMaterials>().road.clone();
         for (chunk, mesh) in code_houses {
@@ -1418,6 +1461,7 @@ fn build_chunks(
     style: Res<WorldStyle>,
     materials: Res<WorldMaterials>,
     night: Res<daylight::NightMaterials>,
+    build: Res<build_grid::BuildMode>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let n = style.chunk_cells;
@@ -1426,13 +1470,14 @@ fn build_chunks(
             return;
         };
         let rect = (ci * n, cj * n, (ci + 1) * n, (cj + 1) * n);
-        let ground = terrain::terrain_mesh(&grid, &frame, rect, -style.sea.deep_m);
+        let ground = meshes.add(terrain::terrain_mesh(&grid, &frame, rect, -style.sea.deep_m));
         let mut chunk = commands.spawn((
-            Mesh3d(meshes.add(ground)),
+            Mesh3d(ground.clone()),
             MeshMaterial3d(materials.terrain.clone()),
             Transform::IDENTITY,
             Name::new(format!("terrain {ci},{cj}")),
         ));
+        chunk.with_child(build_grid::overlay_bundle(ground, materials.grid.clone(), &style, build.on));
         if let Some(road) = view.streets.remove(&(ci, cj)) {
             chunk.with_child((
                 Mesh3d(meshes.add(road)),
@@ -1508,6 +1553,7 @@ pub fn stats(world: &mut World) -> Value {
         "plots_with_gateway": view.plot_access.1,
         "end_walls": view.end_walls,
         "code_houses": view.code_houses,
+        "code_houses_off_cells": view.code_houses_off_cells,
         "outbuildings": view.outbuildings,
         "ground_trades": view.ground_trades,
         "halls": view.halls,
@@ -1529,6 +1575,7 @@ pub fn stats(world: &mut World) -> Value {
         "sharp_junctions": view.sharp_junctions,
         "junction_stubs": view.junction_stubs,
         "parking": view.parking,
+        "build": build_grid::state(world),
         "signals": world.get_resource::<signals::SignalStats>().map(|s| json!({"drawn": s.drawn, "following": s.following, "junctions": s.junctions})),
         "cover_pieces": view.cover_pieces,
         "chunks_built": view.chunks_built,
@@ -1736,6 +1783,17 @@ mod tests {
 
     fn row_plot() -> plots::Plot {
         plots::Plot { attached: true, house: Some(((0.0, 0.0), 8.0, 12.0)), ..Default::default() }
+    }
+
+    #[test]
+    fn code_houses_stand_on_whole_grid_cells_and_odd_sizes_are_counted() {
+        let kit = procgen::Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let mut off = Vec::new();
+        let lot = procgen::building::Lot::new(8.0, 12.0, procgen::building::Use::Home, 1, 7);
+        assert_eq!(on_cells(lot, &kit, &mut off), lot);
+        assert!(off.is_empty());
+        let odd = on_cells(procgen::building::Lot::new(9.2, 11.1, procgen::building::Use::Home, 1, 7), &kit, &mut off);
+        assert_eq!((odd.w, odd.d, off), (10.0, 12.0, vec![(9.2, 11.1)]));
     }
 
     #[test]

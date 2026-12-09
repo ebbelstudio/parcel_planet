@@ -46,6 +46,32 @@ Buy the postal licence of a foreign country whose state post is gone. The price 
 }
 ```
 
+### `lot.buy`
+
+Buy land: joined rectangles in grid rows and columns of a city (metres east and north of its grid origin). The lot must not touch water, streets, town plots or other lots, must lie in one band of the planet grid (no seam, no ice) and in one country (abroad only with a licence there). lot.preview gives the rectangles, the price and the problems.
+
+```json
+{
+  "lot.buy": {
+    "city": 0,
+    "rects": [
+      {
+        "x_m": 2400,
+        "y_m": -800,
+        "w_m": 96,
+        "h_m": 64
+      },
+      {
+        "x_m": 2496,
+        "y_m": -800,
+        "w_m": 48,
+        "h_m": 32
+      }
+    ]
+  }
+}
+```
+
 ## Ablehnungen
 
 | Code | Text-Schlüssel |
@@ -63,6 +89,16 @@ Buy the postal licence of a foreign country whose state post is gone. The price 
 | `license.buy.already_licensed` | `reject-license-buy-already-licensed` |
 | `license.buy.locked` | `reject-license-buy-locked` |
 | `license.buy.insufficient_funds` | `reject-license-buy-insufficient-funds` |
+| `lot.buy.unknown_city` | `reject-lot-buy-unknown-city` |
+| `lot.buy.bad_shape` | `reject-lot-buy-bad-shape` |
+| `lot.buy.outside_map` | `reject-lot-buy-outside-map` |
+| `lot.buy.seam` | `reject-lot-buy-seam` |
+| `lot.buy.ice` | `reject-lot-buy-ice` |
+| `lot.buy.water` | `reject-lot-buy-water` |
+| `lot.buy.blocked` | `reject-lot-buy-blocked` |
+| `lot.buy.no_country` | `reject-lot-buy-no-country` |
+| `lot.buy.no_license` | `reject-lot-buy-no-license` |
+| `lot.buy.insufficient_funds` | `reject-lot-buy-insufficient-funds` |
 
 ## Events
 
@@ -169,6 +205,21 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
     "firm": 0,
     "country": 1,
     "price": 2500000
+  }
+}
+```
+
+### `lot.bought`
+
+```json
+{
+  "lot.bought": {
+    "firm": 0,
+    "lot": 0,
+    "city": 0,
+    "country": 0,
+    "area_m2": 7680,
+    "price": 1536000
   }
 }
 ```
@@ -588,5 +639,21 @@ Object counts and estimated simulation memory.
 
 ```json
 {}
+```
+
+### `query.lot.preview`
+
+The lot tool: from drags on the building grid of a city (from and to in metres east and north of the city's grid origin, the first drag is the main rectangle) it gives the rectangles snapped to grid rows and columns (cell_m, fine=true snaps to fine_m; each side at least min_side_m), area, price (ground, levelling estimate), country, street distance, height difference, problems with points (shape, outside, seam, ice, water, street, plot, lot, country, licence) and suitability per facility kind with the reasons. ok=true means command (a lot.buy) can be sent as it is.
+
+```json
+{"firm": 0, "city": 0, "drags": [[2400, -800, 2496, -736], [2496, -800, 2544, -768]], "fine": false}
+```
+
+### `query.firm.lots`
+
+Lots a firm owns: city, country, frame, rectangles, area, price paid and the tick of the purchase.
+
+```json
+{"firm": 0}
 ```
 

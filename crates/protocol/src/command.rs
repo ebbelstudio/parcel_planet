@@ -1,7 +1,7 @@
 //! Commands: the only way to change the game state.
 
 use crate::event::EventEnvelope;
-use crate::ids::{AddOnId, CountryId, FirmId, ParcelTierId, PriceTierId, VehicleModelId};
+use crate::ids::{AddOnId, CityId, CountryId, FirmId, ParcelTierId, PriceTierId, VehicleModelId};
 use crate::reject::Reject;
 use crate::units::Tick;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,18 @@ pub const COMMAND_VERSION: u16 = 1;
 pub enum ServiceRef {
     Parcel(ParcelTierId),
     AddOn(AddOnId),
+}
+
+/// One rectangle of a lot in whole metres on the building grid of its
+/// city: `x_m` east and `y_m` north of the city's grid origin, `w_m` wide
+/// (east) and `h_m` high (north). Lots follow grid rows and columns and
+/// never turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct LotRect {
+    pub x_m: i32,
+    pub y_m: i32,
+    pub w_m: u32,
+    pub h_m: u32,
 }
 
 /// A game command. Names follow `<area>.<verb>`. Every command is something
@@ -36,6 +48,13 @@ pub enum Command {
     /// Buy the postal licence of a country whose state post is gone.
     #[serde(rename = "license.buy")]
     LicenseBuy { country: CountryId },
+    /// Buy land: one or more joined rectangles on the building grid of a
+    /// city. `lot.preview` gives valid rectangles.
+    #[serde(rename = "lot.buy")]
+    LotBuy {
+        city: CityId,
+        rects: Vec<LotRect>,
+    },
 }
 
 impl Command {
@@ -45,6 +64,7 @@ impl Command {
             Command::VehicleBuy { .. } => "vehicle.buy",
             Command::PriceSetTier { .. } => "price.set_tier",
             Command::LicenseBuy { .. } => "license.buy",
+            Command::LotBuy { .. } => "lot.buy",
         }
     }
 }

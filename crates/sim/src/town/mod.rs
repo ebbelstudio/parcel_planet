@@ -22,7 +22,7 @@
 //! All lengths are decimetres on the city's cube face, integer only and
 //! deterministic for a seed.
 
-mod geom;
+pub(crate) mod geom;
 mod graph;
 pub mod lots;
 mod net;
