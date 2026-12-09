@@ -68,6 +68,8 @@ TrafficBalance(
     bus_stop_spacing_dm: (3000, 15000),
     bus_lines_max: 6,
     bus_line_stops_max: 10,
+    // Busse sind 60 Minuten vor Abfahrt geplant, damit Fahrgäste zur passenden Abfahrt gehen.
+    bus_plan_ahead_minutes: 60,
     // Dauer der Übergänge: aus dem Haus treten bzw. hinein, ins Auto steigen, aussteigen.
     door_ms: 1500,
     board_ms: 2000,

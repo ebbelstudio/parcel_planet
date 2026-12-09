@@ -21,7 +21,7 @@ fn leg_points(net: &RoadNet, l: &Leg) -> Vec<P> {
         | LegKind::Cross {
             edge, from_s, to_s, ..
         } => net.walk.edges[edge as usize].part(from_s, to_s),
-        LegKind::Wait { at, .. } => vec![at],
+        LegKind::Wait { at, .. } | LegKind::AtStop { at, .. } => vec![at],
         _ => Vec::new(),
     }
 }
@@ -82,6 +82,12 @@ impl Game {
                     }
                     LegKind::Board { car } | LegKind::Drive { car } | LegKind::Alight { car } => {
                         o.insert("car".into(), json!(car));
+                    }
+                    LegKind::AtStop { stand, .. } => {
+                        o.insert("stand".into(), json!(stand));
+                    }
+                    LegKind::Ride { bus } => {
+                        o.insert("bus".into(), json!(bus));
                     }
                     LegKind::Path { .. } => {}
                 }

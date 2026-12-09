@@ -81,7 +81,9 @@ fn every_car_has_a_stand_and_none_takes_a_bus_bay() {
         all += 1;
         with += usize::from(state.cars.stand[c] != NO_STAND);
     }
-    assert!(with * 100 >= all * 95, "{with} of {all} parked cars on a stand");
+    // 09.12.2026: no stand in the first cell after a junction (no route
+    // reaches it), so a few more cars stand at their plot front
+    assert!(with * 100 >= all * 90, "{with} of {all} parked cars on a stand");
     let v = g.query("city.parking", &json!({"city": 0})).unwrap();
     for s in v["stands"].as_array().unwrap() {
         if s["kind"] == "bus_bay" {

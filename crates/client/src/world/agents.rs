@@ -271,7 +271,7 @@ pub fn handle_events(
     view: Res<CityView>,
     (style, palette): (Res<WorldStyle>, Res<Palette>),
     mut travellers: ResMut<Travellers>,
-    parked: Option<Res<ParkedCars>>,
+    mut parked: Option<ResMut<ParkedCars>>,
 ) {
     for env in &events.0 {
         match &env.event {
@@ -295,9 +295,24 @@ pub fn handle_events(
                     commands.entity(old).despawn();
                 }
                 // bus passengers ride the shared buses of the lines
-                // (`sync_buses`), not a bus of their own (Keith, 09.12.2026)
+                // (`sync_buses`), not a bus of their own (Keith, 09.12.2026):
+                // only the figure, on foot to the stop, waiting, hidden in
+                // the bus and on foot from the stop
                 if *mode == TravelMode::Bus {
                     travellers.bus_riders += 1;
+                    if let Some(walk) = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v)) {
+                        let class = class_of(&link, &mut travellers, citizen);
+                        let w = commands
+                            .spawn((
+                                Walker { citizen, walk, arrival: arrival.0 as f64, vehicle: None },
+                                Figure { model: citizen_model(citizen, class) },
+                                Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 },
+                                Transform::default(),
+                                Visibility::default(),
+                            ))
+                            .id();
+                        travellers.walkers.insert(citizen, w);
+                    }
                     continue;
                 }
                 if travellers.by_citizen.len() >= style.max_travellers {
@@ -317,6 +332,12 @@ pub fn handle_events(
                 let path = round_corners(&path, radius);
                 // a car drives the plan of the game: out of the plot, along
                 // the lanes, through the junctions and into the plot
+                if *mode == TravelMode::Car
+                    && let Some(p) = parked.as_mut()
+                {
+                    // the car leaves its stand as the driver sets off
+                    p.read_now = true;
+                }
                 let trip = (*mode == TravelMode::Car)
                     .then(|| parked.as_ref()?.car_of.get(&citizen).copied())
                     .flatten()
@@ -378,6 +399,12 @@ pub fn handle_events(
             }
             Event::CitizenArrived { citizen, .. } => {
                 let citizen = u64::from(citizen.0);
+                // a driver parked: the parked car takes over this frame
+                if let Some(p) = parked.as_mut()
+                    && p.car_of.contains_key(&citizen)
+                {
+                    p.read_now = true;
+                }
                 for e in [travellers.by_citizen.remove(&citizen), travellers.walkers.remove(&citizen)].into_iter().flatten() {
                     commands.entity(e).despawn();
                 }
@@ -458,7 +485,7 @@ pub fn move_walkers(
         let (x, y) = pose.at;
         let kind = w.walk.legs[pose.leg].kind.as_str();
         let lift = match kind {
-            "walk" | "wait" => view.sidewalk_y_m,
+            "walk" | "wait" | "stop" => view.sidewalk_y_m,
             "cross" => view.carriageway_y_m,
             _ => 0.0,
         };

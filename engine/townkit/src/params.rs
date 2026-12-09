@@ -422,6 +422,9 @@ pub struct TrafficBalance {
     pub bus_stop_spacing_dm: (u32, u32),
     pub bus_lines_max: u32,
     pub bus_line_stops_max: u32,
+    /// Buses are planned this long before they leave the first stop, so
+    /// passengers can plan to meet them (clock minutes).
+    pub bus_plan_ahead_minutes: u32,
     /// Stepping out of or into a building, getting into and out of a car.
     pub door_ms: u32,
     pub board_ms: u32,

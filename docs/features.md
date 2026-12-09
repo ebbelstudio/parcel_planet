@@ -351,3 +351,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `engine/townkit/src/town/address.rs`, `crates/sim/src/query.rs` (building_place, q_building_profile), `crates/client/src/world/select.rs` (HouseBox, Houses, Gebäude-Dialog), `crates/client/src/world/mod.rs` (house_boxes)
 - Darf nicht kaputtgehen: jedes Grundstück an einer Straße hat Straße und Hausnummer, links ungerade, rechts gerade, keine Anschrift doppelt; gerade Straßenzüge sind eine Straße, Ecken über 45° trennen; der Einwohner-Dialog zeigt Anschriften statt „Haustyp in Stadt“; ein Klick auf ein Haus umrandet es und listet Bewohner (bei Arbeitsstätten Beschäftigte) mit Namen, ein Name wählt den Einwohner; Figuren und Autos gehen beim Klick vor Häusern.
 - Wächter: `straight_runs_are_one_street_and_corners_split`, `buildings_have_street_addresses_and_list_their_residents`, `addresses_name_street_and_number_and_the_building_lists_its_people`, `a_ray_picks_the_nearest_house_it_meets`
+
+## Buslinien und Fahrgäste
+
+- Keith: „aktuell stimmt das verhältnis von büssen und autos auch nicht, es gibt unglaublich viele büse“, „ein auto sollte natürlich auch nicht einfach irgendwo verschwinden sondern erstmal parken müssen, das gleiche auch für pops die müssen dann aussteigen und das gebäude betreten wo sie hin möchten“, 09.12.2026
+- Dateien: `engine/townkit/src/buses.rs`, `engine/townkit/src/traffic.rs` (plan_long, add_long), `engine/townkit/src/parking.rs` (Haltestellen, cars_overlap), `crates/sim/src/game.rs` (bus_step, bus_walk, way_mode), `crates/client/src/world/agents.rs` (sync_buses, Fahrgäste), `crates/client/src/world/parked.rs` (read_now)
+- Darf nicht kaputtgehen: Busse fahren nur auf Linien im Takt, kein Bus je Fahrgast; Fahrgäste gehen zur Haltestelle, warten, fahren mit und gehen vom Halt zum Ziel; ohne Linie gehen sie zu Fuß; Parkstände überlappen nicht; Wege zu Fuß und per Bus sind immer geplant, Autofahrten ohne Plan unter einem Fünftel.
+- Wächter: `buses_run_on_lines_to_a_timetable`, `passengers_ride_the_buses`, `every_way_is_planned`, `stands_never_overlap`, `moving_cars_never_overlap`

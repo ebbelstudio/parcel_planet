@@ -569,3 +569,49 @@ fn buses_run_on_lines_to_a_timetable() {
     assert!(buses.len() <= lines.len() * 8, "{} buses on {} lines", buses.len(), lines.len());
     assert!(g.occupancy(0).collisions().is_empty(), "no two vehicles in one cell at a time");
 }
+
+/// Keith, 09.12.2026: a car never just vanishes, it parks; nobody travels
+/// without a way the view can show. Ways on foot and by bus are all
+/// planned. Known gaps by car (docs/features.md): a stand whose lane no
+/// route reaches, and commutes stretched past a day by street time in the
+/// rush hour; together they must stay below a fifth.
+#[test]
+fn every_way_is_planned() {
+    let g = rush_hour();
+    let v = g.query("perf.counts", &json!({})).unwrap();
+    println!("planned {} plain {}", v["ways_planned"], v["ways_plain"]);
+    assert_eq!(v["ways_plain"]["walk"], 0, "ways on foot without a plan");
+    assert_eq!(v["ways_plain"]["bus"], 0, "ways by bus without a plan");
+    let (ok, plain) = (v["ways_planned"]["car"].as_u64().unwrap(), v["ways_plain"]["car"].as_u64().unwrap());
+    assert!(plain * 5 < ok + plain, "{plain} of {} car ways without a plan", ok + plain);
+}
+
+/// Keith, 09.12.2026: bus passengers walk to a stop, wait, ride the bus of
+/// the line and walk on from the stop they get off at; they ride a bus
+/// that is at that stop when they board.
+#[test]
+fn passengers_ride_the_buses() {
+    let g = rush_hour();
+    let mut riders = 0;
+    for (&c, w) in g.walks() {
+        let kinds: Vec<&str> = w.legs.iter().map(|l| l.kind.name()).collect();
+        let Some(r) = kinds.iter().position(|k| *k == "ride") else { continue };
+        riders += 1;
+        assert_eq!(kinds[r - 1], "stop", "citizen {c}: waits at the stop before riding: {kinds:?}");
+        assert_eq!(kinds[0], "exit");
+        assert_eq!(*kinds.last().unwrap(), "enter");
+        let v = g.query("citizen.walk", &json!({"citizen": c})).unwrap();
+        let leg = &v["walk"]["legs"][r];
+        let bus = leg["bus"].as_u64().unwrap();
+        let trip = g.query("bus.trip", &json!({"bus": bus})).unwrap();
+        assert_eq!(trip["driving"], true, "citizen {c} rides bus {bus}, which runs");
+        // the bus leaves the stop when the wait ends
+        let leave = w.legs[r - 1].out_ms;
+        let stops: Vec<u64> = trip["trip"]["stops_ms"].as_array().unwrap().iter().map(|x| x.as_u64().unwrap()).collect();
+        let first = trip["trip"]["depart_ms"].as_u64().unwrap();
+        assert!(leave == first || stops.iter().any(|&s| s <= leave), "citizen {c} boards bus {bus} at {leave}");
+    }
+    let v = g.query("perf.counts", &json!({})).unwrap();
+    println!("{riders} riding now; planned {} plain {}", v["ways_planned"], v["ways_plain"]);
+    assert!(riders > 0, "people ride the buses at 7:30");
+}

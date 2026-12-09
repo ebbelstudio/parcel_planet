@@ -494,7 +494,13 @@ fn stand_at(
     let sd = crate::roads::project(&d.lane, &d.cum, at).0;
     let reach = i64::from(t.bay_dm);
     let last = d.bounds.len().saturating_sub(1) as u32;
+    // a car pulls in from a cell boundary behind the stand, never the
+    // lane's start (boundary 0 is never a destination): no stand in the
+    // first cell after a junction, which no route could reach
     let arrive = d.bounds.iter().rposition(|&b| b <= sd - reach).map_or(0, |k| k as u32);
+    if arrive == 0 {
+        return None;
+    }
     let leave = d.bounds.iter().position(|&b| b >= sd + reach).map_or(last, |k| k as u32);
     // the other lane: never a destination (boundary 0), never a start
     // (the last boundary)

@@ -289,7 +289,7 @@ impl Plugin for WorldPlugin {
                     models::finish_loading,
                     models::spawn_waiting,
                     build_end_walls.after(models::spawn_waiting),
-                    parked::follow.after(advance_sim),
+                    parked::follow.after(advance_sim).after(agents::handle_events),
                     daylight::update.after(advance_sim),
                     models::spawn_static.run_if(resource_exists::<models::StaticInstances>),
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),

@@ -40,6 +40,11 @@ pub enum LegKind {
     Drive { car: u32 },
     /// Gets out of the car.
     Alight { car: u32 },
+    /// Waits at a bus stop (on the sidewalk by the bay `stand`) until the
+    /// bus comes and gets on.
+    AtStop { at: P, stand: u32 },
+    /// Rides the bus (its run shows the way) and gets off.
+    Ride { bus: u32 },
 }
 
 impl LegKind {
@@ -54,6 +59,8 @@ impl LegKind {
             LegKind::Board { .. } => "board",
             LegKind::Drive { .. } => "drive",
             LegKind::Alight { .. } => "alight",
+            LegKind::AtStop { .. } => "stop",
+            LegKind::Ride { .. } => "ride",
         }
     }
 }

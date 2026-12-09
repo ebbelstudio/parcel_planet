@@ -430,7 +430,7 @@ pub fn leg_motion(library: &FigureLibrary, leg: &str, ms_in_leg: f32, leg_ms: f3
         "exit" | "enter" => stretched(DOOR_OPEN),
         "board" => stretched(SIT_DOWN),
         "alight" => stretched(STAND_UP),
-        "wait" => Motion { clip: WAIT, time: ms_in_leg / 1000.0 },
+        "wait" | "stop" => Motion { clip: WAIT, time: ms_in_leg / 1000.0 },
         "drive" => Motion { clip: SIT, time: ms_in_leg / 1000.0 },
         _ => {
             let clip = if bag { WALK_CARRY_BAG } else { WALK };
