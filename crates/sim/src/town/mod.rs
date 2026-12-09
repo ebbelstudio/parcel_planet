@@ -1,23 +1,23 @@
 //! Streets, blocks and plots of a city.
 //!
-//! European towns instead of a grid, laid out block by block:
+//! Towns on the building grid of the planet, laid out block by block:
 //!
-//! 1. `site`: ground, height and a direction field on a raster.
-//! 2. `net`: the skeleton (market square, main roads as cheapest paths over
-//!    the terrain, ring road, quays) and side streets that follow the
-//!    field: along main roads, shores and contour lines, in rings around
-//!    the market. Cross streets end on the streets they meet.
-//! 3. `graph`: the lines become a planar graph; its faces are the blocks.
-//! 4. `parcels`: plots line the edge of every block, corner plots first,
-//!    wall to wall in the centre and with gardens farther out.
+//! 1. `site`: ground and height on a raster.
+//! 2. `net`: the skeleton (market square, main roads, ring road) and side
+//!    streets on the lines of the grid; cross streets end on the streets
+//!    they meet.
+//! 3. `graph`: the lines become a planar graph; its faces are the blocks,
+//!    each with its building land between the edges of the streets.
+//! 4. `lots`: the building land is cut into plots that are rectangles of
+//!    whole cells, each with its front on a street: rows wall to wall in
+//!    the centre, gardens farther out, yards in the estates. A plot for
+//!    every building the town plans; land nobody asks for stays free.
 //!
 //! The network is laid out at once for the larger city the town can grow
 //! into. Every segment and plot has a growth stage (distance bands from the
 //! centre); the town starts with the stages its citizens need and grows
-//! into the rest later. Approach after Chen et al. 2008 (streets from a
-//! direction field), Galin et al. 2011 (roads as cheapest paths) and
-//! Vanegas et al. 2012 (parcels from blocks); see
-//! `docs/specs/stadtgenerierung.md`.
+//! into the rest later. See `docs/specs/stadtgenerierung.md` and
+//! `docs/konzepte/bauraster.md`.
 //!
 //! All lengths are decimetres on the city's cube face, integer only and
 //! deterministic for a seed.
@@ -26,7 +26,6 @@ mod geom;
 mod graph;
 pub mod lots;
 mod net;
-mod parcels;
 mod site;
 
 use crate::rng::Rng;
@@ -308,12 +307,8 @@ pub struct Site<'a> {
     pub towards: &'a [i64],
     /// Landmark plots to lay out at the market square.
     pub landmarks: u8,
-    /// Frontage each detached building of the town asks for, so that the
-    /// plots suit the houses; empty: the widths of the plot style.
-    pub fronts_m: &'a [u32],
-    /// Frontage the buildings ask for that stand in rows; empty: the
-    /// widths of the centre style.
-    pub row_fronts_m: &'a [u32],
+    /// The plots the planned buildings ask for, in the town.
+    pub asks: &'a [PlotAsk],
     /// Module of the building grid in metres.
     pub module_m: u32,
     /// Land the industrial and the trade estate of the town need, in m².
@@ -322,6 +317,15 @@ pub struct Site<'a> {
     pub estate_fronts_m: &'a [u32],
     /// Plots the halls of the estates ask for, the largest first.
     pub hall_plots: &'a [HallPlot],
+}
+
+/// The plot a planned building asks for: its front in a row of the core
+/// and its front as a house in a garden, in metres; 0 where it does not
+/// stand that way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PlotAsk {
+    pub row_m: u32,
+    pub garden_m: u32,
 }
 
 /// The plot a hall asks for, in metres: width and depth, the least depth
@@ -588,34 +592,8 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             }
         }
     }
-    let on_grid = blocks.iter().any(|b| b.cell.is_some());
-    let plots = if on_grid {
-        let mut plots = lots::layout(p, site, (m.0 as i32, m.1 as i32), &blocks, &first_seg, rng);
-        lots::assign_segments(&mut plots, &nodes, &segments);
-        plots
-    } else {
-        parcels::cut(
-            &parcels::Input {
-                p,
-                m,
-                radius,
-                centre_radius,
-                graph: &graph,
-                faces: &faces,
-                block_of_face: &block_of_face,
-                blocks: &blocks,
-                first_seg: &first_seg,
-                landmarks: site.landmarks,
-                fronts_m: site.fronts_m,
-                row_fronts_m: site.row_fronts_m,
-                estate_fronts_m: site.estate_fronts_m,
-                hall_plots: site.hall_plots,
-                module_m: site.module_m,
-            },
-            &mut map,
-            rng,
-        )
-    };
+    let mut plots = lots::layout(p, site, (m.0 as i32, m.1 as i32), &blocks, &first_seg, rng);
+    lots::assign_segments(&mut plots, &nodes, &segments);
 
     let square = square.map(|(a, b)| Square {
         x_dm: m.0 as i32,

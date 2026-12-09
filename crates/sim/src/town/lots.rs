@@ -360,7 +360,8 @@ impl Lot {
             house_max_dm: (max_w.max(0) as u32, max_d.max(0) as u32),
             house_side: 0,
             attached: kind != Use::Detached,
-            corner: self.front2.is_some(),
+            // (Between gardens the plot at a corner is one like the others.)
+            corner: self.front2.is_some() && kind == Use::Corner,
             landmark: false,
             left: None,
             right: None,
@@ -423,15 +424,18 @@ pub fn layout(
     rng: &mut Rng,
 ) -> Vec<Plot> {
     let module = site.module_m.max(1) as i32 * 10;
-    let rows = if site.row_fronts_m.is_empty() {
-        fronts_dm(&p.centre.plots.widths_m, module)
-    } else {
-        fronts_dm(site.row_fronts_m, module)
-    };
-    let homes = if site.fronts_m.is_empty() {
+    let rows = fronts_dm(&p.centre.plots.widths_m, module);
+    // (Reserve plots are as wide as the houses of the town.)
+    let gardens: Vec<u32> = site
+        .asks
+        .iter()
+        .map(|a| a.garden_m)
+        .filter(|&g| g > 0)
+        .collect();
+    let homes = if gardens.is_empty() {
         fronts_dm(&p.plots.widths_m, module)
     } else {
-        fronts_dm(site.fronts_m, module)
+        fronts_dm(&gardens, module)
     };
     // In an estate every planned business gets the plot it asks for:
     // halls the largest first, then the workshops. Land that is left
@@ -452,16 +456,28 @@ pub fn layout(
         .min()
         .unwrap_or(module);
     let estate_fronts = vec![estate_lo];
-    // Rows are cut the same way: a plot for every house that will stand
-    // in a row, in an order drawn by chance.
-    let mut row_queue: Vec<i32> = site.row_fronts_m.iter().map(|&w| whole(w)).collect();
+    // Rows are cut the same way: a plot for every building that will
+    // stand in a row, in an order drawn by chance. (Front in the row, and
+    // in a garden should the rows end before its turn.)
+    let mut row_queue: Vec<(i32, i32)> = site
+        .asks
+        .iter()
+        .filter(|a| a.row_m > 0)
+        .map(|a| (whole(a.row_m), whole(a.garden_m)))
+        .collect();
     for i in (1..row_queue.len()).rev() {
         row_queue.swap(i, rng.below(i as u64 + 1) as usize);
     }
-    // Houses in gardens: the widest plots first, next to the core, where
-    // the blocks of flats stand. Plots beyond what is planned are reserve.
-    let mut home_queue: Vec<i32> = site.fronts_m.iter().map(|&w| whole(w)).collect();
-    home_queue.sort_unstable();
+    // Houses in gardens: what stands in no row and what the rows had no
+    // room for, the widest plots first, next to the core, where the
+    // blocks of flats stand. Plots beyond what is planned are reserve.
+    let mut home_queue: Vec<(i32, i32)> = site
+        .asks
+        .iter()
+        .filter(|a| a.row_m == 0 && a.garden_m > 0)
+        .map(|a| (whole(a.garden_m), 0))
+        .collect();
+    let mut rows_done = false;
     let home_lo = homes.first().copied().unwrap_or(module);
     let (row_lo, row_hi) = (
         rows.first().copied().unwrap_or(module),
@@ -514,7 +530,8 @@ pub fn layout(
             );
             dx * dx + dy * dy
         });
-        (estate, std::cmp::Reverse(o.zone), far, b)
+        // (All rows first: what they had no room for needs a garden.)
+        (estate, !o.central, std::cmp::Reverse(o.zone), far, b)
     });
     // Rows as far out as the town has houses for them: beyond, the
     // blocks of the core take houses in gardens.
@@ -554,6 +571,12 @@ pub fn layout(
             cut_block_with(cell.rect, streets, &style, rng, &mut asked)
         } else {
             let row = kind == Use::Row;
+            if !row && !rows_done {
+                rows_done = true;
+                let left = row_queue.drain(..).filter(|a| a.1 > 0).map(|a| (a.1, 0));
+                home_queue.extend(left);
+                home_queue.sort_unstable();
+            }
             let (queue, lo, hi) = if row {
                 (&mut row_queue, row_lo, row_hi)
             } else {
@@ -568,19 +591,24 @@ pub fn layout(
                 // The widest of the next few that fits: the larger houses
                 // stand nearer the middle, and the order stays one of
                 // chance.
-                let next = |queue: &[i32], rest: i32| {
+                let next = |queue: &[(i32, i32)], rest: i32| {
                     let near = queue.iter().rev().take(4).enumerate();
-                    near.filter(|&(_, &w)| w <= rest)
-                        .max_by_key(|&(k, &w)| (w, std::cmp::Reverse(k)))
+                    near.filter(|&(_, &(w, _))| w <= rest)
+                        .max_by_key(|&(k, &(w, _))| (w, std::cmp::Reverse(k)))
                         .map(|(k, _)| k)
                 };
                 while let Some(k) = next(queue, rest) {
-                    let w = queue.remove(queue.len() - 1 - k);
+                    let (w, _) = queue.remove(queue.len() - 1 - k);
                     out.push(w);
                     rest -= w;
                 }
-                // What is left widens the narrowest plots; a row the
-                // list ends in stays open.
+                // Where the list ends, the row goes on with plots in
+                // reserve: a block that is begun is cut to its end.
+                if rest >= lo {
+                    out.extend(split(rest, &style, rng));
+                    rest = 0;
+                }
+                // What is left widens the narrowest plots.
                 while rest >= module && rest < lo {
                     let Some(f) = out.iter_mut().filter(|f| **f < hi).min() else {
                         break;

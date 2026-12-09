@@ -1847,12 +1847,13 @@ fn hall_plots_are_rectangles_square_to_the_street() {
                     (90.0 - cos.clamp(-1.0, 1.0).acos().to_degrees()).abs()
                 })
                 .fold(0.0, f64::max);
-            if worst > 3.0 {
+            // (Cell rectangles of the building grid: exactly square.)
+            if worst > 0.01 {
                 skew.push((p.segment, worst.round()));
             }
         }
     }
     println!("{} of {halls} hall plots askew", skew.len());
     assert!(halls >= 10, "{halls} halls");
-    assert!(skew.len() * 4 <= halls, "{} of {halls} hall plots are not square: {skew:?}", skew.len());
+    assert!(skew.is_empty(), "{} of {halls} hall plots are not square: {skew:?}", skew.len());
 }

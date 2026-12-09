@@ -140,7 +140,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Industriegebiete: Grundstücke, Zäune, genutzte Höfe
 - Thread: Industriegebiete authentischer machen
 - Spec: `docs/specs/stadtgenerierung.md`
-- Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `crates/sim/src/town/parcels.rs`, `assets/pipeline/procgen.ron`
+- Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `crates/sim/src/town/lots.rs`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: Hallengrundstücke sind Rechtecke rechtwinklig zur Straße und reichen bis zur Blockmitte, keine Keile; jedes Hallengrundstück (außer Supermarkt) hat einen Stabgitterzaun mit Tor oder Schranke an der Zufahrt, große Werke ein Pförtnerhaus, alle ein Firmenschild; Höfe mit Rampen haben mindestens einen Lkw, Höfe mit Toren oft einen Lieferwagen; Lkw, Auflieger, Container und Gitterboxen bleiben im Hof, aus der Zufahrt und von der Halle weg; vor der Halle ein Grünstreifen mit Baumreihe, unbebaute Reste im Gebiet sind Rasen mit Bäumen (`world.stats` → `view.estate`).
 - Wächter: `hall_plots_are_rectangles_square_to_the_street`, `estate_yards_hold_trucks_and_stock_inside_and_off_the_drive`, `estate_pieces_stay_small`, `estate_plots_are_fenced_with_a_gate_and_their_yards_are_in_use`, `leftover_estate_land_is_green_with_trees`, `halls_fill_their_footprint_and_stay_inside_the_budget`
 
