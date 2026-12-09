@@ -72,8 +72,8 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Stadtmuster
 - Spec: `docs/specs/stadtgenerierung.md` (Abschnitt „Straßennetz im Kugelraster“), Konzept `docs/konzepte/bauraster.md`
 - Dateien: `crates/sim/src/town/net.rs`, `crates/sim/src/town/graph.rs`, `crates/sim/src/town/geom.rs`, `content/worldgen/default.ron` (Abschnitt streets.net)
-- Darf nicht kaputtgehen: Jede Straße läuft entlang einer Rasterlinie und belegt ganze 2-m-Zellen; das Bauland jedes Blocks ist ein Rechteck aus ganzen Zellen; zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens 32 m auseinander; blind enden nur Hauptstraßen; `Graph::cell_blocks` liefert je Block Rechteck und Straßenklasse je Seite.
-- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`
+- Darf nicht kaputtgehen: Jede Straße läuft entlang einer Rasterlinie und belegt ganze 2-m-Zellen; das Bauland jedes Blocks ist ein Rechteck aus ganzen Zellen; zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens 32 m auseinander; blind enden nur Hauptstraßen; `Graph::cell_blocks` liefert je Block Rechteck und Straßenklasse je Seite. Diagonalen (in den Daten noch abgeschaltet): Straßen unter 45° von einer Marktecke, Blöcke daneben mit genau einer abgeschrägten Ecke in ganzen Zellen.
+- Wächter: `streets_run_along_the_grid_in_whole_cells`, `junctions_keep_apart_and_only_main_roads_end_blind`, `blocks_are_rectangles_of_whole_cells`, `faces_of_a_grid_are_rectangles_of_cells`, `diagonals_cut_corners_off_rectangles_of_cells`, `a_diagonal_cuts_a_corner_off_a_block`
 
 ## Wetter
 - Thread: Weltkonzept
