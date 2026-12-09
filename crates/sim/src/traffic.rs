@@ -331,7 +331,11 @@ pub fn hop_elem(net: &RoadNet, trip: &Trip, i: usize) -> Elem {
 pub fn hop_kmh(net: &RoadNet, e: Elem) -> u32 {
     match e {
         Elem::Cell { dir, .. } => net.dirs[dir as usize].speed_kmh,
-        Elem::Junction { .. } => net.junction_kmh,
+        Elem::Junction { j, from, to } => {
+            let jn = &net.junctions[j as usize];
+            let (i, o) = (net.dirs[from as usize].to_slot, net.dirs[to as usize].from_slot);
+            jn.leg_kmh[i as usize * jn.outs.len() + o as usize]
+        }
     }
 }
 
@@ -350,7 +354,9 @@ pub fn locate(net: &RoadNet, trip: &Trip, t: u64) -> Option<Located> {
         cum.push(cum.last().copied().unwrap_or(0) + dist(w[0], w[1]));
     }
     let len = *cum.last().unwrap_or(&0);
-    let s = net.street_dm(t - h.in_ms, hop_kmh(net, e)).min(len);
+    // time runs on real lengths, the points lie in grid decimetres
+    let ratio = i64::from(net.elem_ratio_ppm(e, &pts)).max(1);
+    let s = (net.street_dm(t - h.in_ms, hop_kmh(net, e)) * crate::roads::PPM / ratio).min(len);
     let k = cum
         .partition_point(|&c| c <= s)
         .clamp(1, pts.len().max(2) - 1);

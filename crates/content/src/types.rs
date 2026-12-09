@@ -1248,6 +1248,10 @@ pub struct TrafficBalance {
     /// shortest cell of a lane: one vehicle per cell.
     pub car_length_dm: u32,
     pub gap_dm: u32,
+    /// Gap between cars standing in a queue (Keith, 08.12.2026: waiting
+    /// cars close up). Lanes are cut into cells of a car and this gap,
+    /// counted back from the stop line, so a queue stands this close.
+    pub queue_gap_dm: u32,
     pub car_width_dm: u32,
     /// Fixed lane widths (Keith, 08.12.2026: every vehicle fits, side by
     /// side they never touch): per town road class (lane, street, main);
@@ -1292,6 +1296,9 @@ pub struct TrafficBalance {
     /// for all pedestrians.
     pub signal_car_green_ms: u32,
     pub signal_walk_green_ms: u32,
+    /// Clearance after each green for cars (amber and all red): no car
+    /// enters, the ones that entered on green clear the junction.
+    pub signal_clear_ms: u32,
     /// Stepping out of or into a building, getting into and out of a car.
     pub door_ms: u32,
     pub board_ms: u32,
@@ -1321,6 +1328,11 @@ impl TrafficBalance {
     /// Length of a car plus the gap behind it.
     pub fn spacing_dm(&self) -> u32 {
         self.car_length_dm + self.gap_dm
+    }
+
+    /// Length of a car plus the gap in a standing queue: one lane cell.
+    pub fn queue_dm(&self) -> u32 {
+        self.car_length_dm + self.queue_gap_dm
     }
 }
 

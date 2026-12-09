@@ -1168,6 +1168,12 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
             "a car is at least 2 m long and keeps a gap",
         );
     }
+    if t.queue_gap_dm == 0 || t.queue_gap_dm > t.gap_dm {
+        err(
+            "queue_gap_dm",
+            "a queue keeps a gap, at most the gap while driving",
+        );
+    }
     let l = t.lane_width_cm;
     if l.0 > l.1 || l.1 > l.2 || l.2 > t.country_lane_width_cm || t.country_lane_width_cm > t.motorway_lane_width_cm {
         err("lane_width_cm", "lanes widen with the road class, up to the motorway");
@@ -1190,6 +1196,9 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     }
     if t.crossing_dm == 0 || t.stop_line_dm <= t.crossing_dm {
         err("stop_line_dm", "the stop line lies behind the crossing");
+    }
+    if t.signal_clear_ms == 0 || t.signal_clear_ms > t.signal_car_green_ms {
+        err("signal_clear_ms", "a clearance after green, shorter than the green");
     }
     if t.signal_car_green_ms < 5000 || t.signal_walk_green_ms < 5000 {
         err("signal_car_green_ms", "green phases last at least 5 s");
