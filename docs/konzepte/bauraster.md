@@ -60,6 +60,8 @@ Straßen in 0°, 90° und 45°, Fernstraßen und Schienen zusätzlich 1:2 und 1:
 
 Wie in DSP in Zellen, nicht Metern: Bereiche mit Ankerzeile, Spaltenzahl beim Kopieren und Größe in Zellen, Inhalt in 1-m-Schritten mit Drehung und Spiegelung. Einfügen nur innerhalb eines Bands, über Nähte nur als Mehrbereichs-Blaupause an derselben Breite. Achsensperre, Rasterschritt, Verschieben, Rückgängig/Wiederholen von Anfang an, jeder Schritt ein Kommando.
 
+Umgesetzt (09.12.2026, Teil 1): Crate `crates/blueprint` mit Format, Text samt Prüfsumme, Drehen in Vierteln und Spiegeln, Platzieren auf dem Kugelraster mit Nähten, Eis und Bändern. Standardparzellen wie die Plots im DSP-Guide in `content/standard_plots/` (Filiale 16 × 16 m bis Paketzentrum 96 × 64 m). Abfragen `blueprint.parcels`, `blueprint.lots` und `blueprint.check` (Raster, Bauteile aus `content/grid_parts/` in ihrer Größe, mit Firma auch: liegt alles auf eigenen Grundstücken). Teil 2, Einfügen und Rückgängig als Kommandos, baut der künftige Editor-Crate `editor` (`docs/specs/raster-editor.md`).
+
 ## Speicher
 
 Die Kugel hat 3,85 · 10¹¹ Zellen, gespeichert wird nur Bebautes als Rechtecke. Das Raster selbst ist eine Tabelle mit 29 Bändern; der Zeilenfaktor wird je Zeile gerechnet. Das Overlay zeichnet ein Shader aus der Weltposition, mit Ursprung nahe der Kamera (f32 reicht sonst nur auf etwa 13 cm).
@@ -69,4 +71,5 @@ Die Kugel hat 3,85 · 10¹¹ Zellen, gespeichert wird nur Bebautes als Rechtecke
 | Stufe | Inhalt | Stand |
 | --- | --- | --- |
 | 1 | Crate `crates/grid`, Daten, Abfragen `grid.info` und `grid.cell`, Wächter `crates/guards/tests/build_grid.rs` | fertig |
-| 2 bis 7 | Weltkugel, Stadt, Verkehr, Client, Grundstückskauf, Blaupausen | siehe `docs/konzepte/bauraster-umstellung.md` |
+| 2 bis 6 | Weltkugel, Stadt, Verkehr, Client, Grundstückskauf | siehe `docs/konzepte/bauraster-umstellung.md` |
+| 7 | Blaupausen: Format, Prüfen, Standardparzellen (`crates/blueprint`, `crates/sim/src/query_blueprint.rs`); Einfügen folgt mit dem Editor | Teil 1 fertig |

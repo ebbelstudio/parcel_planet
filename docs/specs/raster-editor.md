@@ -1,6 +1,6 @@
 # Raster-Editor
 
-Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster baut: Sortierzentren, Fahrzeug-Innenräume, Waggons, Filialen, Frachtterminals und die Räume für Arbeitsbedingungen. Bedienung, Regeln und Vorlagen sind überall gleich. Die Logik liegt als Crate `grid` engine-unabhängig neben `sim`, die Darstellung im Client. Zuständig: Thread "Sortierzentren und Förderbänder", der Fahrzeug-Thread nutzt ihn.
+Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster baut: Sortierzentren, Fahrzeug-Innenräume, Waggons, Filialen, Frachtterminals und die Räume für Arbeitsbedingungen. Bedienung, Regeln und Vorlagen sind überall gleich. Die Logik bekommt einen eigenen Crate `editor` engine-unabhängig neben `sim`, die Darstellung im Client. Der Name `grid` ist seit 08.12.2026 vergeben: `crates/grid` ist das globale Bauraster der Kugel (`docs/konzepte/bauraster.md`), auf dem der Editor aufsetzt. Zuständig: Thread "Sortierzentren und Förderbänder", der Fahrzeug-Thread nutzt ihn.
 
 ## Einsatzorte
 
@@ -72,6 +72,7 @@ In `content/grid_parts/fleet.ron`, baubar im Sortierzentrum und auf dem Fuhrpark
 - Jeder Aufbau oder Ausschnitt lässt sich als Vorlage speichern, benennen und auf ein anderes Grundstück oder Fahrzeug gleichen Typs anwenden. Das erfüllt die Regel aus dem Design: Was der Spieler zum dritten Mal tut, wird zur Vorlage.
 - Passt eine Vorlage nicht vollständig, zeigt der Editor die Konflikte und baut den passenden Teil.
 - Vorlagen sind Datendateien und lassen sich in Tests direkt laden.
+- Format (09.12.2026): Vorlagen und `grid.apply_blueprint` nutzen das gemeinsame Blaupausen-Format aus `crates/blueprint` (Bereiche in Zellen des Kugelrasters mit Ankerzeile und Spaltenzahl, Bauteile in 1-m-Schritten mit Drehung und Spiegelung, Text mit Prüfsumme). Prüfen vor dem Einfügen: Abfrage `blueprint.check`; eine Vorlage aus einem Grundstück: `blueprint.lots`; Standardparzellen: `blueprint.parcels` aus `content/standard_plots/`. Einfügen und Rückgängig als Kommandos kommen mit dem Editor-Thread.
 
 ## Simulation der Bänder
 
