@@ -82,7 +82,7 @@ Zusagen der Stadt:
 
 Stand 09.12.2026, Teil der Umstellung nach `docs/konzepte/bauraster-umstellung.md`.
 
-- **Lage:** Der Generator legt keine Stadtmitte näher als `seam_clearance_m` an eine Naht des Baurasters oder an die Eiskappe (`content/worldgen/default.ron`, je Planet: Standard 3.000 m, Testplanet 800 m). Der Ursprung ist die Stadtmitte, auf die nächste 32-m-Linie gesetzt (`planet::generate::City::origin`).
+- **Lage:** Der Generator legt keine Stadtmitte näher als `seam_clearance_m` an eine Naht des Baurasters oder an die Eiskappe (`content/worldgen/default.ron`, je Planet: Standard 3.000 m, Testplanet 900 m). Der Ursprung ist die Stadtmitte, auf die nächste 32-m-Linie gesetzt (`planet::generate::City::origin`).
 - **Ein Band je Stadt:** Die Stadt selbst liegt im Band ihres Ursprungs. Das Gelände um die Stadt (16 × 16 km) darf über Nähte reichen: Dort laufen die Spalten des Ursprungsbands auf demselben Meridian weiter, das Gelände bleibt ein zusammenhängendes Blatt. Gebaut wird jenseits einer Naht nicht (`PlanetGrid::check_rect`).
 - **Maße:** Nach Norden ist ein örtlicher Dezimeter überall ein Dezimeter. Nach Osten weicht er im Band um höchstens 5 % ab (`row_factor_ppm`), wie jede Zelle des Rasters.
 - **Schnittstelle für alle Threads:** `Land::origin(face)`, `Land::seam_rows(face)` (Zeilen bis zur Naht südlich und nördlich), `Land::grid`.

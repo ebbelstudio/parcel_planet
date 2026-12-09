@@ -2012,7 +2012,7 @@ pub(crate) mod tests {
                 ice_row: 16_464,
                 ..Params::default().grid
             },
-            seam_clearance_m: 800,
+            seam_clearance_m: 900,
             ..Params::default()
         }
     }

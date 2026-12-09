@@ -85,8 +85,8 @@ WorldGen(
             crossing_per_border_m: 12000,
             crossings_max: 3,
             crossing_spacing_m: 6000,
-            // Die Bänder des Testplaneten sind nur rund 2 km hoch: mehr Abstand ließe kaum Platz für Städte.
-            seam_clearance_m: 800,
+            // Die Bänder des Testplaneten sind nur rund 2 km hoch: mehr Abstand als 900 m ließe kaum Platz für Städte.
+            seam_clearance_m: 900,
             network: (
                 rail_max_rise_permille: 25,
                 rail_detour_percent: 30,
@@ -200,6 +200,11 @@ WorldGen(
         hall_margin_permille: (250, 500),
         // Auf einem zu kleinen Grundstück wird die Halle kleiner gebaut, bis zu diesem Anteil ihrer Breite und Tiefe.
         hall_min_permille: 500,
+        // Wendefläche hinter einer Halle mit Ladetoren, gemessen von der Wand: Werkstatt (Lieferwagen), Lager und Fabrik (Sattelzug), Supermarkt (Lkw).
+        // Ein Fahrzeug muss dort wenden und rückwärts an das Tor setzen können (Keith, 08.12.2026).
+        hall_apron_m: (12, 30, 30, 20),
+        // Breite der Zufahrt neben der Halle von der Straße zum Hof.
+        hall_drive_m: 5,
         // Stellplätze für Angestellte auf dem Grundstück eines Betriebs je tausend Arbeitsplätze; für Kunden nennt sie der Gebäudetyp (customer_stalls).
         staff_stall_permille: 500,
         // Hoffläche je Stellplatz samt Anteil an der Fahrgasse; mehr Stellplätze, als der Hof fasst, gibt es nicht.
