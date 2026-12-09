@@ -51,6 +51,7 @@ pub struct WorldStyle {
     pub water_fill_m: f32,
     /// Lines of the lot tool (`world/lots.rs`).
     pub lot_tool: LotToolStyle,
+    pub selection: SelectionStyle,
     pub water_alpha: f32,
     pub water_flow_m_per_s: f32,
     pub road_class: String,
@@ -272,6 +273,29 @@ pub struct LotToolStyle {
     pub line_px: f32,
     pub lift_m: f32,
     pub cross_m: f32,
+}
+
+/// Selecting citizens and cars (`select`): sizes in metres, pixels on
+/// screen, the breathing of the ring in seconds.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SelectionStyle {
+    pub line_px: f32,
+    /// Ring radius around a figure and around a vehicle.
+    pub figure_m: f32,
+    pub car_m: f32,
+    pub lift_m: f32,
+    pub pin_m: f32,
+    /// Height of the pin's tip over the ground: above a head, a roof.
+    pub pin_over_figure_m: f32,
+    pub pin_over_car_m: f32,
+    pub pulse_s: f32,
+    /// A press and release closer than this is a click, not a drag.
+    pub click_px: f32,
+    /// How far beside a figure or car a click still hits it.
+    pub slack_px: f32,
+    /// Following starts no farther away than this.
+    pub follow_distance_m: f32,
 }
 
 /// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.

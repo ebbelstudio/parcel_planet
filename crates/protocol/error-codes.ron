@@ -323,4 +323,16 @@
         summary: "Unbekannte Spielgeschwindigkeit.",
         details: "Ein Tempo-Knopf verlangt eine Stufe, die balance/time.ron (speeds_ticks_per_second) nicht kennt. Das Tempo bleibt unverändert.",
     ),
+    (
+        code: "E-UI-0043",
+        system: "ui",
+        summary: "Grundstück nicht gekauft oder Vorschau fehlgeschlagen.",
+        details: "Das Grundstückswerkzeug bekam auf lot.preview einen Fehler oder die Simulation lehnte lot.buy ab. Ablehnungscode und Fehlertext stehen im Log.",
+    ),
+    (
+        code: "E-UI-0044",
+        system: "ui",
+        summary: "Steckbrief des Einwohners nicht lesbar.",
+        details: "Die Abfrage citizen.profile für den ausgewählten Einwohner ist fehlgeschlagen; die Auswahl wird aufgehoben. Mit pp-cli citizen.profile und der Einwohner-ID prüfen.",
+    ),
 ]

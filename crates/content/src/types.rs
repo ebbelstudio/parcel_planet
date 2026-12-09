@@ -354,6 +354,14 @@ pub enum HallYard {
 }
 
 /// Parameters of world and city generation.
+/// Given names of citizens by sex.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GivenNames {
+    pub female: Vec<String>,
+    pub male: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldGen {
@@ -362,6 +370,9 @@ pub struct WorldGen {
     pub syllables: Vec<String>,
     pub name_syllables_min: u8,
     pub name_syllables_max: u8,
+    /// Given names of citizens, language-neutral (not translated): female
+    /// and male. A citizen's family name is made of `syllables`.
+    pub given_names: GivenNames,
     /// Building types with relative weights per kind. Homes are placed until
     /// every citizen has a flat, workplaces until every job seeker has a job.
     pub homes: Vec<(BuildingTypeId, u32)>,
@@ -642,6 +653,13 @@ pub struct NetGen {
     /// Of a hundred such streets that end in a crossing, in the core as
     /// well: so many are left out, which makes the crossing a T-junction.
     pub cross_percent: u32,
+    /// Grown quarters: the core, and land with water within
+    /// `grown_reach_m` or rising by more than `grown_slope_permille`
+    /// across twice that reach. There so many of a hundred streets
+    /// between two blocks are left out, and no lane ends blind.
+    pub grown_percent: u32,
+    pub grown_reach_m: u32,
+    pub grown_slope_permille: u32,
     /// Least length of the footpath behind a cul-de-sac.
     pub path_min_m: u32,
     /// One small square in the core per this many citizens (0: none),

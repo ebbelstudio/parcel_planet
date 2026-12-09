@@ -593,6 +593,14 @@ One citizen: home, workplace, class, wealth, location, own car and next planned 
 {"citizen": 0}
 ```
 
+### `query.citizen.profile`
+
+What the view shows of a selected citizen: given and family name, sex, class, home and workplace (type, name key, city), what they do now, own car; parcels and loyalty stay null until shipments and brand loyalty exist (listed in missing).
+
+```json
+{"citizen": 0}
+```
+
 ### `query.city.cars`
 
 Private cars of a city: owner, wealth class, and the building where each is parked or the trip it is on.

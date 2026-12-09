@@ -88,13 +88,27 @@ impl Stands {
     pub fn build(net: &RoadNet, st: &CityStreets, t: &TrafficBalance) -> Stands {
         let mut list = Vec::new();
         street_stands(net, st, t, &mut list);
-        // in a tight bend bays on the inner side would overlap: keep the
-        // first of two that touch
+        // in a tight bend bays on the inner side would overlap, also bays of
+        // the two ways meeting in a bend: keep the first of two that touch
+        // (bays looked up on a grid of two car lengths)
+        let span = 2 * i64::from(t.car_length_dm).max(1);
+        let key = |p: P| (p.0.div_euclid(span), p.1.div_euclid(span));
+        let mut grid: std::collections::HashMap<(i64, i64), Vec<usize>> = Default::default();
         let mut kept: Vec<Stand> = Vec::with_capacity(list.len());
         for s in list {
-            if s.kind == StandKind::BusBay || !kept.iter().rev().take(8).any(|k| k.kind != StandKind::BusBay && cars_overlap(k, &s, t)) {
-                kept.push(s);
+            if s.kind != StandKind::BusBay {
+                let (cx, cy) = key(s.at);
+                let near = (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (cx + dx, cy + dy)));
+                let touch = near
+                    .filter_map(|c| grid.get(&c))
+                    .flatten()
+                    .any(|&i| cars_overlap(&kept[i], &s, t));
+                if touch {
+                    continue;
+                }
+                grid.entry(key(s.at)).or_default().push(kept.len());
             }
+            kept.push(s);
         }
         let mut list = kept;
         let mut on_plot = vec![Vec::new(); st.plots.len()];
@@ -326,9 +340,10 @@ fn stalls(p: &crate::town::Plot, (a, f, c): (P, P, P), yard: bool) -> Vec<(i64, 
 /// Whether the cars on two stands would touch (separating axes, the
 /// car's rectangle from `car_length_dm` and `car_width_dm`).
 pub fn cars_overlap(a: &Stand, b: &Stand, t: &TrafficBalance) -> bool {
-    let (hl, hw) = (i64::from(t.car_length_dm) / 2, i64::from(t.car_width_dm) / 2);
+    // full length and width against twice the distance: no rounding
+    let (hl, hw) = (i64::from(t.car_length_dm), i64::from(t.car_width_dm));
     let d = (b.at.0 - a.at.0, b.at.1 - a.at.1);
-    if d.0.abs() > 4 * hl || d.1.abs() > 4 * hl {
+    if d.0.abs() > 2 * hl || d.1.abs() > 2 * hl {
         return false;
     }
     // forward and side of a heading, in 1024ths
@@ -342,7 +357,7 @@ pub fn cars_overlap(a: &Stand, b: &Stand, t: &TrafficBalance) -> bool {
     };
     ea.iter().chain(eb.iter()).all(|&n| {
         // both sides in 1024ths squared of a dm
-        (d.0 * n.0 + d.1 * n.1).abs() * 1024 < reach(ea, n) + reach(eb, n)
+        2 * (d.0 * n.0 + d.1 * n.1).abs() * 1024 < reach(ea, n) + reach(eb, n)
     })
 }
 

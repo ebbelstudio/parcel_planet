@@ -31,6 +31,7 @@ pub mod minimap;
 pub mod models;
 pub mod parked;
 pub mod roads;
+pub mod select;
 pub mod sea;
 pub mod plots;
 pub mod poly;
@@ -234,6 +235,7 @@ impl Plugin for WorldPlugin {
             anim::FigurePlugin { root: self.root.clone() },
             doors::DoorPlugin { root: self.root.clone() },
             lots::LotPlugin,
+            select::SelectPlugin,
         ))
             .insert_resource(style)
             .insert_resource(palette)
@@ -1555,6 +1557,7 @@ fn flow_water(
 
 /// State of the world view for the test interface (`world.stats`).
 pub fn stats(world: &mut World) -> Value {
+    let selection = select::stats(world);
     let globe = globe_view::state(world);
     let Some(view) = world.get_resource::<CityView>() else {
         return json!({"active": false});
@@ -1593,6 +1596,7 @@ pub fn stats(world: &mut World) -> Value {
         "junction_stubs": view.junction_stubs,
         "parking": view.parking,
         "build": build_grid::state(world),
+        "selection": selection,
         "globe": globe,
         "signals": world.get_resource::<signals::SignalStats>().map(|s| json!({"drawn": s.drawn, "following": s.following, "junctions": s.junctions})),
         "cover_pieces": view.cover_pieces,

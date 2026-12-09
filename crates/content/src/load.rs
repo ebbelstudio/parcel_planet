@@ -843,6 +843,9 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 "must be at least 1 and not above name_syllables_max",
             );
         }
+        if w.given_names.female.is_empty() || w.given_names.male.is_empty() {
+            ctx.entry_error("worldgen", id, "given_names", "needs female and male names");
+        }
         validate_streets(ctx, id, &w.streets);
         let g = w.build_grid;
         if g.fine_m == 0 || g.module_m % g.fine_m != 0 || g.coarse_m % g.module_m.max(1) != 0 {
