@@ -1101,6 +1101,7 @@ pub fn loosen(
     let l = super::graph::Loosen {
         court_percent: u64::from(n.court_percent),
         merge_percent: u64::from(n.merge_percent),
+        cross_percent: u64::from(n.cross_percent),
         court: dm(p.turn_square_m) / 2,
         lane_min: dm(p.dead_end_min_m),
         path_min: dm(n.path_min_m),
