@@ -682,7 +682,7 @@ pub fn layout(
     let market = blocks
         .iter()
         .find(|b| b.kind == BlockKind::Market)
-        .and_then(|b| b.cell)
+        .and_then(|b| b.cells.first())
         .map(|c| c.rect);
     let widest = CityStreetsWidth::of(p);
     let (land_w, _) = p.centre.landmark_plot_m;
@@ -694,7 +694,7 @@ pub fn layout(
     order.sort_by_key(|&b| {
         let o = &blocks[b];
         let estate = o.zone >= content::Zone::Trade;
-        let far = o.cell.map_or(0, |c| {
+        let far = o.cells.first().map_or(0, |c| {
             let (dx, dy) = (
                 i64::from(c.rect.x_dm + c.rect.w_dm / 2 - m.0),
                 i64::from(c.rect.y_dm + c.rect.h_dm / 2 - m.1),
@@ -708,13 +708,18 @@ pub fn layout(
     // blocks of the core take houses in gardens.
     for bi in order {
         let block = &blocks[bi];
-        // (One corner cut off at most: a block beside a diagonal street.)
-        let Some(cell) = block
-            .cell
-            .filter(|c| c.cut.iter().filter(|&&l| l > 0).count() <= 1)
-        else {
+        // (A part has one corner cut off at most: beside a diagonal
+        // street or a square.)
+        let Some(&cell) = block.cells.first() else {
             continue;
         };
+        if block
+            .cells
+            .iter()
+            .any(|c| c.cut.iter().filter(|&&l| l > 0).count() > 1)
+        {
+            continue;
+        }
         if block.kind != BlockKind::Housing {
             continue;
         }
@@ -742,85 +747,105 @@ pub fn layout(
                 0
             },
         };
-        let cut = parts_beside_cut(&cell, &style);
+        // A block of several rectangles is cut part by part; every lot
+        // remembers the street of its part it fronts.
         let mut lots = Vec::new();
-        let mut stairs: Vec<Lot> = Vec::new();
-        for &(rect, streets, stair) in &cut.parts {
-            let cut_lots = if estate {
-                cut_block_with(rect, streets, &style, rng, &mut asked)
-            } else {
-                let row = kind == Use::Row;
-                if !row && !rows_done {
-                    rows_done = true;
-                    let left = row_queue.drain(..).filter(|a| a.1 > 0).map(|a| (a.1, 0));
-                    home_queue.extend(left);
-                    home_queue.sort_unstable();
-                }
-                let (queue, lo, hi) = if row {
-                    (&mut row_queue, row_lo, row_hi)
+        let mut street_of: Vec<(Lot, Option<super::geom::BlockSide>)> = Vec::new();
+        for part in &block.cells {
+            let cut = parts_beside_cut(part, &style);
+            let mut part_lots = Vec::new();
+            let mut stairs: Vec<Lot> = Vec::new();
+            for &(rect, streets, stair) in &cut.parts {
+                let cut_lots = if estate {
+                    cut_block_with(rect, streets, &style, rng, &mut asked)
                 } else {
-                    (&mut home_queue, home_lo, i32::MAX)
-                };
-                cut_block_with(rect, streets, &style, rng, &mut |len, _, rng| {
-                    if queue.is_empty() && !row {
-                        return split(len, &style, rng);
+                    let row = kind == Use::Row;
+                    if !row && !rows_done {
+                        rows_done = true;
+                        let left = row_queue.drain(..).filter(|a| a.1 > 0).map(|a| (a.1, 0));
+                        home_queue.extend(left);
+                        home_queue.sort_unstable();
                     }
-                    let mut out = Vec::new();
-                    let mut rest = len;
-                    // The widest of the next few that fits: the larger houses
-                    // stand nearer the middle, and the order stays one of
-                    // chance.
-                    let next = |queue: &[(i32, i32)], rest: i32| {
-                        let near = queue.iter().rev().take(4).enumerate();
-                        near.filter(|&(_, &(w, _))| w <= rest)
-                            .max_by_key(|&(k, &(w, _))| (w, std::cmp::Reverse(k)))
-                            .map(|(k, _)| k)
+                    let (queue, lo, hi) = if row {
+                        (&mut row_queue, row_lo, row_hi)
+                    } else {
+                        (&mut home_queue, home_lo, i32::MAX)
                     };
-                    while let Some(k) = next(queue, rest) {
-                        let (w, _) = queue.remove(queue.len() - 1 - k);
-                        out.push(w);
-                        rest -= w;
-                    }
-                    // Where the list ends, the row goes on with plots in
-                    // reserve: a block that is begun is cut to its end.
-                    if rest >= lo {
-                        out.extend(split(rest, &style, rng));
-                        rest = 0;
-                    }
-                    // What is left widens the narrowest plots.
-                    while rest >= module && rest < lo {
-                        let Some(f) = out.iter_mut().filter(|f| **f < hi).min() else {
-                            break;
+                    cut_block_with(rect, streets, &style, rng, &mut |len, _, rng| {
+                        if queue.is_empty() && !row {
+                            return split(len, &style, rng);
+                        }
+                        let mut out = Vec::new();
+                        let mut rest = len;
+                        // The widest of the next few that fits: the larger houses
+                        // stand nearer the middle, and the order stays one of
+                        // chance.
+                        let next = |queue: &[(i32, i32)], rest: i32| {
+                            let near = queue.iter().rev().take(4).enumerate();
+                            near.filter(|&(_, &(w, _))| w <= rest)
+                                .max_by_key(|&(k, &(w, _))| (w, std::cmp::Reverse(k)))
+                                .map(|(k, _)| k)
                         };
-                        *f += module;
-                        rest -= module;
-                    }
-                    out
-                })
-            };
-            if stair {
-                stairs.extend(cut_lots);
-            } else {
-                lots.extend(cut_lots);
+                        while let Some(k) = next(queue, rest) {
+                            let (w, _) = queue.remove(queue.len() - 1 - k);
+                            out.push(w);
+                            rest -= w;
+                        }
+                        // Where the list ends, the row goes on with plots in
+                        // reserve: a block that is begun is cut to its end.
+                        if rest >= lo {
+                            out.extend(split(rest, &style, rng));
+                            rest = 0;
+                        }
+                        // What is left widens the narrowest plots.
+                        while rest >= module && rest < lo {
+                            let Some(f) = out.iter_mut().filter(|f| **f < hi).min() else {
+                                break;
+                            };
+                            *f += module;
+                            rest -= module;
+                        }
+                        out
+                    })
+                };
+                if stair {
+                    stairs.extend(cut_lots);
+                } else {
+                    part_lots.extend(cut_lots);
+                }
             }
-        }
-        if let Some(wedge) = cut.clear {
-            keep_clear(&mut lots, &wedge, fronts.first().copied().unwrap_or(module));
-        }
-        // Along a diagonal street the plots step back with it.
-        let mut diagonal = None;
-        if let Some((square, corner)) = cut.stairs {
-            let deepest = plot_style.depth_max_m as i32 * 10;
-            step_back(&mut stairs, &square, corner, style.depth_min_dm, deepest);
-            diagonal = cell.diagonals[corner];
-            lots.extend(stairs.iter().copied());
+            if let Some(wedge) = cut.clear {
+                keep_clear(
+                    &mut part_lots,
+                    &wedge,
+                    fronts.first().copied().unwrap_or(module),
+                );
+            }
+            for lot in &part_lots {
+                let side = lot
+                    .front
+                    .and_then(|f| part.sides[Side::ALL.iter().position(|&s| s == f).unwrap_or(0)]);
+                street_of.push((*lot, side));
+            }
+            // Along a diagonal street the plots step back with it.
+            if let Some((square, corner)) = cut.stairs {
+                let deepest = plot_style.depth_max_m as i32 * 10;
+                step_back(&mut stairs, &square, corner, style.depth_min_dm, deepest);
+                street_of.extend(stairs.iter().map(|l| (*l, part.diagonals[corner])));
+                part_lots.extend(stairs);
+            }
+            lots.extend(part_lots);
         }
         // A town hall or church faces the market square: lots side by
         // side on that front become one plot.
         let facing =
             market.and_then(|mk| (0..4).find(|&k| faces(&cell.rect, k, &mk, widest, module)));
         let mut landmark = None;
-        if let (Some(k), Some(mk)) = (facing.filter(|_| landmarks_left > 0 && !estate), market) {
+        let whole = block.cells.len() == 1;
+        if let (Some(k), Some(mk)) = (
+            facing.filter(|_| landmarks_left > 0 && !estate && whole),
+            market,
+        ) {
             let side = Side::ALL[k];
             let run: Vec<usize> = (0..lots.len())
                 .filter(|&i| lots[i].front == Some(side) && lots[i].front2.is_none())
@@ -874,11 +899,11 @@ pub fn layout(
                 continue;
             };
             let k = Side::ALL.iter().position(|&s| s == front).unwrap_or(0);
-            let side = if stairs.contains(lot) {
-                diagonal
-            } else {
-                cell.sides[k]
-            };
+            // (A landmark's lot was joined from several of one side.)
+            let side = street_of
+                .iter()
+                .find(|(l, _)| l == lot)
+                .map_or(cell.sides[k], |s| s.1);
             let segment = side
                 .and_then(|s| first_seg.get(s.segment as usize).copied())
                 .unwrap_or(0);
