@@ -1336,6 +1336,30 @@ impl RoadNet {
         }
     }
 
+    /// Until when an element entered at `in_ms` and left at `out_ms` is
+    /// taken for the next vehicle. At lights the cars of one arm follow
+    /// each other through the junction one headway apart; one behind a
+    /// slower turning car must not catch up on a faster leg, so the next
+    /// enters no sooner than its fastest leg would bring it out a headway
+    /// after this one (Prüfbericht 09.12.2026: cars overlapped in junctions).
+    pub fn taken_until(&self, e: Elem, in_ms: u64, out_ms: u64, headway: u64) -> u64 {
+        match e {
+            Elem::Junction { j, from, .. } if self.junctions[j as usize].signal => {
+                let jn = &self.junctions[j as usize];
+                let i = self.dirs[from as usize].to_slot as usize;
+                let n = jn.outs.len();
+                let fastest = jn.legs[i * n..(i + 1) * n]
+                    .iter()
+                    .filter(|&&l| l != NONE)
+                    .min()
+                    .copied()
+                    .map_or(0, u64::from);
+                (in_ms + headway).max((out_ms + headway).saturating_sub(fastest))
+            }
+            _ => out_ms + headway,
+        }
+    }
+
     /// Length of one arm's phase: its green and the clearance after it.
     pub fn arm_phase_ms(&self) -> u64 {
         self.car_green_ms + self.car_clear_ms

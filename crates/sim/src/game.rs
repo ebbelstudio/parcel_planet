@@ -504,6 +504,8 @@ impl Game {
             for leg in &run.legs {
                 occupancy[usize::from(run.city)].add_long(&roads[usize::from(run.city)], leg, id, rules.headway_ms, cover);
             }
+            let dwell = u64::from(content.balance.traffic.bus_dwell_ms) * rules.slow;
+            crate::buses::take_bays(&mut occupancy[usize::from(run.city)], run, id, dwell, rules.headway_ms);
         }
         let bus_lines: Vec<Vec<crate::buses::Line>> = {
             let mut sc = crate::roads::Scratch::default();
@@ -934,9 +936,8 @@ impl Game {
         for id in done {
             if let Some(run) = self.state.buses.runs.remove(&id) {
                 let net = &self.roads[usize::from(run.city)];
-                for leg in &run.legs {
-                    self.occupancy[usize::from(run.city)].release(net, leg, id);
-                }
+                let dwell = u64::from(self.content.balance.traffic.bus_dwell_ms) * self.rules.slow;
+                crate::buses::release(net, &mut self.occupancy[usize::from(run.city)], &run, id, dwell, self.rules.headway_ms);
             }
         }
         let t = &self.content.balance.traffic;

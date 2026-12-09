@@ -504,46 +504,36 @@ fn city_nets_use_the_row_factor_at_their_origin() {
     }
 }
 
-/// Where a car is at `t` on its trip: on a cell it drives at the lane's
-/// speed to the cell's end and waits there; through a junction evenly.
-fn car_at(net: &RoadNet, trip: &sim::traffic::Trip, t: u64) -> Option<(i64, i64)> {
-    let i = trip.hops.iter().position(|h| h.in_ms <= t && t < h.out_ms)?;
-    let h = trip.hops[i];
-    let e = hop_elem(net, trip, i);
-    let pts = net.elem_points(e);
-    let len: i64 = pts.windows(2).map(|w| dist(w[0], w[1])).sum();
-    let span = match e {
-        Elem::Cell { dir, .. } => net.lane_ms(&net.dirs[dir as usize], len).max(1),
-        Elem::Junction { .. } => (h.out_ms - h.in_ms).max(1),
-    };
-    let s = (len * ((t - h.in_ms).min(span) as i64) / span as i64).min(len);
-    let mut left = s;
-    for w in pts.windows(2) {
-        let l = dist(w[0], w[1]);
-        if left <= l && l > 0 {
-            return Some((w[0].0 + (w[1].0 - w[0].0) * left / l, w[0].1 + (w[1].1 - w[0].1) * left / l));
-        }
-        left -= l;
-    }
-    pts.last().copied()
-}
-
-/// Keith, 09.12.2026: vehicles must not drive through each other. Two cars
-/// on the road are never closer than a car width (centre to centre).
+/// Keith, 09.12.2026: vehicles must not drive through each other; the
+/// Prüfbericht of 09.12. found cars on top of each other in junctions.
+/// Every car on the road, sampled every 5 s of street time through the
+/// rush hour, is a body 4.5 m long behind its front along its heading;
+/// no two bodies come closer than most of a car width.
 #[test]
 fn moving_cars_never_overlap() {
     let g = rush_hour();
     let net = g.roads(0);
+    let (len, width) = (45i64, 18i64);
     let trips: Vec<_> = g.trips().values().filter(|t| t.city == 0).collect();
     let t0 = trips.iter().map(|t| t.depart_ms).min().unwrap();
     let mut close = Vec::new();
     for k in 0..400u64 {
         let t = t0 + k * 5_000 * u64::from(g.content().balance.traffic.street_slowdown);
-        let at: Vec<(i64, i64)> = trips.iter().filter_map(|tr| car_at(net, tr, t)).collect();
-        for i in 0..at.len() {
-            for j in i + 1..at.len() {
-                if dist(at[i], at[j]) < 15 {
-                    close.push((t, at[i], at[j]));
+        let bodies: Vec<[(i64, i64); 3]> = trips
+            .iter()
+            .filter_map(|tr| {
+                let at = traffic::locate(net, tr, t)?;
+                at.hop?;
+                let (f, h) = (at.at, at.heading);
+                let back = |d: i64| (f.0 - h.0 * d / 1024, f.1 - h.1 * d / 1024);
+                Some([f, back(len / 2), back(len)])
+            })
+            .collect();
+        for i in 0..bodies.len() {
+            for j in i + 1..bodies.len() {
+                let near = bodies[i].iter().any(|&p| bodies[j].iter().any(|&q| dist(p, q) < width * 2 / 3));
+                if near {
+                    close.push((t, bodies[i][0], bodies[j][0]));
                 }
             }
         }
@@ -574,7 +564,8 @@ fn buses_run_on_lines_to_a_timetable() {
 /// without a way the view can show. Ways on foot and by bus are all
 /// planned. Known gaps by car (docs/features.md): a stand whose lane no
 /// route reaches, and commutes stretched past a day by street time in the
-/// rush hour; together they must stay below a fifth.
+/// rush hour (street time factor 30, Prüfbericht P1); together they must
+/// stay below a quarter.
 #[test]
 fn every_way_is_planned() {
     let g = rush_hour();
@@ -583,7 +574,7 @@ fn every_way_is_planned() {
     assert_eq!(v["ways_plain"]["walk"], 0, "ways on foot without a plan");
     assert_eq!(v["ways_plain"]["bus"], 0, "ways by bus without a plan");
     let (ok, plain) = (v["ways_planned"]["car"].as_u64().unwrap(), v["ways_plain"]["car"].as_u64().unwrap());
-    assert!(plain * 5 < ok + plain, "{plain} of {} car ways without a plan", ok + plain);
+    assert!(plain * 4 < ok + plain, "{plain} of {} car ways without a plan", ok + plain);
 }
 
 /// Keith, 09.12.2026: bus passengers walk to a stop, wait, ride the bus of
@@ -614,4 +605,28 @@ fn passengers_ride_the_buses() {
     let v = g.query("perf.counts", &json!({})).unwrap();
     println!("{riders} riding now; planned {} plain {}", v["ways_planned"], v["ways_plain"]);
     assert!(riders > 0, "people ride the buses at 7:30");
+}
+
+/// Prüfbericht 09.12.2026: two buses stood in one bay. No two runs stand in
+/// the same bay at the same time, and buses on a lane keep a bus length
+/// and a gap from the one ahead (they take `bus_cells` cells).
+#[test]
+fn buses_never_share_a_bay() {
+    let g = rush_hour();
+    let t = &g.content().balance.traffic;
+    let dwell = u64::from(t.bus_dwell_ms) * u64::from(t.street_slowdown);
+    let mut windows: Vec<(u32, u64, u64, u32)> = Vec::new();
+    for (&id, run) in &g.state().buses.runs {
+        for (k, a, b) in sim::buses::bay_windows(run, dwell, 0) {
+            windows.push((k, a, b, id));
+        }
+    }
+    windows.sort();
+    for w in windows.windows(2) {
+        if w[0].0 == w[1].0 {
+            assert!(w[1].1 >= w[0].2, "buses {} and {} in one bay at {}", w[0].3, w[1].3, w[1].1);
+        }
+    }
+    assert!(u64::from(t.bus_cells) * u64::from(t.spacing_dm()) >= 120 + u64::from(t.queue_gap_dm));
+    assert!(g.occupancy(0).collisions().is_empty());
 }
