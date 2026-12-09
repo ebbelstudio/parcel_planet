@@ -477,3 +477,4 @@ fn queues_close_up_and_drain_four_cars_per_green() {
     // 09.12.2026: 25 of 58 greens; this bound may only rise.
     assert!(drained * 10 >= full.len() * 4, "{drained} of {}", full.len());
 }
+
