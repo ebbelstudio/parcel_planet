@@ -1,9 +1,11 @@
 //! Planar street graph of a town: lines cut where they cross, junctions
 //! merged, dead ends removed, and the faces between the streets found.
 
-use super::RoadClass;
-use super::geom::{Grid, P, area2, crossing, dist, dist2, length, simplify};
+use super::geom::{
+    BlockSide, CellBlock, CellRect, Grid, P, area2, cross, crossing, dist2, length, simplify,
+};
 use super::net::Line;
+use super::{RoadClass, RoadUse};
 use crate::trig::angle_of;
 use std::collections::BTreeMap;
 
@@ -86,6 +88,14 @@ pub fn build(
             if let Some(x) = crossing(pa, qa, pb, qb) {
                 cuts[la as usize].push((ia as usize, dist2(pa, x), x));
                 cuts[lb as usize].push((ib as usize, dist2(pb, x), x));
+                continue;
+            }
+            // A street that ends exactly on another makes a junction there.
+            for e in [pa, qa].into_iter().filter(|&e| touches(e, pb, qb)) {
+                cuts[lb as usize].push((ib as usize, dist2(pb, e), e));
+            }
+            for e in [pb, qb].into_iter().filter(|&e| touches(e, pa, qa)) {
+                cuts[la as usize].push((ia as usize, dist2(pa, e), e));
             }
         }
     }
@@ -225,7 +235,11 @@ pub fn build(
         if let Some(i) = close.filter(|_| gone.is_none()) {
             let (a, b) = (edges[i].a, edges[i].b);
             let weight = |n: u32| out[n as usize].iter().map(|h| rank(h.1)).max();
-            let (keep, drop) = if weight(b) > weight(a) { (b, a) } else { (a, b) };
+            let (keep, drop) = if weight(b) > weight(a) {
+                (b, a)
+            } else {
+                (a, b)
+            };
             let (at, old) = (nodes[keep as usize], nodes[drop as usize]);
             // The streets of the other junction, each with its new course:
             // points near the old end go, so the street runs over to the
@@ -349,6 +363,15 @@ pub fn build(
     Graph { nodes: kept, edges }
 }
 
+/// Whether a point lies on a stretch between its two ends.
+fn touches(e: P, a: P, b: P) -> bool {
+    cross(a, b, e) == 0
+        && e != a
+        && e != b
+        && (a.0.min(b.0)..=a.0.max(b.0)).contains(&e.0)
+        && (a.1.min(b.1)..=a.1.max(b.1)).contains(&e.1)
+}
+
 /// Direction in which a street leaves its end: towards the point 15 m
 /// along it, so the rounding of a merged junction does not count.
 fn heading<'a>(mut shape: impl Iterator<Item = &'a P>) -> i64 {
@@ -433,76 +456,129 @@ impl Graph {
         }
         faces
     }
-}
 
-impl Graph {
-    /// Round the bends of every street: a bend of more than `step_deg`
-    /// becomes an arc that leaves the street up to `tangent` before the
-    /// bend and joins it as far behind, in pieces that turn no more than
-    /// `step_deg` each. Junctions stay where they are.
-    pub fn round_bends(&mut self, tangent: i64, step_deg: i64) {
-        for e in &mut self.edges {
-            e.shape = round(&e.shape, tangent, step_deg.max(1));
-        }
+    /// The building land of every face that is a rectangle of the grid:
+    /// what lies between the edges of its streets, with the class of the
+    /// street on each side. `half` is half the width of a lane, a street
+    /// and a main road, `cell` the size of a grid cell. None for the face
+    /// around the town and for faces of any other shape.
+    pub fn cell_blocks(&self, faces: &[Face], half: [i64; 3], cell: i64) -> Vec<Option<CellBlock>> {
+        faces
+            .iter()
+            .map(|f| {
+                if f.area2 <= 0 {
+                    return None;
+                }
+                // Stretches of the boundary with the edge they belong to.
+                let mut runs: Vec<(P, P, u32)> = Vec::new();
+                for &h in &f.edges {
+                    for w in self.shape(h).windows(2) {
+                        runs.push((w[0], w[1], h.0));
+                    }
+                }
+                let xs = runs.iter().map(|r| r.0.0);
+                let ys = runs.iter().map(|r| r.0.1);
+                let (x0, x1) = (xs.clone().min()?, xs.max()?);
+                let (y0, y1) = (ys.clone().min()?, ys.max()?);
+                // Walking with the face on the left: east along the
+                // south side, north along the east side, and so on.
+                let mut sides: [Option<BlockSide>; 4] = [None; 4];
+                let mut from = [i64::MAX; 4];
+                for &(a, b, e) in &runs {
+                    let (k, at) = if a.1 == y0 && b.1 == y0 && b.0 > a.0 {
+                        (0, a.0 - x0)
+                    } else if a.0 == x1 && b.0 == x1 && b.1 > a.1 {
+                        (1, a.1 - y0)
+                    } else if a.1 == y1 && b.1 == y1 && b.0 < a.0 {
+                        (2, x1 - a.0)
+                    } else if a.0 == x0 && b.0 == x0 && b.1 < a.1 {
+                        (3, y1 - a.1)
+                    } else {
+                        return None;
+                    };
+                    let class = self.edges[e as usize].class;
+                    let side = sides[k].get_or_insert(BlockSide {
+                        class,
+                        usage: RoadUse::Street,
+                        segment: e,
+                    });
+                    side.class = side.class.max(class);
+                    if at < from[k] {
+                        from[k] = at;
+                        side.segment = e;
+                    }
+                }
+                let [s, e, n, w] = sides.map(|s| s.map(|s| half[s.class.index()]));
+                let rect = (x0 + w?, y0 + s?, x1 - e?, y1 - n?);
+                let whole = [rect.0, rect.1, rect.2, rect.3]
+                    .iter()
+                    .all(|v| v.rem_euclid(cell) == 0);
+                (whole && rect.0 < rect.2 && rect.1 < rect.3).then(|| CellBlock {
+                    rect: CellRect {
+                        x_dm: rect.0 as i32,
+                        y_dm: rect.1 as i32,
+                        w_dm: (rect.2 - rect.0) as i32,
+                        h_dm: (rect.3 - rect.1) as i32,
+                    },
+                    cut: [0; 4],
+                    sides,
+                    diagonals: [None; 4],
+                })
+            })
+            .collect()
     }
-}
-
-fn round(pts: &[P], tangent: i64, step_deg: i64) -> Vec<P> {
-    let n = pts.len();
-    let mut out = Vec::with_capacity(2 * n);
-    out.push(pts[0]);
-    for i in 1..n - 1 {
-        let (a, v, b) = (pts[i - 1], pts[i], pts[i + 1]);
-        let (la, lb) = (dist(a, v), dist(v, b));
-        let turn = (angle_of(b.0 - v.0, b.1 - v.1) - angle_of(v.0 - a.0, v.1 - a.1) + 180)
-            .rem_euclid(360)
-            - 180;
-        // Half of each piece at most, so that two arcs never overlap.
-        let t = tangent.min(la / 2).min(lb / 2);
-        if turn.abs() <= step_deg || t < 5 {
-            out.push(v);
-            continue;
-        }
-        let from = (v.0 + (a.0 - v.0) * t / la, v.1 + (a.1 - v.1) * t / la);
-        let to = (v.0 + (b.0 - v.0) * t / lb, v.1 + (b.1 - v.1) * t / lb);
-        let k = (turn.abs() + step_deg - 1) / step_deg;
-        for j in 0..=k {
-            // A parabola through the two ends that touches both pieces.
-            let (w0, w1, w2) = ((k - j) * (k - j), 2 * j * (k - j), j * j);
-            let q = (
-                (w0 * from.0 + w1 * v.0 + w2 * to.0) / (k * k),
-                (w0 * from.1 + w1 * v.1 + w2 * to.1) / (k * k),
-            );
-            if out.last() != Some(&q) {
-                out.push(q);
-            }
-        }
-    }
-    if out.last() != Some(&pts[n - 1]) {
-        out.push(pts[n - 1]);
-    }
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Streets that end exactly on another make a junction there, and
+    /// the land between the edges of the streets is a rectangle of cells
+    /// with the class of the street on each side.
     #[test]
-    fn bends_become_arcs_that_turn_gently_and_keep_their_ends() {
-        let pts = [(0, 0), (400, 0), (400, 400), (800, 420)];
-        let r = round(&pts, 120, 6);
-        assert_eq!((r[0], r[r.len() - 1]), (pts[0], pts[3]));
-        assert!(r.len() > 12);
-        for w in r.windows(3) {
-            let turn = (angle_of(w[2].0 - w[1].0, w[2].1 - w[1].1)
-                - angle_of(w[1].0 - w[0].0, w[1].1 - w[0].1)
-                + 180)
-                .rem_euclid(360)
-                - 180;
-            assert!(turn.abs() <= 14, "{w:?} turns {turn}");
+    fn faces_of_a_grid_are_rectangles_of_cells() {
+        let line = |a: P, b: P, class| Line {
+            pts: vec![a, b],
+            class,
+            market: false,
+        };
+        // A main road in the south, streets around, a lane in the middle.
+        let lines = [
+            line((80, 90), (1540, 90), RoadClass::Main),
+            line((80, 860), (1540, 860), RoadClass::Street),
+            line((80, 90), (80, 860), RoadClass::Street),
+            line((1540, 90), (1540, 860), RoadClass::Street),
+            line((810, 90), (810, 860), RoadClass::Lane),
+        ];
+        let g = build(&lines, (800, 400), 2000, 160, (60, 320), |_| false);
+        assert_eq!((g.nodes.len(), g.edges.len()), (6, 7));
+        let faces = g.faces();
+        let cells: Vec<CellBlock> = g
+            .cell_blocks(&faces, [50, 80, 90], 20)
+            .into_iter()
+            .flatten()
+            .collect();
+        assert_eq!(cells.len(), 2, "the face around the town is no block");
+        let west = cells
+            .iter()
+            .find(|c| c.rect.x_dm == 160)
+            .expect("west block");
+        let east = cells
+            .iter()
+            .find(|c| c.rect.x_dm == 860)
+            .expect("east block");
+        for c in [west, east] {
+            assert_eq!((c.rect.y_dm, c.rect.w_dm, c.rect.h_dm), (180, 600, 600));
+            assert_eq!(c.cut, [0; 4]);
         }
-        // A straight street stays as it is.
-        assert_eq!(round(&[(0, 0), (100, 0), (300, 0)], 120, 6).len(), 3);
+        let classes = |c: &CellBlock| c.sides.map(|s| s.expect("a street on every side").class);
+        use RoadClass::{Lane, Main, Street};
+        assert_eq!(classes(west), [Main, Lane, Street, Street]);
+        assert_eq!(classes(east), [Main, Street, Street, Lane]);
+        // The side names the stretch of the street that runs along it.
+        let south = &g.edges[west.sides[0].unwrap().segment as usize];
+        assert_eq!(south.class, Main);
+        assert!(south.shape.iter().all(|p| p.1 == 90 && p.0 <= 810));
     }
 }

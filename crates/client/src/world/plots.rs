@@ -98,6 +98,8 @@ pub struct Plot {
     pub street_left: bool,
     pub street_right: bool,
     pub building: Option<u64>,
+    /// Block of the city the plot lies in (`city.blocks`).
+    pub block: Option<u64>,
     /// The trade on the ground floor of the house (a shop, kiosk or
     /// workshop of its own in `city.buildings`), drawn as part of the house.
     pub ground_building: Option<u64>,
@@ -159,6 +161,7 @@ impl Plot {
                 street_left: false,
                 street_right: false,
                 building: p["building"].as_u64(),
+                block: p["block"].as_u64(),
                 ground_building: p["ground_building"].as_u64(),
                 storeys: p["storeys"].as_u64().unwrap_or(0).min(u64::from(u8::MAX)) as u8,
                 hall_yard: hall_side(p["hall_yard"].as_str()),
