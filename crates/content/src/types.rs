@@ -558,6 +558,13 @@ pub struct StreetGen {
     /// One park per this many citizens (the remainder by chance).
     pub citizens_per_park: u32,
     pub park_radius_m: (u32, u32),
+    /// How many parks per mille are a playground and a square with a
+    /// fountain; the rest are meadows.
+    pub park_kind_permille: (u32, u32),
+    /// Least area of a park with a playground and with a fountain, m².
+    pub park_kind_min_m2: (u32, u32),
+    /// A side of a park longer than this has two entrances, on its thirds.
+    pub park_two_entrances_m: u32,
     /// Dense centre of larger cities.
     pub centre: CentreGen,
     /// Plots outside the centre (and in towns without one).
@@ -617,6 +624,11 @@ pub struct NetGen {
     /// The town reaches out along its main roads and falls back between
     /// them, by this share of the radius in all.
     pub lobe_permille: u32,
+    /// Towns from this many citizens get diagonal streets: so many
+    /// (least, most), each from a corner of the market at 45 degrees
+    /// through its quarter.
+    pub diagonal_min_population: u32,
+    pub diagonals: (u32, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
