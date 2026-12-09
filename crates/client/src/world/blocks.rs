@@ -55,12 +55,15 @@ pub enum ParkKind {
     Fountain,
 }
 
+/// An entrance (face metres) and its way in (block frame), if named.
+pub type Entrance = ((f64, f64), Option<[f32; 2]>);
+
 /// A park as the game names it: its kind and entrances (face metres,
 /// with the way in, block frame, if the game names the side).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Park {
     pub kind: ParkKind,
-    pub entrances: Vec<((f64, f64), Option<[f32; 2]>)>,
+    pub entrances: Vec<Entrance>,
 }
 
 /// The way into a park from an entrance on a side (s, e, n, w or a cut
@@ -178,7 +181,7 @@ fn snap2(v: f64) -> f64 {
 /// rectangle's centre on a 2 m line, a straight path inwards from every
 /// entrance that turns at a right angle onto the middle, and a round path
 /// with 45-degree corners where the park is large enough.
-pub fn park_plan(block: &Block, style: &PlotStyle, seed: u64, key: u64) -> Option<ParkPlan> {
+pub fn park_plan(block: &Block, style: &PlotStyle, seed: u64, key: u64, lawn: &[[f32; 2]]) -> Option<ParkPlan> {
     let cell = block.cell?;
     let (lo, hi) = (cell.lo, cell.hi);
     let (w, d) = ((hi.0 - lo.0) as f32, (hi.1 - lo.1) as f32);
@@ -264,11 +267,37 @@ pub fn park_plan(block: &Block, style: &PlotStyle, seed: u64, key: u64) -> Optio
     };
     let fit = |h: f32, r: f32| (h.min(r.max(style.park_meadow_plaza_m / 2.0)) / 1.0).floor();
     plan.half = [fit(half[0], room[0]), fit(half[1], room[1])];
-    // paths: in from each entrance (starting a little outside, under the
-    // sidewalk), then at a right angle onto the middle
-    let out = 3.0;
+    // the round path where the park is large enough, clear of the middle
+    let inset = style.park_ring_inset_m;
+    let (rx, rz) = (w / 2.0 - inset, d / 2.0 - inset);
+    let rc = block.local(((lo.0 + hi.0) / 2.0, (lo.1 + hi.1) / 2.0));
+    let mut ring: Vec<[f32; 2]> = Vec::new();
+    if w.min(d) >= style.park_ring_min_m && rx - plan.half[0] >= 4.0 && rz - plan.half[1] >= 4.0 {
+        let c = style.park_ring_chamfer_m;
+        ring = [[-rx + c, -rz], [rx - c, -rz], [rx, -rz + c], [rx, rz - c], [rx - c, rz], [-rx + c, rz], [-rx, rz - c], [-rx, -rz + c]]
+            .iter()
+            .map(|p| [rc[0] + p[0], rc[1] + p[1]])
+            .collect();
+        for i in 0..ring.len() {
+            plan.paths.push([ring[i], ring[(i + 1) % ring.len()]]);
+        }
+        // four paths along the axes from the round path to the middle
+        for dir in [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0f32]] {
+            if let Some(hit) = ray_hit(mid, dir, &ring) {
+                plan.paths.push([mid, hit]);
+            }
+        }
+    }
+    // in from each entrance, starting at the edge of the lawn (the
+    // sidewalk may begin before or after the land of the grid): to the
+    // round path, else at a right angle onto the middle
     for (at, dir) in ways {
-        let start = [at[0] - dir[0] * out, at[1] - dir[1] * out];
+        let inside = [at[0] + dir[0] * 4.0, at[1] + dir[1] * 4.0];
+        let start = ray_hit(inside, [-dir[0], -dir[1]], lawn).unwrap_or(at);
+        if let Some(hit) = (!ring.is_empty()).then(|| ray_hit(at, dir, &ring)).flatten() {
+            plan.paths.push([start, hit]);
+            continue;
+        }
         let bend = if dir[0] != 0.0 && dir[1] != 0.0 {
             // diagonal: 45 degrees until level with the middle on one axis
             let t = (mid[0] - at[0]).abs().min((mid[1] - at[1]).abs());
@@ -283,35 +312,20 @@ pub fn park_plan(block: &Block, style: &PlotStyle, seed: u64, key: u64) -> Optio
             plan.paths.push([bend, mid]);
         }
     }
-    // the round path, clear of the middle
-    let inset = style.park_ring_inset_m;
-    let (rx, rz) = (w / 2.0 - inset, d / 2.0 - inset);
-    if w.min(d) >= style.park_ring_min_m && rx - plan.half[0] >= 4.0 && rz - plan.half[1] >= 4.0 {
-        let c = style.park_ring_chamfer_m;
-        let ring = [
-            [-rx + c, -rz], [rx - c, -rz], [rx, -rz + c], [rx, rz - c],
-            [rx - c, rz], [-rx + c, rz], [-rx, rz - c], [-rx, -rz + c],
-        ];
-        let rc = block.local(((lo.0 + hi.0) / 2.0, (lo.1 + hi.1) / 2.0));
-        let ring: Vec<[f32; 2]> = ring.iter().map(|p| [rc[0] + p[0], rc[1] + p[1]]).collect();
-        for i in 0..ring.len() {
-            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-            plan.paths.push([a, b]);
-        }
-        // benches on the long straights of the round path, facing it from inside
-        for i in (0..ring.len()).step_by(2) {
-            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
-            let len = (b[0] - a[0]).hypot(b[1] - a[1]);
-            let n = (len / style.park_bench_every_m).floor() as usize;
-            let dir = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
-            // the inside is on the left walking round anticlockwise seen from above (x east, z south)
-            let inward = [dir[1], -dir[0]];
-            let inward = if (rc[0] - a[0]) * inward[0] + (rc[1] - a[1]) * inward[1] > 0.0 { inward } else { [-inward[0], -inward[1]] };
-            for k in 1..=n {
-                let t = len * k as f32 / (n + 1) as f32;
-                let off = style.park_path_w_m / 2.0 + 0.6;
-                let p = [a[0] + dir[0] * t + inward[0] * off, a[1] + dir[1] * t + inward[1] * off];
-                // +Z towards the path
+    // benches on the long straights of the round path, facing it from inside
+    for i in (0..ring.len()).step_by(2) {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+        let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+        let n = (len / style.park_bench_every_m).floor() as usize;
+        let dir = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+        let inward = [dir[1], -dir[0]];
+        let inward = if (rc[0] - a[0]) * inward[0] + (rc[1] - a[1]) * inward[1] > 0.0 { inward } else { [-inward[0], -inward[1]] };
+        for k in 1..=n {
+            let t = len * k as f32 / (n + 1) as f32;
+            let off = style.park_path_w_m / 2.0 + 0.6;
+            let p = [a[0] + dir[0] * t + inward[0] * off, a[1] + dir[1] * t + inward[1] * off];
+            // not where another path joins
+            if plan.paths.iter().filter(|s| dist_to_segment(p, s[0], s[1]) < style.park_path_w_m / 2.0 + 1.5).count() == 1 {
                 plan.benches.push((p, (-inward[0]).atan2(-inward[1])));
             }
         }
@@ -380,7 +394,7 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
         }
         Kind::Park | Kind::Green => {
             poly::fill(&mut out.mesh, &area, lawn_y, kit.color("garden.lawn"));
-            let plan = if block.kind == Kind::Park { park_plan(block, style, seed, key) } else { None };
+            let plan = if block.kind == Kind::Park { park_plan(block, style, seed, key, &area) } else { None };
             let mut paths: Vec<[[f32; 2]; 2]> = Vec::new();
             let mut clear: Vec<[f32; 4]> = Vec::new();
             if let Some(plan) = &plan {
@@ -391,10 +405,8 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
                 for (b, _) in &plan.benches {
                     clear.push([b[0] - 2.0, b[1] - 2.0, b[0] + 2.0, b[1] + 2.0]);
                 }
-                if plan.kind == Some(ParkKind::Fountain) {
-                    if let Some(prop) = style.park_props.first() {
-                        out.props.push((prop.clone(), block.face(m)));
-                    }
+                if let (Some(ParkKind::Fountain), Some(prop)) = (plan.kind, style.park_props.first()) {
+                    out.props.push((prop.clone(), block.face(m)));
                 }
                 if plan.kind == Some(ParkKind::Meadow) && block.area_m2 >= style.pond_min_m2 {
                     let r = (block.area_m2.sqrt() * 0.08).min(9.0);
@@ -456,7 +468,8 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
 /// middle (paved square, playground with a picket fence, small square)
 /// and the benches.
 fn draw_park(kit: &Kit, seed: u64, key: u64, style: &PlotStyle, plan: &ParkPlan, lawn_y: f32, out: &mut BlockParts) {
-    let path_y = lawn_y + 0.01;
+    // well above the lawn: both follow the ground, refined differently
+    let path_y = lawn_y + kit.num("park.path_lift");
     let hw = style.park_path_w_m / 2.0;
     let color = kit.color("park.path");
     for [a, b] in &plan.paths {
@@ -467,6 +480,9 @@ fn draw_park(kit: &Kit, seed: u64, key: u64, style: &PlotStyle, plan: &ParkPlan,
         let n = [-(b[1] - a[1]) / len * hw, (b[0] - a[0]) / len * hw];
         poly::fill(&mut out.mesh, &[[a[0] + n[0], a[1] + n[1]], [b[0] + n[0], b[1] + n[1]], [b[0] - n[0], b[1] - n[1]], [a[0] - n[0], a[1] - n[1]]], path_y, color);
         for p in [a, b] {
+            if !plan.paths.iter().any(|s| (s[0] != *a || s[1] != *b) && (dist2(s[0], *p) < 0.01 || dist2(s[1], *p) < 0.01 || dist_to_segment(*p, s[0], s[1]) < 0.01)) {
+                continue;
+            }
             let joint: Vec<[f32; 2]> = (0..8).map(|i| {
                 let t = std::f32::consts::TAU * (i as f32 + 0.5) / 8.0;
                 [p[0] + hw * t.cos(), p[1] + hw * t.sin()]
@@ -512,6 +528,20 @@ fn draw_park(kit: &Kit, seed: u64, key: u64, style: &PlotStyle, plan: &ParkPlan,
     for &(p, yaw) in &plan.benches {
         out.mesh.extend_placed(&bench, &Place::at([p[0], path_y, p[1]]).yaw(yaw));
     }
+}
+
+/// The nearest point where a ray from `from` along `dir` meets the closed
+/// ring of `pts`.
+fn ray_hit(from: [f32; 2], dir: [f32; 2], pts: &[[f32; 2]]) -> Option<[f32; 2]> {
+    let far = [from[0] + dir[0] * 1e4, from[1] + dir[1] * 1e4];
+    (0..pts.len())
+        .filter_map(|i| crossing(from, far, pts[i], pts[(i + 1) % pts.len()]))
+        .min_by(f32::total_cmp)
+        .map(|t| [from[0] + (far[0] - from[0]) * t, from[1] + (far[1] - from[1]) * t])
+}
+
+fn dist2(a: [f32; 2], b: [f32; 2]) -> f32 {
+    (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)
 }
 
 /// Where segment c-d crosses segment a-b, as a share of a-b.
@@ -676,6 +706,11 @@ mod tests {
         .remove(0)
     }
 
+    /// The lawn of a test park: 2 m beyond its grid land.
+    fn lawn(b: &Block) -> Vec<[f32; 2]> {
+        poly::inset(&b.outline.iter().map(|&p| b.local(p)).collect::<Vec<_>>(), 3.0)
+    }
+
     #[test]
     fn grid_parks_get_entrances_on_street_sides_paths_in_the_grid_and_a_middle() {
         let kit = Kit::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
@@ -683,18 +718,18 @@ mod tests {
         // 80 by 60 m, streets on three sides
         let b = grid_park("playground", 800, 600, [true, true, true, false]);
         assert!(b.cell.is_some() && b.park.as_ref().map(|p| p.kind) == Some(ParkKind::Playground));
-        let plan = park_plan(&b, &style, 1, 7).expect("a plan");
+        let plan = park_plan(&b, &style, 1, 7, &lawn(&b)).expect("a plan");
         assert_eq!(plan.kind, Some(ParkKind::Playground));
         // every path runs at 0, 90 or 45 degrees
         for [a, c] in &plan.paths {
             let (dx, dz) = ((c[0] - a[0]).abs(), (c[1] - a[1]).abs());
             assert!(dx < 1e-3 || dz < 1e-3 || (dx - dz).abs() < 1e-3, "{a:?} {c:?}");
         }
-        // one way in per street side reaches out over the edge; none on the west
+        // the ways in reach out over the edge on every street side, none on the west
         let land = |p: [f32; 2]| b.face(p);
         let outside = |s: &[[f32; 2]; 2]| { let f = land(s[0]); f.0 < 0.0 || f.0 > 80.0 || f.1 < 0.0 || f.1 > 60.0 };
         let ways: Vec<(f64, f64)> = plan.paths.iter().filter(|s| outside(s)).map(|s| land(s[0])).collect();
-        assert_eq!(ways.len(), 3, "{ways:?}");
+        assert_eq!(ways.len(), 5, "two on the 80 m sides, one on the east: {ways:?}");
         assert!(ways.iter().all(|w| w.0 > 0.0), "no entrance on the west: {ways:?}");
         // the middle sits on 2 m lines, the round path keeps clear of it
         let m = land(plan.middle);
@@ -707,21 +742,21 @@ mod tests {
         assert!(parts.trees.iter().all(|(t, _)| { let p = b.local(*t); p[0] < lo[0] || p[0] > hi[0] || p[1] < lo[1] || p[1] > hi[1] }), "no tree on the playground");
         // a small park has no round path and falls back from a fountain to a small square
         let small = grid_park("fountain", 300, 300, [true; 4]);
-        let plan = park_plan(&small, &style, 1, 8).unwrap();
+        let plan = park_plan(&small, &style, 1, 8, &lawn(&small)).unwrap();
         assert_eq!(plan.kind, Some(ParkKind::Meadow));
         let out_small = |s: &&[[f32; 2]; 2]| { let f = small.face(s[0]); f.0 < 0.0 || f.0 > 30.0 || f.1 < 0.0 || f.1 > 30.0 };
         assert_eq!(plan.paths.iter().filter(out_small).count(), 4);
         // entrances the game names, also at a cut corner, lead in at 45 degrees there
         let mut named = grid_park("meadow", 800, 600, [true; 4]);
         named.park.as_mut().unwrap().entrances = vec![((40.0, 0.0), inward("s")), ((0.0, 4.0), inward("sw"))];
-        let plan = park_plan(&named, &style, 1, 10).unwrap();
-        let first = plan.paths[0];
-        assert!(named.face(first[1]).1 > named.face(first[0]).1, "south entrance leads north");
+        let plan = park_plan(&named, &style, 1, 10, &lawn(&named)).unwrap();
+        let south = plan.paths.iter().find(|s| named.face(s[0]).1 < 0.0 && named.face(s[0]).0 > 0.0).expect("way in from the south");
+        assert!(named.face(south[1]).1 > named.face(south[0]).1 && (south[1][0] - south[0][0]).abs() < 1e-3, "south entrance leads north");
         let diag = plan.paths.iter().find(|s| named.face(s[0]).0 < 0.0).expect("way in from the cut corner");
         assert!(((diag[1][0] - diag[0][0]).abs() - (diag[1][1] - diag[0][1]).abs()).abs() < 1e-3, "45 degrees: {diag:?}");
         // without a name from the game the kind still comes out the same every time
         let free = grid_park("", 800, 600, [true; 4]);
-        assert_eq!(park_plan(&free, &style, 1, 9).unwrap().kind, park_plan(&free, &style, 1, 9).unwrap().kind);
+        assert_eq!(park_plan(&free, &style, 1, 9, &lawn(&free)).unwrap().kind, park_plan(&free, &style, 1, 9, &lawn(&free)).unwrap().kind);
     }
 
     #[test]

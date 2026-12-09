@@ -723,6 +723,7 @@
         "town.arrow_shaft": 0.3,
         "town.arrow_head": 1.0,
         "town.bay_w": 2.5,
+        "park.path_lift": 0.06,
         "park.bench_length": 1.8,
         "park.bench_seat": 0.45,
         "play.swing_width": 3.0,
