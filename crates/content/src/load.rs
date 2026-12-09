@@ -1238,7 +1238,7 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     if t.bay_dm < t.car_length_dm + 10 {
         err("bay_dm", "a bay is longer than a car");
     }
-    if t.bus_bay_dm == 0 || t.bus_bay_min_way_dm < 2 * t.bus_bay_dm {
+    if t.bus_bay_dm == 0 || t.bus_bay_min_way_dm < 2 * t.bus_bay_dm || t.bus_stop_gap_dm < t.bus_bay_min_way_dm {
         err("bus_bay_min_way_dm", "a main road with a bus bay is at least twice as long as the bay");
     }
     let s = t.sidewalk_dm;
@@ -1250,6 +1250,12 @@ fn validate_traffic(ctx: &mut Ctx<'_>, t: &TrafficBalance) {
     }
     if t.signal_clear_ms == 0 || t.signal_clear_ms > t.signal_car_green_ms {
         err("signal_clear_ms", "a clearance after green, shorter than the green");
+    }
+    if t.bus_interval_minutes == 0 || t.bus_service_hours.0 >= t.bus_service_hours.1 || t.bus_service_hours.1 > 24 {
+        err("bus_interval_minutes", "buses run at an interval within service hours of one day");
+    }
+    if t.bus_cells == 0 || t.bus_stop_spacing_dm.0 >= t.bus_stop_spacing_dm.1 {
+        err("bus_cells", "a bus takes a cell or more; stops lie between two distances");
     }
     if t.signal_car_green_ms < 5000 || t.signal_walk_green_ms < 5000 {
         err("signal_car_green_ms", "green phases last at least 5 s");

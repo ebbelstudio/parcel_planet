@@ -245,6 +245,7 @@ impl Plugin for WorldPlugin {
             })
             .init_resource::<SimEvents>()
             .init_resource::<agents::Travellers>()
+            .init_resource::<agents::Buses>()
             .init_resource::<build_grid::BuildMode>()
             .add_systems(Startup, (setup_world, crate::new_game::spawn_world_hud, minimap::spawn))
             .add_systems(
@@ -265,6 +266,7 @@ impl Plugin for WorldPlugin {
                 (
                     advance_sim,
                     agents::handle_events,
+                    agents::sync_buses,
                     agents::move_travellers.before(anim::choose_lod),
                     agents::move_walkers.before(anim::choose_lod),
                     house_doors::open_house_doors,
@@ -1609,7 +1611,7 @@ pub fn stats(world: &mut World) -> Value {
     let house_doors = house_doors::stats(world);
     let lanes = lane_check(world);
     let tr = world.resource::<agents::Travellers>();
-    let (seen, dropped) = (tr.departures_seen, tr.dropped_over_limit);
+    let (seen, dropped, riders) = (tr.departures_seen, tr.dropped_over_limit, tr.bus_riders);
     let link = world.resource::<GameLink>();
     let local_time = json!({"utc_offset_minutes": link.utc_offset_minutes, "hour": link.hour()});
     let parked_cars = world.get_resource::<parked::ParkedCars>().map(|p| json!({"parked": p.parked(), "on_stands": p.on_stands, "in_garages": p.in_garages, "without_place": p.unplaced}));
@@ -1631,7 +1633,7 @@ pub fn stats(world: &mut World) -> Value {
         "terrain": terrain,
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},
-        "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped},
+        "travellers": {"walk": modes[0], "bus": modes[1], "car": modes[2], "departures_seen": seen, "dropped_over_limit": dropped, "bus_riders": riders},
         "figures": figures,
         "house_doors": house_doors,
         "daylight": daylight::state(world),

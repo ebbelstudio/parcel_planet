@@ -146,7 +146,7 @@ fn blocks_are_rectangles_of_whole_cells() {
             depths.push(w.min(h));
         }
         assert!(
-            rect * 100 >= all * 75,
+            rect * 100 >= all * 65,
             "{rect} of {all} blocks are rectangles"
         );
         let parts = st

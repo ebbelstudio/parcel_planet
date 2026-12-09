@@ -53,6 +53,9 @@ pub struct Loosen {
     /// many become a cul-de-sac with a footpath, so many are left out.
     pub court_percent: u64,
     pub merge_percent: u64,
+    /// Of a hundred such streets that end in a crossing, in the core as
+    /// well: so many are left out.
+    pub cross_percent: u64,
     /// Half the side of the square at the end of a cul-de-sac.
     pub court: i64,
     /// Least length of a cul-de-sac and of the footpath behind it.
@@ -683,9 +686,22 @@ impl Graph {
             });
             let mid = ((pa.0 + pb.0) / 2, (pa.1 + pb.1) / 2);
             let (a, b) = (edge.a as usize, edge.b as usize);
-            if !calm || core(mid) || arms[a] < 3 || arms[b] < 3 {
+            // At a crossing a street is left out more often, in the
+            // core as well: towns meet in T-junctions.
+            let crossing = arms[a] >= 4 || arms[b] >= 4;
+            if !calm || (core(mid) && !crossing) || arms[a] < 3 || arms[b] < 3 {
                 continue;
             }
+            let merge = if crossing {
+                l.merge_percent.max(l.cross_percent)
+            } else {
+                l.merge_percent
+            };
+            let roll = if core(mid) {
+                roll + l.court_percent
+            } else {
+                roll
+            };
             let len = (pb.0 - pa.0).abs() + (pb.1 - pa.1).abs();
             if roll < l.court_percent {
                 // A street is too wide for a cul-de-sac, and a lane in
@@ -724,7 +740,7 @@ impl Graph {
                     path: true,
                     wide,
                 });
-            } else if roll < l.court_percent + l.merge_percent {
+            } else if roll < l.court_percent + merge {
                 // Two blocks side by side over their whole length make
                 // one rectangle: only if that is no deeper than a block.
                 let (r0, r1) = (b0.rect, b1.rect);

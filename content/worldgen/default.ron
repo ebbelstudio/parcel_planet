@@ -243,6 +243,8 @@ WorldGen(
             // Aufgelockertes Netz außerhalb des Kerns: Von 100 Straßen zwischen zwei Blöcken werden so viele zur Sackgasse mit Wendeplatz und Fußweg zur Straße dahinter (court_percent), so viele entfallen ganz, wodurch zwei Blöcke zu einem L oder T werden (merge_percent).
             court_percent: 30,
             merge_percent: 12,
+            // Endet eine solche Straße an einer Kreuzung mit vier Armen, entfällt sie häufiger, auch im Kern: Aus der Kreuzung wird eine Einmündung.
+            cross_percent: 45,
             path_min_m: 16,
             // Kleine Stadtplätze im Kern: einer je so viele Einwohner, ein Block mit Seiten von bis. Blöcke, die einen Platz oder den Markt mit einer Ecke berühren, bekommen dort eine Schräge.
             citizens_per_square: 15000,
