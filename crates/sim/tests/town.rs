@@ -1998,7 +1998,8 @@ fn plots_along_a_diagonal_street_face_it() {
     let g = game(5, 4, 60_000);
     let mut turned = 0;
     for st in &g.state().streets {
-        for p in st.plots.iter().filter(|p| p.front_deg % 90 != 0) {
+        // (At a corner cut off without a street the plots face a square.)
+        for p in st.plots.iter().filter(|p| p.front_deg % 90 != 0 && !p.on_path) {
             turned += 1;
             let s = &st.segments[p.segment as usize];
             let (a, b) = (st.nodes[s.a as usize], st.nodes[s.b as usize]);

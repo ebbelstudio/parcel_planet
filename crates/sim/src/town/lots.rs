@@ -503,13 +503,18 @@ fn parts_beside_cut(cell: &super::geom::CellBlock, style: &LotStyle) -> Cut {
     // turned to face it. Turned plots are rectangles between points of
     // the grid: `deep` steps deep, and as far from the ends of the
     // diagonal, where the land behind them runs out.
+    // A large corner takes deeper plots, up to the deepest of the style
+    // (in an estate as deep as leaves half the diagonal for fronts): less
+    // land stays empty behind the row.
     let m = style.module_dm.max(1);
-    let deep = (least * 1000 + m * DIAGONAL - 1) / (m * DIAGONAL);
+    let shallow = (least * 1000 + m * DIAGONAL - 1) / (m * DIAGONAL);
+    let deepest = (i64::from(style.depth_max_dm) * 1000 / i64::from(m * DIAGONAL)) as i32;
+    let deep = (leg / m / 4).min(deepest).max(shallow);
     let row = CellRect {
         x_dm: b.x_dm,
         y_dm: b.y_dm,
         w_dm: (leg / m - 2 * deep) * m,
-        h_dm: least,
+        h_dm: (deep * DIAGONAL / 1000 * m).max(least),
     };
     let parts = [
         (beside, [s, e, n, false], false),
@@ -1020,7 +1025,11 @@ pub fn layout(
             let segment = side
                 .and_then(|s| first_seg.get(s.segment as usize).copied())
                 .unwrap_or(0);
-            plots.push(shape.plot(kind, plot_style, p, m, central, bi as u32, segment, rng));
+            let mut plot = shape.plot(kind, plot_style, p, m, central, bi as u32, segment, rng);
+            // A corner cut off without a street (at a square): the plots
+            // face the open corner and belong to the nearest street.
+            plot.on_path = side.is_none_or(|s| s.usage == super::RoadUse::Footpath);
+            plots.push(plot);
         }
         // Neighbours in a row, seen from the road: plots that face the
         // same way and share an end of their fronts.
