@@ -234,8 +234,8 @@ WorldGen(
             gap_max_m: 400,
             // Die Stadt wächst an den Ausfallstraßen hinaus und bleibt dazwischen zurück.
             lobe_permille: 300,
-            // Diagonalen: Städte ab so vielen Einwohnern bekommen so viele (von, bis) Straßen unter 45° von einer Marktecke durch ihr Viertel. Noch abgeschaltet (Wert über jeder Stadtgröße), bis der Zuschnitt Blöcke mit abgeschrägter Ecke füllt; gedacht sind 15000.
-            diagonal_min_population: 4000000000,
+            // Diagonalen: Städte ab so vielen Einwohnern bekommen so viele (von, bis) Straßen unter 45° von einer Marktecke durch ihr Viertel.
+            diagonal_min_population: 15000,
             diagonals: (1, 2),
         ),
         area_per_building_m2: 300,
