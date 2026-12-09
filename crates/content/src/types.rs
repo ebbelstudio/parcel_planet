@@ -448,26 +448,21 @@ impl WorldGen {
     }
 }
 
-/// Streets, blocks and plots of a city: main roads search their way over
-/// the terrain, side streets follow a direction field (main roads, shores,
-/// contour lines, the market), the faces of the network are the blocks and
-/// plots line their edges. Width-like triples are (lane, street, main road).
+/// Streets, blocks and plots of a city: the streets run along the rows
+/// and columns of the building grid, the faces of the network are the
+/// blocks and plots line their edges. Width-like triples are (lane, street, main road).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StreetGen {
-    /// Raster of the site map (height, water, direction field).
+    /// Raster of the site map (height, water).
     pub cell_m: u32,
-    /// Raster of the path search for main roads.
-    pub skeleton_cell_m: u32,
-    /// Length of one step of a side street following the direction field.
-    pub step_m: u32,
     /// Junctions closer than this merge into one.
     pub junction_min_m: u32,
     /// Two streets leave a junction at least this far apart in direction;
     /// of a sharper pair the lesser street is taken out.
     pub junction_min_deg: u32,
-    /// Two junctions on one street lie at least this far apart; of a
-    /// closer pair one loses its lesser side street.
+    /// Two streets that end on the same street meet it exactly opposite
+    /// each other or at least this far apart.
     pub junction_apart_m: u32,
     /// Bends are rounded: the arc leaves the street at most this far
     /// before the bend, in pieces that turn at most `bend_step_deg`.
@@ -522,35 +517,14 @@ pub struct StreetGen {
     pub bridge_max_m: u32,
     /// Road width including pavements.
     pub width_m: (u32, u32, u32),
-    /// Path cost of main roads: extra per mille of length for each per
-    /// mille of slope squared (divided by 1000), factor for bridge
-    /// metres, per mille of the cost on cells another main road uses.
-    pub slope_cost: u32,
-    pub bridge_cost: u32,
-    pub reuse_permille: u32,
-    /// Side streets end where the ground is steeper than this.
+    /// Land steeper than this from one side of a block to the other
+    /// stays green.
     pub max_slope_permille: u32,
-    /// Main roads leaving the centre (towards neighbours, port, elsewhere).
-    pub main_roads: (u32, u32),
-    /// Length of a side street in each direction from where it starts.
-    pub street_length_m: (u32, u32),
-    /// A cross street ends at the first to n-th street it meets.
-    pub cross_stops: (u32, u32),
-    /// Share of side streets that end at a main road instead of crossing.
-    pub main_stop_permille: u32,
-    /// Cities from this many citizens get a ring road, at this share of
-    /// the city radius.
-    pub ring_min_population: u32,
     /// Outside the centre a street of at least this length may end blind.
     pub dead_end_min_m: u32,
-    pub ring_radius_permille: u32,
-    /// How far the ring road swings in and out of its radius.
-    pub ring_swing_permille: u32,
     /// The town edge swings in and out by up to this share of the radius.
     pub edge_noise_permille: u32,
-    /// Weights of the direction field.
-    pub field: FieldGen,
-    /// Spacing and course of the side streets.
+    /// Measures of the building land between the streets.
     pub net: NetGen,
     /// The shopping street of larger towns.
     pub pedestrian: PedestrianGen,
@@ -614,24 +588,6 @@ pub struct NetGen {
     /// The town reaches out along its main roads and falls back between
     /// them, by this share of the radius in all.
     pub lobe_permille: u32,
-}
-
-/// Direction field of the side streets: each source pulls the street
-/// direction towards its own with a weight that fades with distance
-/// (half at `reach_m`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FieldGen {
-    /// Constant direction of the town, so the field is never empty.
-    pub base: u32,
-    /// Along main roads, quays and the ring: (weight, reach).
-    pub main: (u32, u32),
-    /// Along river banks and the coast.
-    pub shore: (u32, u32),
-    /// Rings around the market square.
-    pub market: (u32, u32),
-    /// Along contour lines: weight per per mille of slope, and its cap.
-    pub contour: (u32, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

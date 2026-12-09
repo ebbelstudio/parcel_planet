@@ -1544,19 +1544,12 @@ fn validate_terrain(ctx: &mut Ctx<'_>, c: &ContentSet) {
 
 fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     let mut bad: Vec<&str> = Vec::new();
-    let ranges = [
-        st.main_roads,
-        st.street_length_m,
-        st.cross_stops,
-        st.park_radius_m,
-    ];
+    let ranges = [st.park_radius_m];
     if ranges.iter().any(|r| r.0 == 0 || r.0 > r.1) {
         bad.push("ranges must start above 0 and rise");
     }
     let sizes = [
         st.cell_m,
-        st.skeleton_cell_m,
-        st.step_m,
         st.junction_min_m,
         st.bend_step_deg,
         st.stage_m,
@@ -1580,20 +1573,27 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     if st.reserve_permille < 1000 || st.grow_permille <= 1000 {
         bad.push("reserve_permille must be at least 1000, grow_permille above 1000");
     }
-    if st.ring_swing_permille > 400 || st.centre.edge_swing_permille > 400 {
-        bad.push("ring_swing_permille and edge_swing_permille are at most 400");
+    if st.centre.edge_swing_permille > 400 {
+        bad.push("edge_swing_permille is at most 400");
     }
     if st.centre.radius_permille > 1000
-        || st.ring_radius_permille > 1000
-        || st.reuse_permille > 1000
-        || st.main_stop_permille > 1000
         || st.edge_noise_permille > 500
     {
         bad.push("shares are at most 1000 per mille, edge_noise_permille at most 500");
     }
-    if st.field.base == 0 || st.field.main.1 == 0 || st.field.shore.1 == 0 || st.field.market.1 == 0
-    {
-        bad.push("field needs a base weight and reaches above 0");
+    let n = &st.net;
+    let pairs = [
+        n.depth_m.0,
+        n.depth_m.1,
+        n.block_m.0,
+        n.block_m.1,
+        n.estate_depth_m.0,
+        n.estate_depth_m.1,
+        n.estate_block_m.0,
+        n.estate_block_m.1,
+    ];
+    if pairs.iter().any(|r| r.0 == 0 || r.0 > r.1) || st.junction_apart_m == 0 || n.gap_max_m == 0 {
+        bad.push("net measures must start above 0 and rise");
     }
     for style in [&st.centre.plots, &st.plots] {
         let narrowest = style.widths_m.iter().min().copied().unwrap_or(0);
