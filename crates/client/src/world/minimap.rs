@@ -138,7 +138,11 @@ impl Globe {
         let mut cells = Vec::with_capacity(6 * n * n);
         for f in faces {
             let rows = f["rows"].as_array()?;
-            let heights = f["height_dm"].as_array();
+            // heights come as rows (or, older, as one flat list)
+            let heights: Option<Vec<Value>> = f["height_dm"]
+                .as_array()
+                .map(|h| h.iter().flat_map(|r| r.as_array().cloned().unwrap_or_else(|| vec![r.clone()])).collect());
+            let heights = heights.as_ref();
             for (j, row) in rows.iter().take(n).enumerate() {
                 let row = row.as_str()?;
                 for (i, letter) in row.chars().take(n).enumerate() {
@@ -1265,6 +1269,11 @@ mod tests {
         assert_eq!(g.cells[1].0, s.biomes["temperate"]);
         assert!((g.cells[3].1 - 1.0).abs() < 1e-6);
         assert!(g.cities[0].dir.abs_diff_eq(Vec3::Y, 1e-6) && g.cities[0].capital);
+        // the game sends the heights as rows
+        let faces: Vec<Value> = (0..6).map(|_| json!({"rows": rows, "height_dm": [[0, 9000], [0, 30000]]})).collect();
+        let v = json!({"n": 2, "faces": faces, "max_height_dm": 30000});
+        let rows_g = Globe::from_query(&v, &s).expect("globe");
+        assert!((rows_g.cells[1].1 - 0.3).abs() < 1e-6 && (rows_g.cells[3].1 - 1.0).abs() < 1e-6);
         // stand-in: land around the cities
         let cities = json!({"cities": [{"city": 0, "name": "A", "face": 2, "x": 0, "y": 0, "country": 0}]});
         let countries = json!({"countries": [{"country": 0, "biome": "arid"}]});
