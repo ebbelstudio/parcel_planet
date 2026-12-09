@@ -228,3 +228,24 @@ test('every fitted kit module belongs to a kit template and comes with its Blend
     assert.ok(files.includes(`${id}.blend`), `${f}: Blender file missing`);
   }
 });
+
+test('fitted kit modules span whole 2 m grid cells from east to west', async () => {
+  // Bauraster (docs/konzepte/bauraster-umstellung.md): modules fill whole cells; only
+  // roof pieces (dormers) stay narrower than their cell.
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { NodeIO, getBounds } = await import('@gltf-transform/core');
+  const { fileURLToPath } = await import('node:url');
+  const { KHRONOS_EXTENSIONS } = await import('@gltf-transform/extensions');
+  const kit = JSON.parse(readFileSync(new URL('../../../assets/pipeline/kit.json', import.meta.url)));
+  const dir = new URL('../../../assets/models/kit/', import.meta.url);
+  if (!existsSync(dir)) return;
+  const io = new NodeIO().registerExtensions(KHRONOS_EXTENSIONS);
+  for (const f of readdirSync(dir).filter((f) => f.endsWith('.glb'))) {
+    const model = loadModel(f.slice(0, -4));
+    if (model.kit.kind === 'roof') continue;
+    const doc = await io.read(fileURLToPath(new URL(f, dir)));
+    const { min, max } = getBounds(doc.getRoot().listScenes()[0]);
+    const width = kit.grid_m * model.kit.cells;
+    assert.ok(Math.abs(min[0] + width / 2) < 0.005 && Math.abs(max[0] - width / 2) < 0.005, `${f}: x from ${min[0]} to ${max[0]}, cell is ${width} m`);
+  }
+});

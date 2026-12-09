@@ -293,5 +293,30 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
         }
         add("pg_trolley_shelter".into(), &|| trolley_shelter(kit));
     }
+    // the furniture of trade and industrial estates
+    {
+        use crate::estate::*;
+        add("pg_estate_fence".into(), &|| mesh_fence(kit, &[[-6.0, 0.0], [0.0, 0.0], [4.0, 3.0]]));
+        add("pg_estate_sliding_gate".into(), &|| sliding_gate(kit, 6.0));
+        add("pg_estate_barrier".into(), &|| barrier(kit, 5.0, 0.0));
+        add("pg_estate_gatehouse".into(), &|| gatehouse(kit, seed, 1));
+        add("pg_estate_sign".into(), &|| company_sign(kit, seed, 1));
+        for i in 0..3u64 {
+            add(format!("pg_estate_semi_{i}"), &|| semi_truck(kit, seed, i));
+        }
+        add("pg_estate_trailer".into(), &|| trailer(kit, seed, 1));
+        add("pg_estate_box_truck".into(), &|| box_truck(kit, seed, 1, kit.num("estate.box_truck_len")));
+        add("pg_estate_van".into(), &|| box_truck(kit, seed, 2, kit.num("estate.van_len")));
+        add("pg_estate_cage_box".into(), &|| cage_box(kit, seed, 1, 2));
+        add("pg_estate_compactor".into(), &|| compactor(kit, seed, 1));
+        add("pg_estate_skip".into(), &|| skip(kit, seed, 1));
+        add("pg_estate_silo".into(), &|| silo(kit, seed, 1));
+        add("pg_estate_solar".into(), &|| solar_rows(kit, 12.0, 8.0));
+        add("pg_estate_roof_fan".into(), &|| roof_fan(kit));
+        add("pg_estate_yard".into(), &|| {
+            let plan = YardPlan { x0: -20.0, x1: 20.0, depth: 34.0, docks: vec![(-12.0, 2.4), (-7.5, 2.4), (-3.0, 2.4)], gates: vec![(5.0, 4.0)], factory: true, busy: 0.8, key: 7, ..Default::default() };
+            yard(kit, seed, &plan).mesh
+        });
+    }
     out
 }
