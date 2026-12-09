@@ -170,9 +170,6 @@ WorldGen(
         junction_min_m: 16,
         junction_min_deg: 60,
         junction_apart_m: 32,
-        // Straßen knicken nur rechtwinklig; den Bogen an der Ecke zeichnet die Darstellung (0 = keine gerundeten Knicke im Netz).
-        bend_tangent_m: 0,
-        bend_step_deg: 6,
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
         // Ein Grundstück im Block ist hinten mindestens so breit, in Promille seiner Front: An der Innenseite

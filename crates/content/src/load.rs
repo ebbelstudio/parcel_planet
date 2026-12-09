@@ -1551,7 +1551,6 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     let sizes = [
         st.cell_m,
         st.junction_min_m,
-        st.bend_step_deg,
         st.stage_m,
         st.area_per_building_m2,
         st.citizens_per_park,

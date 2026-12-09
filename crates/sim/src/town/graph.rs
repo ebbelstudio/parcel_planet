@@ -2,7 +2,7 @@
 //! merged, dead ends removed, and the faces between the streets found.
 
 use super::geom::{
-    BlockSide, CellBlock, CellRect, Grid, P, area2, cross, crossing, dist, dist2, length, simplify,
+    BlockSide, CellBlock, CellRect, Grid, P, area2, cross, crossing, dist2, length, simplify,
 };
 use super::net::Line;
 use super::{RoadClass, RoadUse};
@@ -527,76 +527,11 @@ impl Graph {
             })
             .collect()
     }
-
-    /// Round the bends of every street: a bend of more than `step_deg`
-    /// becomes an arc that leaves the street up to `tangent` before the
-    /// bend and joins it as far behind, in pieces that turn no more than
-    /// `step_deg` each. Junctions stay where they are.
-    pub fn round_bends(&mut self, tangent: i64, step_deg: i64) {
-        for e in &mut self.edges {
-            e.shape = round(&e.shape, tangent, step_deg.max(1));
-        }
-    }
-}
-
-fn round(pts: &[P], tangent: i64, step_deg: i64) -> Vec<P> {
-    let n = pts.len();
-    let mut out = Vec::with_capacity(2 * n);
-    out.push(pts[0]);
-    for i in 1..n - 1 {
-        let (a, v, b) = (pts[i - 1], pts[i], pts[i + 1]);
-        let (la, lb) = (dist(a, v), dist(v, b));
-        let turn = (angle_of(b.0 - v.0, b.1 - v.1) - angle_of(v.0 - a.0, v.1 - a.1) + 180)
-            .rem_euclid(360)
-            - 180;
-        // Half of each piece at most, so that two arcs never overlap.
-        let t = tangent.min(la / 2).min(lb / 2);
-        if turn.abs() <= step_deg || t < 5 {
-            out.push(v);
-            continue;
-        }
-        let from = (v.0 + (a.0 - v.0) * t / la, v.1 + (a.1 - v.1) * t / la);
-        let to = (v.0 + (b.0 - v.0) * t / lb, v.1 + (b.1 - v.1) * t / lb);
-        let k = (turn.abs() + step_deg - 1) / step_deg;
-        for j in 0..=k {
-            // A parabola through the two ends that touches both pieces.
-            let (w0, w1, w2) = ((k - j) * (k - j), 2 * j * (k - j), j * j);
-            let q = (
-                (w0 * from.0 + w1 * v.0 + w2 * to.0) / (k * k),
-                (w0 * from.1 + w1 * v.1 + w2 * to.1) / (k * k),
-            );
-            if out.last() != Some(&q) {
-                out.push(q);
-            }
-        }
-    }
-    if out.last() != Some(&pts[n - 1]) {
-        out.push(pts[n - 1]);
-    }
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn bends_become_arcs_that_turn_gently_and_keep_their_ends() {
-        let pts = [(0, 0), (400, 0), (400, 400), (800, 420)];
-        let r = round(&pts, 120, 6);
-        assert_eq!((r[0], r[r.len() - 1]), (pts[0], pts[3]));
-        assert!(r.len() > 12);
-        for w in r.windows(3) {
-            let turn = (angle_of(w[2].0 - w[1].0, w[2].1 - w[1].1)
-                - angle_of(w[1].0 - w[0].0, w[1].1 - w[0].1)
-                + 180)
-                .rem_euclid(360)
-                - 180;
-            assert!(turn.abs() <= 14, "{w:?} turns {turn}");
-        }
-        // A straight street stays as it is.
-        assert_eq!(round(&[(0, 0), (100, 0), (300, 0)], 120, 6).len(), 3);
-    }
 
     /// Streets that end exactly on another make a junction there, and
     /// the land between the edges of the streets is a rectangle of cells

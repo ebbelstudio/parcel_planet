@@ -464,10 +464,6 @@ pub struct StreetGen {
     /// Two streets that end on the same street meet it exactly opposite
     /// each other or at least this far apart.
     pub junction_apart_m: u32,
-    /// Bends are rounded: the arc leaves the street at most this far
-    /// before the bend, in pieces that turn at most `bend_step_deg`.
-    pub bend_tangent_m: u32,
-    pub bend_step_deg: u32,
     /// A garage or parking in the yard needs a way in: a drive this wide
     /// beside a detached house, or a gateway through a row house at least
     /// this wide.
