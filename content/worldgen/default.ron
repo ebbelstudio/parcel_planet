@@ -166,15 +166,10 @@ WorldGen(
     // Dreiergruppen gelten für (Wohnweg/Gasse, Straße, Hauptstraße).
     streets: (
         cell_m: 16,
-        skeleton_cell_m: 32,
-        step_m: 8,
         // Kreuzungen: Zwei Einmündungen in dieselbe Straße liegen genau gegenüber oder mindestens junction_apart_m auseinander (ein Großblock des Baurasters).
         junction_min_m: 16,
         junction_min_deg: 60,
         junction_apart_m: 32,
-        // Straßen knicken nur rechtwinklig; den Bogen an der Ecke zeichnet die Darstellung (0 = keine gerundeten Knicke im Netz).
-        bend_tangent_m: 0,
-        bend_step_deg: 6,
         // Garage oder Stellplätze im Hof brauchen eine Zufahrt: Einfahrt neben dem Haus oder Tordurchfahrt durch ein Reihenhaus.
         drive_m: 3,
         // Ein Grundstück im Block ist hinten mindestens so breit, in Promille seiner Front: An der Innenseite
@@ -205,29 +200,10 @@ WorldGen(
         stall_m2: 25,
         bridge_max_m: 80,
         width_m: (10, 16, 18),
-        slope_cost: 300,
-        bridge_cost: 8,
-        reuse_permille: 400,
         max_slope_permille: 160,
-        main_roads: (3, 6),
-        street_length_m: (180, 520),
-        cross_stops: (1, 1),
-        main_stop_permille: 800,
-        ring_min_population: 6000,
-        // Außerhalb des Kerns dürfen Straßen ab dieser Länge als Sackgasse enden.
+        // Eine Hauptstraße darf ab dieser Länge blind aus der Stadt führen; andere Straßen enden nicht blind.
         dead_end_min_m: 40,
-        ring_radius_permille: 380,
-        // Der Ring ist kein Kreis: so weit weicht er vom Radius ab.
-        ring_swing_permille: 220,
         edge_noise_permille: 160,
-        // Richtungsfeld: Gewicht und Reichweite je Quelle.
-        field: (
-            base: 120,
-            main: (1000, 60),
-            shore: (900, 120),
-            market: (700, 60),
-            contour: (8, 900),
-        ),
         // Fußgängerzone: eine Einkaufsstraße ab dem Marktplatz, für Autos gesperrt (Nutzung "pedestrian" in city.streets).
         // Ab min_citizens Einwohnern, Länge von length_m.0 bis length_m.1 bei full_citizens Einwohnern.
         // Von Kreuzung zu Kreuzung weicht sie höchstens um bend_deg Grad von ihrer Richtung ab.
