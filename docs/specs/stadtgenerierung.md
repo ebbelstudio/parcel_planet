@@ -142,7 +142,7 @@ Bild: `docs/berichte/bilder/stadtplan-kugelraster.png`.
 
 ## Schnittstellen
 
-- Welt und Stadt: `CitySite` und `CityFootprint` in `crates/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
+- Welt und Stadt: `CitySite` und `CityFootprint` in `engine/planet/src/site.rs` (Weltkugel-Thread, abgestimmt 07.12.2026): Höhenraster 16 m, Bodenarten Dry, Shore, River, Water, Richtungen in Kompassgraden, `chart_radius_dm` deckt den größten Versuch ab. Bis die Welt das liefert, füllt `world.rs` die Werte aus dem heutigen Gelände.
 
 - **Welt an Stadt:** Baufenster in Kartenmetern, Ziel-Einwohner, Zufallsstrom, Geländeabfrage, Ufer und Flüsse als Linienzüge mit Breite, Zufahrten am Rand des Baufensters (Punkt, Richtung, Klasse), Gleis als Linienzug, Hafenabschnitt, Biom und Wind. Bis die neue Welt steht, liefert ein Adapter diese Eingaben aus der heutigen Welt.
 - **Stadt an Welt:** Marktpunkt, Anschlusspunkte, Umriss der geplanten Fläche, eingeebnete Flächen mit Zielhöhe. Den Bahnhof setzt die Stadt an das Gleis der Welt.
