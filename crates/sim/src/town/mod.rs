@@ -261,6 +261,10 @@ pub struct Block {
     /// Building zone: what may stand on the plots of the block.
     #[serde(default)]
     pub zone: content::Zone,
+    /// Its building land on the planet grid, between the edges of its
+    /// streets; None for a block that is no rectangle of the grid.
+    #[serde(default)]
+    pub cell: Option<geom::CellBlock>,
     pub central: bool,
     pub area_m2: u32,
     pub outline: Vec<(i32, i32)>,
@@ -385,14 +389,15 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             i64::from(p.junction_apart_m) * 10,
         ),
         |shape| {
-        geom::length(shape) >= blind
-            && !geom::in_core(
-                shape[shape.len() / 2],
-                m,
-                centre_radius,
-                p.centre.edge_swing_permille,
-            )
-    });
+            geom::length(shape) >= blind
+                && !geom::in_core(
+                    shape[shape.len() / 2],
+                    m,
+                    centre_radius,
+                    p.centre.edge_swing_permille,
+                )
+        },
+    );
     graph.round_bends(i64::from(p.bend_tangent_m) * 10, i64::from(p.bend_step_deg));
     let faces = graph.faces();
     let mut usage = vec![RoadUse::Street; graph.edges.len()];
@@ -441,6 +446,10 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     }
 
     // Blocks: every face but the one around the town.
+    // (Their building land on the grid, between the edges of the streets.)
+    let half = [RoadClass::Lane, RoadClass::Street, RoadClass::Main]
+        .map(|c| i64::from(CityStreets::width_dm(p, c)) / 2);
+    let cells = graph.cell_blocks(&faces, half, i64::from(site.module_m.max(1)) * 10);
     let mut blocks: Vec<Block> = Vec::new();
     let mut block_of_face: Vec<Option<u32>> = vec![None; faces.len()];
     let mut parks: Vec<Park> = Vec::new();
@@ -483,6 +492,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             central: geom::in_core(c, m, centre_radius, p.centre.edge_swing_permille),
             area_m2: (area_dm2 / 100) as u32,
             outline: outline.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(),
+            cell: cells[fi],
         });
     }
     let want = site.population / p.citizens_per_park
@@ -556,7 +566,11 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
             side.1 |= b.kind == BlockKind::Housing && b.zone < content::Zone::Trade;
         }
     }
-    for (e, _) in sides.iter().enumerate().filter(|&(_, &s)| s == (true, false)) {
+    for (e, _) in sides
+        .iter()
+        .enumerate()
+        .filter(|&(_, &s)| s == (true, false))
+    {
         let to = first_seg.get(e + 1).map_or(segments.len(), |&k| k as usize);
         for s in &mut segments[first_seg[e] as usize..to] {
             if s.class != RoadClass::Main && s.usage == RoadUse::Street {
@@ -567,27 +581,40 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
         }
     }
 
-    let plots = parcels::cut(
-        &parcels::Input {
-            p,
-            m,
-            radius,
-            centre_radius,
-            graph: &graph,
-            faces: &faces,
-            block_of_face: &block_of_face,
-            blocks: &blocks,
-            first_seg: &first_seg,
-            landmarks: site.landmarks,
-            fronts_m: site.fronts_m,
-            row_fronts_m: site.row_fronts_m,
-            estate_fronts_m: site.estate_fronts_m,
-            hall_plots: site.hall_plots,
-            module_m: site.module_m,
-        },
-        &mut map,
-        rng,
-    );
+    // The sides of the blocks know what their street is used for.
+    for b in &mut blocks {
+        for side in b.cell.iter_mut().flat_map(|c| c.sides.iter_mut().flatten()) {
+            if let Some(&k) = first_seg.get(side.segment as usize) {
+                side.usage = segments[k as usize].usage;
+            }
+        }
+    }
+    let on_grid = blocks.iter().any(|b| b.cell.is_some());
+    let plots = if on_grid {
+        lots::layout(p, site, (m.0 as i32, m.1 as i32), &blocks, &first_seg, rng)
+    } else {
+        parcels::cut(
+            &parcels::Input {
+                p,
+                m,
+                radius,
+                centre_radius,
+                graph: &graph,
+                faces: &faces,
+                block_of_face: &block_of_face,
+                blocks: &blocks,
+                first_seg: &first_seg,
+                landmarks: site.landmarks,
+                fronts_m: site.fronts_m,
+                row_fronts_m: site.row_fronts_m,
+                estate_fronts_m: site.estate_fronts_m,
+                hall_plots: site.hall_plots,
+                module_m: site.module_m,
+            },
+            &mut map,
+            rng,
+        )
+    };
 
     let square = square.map(|(a, b)| Square {
         x_dm: m.0 as i32,
@@ -787,7 +814,11 @@ fn pedestrian_zone(
         let e = &graph.edges[i];
         let (a, b) = (e.shape[0], e.shape[e.shape.len() - 1]);
         let h = crate::trig::angle_of(b.0 - a.0, b.1 - a.1);
-        if e.a == from { (h, e.b) } else { (h + 180, e.a) }
+        if e.a == from {
+            (h, e.b)
+        } else {
+            (h + 180, e.a)
+        }
     };
     for main in [false, true] {
         let free = |e: &graph::Edge| {
@@ -803,7 +834,10 @@ fn pedestrian_zone(
                 continue;
             }
             for from in [e.a, e.b] {
-                if at_node[from as usize].iter().any(|&k| graph.edges[k].market) {
+                if at_node[from as usize]
+                    .iter()
+                    .any(|&k| graph.edges[k].market)
+                {
                     let (h, node) = run(start, from);
                     stack.push((vec![start], geom::length(&e.shape), 0, h, node));
                 }

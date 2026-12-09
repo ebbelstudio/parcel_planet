@@ -6,17 +6,10 @@
 //! face the side street. Every plot is a rectangle in whole cells with its
 //! front on a street; what no street reaches stays green.
 
+use super::geom::CellRect;
+use super::{Block, BlockKind, Plot, Site, Yard};
 use crate::rng::Rng;
-
-/// Building land of a block, in grid dm from the origin of the town.
-// (Until the street net brings its own: `geom::CellRect`.)
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CellRect {
-    pub x_dm: i32,
-    pub y_dm: i32,
-    pub w_dm: i32,
-    pub h_dm: i32,
-}
+use content::StreetGen;
 
 /// Side of a block or plot, in the order the sides of a block are given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -262,8 +255,8 @@ impl Lot {
         block: u32,
         segment: u32,
         rng: &mut Rng,
-    ) -> Option<super::Plot> {
-        use super::{Access, Plot, Yard};
+    ) -> Option<Plot> {
+        use super::Access;
         let front = self.front?;
         let quad = self.quad(front);
         let (along, deep) = match front {
@@ -335,6 +328,209 @@ impl Lot {
             hall_yard: None,
             stalls: 0,
         })
+    }
+}
+
+/// Fronts in dm and whole modules, from widths in metres.
+fn fronts_dm(widths_m: &[u32], module_dm: i32) -> Vec<i32> {
+    let mut v: Vec<i32> = widths_m
+        .iter()
+        .map(|&w| (w as i32 * 10 + module_dm - 1) / module_dm * module_dm)
+        .collect();
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
+/// Do the sides `k` of `a` and the opposite side of `b` face each other
+/// across a street, over at least `over` dm?
+fn faces(a: &CellRect, k: usize, b: &CellRect, street: i32, over: i32) -> bool {
+    let (ax1, ay1, bx1, by1) = (
+        a.x_dm + a.w_dm,
+        a.y_dm + a.h_dm,
+        b.x_dm + b.w_dm,
+        b.y_dm + b.h_dm,
+    );
+    let (gap, shared) = match k {
+        0 => (a.y_dm - by1, ax1.min(bx1) - a.x_dm.max(b.x_dm)),
+        1 => (b.x_dm - ax1, ay1.min(by1) - a.y_dm.max(b.y_dm)),
+        2 => (b.y_dm - ay1, ax1.min(bx1) - a.x_dm.max(b.x_dm)),
+        _ => (a.x_dm - bx1, ay1.min(by1) - a.y_dm.max(b.y_dm)),
+    };
+    (0..=street).contains(&gap) && shared >= over
+}
+
+/// The plots of a town on the grid: every block of building land is cut
+/// into cell rectangles. `first_seg` maps an edge of the street graph to
+/// its first road segment, `m` is the middle of the town.
+pub fn layout(
+    p: &StreetGen,
+    site: &Site,
+    m: (i32, i32),
+    blocks: &[Block],
+    first_seg: &[u32],
+    rng: &mut Rng,
+) -> Vec<Plot> {
+    let module = site.module_m.max(1) as i32 * 10;
+    let rows = if site.row_fronts_m.is_empty() {
+        fronts_dm(&p.centre.plots.widths_m, module)
+    } else {
+        fronts_dm(site.row_fronts_m, module)
+    };
+    let homes = if site.fronts_m.is_empty() {
+        fronts_dm(&p.plots.widths_m, module)
+    } else {
+        fronts_dm(site.fronts_m, module)
+    };
+    // An estate has plots for its halls among those of the workshops.
+    let halls: Vec<u32> = site.hall_plots.iter().map(|h| h.width_m).collect();
+    let mut estates = fronts_dm(site.estate_fronts_m, module);
+    estates.extend(fronts_dm(&halls, module));
+    estates.sort_unstable();
+    estates.dedup();
+    if estates.is_empty() {
+        estates = homes.clone();
+    }
+    let market = blocks
+        .iter()
+        .find(|b| b.kind == BlockKind::Market)
+        .and_then(|b| b.cell)
+        .map(|c| c.rect);
+    let widest = CityStreetsWidth::of(p);
+    let (land_w, _) = p.centre.landmark_plot_m;
+    let mut landmarks_left = site.landmarks;
+    let mut plots: Vec<Plot> = Vec::new();
+    for (bi, block) in blocks.iter().enumerate() {
+        let Some(cell) = block.cell.filter(|c| c.cut == [0; 4]) else {
+            continue;
+        };
+        if block.kind != BlockKind::Housing {
+            continue;
+        }
+        let estate = block.zone >= content::Zone::Trade;
+        let (fronts, plot_style, kind) = if estate {
+            (&estates, &p.plots, Use::Detached)
+        } else if block.central {
+            (&rows, &p.centre.plots, Use::Row)
+        } else {
+            (&homes, &p.plots, Use::Detached)
+        };
+        let style = LotStyle {
+            fronts_dm: fronts,
+            // (The yards of the trade fill the middle of an estate.)
+            depth_max_dm: if estate {
+                i32::MAX / 4
+            } else {
+                plot_style.depth_max_m as i32 * 10
+            },
+            module_dm: module,
+        };
+        let mut lots = cut_block(cell.rect, cell.sides.map(|s| s.is_some()), &style, rng);
+        // A town hall or church faces the market square: lots side by
+        // side on that front become one plot.
+        let facing = market
+            .and_then(|mk| (0..4).find(|&k| faces(&cell.rect, k, &mk, widest, land_w as i32 * 10)));
+        let mut landmark = None;
+        if let Some(k) = facing.filter(|_| landmarks_left > 0 && !estate) {
+            let side = Side::ALL[k];
+            let run: Vec<usize> = (0..lots.len())
+                .filter(|&i| lots[i].front == Some(side) && lots[i].front2.is_none())
+                .collect();
+            let along = |r: &CellRect| if k % 2 == 0 { r.w_dm } else { r.h_dm };
+            let mut take = 0;
+            let mut width = 0;
+            while take < run.len() && width < land_w as i32 * 10 {
+                width += along(&lots[run[take]].rect);
+                take += 1;
+            }
+            if width >= land_w as i32 * 10 {
+                let (first, last) = (lots[run[0]].rect, lots[run[take - 1]].rect);
+                let (x0, y0) = (first.x_dm.min(last.x_dm), first.y_dm.min(last.y_dm));
+                let x1 = (first.x_dm + first.w_dm).max(last.x_dm + last.w_dm);
+                let y1 = (first.y_dm + first.h_dm).max(last.y_dm + last.h_dm);
+                lots[run[0]].rect = CellRect {
+                    x_dm: x0,
+                    y_dm: y0,
+                    w_dm: x1 - x0,
+                    h_dm: y1 - y0,
+                };
+                landmark = Some(lots[run[0]]);
+                for &i in run[1..take].iter().rev() {
+                    lots.remove(i);
+                }
+                landmarks_left -= 1;
+            }
+        }
+        let mut prev: Option<(u32, Side)> = None;
+        for lot in &lots {
+            let Some(front) = lot.front else {
+                prev = None;
+                continue;
+            };
+            let k = Side::ALL.iter().position(|&s| s == front).unwrap_or(0);
+            let segment = cell.sides[k]
+                .and_then(|s| first_seg.get(s.segment as usize).copied())
+                .unwrap_or(0);
+            let is_landmark = landmark.as_ref() == Some(lot);
+            let use_ = match kind {
+                _ if is_landmark => Use::Detached,
+                Use::Row if lot.front2.is_some() => Use::Corner,
+                k => k,
+            };
+            let Some(mut plot) = lot.plot(
+                use_,
+                plot_style,
+                p,
+                m,
+                block.central,
+                bi as u32,
+                segment,
+                rng,
+            ) else {
+                continue;
+            };
+            let id = plots.len() as u32;
+            if is_landmark {
+                let gap = plot_style.back_min_m * 10;
+                plot.landmark = true;
+                plot.corner = false;
+                plot.yard = Yard::Garden;
+                plot.front_dm = gap;
+                plot.house_max_dm = (
+                    plot.width_dm.saturating_sub(2 * gap),
+                    plot.depth_dm.saturating_sub(2 * gap),
+                );
+                prev = None;
+            } else if plot.attached {
+                // Neighbours in the row, seen from the road: rows are cut
+                // towards the east and the north, which is to the right on
+                // a south and an east front.
+                if let Some((l, _)) = prev.filter(|&(_, s)| s == front) {
+                    if matches!(front, Side::South | Side::East) {
+                        plots[l as usize].right = Some(id);
+                        plot.left = Some(l);
+                    } else {
+                        plots[l as usize].left = Some(id);
+                        plot.right = Some(l);
+                    }
+                }
+                prev = Some((id, front));
+            } else {
+                prev = None;
+            }
+            plots.push(plot);
+        }
+    }
+    plots
+}
+
+/// The widest street of the town, in dm.
+struct CityStreetsWidth;
+
+impl CityStreetsWidth {
+    fn of(p: &StreetGen) -> i32 {
+        let (l, s, m) = p.width_m;
+        l.max(s).max(m) as i32 * 10
     }
 }
 
