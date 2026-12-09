@@ -1638,6 +1638,9 @@ fn validate_streets(ctx: &mut Ctx<'_>, id: &str, st: &StreetGen) {
     if pairs.iter().any(|r| r.0 == 0 || r.0 > r.1) || st.junction_apart_m == 0 || n.gap_max_m == 0 {
         bad.push("net measures must start above 0 and rise");
     }
+    if n.diagonals.0 > n.diagonals.1 || n.diagonals.1 > 4 {
+        bad.push("diagonals must rise and are at most 4, one for each quarter");
+    }
     for style in [&st.centre.plots, &st.plots] {
         let narrowest = style.widths_m.iter().min().copied().unwrap_or(0);
         if narrowest == 0
