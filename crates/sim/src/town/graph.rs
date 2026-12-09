@@ -462,8 +462,6 @@ impl Graph {
     /// street on each side. `half` is half the width of a lane, a street
     /// and a main road, `cell` the size of a grid cell. None for the face
     /// around the town and for faces of any other shape.
-    // Not called until the blocks of a town carry their cells (town::Block).
-    #[allow(dead_code)]
     pub fn cell_blocks(&self, faces: &[Face], half: [i64; 3], cell: i64) -> Vec<Option<CellBlock>> {
         faces
             .iter()

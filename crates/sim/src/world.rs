@@ -689,8 +689,12 @@ fn assign_plots(
         let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
         let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
         let rings = &streets.centre.sealed_rings;
+        // (Beyond the rows a house stands in its garden, however near the
+        // middle: no more of them are paved than at the edge of town.)
+        let edge = rings.last().map_or(0, |r| r.1);
         if let Some(&(_, paved)) = rings.iter().find(|&&(to, _)| far <= i64::from(to))
-            && permille_roll(pi as u64 ^ 0x5EA1) < u64::from(paved)
+            && permille_roll(pi as u64 ^ 0x5EA1)
+                < u64::from(if plot.central { paved } else { paved.min(edge) })
         {
             plot.yard = town::Yard::Paved;
         }

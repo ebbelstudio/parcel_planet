@@ -379,7 +379,7 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     // Outside the core a street may end blind: suburbs branch out, they
     // are no closed net.
     let blind = i64::from(p.dead_end_min_m) * 10;
-    let mut graph = graph::build(
+    let graph = graph::build(
         &lines,
         m,
         half,
@@ -398,7 +398,6 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
                 )
         },
     );
-    graph.round_bends(i64::from(p.bend_tangent_m) * 10, i64::from(p.bend_step_deg));
     let faces = graph.faces();
     let mut usage = vec![RoadUse::Street; graph.edges.len()];
     let core = |q: P| geom::in_core(q, m, centre_radius, p.centre.edge_swing_permille);
@@ -591,7 +590,9 @@ pub fn generate(t: &Terrain<'_>, p: &StreetGen, rng: &mut Rng, site: &Site<'_>) 
     }
     let on_grid = blocks.iter().any(|b| b.cell.is_some());
     let plots = if on_grid {
-        lots::layout(p, site, (m.0 as i32, m.1 as i32), &blocks, &first_seg, rng)
+        let mut plots = lots::layout(p, site, (m.0 as i32, m.1 as i32), &blocks, &first_seg, rng);
+        lots::assign_segments(&mut plots, &nodes, &segments);
+        plots
     } else {
         parcels::cut(
             &parcels::Input {

@@ -726,6 +726,41 @@ pub fn layout(
     plots
 }
 
+/// Every plot belongs to the stretch of street its front lies on: the
+/// nearest stretch that runs along the front. (A side of a block may run
+/// past several junctions.)
+pub fn assign_segments(plots: &mut [Plot], nodes: &[(i64, i64)], segments: &[super::RoadSegment]) {
+    for plot in plots {
+        let q = plot.corners();
+        let mid = (
+            i64::from(q[0].0 + q[1].0) / 2,
+            i64::from(q[0].1 + q[1].1) / 2,
+        );
+        let level = q[0].1 == q[1].1;
+        let nearest = segments
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| {
+                let (a, b) = (nodes[s.a as usize], nodes[s.b as usize]);
+                if (a.1 == b.1) != level || a == b {
+                    return None;
+                }
+                // Along the stretch and away from it.
+                let (lo, hi, at, off) = if level {
+                    (a.0.min(b.0), a.0.max(b.0), mid.0, (mid.1 - a.1).abs())
+                } else {
+                    (a.1.min(b.1), a.1.max(b.1), mid.1, (mid.0 - a.0).abs())
+                };
+                let beyond = (lo - at).max(at - hi).max(0);
+                Some((off + beyond, i))
+            })
+            .min();
+        if let Some((_, i)) = nearest {
+            plot.segment = i as u32;
+        }
+    }
+}
+
 /// The widest street of the town, in dm.
 struct CityStreetsWidth;
 
