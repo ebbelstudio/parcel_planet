@@ -226,7 +226,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                 key += 1;
                 add(format!("pg_house_{name}_{wk}_row"), &|| house(kit, seed, &Lot::new(w, 12.0, usage, wealth, key).attached()));
                 key += 1;
-                add(format!("pg_house_{name}_{wk}_free"), &|| house(kit, seed, &Lot::new(w + 2.0, 9.0, usage, wealth, key)));
+                add(format!("pg_house_{name}_{wk}_free"), &|| house(kit, seed, &Lot::new(w + 2.0, 10.0, usage, wealth, key)));
             }
         }
         for (usage, name) in uses {
@@ -242,7 +242,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                     .map(|i| {
                         let k = 1000 + r * 100 + i;
                         let usage = if crate::rng::mix(seed ^ k).is_multiple_of(3) { Use::HomeShop } else { Use::Home };
-                        Lot::new(6.0 + (crate::rng::mix(k) % 4) as f32 * 1.5, 12.0, usage, wealth, k)
+                        Lot::new(6.0 + (crate::rng::mix(k) % 4) as f32 * 2.0, 12.0, usage, wealth, k)
                     })
                     .collect();
                 row(kit, seed, &lots)
@@ -253,12 +253,12 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     {
         use crate::modkit::{assemble, placeholder, plan, row, GroundUse, KitLot, Module};
         let uses = [(GroundUse::Home, "home"), (GroundUse::Shop, "shop"), (GroundUse::Kiosk, "kiosk"), (GroundUse::Workshop, "workshop")];
-        let tint = plan(kit, seed, &KitLot::new(8.0, 10.0, 2, GroundUse::Home, 1)).tint;
+        let tint = plan(kit, seed, &KitLot::new(4, 5, 2, GroundUse::Home, 1)).tint;
         for module in Module::ALL {
             add(format!("pg_kit_{}", format!("{module:?}").to_lowercase()), &|| placeholder(kit, module, &tint));
         }
         for (i, (ground, name)) in uses.into_iter().enumerate() {
-            let lot = KitLot::new(6.0 + 2.0 * i as f32, 10.0, 2 + (i % 3) as u8, ground, 700 + i as u64).open(true, true);
+            let lot = KitLot::new(3 + i as u16, 5, 2 + (i % 3) as u8, ground, 700 + i as u64).open(true, true);
             add(format!("pg_kithouse_{name}"), &|| assemble(kit, &plan(kit, seed, &lot)));
         }
         for r in 0..6u64 {
@@ -268,7 +268,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                         let k = 800 + r * 50 + i;
                         let x = crate::rng::mix(seed ^ k);
                         let ground = [GroundUse::Home, GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop][(x % 5) as usize];
-                        KitLot::new(6.0 + ((x >> 8) % 4) as f32 * 2.0, 11.0, 2 + ((x >> 16) % 3) as u8, ground, k)
+                        KitLot::new(3 + ((x >> 8) % 4) as u16, 6, 2 + ((x >> 16) % 3) as u8, ground, k)
                     })
                     .collect();
                 row(kit, seed, &lots)
@@ -292,6 +292,31 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             add(format!("pg_pallet_{i}"), &|| pallet(kit, seed, i + 1));
         }
         add("pg_trolley_shelter".into(), &|| trolley_shelter(kit));
+    }
+    // the furniture of trade and industrial estates
+    {
+        use crate::estate::*;
+        add("pg_estate_fence".into(), &|| mesh_fence(kit, &[[-6.0, 0.0], [0.0, 0.0], [4.0, 3.0]]));
+        add("pg_estate_sliding_gate".into(), &|| sliding_gate(kit, 6.0));
+        add("pg_estate_barrier".into(), &|| barrier(kit, 5.0, 0.0));
+        add("pg_estate_gatehouse".into(), &|| gatehouse(kit, seed, 1));
+        add("pg_estate_sign".into(), &|| company_sign(kit, seed, 1));
+        for i in 0..3u64 {
+            add(format!("pg_estate_semi_{i}"), &|| semi_truck(kit, seed, i));
+        }
+        add("pg_estate_trailer".into(), &|| trailer(kit, seed, 1));
+        add("pg_estate_box_truck".into(), &|| box_truck(kit, seed, 1, kit.num("estate.box_truck_len")));
+        add("pg_estate_van".into(), &|| box_truck(kit, seed, 2, kit.num("estate.van_len")));
+        add("pg_estate_cage_box".into(), &|| cage_box(kit, seed, 1, 2));
+        add("pg_estate_compactor".into(), &|| compactor(kit, seed, 1));
+        add("pg_estate_skip".into(), &|| skip(kit, seed, 1));
+        add("pg_estate_silo".into(), &|| silo(kit, seed, 1));
+        add("pg_estate_solar".into(), &|| solar_rows(kit, 12.0, 8.0));
+        add("pg_estate_roof_fan".into(), &|| roof_fan(kit));
+        add("pg_estate_yard".into(), &|| {
+            let plan = YardPlan { x0: -20.0, x1: 20.0, depth: 34.0, docks: vec![(-12.0, 2.4), (-7.5, 2.4), (-3.0, 2.4)], gates: vec![(5.0, 4.0)], factory: true, busy: 0.8, key: 7, ..Default::default() };
+            yard(kit, seed, &plan).mesh
+        });
     }
     out
 }

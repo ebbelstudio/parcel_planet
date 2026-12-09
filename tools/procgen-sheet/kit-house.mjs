@@ -60,7 +60,9 @@ for (const house of plan.houses) {
     const node = doc.createNode(p.module)
       .setMesh(meshes.get(p.module))
       .setTranslation([p.at[0] + house.offset[0], p.at[1] + house.offset[1], p.at[2] + house.offset[2]])
-      .setRotation([0, Math.sin(half), 0, Math.cos(half)]);
+      .setRotation([0, Math.sin(half), 0, Math.cos(half)])
+      // stretch of the grid row (east-west cell width), in the module's own frame
+      .setScale(p.scale ?? [1, 1, 1]);
     scene.addChild(node);
     placed += 1;
     for (const prim of src.listPrimitives()) triangles += (prim.getIndices()?.getCount() ?? prim.getAttribute('POSITION').getCount()) / 3;

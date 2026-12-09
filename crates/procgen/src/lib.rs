@@ -37,6 +37,7 @@
 pub mod border;
 pub mod building;
 pub mod cargo;
+pub mod estate;
 pub mod conveyor;
 pub mod gallery;
 pub mod glb;
