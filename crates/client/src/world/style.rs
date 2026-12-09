@@ -76,6 +76,8 @@ pub struct WorldStyle {
     pub sea: SeaStyle,
     pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
+    /// The planet around the city and the zoom out to the orbit (world::globe_view).
+    pub globe: GlobeViewStyle,
     pub minimap: MinimapStyle,
     pub daylight: DaylightStyle,
     pub furniture: FurnitureStyle,
@@ -436,6 +438,26 @@ pub struct PlotStyle {
     pub market_inset_m: f32,
     pub park_tree_spacing_m: f32,
     pub pond_min_m2: f32,
+    /// Parks on the building grid (Keith: real parks with paths and a
+    /// playground): path width, a round path set in from the edge with
+    /// 45-degree corners in parks at least `park_ring_min_m` across, the
+    /// middle by kind (paved square with a fountain, playground, small
+    /// square with benches), benches along the paths.
+    pub park_path_w_m: f32,
+    pub park_ring_min_m: f32,
+    pub park_ring_inset_m: f32,
+    pub park_ring_chamfer_m: f32,
+    pub park_plaza_m: f32,
+    pub park_meadow_plaza_m: f32,
+    pub park_playground_m: [f32; 2],
+    pub park_bench_every_m: f32,
+    /// A street side longer than this gets two entrances (at the thirds).
+    pub park_entrance_split_m: f32,
+    /// Until the game names the kind: meadow, playground and fountain in
+    /// percent, playgrounds and fountains only in parks this large.
+    pub park_kind_percent: [u8; 3],
+    pub park_playground_min_m2: f32,
+    pub park_fountain_min_m2: f32,
     /// Side of the slab joint square around the market fountain.
     pub market_joints_m: f32,
     /// Widest wedge between two row houses that a wall fills.
@@ -455,6 +477,37 @@ pub struct CameraStyle {
     pub pan_speed: f32,
     pub rotate_speed_deg: f32,
     pub fov_deg: f32,
+}
+
+/// The planet around the city (`world::globe_view`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct GlobeViewStyle {
+    /// Cells per cube face edge asked of `world.globe`.
+    pub grid_n: usize,
+    /// Farthest camera distance, metres (the orbit).
+    pub max_distance_m: f32,
+    /// From this distance on the camera tilts towards looking straight
+    /// down, fully at `top_down_full_m`.
+    pub top_down_from_m: f32,
+    pub top_down_full_m: f32,
+    pub top_down_pitch_deg: f32,
+    /// Pole lock: the camera focus stays within this latitude.
+    pub max_lat_deg: f32,
+    /// The planet's surface lies this far below the city's ground.
+    pub sink_m: f32,
+    /// Under the city the planet drops below the lowest city ground by this.
+    pub hole_margin_m: f32,
+    /// Colour of the edge round the city ground down to the planet.
+    pub skirt: String,
+    /// Background in space, blended in between the two distances.
+    pub space: String,
+    pub space_from_m: f32,
+    pub space_full_m: f32,
+    /// Fog start and end grow by these shares of the camera distance.
+    pub fog_scale: (f32, f32),
+    /// Other cities seen from afar: a flat disc of this radius and colour.
+    pub city_radius_m: f32,
+    pub city: String,
 }
 
 impl WorldStyle {

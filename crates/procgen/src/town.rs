@@ -529,6 +529,181 @@ pub fn pool(kit: &Kit, w: f32, d: f32) -> Mesh {
     m
 }
 
+// ---------------------------------------------------------------- parks
+
+/// Park bench, seat along X, facing +Z: two concrete feet, a slatted seat
+/// and backrest of wood.
+pub fn park_bench(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let (len, seat) = (kit.num("park.bench_length"), kit.num("park.bench_seat"));
+    let (wood, foot) = (kit.color("park.bench_wood"), kit.color("park.bench_foot"));
+    let half = len / 2.0 - 0.15;
+    for x in [-half, half] {
+        m.bevel_box([x - 0.05, 0.0, -0.22], [x + 0.05, seat, 0.2], 0.015, foot, false);
+        m.beam([x, seat, -0.2], [x, seat + 0.42, -0.26], 0.06, foot);
+    }
+    for z in [-0.12, 0.04, 0.18] {
+        m.cuboid([-len / 2.0, seat, z - 0.06], [len / 2.0, seat + 0.04, z + 0.06], wood, false);
+    }
+    for y in [0.18, 0.34] {
+        m.cuboid([-len / 2.0, seat + y, -0.27], [len / 2.0, seat + y + 0.09, -0.23], wood, false);
+    }
+    m
+}
+
+/// Swing: two A-frames with a top bar along X and two seats on chains.
+pub fn swing(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let (w, h) = (kit.num("play.swing_width"), kit.num("play.swing_height"));
+    let (post, bar, chain, seat) = (kit.color("play.post"), kit.color("play.bar"), kit.color("play.chain"), kit.color("play.seat"));
+    let spread = h * 0.35;
+    for x in [-w / 2.0, w / 2.0] {
+        m.beam([x, 0.0, -spread], [x, h, 0.0], 0.08, post);
+        m.beam([x, 0.0, spread], [x, h, 0.0], 0.08, post);
+    }
+    m.beam([-w / 2.0 - 0.1, h, 0.0], [w / 2.0 + 0.1, h, 0.0], 0.1, bar);
+    let low = kit.num("play.swing_seat");
+    for x in [-w / 4.0, w / 4.0] {
+        for dx in [-0.2, 0.2] {
+            m.beam([x + dx, h, 0.0], [x + dx, low, 0.0], 0.02, chain);
+        }
+        m.cuboid([x - 0.24, low - 0.04, -0.1], [x + 0.24, low, 0.1], seat, false);
+    }
+    m
+}
+
+/// Slide: a ladder at -Z up to a small deck with a roof-less rail, the
+/// chute running down towards +Z.
+pub fn slide(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let (deck, len) = (kit.num("play.slide_deck"), kit.num("play.slide_length"));
+    let (post, wood, chute) = (kit.color("play.post"), kit.color("play.deck"), kit.color("play.slide"));
+    let d = 0.45;
+    for x in [-d, d] {
+        for z in [-d, d] {
+            m.beam([x, 0.0, z], [x, deck + 0.9, z], 0.07, post);
+        }
+    }
+    m.cuboid([-d, deck - 0.06, -d], [d, deck, d], wood, false);
+    for z in [-d, d] {
+        m.beam([-d, deck + 0.85, z], [d, deck + 0.85, z], 0.04, post);
+    }
+    // ladder behind the deck
+    let foot = -d - deck * 0.45;
+    for x in [-0.25, 0.25] {
+        m.beam([x, 0.0, foot], [x, deck, -d], 0.05, post);
+    }
+    for i in 1..5 {
+        let t = i as f32 / 5.0;
+        let (y, z) = (deck * t, foot + (-d - foot) * t);
+        m.beam([-0.25, y, z], [0.25, y, z], 0.03, post);
+    }
+    // chute: bed and two side walls down to a short run-out
+    let end = d + len;
+    let w = 0.3;
+    m.quad([-w, deck, d], [-w, 0.3, end], [w, 0.3, end], [w, deck, d], chute);
+    m.quad([-w, 0.3, end], [-w, 0.25, end + 0.4], [w, 0.25, end + 0.4], [w, 0.3, end], chute);
+    for x in [-w, w] {
+        m.quad([x, deck, d], [x, deck + 0.15, d], [x, 0.45, end], [x, 0.3, end], chute);
+    }
+    m.beam([0.0, 0.0, end], [0.0, 0.3, end], 0.07, post);
+    m
+}
+
+/// Seesaw along X: a pivot block and a plank with handles.
+pub fn seesaw(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let len = kit.num("play.seesaw_length");
+    let (post, plank, seat) = (kit.color("play.post"), kit.color("play.bar"), kit.color("play.seat"));
+    m.bevel_box([-0.12, 0.0, -0.2], [0.12, 0.45, 0.2], 0.02, post, false);
+    let tilt = 0.25;
+    let (a, b) = ([-len / 2.0, 0.45 - tilt, 0.0], [len / 2.0, 0.45 + tilt, 0.0]);
+    m.beam_wh(a, b, 0.25, 0.06, plank);
+    for (end, s) in [(a, 1.0f32), (b, -1.0)] {
+        let x = end[0] + s * 0.35;
+        let y = end[1] + (b[1] - a[1]) * s * 0.35 / len * 2.0 * 0.5;
+        m.beam([x, y, -0.12], [x, y + 0.35, -0.12], 0.03, seat);
+        m.beam([x, y, 0.12], [x, y + 0.35, 0.12], 0.03, seat);
+        m.beam([x, y + 0.35, -0.12], [x, y + 0.35, 0.12], 0.03, seat);
+    }
+    m
+}
+
+/// Sandpit `w` by `d`: a timber rim around a sand fill.
+pub fn sandpit(kit: &Kit, w: f32, d: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let rim = kit.num("play.sandpit_rim");
+    let h = 0.25;
+    let wood = kit.color("play.deck");
+    let (x, z) = (w / 2.0, d / 2.0);
+    m.bevel_box([-x, 0.0, -z], [x, h, -z + rim], 0.02, wood, false);
+    m.bevel_box([-x, 0.0, z - rim], [x, h, z], 0.02, wood, false);
+    m.bevel_box([-x, 0.0, -z + rim], [-x + rim, h, z - rim], 0.02, wood, false);
+    m.bevel_box([x - rim, 0.0, -z + rim], [x, h, z - rim], 0.02, wood, false);
+    flat_rect(&mut m, -x + rim, -z + rim, x - rim, z - rim, h * 0.6, kit.color("play.sand"));
+    m
+}
+
+/// Climbing frame: a cube of bars, `n` by `n` fields of `play.frame_cell`.
+pub fn climbing_frame(kit: &Kit, n: usize) -> Mesh {
+    let mut m = Mesh::new();
+    let c = kit.num("play.frame_cell");
+    let (post, bar) = (kit.color("play.post"), kit.color("play.climb"));
+    let n = n.max(1);
+    let half = c * n as f32 / 2.0;
+    let at = |i: usize| -half + c * i as f32;
+    for i in 0..=n {
+        for j in 0..=n {
+            m.beam([at(i), 0.0, at(j)], [at(i), c * n as f32, at(j)], 0.05, post);
+        }
+    }
+    for k in 1..=n {
+        let y = c * k as f32;
+        for i in 0..=n {
+            m.beam([-half, y, at(i)], [half, y, at(i)], 0.035, bar);
+            m.beam([at(i), y, -half], [at(i), y, half], 0.035, bar);
+        }
+    }
+    m
+}
+
+/// The play equipment of a playground of `w` by `d` (centred, rubber
+/// ground and a low fence drawn by the caller): sandpit, swing, slide,
+/// seesaw and climbing frame as far as they fit, each in its own cell.
+pub fn playground(kit: &Kit, seed: u64, w: f32, d: f32, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "playground", &[key]);
+    let mut pieces: Vec<(Mesh, [f32; 2])> = vec![
+        (sandpit(kit, 4.0, 3.0), [4.0, 3.0]),
+        (swing(kit), [kit.num("play.swing_width") + 0.6, 3.6]),
+        (slide(kit), [1.6, 1.6 + kit.num("play.slide_deck") * 0.45 + kit.num("play.slide_length")]),
+        (seesaw(kit), [kit.num("play.seesaw_length") + 0.4, 1.2]),
+        (climbing_frame(kit, 2), [kit.num("play.frame_cell") * 2.0 + 0.4, kit.num("play.frame_cell") * 2.0 + 0.4]),
+    ];
+    // a different order per playground, sandpit and swing always first
+    for i in (3..pieces.len()).rev() {
+        let j = 2 + rng.below(i - 1);
+        pieces.swap(i, j);
+    }
+    // shelf packing in rows along X with a gap of play.gap around each piece
+    let gap = kit.num("play.gap");
+    let (mut x, mut z, mut row) = (-w / 2.0 + gap, -d / 2.0 + gap, 0.0f32);
+    for (piece, [pw, pd]) in pieces {
+        if x + pw > w / 2.0 - gap {
+            x = -w / 2.0 + gap;
+            z += row + gap;
+            row = 0.0;
+        }
+        if x + pw > w / 2.0 - gap || z + pd > d / 2.0 - gap {
+            continue;
+        }
+        m.extend_placed(&piece, &Place::at([x + pw / 2.0, 0.0, z + pd / 2.0]));
+        x += pw + gap;
+        row = row.max(pd);
+    }
+    m
+}
+
 // ---------------------------------------------------------------- house rows
 
 /// Wall that fills the wedge gap between two houses of a curved row:

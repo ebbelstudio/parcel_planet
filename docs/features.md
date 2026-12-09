@@ -292,6 +292,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Taste B zeigt das Raster (Linien 2, 8, 32 m, Nähte braun, Meridiane kräftig) nur im Baumodus; der Shader rechnet vom Anker nahe der Kamera aus; der Zeiger rastet genau wie `grid::PlanetGrid::snap` ein (Tasten 1 bis 4: 1, 2, 8, 32 m); das Raster des Spiels kommt aus `grid.info`, der Ursprung der Stadt aus `city.list` grid_origin. Testschnittstelle `build.mode`, `build.pointer`, `world.stats` build. Code-Häuser stehen auf ganzen Zellen (`Lot::on_grid`), Abweichungen der Spielmaße zählt `world.stats` code_houses_off_cells.
 - Wächter: `code_houses_stand_on_whole_grid_cells_and_odd_sizes_are_counted`, `the_grid_comes_from_grid_info_and_the_origin_from_the_city`, `the_pointer_snaps_like_the_game`, `seams_and_meridians_near_a_city_are_found_where_the_grid_has_them`, `a_ray_meets_the_ground_where_it_crosses_the_height`
 
+## Zoom von der Stadt bis in den Orbit (Stufe 1)
+- Thread: Spielwelt darstellen
+- Spec: `docs/konzepte/alles-auf-der-kugel.md` (Stufe 2, erster Schritt)
+- Dateien: `crates/client/src/world/globe_view.rs`, `crates/client/src/world/camera.rs`
+- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe aus `world.globe` (Höhen je Zelle), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 2.500 km; ab 2,5 km neigt sich die Kamera, ab 40 km blickt sie senkrecht nach unten. Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
+- Wächter: `the_city_sits_on_top_of_the_planet_north_up_the_screen`, `a_focus_maps_to_the_sphere_and_back`, `panning_keeps_the_distance_and_stops_at_the_pole_lock`, `the_camera_turns_to_look_straight_down_on_the_way_out`, `cells_are_found_for_directions`, `globes_read_the_query_and_fall_back_to_the_cities`
+
 ## Grundstücke kaufen
 - Thread: Grundstückskauf
 - Konzept: `docs/konzepte/grundstueckskauf.md`
@@ -305,3 +312,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/planet/src/chart.rs`, `crates/planet/src/globe.rs`, `crates/planet/src/fine.rs`, `crates/planet/src/generate.rs`, `crates/sim/src/land.rs`, `crates/sim/src/query_globe.rs`, `crates/sim/src/localtime.rs`
 - Darf nicht kaputtgehen: jede Stadt hat einen Ursprung auf einer 32-m-Linie des Baurasters, in einem Band, ab vom Eis und mit Abstand zu den Nähten (`Land::origin`, `Land::seam_rows`, `city.list` Feld `grid_origin`); örtliche Punkte sind Rasterdezimeter ab dem Ursprung und liegen im Band genau bei `grid.offset`; ein Punkt geht über `world.locate` auf die Kugel und zurück; das Stadtgelände ist auch über Nähte hinweg ein Blatt; `world.tile` liefert Kacheln der Kugel, die ohne Lücke aneinander und an das Stadtgelände schließen; Zeitzonen sind die Meridianstreifen des Rasters.
 - Wächter: `towns_stand_between_the_seams_on_the_large_grid`, `chart_axes_point_east_and_north`, `project_undoes_on_sphere`, `tiles_share_their_corners`, `globe_ground_has_no_steps`, `globe_and_chart_agree_away_from_rivers`, `cities_lie_on_the_grid_and_points_go_to_the_globe_and_back`, `globe_tiles_join_each_other_and_the_ground_of_the_cities`, `east_is_ahead_and_zones_are_whole_hours`
+
+## Parks mit Wegen und Spielplatz
+- Thread: Neues Stadtbild
+- Keith: „richtige Parks mit Grünanlagen, auch mal einem Spielplatz und vor allem Gehwegen“ (09.12.2026)
+- Dateien: `crates/client/src/world/blocks.rs` (park_plan, draw_park), `crates/procgen/src/town.rs` (Abschnitt parks), Werte park_* in `crates/client/world-style.ron`, park.* und play.* in `assets/pipeline/procgen.ron`
+- Darf nicht kaputtgehen: Parks auf dem Bauraster haben je Straßenseite einen Eingang (aus city.blocks Feld park, sonst Mitte der Seite, lange Seiten zwei), Wege nur in 0°, 90° und 45°, die vom Rasen-Rand ausgehen; große Parks haben einen Rundweg mit 45°-Ecken und vier Achsen zur Mitte; die Mitte liegt auf einer 2-m-Linie und ist je nach Typ ein Brunnenplatz, ein eingezäunter Spielplatz mit Durchgängen für die Wege oder ein kleiner Platz mit Bänken; kein Baum steht auf Wegen, der Mitte oder Bänken; Spielgeräte und Parkbank sind Code-Modelle in der Galerie (GLB).
+- Wächter: `grid_parks_get_entrances_on_street_sides_paths_in_the_grid_and_a_middle`, `blocks_read_metres_and_parks_get_lawn_paths_and_trees`, `every_gallery_piece_is_valid_mesh_data`, `small_pieces_stay_inside_the_prop_budget`

@@ -100,6 +100,7 @@ impl CityCamera {
 }
 
 /// Mouse and keyboard control.
+#[allow(clippy::too_many_arguments)]
 pub fn control(
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -107,6 +108,7 @@ pub fn control(
     motion: Res<AccumulatedMouseMotion>,
     scroll: Res<AccumulatedMouseScroll>,
     style: Res<WorldStyle>,
+    planet: Option<Res<super::globe_view::Planet>>,
     mut cams: Query<&mut CityCamera>,
 ) {
     let Ok(mut cam) = cams.single_mut() else {
@@ -135,11 +137,16 @@ pub fn control(
     }
     let yaw = next.yaw_deg.to_radians();
     let rotate = |v: Vec2| Vec2::new(v.x * yaw.cos() + v.y * yaw.sin(), -v.x * yaw.sin() + v.y * yaw.cos());
-    next.focus += rotate(dir.normalize_or_zero()) * pan * dt;
+    // on the planet the focus moves along great circles, under the pole lock
+    let mut step = rotate(dir.normalize_or_zero()) * pan * dt;
     if buttons.pressed(MouseButton::Left) && motion.delta != Vec2::ZERO {
         // Drag the ground: about one screen height per camera distance.
-        next.focus -= rotate(motion.delta) * next.distance_m * 0.0015;
+        step -= rotate(motion.delta) * next.distance_m * 0.0015;
     }
+    next.focus = match &planet {
+        Some(p) => p.pan(next.focus, step),
+        None => next.focus + step,
+    };
 
     let turn = c.rotate_speed_deg * dt;
     if keys.pressed(KeyCode::KeyQ) {
@@ -173,21 +180,38 @@ pub fn control(
     }
 
     next.pitch_deg = next.pitch_deg.clamp(c.min_pitch_deg, c.max_pitch_deg);
-    next.distance_m = next.distance_m.clamp(c.min_distance_m, c.max_distance_m);
+    next.distance_m = next.distance_m.clamp(c.min_distance_m, max_distance(&style, planet.is_some()));
     if next != *cam {
         *cam = next;
     }
 }
 
-/// Keeps the focus inside the loaded terrain and places the camera.
+/// Farthest camera distance: the orbit when the planet is shown.
+pub fn max_distance(style: &WorldStyle, planet: bool) -> f32 {
+    if planet { style.globe.max_distance_m.max(style.camera.max_distance_m) } else { style.camera.max_distance_m }
+}
+
+/// Places the camera: over the planet when it is shown, else with the
+/// focus kept inside the loaded terrain.
+#[allow(clippy::type_complexity)]
 pub fn place(
     grid: Option<Res<HeightGrid>>,
     frame: Option<Res<WorldFrame>>,
+    style: Res<WorldStyle>,
+    globe: (Option<Res<super::globe_view::Planet>>, Option<Res<super::globe_view::PlanetGround>>, Option<Res<super::globe_view::CityGround>>),
     mut cams: Query<(&mut CityCamera, &mut Transform), Changed<CityCamera>>,
 ) {
     let (Some(grid), Some(frame)) = (grid, frame) else {
         return;
     };
+    if let (Some(planet), Some(ground), Some(city)) = globe {
+        for (cam, mut transform) in &mut cams {
+            let (fx, fy) = frame.to_face(Vec3::new(cam.focus.x, 0.0, cam.focus.y));
+            let h = grid.height_at(fx, fy).max(0.0);
+            *transform = super::globe_view::camera_transform(&planet, &ground, &city, &cam, h, &style.globe);
+        }
+        return;
+    }
     for (mut cam, mut transform) in &mut cams {
         let half_x = (grid.cells_x() as i64 * grid.step) as f32 / 2.0;
         let half_y = (grid.cells_y() as i64 * grid.step) as f32 / 2.0;
@@ -289,7 +313,9 @@ pub fn set_preset(world: &mut World, name: &str, adjust: Adjust) -> Option<Value
         focus: Vec2::new(adjust.focus_x.unwrap_or(preset.focus.x), adjust.focus_z.unwrap_or(preset.focus.y)),
         yaw_deg: adjust.yaw_deg.unwrap_or(preset.yaw_deg),
         pitch_deg: adjust.pitch_deg.map_or(preset.pitch_deg, |p| p.clamp(5.0, 89.0)),
-        distance_m: adjust.distance_m.map_or(preset.distance_m, |d| d.clamp(c.min_distance_m, c.max_distance_m)),
+        distance_m: adjust
+            .distance_m
+            .map_or(preset.distance_m, |d| d.clamp(c.min_distance_m, max_distance(&style, world.contains_resource::<super::globe_view::Planet>()))),
     };
     let mut q = world.query::<&mut CityCamera>();
     let mut cam = q.single_mut(world).ok()?;
