@@ -688,11 +688,11 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_cap_a_v01.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_staff_f_b_v01.glb",
    "x": 27.1,
    "z": 1.6,
    "yaw": 300,
-   "_": "courier with parcel; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
+   "_": "second courier in staff clothes; courier with parcel; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "walk_carry_box",
     "t": 0.25
@@ -1208,7 +1208,7 @@
   },
   {
    "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_woman_dress_a_v01.glb",
-   "x": 18.3,
+   "x": 18.42,
    "z": 2.7,
    "yaw": 270,
    "_": "café guest on the chair at (18.3, 2.3), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
@@ -1216,7 +1216,7 @@
     "clip": "sit",
     "t": 0.0,
     "seat": [
-     18.3,
+     18.42,
      2.7
     ]
    }
