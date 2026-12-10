@@ -69,6 +69,7 @@ fn game_logic_crates_deny_float_arithmetic() {
         "engine/det/src/lib.rs",
         "engine/grid/src/lib.rs",
         "engine/blueprint/src/lib.rs",
+        "engine/buildkit/src/lib.rs",
         "engine/townkit/src/lib.rs",
         "engine/flow/src/lib.rs",
     ] {

@@ -1,0 +1,22 @@
+// Raumarten des freien Bauens (docs/specs/sendungskette.md, „Freies Bauen“). Ein geschlossener
+// Wandzug ist ein Raum; der Spieler gibt ihm eine dieser Arten. Was darin stehen darf, folgt aus den
+// Aufgaben (role) der Bauteile in content/grid_parts/ und aus einzelnen Bauteilen. Bauteile für
+// Schalter, Regale und Brieflinie ergänzen die Spuren B und E. Kosten je m² Boden in Hundertsteln
+// Coins: Startwerte für das Balancing. min_area_m2 0 = keine Mindestgröße (Rückfrage J 5 offen).
+[
+    RoomKindDef(id: "hall", name_key: "build-room-hall", style: "industrial", cost_cents_per_m2: 25_000,
+        allowed_roles: [Unload, Belt, Scanner, Diverter, ChuteSorter, Spiral, ManualCheck]),
+    RoomKindDef(id: "storage", name_key: "build-room-storage", style: "industrial", cost_cents_per_m2: 20_000,
+        allowed_roles: [Belt, Spiral]),
+    RoomKindDef(id: "counter_room", name_key: "build-room-counter-room", style: "shop", cost_cents_per_m2: 45_000),
+    RoomKindDef(id: "office", name_key: "build-room-office", style: "office", cost_cents_per_m2: 40_000),
+    RoomKindDef(id: "break_room", name_key: "build-room-break-room", style: "office", cost_cents_per_m2: 35_000),
+    RoomKindDef(id: "workshop", name_key: "build-room-workshop", style: "workshop", cost_cents_per_m2: 30_000,
+        allowed_roles: [ServiceBay]),
+    RoomKindDef(id: "utility", name_key: "build-room-utility", style: "technical", cost_cents_per_m2: 30_000,
+        allowed_roles: [Charger]),
+    RoomKindDef(id: "cold_room", name_key: "build-room-cold-room", style: "cold", cost_cents_per_m2: 60_000,
+        allowed_roles: [Belt], marks: [Cooling]),
+    RoomKindDef(id: "secure_room", name_key: "build-room-secure-room", style: "secure", cost_cents_per_m2: 70_000,
+        marks: [Secure]),
+]

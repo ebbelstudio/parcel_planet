@@ -87,6 +87,7 @@ Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele 
 | `engine/planet/` | Weltkugel: Würfelkugel, Platten, Klima, Flüsse, Staaten, Grenzen, Städte, Fernnetz |
 | `engine/grid/` | Bauraster auf der Kugel nach Dyson Sphere Program |
 | `engine/blueprint/` | Blaupausen auf dem Bauraster |
+| `engine/buildkit/` | freies Bauen nach Software Inc.: Wände auf 1 m in acht Richtungen, Räume aus Wandzügen, Etagen, Öffnungen, Prüfung der Hülle; Daten in `content/rooms/` und `content/walls/` |
 | `docs/berichte/` | Messberichte, z. B. Lasttest |
 
 Rust liegt unter `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin` und ist nicht im PATH: vor `cargo` diesen Ordner voranstellen.

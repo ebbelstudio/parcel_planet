@@ -23,6 +23,7 @@ content = { path = "crates/content" }
 planet = { path = "engine/planet" }
 grid = { path = "engine/grid" }
 blueprint = { path = "engine/blueprint" }
+buildkit = { path = "engine/buildkit" }
 server = { path = "crates/server" }
 ui_kit = { path = "engine/ui_kit" }
 
@@ -84,6 +85,10 @@ opt-level = 2
 opt-level = 2
 
 [profile.dev.package.meshkit]
+opt-level = 2
+
+# Room finding over thousands of wall steps, run after every wall in tests.
+[profile.dev.package.buildkit]
 opt-level = 2
 
 [profile.release]
