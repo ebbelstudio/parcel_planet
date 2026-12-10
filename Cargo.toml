@@ -82,5 +82,9 @@ opt-level = 2
 [profile.dev.package.meshkit]
 opt-level = 2
 
+# Routing profiles over large random networks in the fast test tier.
+[profile.dev.package.timetable]
+opt-level = 2
+
 [profile.release]
 debug = "line-tables-only"
