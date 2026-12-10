@@ -54,6 +54,12 @@ impl Part {
         footprint(self.cell.at, self.size, self.turns)
     }
 
+    /// The cells of its footprint.
+    pub fn rect_cells(&self) -> impl Iterator<Item = Pt> {
+        let r = self.rect();
+        (r.y..r.y + r.h).flat_map(move |y| (r.x..r.x + r.w).map(move |x| (x, y)))
+    }
+
     /// The levels this part fills.
     pub fn level_span(&self) -> std::ops::Range<u8> {
         self.cell.level..self.cell.level.saturating_add(self.size.levels.max(1))

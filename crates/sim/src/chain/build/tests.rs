@@ -567,3 +567,33 @@ fn k61_k62_conflicts_and_unknown_kinds() {
     assert_eq!(e, plan::ApplyError::UnknownKind { kind: "teleporter".into() });
     assert_eq!(t, s, "nothing built");
 }
+
+// ----- site.auto_fit ------------------------------------------------------------
+
+#[test]
+fn k80_counts_follow_the_data_and_never_shrink() {
+    let cfg = &content().chain.build.balance.auto_fit;
+    let mut last = (0, 0);
+    for area in [8, 16, 24, 48, 120, 400] {
+        let (c, s) = autofit::counts(cfg, area);
+        assert_eq!(c, area.div_ceil(cfg.m2_per_counter).max(1));
+        assert_eq!(s, area.div_ceil(cfg.m2_per_shelf).max(1));
+        assert!(c >= last.0 && s >= last.1, "area {area}");
+        last = (c, s);
+    }
+}
+
+#[test]
+fn k83_k86_auto_fit_refusals() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    // No door yet.
+    let e = send(&mut g, 1, Command::SiteAutoFit { site, room: None }).unwrap_err();
+    assert!(e.args.contains_key("reason"));
+    // A site that sorts is never fitted out as a shop.
+    set_kind(&mut g, site, "hall");
+    send(&mut g, 1, part_at(site, "scanner_basic", 4, 4, 0)).unwrap();
+    let e = send(&mut g, 1, Command::SiteAutoFit { site, room: None }).unwrap_err();
+    assert_eq!(e.code, RejectCode::SiteAutoFitHasSorting);
+    assert!(!e.args.contains_key("reason"));
+}

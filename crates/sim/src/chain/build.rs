@@ -4,6 +4,7 @@
 //! the track fills its bodies; names and fields are the contract of track 0
 //! (`protocol::chain::OWNERS`, `docs/katalog.md`).
 
+mod autofit;
 mod cost;
 mod model;
 pub mod plan;
@@ -481,14 +482,48 @@ pub(crate) fn cmd_build_floor_height(
     Ok(())
 }
 
-/// `site.auto_fit`.
+/// `site.auto_fit`: counters, shelves and a waiting area in one room (the
+/// shop of a rented site, or the given room). Paid at `build.confirm`;
+/// refused when the money would not reach.
 pub(crate) fn cmd_site_auto_fit(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _room: Option<RoomId>,
+    g: &mut Game,
+    cx: &mut Cx,
+    site: SiteId,
+    room: Option<RoomId>,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let mut w = open_site(g, cx.firm, site)?;
+    let content = g.content();
+    let sorts = w.site.parts.iter().any(|p| {
+        GridPartId::new(p.kind.as_str())
+            .ok()
+            .and_then(|id| content.grid_parts.get(&id))
+            .is_some_and(|d| matches!(d.role, content::GridRole::Scanner | content::GridRole::ChuteSorter))
+    });
+    if sorts {
+        return Err(Reject::new(RejectCode::SiteAutoFitHasSorting).arg("site", i64::from(site.0)));
+    }
+    // TODO(spur0): site.auto_fit.not_empty, .too_small, .room_kind, .no_door, .insufficient_funds
+    let refuse_fit = |reason: &str| Reject::new(RejectCode::SiteAutoFitHasSorting).arg("reason", reason);
+    let local = match room {
+        Some(r) => Some(w.site.room_local(r).ok_or_else(|| Reject::new(RejectCode::UnknownRoom).arg("room", i64::from(r.0)))?),
+        None => None,
+    };
+    let shell = w.shell();
+    let target = autofit::pick_room(&shell, local).ok_or_else(|| refuse_fit(autofit::FitError::NoRoom.as_str()))?;
+    let placed = autofit::fit(content, &w.kit, &mut w.site, target).map_err(|e| refuse_fit(e.as_str()))?;
+    // The whole session must stay payable (K-82).
+    let base = g.state.chain.build.drafts.get(&site).cloned().unwrap_or_else(|| g.state.chain.build.sites.get(&site).cloned());
+    let cost = cost::draft_cost(content, base.as_ref(), &w.site);
+    let balance = g.state.ledger.balance(&Account::Firm(cx.firm));
+    if cost > balance {
+        return Err(refuse_fit("insufficient_funds").arg("cost", cost.0).arg("balance", balance.0));
+    }
+    for id in placed {
+        let kind = w.site.parts.get(id).and_then(|p| GridPartId::new(p.kind.as_str()).ok()).expect("placed part of the catalog");
+        cx.emit(Event::GridPartPlaced { site, part: PartNo(id.0), kind });
+    }
+    commit(g, w);
+    Ok(())
 }
 
 /// A part of the catalog with its size on the board.
