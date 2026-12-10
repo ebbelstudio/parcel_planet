@@ -15,7 +15,7 @@ Prüfsumme der Tabellen nach 100 Änderungen gleich der eines frisch aufgebauten
 
 Das Vorschlagsnetz mit 2.000 Knoten, 10.000 Strecken und Wochenfahrplan ist für vollständig vorgerechnete Tabellen zu groß: Aufwand und Speicher wachsen mit Knoten mal Zielen. Hochgerechnet aus den Messungen bräuchte es rund 80 s und 6 bis 7 GB. Deshalb rechnet der Crate die Tabelle eines Ziels erst bei der ersten Abfrage und hält sie in einem Zwischenspeicher mit Obergrenze (Standard 64 MB, `Network::set_cache_limit`). Ergebnisse hängen davon nicht ab, nur die Zeit. Einzelne Anfragen ohne Tabelle (Direktsuche) bleiben auch im großen Netz schnell, weil sie nur einen Weg suchen.
 
-Vorschlag für die Grenzwerte (Rückfrage an Keith): Referenznetz einer Firma 300 Knoten und 1.500 Strecken, Ziele: vollständiges Vorrechnen höchstens 3 s mit 4 Threads, 1.000.000 Abfragen höchstens 2 s, Änderung plus erste Abfrage im Mittel höchstens 50 ms, Speicher höchstens 256 MB.
+Grenzwerte, von Keith am 10.12.2026 bestätigt: Referenznetz einer Firma 300 Knoten und 1.500 Strecken, Ziele: vollständiges Vorrechnen höchstens 3 s mit 4 Threads, 1.000.000 Abfragen höchstens 2 s, Änderung plus erste Abfrage im Mittel höchstens 50 ms, Speicher höchstens 256 MB.
 
 ## Rechenweise
 
