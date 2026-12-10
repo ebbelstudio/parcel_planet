@@ -1477,7 +1477,7 @@
  "look": "Medium Contrast",
  "exposure": -0.15,
  "sun_color": "#FFF0DE",
- "sky": "#CBB8CC",
+ "sky": "#C0B3DE",
  "ao_distance": 3.0,
  "_cobbles": "Cobbles from pp-procgen props cobbles_* (pattern texture cobble_rows, engine/meshkit/src/pattern.rs); rows along x of each piece. The band along the lane is 1.5 m wide (z 5.7 to 7.2), measured against the reference: the cyclist and the cafe tables stand on the smooth sidewalk, the bike rack and the parcel locker's front on the band."
 }
