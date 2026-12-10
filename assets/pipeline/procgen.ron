@@ -367,7 +367,7 @@
         "postkit.counter_height": 1.0,
         "postkit.shelf_bay": 1.0,
         "postkit.shelf_depth": 0.5,
-        "postkit.shelf_level": 0.5,
+        "postkit.shelf_level": 0.55,
         "postkit.postbox_width": 0.5,
         "postkit.postbox_depth": 0.4,
         "postkit.postbox_height": 1.3,
