@@ -52,4 +52,4 @@ pub mod street;
 
 // The generic kit lives in the engine crate meshkit; its modules keep their
 // old paths here, so `procgen::mesh` and `crate::kit` still work.
-pub use meshkit::{Kit, Mesh, glb, infra, kit, linear, mesh, nature, paving, rng, roads, sea, site, sky, town, water};
+pub use meshkit::{Kit, Mesh, glb, infra, kit, linear, mesh, nature, pattern, paving, rng, roads, sea, site, sky, town, water};

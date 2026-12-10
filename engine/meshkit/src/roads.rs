@@ -12,6 +12,7 @@
 
 use crate::kit::Kit;
 use crate::mesh::{add, dot, extrude, lerp, norm, sample_path, scale, sub, Band, Mesh, PathPoint, Place, V3};
+use crate::pattern::Pattern;
 use crate::rng::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -577,36 +578,42 @@ pub fn barrier(kit: &Kit, mesh: &mut Mesh, p: V3, right: V3, w: f32) {
     }
 }
 
-/// Joint grid of the sidewalk slabs (`town.slab`) on both sidewalks.
-fn sidewalk_joints(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section) {
+/// The paving of both sidewalks as patterns on a thin layer above them:
+/// large slabs, and behind the kerb of a wide sidewalk a strip of small
+/// stones.
+fn sidewalk_paving(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section) {
     let kc = sec.curb();
     let (mut x0, x1) = (kc + kit.num("road.curb_width"), kc + sec.sidewalk);
     let y = kit.num("road.curb_height") + kit.num("road.paint_lift");
-    let mut always = || true;
-    // a strip of small stones behind the kerb of a wide sidewalk
     if sec.sidewalk >= kit.num("paving.strip_min_sidewalk") {
         let w = kit.num("paving.strip_width");
         for side in [-1.0f32, 1.0] {
-            paint(mesh, path, side * (x0 + w / 2.0), w, y, kit.color("paving.strip"), None, &mut always);
-            joint_grid(mesh, path, side * x0, side * (x0 + w), y + kit.num("road.paint_lift") / 2.0, w / 2.0, kit.num("paving.strip_stone"), kit.num("paving.cobble_joint"), kit.color("paving.strip_joint"));
+            paint_patterned(mesh, path, side * x0, side * (x0 + w), y, kit.color("paving.strip"), Pattern::CobbleRows);
         }
         x0 += w;
     }
     for side in [-1.0f32, 1.0] {
-        joint_grid(mesh, path, side * x0, side * x1, y, kit.num("town.slab"), kit.num("town.slab"), kit.num("town.joint"), kit.color("town.joint"));
+        paint_patterned(mesh, path, side * x0, side * x1, y, kit.color("road.sidewalk"), Pattern::Slabs);
     }
 }
 
-/// Joints of a paved band between the offsets `xa` and `xb`: lines along
-/// the path about every `across` metres and across it every `along`.
-#[allow(clippy::too_many_arguments)]
-fn joint_grid(mesh: &mut Mesh, path: &[PathPoint], xa: f32, xb: f32, y: f32, across: f32, along: f32, j: f32, c: u8) {
-    let (x0, x1) = (xa.min(xb), xa.max(xb));
-    let n = ((x1 - x0) / across).round().max(1.0) as usize;
-    let mut always = || true;
-    paint(mesh, path, (x0 + x1) / 2.0, x1 - x0, y, c, Some((j, along - j)), &mut always);
-    for i in 1..n {
-        paint(mesh, path, x0 + (x1 - x0) * i as f32 / n as f32, j, y, c, None, &mut always);
+/// A band between the offsets `xa` and `xb` along the path at height `y`
+/// that carries `pattern`, laid along the path: across the band the pattern
+/// starts at `xa`, along it at the start of the path. The rows of a cobble
+/// pattern run along the path.
+fn paint_patterned(mesh: &mut Mesh, path: &[PathPoint], xa: f32, xb: f32, y: f32, color: u8, pattern: Pattern) {
+    let (lo, hi) = (xa.min(xb), xa.max(xb));
+    let at = |p: &PathPoint, x: f32| add(add(p.pos, scale(p.right, x)), [0.0, y, 0.0]);
+    // the rows of cobbles run along the street, slabs lie across it
+    let along = pattern != Pattern::Slabs;
+    let uv = |p: &PathPoint, x: f32| if along { [p.dist, (x - xa).abs()] } else { [(x - xa).abs(), p.dist] };
+    for seg in path.windows(2) {
+        let (a, b) = (&seg[0], &seg[1]);
+        if b.dist - a.dist < 1e-5 {
+            continue;
+        }
+        mesh.tri_patterned([at(a, lo), at(a, hi), at(b, hi)], color, pattern, [uv(a, lo), uv(a, hi), uv(b, hi)]);
+        mesh.tri_patterned([at(a, lo), at(b, hi), at(b, lo)], color, pattern, [uv(a, lo), uv(b, hi), uv(b, lo)]);
     }
 }
 
@@ -665,11 +672,11 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: Road
             if class == RoadClass::Lane && kit.num("road.lane.cobbled") > 0.0 {
                 let half = sec.carriageway / 2.0;
                 let y = kit.num("road.surface_height") + kit.num("road.paint_lift") / 2.0;
-                joint_grid(&mut mesh, path, -half, half, y, kit.num("paving.cobble_w") * 2.0, kit.num("paving.cobble_l") * 2.0, kit.num("paving.cobble_joint"), kit.color("paving.lane_joint"));
+                paint_patterned(&mut mesh, path, -half, half, y, kit.color("paving.cobble"), Pattern::CobbleArcs);
             }
             drains(kit, &mut mesh, path, sec);
             if (width_at(0.0) - width_at(1.0)).abs() < 1e-4 {
-                sidewalk_joints(kit, &mut mesh, path, sec);
+                sidewalk_paving(kit, &mut mesh, path, sec);
             }
             wear_details(kit, &mut mesh, path, sec, &mut rng, state.wear());
         }

@@ -165,6 +165,11 @@ impl Kit {
         *self.numbers.get(name).unwrap_or_else(|| panic!("procgen.ron: number '{name}' missing"))
     }
 
+    /// A shape value that may be left out.
+    pub fn try_num(&self, name: &str) -> Option<f32> {
+        self.numbers.get(name).copied()
+    }
+
     /// Whole grid cells (`kit.grid`, the cell of the planet grid) that
     /// `metres` cover, to the nearest cell and at least one.
     pub fn cells(&self, metres: f32) -> u16 {

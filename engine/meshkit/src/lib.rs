@@ -26,6 +26,7 @@ pub mod kit;
 pub mod linear;
 pub mod mesh;
 pub mod nature;
+pub mod pattern;
 pub mod paving;
 pub mod rng;
 pub mod roads;

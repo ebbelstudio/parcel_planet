@@ -9,6 +9,7 @@ use procgen::nature::{scatter_cover, Ground};
 use procgen::roads::{straight, RoadClass, RoadState};
 use procgen::sea::{wind_vector, Hull, Ocean, ShipBody};
 use procgen::site::{construction, Footprint, SiteStage};
+use procgen::pattern::Pattern;
 use procgen::town::{chimney, gap_filler, parking_bays, parking_lot, paving_joints, stop_line, traffic_light, traffic_light_dark, turn_arrow, Arrow, Bays, Chimney};
 use procgen::water::BridgeKind;
 use procgen::Kit;
@@ -1471,11 +1472,12 @@ fn hall_docks_sit_on_the_lines_of_the_building_grid() {
 fn paving_pieces_lie_flat_and_keep_their_size() {
     let kit = kit();
     let lift = kit.num("road.paint_lift");
-    let c = procgen::paving::cobbles(kit, 3, 6.0, 8.0, 1);
+    let c = procgen::paving::cobbles(kit, 6.0, 8.0, false);
     let b = c.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
     assert!((hi[0] - lo[0] - 6.0).abs() < 1e-3 && (hi[2] - lo[2] - 8.0).abs() < 1e-3 && hi[1] <= lift + 1e-4);
-    assert_eq!(c.positions, procgen::paving::cobbles(kit, 3, 6.0, 8.0, 1).positions);
-    assert!(c.triangle_count() < 3000, "{}", c.triangle_count());
+    // stones are a pattern, not geometry
+    assert!(c.triangle_count() == 2 && c.patterns.iter().all(|&p| p == Pattern::CobbleRows.id()), "{}", c.triangle_count());
+    assert!(procgen::paving::cobbles(kit, 6.0, 8.0, true).patterns.iter().all(|&p| p == Pattern::CobbleArcs.id()));
     let s = procgen::paving::strip(kit, 10.0);
     let b = s.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
     assert!((hi[0] - lo[0] - kit.num("paving.strip_width")).abs() < 1e-3 && (hi[2] - lo[2] - 10.0).abs() < 1e-3);
@@ -1495,16 +1497,64 @@ fn paving_pieces_lie_flat_and_keep_their_size() {
 #[test]
 fn wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled() {
     use procgen::roads::{straight, RoadClass, RoadState};
-    let strip = kit().color("paving.strip_joint");
-    let lane_joint = kit().color("paving.lane_joint");
-    let has = |m: &Mesh, c: u8| m.colors.contains(&c);
+    let count = |m: &Mesh, p: Pattern| m.patterns.iter().filter(|&&q| q == p.id()).count();
     let main = straight(kit(), 5, RoadClass::Main, RoadState::Finished, 100.0, 1);
     let lane = straight(kit(), 5, RoadClass::Lane, RoadState::Finished, 100.0, 1);
-    // (the strip's joints have the sidewalk's colour and lie above it)
-    let top = kit().num("road.curb_height") + kit().num("road.paint_lift") / 2.0;
-    let on_walk = |m: &Mesh| m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == strip && p[1] > top).count();
-    assert!(on_walk(&main) > 0 && on_walk(&lane) == 0, "{} {}", on_walk(&main), on_walk(&lane));
-    assert!(has(&lane, lane_joint) && !has(&main, lane_joint));
+    assert!(count(&main, Pattern::CobbleRows) > 0 && count(&lane, Pattern::CobbleRows) == 0);
+    assert!(count(&lane, Pattern::CobbleArcs) > 0 && count(&main, Pattern::CobbleArcs) == 0);
+    assert!(count(&main, Pattern::Slabs) > 0 && count(&lane, Pattern::Slabs) > 0);
+    // the rows of stones run along the street: along by distance, across from the kerb
+    let (w, len) = main.uvs.iter().zip(&main.patterns).filter(|(_, p)| **p == Pattern::CobbleRows.id()).fold((0.0f32, 0.0f32), |(w, l), (uv, _)| (w.max(uv[1]), l.max(uv[0])));
+    assert!((w - kit().num("paving.strip_width")).abs() < 1e-3 && (len - 100.0).abs() < 1e-2, "{w} {len}");
     // paving stays cheap: triangles per 100 m of street
-    assert!(main.triangle_count() < 2600 && lane.triangle_count() < 2600, "main {} lane {}", main.triangle_count(), lane.triangle_count());
+    assert!(main.triangle_count() < 1200 && lane.triangle_count() < 1200, "main {} lane {}", main.triangle_count(), lane.triangle_count());
+}
+
+#[test]
+fn pattern_tiles_repeat_without_a_seam_and_keep_their_tone() {
+    use procgen::pattern::{png, tile};
+    for p in Pattern::ALL {
+        let t = tile(kit(), p);
+        assert_eq!(t.light.len(), t.px * t.px);
+        assert_eq!(Pattern::from_id(p.id()), Some(p));
+        // stones and joints: at least two tones, most of the tile stone
+        let joint = kit().num(&format!("pattern.{}.joint", p.key()));
+        let cross = kit().try_num(&format!("pattern.{}.cross_joint", p.key())).unwrap_or(joint);
+        let joints = t.light.iter().filter(|&&v| v == joint || v == cross).count() as f32 / t.light.len() as f32;
+        assert!(joints > 0.02 && joints < 0.4, "{p:?}: {joints}");
+        assert!(t.mean() > joint && t.mean() < 1.0, "{p:?}: {}", t.mean());
+        // no seam: the first and last row and column each end in a joint or
+        // run on, so every row has as many joint runs as the tile has stones
+        let across = kit().num(&format!("pattern.{}.across", p.key())) as usize;
+        let mid = t.px / (2 * kit().num(&format!("pattern.{}.rows", p.key())) as usize);
+        let row = &t.light[mid * t.px..(mid + 1) * t.px];
+        let runs = (0..t.px).filter(|&x| row[x] == cross && row[(x + 1) % t.px] != cross).count();
+        if p != Pattern::CobbleArcs {
+            assert_eq!(runs, across, "{p:?}");
+        }
+        // mips halve down to one pixel that holds the mean
+        let mips = t.mips();
+        assert_eq!(mips.last().unwrap().px, 1);
+        assert!((mips.last().unwrap().light[0] - t.mean()).abs() < 1e-3);
+        // a valid PNG header and size
+        let file = png(&t);
+        assert_eq!(&file[1..4], b"PNG");
+        assert!(file.len() > t.px * t.px);
+    }
+}
+
+#[test]
+fn glb_embeds_the_tile_of_a_patterned_face() {
+    let m = procgen::paving::slabs(kit(), 4.0, 4.0);
+    let bytes = procgen::glb::to_glb_patterned(&m, kit(), "pg_paving_slabs");
+    let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
+    assert_eq!(doc["images"][0]["mimeType"], "image/png");
+    assert_eq!(doc["materials"][0]["name"], "pavement_warm+slabs");
+    assert!(doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"].is_number());
+    // plain meshes stay as they were
+    let plain = procgen::glb::to_glb_patterned(&procgen::town::bollard(kit()), kit(), "x");
+    let json_len = u32::from_le_bytes(plain[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value = serde_json::from_slice(&plain[20..20 + json_len]).unwrap();
+    assert!(doc.get("images").is_none());
 }
