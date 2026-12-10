@@ -500,4 +500,20 @@ WorldStyle(
         ("veh_plane", "heavy_vehicles"),
         ("veh_", "cars"),
     ],
+    // Cloud layer at 2,000 m: faceted clouds in a square of 40 km that
+    // repeats around the camera focus. Closer than about 1,500 m to the
+    // camera's side of a cloud it dissolves, its shadow stays. Dry weather
+    // flies two fifths of the layer at most; key C switches it off.
+    clouds: (
+        height_m: 2000.0,
+        area_m: 40000.0,
+        count: 220,
+        size: 13.0,
+        cover_by_rain: [0.4, 0.6, 0.8, 1.0],
+        dissolve_m: (2200.0, 3000.0),
+        far_m: (50000.0, 80000.0),
+        drift_per_bft: 3.0,
+        weather_every_s: 10.0,
+        shadows_from_m: 2500.0,
+    ),
 )

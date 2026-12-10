@@ -16,6 +16,7 @@ pub mod agents;
 pub mod anim;
 pub mod blocks;
 pub mod build_grid;
+pub mod clouds;
 pub mod globe_view;
 pub mod planet_tiles;
 pub mod daylight;
@@ -301,6 +302,7 @@ impl Plugin for WorldPlugin {
                     (build_grid::keys, build_grid::pointer, build_grid::update).chain().after(camera::place),
                     globe_view::follow_distance.after(camera::place).after(daylight::update),
                     sky::update.after(globe_view::follow_distance),
+                    (clouds::keys, clouds::follow_weather, clouds::update).chain().after(camera::place).run_if(resource_exists::<clouds::Clouds>),
                     planet_tiles::update.after(camera::place),
                 ),
             );
@@ -444,6 +446,7 @@ fn build_world(world: &mut World, running: Option<Running>) {
                 warn!(system = "client", "the planet around the city could not be built");
             }
             world.insert_resource(grid);
+            clouds::spawn(world, &kit, seed);
             sea::spawn(world, kit, seed, harbour, area);
         }
         Err(err) => {
@@ -552,6 +555,8 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
             ..default()
         },
         Transform::from_rotation(sun),
+        // also the layer of the clouds' shadow twins
+        bevy::camera::visibility::RenderLayers::from_layers(&[0, clouds::SHADOW_LAYER]),
         daylight::cascades(style, style.camera.start_distance_m),
     ));
     world.insert_resource(bevy::light::DirectionalLightShadowMap { size: style.shadow_map_px });
@@ -1611,6 +1616,7 @@ fn flow_water(
 pub fn stats(world: &mut World) -> Value {
     let selection = select::stats(world);
     let globe = globe_view::state(world);
+    let cloud_layer = clouds::state(world);
     let Some(view) = world.get_resource::<CityView>() else {
         return json!({"active": false});
     };
@@ -1692,6 +1698,7 @@ pub fn stats(world: &mut World) -> Value {
     json!({
         "active": true,
         "sea": sea_json,
+        "clouds": cloud_layer,
         "terrain": terrain,
         "view": view_json,
         "models": {"ready": models_ready, "loading": models_loading, "instances_waiting": waiting},

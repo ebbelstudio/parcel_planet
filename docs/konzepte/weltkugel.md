@@ -1,5 +1,7 @@
 # Parcel Planet: Konzept Weltkugel
 
+> **Teilweise überholt (10.12.2026).** Dieses Konzept bleibt als Verlauf stehen. Nicht mehr gültig sind die Tabellen der Zoomstufen nach Kamerahöhe und die Stadtabstände von 30 bis 60 km. Es gilt `docs/specs/weltbild.md`.
+
 Stand 07.12.2026. Status: von Keith am 07.12.2026 freigegeben. Die verbindliche Spec ist `../specs/weltkugel.md`.
 
 Online-Fassung: https://claude.ai/artifact/4SN971HM3DqbKGXdE4tVGo

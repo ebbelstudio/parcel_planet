@@ -332,6 +332,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Kein Nebel über dem Land. Der Boden blendet nur auf dem letzten Viertel vor dem Horizont in die Himmelsfarbe, der Horizont folgt der Höhe der Kamera über der Kugel, der Boden senkrecht unter der Kamera bleibt klar. Ab 40 km kommen Atmosphärensaum und Sterne mit dem Dunkel des Alls.
 - Wächter: `the_ground_fades_only_on_its_last_stretch_before_the_horizon`, `space_comes_up_between_its_two_distances`, `the_stars_are_spread_over_the_whole_sky_and_the_same_every_time` (client)
 
+## Wolkenschicht mit Schatten
+
+- Thread: Zoomstufen und Kamera
+- Spec: `docs/specs/zoomstufen-und-kamera.md`
+- Dateien: `crates/client/src/world/clouds.rs`, `crates/client/world-style.ron` (clouds), `crates/client/src/world/daylight.rs` (cascades), `crates/client/src/world/planet_tiles.rs` (Gelände nimmt Schatten an)
+- Darf nicht kaputtgehen: Wolken auf 2.000 m ziehen mit dem Wind des Spiels, trocken höchstens zwei Fünftel der Schicht. Nahe der Kamera lösen sie sich auf, der Schatten bleibt. Taste C und `world.clouds` schalten sie ab.
+- Wächter: `rain_brings_clouds_and_the_wind_carries_them`, `the_cloud_square_repeats_around_the_focus` (client)
+
 ## Gelände der Kugel in Kacheln, je näher desto feiner
 - Thread: Spielwelt darstellen
 - Konzept: https://claude.ai/artifact/6ijjy4xEWcvMdRdE5kFLKh (Schritt 1)

@@ -24,7 +24,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | Stadtgenerierung | Stadtplan aus dem Startwert: Netz, Blöcke, Parzellen, Belegung, Wachstum; Abfragen `city.*` | Simulation, Darstellung, procgen | Stadtgenerierung | `stadtgenerierung.md` |
 | Animation und Audio-Stil | Bewegung und Klang passend zur Optik, beides nur über Events | Darstellung, Ton | Animation, Ton | `animation.md`, `audio-stil.md` |
 
-So greifen sie ineinander: Oberfläche, KI und Tests schicken Kommandos an die Simulation. Die Simulation liest ihre Inhalte aus den Content-Daten und meldet Events. Oberfläche, Animation, Ton und Logs reagieren nur auf diese Events. Texte kommen immer aus der Lokalisierung, Modelle immer aus der Meshy-Pipeline.
+So greifen sie ineinander: Oberfläche, KI und Tests schicken Kommandos an die Simulation. Die Simulation liest ihre Inhalte aus den Content-Daten und meldet Events. Oberfläche, Animation, Ton und Logs reagieren nur auf diese Events. Texte kommen immer aus der Lokalisierung, Modelle immer aus der Modell-Pipeline.
 
 ## Bau-Threads
 

@@ -1,5 +1,7 @@
 # Stadtgenerierung: Konzept und Algorithmus
 
+> **Teilweise überholt (10.12.2026).** Dieses Konzept bleibt als Verlauf stehen. Nicht mehr gültig sind Straßen ohne Raster, Ring auf der Stadtmauer, Kreisplätze, Fassadenfamilien und der Formenkanon mit Fase neben Meshy-Häusern. Es gilt `docs/specs/weltbild.md`.
+
 Stand: 07.12.2026. Status: von Keith am 07.12.2026 freigegeben, die Empfehlungen zu den neun Fragen gelten als seine Antworten; Arbeitsauftrag in `docs/specs/stadtgenerierung.md`. Führend ist das Online-Dokument https://claude.ai/artifact/NXBqaXJKqx4BXcBRbqEhW9, diese Datei ist der Abzug davon. Planbilder liegen in `docs/konzepte/bilder/`, die Wegwerf-Skizze in `tools/prototypes/stadtkonzept/skizze.py`.
 
 ## Kurzfassung

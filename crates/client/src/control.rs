@@ -526,6 +526,21 @@ struct FollowParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CloudParams {
+    #[serde(default)]
+    on: Option<bool>,
+    /// Share of the clouds that fly, 0 to 1; null follows the weather.
+    #[serde(default, deserialize_with = "some_or_null")]
+    cover: Option<Option<f32>>,
+}
+
+/// Tells a field that is null (`Some(None)`) from one that is missing (`None`).
+fn some_or_null<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<f32>>, D::Error> {
+    Option::<f32>::deserialize(d).map(Some)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SeaParams {
     /// Wind force 0 to 12; null follows the game's weather again.
     beaufort: Option<u8>,
@@ -686,6 +701,13 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
                 crate::world::sea::force(world, p.beaufort, p.from_deg).ok_or_else(|| {
                     RpcError::game("E-CLIENT-0003", "world.sea needs the world view")
                 })
+            },
+        )
+        .typed(
+            "world.clouds",
+            "The cloud layer of the view: {on?} switches it as key C does, {cover} sets the share of clouds that fly from 0 to 1 (null follows the game's weather again). Answers on, cover, forced, flying, drawn (clouds the camera draws), shadow_casters and the wind.",
+            |world: &mut World, p: CloudParams| {
+                crate::world::clouds::set(world, p.on, p.cover).ok_or_else(|| RpcError::game("E-CLIENT-0003", "world.clouds needs the world view"))
             },
         )
         .typed(
