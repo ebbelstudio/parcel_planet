@@ -9,7 +9,7 @@
     post: (rotate_y_deg: 90, scale: (4.2833, 4.8093, 5.4)),
     check: (
         ok: true,
-        triangles: 8696,
+        triangles: 8857,
         size_m: (2.1, 2.7326, 5.4),
         palette_share: 1,
         failures: [],

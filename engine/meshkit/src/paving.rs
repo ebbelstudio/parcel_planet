@@ -5,61 +5,36 @@
 
 use crate::kit::Kit;
 use crate::mesh::Mesh;
-use crate::rng::Rng;
+use crate::pattern::{self, Pattern};
 
 fn rect(m: &mut Mesh, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, color: u8) {
     m.quad([x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], color);
 }
 
-/// Cobbled surface `w` wide and `d` long: rows of stones across, a share of
-/// the stones in a second tone (`paving.cobble_dark_share`). `key` makes two
-/// patches differ.
-pub fn cobbles(kit: &Kit, seed: u64, w: f32, d: f32, key: u64) -> Mesh {
+/// Cobbled surface `w` wide and `d` long: one face that carries the
+/// cobble pattern (`pattern::Pattern::CobbleRows`, or the arcs with `arcs`).
+pub fn cobbles(kit: &Kit, w: f32, d: f32, arcs: bool) -> Mesh {
     let mut m = Mesh::new();
-    let (sw, sl, j) = (kit.num("paving.cobble_w"), kit.num("paving.cobble_l"), kit.num("paving.cobble_joint") / 2.0);
-    let lift = kit.num("road.paint_lift");
-    let (stone, joint) = (kit.color("paving.cobble"), kit.color("paving.cobble_joint"));
-    let dark = kit.color("paving.cobble_alt");
-    rect(&mut m, -w / 2.0, -d / 2.0, w / 2.0, d / 2.0, 0.0, stone);
-    let nx = (w / sw).round().max(1.0) as usize;
-    let nz = (d / sl).round().max(1.0) as usize;
-    let (cx, cz) = (w / nx as f32, d / nz as f32);
-    let mut rng = Rng::for_object(seed, "cobbles", &[key]);
-    let share = kit.num("paving.cobble_dark_share");
-    for k in 0..nz {
-        let z = -d / 2.0 + cz * k as f32;
-        for i in 0..nx {
-            if rng.range(0.0, 1.0) < share {
-                let x = -w / 2.0 + cx * i as f32;
-                rect(&mut m, x, z, x + cx, z + cz, lift / 2.0, dark);
-            }
-        }
-    }
-    for i in 1..nx {
-        let x = -w / 2.0 + cx * i as f32;
-        rect(&mut m, x - j, -d / 2.0, x + j, d / 2.0, lift, joint);
-    }
-    for k in 1..nz {
-        let z = -d / 2.0 + cz * k as f32;
-        rect(&mut m, -w / 2.0, z - j, w / 2.0, z + j, lift, joint);
-    }
+    rect(&mut m, -w / 2.0, -d / 2.0, w / 2.0, d / 2.0, 0.0, kit.color("paving.cobble"));
+    m.set_pattern(0, if arcs { Pattern::CobbleArcs } else { Pattern::CobbleRows }, pattern::uv);
     m
 }
 
 /// The strip of small stones in a sidewalk, `len` long and
-/// `paving.strip_width` wide: two rows of stones.
+/// `paving.strip_width` wide.
 pub fn strip(kit: &Kit, len: f32) -> Mesh {
     let mut m = Mesh::new();
-    let (w, s, j) = (kit.num("paving.strip_width") / 2.0, kit.num("paving.strip_stone"), kit.num("paving.cobble_joint") / 2.0);
-    let lift = kit.num("road.paint_lift");
-    let joint = kit.color("paving.strip_joint");
+    let w = kit.num("paving.strip_width") / 2.0;
     rect(&mut m, -w, -len / 2.0, w, len / 2.0, 0.0, kit.color("paving.strip"));
-    rect(&mut m, -j, -len / 2.0, j, len / 2.0, lift, joint);
-    let n = (len / s).round().max(1.0) as usize;
-    for k in 1..n {
-        let z = -len / 2.0 + len * k as f32 / n as f32;
-        rect(&mut m, -w, z - j, w, z + j, lift, joint);
-    }
+    m.set_pattern(0, Pattern::CobbleRows, pattern::uv);
+    m
+}
+
+/// Sidewalk paving `w` wide and `d` long: large slabs.
+pub fn slabs(kit: &Kit, w: f32, d: f32) -> Mesh {
+    let mut m = Mesh::new();
+    rect(&mut m, -w / 2.0, -d / 2.0, w / 2.0, d / 2.0, 0.0, kit.color("road.sidewalk"));
+    m.set_pattern(0, Pattern::Slabs, pattern::uv);
     m
 }
 

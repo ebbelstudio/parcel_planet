@@ -185,23 +185,12 @@ pub fn parking_lot(kit: &Kit, seed: u64, w: f32, d: f32, decay: u8, key: u64) ->
     m
 }
 
-/// Joint lines on a paved area `w` by `d` (centred on the origin) at height
-/// `y`: slabs of `town.slab` metres, joints darker than the paving.
+/// The slabs of a paved area `w` by `d` (centred on the origin) as a
+/// patterned layer at height `y`, in the colour of the sidewalks.
 pub fn paving_joints(kit: &Kit, w: f32, d: f32, y: f32) -> Mesh {
     let mut m = Mesh::new();
-    let slab = kit.num("town.slab");
-    let j = kit.num("town.joint") / 2.0;
-    let c = kit.color("town.joint");
-    let nx = (w / slab).round().max(1.0) as usize;
-    let nz = (d / slab).round().max(1.0) as usize;
-    for i in 1..nx {
-        let x = -w / 2.0 + w * i as f32 / nx as f32;
-        flat_rect(&mut m, x - j, -d / 2.0, x + j, d / 2.0, y, c);
-    }
-    for i in 1..nz {
-        let z = -d / 2.0 + d * i as f32 / nz as f32;
-        flat_rect(&mut m, -w / 2.0, z - j, w / 2.0, z + j, y, c);
-    }
+    flat_rect(&mut m, -w / 2.0, -d / 2.0, w / 2.0, d / 2.0, y, kit.color("road.sidewalk"));
+    m.set_pattern(0, crate::pattern::Pattern::Slabs, crate::pattern::uv);
     m
 }
 
