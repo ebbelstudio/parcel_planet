@@ -32,7 +32,7 @@ target/debug/pp-cli --port <port> call ui.click id=gallery.overlays.open_panel
 target/debug/pp-cli --port <port> call screenshot path=/abs/pfad/finanzen.png
 ```
 
-Methoden: `ui.tree`, `ui.click`, `ui.hover`, `ui.type`, `ui.set_value`, `camera.set`, `screenshot`, `frames.wait`, `perf.stats` (Bildzeiten, Speicher), `program.shutdown`, dazu `log.tail` und `errors.list`.
+Methoden: `ui.tree`, `ui.click`, `ui.hover`, `ui.type`, `ui.set_value`, `camera.set`, `camera.state`, `camera.input`, `screenshot`, `frames.wait`, `perf.stats` (Bildzeiten, Speicher), `program.shutdown`, dazu `log.tail` und `errors.list`.
 Eingaben und Screenshots antworten erst, wenn sie wirkten bzw. die Datei geschrieben ist; im Stapel lehnt der Client sie mit `E-CLIENT-0005` ab.
 
 ## Regeln

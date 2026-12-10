@@ -1,0 +1,99 @@
+# Zoomstufen und Kamera
+
+Stand 10.12.2026. Online führend: https://claude.ai/artifact/6qGedXcK1ZmipsZ8petUwH. Diese Datei ist die Kurzfassung für das Repo; die vollen Tabellen (Materialien je Bereich, Wolken, Himmel) stehen online.
+
+Die Kamera fährt ohne Schnitt vom ganzen Planeten bis auf 15 m an die Straße und gleitet mit WASD um die Kugel. Vorbilder: `zoom/01` bis `03`, `stadtbild/01`, `03` und `05` unter referenzen/.
+
+## Entscheidungen (Keith, 10.12.2026, „alles wie empfohlen“)
+
+1. Neigung: 45 Grad bis 2,5 km Abstand, 75 Grad bei 40 km, senkrecht ab 400 km. R und F kippen jederzeit flacher bis 20 Grad (Horizont wie in zoom/02 und 03).
+2. Wolken auf 2.000 m. Näher als 1.500 m an der Kamera lösen sie sich auf, ihre Schatten bleiben. Taste C blendet sie aus, höchstens 40 Prozent des Bildes sind bedeckt.
+3. Zoom nach außen bis 1.100 km, der Planet füllt dann 85 Prozent der Bildhöhe.
+4. Die Kamera gleitet: Anfahren 0,12 s, Ausgleiten 0,25 s, auch bei Zoom und Drehen.
+5. Muster (Pflaster, Plattenfugen, Ackerfurchen) nur unter 250 m, per Code in zwei Palettentönen. Keine Fototexturen.
+6. Kein Dunst, nur ein schmaler Verlauf ins Himmelblau vor dem Horizont und der Atmosphärensaum aus dem All. Der Nebel ab 1,4 km entfällt.
+7. Ab 3 km werden eigene Fahrzeuge und Gebäude sowie Häfen, Bahnhöfe und Flughäfen zu Symbolen fester Bildgröße; fremde Autos und Figuren verschwinden.
+8. Kugelkamera in `engine/orbitcam`, Sichtweiten je Objektklasse als Crate `engine/viewrange`.
+
+## Zoombereiche
+
+Abstand heißt: Strecke von der Kamera zum Blickpunkt am Boden. Die Bereiche stehen in `crates/client/world-style.ron` (`globe.bands`), `camera.state` meldet den aktuellen.
+
+| Bereich | Schlüssel | Abstand | Neigung von selbst | Vorbild |
+| --- | --- | --- | --- | --- |
+| Straße | `street` | 15 bis 250 m | 45 Grad | stadtbild/05-strasse-nah |
+| Stadt | `city` | 250 m bis 2,5 km | 45 Grad | stadtbild/03-altstadt |
+| Region | `region` | 2,5 bis 40 km | 45 auf 75 Grad | stadtbild/01, zoom/02, zoom/03 |
+| Kontinent | `continent` | 40 bis 400 km | 75 auf 89 Grad | zwischen zoom/03 und zoom/01 |
+| Orbit | `orbit` | 400 bis 1.100 km | 89 Grad | zoom/01-planet |
+
+Regeln über alle Bereiche: Kein Sprung (jeder Wechsel blendet über 15 Prozent seines Abstands über). Gleiche Farbe in jeder Stufe (die gröbere Fassung hat die Farbe, die die feinere aus der Ferne ergibt). Gemessen wird zur Kamera, nicht zur Stadtmitte.
+
+## Sichtweiten (Startwerte, Abstand zur Kamera)
+
+| Objekt | Voll bis | Einfach bis | Danach |
+| --- | --- | --- | --- |
+| Figuren | 80 m Skelett, 300 m Pose | 400 m stehend | weg |
+| Kleinteile, Gartenmöbel | 250 m | | weg |
+| Bodendecker | 150 m | | Bodenfarbe |
+| Laternen, Ampeln, Bänke, Packstationen | 600 m | | weg |
+| Markierungen, Zebrastreifen, Parkbuchten | 600 m | Mittellinie 1,5 km | weg |
+| Zäune, Mauern, Hecken | 400 m | Hecken, Lärmschutz 1,5 km | weg |
+| Autos, Lieferwagen, Busse | 800 m | Kasten 3 km | eigene Symbol, fremde weg |
+| Lkw, Züge, Schiffe, Flugzeuge | 3 km | 15 km | Symbol |
+| Bäume | 300 m | 3 km je Kachel zusammengefasst | Wald als Fläche bis 40 km |
+| Gebäude | 600 m | 2 km halbe Dreiecke, 8 km Körper mit Dach | 8 bis 40 km Blockkörper, dann Stadtfleck |
+| Wahrzeichen | 2 km | 25 km | Nadel bis 150 km |
+| Stadtstraßen | 2 km | Band 15 km | Hauptstraßen Linie 40 km |
+| Fernstraßen, Gleise | 2 km | Band 40 km | Linie bis 400 km |
+| Felder | Furchen 250 m | einfarbig 150 km | Biomfarbe |
+| Wasser | Wellen 2,5 km | Facetten, Brandung 8 km | tiefes Blau, Flachwasser türkis |
+| Objektschatten | 2,5 km | | Wolkenschatten, Hangschattierung |
+| Stadtnamen, Grenzen | ab 15 km, Staaten ab 60 km | | bis Orbit |
+
+Einfache Gebäudefassungen, Blockkörper, Stadtfleck, Felder, Wald und Muster baut der Thread „Städte und Landschaft“; er hängt sie an die Sichtweiten.
+
+## Kamera
+
+Die Kamera schaut auf einen Blickpunkt auf der Kugel; „oben“ ist die Richtung vom Planetenmittelpunkt weg. Navigiert wird wie in Planetary Annihilation.
+
+| Eingabe | Wirkung |
+| --- | --- |
+| W, A, S, D, Pfeile | Blickpunkt gleitet über die Kugel, einmal ganz herum; Umschalt dreifach schnell |
+| Mausrad, + und - | Zoom zum Mauszeiger |
+| Linke Maustaste ziehen | greift den Boden, der Punkt folgt dem Zeiger |
+| Rechte Maustaste ziehen, Q und E | Drehen |
+| R und F | Neigen zwischen 20 und 89 Grad |
+| N | Norden nach oben, Neigung zurück auf die Kurve |
+
+- Tempo: 1,2 mal Abstand je Sekunde, höchstens 45 Grad der Kugel je Sekunde (`max_pan_speed_m`).
+- Neigung: `camera.pitch_curve` gibt je Abstand die Neigung von selbst und die flachste erlaubte. Die gespeicherte Neigung ist die am Boden; weiter außen verschiebt sie die Kurve (`OrbitCamera::view_pitch`).
+- Gleiten: `orbitcam::OrbitGlide` glättet Tasten und Mausrad; Ziehen wirkt direkt.
+- Pol-Sperre: Norden bleibt oben, Blickpunkt bis 85 Grad Breite.
+- Der Blickpunkt ist im Client weiter eine Karte um die geladene Stadt (Abstand und Richtung entlang der Kugel). Sie reicht um den ganzen Planeten; erst mit mehreren geladenen Städten wird er eine Richtung in doppelter Genauigkeit.
+
+## Testschnittstelle
+
+- `camera.state`: Blickpunkt (Szene und `lat_deg`, `lon_deg`), Drehung, Neigung gespeichert und gesehen (`view_pitch_deg`), Abstand, Zoombereich `band`, `gliding`.
+- `camera.set`: wie bisher, dazu `lat_deg` und `lon_deg`; `pitch_deg` ist die gesehene Neigung. Setzt ohne Gleiten.
+- `camera.input {pan, fast, turn, tilt, wheel_lines, pointer, seconds}`: fährt die Kamera wie mit Tasten, Mausrad und Zeiger in festen Schritten von 1/60 s und lässt sie ausgleiten.
+
+## Budgets und Abnahme
+
+60 Bilder je Sekunde in jedem Abstand auf dem M1 Pro (Stadt mit 20.000 Einwohnern), kein Bild länger als 25 ms während einer Fahrt von 1.100 km auf 15 m, höchstens 6 ms je Bild fürs Nachladen, höchstens 3 Millionen Dreiecke je Bild, höchstens 300 MB mehr Arbeitsspeicher.
+
+1. Sechs Bilder einer Fahrt aus 60 m, 500 m, 5 km, 30 km, 200 km und 1.000 km neben ihren Vorbildern.
+2. Eine Umrundung mit Taste D endet am Ausgangspunkt.
+3. Zoom zum Zeiger hält den Punkt unter dem Zeiger auf 3 Pixel.
+4. `view.lod` zeigt je Abstand nur erlaubte Fassungen.
+5. Budgets gemessen, Bericht unter `docs/berichte/`.
+
+## Umsetzung
+
+| Schritt | Inhalt | Stand |
+| --- | --- | --- |
+| 1 | Kamera: Umrundung, Tempogrenze, Gleiten, Zoom zum Zeiger, Greifen, Neigungskurve, `camera.state`, `camera.input` | in Arbeit (10.12.2026) |
+| 2 | Sichtweiten als Daten (`engine/viewrange`), `view.lod`, vorhandene Objekte nach Kameraabstand | offen |
+| 3 | Himmel: Horizontverlauf statt Nebel, Atmosphärensaum, Sterne, Tag- und Nachtseite | offen |
+| 4 | Wolkenschicht mit Schatten | offen |
+| 5 | Symbole, Ortsnamen, Grenzen (mit dem HUD) | offen |

@@ -107,7 +107,8 @@ impl Planet {
         let h = DVec2::new(n.x, n.z);
         let l = h.length();
         if l < 1e-12 {
-            return Vec2::ZERO;
+            // the origin, or the point opposite it (any heading leads there)
+            return Vec2::new((a * self.radius) as f32, 0.0);
         }
         let v = h / l * a * self.radius;
         Vec2::new(v.x as f32, v.y as f32)
@@ -127,8 +128,8 @@ impl Planet {
 
     /// The focus moved `d` metres along the ground (x east, y south):
     /// east along its parallel (a turn about the planet's axis), south
-    /// along its meridian. The latitude stays within the pole lock and the
-    /// focus short of the far side of the planet.
+    /// along its meridian. The latitude stays within the pole lock; the
+    /// focus goes all the way round the planet.
     pub fn pan(&self, focus: Vec2, d: Vec2) -> Vec2 {
         if d == Vec2::ZERO {
             return focus;
@@ -142,19 +143,29 @@ impl Planet {
         // south is a turn about east; held at the pole lock
         let to = (lat - f64::from(d.y) / self.radius).clamp(-self.max_lat, self.max_lat);
         let n = DQuat::from_axis_angle(east, lat - to) * n;
-        if n.y < -0.995 {
-            return focus;
-        }
         self.focus_of_dir(n)
     }
 }
 
-/// How far (0 to 1) the camera has turned to looking straight down at
-/// `distance`: smooth on a log scale between the two style distances.
-pub fn top_down(style: &GlobeViewStyle, distance: f32) -> f32 {
-    let (a, b) = (style.top_down_from_m.ln(), style.top_down_full_m.ln());
-    let x = ((distance.max(1.0).ln() - a) / (b - a)).clamp(0.0, 1.0);
-    x * x * (3.0 - 2.0 * x)
+/// Name of the zoom band of camera `distance` (street, city, region,
+/// continent, orbit).
+pub fn band(style: &GlobeViewStyle, distance: f32) -> &str {
+    let last = style.bands.last().map_or("", |b| b.0.as_str());
+    style.bands.iter().find(|b| b.1 > 0.0 && distance < b.1).map_or(last, |b| b.0.as_str())
+}
+
+impl Planet {
+    /// Longitude of scene direction `n`, degrees east of the planet's
+    /// zero meridian.
+    pub fn longitude(&self, n: DVec3) -> f64 {
+        let d = self.to_scene.transpose() * n;
+        d.y.atan2(d.x)
+    }
+
+    /// Scene direction of a latitude and longitude (radians).
+    pub fn dir_of(&self, lat: f64, lon: f64) -> DVec3 {
+        self.to_scene * DVec3::new(lat.cos() * lon.cos(), lat.cos() * lon.sin(), lat.sin())
+    }
 }
 
 /// The planet's cells with their heights (m) for lookups.
@@ -202,18 +213,18 @@ pub fn camera_transform(
     city: &CityGround,
     cam: &super::camera::CityCamera,
     city_height: f32,
-    style: &GlobeViewStyle,
+    style: &WorldStyle,
 ) -> Transform {
     let n = planet.dir_of_focus(cam.focus);
     let w = {
         let x = (city.outside(cam.focus) / city.fade_m).clamp(0.0, 1.0);
         f64::from(x * x * (3.0 - 2.0 * x))
     };
-    let far_h = f64::from(ground.height(planet.to_scene.transpose() * n)) - f64::from(style.sink_m);
+    let far_h = f64::from(ground.height(planet.to_scene.transpose() * n)) - f64::from(style.globe.sink_m);
     let h = f64::from(city_height) * (1.0 - w) + far_h.max(0.0) * w;
     let flat = DVec3::new(f64::from(cam.focus.x), h, f64::from(cam.focus.y));
     let target = flat.lerp(planet.point(n, h), w);
-    let pitch = cam.pitch_deg + (style.top_down_pitch_deg - cam.pitch_deg) * top_down(style, cam.distance_m);
+    let pitch = cam.view_pitch(&style.camera);
     let (east, up, south) = planet.frame_at(n);
     let basis = DQuat::from_mat3(&DMat3::from_cols(east, up, south));
     let rot = basis * DQuat::from_euler(EulerRot::YXZ, f64::from(cam.yaw_deg).to_radians(), -f64::from(pitch).to_radians(), 0.0);
@@ -387,13 +398,15 @@ pub fn state(world: &mut World) -> Value {
         return json!({"shown": true});
     };
     let n = planet.dir_of_focus(cam.focus);
-    let style = world.resource::<WorldStyle>().globe.clone();
+    let style = world.resource::<WorldStyle>();
     json!({
         "shown": true,
         "radius_m": planet.radius,
         "focus_lat_deg": planet.latitude(n).to_degrees(),
+        "focus_lon_deg": planet.longitude(n).to_degrees(),
         "focus_from_city_m": f64::from(cam.focus.length()),
-        "top_down": top_down(&style, cam.distance_m),
+        "view_pitch_deg": cam.view_pitch(&style.camera),
+        "band": band(&style.globe, cam.distance_m),
         "tiles": super::planet_tiles::state(world),
     })
 }
@@ -456,19 +469,56 @@ mod tests {
     }
 
     #[test]
-    fn the_camera_turns_to_look_straight_down_on_the_way_out() {
+    fn panning_east_goes_once_round_the_planet_and_comes_back() {
+        let p = planet();
+        let lat = p.latitude(DVec3::Y);
+        let round = std::f64::consts::TAU * p.radius * lat.cos();
+        let (steps, mut f, mut east) = (360, Vec2::ZERO, 0.0f64);
+        let mut farthest = 0.0f32;
+        for _ in 0..steps {
+            let before = p.longitude(p.dir_of_focus(f));
+            f = p.pan(f, Vec2::new((round / f64::from(steps)) as f32, 0.0));
+            let n = p.dir_of_focus(f);
+            // every step moves east, the latitude stays
+            east += (p.longitude(n) - before).rem_euclid(std::f64::consts::TAU);
+            assert!((p.latitude(n) - lat).abs() < 1e-4, "{}", p.latitude(n));
+            farthest = farthest.max(f.length());
+        }
+        assert!((east - std::f64::consts::TAU).abs() < 1e-3, "{east}");
+        assert!(f.length() < 200.0, "{f}");
+        assert!(f64::from(farthest) > p.radius * 2.0, "{farthest}");
+        // straight over the point opposite the city: no stop there
+        let eq = Planet::new(350_000.0, DVec3::X, DVec3::new(1.0, 0.0, 0.001), 85.0).unwrap();
+        let half = (std::f64::consts::PI * eq.radius) as f32;
+        let mut f = Vec2::ZERO;
+        for _ in 0..200 {
+            f = eq.pan(f, Vec2::new(half / 100.0, 0.0));
+        }
+        assert!(f.length() < 300.0, "{f}");
+    }
+
+    #[test]
+    fn places_have_latitude_longitude_and_a_zoom_band() {
+        let p = planet();
+        for (lat, lon) in [(0.3f64, 1.0f64), (-1.2, -2.5), (0.0, 3.0)] {
+            let n = p.dir_of(lat, lon);
+            assert!((p.latitude(n) - lat).abs() < 1e-9 && (p.longitude(n) - lon).abs() < 1e-9);
+        }
         let style = WorldStyle::builtin().unwrap().globe;
-        assert_eq!(top_down(&style, 400.0), 0.0);
-        assert_eq!(top_down(&style, 1.0e6), 1.0);
-        let mid = top_down(&style, 10_000.0);
-        assert!(mid > 0.0 && mid < 1.0);
+        let names: Vec<&str> = [15.0, 249.0, 250.0, 2_000.0, 30_000.0, 200_000.0, 1.0e6].iter().map(|d| band(&style, *d)).collect();
+        assert_eq!(names, ["street", "street", "city", "city", "region", "continent", "orbit"]);
+    }
+
+    #[test]
+    fn the_camera_turns_to_look_straight_down_on_the_way_out() {
+        let style = WorldStyle::builtin().unwrap();
         // in the city the camera is the flat city camera
         let p = planet();
         let ground = PlanetGround::default();
         let city = CityGround { rect: [-1500.0, -1500.0, 1500.0, 1500.0], fade_m: 3000.0 };
         let cam = super::super::camera::CityCamera { focus: Vec2::new(100.0, 50.0), yaw_deg: 30.0, pitch_deg: 50.0, distance_m: 420.0 };
         let t = camera_transform(&p, &ground, &city, &cam, 12.0, &style);
-        let flat = cam.transform(12.0);
+        let flat = cam.transform(12.0, &style.camera);
         assert!(t.translation.distance(flat.translation) < 0.5, "{t:?} {flat:?}");
         // from the orbit it looks at the planet's centre
         let far = super::super::camera::CityCamera { distance_m: 2.0e6, ..cam };

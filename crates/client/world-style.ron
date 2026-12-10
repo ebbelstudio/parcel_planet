@@ -256,24 +256,40 @@ WorldStyle(
     // Start view 45 degrees as in the style guide (Keith, 10.12.2026).
     camera: (
         pitch_deg: 45.0,
-        min_pitch_deg: 25.0,
-        max_pitch_deg: 75.0,
+        min_pitch_deg: 20.0,
+        max_pitch_deg: 89.0,
         start_distance_m: 420.0,
-        min_distance_m: 25.0,
+        min_distance_m: 15.0,
         max_distance_m: 2600.0,
         zoom_factor: 1.15,
         pan_speed: 1.2,
         rotate_speed_deg: 90.0,
         fov_deg: 35.0,
+        // Top pan speed: 45 degrees of the planet (radius 350 km) per second,
+        // one turn round it in 8 s. Shift pans three times as fast.
+        max_pan_speed_m: 275000.0,
+        fast_factor: 3.0,
+        zoom_reach_m: 150000.0,
+        // Keys and wheel glide: ease in, coast out (seconds).
+        glide_start_s: 0.12,
+        glide_stop_s: 0.25,
+        // Pitch by distance (Keith 10.12.2026): 45 degrees up to 2.5 km, 75 at
+        // 40 km (the look of stadtbild/01), straight down from 400 km. R and F
+        // tilt down to min_pitch_deg, the tilt stays while zooming.
+        pitch_curve: [
+            (distance_m: 2500.0, pitch_deg: 45.0, min_pitch_deg: 20.0),
+            (distance_m: 40000.0, pitch_deg: 75.0, min_pitch_deg: 20.0),
+            (distance_m: 400000.0, pitch_deg: 89.0, min_pitch_deg: 60.0),
+        ],
     ),
     // The planet around the city: the mouse wheel zooms on from the city to
-    // the orbit; far out the camera looks straight down (world::globe_view).
+    // the orbit (world::globe_view); the pitch follows camera.pitch_curve.
     globe: (
         grid_n: 128,
-        max_distance_m: 2500000.0,
-        top_down_from_m: 2500.0,
-        top_down_full_m: 40000.0,
-        top_down_pitch_deg: 89.0,
+        // From here the planet fills 85 percent of the view's height (zoom/01-planet).
+        max_distance_m: 1100000.0,
+        // Zoom bands by camera distance: name and far end (the last has none).
+        bands: [("street", 250.0), ("city", 2500.0), ("region", 40000.0), ("continent", 400000.0), ("orbit", 0.0)],
         max_lat_deg: 85.0,
         sink_m: 3.0,
         tile_n: 32,
