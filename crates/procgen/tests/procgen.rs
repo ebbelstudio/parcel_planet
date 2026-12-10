@@ -30,7 +30,6 @@ fn size(m: &Mesh) -> [f32; 3] {
 
 #[test]
 fn every_gallery_piece_is_valid_mesh_data() {
-    let palette_len = kit().palette.ids.len();
     assert!(gallery().len() > 80);
     for p in gallery() {
         let m = &p.mesh;
@@ -38,7 +37,7 @@ fn every_gallery_piece_is_valid_mesh_data() {
         assert_eq!(m.positions.len() % 3, 0, "{}", p.id);
         assert_eq!(m.positions.len(), m.normals.len(), "{}", p.id);
         assert_eq!(m.positions.len(), m.colors.len(), "{}", p.id);
-        assert!(m.colors.iter().all(|&c| usize::from(c) < palette_len), "{} uses a colour outside the palette", p.id);
+        assert!(m.colors.iter().all(|&c| kit().palette.knows(c)), "{} uses a colour outside the palette", p.id);
         assert!(m.positions.iter().flatten().all(|v| v.is_finite()), "{} has NaN", p.id);
         for n in &m.normals {
             assert!((dot(*n, *n) - 1.0).abs() < 1e-3, "{} has a non-unit normal", p.id);
