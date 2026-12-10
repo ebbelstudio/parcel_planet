@@ -42,6 +42,7 @@
 pub mod border;
 pub mod building;
 pub mod cargo;
+pub mod chainkit;
 pub mod estate;
 pub mod conveyor;
 pub mod gallery;

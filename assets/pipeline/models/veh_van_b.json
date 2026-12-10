@@ -1,0 +1,31 @@
+{
+  "id": "veh_van_b",
+  "version": 1,
+  "object": "compact panel van after the beige van of referenzen/fahrzeuge/01-fahrzeugblatt (second row, third): short bonnet, medium roof, closed cargo body, dark lower trim",
+  "size_m": [
+    1.95,
+    null,
+    5.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 8000,
+  "_doc": "Blue van of the street reference 05 (Keith 10.12.2026): Tripo image to model from the crop of the vehicle sheet, 12,000 faces ordered, 8,000 kept.",
+  "firm_colors": {
+    "firm_primary": "sky_blue",
+    "firm_secondary": "rock"
+  },
+  "palette_remap": {
+    "sand": "sky_blue",
+    "plaster_peach": "sky_blue",
+    "soil": "sky_blue",
+    "wood": "sky_blue",
+    "plaster_cream": "sky_blue",
+    "sage": "concrete",
+    "brick_dark": "shadow"
+  },
+  "triangles": [
+    800,
+    9000
+  ],
+  "texture_size": 1024
+}

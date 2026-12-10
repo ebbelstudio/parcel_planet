@@ -57,13 +57,33 @@ pub fn postbox(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (w, d, h) = (kit.num("postkit.postbox_width") / 2.0, kit.num("postkit.postbox_depth") / 2.0, kit.num("postkit.postbox_height"));
     let (firm, dark) = (kit.color("postkit.firm"), kit.color("postkit.screen"));
-    let foot = h * 0.3;
-    m.cuboid([-w * 0.3, 0.0, -d * 0.3], [w * 0.3, foot, d * 0.3], kit.color("postkit.plinth"), false);
-    m.bevel_box([-w, foot, -d], [w, h, d], 0.04, firm, true);
-    m.cuboid([-w - 0.02, h - 0.1, -d - 0.02], [w + 0.02, h - 0.04, d + 0.05], firm, true);
-    m.cuboid([-w * 0.7, h - 0.26, d], [w * 0.7, h - 0.2, d + 0.012], dark, false);
-    m.cuboid([-w * 0.5, foot + (h - foot) * 0.2, d], [w * 0.5, foot + (h - foot) * 0.5, d + 0.012], kit.color("postkit.plate"), false);
-    m.socket("socket_logo_front", [0.0, h - 0.34, d + 0.013], [0.0, 0.0, 1.0]);
+    let (foot, leg) = (h * 0.3, 0.025);
+    for (sx, sz) in [(-1.0f32, -1.0f32), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+        let (x, z) = (sx * (w - 0.06), sz * (d - 0.06));
+        m.cuboid([x - leg, 0.0, z - leg], [x + leg, foot, z + leg], kit.color("postkit.plinth"), false);
+    }
+    // the box and its vaulted roof, both inside the footprint of the data
+    let rise = w * 0.55;
+    let eave = h - rise;
+    m.bevel_box([-w, foot, -d], [w, eave, d], 0.03, firm, true);
+    const ARC: usize = 6;
+    let arc = |i: usize| {
+        let a = std::f32::consts::PI * i as f32 / ARC as f32;
+        (-w * a.cos(), eave + rise * a.sin())
+    };
+    for i in 0..ARC {
+        let ((x0, y0), (x1, y1)) = (arc(i), arc(i + 1));
+        m.quad([x0, y0, d], [x1, y1, d], [x1, y1, -d], [x0, y0, -d], firm);
+        m.tri([x0, y0, d], [0.0, eave, d], [x1, y1, d], firm);
+        m.tri([x1, y1, -d], [0.0, eave, -d], [x0, y0, -d], firm);
+    }
+    // slot under its flap, the sign below it
+    let slot = eave - 0.12;
+    m.cuboid([-w * 0.7, slot, d], [w * 0.7, slot + 0.05, d + 0.012], dark, false);
+    m.cuboid([-w * 0.78, slot + 0.05, d], [w * 0.78, slot + 0.09, d + 0.04], firm, true);
+    let sign = [foot + (slot - foot) * 0.2, foot + (slot - foot) * 0.75];
+    m.cuboid([-w * 0.55, sign[0], d], [w * 0.55, sign[1], d + 0.012], kit.color("postkit.plate"), false);
+    m.socket("socket_logo_front", [0.0, (sign[0] + sign[1]) / 2.0, d + 0.013], [0.0, 0.0, 1.0]);
     m
 }
 
@@ -180,7 +200,7 @@ mod tests {
         for (name, mesh, cap) in [
             ("counter", counter(&kit), 120),
             ("shelf", shelf(&kit, 3, 4), 260),
-            ("postbox", postbox(&kit), 120),
+            ("postbox", postbox(&kit), 200),
             ("mailbox", house_mailbox(&kit), 60),
             ("tray", letter_tray(&kit, 1.0), 80),
             ("line", letter_line(&kit, 2), 320),
