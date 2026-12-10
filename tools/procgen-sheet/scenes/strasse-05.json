@@ -1540,5 +1540,5 @@
  "fill_energy": 1.38,
  "fill_color": "#D8CEC6",
  "fill_rise": 15.0,
- "_fill": "Fill light as in the client (world-style.ron fill_*, 30a9900): pavement_warm, 800 lx against a sun of 4000 lx, so fill_energy = sun_energy * 0.2, rising 15 degrees, no shadows."
+ "_fill": "Fill light as in the client (world-style.ron fill_*, 30a9900): pavement_warm, 800 lx against a sun of 4000 lx, so fill_energy = sun_energy * 0.2, shining upward at 15 degrees from the side away from the sun (thrown back by the paving), no shadows."
 }
