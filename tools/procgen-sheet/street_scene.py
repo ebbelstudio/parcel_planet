@@ -122,6 +122,67 @@ for g in S.get("ground", []):
     obj = bpy.data.objects.new("g", mesh)
     scene.collection.objects.link(obj)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cobble_probe  # noqa: E402
+import figure_pose  # noqa: E402
+
+# `cobble_probe`: scene-local cobbles as geometry (see cobble_probe.py)
+probe_tris = 0
+for spec in S.get("cobble_probe", []):
+    verts, faces, cols = cobble_probe.stones(spec)
+    mesh = bpy.data.meshes.new("cobbles")
+    mesh.from_pydata(verts, [], faces)
+    for hexc in spec["colors"]:
+        mat = bpy.data.materials.new("cobble")
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Base Color"].default_value = (*srgb(hexc), 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.8
+        mesh.materials.append(mat)
+    for poly, ci in zip(mesh.polygons, cols):
+        poly.material_index = ci
+    obj = bpy.data.objects.new("cobbles", mesh)
+    scene.collection.objects.link(obj)
+    probe_tris += 2 * len(faces)
+if probe_tris:
+    print(f"cobble probe: {probe_tris} triangles")
+
+clips_path = f"{models_dir}/../anim/chr/clips.glb"
+
+
+def pose(meshes, clip, t, lift):
+    """Puts the figure of `meshes` into clip `clip` at `t` (0..1 of its
+    length) and lifts it by `lift` as the game does; returns the armature."""
+    arm = None
+    for m in meshes:
+        for mod in m.modifiers:
+            if mod.type == "ARMATURE" and mod.object:
+                arm = mod.object
+    if arm is None:
+        return None
+    figure_pose.pose(arm, clips_path, clip, t)
+    root = arm
+    while root.parent:
+        root = root.parent
+    root.location.z += lift
+    bpy.context.view_layer.update()
+    return arm
+
+
+def hands(arm):
+    """World point between the two hands of `arm`."""
+    pts = [arm.matrix_world @ arm.pose.bones[f"mixamorig:{s}Hand"].head for s in ("Left", "Right")]
+    return (pts[0] + pts[1]) / 2.0
+
+
+def chain(o):
+    """`o` and its parents."""
+    while o is not None:
+        yield o
+        o = o.parent
+
+
+posed = []
 missing = []
 for o in S.get("objects", []):
     p = model_path(o["model"])
@@ -129,6 +190,46 @@ for o in S.get("objects", []):
         missing.append(o["model"])
         continue
     meshes = place(p, o["x"], o["z"], o.get("yaw", 0.0), o.get("y", 0.0), scale=o.get("scale", 1.0))
+    # `pose` shows a figure in a clip of the game, e.g. carrying a box
+    if o.get("pose"):
+        ident = os.path.basename(p).rsplit("_v", 1)[0]
+        lift = json.load(open(f"{models_dir}/../anim/chr/clips.json"))["lift_m"].get(ident, 0.0)
+        arm = pose(meshes, o["pose"]["clip"], o["pose"].get("t", 0.25), lift)
+        posed.append((o, arm))
+        # `seat` [x, z]: moves a seated figure so its hips sit over that point
+        if arm is not None and o["pose"].get("seat"):
+            sx, sz = o["pose"]["seat"]
+            hip = arm.matrix_world @ arm.pose.bones["mixamorig:Hips"].head
+            root = arm
+            while root.parent:
+                root = root.parent
+            root.location.x += sx - hip.x
+            root.location.y += -sz - hip.y
+            bpy.context.view_layer.update()
+    # `carry` puts a parcel between the hands of the figure posed just before
+    if o.get("carry") and posed and posed[-1][1] is not None:
+        c = hands(posed[-1][1])
+        lo, hi = bbox(meshes)
+        mid = (lo + hi) / 2.0
+        for m in meshes:
+            r = m
+            while r.parent:
+                r = r.parent
+            r.location += Vector((c.x - mid.x, c.y - mid.y, c.z - mid.z))
+            break
+        bpy.context.view_layer.update()
+    # `doors: "open"` swings the doors of assets/pipeline/doors.json as the
+    # game does: rotation about the node's up axis = -side x open_deg
+    if o.get("doors") == "open":
+        ident = os.path.basename(p)
+        table = json.load(open(f"{models_dir}/../pipeline/doors.json"))["vehicles"]
+        for v in table:
+            if ident.startswith(v["prefix"]):
+                for dr in v["doors"]:
+                    found = {r for m in meshes for r in chain(m) if r.name.split(".")[0] == dr["node"]}
+                    for r in found:
+                        r.matrix_basis = r.matrix_basis @ Matrix.Rotation(math.radians(-dr["side"] * dr["open_deg"]), 4, "Z")
+        bpy.context.view_layer.update()
     # `nodes` swings named nodes about their own up axis (glTF Y), e.g. open
     # cargo doors {"cargo_l": 110, "cargo_r": -110} (assets/pipeline/doors.json)
     for name, deg in o.get("nodes", {}).items():

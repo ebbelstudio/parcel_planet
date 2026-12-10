@@ -17,4 +17,4 @@ export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
 cargo run -q -p procgen --bin pp-procgen -- houses "$work/houses" >/dev/null
 cargo run -q -p procgen --bin pp-procgen -- props "$work/props" >/dev/null
 ref=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['reference'])" "$scene")
-blender -b -P "$here/tools/procgen-sheet/street_scene.py" -- "$out" "$refroot/$ref" "$scene" "$work/houses" "$work/props" "$here/assets/models" 2>&1 | grep -E "^wrote|^missing|Error" || true
+blender -b -P "$here/tools/procgen-sheet/street_scene.py" -- "$out" "$refroot/$ref" "$scene" "$work/houses" "$work/props" "$here/assets/models" 2>&1 | grep -E "^wrote|^missing|^cobble probe|Error" || true

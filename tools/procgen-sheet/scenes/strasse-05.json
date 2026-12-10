@@ -72,16 +72,43 @@
    "color": "#8E8A85",
    "y": -0.16,
    "_": "road, smooth right of x 0, cobbled left of it"
+  },
+  {
+   "rect": [
+    -2,
+    4.2,
+    130,
+    7.2
+   ],
+   "color": "#4A4A52",
+   "y": 0.002,
+   "_": "joints of the lane"
+  },
+  {
+   "rect": [
+    28,
+    7.2,
+    38,
+    9.2
+   ],
+   "color": "#4A4A52",
+   "y": 0.002,
+   "_": "joints of the parking bay"
+  },
+  {
+   "rect": [
+    -80,
+    4.2,
+    -2,
+    60
+   ],
+   "color": "#4A4A52",
+   "y": -0.148,
+   "_": "joints of the side street"
   }
  ],
  "objects": [
   {
-   "model": "props:cobbles_10x108_0",
-   "x": -55,
-   "z": 18.6,
-   "y": -0.15
-  },
-  {
    "model": "props:tram_track_10",
    "x": -55,
    "z": 15.4,
@@ -93,30 +120,6 @@
    "x": -55,
    "z": 18.8,
    "yaw": 90,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": -55,
-   "z": 5.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_2",
-   "x": -55,
-   "z": 8.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": -55,
-   "z": 11.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x108_1",
-   "x": -45,
-   "z": 18.6,
    "y": -0.15
   },
   {
@@ -134,30 +137,6 @@
    "y": -0.15
   },
   {
-   "model": "props:cobbles_10x30_2",
-   "x": -45,
-   "z": 5.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": -45,
-   "z": 8.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_0",
-   "x": -45,
-   "z": 11.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x108_2",
-   "x": -35,
-   "z": 18.6,
-   "y": -0.15
-  },
-  {
    "model": "props:tram_track_10",
    "x": -35,
    "z": 15.4,
@@ -169,30 +148,6 @@
    "x": -35,
    "z": 18.8,
    "yaw": 90,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": -35,
-   "z": 5.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_0",
-   "x": -35,
-   "z": 8.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": -35,
-   "z": 11.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x108_3",
-   "x": -25,
-   "z": 18.6,
    "y": -0.15
   },
   {
@@ -210,30 +165,6 @@
    "y": -0.15
   },
   {
-   "model": "props:cobbles_10x30_0",
-   "x": -25,
-   "z": 5.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": -25,
-   "z": 8.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_2",
-   "x": -25,
-   "z": 11.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x108_0",
-   "x": -15,
-   "z": 18.6,
-   "y": -0.15
-  },
-  {
    "model": "props:tram_track_10",
    "x": -15,
    "z": 15.4,
@@ -245,30 +176,6 @@
    "x": -15,
    "z": 18.8,
    "yaw": 90,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": -15,
-   "z": 5.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_2",
-   "x": -15,
-   "z": 8.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": -15,
-   "z": 11.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x108_1",
-   "x": -5,
-   "z": 18.6,
    "y": -0.15
   },
   {
@@ -438,90 +345,6 @@
    "z": 18.8,
    "yaw": 90,
    "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_0",
-   "x": 3,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": 13,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_2",
-   "x": 23,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": 33,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_0",
-   "x": 43,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": 53,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_2",
-   "x": 63,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": 73,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_0",
-   "x": 83,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": 93,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_2",
-   "x": 103,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": 113,
-   "z": 5.7,
-   "y": 0.0,
-   "_": "lane flush with the sidewalk"
   },
   {
    "model": "props:kerb_10",
@@ -605,24 +428,21 @@
    "y": -0.15
   },
   {
-   "model": "asset:veh/veh_tram_a_v03.glb",
+   "model": "asset:../../../assets-tripo/assets/models/veh/veh_tram_a_v04.glb",
    "x": 20.4,
    "z": 15.4,
    "yaw": 270,
    "firm": "#F2C230",
-   "_": "tram heading to -x, front at x 14.4"
+   "_": "tram v04, read from the asset worktree until it is in main"
   },
   {
-   "model": "asset:veh/veh_van_a_v01.glb",
+   "model": "asset:../../../assets-tripo/assets/models/veh/veh_van_a_v02.glb",
    "x": 5.5,
    "z": 5.7,
    "yaw": 90,
-   "firm": "#E2614A",
-   "_": "van loading, rear doors to -x (should stand open)",
-   "nodes": {
-    "cargo_l": 110,
-    "cargo_r": 110
-   }
+   "firm": "#EE6C4D",
+   "_": "van v02, read from the asset worktree until it is in main; cargo doors from doors.json",
+   "doors": "open"
   },
   {
    "model": "asset:veh/veh_car_mid_a_v02.glb",
@@ -882,7 +702,11 @@
    "x": 4.7,
    "z": 2.2,
    "yaw": 300,
-   "_": "courier with parcel"
+   "_": "courier with parcel",
+   "pose": {
+    "clip": "walk_carry_box",
+    "t": 0.25
+   }
   },
   {
    "model": "asset:prop/prop_parcel_m_a_v02.glb",
@@ -891,14 +715,19 @@
    "yaw": 300,
    "y": 0.72,
    "scale": 1.05,
-   "_": "held against the chest until a carrying pose exists"
+   "_": "between the hands of the courier before it (clip walk_carry_box)",
+   "carry": true
   },
   {
    "model": "asset:chr/chr_mid_m_b_v01.glb",
    "x": 27.1,
    "z": 1.6,
    "yaw": 300,
-   "_": "courier with parcel"
+   "_": "courier with parcel",
+   "pose": {
+    "clip": "walk_carry_box",
+    "t": 0.25
+   }
   },
   {
    "model": "asset:prop/prop_parcel_s_a_v02.glb",
@@ -907,31 +736,48 @@
    "yaw": 300,
    "y": 0.72,
    "scale": 1.05,
-   "_": "held against the chest until a carrying pose exists"
+   "_": "between the hands of the courier before it (clip walk_carry_box)",
+   "carry": true
   },
   {
    "model": "asset:chr/chr_mid_f_a_v01.glb",
    "x": 31.0,
    "z": 2.9,
-   "yaw": 270
+   "yaw": 270,
+   "pose": {
+    "clip": "walk",
+    "t": 0.3
+   }
   },
   {
    "model": "asset:chr/chr_mid_f_b_v01.glb",
    "x": 38.0,
    "z": 1.2,
-   "yaw": 90
+   "yaw": 90,
+   "pose": {
+    "clip": "walk",
+    "t": 0.3
+   }
   },
   {
    "model": "asset:chr/chr_mid_f_c_v01.glb",
    "x": 3.4,
-   "z": 12.0
+   "z": 12.0,
+   "pose": {
+    "clip": "idle",
+    "t": 0.0
+   }
   },
   {
    "model": "asset:chr/chr_mid_f_d_v01.glb",
    "x": 16.6,
    "z": 3.9,
    "yaw": 90,
-   "_": "cyclist (stands beside the bike)"
+   "_": "cyclist (stands beside the bike)",
+   "pose": {
+    "clip": "idle",
+    "t": 0.0
+   }
   },
   {
    "model": "props:bicycle_2",
@@ -942,48 +788,47 @@
   {
    "model": "asset:chr/chr_mid_m_c_v01.glb",
    "x": 17.5,
-   "z": 1.2,
+   "z": 0.3,
    "yaw": 90,
-   "_": "café guest (standing, no seated pose)"
+   "_": "café guest on the chair at (17.5, 0.3), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     17.5,
+     0.3
+    ]
+   }
   },
   {
    "model": "asset:chr/chr_mid_f_e_v01.glb",
    "x": 22.0,
-   "z": 3.3,
+   "z": 2.4,
    "yaw": 270,
-   "_": "café guest"
+   "_": "café guest on the chair at (22.0, 2.4), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     22.0,
+     2.4
+    ]
+   }
   },
   {
    "model": "asset:chr/chr_mid_m_d_v01.glb",
    "x": 23.8,
-   "z": 1.3,
+   "z": 0.4,
    "yaw": 270,
-   "_": "café guest"
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": -5,
-   "z": 5.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_0",
-   "x": -5,
-   "z": 8.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_3",
-   "x": -5,
-   "z": 11.7,
-   "y": -0.15
-  },
-  {
-   "model": "props:cobbles_10x30_1",
-   "x": 33,
-   "z": 8.2,
-   "y": 0.002,
-   "_": "parking bay for the cars on the right"
+   "_": "café guest on the chair at (23.8, 0.4), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     23.8,
+     0.4
+    ]
+   }
   }
  ],
  "sun": [
@@ -996,5 +841,120 @@
  "look": "Medium High Contrast",
  "exposure": -0.35,
  "sun_color": "#FFE2BC",
- "sky": "#B4AEF0"
+ "sky": "#B4AEF0",
+ "cobble_probe": [
+  {
+   "length": 0.38,
+   "pitch": 0.24,
+   "joint": 0.025,
+   "chamfer": 0.012,
+   "height": 0.03,
+   "height_jitter": 0.008,
+   "colors": [
+    "#C9C3B8",
+    "#D8CEC6",
+    "#9C8F86"
+   ],
+   "weights": [
+    0.68,
+    0.27,
+    0.05
+   ],
+   "rect": [
+    -2,
+    4.2,
+    130,
+    7.2
+   ],
+   "y": 0.003,
+   "angle": 0,
+   "seed": 1,
+   "_": "lane in front of the strip, rows along the street"
+  },
+  {
+   "length": 0.38,
+   "pitch": 0.24,
+   "joint": 0.025,
+   "chamfer": 0.012,
+   "height": 0.03,
+   "height_jitter": 0.008,
+   "colors": [
+    "#C9C3B8",
+    "#D8CEC6",
+    "#9C8F86"
+   ],
+   "weights": [
+    0.68,
+    0.27,
+    0.05
+   ],
+   "rect": [
+    28,
+    7.2,
+    38,
+    9.2
+   ],
+   "y": 0.003,
+   "angle": 0,
+   "seed": 2,
+   "_": "parking bay of the two cars"
+  },
+  {
+   "length": 0.38,
+   "pitch": 0.24,
+   "joint": 0.025,
+   "chamfer": 0.012,
+   "height": 0.03,
+   "height_jitter": 0.008,
+   "colors": [
+    "#C9C3B8",
+    "#D8CEC6",
+    "#9C8F86"
+   ],
+   "weights": [
+    0.68,
+    0.27,
+    0.05
+   ],
+   "rect": [
+    -14,
+    4.2,
+    -2,
+    20
+   ],
+   "y": -0.147,
+   "seed": 3,
+   "_": "side street at the round kerb, rows along the kerb (72 degrees as measured)",
+   "angle": 72
+  },
+  {
+   "length": 0.38,
+   "pitch": 0.24,
+   "joint": 0.025,
+   "chamfer": 0.012,
+   "height": 0.03,
+   "height_jitter": 0.008,
+   "colors": [
+    "#C9C3B8",
+    "#D8CEC6",
+    "#9C8F86"
+   ],
+   "weights": [
+    0.68,
+    0.27,
+    0.05
+   ],
+   "rect": [
+    -80,
+    4.2,
+    -14,
+    60
+   ],
+   "y": -0.147,
+   "angle": 72,
+   "seed": 4,
+   "_": "side street, rows across"
+  }
+ ],
+ "_cobble_probe": "Variant b of the cobble probe (10.12.2026): stones as geometry, tools/procgen-sheet/cobble_probe.py; measured in the reference: stones about 0.3 to 0.4 x 0.2 to 0.3 m, joints 2 to 3 cm, dark joints along the rows, faint cross joints."
 }
