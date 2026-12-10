@@ -316,10 +316,8 @@ impl Facade {
                 // the side of something standing out, where it meets the wall
                 s = 1.0 - ao.corner * 0.5;
             }
-            if n[2] > 0.9 {
-                if canopies.iter().any(|c| p[0] > c[0] - eps && p[0] < c[1] + eps && p[1] < c[2] - eps && p[2] < c[3] - 0.05) {
-                    s *= 1.0 - ao.canopy;
-                }
+            if n[2] > 0.9 && canopies.iter().any(|c| p[0] > c[0] - eps && p[0] < c[1] + eps && p[1] < c[2] - eps && p[2] < c[3] - 0.05) {
+                s *= 1.0 - ao.canopy;
             }
             s
         });
