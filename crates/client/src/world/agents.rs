@@ -222,10 +222,16 @@ const YOUNG: [&str; 3] = ["chr_pop_girl_a", "chr_pop_boy_a", "chr_pop_teen_a"];
 /// sitting (asset thread, 10.12.2026).
 const WALK_ONLY: [&str; 1] = ["chr_pop_man_coat_a"];
 /// Staff of shops, depots and offices.
+// the views of shops, depots, customs and doorstep delivery take these up
+#[allow(dead_code)]
 pub const STAFF: [&str; 3] = ["chr_pop_staff_f_a", "chr_pop_staff_f_b", "chr_pop_staff_m_a"];
 /// The customs officer.
+// the views of shops, depots, customs and doorstep delivery take these up
+#[allow(dead_code)]
 pub const CUSTOMS: &str = "chr_pop_customs_a";
 /// The courier who brings parcels to the door.
+// the views of shops, depots, customs and doorstep delivery take these up
+#[allow(dead_code)]
 pub const COURIER: &str = "chr_pop_staff_m_a";
 
 /// Model of a citizen, fixed by its id, sex (as the game: even ids are
