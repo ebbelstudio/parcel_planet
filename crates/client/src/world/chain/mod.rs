@@ -101,11 +101,15 @@ struct Shown {
     parcel: u64,
     mesh: Entity,
     figure: Option<Entity>,
+    /// Distance where the class of the picture is gone (view ranges).
+    gone_m: f32,
 }
 
 /// Marks entities of the chain view.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct ChainPiece {
+    // read by the selection of shipments (N-65 to N-67)
+    #[allow(dead_code)]
     pub parcel: u64,
 }
 
@@ -351,6 +355,7 @@ fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
             Look::Parcel(_) => &chain.style.classes.parcels,
         };
         let tag = ranges.tag(class, viewrange::Step::Whole);
+        let gone_m = ranges.span(class, viewrange::Step::Whole).map_or(0.0, |(_, gone)| gone);
         let mut e = world.spawn((Mesh3d(mesh), MeshMaterial3d(material.clone()), ChainPiece { parcel }, Visibility::default()));
         if let Some(tag) = tag {
             e.insert(tag);
@@ -376,7 +381,7 @@ fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
             }
             Want::Undrawn { .. } => {}
         }
-        chain.shown.push(Shown { parcel, mesh: mesh_entity, figure });
+        chain.shown.push(Shown { parcel, mesh: mesh_entity, figure, gone_m });
     }
     chain.wants = next;
 }
@@ -389,10 +394,13 @@ pub fn report(world: &mut World) -> Option<Value> {
         .find_map(|e| Some((e.get::<Camera>()?.is_active, e.get::<GlobalTransform>()?.translation())).filter(|(a, _)| *a).map(|(_, t)| t));
     let entry = |s: &Shown| -> Value {
         let at = world.get::<GlobalTransform>(s.mesh).map(|t| t.translation());
-        let drawn = world.get::<ViewVisibility>(s.mesh).is_some_and(|v| v.get());
+        // in the picture (frustum) and within the class's distance; the
+        // visibility range fades by distance but leaves ViewVisibility set
+        let distance = at.zip(eye).map(|(a, b)| a.distance(b));
+        let drawn = world.get::<ViewVisibility>(s.mesh).is_some_and(|v| v.get()) && distance.is_some_and(|d| d <= s.gone_m);
         json!({
             "pos": at.map(|p| [p.x, p.y, p.z]),
-            "distance_m": at.zip(eye).map(|(a, b)| a.distance(b)),
+            "distance_m": distance,
             "drawn": drawn,
         })
     };
