@@ -2,4 +2,20 @@
 // Packstationsmodul, Briefkasten, Brieflinie, Briefsortierer, Rollbehälterplatz,
 // Containerstellplatz, Kai-Kran, Portalkran, Ladegerät für Container.
 // Die Rollen dafür stehen im Schema (GridRole); die Einträge legen die Spuren B, E und H an.
-[]
+// Raster 1 m je Zelle. Startwerte für das Balancing.
+[
+    // Spur B: Annahme. Lagerplätze je Regal, Fächer je Packstationsmodul und Fassungsvermögen des
+    // Briefkastens kommen mit dem Vertragsnachtrag der Spur B als eigene Felder dazu.
+    GridPart(id: "counter", name_key: "chain-b-part-counter-name", desc_key: "chain-b-part-counter-desc",
+        role: Counter, sites: [Branch], size_cells: (2, 1), levels: 1,
+        throughput_per_hour: 40, staff: 1, price_cents: 250_000, upkeep_cents_per_day: 200),
+    GridPart(id: "shelf", name_key: "chain-b-part-shelf-name", desc_key: "chain-b-part-shelf-desc",
+        role: Shelf, sites: [Branch, SortCentre], size_cells: (2, 1), levels: 1,
+        throughput_per_hour: 120, staff: 0, price_cents: 40_000, upkeep_cents_per_day: 20),
+    GridPart(id: "locker_module", name_key: "chain-b-part-locker-module-name", desc_key: "chain-b-part-locker-module-desc",
+        role: LockerModule, sites: [Branch], size_cells: (1, 1), levels: 1,
+        throughput_per_hour: 60, staff: 0, price_cents: 600_000, upkeep_cents_per_day: 300),
+    GridPart(id: "mailbox", name_key: "chain-b-part-mailbox-name", desc_key: "chain-b-part-mailbox-desc",
+        role: Mailbox, sites: [Branch], size_cells: (1, 1), levels: 1,
+        throughput_per_hour: 120, staff: 0, price_cents: 30_000, upkeep_cents_per_day: 10),
+]

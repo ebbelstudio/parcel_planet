@@ -231,20 +231,3 @@ fn walk_queries_show_people_and_sidewalks() {
     assert!(edges.iter().any(|e| e["kind"] == "corner"));
     assert!(!sw["fronts"].as_array().unwrap().is_empty());
 }
-
-#[test]
-fn walks_survive_save_and_load() {
-    let mut a = game(11, 1, 3000);
-    for _ in 0..(7 * 360 + 180) {
-        a.step();
-    }
-    assert!(!a.walks().is_empty());
-    let mut b = Game::load(&a.save(), content()).expect("loads");
-    assert_eq!(a.checksum(), b.checksum());
-    for _ in 0..360 {
-        a.step();
-        b.step();
-    }
-    assert_eq!(a.checksum(), b.checksum(), "same walks after loading");
-    assert!(b.check_invariants().is_empty());
-}

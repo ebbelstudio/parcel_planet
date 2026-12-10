@@ -65,11 +65,16 @@ fn args(example: &str) -> Value {
 }
 
 #[test]
-fn every_chain_query_answers_empty() {
+fn every_unfilled_chain_query_answers_empty() {
     let g = new_game();
     let chain: Vec<_> = QUERIES.iter().filter(|q| is_chain_query(q.name)).collect();
     assert!(chain.len() >= 15);
+    // tracks that filled their bodies answer for real (their own tests)
+    let filled = ['A'];
     for q in chain {
+        if filled.contains(&owner(q.name).expect("owner").track) {
+            continue;
+        }
         let answer = g
             .query(q.name, &args(q.example_args))
             .unwrap_or_else(|e| panic!("{}: {e:?}", q.name));
@@ -89,7 +94,7 @@ fn every_chain_query_answers_empty() {
     }
 }
 
-/// No chain event in three days of the reference world (0-74).
+/// No chain event of an unfilled track in three days of the reference world (0-74).
 #[test]
 fn no_chain_event_happens() {
     let mut g = new_game();
@@ -101,6 +106,10 @@ fn no_chain_event_happens() {
     for _ in 0..days {
         for e in g.step() {
             let name = e.event.name();
+            // track A creates shipments from occasions (parcel.created)
+            if owner(name).is_some_and(|o| o.track == 'A') {
+                continue;
+            }
             assert!(
                 !prefixes.iter().any(|p| name.starts_with(p)),
                 "chain event {name} at tick {}",

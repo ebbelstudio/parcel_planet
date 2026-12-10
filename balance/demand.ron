@@ -1,19 +1,34 @@
-// Spur A der Sendungskette: Sendungen je 1000 Einwohner, Betriebe und Behörden am Tag nach Anlass,
-// Faktor je Wohlstandsstufe in Promille (Index = Stufe). Platzhalterwerte bis Spur A sie einstellt.
-// Anlässe nach Keith (10.12.2026, Rückfrage 1): order, return, gift, private_mail, invoice, notice, restock.
+// Spur A der Sendungskette: warum und wie viele Sendungen entstehen, Kontakte, Wahl des Dienstes.
+// Anlässe nach Keith (10.12.2026, Rückfragen 1 und 2): zuerst Geschenk, privater Brief, Bestellung,
+// Retoure, Rechnung und Bescheid; Nachschub kommt mit dem Bauabschnitt Wirtschaft.
+// Sätze: Anlässe je 1000 Einwohner und Tag, je Wohlstandsstufe (arm, mittel, wohlhabend).
 DemandBalance(
-    citizens_per_1000_per_day: [
-        (occasion: "order", per_day: 20),
-        (occasion: "return", per_day: 4),
-        (occasion: "gift", per_day: 2),
-        (occasion: "private_mail", per_day: 10),
-    ],
-    businesses_per_1000_per_day: [
-        (occasion: "invoice", per_day: 300),
-        (occasion: "restock", per_day: 100),
-    ],
-    authorities_per_1000_per_day: [
-        (occasion: "notice", per_day: 500),
-    ],
-    wealth_factor_permille: [600, 1000, 1500],
+    contacts_min: 3,
+    contacts_max: 6,
+    // eigene Stadt, eigener Staat, Ausland
+    contact_scope_permille: (850, 120, 30),
+    gift_per_1000: (3, 5, 8),
+    private_mail_per_1000: (8, 10, 12),
+    order_per_1000: (12, 20, 35),
+    invoice_per_1000: (25, 25, 30),
+    notice_per_1000: (15, 15, 15),
+    return_permille: 120,
+    gift_tiers_permille: [("xs", 300), ("s", 400), ("m", 250), ("l", 50)],
+    order_tiers_permille: [("xs", 250), ("s", 350), ("m", 250), ("l", 120), ("xl", 30)],
+    gift_add_ons_permille: [("fragile", 80), ("express", 30)],
+    order_add_ons_permille: [("express", 60), ("fragile", 40), ("valuable", 15), ("chilled", 10)],
+    letter_add_ons_permille: [("express", 20)],
+    // 07:00 bis 21:00 Ortszeit
+    window_start_minute: 420,
+    window_minutes: 840,
+    weight_price: 400,
+    weight_reputation: 200,
+    weight_loyalty: 200,
+    weight_detour: 200,
+    choice_sharpness: 3,
+    detour_half_m: 800,
+    reputation_start_permille: 500,
+    loyalty_start_permille: 500,
+    keep_days: 30,
+    list_limit: 1000,
 )
