@@ -1284,3 +1284,45 @@ fn hall_docks_sit_on_the_lines_of_the_building_grid() {
     assert!(docks >= 50, "{docks} docks");
     assert!(off.len() * 10 <= docks, "{} of {docks} docks off the grid: {off:?}", off.len());
 }
+
+#[test]
+fn paving_pieces_lie_flat_and_keep_their_size() {
+    let kit = kit();
+    let lift = kit.num("road.paint_lift");
+    let c = procgen::paving::cobbles(kit, 3, 6.0, 8.0, 1);
+    let b = c.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
+    assert!((hi[0] - lo[0] - 6.0).abs() < 1e-3 && (hi[2] - lo[2] - 8.0).abs() < 1e-3 && hi[1] <= lift + 1e-4);
+    assert_eq!(c.positions, procgen::paving::cobbles(kit, 3, 6.0, 8.0, 1).positions);
+    assert!(c.triangle_count() < 3000, "{}", c.triangle_count());
+    let s = procgen::paving::strip(kit, 10.0);
+    let b = s.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
+    assert!((hi[0] - lo[0] - kit.num("paving.strip_width")).abs() < 1e-3 && (hi[2] - lo[2] - 10.0).abs() < 1e-3);
+    // rails: the inner edges of the heads a gauge apart, flush with the paving
+    let t = procgen::paving::tram_track(kit, 12.0);
+    let b = t.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
+    let wide = kit.num("track.gauge") + 2.0 * kit.num("paving.rail_head");
+    assert!((hi[0] - lo[0] - wide).abs() < 1e-3 && hi[1] <= lift + 1e-4, "{lo:?} {hi:?}");
+    // the corner stays inside its square and the kerb is round
+    let k = procgen::paving::kerb_corner(kit, 3.0, 5.0);
+    let b = k.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
+    assert!(lo[0] >= -5.0 - 1e-3 && hi[0] <= 1e-3 && lo[2] >= -5.0 - 1e-3 && hi[2] <= 1e-3);
+    assert!((hi[1] - kit.num("road.curb_height")).abs() < 1e-4);
+    assert!(k.positions.iter().all(|p| !(p[0] > -0.3 && p[2] > -0.3)), "the corner is cut round");
+}
+
+#[test]
+fn wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled() {
+    use procgen::roads::{straight, RoadClass, RoadState};
+    let strip = kit().color("paving.strip_joint");
+    let lane_joint = kit().color("paving.lane_joint");
+    let has = |m: &Mesh, c: u8| m.colors.contains(&c);
+    let main = straight(kit(), 5, RoadClass::Main, RoadState::Finished, 100.0, 1);
+    let lane = straight(kit(), 5, RoadClass::Lane, RoadState::Finished, 100.0, 1);
+    // (the strip's joints have the sidewalk's colour and lie above it)
+    let top = kit().num("road.curb_height") + kit().num("road.paint_lift") / 2.0;
+    let on_walk = |m: &Mesh| m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == strip && p[1] > top).count();
+    assert!(on_walk(&main) > 0 && on_walk(&lane) == 0, "{} {}", on_walk(&main), on_walk(&lane));
+    assert!(has(&lane, lane_joint) && !has(&main, lane_joint));
+    // paving stays cheap: triangles per 100 m of street
+    assert!(main.triangle_count() < 2600 && lane.triangle_count() < 2600, "main {} lane {}", main.triangle_count(), lane.triangle_count());
+}

@@ -289,9 +289,11 @@ pub fn tree(kit: &Kit, seed: u64, kind: Tree, variant: u64) -> Mesh {
             let tr = kit.num("tree.trunk_radius") * (0.7 + 0.3 * i as f32);
             let stem = h - 1.6 * r;
             m.cylinder([0.0, 0.0, 0.0], tr * 1.25, tr, stem + 0.4 * r, 6, trunk, false);
-            m.blob([0.0, stem + 0.8 * r, 0.0], [r, 0.85 * r, r], &mut rng, jitter, crown);
-            // a second, smaller ball leaning out makes the crown less of a globe
-            if size > 0 {
+            // small and medium trees carry one round ball (street trees)
+            let fine = kit.num("tree.crown_detail") as u8;
+            m.blob_fine([0.0, stem + 0.8 * r, 0.0], [r, 0.9 * r, r], &mut rng, if size > 1 { jitter } else { kit.num("tree.ball_jitter") }, crown, if size > 1 { 1 } else { fine });
+            // a second, smaller ball leaning out makes a large crown less of a globe
+            if size > 1 {
                 let a = rng.range(0.0, std::f32::consts::TAU);
                 let (ox, oz) = (a.cos() * r * 0.55, a.sin() * r * 0.55);
                 m.blob([ox, stem + 0.55 * r, oz], [0.62 * r, 0.55 * r, 0.62 * r], &mut rng, jitter, kit.darker(crown, 1));

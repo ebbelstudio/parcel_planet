@@ -580,19 +580,33 @@ pub fn barrier(kit: &Kit, mesh: &mut Mesh, p: V3, right: V3, w: f32) {
 /// Joint grid of the sidewalk slabs (`town.slab`) on both sidewalks.
 fn sidewalk_joints(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section) {
     let kc = sec.curb();
-    let (x0, x1) = (kc + kit.num("road.curb_width"), kc + sec.sidewalk);
+    let (mut x0, x1) = (kc + kit.num("road.curb_width"), kc + sec.sidewalk);
     let y = kit.num("road.curb_height") + kit.num("road.paint_lift");
-    let slab = kit.num("town.slab");
-    let j = kit.num("town.joint");
-    let c = kit.color("town.joint");
-    let n = ((x1 - x0) / slab).round().max(1.0) as usize;
     let mut always = || true;
-    for side in [-1.0f32, 1.0] {
-        paint(mesh, path, side * (x0 + x1) / 2.0, x1 - x0, y, c, Some((j, slab - j)), &mut always);
-        for i in 1..n {
-            let x = x0 + (x1 - x0) * i as f32 / n as f32;
-            paint(mesh, path, side * x, j, y, c, None, &mut always);
+    // a strip of small stones behind the kerb of a wide sidewalk
+    if sec.sidewalk >= kit.num("paving.strip_min_sidewalk") {
+        let w = kit.num("paving.strip_width");
+        for side in [-1.0f32, 1.0] {
+            paint(mesh, path, side * (x0 + w / 2.0), w, y, kit.color("paving.strip"), None, &mut always);
+            joint_grid(mesh, path, side * x0, side * (x0 + w), y + kit.num("road.paint_lift") / 2.0, w / 2.0, kit.num("paving.strip_stone"), kit.num("paving.cobble_joint"), kit.color("paving.strip_joint"));
         }
+        x0 += w;
+    }
+    for side in [-1.0f32, 1.0] {
+        joint_grid(mesh, path, side * x0, side * x1, y, kit.num("town.slab"), kit.num("town.slab"), kit.num("town.joint"), kit.color("town.joint"));
+    }
+}
+
+/// Joints of a paved band between the offsets `xa` and `xb`: lines along
+/// the path about every `across` metres and across it every `along`.
+#[allow(clippy::too_many_arguments)]
+fn joint_grid(mesh: &mut Mesh, path: &[PathPoint], xa: f32, xb: f32, y: f32, across: f32, along: f32, j: f32, c: u8) {
+    let (x0, x1) = (xa.min(xb), xa.max(xb));
+    let n = ((x1 - x0) / across).round().max(1.0) as usize;
+    let mut always = || true;
+    paint(mesh, path, (x0 + x1) / 2.0, x1 - x0, y, c, Some((j, along - j)), &mut always);
+    for i in 1..n {
+        paint(mesh, path, x0 + (x1 - x0) * i as f32 / n as f32, j, y, c, None, &mut always);
     }
 }
 
@@ -647,6 +661,12 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: Road
         RoadState::Construction => construction_props(kit, &mut mesh, path, sec, &mut rng),
         _ => {
             markings(kit, &mut mesh, path, class, sec, &mut rng, state.wear(), bays);
+            // the lanes of the old town are cobbled
+            if class == RoadClass::Lane && kit.num("road.lane.cobbled") > 0.0 {
+                let half = sec.carriageway / 2.0;
+                let y = kit.num("road.surface_height") + kit.num("road.paint_lift") / 2.0;
+                joint_grid(&mut mesh, path, -half, half, y, kit.num("paving.cobble_w") * 2.0, kit.num("paving.cobble_l") * 2.0, kit.num("paving.cobble_joint"), kit.color("paving.lane_joint"));
+            }
             drains(kit, &mut mesh, path, sec);
             if (width_at(0.0) - width_at(1.0)).abs() < 1e-4 {
                 sidewalk_joints(kit, &mut mesh, path, sec);

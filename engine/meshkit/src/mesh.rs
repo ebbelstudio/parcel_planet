@@ -294,6 +294,12 @@ impl Mesh {
     /// Low-poly blob: an octahedron-based sphere with one subdivision, its
     /// vertices pushed by `jitter` (0..1) for a faceted, hand-made look.
     pub fn blob(&mut self, center: V3, radii: V3, jitter: &mut crate::rng::Rng, amount: f32, color: u8) {
+        self.blob_fine(center, radii, jitter, amount, color, 1);
+    }
+
+    /// A blob like [`Mesh::blob`] with its faces split `levels` times
+    /// (8 faces unsplit, four times as many with every level).
+    pub fn blob_fine(&mut self, center: V3, radii: V3, jitter: &mut crate::rng::Rng, amount: f32, color: u8, levels: u8) {
         let base: [V3; 6] = [
             [1.0, 0.0, 0.0],
             [-1.0, 0.0, 0.0],
@@ -322,12 +328,16 @@ impl Mesh {
                 verts.len() - 1
             })
         };
-        let mut tris = Vec::new();
-        for &(a, b, c) in &faces {
-            let ab = mid(a, b, &mut verts);
-            let bc = mid(b, c, &mut verts);
-            let ca = mid(c, a, &mut verts);
-            tris.extend([(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]);
+        let mut tris: Vec<(usize, usize, usize)> = faces.to_vec();
+        for _ in 0..levels {
+            let mut next = Vec::with_capacity(tris.len() * 4);
+            for &(a, b, c) in &tris {
+                let ab = mid(a, b, &mut verts);
+                let bc = mid(b, c, &mut verts);
+                let ca = mid(c, a, &mut verts);
+                next.extend([(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]);
+            }
+            tris = next;
         }
         let pts: Vec<V3> = verts
             .iter()
