@@ -9,8 +9,9 @@ worktree). The thread that holds the lock takes its own branch and the whole
 queue into one batch, so that seven waiting threads need one build and one
 test run instead of seven.
 
-1. In the lock holder's worktree, on a detached HEAD at main, every branch of
-   the batch is merged in order with "git merge". A branch that conflicts, or
+1. In the integration worktree .worktrees/integration (created on first use,
+   its target/ kept warm by scripts/clean-targets.sh), on a detached HEAD at
+   main, every branch of the batch is merged in order with "git merge". A branch that conflicts, or
    whose merge fails scripts/merge_check.py (lost lines, changed tests), is
    left out and gets a result file with the reason.
 2. cargo test --workspace, cargo clippy -D warnings and content-check run once
@@ -19,8 +20,8 @@ test run instead of seven.
    already passed, down to single branches; a single branch that fails gets a
    result file.
 4. The passing commit is written to <state-file> ("land <commit>"), together
-   with "holder in" or "holder out"; the gate fast-forwards main to it. The
-   worktree goes back to its branch in any case.
+   with "holder in" or "holder out"; the gate fast-forwards main to it and,
+   if it is in, the lock holder's branch too.
 
 A waiting thread that runs the gate again finds its commit in main ("already
 in main") or reads its result file.
@@ -31,6 +32,7 @@ import subprocess
 import sys
 
 QUEUE = "pp-merge-queue"
+INTEGRATION = "integration"
 
 
 def run(*args, check=True, **kw):
@@ -159,10 +161,20 @@ def main():
     os.chdir(WT)
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
     holder = git("branch", "--show-current")
+    holder_head = git("rev-parse", "HEAD")
+    # Every batch builds in one integration worktree whose target/ stays
+    # warm from batch to batch, so a batch compiles only what changed.
+    integ = os.path.join(os.path.dirname(common), ".worktrees", INTEGRATION)
+    if not os.path.isdir(integ):
+        run("git", "worktree", "prune", check=False)
+        git("worktree", "add", "-q", "--detach", integ, "main")
+    os.chdir(integ)
+    run("git", "reset", "-q", "--hard", check=False)
+    run("git", "clean", "-qfd", check=False)
     log = os.path.join(common, "pp-merge-gate-test.log")
     target = git("rev-parse", "main")
 
-    batch = [(holder, git("rev-parse", "HEAD"), WT)]
+    batch = [(holder, holder_head, WT)]
     for b, c, w in read_queue(common):
         if b == holder:
             continue
@@ -214,7 +226,7 @@ def main():
 
         landed = solve(target, batch)
     finally:
-        run("git", "checkout", "-q", holder, check=False)
+        run("git", "checkout", "-q", "--detach", landed, check=False)
 
     included = [b for b, c, _ in batch if is_ancestor(c, landed)] if landed != target else []
     with open(state, "w", encoding="utf-8") as f:

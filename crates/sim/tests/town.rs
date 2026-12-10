@@ -26,6 +26,13 @@ fn game(seed: u64, cities: u16, citizens: u32) -> Game {
     Game::new(s, content()).expect("game starts").0
 }
 
+/// The world most city tests look at (4 cities, 60,000 citizens), generated
+/// once per test program and shared, also with town_net.
+pub(crate) fn city_world() -> &'static Game {
+    static GAME: OnceLock<Game> = OnceLock::new();
+    GAME.get_or_init(|| game(5, 4, 60_000))
+}
+
 /// SVG of one city: roads by class, plots, houses, parks, square.
 fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
     // PP_SVG_DEBUG marks open row ends and land without a plot.
@@ -205,7 +212,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
 #[ignore = "writes SVG plans of cities to PP_SVG_DIR for a look by eye"]
 fn dump_city_plans() {
     let dir = std::env::var("PP_SVG_DIR").expect("set PP_SVG_DIR");
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let sg = &g.worldgen().streets;
     let widths =
         [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|c| CityStreets::width_dm(sg, c));
@@ -807,7 +814,7 @@ fn street_layouts_are_deterministic_and_queryable() {
 /// every side with a street, on the edge of its land and on a grid line.
 #[test]
 fn parks_have_a_kind_and_entrances_on_their_streets() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let module = content().worldgen["default"].build_grid.module_m as i64 * 10;
     let mut kinds = std::collections::BTreeSet::new();
     let mut parks = 0;
@@ -1319,7 +1326,7 @@ fn zones_keep_homes_and_industry_apart() {
 /// streets. The land of a built block belongs to its plots.
 #[test]
 fn built_blocks_are_full_of_plots() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     for (i, st) in g.state().streets.iter().enumerate() {
         let (inner, edge, open) = fullness(st, &mut Vec::new());
         assert!(
@@ -1475,30 +1482,6 @@ fn frontage(
     (front * 1000 / all, back * 1000 / all, none * 1000 / all)
 }
 
-#[test]
-#[ignore = "prints how full the blocks of some cities are"]
-fn dump_fullness() {
-    let g = game(5, 4, 60_000);
-    let sg = &g.worldgen().streets;
-    let widths =
-        [RoadClass::Lane, RoadClass::Street, RoadClass::Main].map(|c| CityStreets::width_dm(sg, c));
-    for (i, st) in g.state().streets.iter().enumerate() {
-        let built = st.plots.iter().filter(|p| p.building.is_some()).count();
-        let on_built = st
-            .plots
-            .iter()
-            .filter(|p| st.segments[p.segment as usize].built)
-            .count();
-        println!(
-            "city {i}: {:?} {:?} front/back/none {:?} plots {} with house {built} on built streets {on_built}",
-            fullness(st, &mut Vec::new()),
-            density(st),
-            frontage(st, widths, &mut Vec::new()),
-            st.plots.len()
-        );
-    }
-}
-
 /// Junctions of the built net: how many, how many with four arms or more,
 /// how many with two arms closer than 50 degrees, and the dead ends.
 fn junctions(st: &CityStreets) -> (usize, usize, usize, usize) {
@@ -1541,7 +1524,7 @@ fn junctions(st: &CityStreets) -> (usize, usize, usize, usize) {
 /// (docs/berichte/stadtmuster-osm.md, rules 2 and 3).
 #[test]
 fn streets_meet_in_junctions_close_to_square() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     for st in &g.state().streets {
         let (junctions, four, acute, _) = junctions(st);
         assert!(
@@ -1551,48 +1534,6 @@ fn streets_meet_in_junctions_close_to_square() {
         assert!(
             acute * 100 <= junctions * 10,
             "{acute} of {junctions} junctions are acute"
-        );
-    }
-}
-
-#[test]
-#[ignore = "prints figures about the street net of some cities"]
-fn dump_net() {
-    let g = game(5, 4, 60_000);
-    for (i, st) in g.state().streets.iter().enumerate() {
-        let (junctions, four, acute, dead) = junctions(st);
-        let mut depths: Vec<(i64, bool)> = st
-            .blocks
-            .iter()
-            .filter(|b| b.kind == BlockKind::Housing)
-            .map(|b| {
-                let k = b.outline.len();
-                let (mut a2, mut per) = (0f64, 0f64);
-                for j in 0..k {
-                    let (p, q) = (b.outline[j], b.outline[(j + 1) % k]);
-                    a2 += f64::from(p.0) * f64::from(q.1) - f64::from(q.0) * f64::from(p.1);
-                    per += f64::from(q.0 - p.0).hypot(f64::from(q.1 - p.1));
-                }
-                ((a2.abs() / per) as i64 / 10, b.central)
-            })
-            .collect();
-        depths.sort();
-        let pick = |c: bool, q: usize| {
-            let v: Vec<i64> = depths.iter().filter(|d| d.1 == c).map(|d| d.0).collect();
-            if v.is_empty() {
-                0
-            } else {
-                v[(v.len() - 1) * q / 100]
-            }
-        };
-        println!(
-            "city {i}: junctions {junctions} (four-way {four}, acute {acute}), dead ends {dead}, block depth m core {}/{}/{} outside {}/{}/{}",
-            pick(true, 10),
-            pick(true, 50),
-            pick(true, 90),
-            pick(false, 10),
-            pick(false, 50),
-            pick(false, 90),
         );
     }
 }
@@ -1748,7 +1689,7 @@ fn oddities(st: &CityStreets, apart_dm: f64, marks: &mut Vec<(i32, i32)>) -> Odd
 
 #[test]
 fn streets_have_no_odd_junctions() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     for (i, st) in g.state().streets.iter().enumerate() {
         let apart = f64::from(g.worldgen().streets.junction_apart_m) * 10.0;
         let odd = oddities(st, apart, &mut Vec::new());
@@ -1807,7 +1748,7 @@ fn block_depth_m(b: &sim::town::Block) -> i64 {
 /// its plots short. Deep blocks of the core are split by lanes.
 #[test]
 fn core_blocks_are_shallow() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let mut depths: Vec<i64> = g
         .state()
         .streets
@@ -1966,7 +1907,7 @@ fn hall_plots_are_rectangles_square_to_the_street() {
 /// drive on, near enough to walk from the car, and has no drive.
 #[test]
 fn plots_at_footpaths_belong_to_a_street_nearby() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let mut seen = 0;
     for st in &g.state().streets {
         for p in &st.plots {
@@ -2007,7 +1948,7 @@ fn plots_at_footpaths_belong_to_a_street_nearby() {
 /// street right before their front, and the houses stand on them.
 #[test]
 fn plots_along_a_diagonal_street_face_it() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let mut turned = 0;
     for st in &g.state().streets {
         // (At a corner cut off without a street the plots face a square.)
@@ -2050,7 +1991,7 @@ fn plots_along_a_diagonal_street_face_it() {
 /// a smaller town has rows of four storeys at most (Keith, 10.12.2026).
 #[test]
 fn only_large_towns_build_high_in_the_middle() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let (small_below, small_max) = g.worldgen().streets.centre.small_town_storeys;
     assert!(small_below > 0 && small_max > 0);
     let (mut large, mut small) = (0, 0);
@@ -2072,7 +2013,7 @@ fn only_large_towns_build_high_in_the_middle() {
 /// state post, in its trade or industrial estate (Keith, 10.12.2026).
 #[test]
 fn every_town_has_one_sorting_centre_of_the_state_post() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let id = g.worldgen().sorting_centre.clone().expect("worldgen names the sorting centre");
     let st = g.state();
     for (ci, streets) in st.streets.iter().enumerate() {
@@ -2095,7 +2036,7 @@ fn every_town_has_one_sorting_centre_of_the_state_post() {
 /// the line (Keith, 10.12.2026).
 #[test]
 fn a_town_with_a_railway_line_has_one_station_at_the_line() {
-    let g = game(5, 4, 60_000);
+    let g = city_world();
     let id = g.worldgen().station.clone().expect("worldgen names the station");
     let st = g.state();
     let mut seen = 0;

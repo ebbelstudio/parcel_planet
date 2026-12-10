@@ -5,6 +5,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+# All files in tests/ form one test program (tests/main.rs): one link
+# instead of one per file, and the tests share generated worlds.
+autotests = false
 
 [lints]
 workspace = true
@@ -12,6 +15,10 @@ workspace = true
 [[bin]]
 name = "pp-loadtest"
 path = "src/bin/loadtest.rs"
+
+[[test]]
+name = "sim_tests"
+path = "tests/main.rs"
 
 [dependencies]
 townkit.workspace = true
