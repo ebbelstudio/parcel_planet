@@ -1,0 +1,457 @@
+//! Parametric facade parts: windows with frame, sill and head, doors with a
+//! leaf of their own, shop fronts, bands, bay windows, balconies, flower
+//! boxes, awnings, hanging signs, downpipes, lesenes and wall anchors.
+//!
+//! Every part draws into a [`Facade`]: one wall in its own frame, x along
+//! the wall seen from outside, y up, the wall surface at z = 0 and +z out of
+//! the house.
+
+use super::spec::{Bars, Head, Railing, Shop, ShopStyle, Window};
+use crate::kit::Kit;
+use crate::mesh::{Mesh, Place, V3};
+use std::f32::consts::FRAC_PI_2;
+
+/// Parts of one wall in its own frame.
+pub(crate) struct Facade {
+    pub(crate) m: Mesh,
+    /// Door leaves: mesh in the leaf frame, hinge on the wall, main door.
+    pub(crate) leaves: Vec<(Mesh, V3, bool)>,
+}
+
+impl Facade {
+    pub(crate) fn new() -> Self {
+        Self { m: Mesh::new(), leaves: Vec::new() }
+    }
+
+    /// A door leaf `w` by `h` hinged at (`x`, `y`): a thin slab in `color`
+    /// with inset panels (`insets`: bottom and top, colour) on its face.
+    pub(crate) fn leaf(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool) {
+        let mut m = Mesh::new();
+        m.cuboid([0.0, 0.0, -0.02], [w, h, 0.03], color, false);
+        for &(a, b, col) in insets {
+            m.quad([0.12, a, 0.045], [w - 0.12, a, 0.045], [w - 0.12, b, 0.045], [0.12, b, 0.045], col);
+        }
+        self.leaves.push((m, [x, y, 0.0], main));
+    }
+
+    /// Flat panel at depth `z`.
+    pub(crate) fn panel(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
+        self.m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], color);
+    }
+
+    /// Box standing out of the wall from `z0` to `z1`: front, top and both
+    /// sides, the underside only on request.
+    pub(crate) fn block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, color: u8, bottom: bool) {
+        self.panel(x0, y0, x1, y1, z1, color);
+        self.m.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], color);
+        self.m.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], color);
+        self.m.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], color);
+        if bottom {
+            self.m.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], color);
+        }
+    }
+
+    /// Thin ledge standing `depth` out of the wall: front and top, the
+    /// underside on request; its ends are too small to see.
+    pub(crate) fn ledge(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, bottom: bool, color: u8) {
+        self.panel(x0, y0, x1, y1, depth, color);
+        self.m.quad([x0, y1, depth], [x1, y1, depth], [x1, y1, 0.0], [x0, y1, 0.0], color);
+        if bottom {
+            self.m.quad([x0, y0, 0.0], [x1, y0, 0.0], [x1, y0, depth], [x0, y0, depth], color);
+        }
+    }
+
+    /// Back face of a free-standing block (seen from behind the wall).
+    pub(crate) fn back(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
+        self.m.quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], color);
+    }
+
+    /// Box standing `depth` out of the wall.
+    pub(crate) fn relief(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, color: u8) {
+        self.block(x0, y0, x1, y1, 0.0, depth, color, false);
+    }
+
+    /// Flat polygon (convex, counter-clockwise seen from outside) at depth `z`.
+    pub(crate) fn poly(&mut self, pts: &[[f32; 2]], z: f32, color: u8) {
+        for i in 1..pts.len().saturating_sub(1) {
+            self.m.tri([pts[0][0], pts[0][1], z], [pts[i][0], pts[i][1], z], [pts[i + 1][0], pts[i + 1][1], z], color);
+        }
+    }
+
+    pub(crate) fn place(self, into: &mut Mesh, yaw: f32, at: V3) {
+        self.place_with_doors(into, yaw, at, &mut Vec::new());
+    }
+
+    /// As `place`; door leaves go to `doors` instead of into the mesh.
+    pub(crate) fn place_with_doors(self, into: &mut Mesh, yaw: f32, at: V3, doors: &mut Vec<super::DoorLeaf>) {
+        let wall = Place::at(at).yaw(yaw);
+        into.extend_placed(&self.m, &wall);
+        for (mesh, hinge, main) in self.leaves {
+            doors.push(super::DoorLeaf { mesh, hinge: wall.apply(hinge), yaw, open_yaw: FRAC_PI_2 * 0.95, main });
+        }
+    }
+}
+
+/// The colours of one house as palette indices.
+#[derive(Clone, Debug)]
+pub(crate) struct Paint {
+    pub wall: u8,
+    pub party: u8,
+    pub ground: u8,
+    pub trim: u8,
+    pub stone: u8,
+    pub detail: u8,
+    pub roof: u8,
+    pub frame: u8,
+    pub glass: u8,
+    pub door: u8,
+    pub accent: u8,
+    pub rail: u8,
+    pub flowers: Vec<u8>,
+    pub dark: u8,
+    pub wood: u8,
+    pub leaf: u8,
+    pub step: u8,
+    pub coping: u8,
+    pub goods: u8,
+}
+
+impl Paint {
+    pub(crate) fn new(kit: &Kit, c: &super::spec::Colors) -> Paint {
+        let id = |name: &str| kit.palette.index(name).unwrap_or_else(|| panic!("house colour '{name}' is not in the palette"));
+        let wall = id(&c.wall);
+        let trim = id(&c.trim);
+        Paint {
+            wall,
+            party: c.party_wall.as_deref().map_or(wall, id),
+            ground: c.ground.as_deref().map_or(wall, id),
+            trim,
+            stone: c.stone.as_deref().map_or(trim, id),
+            detail: c.detail.as_deref().map_or_else(|| kit.darker(wall, 1), id),
+            roof: id(&c.roof),
+            frame: id(&c.frame),
+            glass: id(&c.glass),
+            door: id(&c.door),
+            accent: id(&c.accent),
+            rail: id(&c.rail),
+            flowers: if c.flowers.is_empty() { kit.colors("house.flowers").to_vec() } else { c.flowers.iter().map(|f| id(f)).collect() },
+            dark: kit.color("house.dark"),
+            wood: kit.color("house.wood"),
+            leaf: kit.color("house.leaf"),
+            step: kit.color("house.step"),
+            coping: kit.color("roof.coping"),
+            goods: kit.color("house.goods"),
+        }
+    }
+}
+
+/// A window with its bottom edge at `y0`. With `simple` only the pane.
+pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, simple: bool) {
+    let (x0, x1, y1) = (x - w.w / 2.0, x + w.w / 2.0, y0 + w.h);
+    if simple {
+        f.panel(x0, y0, x1, y1, 0.03, c.glass);
+        return;
+    }
+    let (fr, depth) = (w.frame, 0.07);
+    // the wall is one surface: the glass lies on it, the frame stands proud
+    f.panel(x0, y0, x1, y1, 0.012, c.glass);
+    // frame around the opening
+    if fr > 0.0 {
+        // fronts of the four sides and the reveals into the opening (the
+        // one at the bottom faces down, out of sight); the outer edges are
+        // too thin to see
+        let col = c.frame;
+        f.panel(x0 - fr, y0, x0, y1, depth, col);
+        f.panel(x1, y0, x1 + fr, y1, depth, col);
+        f.panel(x0 - fr, y1, x1 + fr, y1 + fr, depth, col);
+        f.panel(x0 - fr, y0 - fr * 0.5, x1 + fr, y0, depth, col);
+        f.m.quad([x0, y0, depth], [x0, y0, 0.0], [x0, y1, 0.0], [x0, y1, depth], col);
+        f.m.quad([x1, y0, 0.0], [x1, y0, depth], [x1, y1, depth], [x1, y1, 0.0], col);
+        f.m.quad([x0, y1, depth], [x1, y1, depth], [x1, y1, 0.0], [x0, y1, 0.0], col);
+    }
+    match w.bars {
+        Bars::None => {}
+        Bars::Cross => {
+            f.panel(x - 0.03, y0, x + 0.03, y1, 0.03, c.frame);
+            let ty = y0 + w.h * 0.62;
+            f.panel(x0, ty - 0.03, x1, ty + 0.03, 0.03, c.frame);
+        }
+        Bars::High => {
+            f.panel(x - 0.03, y0, x + 0.03, y1, 0.03, c.frame);
+            let ty = y0 + w.h * 0.76;
+            f.panel(x0, ty - 0.03, x1, ty + 0.03, 0.03, c.frame);
+        }
+        Bars::Tee => {
+            let ty = y0 + w.h * 0.7;
+            f.panel(x - 0.03, y0, x + 0.03, ty, 0.03, c.frame);
+            f.panel(x0, ty - 0.03, x1, ty + 0.03, 0.03, c.frame);
+        }
+    }
+    if w.ledge {
+        f.ledge(x0 - fr - 0.06, y0 - fr * 0.5 - 0.1, x1 + fr + 0.06, y0 - fr * 0.5, 0.14, false, c.trim);
+    }
+    match w.head {
+        Head::Plain => {}
+        Head::Hood => {
+            f.panel(x0 - fr - 0.04, y1 + fr + 0.08, x1 + fr + 0.04, y1 + fr + 0.2, 0.08, c.trim);
+            f.ledge(x0 - fr - 0.1, y1 + fr + 0.2, x1 + fr + 0.1, y1 + fr + 0.3, 0.15, true, c.trim);
+        }
+        Head::Pediment => {
+            f.block(x0 - fr - 0.08, y1 + fr + 0.06, x1 + fr + 0.08, y1 + fr + 0.16, 0.0, 0.13, c.trim, true);
+            let (a, b, base) = (x0 - fr - 0.08, x1 + fr + 0.08, y1 + fr + 0.16);
+            let top = base + w.w * 0.25;
+            f.poly(&[[a, base], [b, base], [x, top]], 0.12, c.trim);
+            f.m.quad([a, base, 0.12], [x, top, 0.12], [x, top, 0.0], [a, base, 0.0], c.trim);
+            f.m.quad([x, top, 0.12], [b, base, 0.12], [b, base, 0.0], [x, top, 0.0], c.trim);
+        }
+        Head::Arch => arch(f, x, w.w / 2.0 + fr + 0.2, y1 + fr + 0.05, w.w * 0.22, 0.2, 0.05, c.detail),
+    }
+}
+
+/// Segmental arch: centre `x`, half span `hw`, springing at `y`, rising
+/// `rise`, `t` thick, standing `z` out of the wall.
+pub(crate) fn arch(f: &mut Facade, x: f32, hw: f32, y: f32, rise: f32, t: f32, z: f32, color: u8) {
+    let n = 6;
+    let pt = |k: usize, off: f32| {
+        let u = -1.0 + 2.0 * k as f32 / n as f32;
+        [x + u * (hw + off * 0.3), y + rise * (1.0 - u * u) + off]
+    };
+    for k in 0..n {
+        let (a, b, c2, d) = (pt(k, 0.0), pt(k + 1, 0.0), pt(k + 1, t), pt(k, t));
+        f.m.quad([a[0], a[1], z], [b[0], b[1], z], [c2[0], c2[1], z], [d[0], d[1], z], color);
+        f.m.quad([d[0], d[1], z], [c2[0], c2[1], z], [c2[0], c2[1], 0.0], [d[0], d[1], 0.0], color);
+    }
+}
+
+/// Flower box under a window `ww` wide whose glass starts at `y0`.
+pub(crate) fn flower_box(f: &mut Facade, c: &Paint, x: f32, y0: f32, ww: f32, flowers: &[u8], salt: usize) {
+    let (x0, x1) = (x - ww / 2.0, x + ww / 2.0);
+    f.block(x0 - 0.05, y0 - 0.05, x1 + 0.05, y0 + 0.17, 0.12, 0.36, c.wood, true);
+    f.block(x0, y0 + 0.17, x1, y0 + 0.27, 0.15, 0.33, c.leaf, false);
+    // blooms as little front-and-top tufts, two per metre
+    let n = (ww / 0.5).round().max(2.0) as usize;
+    for i in 0..n {
+        let fx = x0 + ww * (i as f32 + 0.5) / n as f32;
+        let col = flowers[(i + salt) % flowers.len().max(1)];
+        let (bx0, bx1, by0, by1) = (fx - 0.08, fx + 0.08, y0 + 0.24, y0 + 0.36);
+        f.panel(bx0, by0, bx1, by1, 0.31, col);
+        f.m.quad([bx0, by1, 0.31], [bx1, by1, 0.31], [bx1, by1, 0.19], [bx0, by1, 0.19], col);
+    }
+}
+
+/// House door `w` wide and `h` high with a light above, standing `lift`
+/// up on steps; its leaf is a part of its own. Returns the top of the
+/// surround.
+pub(crate) fn door(f: &mut Facade, c: &Paint, x: f32, w: f32, h: f32, lift: f32, main: bool, simple: bool) -> f32 {
+    let (x0, x1, y0) = (x - w / 2.0, x + w / 2.0, lift);
+    let steps = (lift / 0.16).round() as usize;
+    for s in 0..steps {
+        let out = 0.3 * (steps - s) as f32;
+        f.block(x0 - 0.15, 0.0, x1 + 0.15, 0.16 * (s + 1) as f32, 0.0, out + 0.05, c.step, false);
+    }
+    f.panel(x0, y0, x1, y0 + h, 0.008, c.dark);
+    f.leaf(x0, y0, w, h, c.door, &[(0.25, h * 0.45, c.dark), (h * 0.55, h - 0.25, c.glass)], main);
+    let light = 0.45;
+    f.panel(x0, y0 + h + 0.08, x1, y0 + h + light, 0.012, c.glass);
+    f.panel(x0, y0 + h, x1, y0 + h + 0.08, 0.03, c.frame);
+    if simple {
+        return y0 + h + light;
+    }
+    let top = y0 + h + light;
+    f.relief(x0 - 0.12, y0, x0, top, 0.08, c.frame);
+    f.relief(x1, y0, x1 + 0.12, top, 0.08, c.frame);
+    f.relief(x0 - 0.12, top, x1 + 0.12, top + 0.1, 0.08, c.frame);
+    top + 0.1
+}
+
+/// Shop front of a ground floor `g` high; the face is `w` wide.
+pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f32, simple: bool) {
+    let hw = w / 2.0;
+    let (a, b) = (s.from.max(-hw), s.to.min(hw));
+    let surround = if s.surround { c.stone } else { c.trim };
+    if simple {
+        f.panel(a + 0.3, 0.4, b - 0.3, g - 0.9, 0.03, c.glass);
+        f.m.socket("socket_sign", [(a + b) / 2.0, g - 0.5, 0.1], [0.0, 0.0, 1.0]);
+        f.m.socket("socket_door", [s.door, 0.0, 0.0], [0.0, 0.0, 1.0]);
+        return;
+    }
+    if s.surround {
+        // stone over the whole ground floor, piers at both ends
+        f.panel(-hw, 0.0, hw, g, 0.004, c.stone);
+        f.relief(-hw, 0.0, -hw + 0.35, g, 0.12, c.stone);
+        f.relief(hw - 0.35, 0.0, hw, g, 0.12, c.stone);
+        f.relief(-hw, 0.0, hw, 0.3, 0.15, c.stone);
+    }
+    let (fascia0, fascia1) = match s.style {
+        ShopStyle::Classic => (g - 1.0, g - 0.25),
+        _ => (g - 0.45, g - 0.2),
+    };
+    let head = fascia0 - 0.08;
+    let pw = 0.3;
+    let (wa, wb) = (a + pw, b - pw);
+    let dw = 1.0_f32.min((wb - wa) * 0.4);
+    let dx = s.door.clamp(wa + dw / 2.0, wb - dw / 2.0);
+    // piers at the ends of the front and the door's own frame
+    f.relief(a, 0.0, wa, fascia0, 0.12, surround);
+    f.relief(wb, 0.0, b, fascia0, 0.12, surround);
+    f.m.socket("socket_partner_1", [a + pw / 2.0, 1.9, 0.12], [0.0, 0.0, 1.0]);
+    f.m.socket("socket_partner_2", [b - pw / 2.0, 1.9, 0.12], [0.0, 0.0, 1.0]);
+    if s.style == ShopStyle::Classic {
+        f.relief(a, fascia0, b, fascia1, 0.1, surround);
+        f.block(a - 0.05, fascia1, b + 0.05, fascia1 + 0.14, 0.0, 0.2, c.trim, true);
+        if s.emblem {
+            // a loaf: two blocks in the goods colour
+            let ex = (a + b) / 2.0;
+            let ey = (fascia0 + fascia1) / 2.0;
+            f.block(ex - 0.35, ey - 0.14, ex + 0.35, ey + 0.12, 0.1, 0.18, c.goods, false);
+            f.block(ex - 0.25, ey + 0.12, ex + 0.25, ey + 0.2, 0.1, 0.17, c.goods, false);
+        }
+    } else {
+        f.relief(a, fascia0, b, g, 0.1, surround);
+    }
+    f.m.socket("socket_sign", [(a + b) / 2.0, (fascia0 + fascia1) / 2.0, 0.14], [0.0, 0.0, 1.0]);
+    // the door: glass in a frame, a step in front
+    let frame = if s.style == ShopStyle::Modern { c.rail } else { c.door };
+    f.block(dx - dw / 2.0 - 0.1, 0.0, dx + dw / 2.0 + 0.1, 0.1, 0.0, 0.35, c.step, false);
+    f.panel(dx - dw / 2.0, 0.1, dx + dw / 2.0, head, 0.008, c.dark);
+    f.leaf(dx - dw / 2.0, 0.1, dw, (head - 0.1).min(2.4), frame, &[(0.2, (head - 0.3).min(2.2), c.glass)], s.house_door.is_none());
+    if head - 0.1 > 2.5 {
+        f.panel(dx - dw / 2.0, 2.6, dx + dw / 2.0, head, 0.012, c.glass);
+        f.panel(dx - dw / 2.0, 2.5, dx + dw / 2.0, 2.6, 0.03, frame);
+    }
+    for x in [dx - dw / 2.0, dx + dw / 2.0] {
+        f.relief(x - 0.06, 0.0, x + 0.06, head, 0.06, frame);
+    }
+    // display windows both sides of the door
+    let riser = match s.style {
+        ShopStyle::Modern => 0.15,
+        _ => kit.num("house.shop_riser"),
+    };
+    for (pa, pb) in [(wa, dx - dw / 2.0 - 0.06), (dx + dw / 2.0 + 0.06, wb)] {
+        if pb - pa < 0.4 {
+            if pb > pa {
+                f.relief(pa, 0.0, pb, head, 0.1, surround);
+            }
+            continue;
+        }
+        f.relief(pa, 0.0, pb, riser, 0.06, if s.style == ShopStyle::Modern { c.rail } else { surround });
+        f.panel(pa, riser, pb, head, 0.012, c.glass);
+        f.relief(pa, riser, pa + 0.07, head, 0.05, frame);
+        f.relief(pb - 0.07, riser, pb, head, 0.05, frame);
+        f.relief(pa, head - 0.07, pb, head, 0.05, frame);
+        let n = match s.style {
+            ShopStyle::Modern => ((pb - pa) / 1.4).round().max(1.0) as usize,
+            _ => 1,
+        };
+        for i in 1..n {
+            let mx = pa + (pb - pa) * i as f32 / n as f32;
+            f.relief(mx - 0.04, riser, mx + 0.04, head, 0.05, frame);
+        }
+        if s.transom {
+            let ty = head - 0.65;
+            f.relief(pa, ty - 0.04, pb, ty + 0.04, 0.05, frame);
+            let k = ((pb - pa) / 0.55).round().max(2.0) as usize;
+            for i in 1..k {
+                let mx = pa + (pb - pa) * i as f32 / k as f32;
+                f.relief(mx - 0.025, ty, mx + 0.025, head, 0.04, frame);
+            }
+        }
+        if s.goods {
+            // shelves with loaves behind the glass
+            for (k, sy) in [riser + 0.45, riser + 1.05].into_iter().enumerate() {
+                f.block(pa + 0.1, sy - 0.04, pb - 0.1, sy, 0.012, 0.04, c.wood, false);
+                let n = ((pb - pa) / 0.4).floor().max(1.0) as usize;
+                for i in 0..n {
+                    let lx = pa + 0.2 + (pb - pa - 0.4) * (i as f32 + 0.5) / n as f32;
+                    let lw = if (i + k) % 2 == 0 { 0.14 } else { 0.1 };
+                    f.block(lx - lw, sy, lx + lw, sy + 0.14 + 0.04 * ((i + k) % 2) as f32, 0.012, 0.05, c.goods, false);
+                }
+            }
+        }
+    }
+    for &px in &s.piers {
+        f.block(px - 0.22, 0.0, px + 0.22, fascia0, 0.0, 0.12, surround, false);
+    }
+    if let Some(hx) = s.house_door {
+        door(f, c, hx, 0.95, 2.2, 0.0, true, false);
+        f.m.socket("socket_door", [hx, 0.0, 0.0], [0.0, 0.0, 1.0]);
+    } else {
+        f.m.socket("socket_door", [dx, 0.0, 0.0], [0.0, 0.0, 1.0]);
+    }
+}
+
+/// Band across the wall from `x0` to `x1`, `h` high with its top at `y`.
+pub(crate) fn band(f: &mut Facade, x0: f32, x1: f32, y: f32, h: f32, depth: f32, color: u8) {
+    f.block(x0, y - h, x1, y, 0.0, depth, color, true);
+}
+
+/// Railing on three sides of a floor from x0 to x1 reaching `reach`,
+/// floor at `y`.
+pub(crate) fn railing(f: &mut Facade, c: &Paint, kind: Railing, x0: f32, x1: f32, y: f32, z0: f32, reach: f32) {
+    let h = 1.0;
+    let (ri, ro) = (reach - 0.07, reach);
+    match kind {
+        Railing::Solid => {
+            f.block(x0, y, x1, y + h, ri, ro, c.trim, false);
+            f.block(x0, y, x0 + 0.07, y + h, z0, ri, c.trim, false);
+            f.block(x1 - 0.07, y, x1, y + h, z0, ri, c.trim, false);
+        }
+        Railing::Iron => {
+            for (a, b, za, zb) in [(x0, x1, ri, ro), (x0, x0 + 0.05, z0, ri), (x1 - 0.05, x1, z0, ri)] {
+                f.block(a, y + h - 0.05, b, y + h, za, zb, c.rail, true);
+                f.block(a, y + 0.06, b, y + 0.1, za, zb, c.rail, true);
+            }
+            let n = ((x1 - x0) / 0.14).round().max(2.0) as usize;
+            for i in 0..=n {
+                let bx = x0 + 0.03 + (x1 - x0 - 0.06) * i as f32 / n as f32;
+                let (a, b, z) = (bx - 0.015, bx + 0.015, reach - 0.035);
+                f.m.quad([a, y, z], [b, y, z], [b, y + h, z], [a, y + h, z], c.rail);
+                f.m.quad([b, y, z], [a, y, z], [a, y + h, z], [b, y + h, z], c.rail);
+            }
+            // a band of scrolls in the middle of the front
+            f.panel(x0 + 0.1, y + h - 0.35, x1 - 0.1, y + h - 0.3, reach - 0.03, c.rail);
+            let k = ((reach - z0) / 0.14).round().max(2.0) as usize;
+            for sx in [x0 + 0.025, x1 - 0.025] {
+                for i in 1..k {
+                    let z = z0 + (reach - z0) * i as f32 / k as f32;
+                    f.m.quad([sx, y, z - 0.015], [sx, y, z + 0.015], [sx, y + h, z + 0.015], [sx, y + h, z - 0.015], c.rail);
+                    f.m.quad([sx, y, z + 0.015], [sx, y, z - 0.015], [sx, y + h, z - 0.015], [sx, y + h, z + 0.015], c.rail);
+                }
+            }
+        }
+        Railing::Balusters => {
+            // posts at the corners, a rail on top, balusters between
+            for (a, b, za, zb) in [(x0, x1, ri - 0.05, ro), (x0, x0 + 0.12, z0, ri), (x1 - 0.12, x1, z0, ri)] {
+                f.block(a, y + h - 0.12, b, y + h, za, zb, c.trim, true);
+                f.block(a, y, b, y + 0.12, za, zb, c.trim, false);
+            }
+            for px in [x0, x1 - 0.16] {
+                f.block(px, y, px + 0.16, y + h, ro - 0.16, ro + 0.02, c.trim, false);
+            }
+            let n = ((x1 - x0) / 0.2).round().max(3.0) as usize;
+            for i in 1..n {
+                let bx = x0 + (x1 - x0) * i as f32 / n as f32;
+                f.block(bx - 0.045, y + 0.12, bx + 0.045, y + h - 0.12, ri - 0.03, ri + 0.04, c.trim, false);
+            }
+        }
+    }
+}
+
+/// Balcony slab from x0 to x1 reaching `reach`, floor at `y`, `slab` thick,
+/// with its railing.
+pub(crate) fn balcony(f: &mut Facade, c: &Paint, kind: Railing, x0: f32, x1: f32, y: f32, reach: f32, slab: f32) {
+    f.block(x0, y - slab, x1, y, 0.0, reach, c.stone, true);
+    railing(f, c, kind, x0 + 0.04, x1 - 0.04, y, 0.0, reach - 0.04);
+}
+
+/// Hanging sign: a bracket from the wall and a board across it.
+pub(crate) fn sign(f: &mut Facade, c: &Paint, x: f32, y: f32, w: f32, h: f32, t: f32) {
+    f.block(x - 0.04, y + h + 0.02, x + 0.04, y + h + 0.1, 0.0, w + 0.25, c.rail, true);
+    f.block(x - t / 2.0, y, x + t / 2.0, y + h, 0.2, 0.2 + w, c.accent, true);
+}
+
+/// Downpipe from `top` to the ground.
+pub(crate) fn downpipe(f: &mut Facade, c: &Paint, x: f32, top: f32) {
+    f.block(x - 0.05, 0.0, x + 0.05, top, 0.03, 0.13, c.rail, false);
+    f.block(x - 0.1, top - 0.12, x + 0.1, top, 0.0, 0.16, c.rail, true);
+}

@@ -1,0 +1,65 @@
+// Reference house 03 (referenzen/haeuser/haus-03-*, Tripo assets/raw/bld_ref_house_03):
+// white Gründerzeit house, bay window over two storeys with a balcony on
+// top, flower boxes, scrolled wall dormer, dormer, awning, tiled roof.
+(
+    w: 10.0,
+    d: 9.2,
+    storeys: 4,
+    ground_h: 3.9,
+    storey_h: 3.3,
+    knee: 0.5,
+    colors: (
+        wall: "snow",
+        party_wall: Some("concrete"),
+        ground: Some("sandstone"),
+        trim: "light",
+        stone: Some("sandstone"),
+        roof: "terracotta_light",
+        frame: "light",
+        glass: "glass_dark",
+        door: "wood",
+        accent: "mustard",
+        rail: "shadow",
+        flowers: ["coral", "rose", "mustard", "light"],
+    ),
+    front: (
+        axes: At([-3.95, -1.35, 1.35, 3.95]),
+        ground: Shop((style: Piers, from: -4.95, to: 2.75, door: -1.2, house_door: Some(3.9), surround: true, piers: [-2.75, 0.2, 2.75])),
+        window: Some((w: 0.95, h: 1.75, sill: 0.9, head: Hood, bars: Tee)),
+        top: Some((w: 0.95, h: 1.75, sill: 0.9, bars: Tee)),
+        windows: [
+            (storey: 1, axes: [1, 2], window: Some((w: 1.3, h: 1.8, sill: 0.85, bars: Tee))),
+            (storey: 2, axes: [1, 2], window: Some((w: 1.3, h: 1.8, sill: 0.85, bars: Tee))),
+            (storey: 3, axes: [1, 2], window: Some((w: 1.3, h: 2.35, sill: 0.25, bars: Tee, ledge: false))),
+        ],
+        features: [
+            Band(storey: 1, h: 0.3, depth: 0.14),
+            Cornice(h: 0.45, depth: 0.28),
+            Oriel(axes: (1, 2), from: 1, to: 2, depth: 0.75, balcony: Some(Balusters)),
+            FlowerBoxes(storeys: [1, 2]),
+            Awning(from: -4.7, to: 2.5, reach: 1.6, drop: 0.7),
+        ],
+    ),
+    rear: (
+        axes: At([-3.6, -1.2, 1.2, 3.6]),
+        ground: Plain(door: Some(3.4)),
+        window: Some((w: 1.0, h: 1.75, sill: 0.9, head: Hood, bars: Cross)),
+        top: Some((w: 1.0, h: 1.75, sill: 0.9, bars: Cross)),
+        features: [
+            Band(storey: 1, h: 0.2, depth: 0.08),
+            Cornice(h: 0.35, depth: 0.2),
+            Downpipe(x: -4.85),
+        ],
+    ),
+    roof: (
+        ridge: Along,
+        pitch: 1.0,
+        top: 0.6,
+        overhang: 0.3,
+        tiles: true,
+        fire_walls: true,
+        dormers: [(x: -3.95, w: 1.1, h: 1.2)],
+        wall_dormers: [(x: 0.0, w: 3.7, h: 3.6, shape: Curved, window: (w: 0.8, h: 1.15, sill: 1.0, bars: Cross))],
+        chimneys: [(3.9, -0.8)],
+    ),
+)

@@ -1,0 +1,55 @@
+// Reference house 02 (referenzen/haeuser/haus-02-*, Tripo assets/raw/bld_ref_house_02):
+// brick, stepped gable to the street, bakery on the ground floor, slate roof.
+// Keys of the house library: crates/procgen/src/building/spec.rs.
+(
+    w: 8.0,
+    d: 12.4,
+    storeys: 3,
+    ground_h: 4.4,
+    storey_h: 3.3,
+    knee: 0.4,
+    colors: (
+        wall: "brick",
+        party_wall: Some("brick"),
+        trim: "plaster_cream",
+        stone: Some("sandstone"),
+        detail: Some("brick_dark"),
+        roof: "roof_slate",
+        frame: "light",
+        glass: "glass_dark",
+        door: "asphalt",
+        accent: "wood",
+        rail: "shadow",
+    ),
+    front: (
+        axes: At([-2.6, 0.0, 2.6]),
+        ground: Shop((style: Classic, from: -4.0, to: 4.0, door: 2.65, surround: true, goods: true, emblem: true, transom: true, piers: [1.95])),
+        window: Some((w: 1.2, h: 1.8, sill: 0.85, bars: Cross)),
+        gable: [
+            (x: -1.9, y: 0.6, window: (w: 0.75, h: 1.25, sill: 0.0, bars: Cross)),
+            (x: 0.0, y: 0.6, window: (w: 1.0, h: 1.35, sill: 0.0, bars: Cross)),
+            (x: 1.9, y: 0.6, window: (w: 0.75, h: 1.25, sill: 0.0, bars: Cross)),
+            (x: 0.0, y: 3.2, window: (w: 0.7, h: 1.0, sill: 0.0)),
+        ],
+        features: [
+            Band(storey: 1, h: 0.32, depth: 0.16),
+            Band(storey: 3, h: 0.28, depth: 0.14),
+            Lesenes(xs: [-3.8, -1.3, 1.3, 3.8], from: 1, arches: true),
+            Anchors(xs: [-3.8, -1.3, 1.3, 3.8], storeys: [1, 2]),
+            Sign(x: -3.75, y: 2.7, w: 0.55, h: 0.6),
+        ],
+    ),
+    rear: (
+        axes: At([-2.5, 0.0, 2.5]),
+        ground: Windows(door: Some(2)),
+        window: Some((w: 1.15, h: 1.75, sill: 0.9, bars: Cross)),
+        gable: [(x: 0.0, y: 0.9, window: (w: 1.0, h: 1.3, sill: 0.0, bars: Cross))],
+    ),
+    roof: (
+        ridge: Across,
+        pitch: 1.15,
+        gable: Stepped(steps: 4),
+        fire_walls: true,
+        chimneys: [(0.0, -5.4)],
+    ),
+)

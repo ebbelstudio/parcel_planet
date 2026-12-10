@@ -1,0 +1,60 @@
+// Reference house 04 (referenzen/haeuser/haus-04-*, Tripo assets/raw/bld_ref_house_04):
+// red plaster, two iron balconies on posts, modern glass shop front with a
+// stone surround, hanging sign, cornice, shallow tiled roof.
+(
+    w: 8.0,
+    d: 7.0,
+    storeys: 4,
+    ground_h: 3.9,
+    storey_h: 3.3,
+    knee: 0.55,
+    colors: (
+        wall: "brick",
+        party_wall: Some("brick"),
+        trim: "concrete",
+        ground: Some("concrete"),
+        stone: Some("concrete"),
+        roof: "terracotta_light",
+        frame: "asphalt",
+        glass: "glass_dark",
+        door: "asphalt",
+        accent: "mustard",
+        rail: "shadow",
+    ),
+    front: (
+        axes: At([-2.85, -0.95, 0.95, 2.85]),
+        ground: Shop((style: Modern, from: -4.0, to: 4.0, door: -1.7, surround: true, piers: [1.55])),
+        window: Some((w: 1.1, h: 1.75, sill: 0.85, bars: High, frame: 0.07)),
+        windows: [
+            (storey: 1, axes: [1, 2], window: Some((w: 1.1, h: 2.4, sill: 0.15, bars: High, frame: 0.07, ledge: false))),
+            (storey: 2, axes: [1, 2], window: Some((w: 1.1, h: 2.4, sill: 0.15, bars: High, frame: 0.07, ledge: false))),
+        ],
+        features: [
+            Band(storey: 1, h: 0.35, depth: 0.18),
+            Cornice(h: 0.55, depth: 0.32),
+            Balcony(axes: (1, 2), storey: 1, reach: 1.0, railing: Iron, posts: true, slab: Some(0.2)),
+            Balcony(axes: (1, 2), storey: 2, reach: 1.0, railing: Iron, slab: Some(0.35)),
+            Downpipe(x: 0.0),
+            Sign(x: 1.55, y: 2.2, w: 0.3, h: 0.8, t: Some(0.4)),
+        ],
+    ),
+    rear: (
+        axes: At([-2.85, -0.95, 0.95, 2.85]),
+        ground: Plain(door: Some(0.0)),
+        window: Some((w: 1.1, h: 1.75, sill: 0.85, bars: High, frame: 0.07)),
+        features: [
+            Band(storey: 1, h: 0.25, depth: 0.12),
+            Cornice(h: 0.45, depth: 0.25),
+            Downpipe(x: -3.85),
+            Downpipe(x: 3.85),
+        ],
+    ),
+    roof: (
+        ridge: Along,
+        pitch: 0.55,
+        top: 1.6,
+        overhang: 0.25,
+        tiles: true,
+        fire_walls: true,
+    ),
+)
