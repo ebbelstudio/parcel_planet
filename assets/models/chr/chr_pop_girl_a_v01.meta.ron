@@ -10,7 +10,7 @@
     check: (
         ok: true,
         triangles: 3000,
-        size_m: (0.4629, 1.2, 0.2916),
+        size_m: (0.8647, 1.2, 0.3129),
         palette_share: 1,
         failures: [],
     ),
