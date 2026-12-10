@@ -57,6 +57,17 @@ pub fn elevation_deg(s: &DaylightStyle, hour: f32) -> f32 {
     }
 }
 
+/// The light the sunlit ground throws back at walls in the shade: it comes
+/// from where the sun shines to and rises a little, so the ground itself
+/// gets none of it.
+#[derive(Component)]
+pub struct Fill;
+
+/// Rotation of the fill light for the sun's azimuth: against the sun, rising by `rise_deg`.
+pub fn fill_rotation(sun_azimuth_deg: f32, rise_deg: f32) -> Quat {
+    Quat::from_euler(EulerRot::YXZ, (sun_azimuth_deg + 180.0).to_radians(), rise_deg.to_radians(), 0.0)
+}
+
 /// How dark it is at a sun elevation: 0 above `twilight_deg`, 1 below
 /// minus `twilight_deg`, smooth in between.
 pub fn night_at(s: &DaylightStyle, elevation: f32) -> f32 {
@@ -71,6 +82,7 @@ pub fn update(
     palette: Res<Palette>,
     mut day: ResMut<Daylight>,
     mut sun: Query<(&mut DirectionalLight, &mut Transform), With<Sun>>,
+    mut fill: Query<(&mut DirectionalLight, &mut Transform), (With<Fill>, Without<Sun>)>,
     mut fog: Query<&mut DistanceFog>,
     mut ambient: ResMut<GlobalAmbientLight>,
     mut clear: ResMut<ClearColor>,
@@ -97,6 +109,11 @@ pub fn update(
         transform.rotation = Quat::from_euler(EulerRot::YXZ, azimuth.to_radians(), -elevation.to_radians(), 0.0);
         light.illuminance = style.sun_illuminance.lerp(s.moon_illuminance, night);
         light.color = mix(&style.sun_color, &s.moon_color);
+    }
+    for (mut light, mut transform) in &mut fill {
+        let azimuth = s.noon_azimuth_deg + (hour - 12.0) * 15.0;
+        transform.rotation = fill_rotation(azimuth, style.fill_rise_deg);
+        light.illuminance = style.fill_illuminance * (1.0 - night);
     }
     ambient.brightness = style.ambient_brightness.lerp(s.night_ambient_brightness, night);
     ambient.color = mix(&style.sky_color, &s.night_sky_color);
