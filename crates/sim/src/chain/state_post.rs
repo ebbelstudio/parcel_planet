@@ -120,6 +120,35 @@ pub fn aid_due(
     (amount > 0).then_some(amount)
 }
 
+/// Minimum bid of an auction lot: per mille of its book value, rounded
+/// down, at least one cent (decision 79).
+pub fn min_bid(book_value: i64, rules: &content::chain::state_post::Liquidation) -> i64 {
+    (i128::from(book_value.max(0)) * i128::from(rules.min_bid_permille) / 1000).max(1) as i64
+}
+
+/// One bid on a lot: bidder and amount, in the order the bids came in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Bid {
+    pub firm: FirmId,
+    pub amount: i64,
+}
+
+/// The winning bid of a lot at its close (O-56): the highest bid at or
+/// above the minimum that the bidder can still pay; on a tie the earlier
+/// bid wins. `cash` gives a firm's balance at the close.
+pub fn winning_bid(bids: &[Bid], min_bid: i64, cash: impl Fn(FirmId) -> i64) -> Option<Bid> {
+    let mut best: Option<Bid> = None;
+    for b in bids {
+        if b.amount < min_bid || b.amount > cash(b.firm) {
+            continue;
+        }
+        if best.is_none_or(|w| b.amount > w.amount) {
+            best = Some(*b);
+        }
+    }
+    best
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,6 +204,27 @@ mod tests {
         assert_eq!(aid_due(0, 10_000, 40, &once, &r), Some(1000));
         let twice = AidRecord { grants: 2, last_day: Some(40) };
         assert_eq!(aid_due(0, 10_000, 400, &twice, &r), None, "max grants");
+    }
+
+    #[test]
+    fn auction_minimum_and_winner() {
+        let rules = content::chain::state_post::Liquidation {
+            wind_down_days: 3,
+            auction_days: 3,
+            min_bid_permille: 300,
+        };
+        assert_eq!(min_bid(10_000, &rules), 3000);
+        assert_eq!(min_bid(0, &rules), 1);
+        let (a, b) = (FirmId(1), FirmId(2));
+        let bids = [
+            Bid { firm: a, amount: 2999 },
+            Bid { firm: b, amount: 5000 },
+            Bid { firm: a, amount: 5000 },
+            Bid { firm: a, amount: 9000 },
+        ];
+        let cash = |f: FirmId| if f == a { 8000 } else { 100_000 };
+        assert_eq!(winning_bid(&bids, 3000, cash), Some(Bid { firm: b, amount: 5000 }), "over cash and tie");
+        assert_eq!(winning_bid(&bids[..1], 3000, cash), None, "below minimum");
     }
 
     #[test]
