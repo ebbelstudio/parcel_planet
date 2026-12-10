@@ -105,7 +105,7 @@ pub fn fit(content: &ContentSet, kit: &Kit, site: &mut BuiltSite, room: buildkit
     let (n_counters, n_shelves) = counts(cfg, area_m2);
     let mut work = site.clone();
     let mut placed = Vec::new();
-    let mut try_place = |work: &mut BuiltSite, reserved: &mut BTreeSet<(i32, i32)>, kind: &str, size: PartSize, access: bool| {
+    let try_place = |work: &mut BuiltSite, reserved: &mut BTreeSet<(i32, i32)>, kind: &str, size: PartSize, access: bool| {
         for &at in &far {
             for turns in 0..2u8 {
                 let fp = footprint(at, size, turns);
@@ -176,7 +176,7 @@ fn door_of(kit: &Kit, shell: &Shell, r: &buildkit::Room) -> Option<(i32, i32)> {
 }
 
 fn footprint(at: (i32, i32), size: PartSize, turns: u8) -> Vec<(i32, i32)> {
-    let (w, d) = if turns % 2 == 0 { (size.w, size.d) } else { (size.d, size.w) };
+    let (w, d) = if turns.is_multiple_of(2) { (size.w, size.d) } else { (size.d, size.w) };
     (at.1..at.1 + i32::from(d)).flat_map(|y| (at.0..at.0 + i32::from(w)).map(move |x| (x, y))).collect()
 }
 

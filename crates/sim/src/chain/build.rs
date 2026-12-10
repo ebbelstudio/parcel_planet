@@ -14,7 +14,7 @@ mod tests;
 
 pub use model::{BuiltSite, Ids, WallKey, YardItem};
 
-use super::{Cx, Out, not_implemented, stub};
+use super::{Cx, Out, not_implemented};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
@@ -700,7 +700,7 @@ fn apply_plan(
     let site = w.id;
     let mut ids = g.state.chain.build.ids.clone();
     let applied =
-        plan::apply(g.content(), &w.kit, &mut w.site, &mut ids, bp, at, turns, mirror).map_err(|e| apply_refusal(&e))?;
+        plan::apply(g.content(), &w.kit, &mut w.site, &mut ids, bp, plan::Pose { at, turns, mirror }).map_err(|e| apply_refusal(&e))?;
     g.state.chain.build.ids = ids;
     commit(g, w);
     Ok((site, applied))
@@ -708,6 +708,7 @@ fn apply_plan(
 
 /// A template of the firm onto one of its sites. Waits for its command
 /// name (track 0); the body is ready for it.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn apply_template(
     g: &mut Game,
     cx: &mut Cx,
@@ -890,11 +891,10 @@ pub fn findings(g: &Game, site: &BuiltSite) -> Vec<FindingRow> {
 /// `query.site.check`.
 pub(crate) fn query_site_check(g: &Game, args: &Value) -> Result<Value, QueryError> {
     let id = SiteId(crate::query::arg_u64(args, "site")? as u32);
+    // A site track K has not built (yet) has nothing to find.
     let Some(site) = site(g, id) else {
-        return Err(QueryError::NotFound {
-            kind: "site",
-            id: u64::from(id.0),
-        });
+        let view = SiteCheckView { implemented: true, site: None, findings: Vec::new() };
+        return Ok(serde_json::to_value(view).expect("views serialize"));
     };
     let view = SiteCheckView {
         implemented: true,
@@ -922,13 +922,17 @@ pub(crate) fn query_build_preview(g: &Game, args: &Value) -> Result<Value, Query
         name: "args".into(),
         message: e.to_string(),
     })?;
-    let invalid = |r: Reject| QueryError::InvalidArgument { name: "on".into(), message: r.code.code().into() };
-    let w = open(g, a.firm, a.on).map_err(invalid)?;
+    // A wall that `build.wall` would refuse builds nothing: an empty preview.
+    let nothing = || {
+        let view = BuildPreviewView { implemented: true, ..BuildPreviewView::default() };
+        Ok(serde_json::to_value(view).expect("views serialize"))
+    };
+    let Ok(w) = open(g, a.firm, a.on) else { return nothing() };
     let mut shell = w.shell();
     let before: Vec<u32> = shell.rooms().map(|r| r.id.0).collect();
-    shell
-        .add_wall(&w.kit, a.floor.0, pt(a.from), pt(a.to), a.kind.as_str())
-        .map_err(|e| QueryError::InvalidArgument { name: "to".into(), message: e.as_str().into() })?;
+    if shell.add_wall(&w.kit, a.floor.0, pt(a.from), pt(a.to), a.kind.as_str()).is_err() {
+        return nothing();
+    }
     let room_area_m2 = shell
         .rooms()
         .filter(|r| !before.contains(&r.id.0))

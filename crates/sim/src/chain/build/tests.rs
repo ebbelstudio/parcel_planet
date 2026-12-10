@@ -541,7 +541,7 @@ fn k59_turned_and_mirrored_cost_the_same() {
     for turns in 0..4 {
         for mirror in [false, true] {
             let mut s = empty.clone();
-            let applied = plan::apply(g.content(), &kit, &mut s, &mut Ids::default(), &bp, (10, 10), turns, mirror)
+            let applied = plan::apply(g.content(), &kit, &mut s, &mut Ids::default(), &bp, plan::Pose { at: (10, 10), turns, mirror })
                 .unwrap_or_else(|e| panic!("turns {turns} mirror {mirror}: {e:?}"));
             assert!(applied.skipped.is_empty(), "turns {turns} mirror {mirror}: {:?}", applied.skipped);
             assert_eq!(cost::draft_cost(g.content(), None, &s), cost, "turns {turns} mirror {mirror}");
@@ -557,13 +557,13 @@ fn k61_k62_conflicts_and_unknown_kinds() {
     let kit = g.content().build_kit();
     let s = g.state.chain.build.sites[&site].clone();
     // Shifted by 40 m east the hull leaves the 48 m lot: refused as a whole, every wall listed.
-    let c = plan::conflicts(g.content(), &kit, &s, &bp, (40, 0), 0, false).unwrap();
+    let c = plan::conflicts(g.content(), &kit, &s, &bp, plan::Pose { at: (40, 0), ..Default::default() }).unwrap();
     assert!(c.iter().any(|c| matches!(c, plan::Conflict::Wall { .. })));
     let mut bad = bp.clone();
     bad.items[0].kind = "teleporter".into();
     bad.check = bad.checksum();
     let mut t = s.clone();
-    let e = plan::apply(g.content(), &kit, &mut t, &mut Ids::default(), &bad, (0, 0), 0, false).unwrap_err();
+    let e = plan::apply(g.content(), &kit, &mut t, &mut Ids::default(), &bad, plan::Pose::default()).unwrap_err();
     assert_eq!(e, plan::ApplyError::UnknownKind { kind: "teleporter".into() });
     assert_eq!(t, s, "nothing built");
 }

@@ -67,7 +67,7 @@ impl Part {
 }
 
 fn footprint(at: Pt, size: PartSize, turns: u8) -> Rect {
-    let (w, d) = if turns % 2 == 0 { (size.w, size.d) } else { (size.d, size.w) };
+    let (w, d) = if turns.is_multiple_of(2) { (size.w, size.d) } else { (size.d, size.w) };
     Rect::new(at.0, at.1, w as i32, d as i32)
 }
 

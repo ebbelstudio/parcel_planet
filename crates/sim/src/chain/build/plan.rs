@@ -91,6 +91,15 @@ pub enum Conflict {
     Yard { yard: u32, kind: String, at: (i32, i32), reason: String },
 }
 
+/// Where and how a blueprint goes: anchor corner in site metres, quarter
+/// turns counter-clockwise about the anchor, mirrored east–west first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pose {
+    pub at: (i32, i32),
+    pub turns: u8,
+    pub mirror: bool,
+}
+
 /// What applying built.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Applied {
@@ -108,10 +117,9 @@ pub fn apply(
     site: &mut BuiltSite,
     ids: &mut Ids,
     bp: &Blueprint,
-    at: (i32, i32),
-    turns: u8,
-    mirror: bool,
+    pose: Pose,
 ) -> Result<Applied, ApplyError> {
+    let Pose { at, turns, mirror } = pose;
     if !bp.problems(CELL_M).is_empty() {
         return Err(ApplyError::Invalid);
     }
@@ -174,13 +182,12 @@ pub fn conflicts(
     kit: &Kit,
     site: &BuiltSite,
     bp: &Blueprint,
-    at: (i32, i32),
-    turns: u8,
-    mirror: bool,
+    pose: Pose,
 ) -> Result<Vec<Conflict>, ApplyError> {
+    let Pose { at, turns, mirror } = pose;
     let mut ids = Ids::default();
     let mut s = site.clone();
-    match apply(content, kit, &mut s, &mut ids, bp, at, turns, mirror) {
+    match apply(content, kit, &mut s, &mut ids, bp, pose) {
         Ok(a) => Ok(a.skipped),
         Err(ApplyError::Hull { .. }) => {
             // List every element of the hull, then the parts and yards
@@ -191,7 +198,7 @@ pub fn conflicts(
             no_hull.shell = None;
             no_hull.check = no_hull.checksum();
             let mut s = site.clone();
-            if let Ok(a) = apply(content, kit, &mut s, &mut Ids::default(), &no_hull, at, 0, false) {
+            if let Ok(a) = apply(content, kit, &mut s, &mut Ids::default(), &no_hull, Pose { at, ..Pose::default() }) {
                 out.extend(a.skipped);
             }
             Ok(out)
@@ -260,7 +267,8 @@ fn build_hull(kit: &Kit, shell: &mut Shell, hull: &buildkit::ShellData, at: (i32
     }
     for r in &hull.rooms {
         let dm = seed_dm(r.seed, at);
-        let Place::Room(id) = shell.place_at(r.floor, dm) else {
+        let seed = (r.seed.0 + i64::from(at.0) * SEED_SCALE, r.seed.1 + i64::from(at.1) * SEED_SCALE);
+        let Place::Room(id) = shell.place_at_seed(r.floor, seed) else {
             return Err(ApplyError::Hull { conflict: Conflict::Room { floor: r.floor, at_dm: dm } });
         };
         if r.kind.is_some() {
