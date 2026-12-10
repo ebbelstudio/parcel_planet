@@ -17,6 +17,10 @@ Die Online-Dokumente sind führend. Neue Entscheidungen werden dort eingetragen 
 - Jedes Modell liegt in einem Format vor, das Blender öffnet: GLB, nachbearbeitete Modelle zusätzlich als Blender-Datei. Per Code gebaute Teile schreibt `pp-procgen gallery` als GLB mit benannten Farbmaterialien (Skill `3d-assets`).
 - In `sim` keine Gleitkommazahlen in der Spiellogik, Geld in ganzen Hundertsteln der Planetenwährung Coins, deterministischer Zufall.
 
+## Referenzbilder
+
+Alle von Keith abgenommenen Referenzen (Firefly-Bilder usw.) liegen im Hauptordner unter referenzen/ und nicht in git. Neue fertige Referenzen kommen dorthin, nummeriert und nach Thema in Unterordnern, z. B. referenzen/stadtbild/01-region-hamburg.png. Das Aufräumskript fasst den Ordner nicht an.
+
 ## Nach main nur über das Merge-Tor
 
 main ist gesperrt. Ein Branch kommt nur mit `scripts/merge-to-main.sh` aus seinem Worktree nach main: Es holt main herein, meldet verlorene Zeilen anderer Threads und geänderte Tests, lässt alle Prüfungen laufen und spult main vor. Fertige Features stehen mit ihren Wächter-Tests in `docs/features.md`. Einzelheiten: Skill `zusammenfuehren`.

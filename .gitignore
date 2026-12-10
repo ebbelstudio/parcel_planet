@@ -24,3 +24,5 @@
 /.worktree-archive/
 __pycache__/
 *.blend1
+# Reference images approved by Keith (large, kept out of git)
+/referenzen/
