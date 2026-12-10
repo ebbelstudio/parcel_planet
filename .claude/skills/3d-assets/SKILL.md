@@ -3,7 +3,7 @@ name: 3d-assets
 description: Nutzen, wenn 3D-Modelle für Parcel Planet erzeugt, nachbearbeitet, geprüft oder freigegeben werden. Trigger: Tripo, Meshy, Modell, glb, Stilanker, Kontaktblatt, Palette, Polygonbudget, assets/models.
 ---
 
-# 3D-Modelle mit Tripo (früher Meshy)
+# 3D-Modelle mit Tripo
 
 Spec: `docs/specs/art-style-und-modell-pipeline.md`. Werkzeug: `tools/asset-pipeline` (Node 22).
 
@@ -11,8 +11,8 @@ Spec: `docs/specs/art-style-und-modell-pipeline.md`. Werkzeug: `tools/asset-pipe
 
 ```bash
 cd tools/asset-pipeline && npm install     # einmalig
-node src/cli.mjs concept <id>               # Konzeptbild (Text to Image), --refs=a,b für Stilangleich
-node src/cli.mjs model <id>                 # Image to 3D, lädt sofort nach assets/raw/<id>/
+node src/cli.mjs concept <id>               # nur noch Altbestand: Meshy-Konzeptbild, wird nicht mehr benutzt
+node src/cli.mjs model <id>                 # nur noch Altbestand: Meshy Image to 3D, wird nicht mehr benutzt
 node src/cli.mjs process <id>               # Nachbearbeitung nach assets/models/<kürzel>/
 node src/cli.mjs check [<id>]               # Prüfung, schreibt Ergebnis in .meta.ron
 node src/cli.mjs sheet                      # Kontaktblatt nach assets/contact-sheets/
@@ -42,7 +42,7 @@ Ohne id gilt der Befehl für alle Modelle in `assets/pipeline/models/`.
 - Tripo dreht Modelle nicht einheitlich (mal Front nach +X, mal nach +Z oder -Z, bei Bildvorlagen meist +Z): nach `tripo-import` das Modell rendern und bei falscher Front `tools/asset-pipeline/blender/tripo_orient.py` mit anderem Front-Wert auf `tripo_raw.glb` laufen lassen. Für Figuren gilt ein eigener Prompt unter `prompts` in tripo.json ohne den Satz zum Fensterglas, sonst bekommt die Figur ein Visier. Modelle `bld_ref_*` sind reine Vorlagen für die Hausbibliothek und kommen nie ins Spiel. (nur Absprache)
 - Jedes Modell muss in Blender nachbearbeitbar sein (Keith, 08.12.2026): Meshy-Rohdaten und fertige Modelle als GLB, in Blender nachbearbeitete zusätzlich mit ihrer Blender-Datei. Per Code gebaute Teile kommen als GLB aus `cargo run -p procgen --bin pp-procgen -- gallery <ordner>`. Blender 5.3 liegt unter /Applications und läuft ohne Fenster mit `--background --python`. (nur Absprache)
 - Module des Hausbaukastens haben Vorlagen `bld_kit_*` mit einem Block `kit` (Art `wall`, `overlay` oder `roof`, Zellen, Höhe). Nach der Pipeline passt `tools/asset-pipeline/blender/kit_fit.py` das Modul ins Raster aus `assets/pipeline/kit.json`: Breite und Höhe auf die Zelle (Wände und Aufsätze Ost-West genau auf ganze 2-m-Zellen gedehnt, nur Dachaufbauten schmaler; Bauraster, Test: "fitted kit modules span whole 2 m grid cells…"), Wandfläche auf z = 0, Glas und Türen höchstens `recess_m` dahinter, plane Seitenkanten, Drehpunkt unten Mitte, Dreiecksbudget, je Farbrolle ein Material `role_<name>`. Aufruf: `/Applications/Blender.app/Contents/MacOS/Blender --background --python tools/asset-pipeline/blender/kit_fit.py -- <eingang.glb> <modul-id>`; es schreibt GLB und Blender-Datei in den Ordner `out_dir` aus dieser Datei und meldet Maße und Dreiecke in einer Zeile `KIT_FIT`. Geprüft ist das Skript an den Platzhaltern aus `pp-procgen gallery` und an einem Tripo-Probemodul mit Textur (08.12.2026): Maße und Farbrollen stimmen, bei 400 Dreiecken zerreißt die runde Form, bei 1.500 ist sie sauber. Deshalb gilt je Wandmodul ein Budget von 1.500 Dreiecken, für Balkon, Gesims und Gaube 1.200 (Keith, 08.12.2026; bei 400 zerfielen die Tripo-Aufsätze), die Platzhalter aus `crates/procgen/src/modkit.rs` sind die Fernstufe. (Test: kit_templates_match_the_grid; Skriptlauf nur Absprache)
-- Häuser und Läden entstehen aus Tripo-Modulen auf dem 2-m-Raster (Keith, 08.12.2026), Plan: https://claude.ai/artifact/Ua7QZpDvv8NwEEnErGXWE9. Bestellt wird je Stufe erst nach Keiths Ja. (nur Absprache)
+- Häuser und Läden baut der Code (Keith, 10.12.2026): Die Hausbibliothek in `crates/procgen` wird an den Tripo-Vorlagen `bld_ref_house_*` ausgerichtet, Gebäude in `content/buildings/buildings.ron` haben nur noch als Wahrzeichen Modelle. Der Plan mit Tripo-Wandmodulen auf dem 2-m-Raster ist damit abgelöst; die Regeln zu `bld_kit_*` oben gelten nur noch für die vorhandenen Module, neue werden nicht bestellt. (Test: strict_assets_turns_missing_models_into_errors)
 - Freigabe steht im Feld `approval` der meta.ron-Datei neben dem Modell. Die 8 Stilanker gibt nur Keith frei, danach gibt der Asset-Thread selbst frei und legt wöchentlich ein Kontaktblatt vor. (nur Absprache)
 - Autotüren schneidet `doors` nach `process` aus den fertigen Modellen (Knoten `door_fl`, Drehpunkt am Scharnier, dunkle Innenfläche dahinter); ein Modell mit dem Knoten bleibt unberührt. Nach jedem neuen `process` eines Autos `doors` wieder laufen lassen und das Türen-Kontaktblatt ansehen. (Test: `every_car_model_has_the_doors_of_the_plan`)
 - Figuren (`chr`) sind geriggt: `process` schreibt sie nach `assets/raw/<id>/static.glb`, die Spieldatei entsteht erst mit `rig` und `clips`. Clips teilen sich alle Figuren über ein Skelett; ein neuer Clip ist ein Eintrag in `assets/pipeline/animation.json`, danach `animate` und `clips`. Spec: `docs/specs/animation.md`. (Test: "rigged figures stand on the ground…", Rust-Test `every_figure_model_is_rigged_with_the_clip_skeleton`)
