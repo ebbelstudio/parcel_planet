@@ -4,7 +4,7 @@
 # Manual run (default): removes target/ in the main checkout and
 # target/debug/incremental in every worktree without a running build.
 #
-# --auto (every 30 minutes via launchd, see scripts/launchd/): decides on its own.
+# --auto (every 15 minutes via launchd, see scripts/launchd/): decides on its own.
 #   1. Removes a worktree (with its target/) when its branch is merged into
 #      main, it has no uncommitted or untracked changes, nothing in it was
 #      touched for IDLE_HOURS and no process works inside it. The branch stays.
@@ -14,7 +14,8 @@
 #      (nothing there is overwritten). Only target/, node_modules/ and
 #      .DS_Store are dropped. If a copy fails, the worktree stays.
 #   2. Removes the target/ of every worktree (and the main checkout) that
-#      nothing touched for IDLE_TARGET_HOURS.
+#      nothing touched for IDLE_TARGET_MINUTES (30; a rebuild costs about 3.5
+#      minutes since sccache keeps the dependencies).
 #   3. Only when less than MIN_FREE_GB are free: removes the target/ of idle
 #      worktrees and the main checkout, then target/debug/incremental of the
 #      busy-free rest.
@@ -45,8 +46,8 @@ root=${CLEAN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
 MIN_FREE_GB=${MIN_FREE_GB:-60}
-IDLE_TARGET_HOURS=${IDLE_TARGET_HOURS:-1}
-LOW_SPACE_IDLE_HOURS=${LOW_SPACE_IDLE_HOURS:-1}
+IDLE_TARGET_MINUTES=${IDLE_TARGET_MINUTES:-30}
+LOW_SPACE_IDLE_MINUTES=${LOW_SPACE_IDLE_MINUTES:-15}
 KEEP_UNITS=${KEEP_UNITS:-10}
 
 auto=""
@@ -89,6 +90,7 @@ in_use() {
 }
 
 # Newest change time in seconds of the worktree: git state, sources, builds.
+# last_touch <dir> <minutes>: sources edited within <minutes> count as now.
 last_touch() {
     w=$1
     gitdir=$(git -C "$w" rev-parse --git-dir 2>/dev/null || echo /nonexistent)
@@ -100,14 +102,15 @@ last_touch() {
     done
     # Edited sources without a build or commit yet.
     recent=$(find "$w" \( -path "$w/target" -o -path "$w/.worktrees" -o -path "$w/.git" \) -prune \
-        -o -type f -mmin "-$(( IDLE_HOURS * 60 ))" -print 2>/dev/null | head -1)
+        -o -type f -mmin "-$2" -print 2>/dev/null | head -1)
     [ -n "$recent" ] && newest=$(date +%s)
     echo "$newest"
 }
 
-# idle <dir> [hours]
+# idle <dir> [minutes]
 idle() {
-    [ $(( $(date +%s) - $(last_touch "$1") )) -ge $(( ${2:-$IDLE_HOURS} * 3600 )) ]
+    m=${2:-$(( IDLE_HOURS * 60 ))}
+    [ $(( $(date +%s) - $(last_touch "$1" "$m") )) -ge $(( m * 60 )) ]
 }
 
 ARCHIVE="$root/.worktree-archive"
@@ -266,7 +269,7 @@ git -C "$root" worktree prune
 for w in "$root" "$root"/.worktrees/*; do
     [ -d "$w/target" ] || continue
     in_use "$w" "$builds" && continue
-    idle "$w" "$IDLE_TARGET_HOURS" && remove "$w/target"
+    idle "$w" "$IDLE_TARGET_MINUTES" && remove "$w/target"
 done
 
 # 3. Low on space: build folders of idle places, then incremental everywhere.
@@ -275,7 +278,7 @@ if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
     for w in "$root" "$root"/.worktrees/*; do
         [ -d "$w/target" ] || continue
         in_use "$w" "$builds" && continue
-        if idle "$w" "$LOW_SPACE_IDLE_HOURS"; then
+        if idle "$w" "$LOW_SPACE_IDLE_MINUTES"; then
             remove "$w/target"
         elif [ -d "$w/target/debug/incremental" ]; then
             remove "$w/target/debug/incremental"
