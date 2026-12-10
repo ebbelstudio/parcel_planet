@@ -277,7 +277,14 @@ pub fn build_parts(kit: &Kit, seed: u64, d: &Design) -> House {
         ([hw, hd], [hw, -hd], side(s.sides.open_left), low(side(s.sides.open_left), s.sides.open_left)),
         ([-hw, -hd], [-hw, hd], side(s.sides.open_right), low(side(s.sides.open_right), s.sides.open_right)),
     ];
-    for (a, b, up, down) in walls {
+    // the walls with a dressed face are drawn by the face, with openings
+    // for the windows
+    let faced = [true, true, s.sides.open_left && s.sides.street_left, s.sides.open_right && s.sides.street_right];
+    let paint = |k: usize| (walls[k].2, walls[k].3);
+    for (k, (a, b, up, down)) in walls.into_iter().enumerate() {
+        if faced[k] && !simple {
+            continue;
+        }
         let split = if down != up { g } else { 0.0 };
         if split > 0.0 {
             m.quad([a[0], 0.0, a[1]], [b[0], 0.0, b[1]], [b[0], split, b[1]], [a[0], split, a[1]], down);
@@ -289,12 +296,12 @@ pub fn build_parts(kit: &Kit, seed: u64, d: &Design) -> House {
     // height of the gable above the eaves at face x (front and rear of a
     // ridge across the street)
     let gable_rise = rr.as_ref().filter(|_| s.roof.ridge == Ridge::Across).map(|r| r.top() - h);
-    face(kit, &mut m, &mut doors, s, &c, &s.front, Side::Front, w, 0.0, [0.0, 0.0, hd], gable_rise, simple, seed ^ d.lot.key);
-    face(kit, &mut m, &mut doors, s, &c, &s.rear, Side::Rear, w, PI, [0.0, 0.0, -hd], gable_rise, simple, seed ^ d.lot.key ^ 1);
-    for (open, street, yaw, x) in [(s.sides.open_left, s.sides.street_left, FRAC_PI_2, hw), (s.sides.open_right, s.sides.street_right, -FRAC_PI_2, -hw)] {
+    face(kit, &mut m, &mut doors, s, &c, &s.front, Side::Front, w, 0.0, [0.0, 0.0, hd], gable_rise, paint(0), simple, seed ^ d.lot.key);
+    face(kit, &mut m, &mut doors, s, &c, &s.rear, Side::Rear, w, PI, [0.0, 0.0, -hd], gable_rise, paint(1), simple, seed ^ d.lot.key ^ 1);
+    for (k, open, street, yaw, x) in [(2, s.sides.open_left, s.sides.street_left, FRAC_PI_2, hw), (3, s.sides.open_right, s.sides.street_right, -FRAC_PI_2, -hw)] {
         if open && street {
             let f = roll::street_side(s);
-            face(kit, &mut m, &mut doors, s, &c, &f, Side::Street, dp, yaw, [x, 0.0, 0.0], None, simple, seed ^ d.lot.key ^ 2);
+            face(kit, &mut m, &mut doors, s, &c, &f, Side::Street, dp, yaw, [x, 0.0, 0.0], None, paint(k), simple, seed ^ d.lot.key ^ 2);
         } else if open {
             end_wall(&mut m, s, &c, yaw, x, simple);
         }
@@ -336,8 +343,11 @@ fn span(xs: &[f32], s: &Spec, face: &spec::Face, storey: u8, a: usize, b: usize,
 }
 
 /// One wall to a street or the yard.
-fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint, face: &spec::Face, side: Side, w: f32, yaw: f32, at: V3, gable_rise: Option<f32>, simple: bool, salt: u64) {
-    let mut f = Facade::new();
+/// `paint`: wall colour above and below the ground floor's ceiling.
+fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint, face: &spec::Face, side: Side, w: f32, yaw: f32, at: V3, gable_rise: Option<f32>, paint: (u8, u8), simple: bool, salt: u64) {
+    let mut f = if simple { Facade::new() } else { Facade::recessed() };
+    // windows in a bay sit in the bay's own front
+    let mut bay = Facade::recessed();
     let hw = w / 2.0;
     let xs = face.axis_xs(w);
     let h = s.eaves();
@@ -379,10 +389,8 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
         for (i, &x) in xs.iter().enumerate() {
             let Some(wi) = window_at(s, face, st, i) else { continue };
             let z = if simple { None } else { oriel_at(face, st, i) };
-            if let Some(dz) = z {
-                let mut sub = Facade::new();
-                window(&mut sub, c, x, fy + wi.sill, wi, false);
-                f.m.extend_placed(&sub.m, &Place::at([0.0, 0.0, dz]));
+            if z.is_some() {
+                window(&mut bay, c, x, fy + wi.sill, wi, false);
             } else {
                 window(&mut f, c, x, fy + wi.sill, wi, simple);
             }
@@ -390,11 +398,14 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
     }
     // windows in the gable
     if let Some(rise) = gable_rise {
+        // the gable is the roof's end wall, so these lie on it
+        f.recess = false;
         for gw in &face.gable {
             if gw.y + gw.window.h < rise {
                 window(&mut f, c, gw.x, h + gw.y, &gw.window, simple);
             }
         }
+        f.recess = !simple;
     }
 
     for feat in &face.features {
@@ -422,8 +433,11 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
             Feature::Oriel { axes, from, to, depth, balcony } => {
                 let (x0, x1) = span(&xs, s, face, from, axes.0, axes.1, 0.55);
                 let (y0, y1) = (s.floor(from) - 0.2, s.floor(to + 1) - 0.12);
-                // the box: front, sides, a corbel below and a slab on top
-                f.panel(x0, y0, x1, y1, depth, c.wall);
+                // the box: a front with its windows in openings, sides, a
+                // corbel below and a slab on top
+                let mut front = std::mem::replace(&mut bay, Facade::recessed());
+                front.wall(x0, y0, x1, y1, c.wall);
+                f.m.extend_placed(&front.m, &Place::at([0.0, 0.0, depth]));
                 f.m.quad([x0, y0, 0.0], [x0, y0, depth], [x0, y1, depth], [x0, y1, 0.0], c.wall);
                 f.m.quad([x1, y0, depth], [x1, y0, 0.0], [x1, y1, 0.0], [x1, y1, depth], c.wall);
                 f.block(x0 - 0.1, y0 - 0.3, x1 + 0.1, y0, 0.0, depth + 0.1, c.trim, true);
@@ -435,7 +449,7 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 // narrow lights in the sides
                 for st in from..=to {
                     let fy = s.floor(st) + 1.0;
-                    let lw = Window { w: (depth * 0.5).max(0.3), h: s.storey_h - 1.6, sill: 0.0, head: spec::Head::Plain, bars: spec::Bars::None, frame: 0.06, ledge: false };
+                    let lw = Window { w: (depth * 0.5).max(0.3), h: s.storey_h - 1.6, sill: 0.0, head: spec::Head::Plain, bars: spec::Bars::None, frame: 0.06, ledge: false, surround: 0.0 };
                     for (sx, syaw) in [(x0, -FRAC_PI_2), (x1, FRAC_PI_2)] {
                         let mut sub = Facade::new();
                         window(&mut sub, c, 0.0, fy, &lw, false);
@@ -513,6 +527,14 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
         }
     }
 
+    if f.recess {
+        let (up, down) = paint;
+        let g = if down != up { s.ground_h } else { 0.0 };
+        if g > 0.0 {
+            f.wall(-hw, 0.0, hw, g, down);
+        }
+        f.wall(-hw, g, hw, h, up);
+    }
     if side != Side::Front {
         // door, sign and partner sockets belong to the main front
         f.m.sockets.clear();
@@ -535,7 +557,7 @@ fn passage_axis(face: &spec::Face, xs: &[f32]) -> Option<usize> {
 fn end_wall(m: &mut Mesh, s: &Spec, c: &Paint, yaw: f32, x: f32, simple: bool) {
     let mut f = Facade::new();
     let n = (s.d / 4.5).floor().max(1.0) as usize;
-    let win = Window { w: 1.0, h: 1.3, sill: 0.95, head: spec::Head::Plain, bars: spec::Bars::None, frame: 0.08, ledge: true };
+    let win = Window { w: 1.0, h: 1.3, sill: 0.95, head: spec::Head::Plain, bars: spec::Bars::None, frame: 0.08, ledge: true, surround: 0.0 };
     for st in 0..s.storeys {
         let fy = s.floor(st);
         for i in 0..n {

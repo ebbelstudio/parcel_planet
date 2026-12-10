@@ -1,0 +1,531 @@
+{
+ "_doc": "The street of referenzen/stadtbild/05-strasse-nah.jpg with game models. x runs along the row of houses from its left end, z out from the fronts towards the street, metres; yaw in degrees, 0 = the model's front (glTF +Z) towards the street, 90 = towards +x. Models: 'props:<id>' from pp-procgen props, 'asset:<path>' under assets/models/, 'house:<id>' from pp-procgen houses. Read by tools/procgen-sheet/street_scene.py.",
+ "reference": "referenzen/stadtbild/05-strasse-nah.jpg",
+ "opposite_z": 24.0,
+ "opposite": [
+  {
+   "id": "haus_04",
+   "x": 26.0
+  },
+  {
+   "id": "haus_01",
+   "x": 34.0
+  }
+ ],
+ "camera": {
+  "az": -37,
+  "el": 40,
+  "focus": [
+   20.0,
+   6.5
+  ],
+  "height": 6.0,
+  "ortho": 30.0
+ },
+ "houses": [
+  "haus_01",
+  "haus_02",
+  "haus_03",
+  "haus_04",
+  "haus_05",
+  "haus_01",
+  "haus_03"
+ ],
+ "ground": [
+  {
+   "rect": [
+    -60,
+    -2,
+    110,
+    6.0
+   ],
+   "color": "#D8CEC6",
+   "y": 0.0,
+   "_": "pavement slabs"
+  },
+  {
+   "rect": [
+    -60,
+    6.0,
+    110,
+    7.0
+   ],
+   "color": "#A9A39B",
+   "y": 0.005,
+   "_": "cobble strip"
+  },
+  {
+   "rect": [
+    -60,
+    7.0,
+    110,
+    11.2
+   ],
+   "color": "#CFC4BA",
+   "y": 0.0,
+   "_": "furniture strip"
+  },
+  {
+   "rect": [
+    -60,
+    11.2,
+    110,
+    11.5
+   ],
+   "color": "#C9C3B8",
+   "y": 0.12,
+   "_": "kerb"
+  },
+  {
+   "rect": [
+    -60,
+    11.5,
+    110,
+    24.0
+   ],
+   "color": "#8E8A85",
+   "y": -0.02,
+   "_": "street, cobbles"
+  },
+  {
+   "rect": [
+    -60,
+    13.0,
+    110,
+    19.0
+   ],
+   "color": "#7C7A78",
+   "y": -0.015,
+   "_": "tram lane"
+  },
+  {
+   "rect": [
+    -1,
+    7.0,
+    9,
+    11.2
+   ],
+   "color": "#A9A39B",
+   "y": 0.006,
+   "_": "loading bay, cobbles"
+  },
+  {
+   "rect": [
+    12,
+    19.5,
+    12.6,
+    24
+   ],
+   "color": "#F4F1EA",
+   "y": -0.01
+  },
+  {
+   "rect": [
+    13.2,
+    19.5,
+    13.8,
+    24
+   ],
+   "color": "#F4F1EA",
+   "y": -0.01
+  },
+  {
+   "rect": [
+    14.4,
+    19.5,
+    15.0,
+    24
+   ],
+   "color": "#F4F1EA",
+   "y": -0.01
+  },
+  {
+   "rect": [
+    15.6,
+    19.5,
+    16.2,
+    24
+   ],
+   "color": "#F4F1EA",
+   "y": -0.01
+  },
+  {
+   "rect": [
+    -60,
+    13.819999999999999,
+    110,
+    13.94
+   ],
+   "color": "#55524F",
+   "y": -0.008,
+   "_": "tram rail in the pavement (no game model)"
+  },
+  {
+   "rect": [
+    -60,
+    15.26,
+    110,
+    15.38
+   ],
+   "color": "#55524F",
+   "y": -0.008,
+   "_": "tram rail in the pavement (no game model)"
+  },
+  {
+   "rect": [
+    -60,
+    16.62,
+    110,
+    16.74
+   ],
+   "color": "#55524F",
+   "y": -0.008,
+   "_": "tram rail in the pavement (no game model)"
+  },
+  {
+   "rect": [
+    -60,
+    18.06,
+    110,
+    18.179999999999996
+   ],
+   "color": "#55524F",
+   "y": -0.008,
+   "_": "tram rail in the pavement (no game model)"
+  }
+ ],
+ "objects": [
+  {
+   "model": "asset:veh/veh_tram_a_v02.glb",
+   "x": 36,
+   "z": 14.6,
+   "yaw": 270,
+   "_": "tram, heading to -x",
+   "firm": "#F2C230"
+  },
+  {
+   "model": "asset:veh/veh_van_a_v01.glb",
+   "x": 4.5,
+   "z": 9.0,
+   "yaw": 90,
+   "_": "van, rear doors to -x (should stand open)",
+   "firm": "#E2614A"
+  },
+  {
+   "model": "asset:veh/veh_car_mid_a_v02.glb",
+   "x": 38,
+   "z": 8.6,
+   "yaw": 300,
+   "_": "blue car parked",
+   "firm": "#5C86B8"
+  },
+  {
+   "model": "asset:veh/veh_car_poor_a_v02.glb",
+   "x": 27,
+   "z": 21.5,
+   "yaw": 90,
+   "firm": "#5C86B8"
+  },
+  {
+   "model": "props:tree_grate",
+   "x": 12.5,
+   "z": 9.3
+  },
+  {
+   "model": "props:tree_medium_0",
+   "x": 12.5,
+   "z": 9.3
+  },
+  {
+   "model": "props:tree_grate",
+   "x": 21.0,
+   "z": 8.6
+  },
+  {
+   "model": "props:tree_medium_1",
+   "x": 21.0,
+   "z": 8.6
+  },
+  {
+   "model": "props:tree_grate",
+   "x": 31.5,
+   "z": 7.6
+  },
+  {
+   "model": "props:tree_medium_2",
+   "x": 31.5,
+   "z": 7.6
+  },
+  {
+   "model": "props:parcel_locker",
+   "x": 16.5,
+   "z": 8.6,
+   "yaw": 0
+  },
+  {
+   "model": "props:bench",
+   "x": 17.5,
+   "z": 10.6,
+   "yaw": 0
+  },
+  {
+   "model": "props:bench",
+   "x": 27.5,
+   "z": 9.8,
+   "yaw": 0
+  },
+  {
+   "model": "props:litter_bin",
+   "x": 19.5,
+   "z": 10.7
+  },
+  {
+   "model": "props:litter_bin",
+   "x": 25.0,
+   "z": 9.6
+  },
+  {
+   "model": "props:lamp",
+   "x": 26.0,
+   "z": 9.0,
+   "yaw": 0
+  },
+  {
+   "model": "props:post_lantern",
+   "x": 2.0,
+   "z": 10.4
+  },
+  {
+   "model": "props:post_lantern",
+   "x": 11.0,
+   "z": 11.0
+  },
+  {
+   "model": "props:post_lantern",
+   "x": 34.5,
+   "z": 4.6
+  },
+  {
+   "model": "props:bollard",
+   "x": 9.0,
+   "z": 11.0
+  },
+  {
+   "model": "props:bollard",
+   "x": 10.5,
+   "z": 11.0
+  },
+  {
+   "model": "props:bollard",
+   "x": 14.5,
+   "z": 11.0
+  },
+  {
+   "model": "props:bollard",
+   "x": 20.0,
+   "z": 11.0
+  },
+  {
+   "model": "props:bollard",
+   "x": 23.0,
+   "z": 11.0
+  },
+  {
+   "model": "props:bollard",
+   "x": 0.5,
+   "z": 11.0
+  },
+  {
+   "model": "props:bicycle_0",
+   "x": 25.6,
+   "z": 6.4,
+   "yaw": 0
+  },
+  {
+   "model": "props:bicycle_1",
+   "x": 26.4,
+   "z": 6.4,
+   "yaw": 0
+  },
+  {
+   "model": "props:cafe_table",
+   "x": 18.2,
+   "z": 2.4
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 17.5,
+   "z": 2.4,
+   "yaw": 90
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 18.9,
+   "z": 2.4,
+   "yaw": 270
+  },
+  {
+   "model": "props:cafe_table",
+   "x": 20.6,
+   "z": 3.4
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 19.9,
+   "z": 3.4,
+   "yaw": 90
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 21.3,
+   "z": 3.4,
+   "yaw": 270
+  },
+  {
+   "model": "props:cafe_table",
+   "x": 22.6,
+   "z": 2.0
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 21.9,
+   "z": 2.0,
+   "yaw": 90
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 23.3,
+   "z": 2.0,
+   "yaw": 270
+  },
+  {
+   "model": "props:cafe_table",
+   "x": 24.4,
+   "z": 3.6
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 23.7,
+   "z": 3.6,
+   "yaw": 90
+  },
+  {
+   "model": "props:cafe_chair",
+   "x": 25.1,
+   "z": 3.6,
+   "yaw": 270
+  },
+  {
+   "model": "props:a_board",
+   "x": 14.2,
+   "z": 1.6,
+   "yaw": 0
+  },
+  {
+   "model": "props:pot_plant_0",
+   "x": 9.2,
+   "z": 0.7
+  },
+  {
+   "model": "props:pot_plant_1",
+   "x": 26.6,
+   "z": 0.7
+  },
+  {
+   "model": "props:pot_plant_2",
+   "x": 29.0,
+   "z": 0.7
+  },
+  {
+   "model": "props:pot_plant_0",
+   "x": 3.0,
+   "z": 0.7
+  },
+  {
+   "model": "asset:chr/chr_mid_m_a_v01.glb",
+   "x": 3.0,
+   "z": 6.0,
+   "yaw": 300,
+   "_": "courier with parcel"
+  },
+  {
+   "model": "asset:prop/prop_parcel_m_a_v02.glb",
+   "x": 3.0,
+   "z": 6.35,
+   "y": 1.0,
+   "yaw": 300
+  },
+  {
+   "model": "asset:chr/chr_mid_m_b_v01.glb",
+   "x": 30.5,
+   "z": 3.4,
+   "yaw": 300,
+   "_": "courier with parcel"
+  },
+  {
+   "model": "asset:prop/prop_parcel_s_a_v02.glb",
+   "x": 30.5,
+   "z": 3.75,
+   "y": 1.0,
+   "yaw": 300
+  },
+  {
+   "model": "asset:chr/chr_mid_f_a_v01.glb",
+   "x": 36.5,
+   "z": 4.5,
+   "yaw": 270
+  },
+  {
+   "model": "asset:chr/chr_mid_f_b_v01.glb",
+   "x": 42.0,
+   "z": 2.0,
+   "yaw": 90
+  },
+  {
+   "model": "asset:chr/chr_mid_f_c_v01.glb",
+   "x": 12.0,
+   "z": 11.4,
+   "yaw": 0
+  },
+  {
+   "model": "asset:chr/chr_mid_f_d_v01.glb",
+   "x": 21.4,
+   "z": 6.0,
+   "yaw": 90,
+   "_": "cyclist (stands beside the bike)"
+  },
+  {
+   "model": "props:bicycle_2",
+   "x": 21.0,
+   "z": 5.6,
+   "yaw": 90
+  },
+  {
+   "model": "asset:chr/chr_mid_m_c_v01.glb",
+   "x": 17.5,
+   "z": 2.4,
+   "yaw": 90,
+   "_": "café guest (standing, no seated pose)"
+  },
+  {
+   "model": "asset:chr/chr_mid_f_e_v01.glb",
+   "x": 21.3,
+   "z": 3.4,
+   "yaw": 270,
+   "_": "café guest"
+  },
+  {
+   "model": "asset:chr/chr_mid_m_d_v01.glb",
+   "x": 23.7,
+   "z": 3.6,
+   "yaw": 90,
+   "_": "café guest"
+  }
+ ],
+ "sun": [
+  38,
+  -62
+ ],
+ "sky_strength": 0.6,
+ "sun_energy": 3.3
+}

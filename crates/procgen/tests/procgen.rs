@@ -725,13 +725,14 @@ fn houses_differ_by_key_and_repeat_by_seed() {
     assert_ne!(a.positions, building::house(kit(), 8, &lot).positions);
 }
 
-/// The three reference houses (referenzen/haeuser) are written as data and
+/// The reference houses (referenzen/haeuser, the street picture
+/// referenzen/stadtbild/05-strasse-nah) are written as data and
 /// build into whole houses inside the budget, with door, mailbox and a shop.
 #[test]
 fn the_reference_houses_build_from_their_descriptions() {
     let templates = building::templates(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
     let ids: Vec<&str> = templates.iter().map(|(id, _)| id.as_str()).collect();
-    assert_eq!(ids, ["haus_02", "haus_03", "haus_04"]);
+    assert_eq!(ids, ["haus_01", "haus_02", "haus_03", "haus_04", "haus_05"]);
     for (id, spec) in templates {
         let (w, d) = (spec.w, spec.d);
         let design = Design::of_spec(spec, Use::HomeShop, 1);
@@ -835,7 +836,8 @@ fn sheds_fill_their_footprint_and_stay_small() {
 #[test]
 fn corner_houses_dress_the_side_on_the_second_street() {
     for lot in lots().into_iter().take(60) {
-        let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 + 0.05 && p[1] < 8.0).count();
+        // windows sit in openings, so their reveals reach behind the wall plane
+        let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 - 0.3 && p[1] < 8.0).count();
         let (plain, corner) = (Lot { open_left: true, ..lot }, lot.corner(true));
         assert!(relief(&corner) >= 60 && relief(&corner) > relief(&plain), "key {}: {} against {}", lot.key, relief(&corner), relief(&plain));
         let m = building::house(kit(), 7, &corner);
@@ -956,7 +958,7 @@ fn houses_work_at_the_sizes_measured_in_real_towns() {
             let design = Design::roll(kit(), 7, &lot);
             let m = building::build(kit(), 7, &design);
             let b = m.bounds().expect("not empty");
-            assert!(m.triangle_count() <= if w > 14.0 { 5200 } else { 4000 }, "{w} x {d} m, key {}: {} triangles", lot.key, m.triangle_count());
+            assert!(m.triangle_count() <= if w > 14.0 { 6000 } else { 4400 }, "{w} x {d} m, key {}: {} triangles", lot.key, m.triangle_count());
             assert!(b.max[2] <= d / 2.0 + 1.6 && b.min[2] >= -d / 2.0 - 1.6, "{w} x {d} m: depth {} to {}", b.min[2], b.max[2]);
             if !open_left {
                 assert!((b.max[0] - w / 2.0).abs() < 1e-4);

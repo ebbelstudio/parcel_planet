@@ -58,6 +58,8 @@ fn main() {
             };
             std::fs::create_dir_all(dir).expect("create output folder");
             for (id, spec) in procgen::building::templates(&content::repo_root()) {
+                // the footprint, for scenes that stand houses wall to wall
+                std::fs::write(format!("{dir}/{id}.json"), format!("{{\"w\": {}, \"d\": {}}}", spec.w, spec.d)).expect("write footprint");
                 let design = procgen::building::Design::of_spec(spec, procgen::building::Use::HomeShop, 1);
                 let full = procgen::building::build(&kit, seed, &design);
                 let far = procgen::building::build(&kit, seed, &design.simplified());
@@ -66,6 +68,43 @@ fn main() {
                 let b = full.bounds().map(|b| b.size()).unwrap_or([0.0; 3]);
                 println!("{id}: {} triangles, far {} triangles, {:.2} x {:.2} x {:.2} m", full.triangle_count(), far.triangle_count(), b[0], b[1], b[2]);
             }
+        }
+        Some("props") => {
+            // street props as the client builds them (crates/client/src/world/code_models.rs),
+            // for scenes rendered outside the game (tools/procgen-sheet/street_scene.py)
+            let Some(dir) = args.get(1).filter(|a| !a.starts_with("--")) else {
+                eprintln!("usage: pp-procgen props <dir> [--seed=N]");
+                std::process::exit(2);
+            };
+            std::fs::create_dir_all(dir).expect("create output folder");
+            use procgen::nature::Tree;
+            let mut props: Vec<(String, procgen::Mesh)> = vec![
+                ("bench".into(), procgen::town::park_bench(&kit)),
+                ("litter_bin".into(), procgen::town::litter_bin(&kit)),
+                ("bollard".into(), procgen::town::bollard(&kit)),
+                ("postbox".into(), procgen::town::postbox(&kit)),
+                ("tree_grate".into(), procgen::town::tree_grate(&kit)),
+                ("parcel_locker".into(), procgen::street::parcel_locker(&kit, 5)),
+                ("cafe_table".into(), procgen::street::cafe_table(&kit)),
+                ("cafe_chair".into(), procgen::street::cafe_chair(&kit)),
+                ("a_board".into(), procgen::street::a_board(&kit)),
+                ("post_lantern".into(), procgen::street::post_lantern(&kit)),
+                ("lamp".into(), procgen::linear::lamp(&kit, seed, 1)),
+                ("track".into(), procgen::linear::track(&kit, seed, &[[-40.0, 0.0], [40.0, 0.0]], 0, 1)),
+            ];
+            for v in 0..5 {
+                props.push((format!("bicycle_{v}"), procgen::street::bicycle(&kit, seed, v)));
+            }
+            for v in 0..3 {
+                props.push((format!("pot_plant_{v}"), procgen::street::pot_plant(&kit, seed, v)));
+                props.push((format!("planter_{v}"), procgen::town::planter(&kit, seed, v)));
+                props.push((format!("tree_small_{v}"), procgen::nature::tree(&kit, seed, Tree::Ball(0), v)));
+                props.push((format!("tree_medium_{v}"), procgen::nature::tree(&kit, seed, Tree::Ball(1), v)));
+            }
+            for (id, m) in &props {
+                std::fs::write(format!("{dir}/{id}.glb"), procgen::glb::to_glb(m, &kit.palette, id)).expect("write glb");
+            }
+            println!("{} props in {dir}", props.len());
         }
         Some("bench") => {
             let mut times: Vec<(String, f64, usize)> = Vec::new();

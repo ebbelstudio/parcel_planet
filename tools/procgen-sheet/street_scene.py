@@ -1,14 +1,18 @@
-# A row of code-built houses with the camera and light of the street
-# reference picture, beside that picture.
+# A street scene of game models with the camera and light of a reference
+# picture, rendered without a window and put beside that picture.
 #
-# blender -b -P tools/procgen-sheet/street_scene.py -- <out.png> <ref.jpg> <a.glb> <b.glb> ... [--az=-52] [--el=34] [--scale=1.0]
+# blender -b -P tools/procgen-sheet/street_scene.py -- <out.png> <ref.jpg> <scene.json> <houses_dir> <props_dir> <models_dir>
 #
-# The houses stand wall to wall along glTF +X in the given order (the first
-# is nearest the camera, bottom left in the picture), fronts to glTF +Z onto
-# a pavement and a street. Orthographic camera from the front left above,
-# a warm sun from the front right, soft sky light. Writes the reference on
-# the left and the render on the right, both at the reference's size.
+# scene.json (tools/procgen-sheet/scenes/): the row of houses (`houses`,
+# wall to wall from x = 0, fronts at z = 0), the houses across the street
+# (`opposite`, fronts towards the row at `opposite_z`), ground plates
+# (`ground`) and models (`objects`). x runs along the row, z out from the
+# fronts; yaw 0 turns a model's front (glTF +Z) to +z, 90 to +x. Writes the
+# reference on the left and the render on the right at the reference's
+# size, and the render alone beside it (<out>.render.png).
+import json
 import math
+import os
 import sys
 
 import bpy
@@ -16,22 +20,18 @@ import numpy as np
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
-opts = dict(a[2:].split("=", 1) for a in argv if a.startswith("--"))
-args = [a for a in argv if not a.startswith("--")]
-out, ref, glbs = args[0], args[1], args[2:]
-AZ = float(opts.get("az", "-52"))
-EL = float(opts.get("el", "34"))
-ZOOM = float(opts.get("scale", "1.0"))
+out, ref, scene_path, houses_dir, props_dir, models_dir = argv[:6]
+S = json.load(open(scene_path))
+CAM = S["camera"]
+SIZE = int(S.get("size", 1024))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
 
-def load(path):
-    before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=path)
-    objs = [o for o in bpy.data.objects if o not in before]
-    return [o for o in objs if o.parent is None], [o for o in objs if o.type == "MESH"]
+def srgb(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
 
 
 def bbox(meshes):
@@ -41,60 +41,114 @@ def bbox(meshes):
     return lo, hi
 
 
-# glTF +X is Blender +X, glTF +Z (front) is Blender -Y
-x = 0.0
-all_meshes = []
-fronts = []
-for path in glbs:
+cache = {}
+
+
+def load(path):
+    """Roots and meshes of a fresh copy of the glTF at `path`."""
+    if path not in cache:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=path)
+        objs = [o for o in bpy.data.objects if o not in before]
+        cache[path] = objs
+        return [o for o in objs if o.parent is None], [o for o in objs if o.type == "MESH"]
+    src = cache[path]
+    copies = {}
+    for o in src:
+        c = o.copy()
+        scene.collection.objects.link(c)
+        copies[o] = c
+    for o, c in copies.items():
+        if o.parent in copies:
+            c.parent = copies[o.parent]
+    objs = list(copies.values())
+    return [o for o in objs if o.parent is None], [o for o in objs if o.type == "MESH"]
+
+
+def place(path, x, z, yaw=0.0, y=0.0, align_left=False):
+    """Scene (x, z) is Blender (x, -z); the glTF importer has already turned
+    glTF +Z (front) to Blender -Y, which is scene +z."""
     roots, meshes = load(path)
-    lo, hi = bbox(meshes)
-    w = hi.x - lo.x
-    # party walls: the plot is the body between the walls; take the width
-    # at the ground, not the overhangs
     for r in roots:
-        r.location.x += x - lo.x
+        r.rotation_mode = "XYZ"
+        r.rotation_euler.z += math.radians(yaw)
+        r.location = Vector((x, -z, y)) + r.location
     bpy.context.view_layer.update()
-    lo, hi = bbox(meshes)
-    fronts.append(lo.y)
-    all_meshes += meshes
-    x += w
-lo, hi = bbox(all_meshes)
-front_y = min(fronts)
+    if align_left:
+        lo, _ = bbox(meshes)
+        for r in roots:
+            r.location.x += x - lo.x
+        bpy.context.view_layer.update()
+    return meshes
 
 
-def plane(name, x0, x1, y0, y1, z, rgb):
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [], [(0, 1, 2, 3)])
-    mat = bpy.data.materials.new(name)
+def model_path(name):
+    kind, ident = name.split(":", 1)
+    return {"props": f"{props_dir}/{ident}.glb", "asset": f"{models_dir}/{ident}", "house": f"{houses_dir}/{ident}.glb"}[kind]
+
+
+def house(hid, x, z, yaw):
+    """House `hid` with the left end of its footprint (seen from the street)
+    at `x` and its front at `z`; yaw 180 turns it to face -z."""
+    fp = json.load(open(f"{houses_dir}/{hid}.json"))
+    w, d = fp["w"], fp["d"]
+    sgn = 1.0 if yaw == 0 else -1.0
+    # the pivot is the footprint's centre
+    place(model_path(f"house:{hid}"), x + w / 2.0, z - sgn * d / 2.0, yaw)
+    return w
+
+
+x = 0.0
+for hid in S["houses"]:
+    x += house(hid, x, 0.0, 0.0)
+for h in S.get("opposite", []):
+    house(h["id"], h["x"], S["opposite_z"], 180.0)
+
+for g in S.get("ground", []):
+    x0, z0, x1, z1 = g["rect"]
+    y = g.get("y", 0.0)
+    mesh = bpy.data.meshes.new("g")
+    mesh.from_pydata([(x0, -z0, y), (x1, -z0, y), (x1, -z1, y), (x0, -z1, y)], [], [(0, 3, 2, 1)])
+    mat = bpy.data.materials.new("g")
     mat.use_nodes = True
-    mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*rgb, 1.0)
-    mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*srgb(g["color"]), 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.95
     mesh.materials.append(mat)
-    obj = bpy.data.objects.new(name, mesh)
+    obj = bpy.data.objects.new("g", mesh)
     scene.collection.objects.link(obj)
 
+missing = []
+for o in S.get("objects", []):
+    p = model_path(o["model"])
+    if not os.path.exists(p):
+        missing.append(o["model"])
+        continue
+    meshes = place(p, o["x"], o["z"], o.get("yaw", 0.0), o.get("y", 0.0))
+    # firm colour slots: the game paints them per firm at run time
+    if o.get("firm"):
+        for m in meshes:
+            for slot in m.material_slots:
+                if slot.material and slot.material.name.startswith("firm_"):
+                    mat = slot.material.copy()
+                    bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat.use_nodes else None
+                    if bsdf:
+                        bsdf.inputs["Base Color"].default_value = (*srgb(o["firm"]), 1.0)
+                    slot.link = "OBJECT"
+                    slot.material = mat
 
-def srgb(h):
-    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c)
-
-
-# pavement in front of the houses, then the street
-plane("pavement", lo.x - 30, hi.x + 30, front_y - 7.0, hi.y + 20, 0.0, srgb("#D9CFC2"))
-plane("street", lo.x - 30, hi.x + 30, front_y - 40.0, front_y - 7.0, 0.02, srgb("#8A8780"))
-
+# light: warm sun from the front right above, cool soft sky
 world = bpy.data.worlds.new("w")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs[0].default_value = (*srgb("#CFE3F0"), 1.0)
-world.node_tree.nodes["Background"].inputs[1].default_value = 0.75
+world.node_tree.nodes["Background"].inputs[0].default_value = (*srgb(S.get("sky", "#CFE3F0")), 1.0)
+world.node_tree.nodes["Background"].inputs[1].default_value = S.get("sky_strength", 0.7)
 scene.world = world
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy = 4.2
-sun.data.color = srgb("#FFF1DC")
-sun.data.angle = math.radians(3)
-# from the front right above: fronts lit, the left ends in shade, shadows
-# falling to the back left
-sun.rotation_euler = (math.radians(48), 0.0, math.radians(28))
+sun.data.energy = S.get("sun_energy", 4.0)
+sun.data.color = srgb(S.get("sun_color", "#FFF1DC"))
+sun.data.angle = math.radians(2)
+el, az = S.get("sun", [48, 28])
+sun.rotation_euler = (math.radians(el), 0.0, math.radians(az))
 scene.collection.objects.link(sun)
 for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
     try:
@@ -102,45 +156,45 @@ for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
         break
     except TypeError:
         continue
+scene.render.resolution_x = SIZE
+scene.render.resolution_y = SIZE
+scene.view_settings.view_transform = S.get("view_transform", "Standard")
 try:
-    scene.eevee.use_shadows = True
-except AttributeError:
+    scene.view_settings.look = S.get("look", "None")
+except TypeError:
     pass
-scene.render.resolution_x = 1024
-scene.render.resolution_y = 1024
-scene.view_settings.view_transform = "Standard"
-scene.view_settings.look = "None"
 
-center = Vector(((lo.x + hi.x) / 2, front_y + 2.0, (hi.z) * 0.42))
+fx, fz = CAM["focus"]
+center = Vector((fx, -fz, CAM.get("height", 6.0)))
 target = bpy.data.objects.new("target", None)
 target.location = center
 scene.collection.objects.link(target)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 cam.data.type = "ORTHO"
-cam.data.ortho_scale = (hi.x - lo.x) * 0.92 / ZOOM
-cam.data.clip_end = 600.0
+cam.data.ortho_scale = CAM["ortho"]
+cam.data.clip_end = 800.0
 scene.collection.objects.link(cam)
 scene.camera = cam
 con = cam.constraints.new("TRACK_TO")
 con.target = target
 con.track_axis = "TRACK_NEGATIVE_Z"
 con.up_axis = "UP_Y"
-a, e = math.radians(AZ), math.radians(EL)
-cam.location = center + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * 200.0
+a, e = math.radians(CAM["az"]), math.radians(CAM["el"])
+cam.location = center + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * 300.0
 
-tmp = out + ".render.png"
+tmp = out[:-4] + ".render.png"
 scene.render.filepath = tmp
 bpy.ops.render.render(write_still=True)
 
 
 def pixels(path):
     img = bpy.data.images.load(path)
-    if img.size[0] != 1024 or img.size[1] != 1024:
-        img.scale(1024, 1024)
-    p = np.empty(1024 * 1024 * 4, dtype=np.float32)
+    if img.size[0] != SIZE or img.size[1] != SIZE:
+        img.scale(SIZE, SIZE)
+    p = np.empty(SIZE * SIZE * 4, dtype=np.float32)
     img.pixels.foreach_get(p)
     bpy.data.images.remove(img)
-    return p.reshape(1024, 1024, 4)
+    return p.reshape(SIZE, SIZE, 4)
 
 
 sheet = np.concatenate([pixels(ref), pixels(tmp)], axis=1)
@@ -149,4 +203,6 @@ img.pixels.foreach_set(sheet.ravel())
 img.filepath_raw = out
 img.file_format = "PNG"
 img.save()
+if missing:
+    print("missing models:", ", ".join(sorted(set(missing))))
 print("wrote", out)

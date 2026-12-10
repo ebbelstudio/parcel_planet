@@ -1,17 +1,20 @@
 #!/bin/sh
-# The five street reference houses (assets/pipeline/houses/haus_01..05.ron)
-# as one row with the camera and light of referenzen/stadtbild/05-strasse-nah,
-# beside that picture (tools/procgen-sheet/street_scene.py).
-# Usage: tools/procgen-sheet/street_compare.sh <out.png> [scene options, e.g. --az=-52 --el=34 --scale=1.0]
-# The reference is read from the main checkout (referenzen/ is not in git);
-# set PP_REF_ROOT to read it elsewhere.
+# A street reference picture rebuilt with game models, beside the picture:
+# houses from assets/pipeline/houses/, props from pp-procgen props, vehicles
+# and people from assets/models/, laid out by a scene file
+# (tools/procgen-sheet/scenes/*.json, rendered by street_scene.py).
+# Usage: tools/procgen-sheet/street_compare.sh <out.png> [scene.json]
+# The picture is read from the main checkout (referenzen/ is not in git; the
+# scene names it in "reference"); set PP_REF_ROOT to read it elsewhere.
 set -e
-out=${1:?usage: street_compare.sh <out.png> [options]}
-shift
+out=${1:?usage: street_compare.sh <out.png> [scene.json]}
 here=$(cd "$(dirname "$0")/../.." && pwd)
+scene=${2:-$here/tools/procgen-sheet/scenes/strasse-05.json}
 refroot=${PP_REF_ROOT:-$(cd "$(git -C "$here" rev-parse --git-common-dir)/.." && pwd)}
-glb=$(dirname "$out")/glb
-mkdir -p "$glb"
-PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH" cargo run -q -p procgen --bin pp-procgen -- houses "$glb" >/dev/null
-blender -b -P "$here/tools/procgen-sheet/street_scene.py" -- "$out" "$refroot/referenzen/stadtbild/05-strasse-nah.jpg" \
-  "$glb/haus_01.glb" "$glb/haus_02.glb" "$glb/haus_03.glb" "$glb/haus_04.glb" "$glb/haus_05.glb" "$@" 2>&1 | grep -E "^wrote|Error" || true
+work=$(dirname "$out")/work
+mkdir -p "$work/houses" "$work/props"
+export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
+cargo run -q -p procgen --bin pp-procgen -- houses "$work/houses" >/dev/null
+cargo run -q -p procgen --bin pp-procgen -- props "$work/props" >/dev/null
+ref=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['reference'])" "$scene")
+blender -b -P "$here/tools/procgen-sheet/street_scene.py" -- "$out" "$refroot/$ref" "$scene" "$work/houses" "$work/props" "$here/assets/models" 2>&1 | grep -E "^wrote|^missing|Error" || true

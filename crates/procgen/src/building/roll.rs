@@ -93,7 +93,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         Manner::Plaster => ([Head::Hood, Head::Pediment, Head::Plain][weighted(&mut rng, &[3.0, f32::from(lot.wealth), 1.0])], Bars::Tee),
         Manner::Plain => (Head::Plain, if rng.chance(0.6) { Bars::Cross } else { Bars::Tee }),
     };
-    let win = Window { w: ww, h: wh, sill, head, bars, frame: 0.09, ledge: true };
+    let win = Window { w: ww, h: wh, sill, head, bars, frame: 0.09, ledge: true, surround: 0.0 };
     let top_win = (head == Head::Pediment || manner == Manner::Plaster).then_some(Window { head: Head::Plain, ..win });
     let door_bay = match bays {
         1 => 0,

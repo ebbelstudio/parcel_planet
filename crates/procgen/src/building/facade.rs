@@ -16,11 +16,52 @@ pub(crate) struct Facade {
     pub(crate) m: Mesh,
     /// Door leaves: mesh in the leaf frame, hinge on the wall, main door.
     pub(crate) leaves: Vec<(Mesh, V3, bool)>,
+    /// Windows sit in openings of the wall (`x0, y0, x1, y1`) that
+    /// [`Facade::wall`] leaves out; without, they lie on a wall drawn
+    /// elsewhere.
+    pub(crate) recess: bool,
+    pub(crate) holes: Vec<[f32; 4]>,
 }
+
+/// How deep windows sit behind the wall surface.
+pub(crate) const REVEAL: f32 = 0.24;
 
 impl Facade {
     pub(crate) fn new() -> Self {
-        Self { m: Mesh::new(), leaves: Vec::new() }
+        Self { m: Mesh::new(), leaves: Vec::new(), recess: false, holes: Vec::new() }
+    }
+
+    /// A facade whose windows sit in openings of its own wall.
+    pub(crate) fn recessed() -> Self {
+        Self { recess: true, ..Self::new() }
+    }
+
+    /// The wall surface from (`x0`, `y0`) to (`x1`, `y1`) at depth 0,
+    /// leaving out the openings inside it: horizontal bands between the
+    /// tops and bottoms of the openings, each split round the openings that
+    /// cross it.
+    pub(crate) fn wall(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, color: u8) {
+        let eps = 1e-4;
+        let holes: Vec<[f32; 4]> = self.holes.iter().copied().filter(|h| h[0] > x0 - eps && h[2] < x1 + eps && h[1] > y0 - eps && h[3] < y1 + eps).collect();
+        let mut ys: Vec<f32> = vec![y0, y1];
+        ys.extend(holes.iter().flat_map(|h| [h[1], h[3]]));
+        ys.sort_by(f32::total_cmp);
+        ys.dedup_by(|a, b| (*a - *b).abs() < eps);
+        for band in ys.windows(2) {
+            let (ya, yb) = (band[0], band[1]);
+            if yb - ya < eps {
+                continue;
+            }
+            let mut cut: Vec<[f32; 2]> = holes.iter().filter(|h| h[1] <= ya + eps && h[3] >= yb - eps).map(|h| [h[0], h[2]]).collect();
+            cut.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            let mut x = x0;
+            for c in cut.iter().chain(std::iter::once(&[x1, x1])) {
+                if c[0] - x > eps {
+                    self.panel(x, ya, c[0], yb, 0.0, color);
+                }
+                x = x.max(c[1]);
+            }
+        }
     }
 
     /// A door leaf `w` by `h` hinged at (`x`, `y`): a thin slab in `color`
@@ -152,43 +193,69 @@ pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, sim
         f.panel(x0, y0, x1, y1, 0.03, c.glass);
         return;
     }
-    let (fr, depth) = (w.frame, 0.07);
-    // the wall is one surface: the glass lies on it, the frame stands proud
-    f.panel(x0, y0, x1, y1, 0.012, c.glass);
-    // frame around the opening
+    let fr = w.frame;
+    // in an opening: reveals back to the glass, the frame in the opening;
+    // on a wall drawn elsewhere: the glass on the wall, the frame proud
+    let (back, depth) = if f.recess {
+        f.holes.push([x0, y0, x1, y1]);
+        let r = REVEAL;
+        f.m.quad([x0, y0, 0.0], [x0, y0, -r], [x0, y1, -r], [x0, y1, 0.0], c.wall);
+        f.m.quad([x1, y0, -r], [x1, y0, 0.0], [x1, y1, 0.0], [x1, y1, -r], c.wall);
+        f.m.quad([x0, y1, 0.0], [x0, y1, -r], [x1, y1, -r], [x1, y1, 0.0], c.wall);
+        f.m.quad([x0, y0, -r], [x0, y0, 0.0], [x1, y0, 0.0], [x1, y0, -r], c.trim);
+        (-r, -r + 0.06)
+    } else {
+        (0.0, 0.07)
+    };
+    let bz = back + 0.012;
+    f.panel(x0, y0, x1, y1, bz, c.glass);
     if fr > 0.0 {
-        // fronts of the four sides and the reveals into the opening (the
-        // one at the bottom faces down, out of sight); the outer edges are
-        // too thin to see
+        // the frame inside the opening: a ring of four flat sides with the
+        // edges into the glass
         let col = c.frame;
-        f.panel(x0 - fr, y0, x0, y1, depth, col);
-        f.panel(x1, y0, x1 + fr, y1, depth, col);
-        f.panel(x0 - fr, y1, x1 + fr, y1 + fr, depth, col);
-        f.panel(x0 - fr, y0 - fr * 0.5, x1 + fr, y0, depth, col);
-        f.m.quad([x0, y0, depth], [x0, y0, 0.0], [x0, y1, 0.0], [x0, y1, depth], col);
-        f.m.quad([x1, y0, 0.0], [x1, y0, depth], [x1, y1, depth], [x1, y1, 0.0], col);
-        f.m.quad([x0, y1, depth], [x1, y1, depth], [x1, y1, 0.0], [x0, y1, 0.0], col);
+        let (ix0, ix1, iy0, iy1) = if f.recess { (x0 + fr, x1 - fr, y0 + fr, y1 - fr) } else { (x0, x1, y0, y1) };
+        let (ox0, ox1, oy0, oy1) = if f.recess { (x0, x1, y0, y1) } else { (x0 - fr, x1 + fr, y0 - fr * 0.5, y1 + fr) };
+        f.panel(ox0, oy0, ix0, oy1, depth, col);
+        f.panel(ix1, oy0, ox1, oy1, depth, col);
+        f.panel(ix0, iy1, ix1, oy1, depth, col);
+        f.panel(ix0, oy0, ix1, iy0, depth, col);
+        f.m.quad([ix0, iy0, depth], [ix0, iy0, bz], [ix0, iy1, bz], [ix0, iy1, depth], col);
+        f.m.quad([ix1, iy0, bz], [ix1, iy0, depth], [ix1, iy1, depth], [ix1, iy1, bz], col);
+        f.m.quad([ix0, iy1, depth], [ix1, iy1, depth], [ix1, iy1, bz], [ix0, iy1, bz], col);
     }
+    if w.surround > 0.0 {
+        let (s, z) = (w.surround, 0.035);
+        let col = c.stone;
+        f.panel(x0 - s, y0, x0, y1 + s, z, col);
+        f.panel(x1, y0, x1 + s, y1 + s, z, col);
+        f.panel(x0, y1, x1, y1 + s, z, col);
+        f.m.quad([x0 - s, y1 + s, z], [x1 + s, y1 + s, z], [x1 + s, y1 + s, 0.0], [x0 - s, y1 + s, 0.0], col);
+        f.m.quad([x0 - s, y0, 0.0], [x0 - s, y0, z], [x0 - s, y1 + s, z], [x0 - s, y1 + s, 0.0], col);
+        f.m.quad([x1 + s, y0, z], [x1 + s, y0, 0.0], [x1 + s, y1 + s, 0.0], [x1 + s, y1 + s, z], col);
+    }
+    let bar = back + 0.05;
     match w.bars {
         Bars::None => {}
         Bars::Cross => {
-            f.panel(x - 0.03, y0, x + 0.03, y1, 0.03, c.frame);
+            f.panel(x - 0.03, y0, x + 0.03, y1, bar, c.frame);
             let ty = y0 + w.h * 0.62;
-            f.panel(x0, ty - 0.03, x1, ty + 0.03, 0.03, c.frame);
+            f.panel(x0, ty - 0.03, x1, ty + 0.03, bar, c.frame);
         }
         Bars::High => {
-            f.panel(x - 0.03, y0, x + 0.03, y1, 0.03, c.frame);
+            f.panel(x - 0.03, y0, x + 0.03, y1, bar, c.frame);
             let ty = y0 + w.h * 0.76;
-            f.panel(x0, ty - 0.03, x1, ty + 0.03, 0.03, c.frame);
+            f.panel(x0, ty - 0.03, x1, ty + 0.03, bar, c.frame);
         }
         Bars::Tee => {
             let ty = y0 + w.h * 0.7;
-            f.panel(x - 0.03, y0, x + 0.03, ty, 0.03, c.frame);
-            f.panel(x0, ty - 0.03, x1, ty + 0.03, 0.03, c.frame);
+            f.panel(x - 0.03, y0, x + 0.03, ty, bar, c.frame);
+            f.panel(x0, ty - 0.03, x1, ty + 0.03, bar, c.frame);
         }
     }
     if w.ledge {
-        f.ledge(x0 - fr - 0.06, y0 - fr * 0.5 - 0.1, x1 + fr + 0.06, y0 - fr * 0.5, 0.14, false, c.trim);
+        // a sill standing well out of the wall
+        let (o, sy) = (w.surround.max(fr * 0.5) + 0.08, if f.recess { y0 } else { y0 - fr * 0.5 });
+        f.block(x0 - o, sy - 0.12, x1 + o, sy, 0.0, 0.18, c.trim, true);
     }
     match w.head {
         Head::Plain => {}

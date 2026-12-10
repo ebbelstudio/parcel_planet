@@ -255,6 +255,9 @@ pub struct Window {
     /// A sill below the glass.
     #[serde(default = "d_true")]
     pub ledge: bool,
+    /// Width of a flat stone surround round the opening; none at 0.
+    #[serde(default)]
+    pub surround: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
