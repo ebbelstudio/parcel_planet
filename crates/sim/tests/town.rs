@@ -68,7 +68,7 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             BlockKind::Market | BlockKind::Square => "#d8c9a8",
             BlockKind::Park => "#9cc47a",
             BlockKind::Green => "#b9d49a",
-            BlockKind::Water => "#a9cbe0",
+            BlockKind::Water => "#b9d49a",
             BlockKind::Rails => "#b5b0a8",
             // Land of a housing block that no plot holds is its common
             // inside: a paved court in the core, trees and grass outside.
