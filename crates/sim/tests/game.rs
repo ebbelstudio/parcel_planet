@@ -282,16 +282,26 @@ fn price_tiers_and_bad_commands() {
 
 #[test]
 fn save_and_load_continue_identically() {
-    let mut a = new_game(5);
-    let ticks = day(&a) / 3;
-    run(&mut a, ticks);
-    let save = a.save();
-    let mut b = Game::load(&save, content()).expect("loads");
+    // A town at 7:30 in the morning: cars on the road and parked, people
+    // on foot. Covers traffic, parking stands and walks as well, which had
+    // tests of their own before (merged 10.12.2026).
+    let mut s = settings(11);
+    s.citizens = Some(3000);
+    let mut a = Game::new(s, content()).expect("game starts").0;
+    run(&mut a, 7 * 360 + 180);
+    assert!(!a.trips().is_empty(), "cars on the road at 7:30");
+    assert!(!a.walks().is_empty(), "people on foot at 7:30");
+    let mut b = Game::load(&a.save(), content()).expect("loads");
     assert_eq!(a.checksum(), b.checksum());
-    let ticks = day(&a);
-    run(&mut a, ticks);
-    run(&mut b, ticks);
-    assert_eq!(a.checksum(), b.checksum());
+    assert_eq!(a.state().cars.stand, b.state().cars.stand);
+    let parking = |g: &Game| g.query("city.parking", &json!({"city": 0})).unwrap();
+    // one hour of rush hour, then on past midnight into the next day
+    for ticks in [360, day(&a) - 8 * 360 + 180] {
+        run(&mut a, ticks);
+        run(&mut b, ticks);
+        assert_eq!(a.checksum(), b.checksum());
+        assert_eq!(parking(&a), parking(&b));
+    }
     assert!(b.check_invariants().is_empty());
 }
 
