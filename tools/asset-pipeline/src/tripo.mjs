@@ -3,7 +3,7 @@
 // so there is no API key and no HTTP client here: `tripoRequest` builds the request
 // Claude sends, `importTripo` takes the GLB Tripo delivered, turns it to the house
 // frame and logs it, `fitKit` places a kit module on the grid.
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { PIPELINE_DIR, REPO, buildPrompt, loadModel, loadStyle } from './config.mjs';
@@ -95,4 +95,41 @@ export function fitKit(id) {
   const result = JSON.parse(line.slice(8));
   writeFileSync(join(rawDir(id), 'kit_fit.json'), JSON.stringify(result, null, 2) + '\n');
   return result;
+}
+
+/**
+ * A figure Tripo rigged (assets/raw/<id>/tripo_rigged.glb, Mixamo bone names) becomes
+ * the rig the clip pipeline reads, assets/raw/<id>/rig/rigged.glb: tripo_rig_fit.py
+ * turns it to the house frame, folds the fingers into the hands and thins the mesh,
+ * then the texture is snapped to the palette like in `process`.
+ */
+export async function fitRig(id) {
+  const model = loadModel(id);
+  const src = join(rawDir(id), 'tripo_rigged.glb');
+  if (!existsSync(src)) throw new Error(`${id}: no tripo_rigged.glb in ${rawDir(id)}`);
+  const rigHeight = JSON.parse(readFileSync(join(PIPELINE_DIR, 'animation.json'), 'utf8')).rig.height_m;
+  const dir = join(rawDir(id), 'rig');
+  mkdirSync(dir, { recursive: true });
+  const out = join(dir, 'rigged.glb');
+  const line = blender('tripo_rig_fit.py', [src, out, String(model.target_polycount), String(rigHeight)]).split('\n').find((l) => l.startsWith('RIG_FIT'));
+  if (!line) throw new Error(`${id}: tripo_rig_fit.py reported nothing`);
+  const [, triangles, bones] = line.split(' ').map(Number);
+  const { default: sharp } = await import('sharp');
+  const { io } = await import('./mesh.mjs');
+  const { Palette } = await import('./palette.mjs');
+  const { remapColors } = await import('./process.mjs');
+  const palette = Palette.load();
+  const size = model.texture_size ?? loadStyle().post.texture_size;
+  const doc = await io().read(out);
+  for (const texture of doc.getRoot().listTextures()) {
+    const { data, info } = await sharp(Buffer.from(texture.getImage())).resize(size, size, { kernel: 'lanczos3' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    palette.snapPixels(data, info.channels);
+    remapColors(data, info.channels, palette, model.palette_remap);
+    texture.setImage(await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }).png({ palette: false }).toBuffer()).setMimeType('image/png');
+  }
+  await io().write(out, doc);
+  appendTaskLog(id, { step: 'tripo-rig', source: 'tripo_rigged.glb', triangles, bones });
+  const { writeMeta } = await import('./meta.mjs');
+  writeMeta(model, { rotate_y_deg: 0, scale: [1, 1, 1] });
+  return { id, triangles, bones, out };
 }

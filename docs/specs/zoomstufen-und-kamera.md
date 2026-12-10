@@ -59,7 +59,7 @@ Einfache Gebäudefassungen, Blockkörper, Stadtfleck, Felder, Wald und Muster ba
 
 ## Licht
 
-Nach der Straßenvorlage stadtbild/05 (Keith, 10.12.2026): warme Sonne auf 49 Grad, das Umgebungslicht in der Palettenfarbe `sky_lilac`, damit Schatten violett statt schwarz werden. Gemessen im Straßenbild (preset street, 40 m): Schatten zu Sonne auf hellem Pflaster 0,51 / 0,49 / 0,68 (Rot, Grün, Blau), Vorlage 0,49 / 0,49 / 0,70. Werte: `sun_elevation_deg`, `sky_color`, `ambient_brightness` in `crates/client/world-style.ron`. Offen: sichtbare Kontaktschatten (die Umgebungsverdeckung der Kamera fällt kaum auf).
+Nach der Straßenvorlage stadtbild/05 (Keith, 10.12.2026): warme Sonne auf 49 Grad mit 4.000 lx, das Umgebungslicht in der Palettenfarbe `sky_lilac` mit 970, damit Schatten violett statt schwarz werden. Keine Tonkurve am Tag (`tonemapping: "none"`): Die Kurve hat Backstein und Putz grau und dunkel gemacht. Kontaktschatten im Bild (`contact_shadows`) für Hausfüße, Räder und Möbel. Gemessen im Straßenbild (preset street, 40 m, Mittag): heller Platz in der Sonne #E1CCC7, im Schatten #686081, Verhältnis 0,46 / 0,47 / 0,65; Vorlage #E3C9BB und #6E6284, Verhältnis 0,49 / 0,49 / 0,70. Geprüft im Bild: Stadt aus 600 m, Nacht mit Laternen, Orbit. Entschieden (Keith, 10.12.2026): Es bleibt bei `sky_lilac`; ein graueres Umgebungslicht #CBB8CC traf das besonnte Pflaster genauer, machte die Schatten aber grau.
 
 ## Himmel
 
