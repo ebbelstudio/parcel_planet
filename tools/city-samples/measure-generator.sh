@@ -10,7 +10,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="$data/generated"
 mkdir -p "$out/samples" "$out/metrics"
 PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH" PP_SAMPLES_DIR="$out/samples" \
-    cargo test -q -p sim --test town dump_city_samples -- --ignored >/dev/null
+    cargo test -q -p sim --test sim_tests town::dump_city_samples -- --ignored >/dev/null
 py="$data/.venv/bin/python"
 "$py" "$here/analyze.py" "$out" --force >/dev/null
 "$py" "$here/aggregate.py" "$out" "$out/summary.json" >/dev/null
