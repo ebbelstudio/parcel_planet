@@ -498,6 +498,12 @@ Nach Spur 0 fasst keine Spur `game.rs`, `query.rs`, `command.rs`, `event.rs` ode
 
 Gleichzeitig arbeiten damit nach Spur 0 bis zu 19 Threads, davon 15 am Code.
 
+### Abnahmekriterien je Spur
+
+Zu jeder Spur gibt es eine Datei mit prüfbaren Abnahmekriterien unter `docs/specs/sendungskette-abnahme/` (`spur-0.md`, `spur-a.md` bis `spur-s.md`, zusammen 1.639 Kriterien; Übersicht in der Datei README.md dort). Jedes Kriterium nennt Ausgangslage, Handlung, erwartetes Ergebnis, Prüfweg und Teststufe. Wer eine Spur baut, liest diese Spec und die Datei seiner Spur; eine Spur ist abgenommen, wenn alle ihre Kriterien nachgewiesen sind.
+
+Werte und Namen, die dort als VORSCHLAG markiert sind, sind nicht entschieden. Die offenen Fragen aller Spuren stehen mit Empfehlung in `docs/specs/sendungskette-abnahme/rueckfragen.md` und liegen Keith seit dem 10.12.2026 vor; was er entscheidet, wird hier und in der Datei der Spur nachgezogen.
+
 ### Neue Modelle und Bauteile
 
 | Per | Was |
@@ -510,6 +516,8 @@ Was davon schon in der Tripo-Assetliste steht, klärt der Thread der Assetliste;
 ### Referenzbilder
 
 Je ein Bild im Stil des Styleguides: Postschalter im Kiosk mit Schlange; Postshop im Laden; Briefkasten und Abholung am Gehweg; Entladen am Tor mit Teleskopband; Packen eines Containers am Tor; Terminaltor mit Lkw und Ladegerät; Kai-Kran lädt das Schiff, nah; Entladen im Zielhafen mit Zollhof; kleiner Standort bei einer Kleinstadt am Morgen; Zustellung an der Tür mit Paket auf der Schwelle; Baumodus mit gezogenen Wänden und Raumstilen. Vorhandene Vorbilder: logistik/01 bis 05 und stadtbild/05.
+
+Keith, 10.12.2026: Für alles, was dargestellt wird, entsteht ein Referenzbild, nicht nur je Station. Die Bestandsaufnahme steht in `docs/specs/sendungskette-abnahme/spur-r.md`: 53 sichtbare Dinge der Spec mit dem vorhandenen Bild und einem Urteil, ob es das Ding wirklich zeigt, dazu die Liste der 35 neuen Motive mit Dateiname, Kamera, Stilreferenz und Merkmalliste (die elf Motive oben und 24 weitere: Blätter für Bauteile, Behälter, Fahrzeuge, Figuren und Firmenauftritt, Nahszenen, Störfälle, ferne Zoomstufen, Oberfläche). Die Dateinamen dort gelten für alle Spuren. Die Tabelle unter „Welt, Kamera und Referenzbilder“ überschätzt den Bestand an vier Stellen (logistik/01-bauteile ist ein Gebäudeschnitt, logistik/04 und 05 sind Fernblicke, zoom/01 zeigt keine Symbole, einzelne Lkw sind in zoom/02 und 03 nicht erkennbar); sie wird berichtigt, sobald Keith die Liste freigegeben hat.
 
 ## Engine oder Spiel
 
