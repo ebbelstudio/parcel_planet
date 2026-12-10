@@ -18,7 +18,8 @@ use crate::mesh::{cross, dot, norm, V3};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Pattern {
-    /// Cobbles in offset rows, the stones of different lengths.
+    /// Cobbles in offset rows at true size, the stones of different
+    /// lengths (kept for close-up scenes; the game lays `CobbleRowsLarge`).
     CobbleRows = 1,
     /// Small cobbles laid in arcs.
     CobbleArcs = 2,
@@ -32,8 +33,8 @@ pub enum Pattern {
     Slate = 6,
     /// Window glass: lighter at the top, one tile per pane.
     Glass = 7,
-    /// Cobbles in rows at about twice the size, with wide dark joints: the
-    /// overdrawn look of the street reference, to compare with `CobbleRows`.
+    /// Large cobbles in rows, each stone in a closed dark joint: the
+    /// overdrawn look of the street reference, which the game uses.
     CobbleRowsLarge = 8,
 }
 

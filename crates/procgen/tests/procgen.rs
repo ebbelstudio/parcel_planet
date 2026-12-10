@@ -1475,7 +1475,7 @@ fn paving_pieces_lie_flat_and_keep_their_size() {
     let b = c.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
     assert!((hi[0] - lo[0] - 6.0).abs() < 1e-3 && (hi[2] - lo[2] - 8.0).abs() < 1e-3 && hi[1] <= lift + 1e-4);
     // stones are a pattern, not geometry
-    assert!(c.triangle_count() == 2 && c.patterns.iter().all(|&p| p == Pattern::CobbleRows.id()), "{}", c.triangle_count());
+    assert!(c.triangle_count() == 2 && c.patterns.iter().all(|&p| p == Pattern::CobbleRowsLarge.id()), "{}", c.triangle_count());
     assert!(procgen::paving::cobbles(kit, 6.0, 8.0, true).patterns.iter().all(|&p| p == Pattern::CobbleArcs.id()));
     let s = procgen::paving::strip(kit, 10.0);
     let b = s.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
@@ -1499,11 +1499,11 @@ fn wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled() {
     let count = |m: &Mesh, p: Pattern| m.patterns.iter().filter(|&&q| q == p.id()).count();
     let main = straight(kit(), 5, RoadClass::Main, RoadState::Finished, 100.0, 1);
     let lane = straight(kit(), 5, RoadClass::Lane, RoadState::Finished, 100.0, 1);
-    assert!(count(&main, Pattern::CobbleRows) > 0 && count(&lane, Pattern::CobbleRows) == 0);
+    assert!(count(&main, Pattern::CobbleRowsLarge) > 0 && count(&lane, Pattern::CobbleRowsLarge) == 0);
     assert!(count(&lane, Pattern::CobbleArcs) > 0 && count(&main, Pattern::CobbleArcs) == 0);
     assert!(count(&main, Pattern::Slabs) > 0 && count(&lane, Pattern::Slabs) > 0);
     // the rows of stones run along the street: along by distance, across from the kerb
-    let (w, len) = main.uvs.iter().zip(&main.patterns).filter(|(_, p)| **p == Pattern::CobbleRows.id()).fold((0.0f32, 0.0f32), |(w, l), (uv, _)| (w.max(uv[1]), l.max(uv[0])));
+    let (w, len) = main.uvs.iter().zip(&main.patterns).filter(|(_, p)| **p == Pattern::CobbleRowsLarge.id()).fold((0.0f32, 0.0f32), |(w, l), (uv, _)| (w.max(uv[1]), l.max(uv[0])));
     assert!((w - kit().num("paving.strip_width")).abs() < 1e-3 && (len - 100.0).abs() < 1e-2, "{w} {len}");
     // paving stays cheap: triangles per 100 m of street
     assert!(main.triangle_count() < 1200 && lane.triangle_count() < 1200, "main {} lane {}", main.triangle_count(), lane.triangle_count());

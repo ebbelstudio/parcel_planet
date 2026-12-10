@@ -588,7 +588,7 @@ fn sidewalk_paving(kit: &Kit, mesh: &mut Mesh, path: &[PathPoint], sec: Section)
     if sec.sidewalk >= kit.num("paving.strip_min_sidewalk") {
         let w = kit.num("paving.strip_width");
         for side in [-1.0f32, 1.0] {
-            paint_patterned(mesh, path, side * x0, side * (x0 + w), y, kit.color("paving.strip"), Pattern::CobbleRows);
+            paint_patterned(mesh, path, side * x0, side * (x0 + w), y, kit.color("paving.strip"), Pattern::CobbleRowsLarge);
         }
         x0 += w;
     }
