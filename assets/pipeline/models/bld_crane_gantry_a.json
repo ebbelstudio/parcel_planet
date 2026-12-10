@@ -18,5 +18,11 @@
     "firm_primary": "mustard",
     "firm_secondary": "conifer"
   },
-  "suffix": "single steel machine, open frame structure, no building, no walls"
+  "suffix": "single steel machine, open frame structure, no building, no walls",
+  "palette_remap": {
+    "soil": "mustard",
+    "wood": "mustard",
+    "brick_dark": "mustard",
+    "sage": "metal"
+  }
 }
