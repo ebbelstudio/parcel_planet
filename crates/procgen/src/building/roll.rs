@@ -59,7 +59,12 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         Manner::Plain => kit.color("house.stone_grey"),
         _ => pick_other(&mut rng, kit.colors("house.stone"), &[wall]),
     };
-    let frame = if manner == Manner::Plain && rng.chance(0.6) { kit.color("house.frame_dark") } else { kit.color("house.frame") };
+    // window frames after the manner of the house, weighted by repetition
+    let frame = *rng.pick(kit.colors(match manner {
+        Manner::Brick => "house.frames_brick",
+        Manner::Plaster => "house.frames_plaster",
+        Manner::Plain => "house.frames_plain",
+    }));
     let colors = Colors {
         wall: id(kit, wall),
         party_wall: Some(id(kit, party)),
@@ -70,8 +75,9 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         detail: None,
         roof: id(kit, roof_c),
         frame: id(kit, frame),
+        bars: None,
         glass: id(kit, kit.color("house.glass")),
-        shop_glass: Some(id(kit, kit.color("house.shop_glass"))),
+        shop_room: None,
         door: id(kit, door_c),
         accent: id(kit, accent),
         fascia: None,

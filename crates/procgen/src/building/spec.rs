@@ -90,10 +90,14 @@ pub struct Colors {
     pub detail: Option<String>,
     pub roof: String,
     pub frame: String,
-    pub glass: String,
-    /// Shop windows, lighter than the dark panes upstairs; `glass` if none.
+    /// Glazing bars of the windows; the frame colour if not given.
     #[serde(default)]
-    pub shop_glass: Option<String>,
+    pub bars: Option<String>,
+    pub glass: String,
+    /// Back wall of the lit shop room seen through the display windows
+    /// (they have no pane); house.room_back if not given.
+    #[serde(default)]
+    pub shop_room: Option<String>,
     pub door: String,
     /// Awning, sign.
     pub accent: String,
