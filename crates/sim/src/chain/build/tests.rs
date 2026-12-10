@@ -425,3 +425,32 @@ fn k86_wall_of_a_room_with_parts_stays() {
     send(&mut g, 1, Command::GridRemove { site, part: PartNo(0) }).unwrap();
     send(&mut g, 1, Command::BuildRemoveWall { wall: w }).unwrap();
 }
+
+// ----- yards ----------------------------------------------------------------
+
+fn yard(on: BuildOn, kind: &str, x: i32, y: i32, w: u32, h: u32) -> Command {
+    Command::BuildYard { on, rect: LotRect { x_m: x, y_m: y, w_m: w, h_m: h }, kind: YardKindId::new(kind).unwrap() }
+}
+
+#[test]
+fn yards_lie_beside_the_building_and_cost_area_or_length() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let on = BuildOn::Site(site);
+    let walls = draft_cost(&g, site);
+    let e = send(&mut g, 1, yard(on, "yard", 4, 4, 2, 2)).unwrap_err();
+    assert_eq!(e.args.get("reason"), Some(&"occupied".into()), "not inside the building");
+    send(&mut g, 1, yard(on, "yard", 12, 2, 5, 4)).unwrap();
+    let e = send(&mut g, 1, yard(on, "parking", 14, 3, 5, 4)).unwrap_err();
+    assert_eq!(e.args.get("reason"), Some(&"occupied".into()));
+    // A fence may run over the yard's edge.
+    send(&mut g, 1, yard(on, "fence", 12, 2, 5, 1)).unwrap();
+    let e = send(&mut g, 1, yard(on, "yard", 0, 0, 500, 1)).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildYardNotOwnGround);
+    let e = send(&mut g, 1, yard(on, "moat", 0, 0, 1, 1)).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildYardUnknownKind);
+    let y = &g.content().chain.build.yards;
+    let area = y[&YardKindId::new("yard").unwrap()].cost_cents_per_m2 * 20;
+    let fence = y[&YardKindId::new("fence").unwrap()].cost_cents_per_m * 5;
+    assert_eq!(draft_cost(&g, site), Cents(walls.0 + area + fence));
+}

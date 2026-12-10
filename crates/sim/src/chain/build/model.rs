@@ -1,8 +1,8 @@
 //! A site as track K keeps it: the shell as data, the global ids of its
 //! walls, rooms and openings, and the lookups between them.
 
-use buildkit::{Kit, Parts, Shell, ShellData};
-use protocol::{CityId, FirmId, FloorNo, LotId, OpeningId, RoomId, WallId};
+use buildkit::{Kit, Parts, Rect, Shell, ShellData};
+use protocol::{CityId, FirmId, FloorNo, LotId, OpeningId, RoomId, WallId, YardId, YardKindId};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -22,6 +22,17 @@ pub struct Ids {
     pub wall: u32,
     pub room: u32,
     pub opening: u32,
+    #[serde(default)]
+    pub yard: u32,
+}
+
+/// An outdoor element on the ground of a site: an area (yard, parking,
+/// drive) or a line along the long side of its rectangle (fence, barrier).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct YardItem {
+    pub kind: YardKindId,
+    /// Site metres.
+    pub rect: Rect,
 }
 
 /// One site of a firm built on its own lot.
@@ -41,6 +52,8 @@ pub struct BuiltSite {
     /// Parts on the building grid; `PartNo` is the board's part id.
     #[serde(default)]
     pub parts: Parts,
+    #[serde(default)]
+    pub yards: BTreeMap<YardId, YardItem>,
 }
 
 impl BuiltSite {

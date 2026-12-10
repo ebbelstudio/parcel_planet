@@ -9,7 +9,7 @@ mod model;
 #[cfg(test)]
 mod tests;
 
-pub use model::{BuiltSite, Ids, WallKey};
+pub use model::{BuiltSite, Ids, WallKey, YardItem};
 
 use super::{Cx, Out, not_implemented, stub};
 use crate::game::Game;
@@ -23,7 +23,7 @@ use protocol::chain::{
 use protocol::{
     Account, BlueprintId, Cents, Event, EventId, FirmId, FloorNo, GridPartId, LotId, LotRect,
     MoneyReason, OpeningKindId, PartNo, Reject, RejectCode, RoomId, RoomKindId, SiteId, Tick,
-    WallId, WallKindId, YardKindId,
+    WallId, WallKindId, YardId, YardKindId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -142,6 +142,7 @@ fn open(g: &mut Game, firm: FirmId, on: BuildOn) -> Result<Work, Reject> {
                     rooms: BTreeMap::new(),
                     openings: BTreeMap::new(),
                     parts: buildkit::Parts::new(),
+                    yards: BTreeMap::new(),
                 },
                 created: true,
                 kit,
@@ -410,14 +411,63 @@ pub(crate) fn cmd_build_floor(g: &mut Game, cx: &mut Cx, site: SiteId) -> Result
 
 /// `build.yard`.
 pub(crate) fn cmd_build_yard(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _on: BuildOn,
-    _rect: LotRect,
-    _kind: &YardKindId,
+    g: &mut Game,
+    cx: &mut Cx,
+    on: BuildOn,
+    rect: LotRect,
+    kind: &YardKindId,
 ) -> Result<(), Reject> {
-    // waits for the yard kinds in the data (track 0)
-    Err(not_implemented())
+    use content::chain::blueprints::YardShape;
+    let Some(def) = g.content().chain.build.yards.get(kind) else {
+        return Err(Reject::new(RejectCode::BuildYardUnknownKind).arg("kind", kind.as_str()));
+    };
+    let shape = def.shape;
+    let r = Rect::new(rect.x_m, rect.y_m, rect.w_m as i32, rect.h_m as i32);
+    let not_own = |reason: &str| Reject::new(RejectCode::BuildYardNotOwnGround).arg("reason", reason);
+    if r.w <= 0 || r.h <= 0 {
+        return Err(not_own("empty"));
+    }
+    let mut w = open(g, cx.firm, on)?;
+    let shell = w.shell();
+    if shell.locked() {
+        // TODO(spur0): build.yard.rented_hull
+        return Err(not_own("rented_hull"));
+    }
+    let cells = || (r.y..r.y + r.h).flat_map(move |y| (r.x..r.x + r.w).map(move |x| (x, y)));
+    let on_site = |c: (i32, i32)| {
+        shell.site().iter().any(|s| c.0 >= s.x && c.0 < s.x + s.w && c.1 >= s.y && c.1 < s.y + s.h)
+    };
+    if !cells().all(on_site) {
+        return Err(not_own("outside"));
+    }
+    if shape == YardShape::Area {
+        // An area lies beside the building and beside other areas.
+        let indoors = |c: (i32, i32)| {
+            !matches!(shell.place_at(0, (c.0 * 10 + 5, c.1 * 10 + 5)), buildkit::Place::Outside)
+        };
+        let content = g.content();
+        let is_area = |k: &YardKindId| {
+            content.chain.build.yards.get(k).is_some_and(|d| d.shape == YardShape::Area)
+        };
+        let overlaps = w.site.yards.values().any(|y| is_area(&y.kind) && intersects(y.rect, r));
+        // TODO(spur0): build.yard.occupied
+        if overlaps || cells().any(indoors) {
+            return Err(not_own("occupied"));
+        }
+    } else if w.site.yards.values().any(|y| y.rect == r && &y.kind == kind) {
+        return Err(not_own("occupied"));
+    }
+    let st = &mut g.state.chain.build;
+    let yard = YardId(st.ids.yard);
+    st.ids.yard += 1;
+    w.site.yards.insert(yard, YardItem { kind: kind.clone(), rect: r });
+    cx.emit(Event::BuildYardBuilt { site: w.id, yard, kind: kind.clone() });
+    commit(g, w);
+    Ok(())
+}
+
+fn intersects(a: Rect, b: Rect) -> bool {
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
 /// `build.floor_height`.
@@ -700,6 +750,12 @@ pub fn findings(g: &Game, site: &BuiltSite) -> Vec<FindingRow> {
     let shell = site.shell(&kit);
     let mut input = buildkit::CheckInput::default();
     site.parts.add_to(&mut input);
+    for y in site.yards.values() {
+        if let Some(d) = g.content().chain.build.yards.get(&y.kind) {
+            input.yards.push(buildkit::Yard { kind: y.kind.as_str().to_string(), rect: y.rect, drivable: d.drivable });
+        }
+    }
+    // TODO(spur K): road access points of the lot (estate), until then gates report no access.
     shell
         .check(&kit, &input)
         .into_iter()

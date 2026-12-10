@@ -10,6 +10,7 @@
 //! - Openings pay their width at the opening kind's price per metre.
 //! - Parts pay their price when new; parts that stood before the session
 //!   give back a share of it when removed (`balance/build.ron`).
+//! - Yards pay their area or, for fences and barriers, their length.
 //! - Inside the session everything is a draft: undoing an action brings
 //!   the cost back to where it was. What stood before the session gives
 //!   nothing back when it is torn down.
@@ -97,6 +98,7 @@ pub fn draft_cost(content: &ContentSet, base: Option<&BuiltSite>, now: &BuiltSit
     }
 
     total += part_cost(content, base, now);
+    total += yard_cost(content, base, now);
     Cents(total)
 }
 
@@ -132,4 +134,23 @@ fn room_kinds(content: &ContentSet, site: &BuiltSite) -> BTreeMap<u32, (Option<S
         .rooms()
         .map(|r| (r.id.0, (r.kind.clone(), r.area_half_m2)))
         .collect()
+}
+
+/// Yards: a new area pays its m², a new line its long side in metres.
+/// Removing what stood before gives nothing back (decision 85).
+fn yard_cost(content: &ContentSet, base: Option<&BuiltSite>, now: &BuiltSite) -> i64 {
+    use content::chain::blueprints::YardShape;
+    let mut total = 0;
+    for (id, y) in &now.yards {
+        if base.and_then(|s| s.yards.get(id)).is_some_and(|b| b == y) {
+            continue;
+        }
+        let Some(d) = content.chain.build.yards.get(&y.kind) else { continue };
+        let (w, h) = (i64::from(y.rect.w), i64::from(y.rect.h));
+        total += match d.shape {
+            YardShape::Area => w * h * d.cost_cents_per_m2,
+            YardShape::Line => w.max(h) * d.cost_cents_per_m,
+        };
+    }
+    total
 }
