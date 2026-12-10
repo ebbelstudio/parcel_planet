@@ -16,6 +16,54 @@
 //!
 //! Sockets: `socket_door`, `socket_mailbox`, with a shop `socket_sign`,
 //! `socket_partner_1` and `socket_partner_2`.
+//!
+//! # Data the crate reads
+//!
+//! housekit knows no game: every size, share and colour comes from the
+//! [`meshkit::Kit`] the caller passes in (numbers and colour roles, colours
+//! as palette roles). A missing value panics with its name
+//! (`procgen.ron: number 'house.reveal' missing`). A game provides:
+//!
+//! - numbers and colour roles named `house.*`:
+//!   `house.accent`, `house.awning_arm`, `house.awning_drop`,
+//!   `house.awning_reach`, `house.awning_scallop`, `house.awning_valance`,
+//!   `house.balcony_reach`, `house.baluster`, `house.bay_max`,
+//!   `house.bay_min`, `house.bloom_step`, `house.brick`, `house.cafe_reveal`,
+//!   `house.cafe_table_step`, `house.chamfer`, `house.course_step`,
+//!   `house.dark`, `house.door`, `house.door_h`, `house.door_handle`,
+//!   `house.door_reveal`, `house.dormer_h`, `house.dormer_inset`,
+//!   `house.dormer_w`, `house.emblem`, `house.fire_wall_rise`,
+//!   `house.flowers`, `house.frames_brick`, `house.frames_plain`,
+//!   `house.frames_plaster`, `house.gable_max_w`, `house.glass`,
+//!   `house.glazing_bar`, `house.glint`, `house.goods`, `house.ground`,
+//!   `house.ground_h`, `house.leaf`, `house.lesene_depth`,
+//!   `house.loaf_scale`, `house.loaf_spacing`, `house.loaf_step`,
+//!   `house.oriel_corbel_step`, `house.oriel_pilaster`, `house.p_awning`,
+//!   `house.p_fire_parapet`, `house.p_rear_balcony`, `house.p_sign`,
+//!   `house.party_wall`, `house.pattern_brick`, `house.pattern_glass`,
+//!   `house.pattern_roof_tiles`, `house.pattern_slate`, `house.pitch_max`,
+//!   `house.pitch_min`, `house.plain`, `house.plaster`, `house.plinth_h`,
+//!   `house.rail`, `house.rail_bar`, `house.rail_h`, `house.reveal`,
+//!   `house.roof`, `house.roof_overhang`, `house.roof_thickness`,
+//!   `house.room_back`, `house.room_ceiling`, `house.room_floor`,
+//!   `house.shed`, `house.shed_h`, `house.shelf`, `house.shelf_tilt`,
+//!   `house.shop_door_rim`, `house.shop_h`, `house.shop_riser`,
+//!   `house.shop_room`, `house.sign_board`, `house.sill_h`,
+//!   `house.sill_reach`, `house.slate`, `house.step`, `house.stone`,
+//!   `house.stone_grey`, `house.storey_h`, `house.trim`, `house.window_h`,
+//!   `house.window_w`, `house.wood`;
+//! - shares per wealth `house.p_<name>.<poor|mid|rich>` for <name> in
+//!   balcony, brick, courses, dormer, flower_boxes, lesenes, oriel, plain,
+//!   plaster, wall_dormer;
+//! - baked shading `house.ao_<reveal|soffit|under|under_reach|foot|foot_h|corner|corner_reach|canopy>`;
+//! - `house.pattern_<brick|roof_tiles|slate|glass>`: the [`meshkit::pattern::Pattern`]
+//!   id for that surface, and its `pattern.<key>.*` values (optional: no key, no pattern);
+//! - `roof.coping`, `roof.parapet_height`, `roof.parapet_thickness`;
+//! - what meshkit's own parts read (chimneys from [`meshkit::town`], the
+//!   building grid for [`Lot::on_grid`]).
+//!
+//! House descriptions ([`Spec`]) are RON files the game keeps where it
+//! likes; [`templates`] reads a folder of them.
 
 // Geometry builders take positions, sizes and colours as plain arguments;
 // bundling them into structs would only hide what a call draws.
@@ -216,15 +264,17 @@ pub fn row(kit: &Kit, seed: u64, lots: &[Lot]) -> Mesh {
     m
 }
 
-/// The reference houses of `assets/pipeline/houses/` under `root`, by id
-/// (file name without `.ron`), sorted. Panics on a file that does not parse.
-pub fn templates(root: &std::path::Path) -> Vec<(String, Spec)> {
-    let dir = root.join("assets/pipeline/houses");
-    let mut files: Vec<_> = std::fs::read_dir(&dir).map(|r| r.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "ron")).collect()).unwrap_or_default();
+/// The house descriptions in the folder `dir` (`*.ron`), by id (file name
+/// without `.ron`), sorted. Panics with the file name on a file that does
+/// not parse.
+pub fn templates(dir: &std::path::Path) -> Vec<(String, Spec)> {
+    let mut files: Vec<_> = std::fs::read_dir(dir).map(|r| r.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "ron")).collect()).unwrap_or_default();
     files.sort();
     files.into_iter().map(|p| (p.file_stem().unwrap_or_default().to_string_lossy().into_owned(), Spec::load(&p).unwrap_or_else(|e| panic!("{e}")))).collect()
 }
 
+/// An index into `weights`, drawn with those weights.
+#[inline]
 pub fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
     let total: f32 = weights.iter().sum();
     let mut x = rng.unit() * total;
@@ -238,6 +288,7 @@ pub fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
 }
 
 /// A colour of `set` other than `not`, if the set has one.
+#[inline]
 pub fn pick_other(rng: &mut Rng, set: &[u8], not: &[u8]) -> u8 {
     let start = rng.below(set.len());
     (0..set.len()).map(|i| set[(start + i) % set.len()]).find(|c| !not.contains(c)).unwrap_or(set[start])
