@@ -18,7 +18,8 @@
     "bld_kit_roof": "whole house, building, large roof surface, chimney, ground, base plate, text, letters, logo",
     "bld_kit_balcony_iron": "wall, house, building, door, window, furniture, chairs, plants, flower pots, objects on the balcony, people, roof, ground, text, logo",
     "bld_kit_cornice": "wall, house, building, door, window, stack, tower, pillar, column, roof, ground, text, logo",
-    "bld_kit_oriel": "whole house, building, cube, side walls, roof, second storey, door, ground, base plate, text, letters, logo"
+    "bld_kit_oriel": "whole house, building, cube, side walls, roof, second storey, door, ground, base plate, text, letters, logo",
+    "veh_truck_tractor_a": "bonnet, hood, long nose, American truck, conventional cab, exhaust stacks, sleeper cab, trailer, red frame, text, letters, logo, brand, outline, dirt, rust, scratches, pastel, clay, plush, rounded blob, base plate, ground, voxel"
   },
   "prompts": {
     "bld_kit_balcony_iron": "empty small balcony seen from the front, a thick flat stone slab about two metres wide and one metre deep resting on two chunky stone brackets underneath, dark iron railing with chunky vertical bars on the front and both short sides, the back side open with nothing behind it, nothing on the balcony floor, stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, single object centered, plain light background, soft even lighting",
