@@ -1620,3 +1620,53 @@ fn scene_plain() -> Mesh {
     m.quad([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], 3);
     m
 }
+
+#[test]
+fn the_tram_has_two_mirrored_sections_and_a_pantograph_above_the_roof() {
+    let m = procgen::transit::tram(kit(), None);
+    let [w, h, l] = size(&m);
+    assert!((l - kit().num("tram.length")).abs() < 0.2, "length {l}");
+    assert!(w <= kit().num("tram.width") + 0.05, "width {w}");
+    let roof = kit().num("tram.height") + kit().num("tram.roof_box");
+    assert!(h > roof + 1.0, "the pantograph stands above the roof boxes: {h}");
+    // body colour on both halves in equal amounts, glass on both sides
+    let body = kit().color("tram.body");
+    let count = |front: bool| m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == body && (p[2] > 0.0) == front).count();
+    assert_eq!(count(true), count(false));
+    let glass = kit().color("tram.glass");
+    assert!(m.positions.iter().zip(&m.colors).any(|(p, c)| *c == glass && p[0] > 1.0));
+    assert!(m.positions.iter().zip(&m.colors).any(|(p, c)| *c == glass && p[0] < -1.0));
+    // a city's own colour replaces the body colour everywhere
+    let painted = procgen::transit::tram(kit(), Some(kit().color("tram.glass")));
+    assert!(!painted.colors.contains(&body));
+    assert!(m.triangle_count() <= 1200, "{} triangles", m.triangle_count());
+}
+
+#[test]
+fn handheld_pieces_hang_from_their_grip_and_the_courier_bag_takes_the_firm_colour() {
+    use procgen::handheld::{courier_bag, cup, scanner, shopping_bag};
+    let bag = courier_bag(kit());
+    assert!(bag.colors.contains(&kit().slot("firm_primary")));
+    for (name, m, most) in [("bag", bag, 0.9), ("scanner", scanner(kit()), 0.25), ("cup", cup(kit()), 0.2), ("shopper", shopping_bag(kit(), 1), 0.6)] {
+        let b = m.bounds().expect("not empty");
+        // the grip is the origin: the piece reaches it and stays hand-sized
+        assert!(b.min[1] <= 0.0 && b.max[1] >= 0.0, "{name}");
+        assert!(b.size().iter().all(|s| *s <= most), "{name}: {:?}", b.size());
+        assert!(m.triangle_count() <= 200, "{name}: {}", m.triangle_count());
+    }
+    assert_ne!(shopping_bag(kit(), 0).colors, shopping_bag(kit(), 1).colors);
+}
+
+#[test]
+fn the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc() {
+    let r = 1.5;
+    let m = procgen::street::kerb_corner_inner(kit(), r);
+    let b = m.bounds().expect("not empty");
+    assert!((b.min[0] + r).abs() < 1e-4 && (b.min[2] + r).abs() < 1e-4 && b.max[0].abs() < 1e-4 && b.max[2].abs() < 1e-4);
+    assert!((b.max[1] - kit().num("road.curb_height")).abs() < 1e-4);
+    // nothing inside the road: every point lies on or outside the arc
+    for p in &m.positions {
+        let d = ((p[0] + r).powi(2) + (p[2] + r).powi(2)).sqrt();
+        assert!(d >= r - 1e-3, "{p:?}");
+    }
+}
