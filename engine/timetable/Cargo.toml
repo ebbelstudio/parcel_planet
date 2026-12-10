@@ -1,0 +1,17 @@
+[package]
+name = "timetable"
+description = "Periodic timetables on a network of nodes and directed links: next departure, cutoff, transfer time, earliest arrival or cheapest route, and per-node routing tables. Integers only, deterministic, no game knowledge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+det.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+ron.workspace = true

@@ -1,0 +1,19 @@
+{
+  "id": "chr_pop_staff_f_b",
+  "object": "counter clerk in a blouse of the firm colour with a white collar and a skirt, after referenzen/pops/03-figuren-grundhaltung: slim figure without face, standing, arms hanging, empty hands",
+  "size_m": [
+    null,
+    1.66,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 3000,
+  "triangles": [
+    300,
+    3500
+  ],
+  "texture_size": 1024,
+  "wealth": "mid",
+  "rig_source": "tripo",
+  "_doc": "Figure series of 10.12.2026 (Keith approved the sheet pops/03): Tripo image to model from the crop of the sheet (raw: reference_crop.png), rigged by Tripo with Mixamo bone names (raw: tripo_rigged.glb), fitted to the clip skeleton with pp-assets tripo-rig."
+}
