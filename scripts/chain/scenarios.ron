@@ -1,0 +1,133 @@
+// Szenarien der Verprobung der Sendungskette (Spur S, docs/specs/sendungskette-abnahme/spur-s.md).
+// Ein Eintrag je Station 0 bis 11, Variante 1 bis 10, Störfall 1 bis 8 und door_to_door (S-01).
+// Startwert: der feste Startwert der Testwelt aus crates/sim/src/chain/testkit.rs (die Welt hält ihre
+// Zusagen nur mit diesem Wert). start: "new" oder ein Zwischenstand unter scripts/chain/ (S-12).
+// Startwert 0 heißt: die Welt fehlt noch, der Wert kommt mit ihr.
+// waits_for: Kommandos, Abfragen oder Setups ("setup:<id>"), die noch ohne Wirkung sind; ein Szenario
+// mit state: Pending wartet, bis alle geliefert sind (S-06, S-07). Prüfung: crates/sim/tests/chain_manifest.rs.
+[
+    // Bauen: vier Blaupausen für Staatspost und Spieler, Negativfall ohne Geld
+    Scenario(name: "station_00", world: "chain_two_states", seed: 1, start: "new", tracks: "KOB", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-15", "S-16"],
+        waits_for: [Gate(track: 'K', name: "grid.apply_blueprint"), Gate(track: 'B', name: "site.info")]),
+    // Anlass: parcel.created und Dienstwahl
+    Scenario(name: "station_01", world: "chain_two_states", seed: 1, start: "new", tracks: "AB", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-17"],
+        waits_for: [Gate(track: 'A', name: "parcel.trace"), Gate(track: 'A', name: "citizen.parcels")]),
+    // Weg zum Schalter, geschlossener Kiosk
+    Scenario(name: "station_02", world: "chain_two_states", seed: 1, start: "new", tracks: "AB", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-18", "S-19"],
+        waits_for: [Gate(track: 'A', name: "parcel.trace"), Gate(track: 'B', name: "site.set_hours")]),
+    // Annahme am Schalter, volles Lager, Brief in den Briefkasten
+    Scenario(name: "station_03", world: "chain_two_states", seed: 1, start: "new", tracks: "AB", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-20", "S-21", "S-22"],
+        waits_for: [Gate(track: 'A', name: "parcel.trace"), Gate(track: 'B', name: "site.info")]),
+    // Abholtour, Laderaum, Stau und Schichtende
+    Scenario(name: "station_04", world: "chain_two_states", seed: 1, start: "saves/station_04.save", tracks: "C", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-23", "S-24", "S-25"],
+        waits_for: [Gate(track: 'C', name: "route.set"), Gate(track: 'C', name: "tour.info")]),
+    // Abgangssortierung, unbesetzte Stelle, verpasster Schluss
+    Scenario(name: "station_05", world: "chain_two_states", seed: 1, start: "saves/station_05.save", tracks: "DE", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-26", "S-27", "S-28"],
+        waits_for: [Gate(track: 'E', name: "sortplan.set"), Gate(track: 'E', name: "site.sortplan"), Gate(track: 'E', name: "unit.info")]),
+    // Linie und zweite Sortierung
+    Scenario(name: "station_06", world: "chain_two_states", seed: 1, start: "saves/station_06.save", tracks: "EFG", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-29"],
+        waits_for: [Gate(track: 'G', name: "line.set"), Gate(track: 'G', name: "firm.network"), Gate(track: 'G', name: "route.table"), Gate(track: 'E', name: "unit.info")]),
+    // Hafen, volles Schiff
+    Scenario(name: "station_07", world: "chain_two_states", seed: 1, start: "saves/station_07.save", tracks: "H", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-30", "S-31"],
+        waits_for: [Gate(track: 'H', name: "slot.book"), Gate(track: 'H', name: "voyage.list")]),
+    // Seeweg mit und ohne Sturm
+    Scenario(name: "station_08", world: "chain_two_states", seed: 1, start: "saves/station_08.save", tracks: "H", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-32"],
+        waits_for: [Gate(track: 'H', name: "voyage.list")]),
+    // Zielhafen und Zoll
+    Scenario(name: "station_09", world: "chain_two_states", seed: 1, start: "saves/station_09.save", tracks: "HI", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-33"],
+        waits_for: [Gate(track: 'H', name: "voyage.list"), Gate(track: 'I', name: "firm.agreements")]),
+    // Zielstaat bis zur Zustelltour
+    Scenario(name: "station_10", world: "chain_two_states", seed: 1, start: "saves/station_10.save", tracks: "CEG", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-34"],
+        waits_for: [Gate(track: 'E', name: "sortplan.set"), Gate(track: 'G', name: "route.table"), Gate(track: 'C', name: "tour.info")]),
+    // Zustellung an der Tür, Ablegen vor der Tür
+    Scenario(name: "station_11", world: "chain_two_states", seed: 1, start: "saves/station_11.save", tracks: "AC", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-35", "S-36"],
+        waits_for: [Gate(track: 'C', name: "tour.info"), Gate(track: 'A', name: "citizen.parcels")]),
+    // Lkw über den Grenzübergang
+    Scenario(name: "variant_01", world: "chain_two_states", seed: 1, start: "saves/variant_01.save", tracks: "GH", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-37"],
+        waits_for: [Gate(track: 'G', name: "line.set"), Gate(track: 'H', name: "voyage.list")]),
+    // Bahn
+    Scenario(name: "variant_02", world: "chain_two_states", seed: 1, start: "saves/variant_02.save", tracks: "H", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-38"],
+        waits_for: [Gate(track: 'H', name: "slot.book"), Gate(track: 'H', name: "voyage.list")]),
+    // Flugzeug als Express
+    Scenario(name: "variant_03", world: "chain_two_states", seed: 1, start: "saves/variant_03.save", tracks: "GH", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-39"],
+        waits_for: [Gate(track: 'H', name: "voyage.list"), Gate(track: 'G', name: "route.table")]),
+    // Inselstaat
+    Scenario(name: "variant_04", world: "chain_island", seed: 0, start: "saves/variant_04.save", tracks: "0GH", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-40"],
+        waits_for: [Gate(track: '0', name: "setup:chain_island"), Gate(track: 'G', name: "route.table"), Gate(track: 'G', name: "line.set")]),
+    // Online-Händler an Endkunde
+    Scenario(name: "variant_05", world: "chain_city", seed: 3, start: "saves/variant_05.save", tracks: "AEI", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-41"],
+        waits_for: [Gate(track: 'I', name: "contract.offer"), Gate(track: 'E', name: "sortplan.set")]),
+    // Firma an Firma und Retoure
+    Scenario(name: "variant_06", world: "chain_city", seed: 3, start: "saves/variant_06.save", tracks: "AC", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-42"],
+        waits_for: [Gate(track: 'A', name: "parcel.trace"), Gate(track: 'C', name: "tour.info")]),
+    // Spieler fährt Containerfahrt als Auftrag
+    Scenario(name: "variant_07", world: "chain_two_states", seed: 1, start: "saves/variant_07.save", tracks: "I", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-43"],
+        waits_for: [Gate(track: 'I', name: "contract.offer"), Gate(track: 'I', name: "contract.accept")]),
+    // Übergabe am Auslandspostamt
+    Scenario(name: "variant_08", world: "chain_two_states", seed: 1, start: "saves/variant_08.save", tracks: "I", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-44"],
+        waits_for: [Gate(track: 'I', name: "handover.agree"), Gate(track: 'I', name: "firm.agreements")]),
+    // Eigenes Briefzentrum
+    Scenario(name: "variant_09", world: "chain_city", seed: 3, start: "saves/variant_09.save", tracks: "BE", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-45"],
+        waits_for: [Gate(track: 'E', name: "sortplan.set"), Gate(track: 'B', name: "site.info")]),
+    // Postshop gemietet und gebaut
+    Scenario(name: "variant_10", world: "chain_city", seed: 3, start: "saves/variant_10.save", tracks: "BK", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-46"],
+        waits_for: [Gate(track: 'B', name: "site.rent"), Gate(track: 'K', name: "site.auto_fit"), Gate(track: 'K', name: "build.wall")]),
+    // Fehlsortierung
+    Scenario(name: "incident_01", world: "chain_two_cities", seed: 1, start: "saves/incident_01.save", tracks: "EG", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-47"],
+        waits_for: [Gate(track: 'E', name: "sortplan.set"), Gate(track: 'G', name: "line.set")]),
+    // Beschädigtes Etikett
+    Scenario(name: "incident_02", world: "chain_city", seed: 3, start: "saves/incident_02.save", tracks: "E", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-48"],
+        waits_for: [Gate(track: 'E', name: "sortplan.set")]),
+    // Panne des Linien-Lkw
+    Scenario(name: "incident_03", world: "chain_two_cities", seed: 1, start: "saves/incident_03.save", tracks: "G", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-49"],
+        waits_for: [Gate(track: 'G', name: "line.set")]),
+    // Fehlender Arbeiter in der Nachtschicht
+    Scenario(name: "incident_04", world: "chain_city", seed: 3, start: "saves/incident_04.save", tracks: "BE", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-50"],
+        waits_for: [Gate(track: 'E', name: "sortplan.set"), Gate(track: 'B', name: "staff.hire")]),
+    // Überfüllter Kiosk und voller Briefkasten
+    Scenario(name: "incident_05", world: "chain_city", seed: 3, start: "saves/incident_05.save", tracks: "BC", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-51"],
+        waits_for: [Gate(track: 'B', name: "site.info"), Gate(track: 'C', name: "route.set")]),
+    // Diebstahl vor der Tür
+    Scenario(name: "incident_06", world: "chain_city", seed: 3, start: "saves/incident_06.save", tracks: "AC", stage: Integration, limit_s: 15, days: 2, state: Pending,
+        criteria: ["S-52"],
+        waits_for: [Gate(track: 'C', name: "tour.info"), Gate(track: 'A', name: "citizen.parcels")]),
+    // Zielstaat ohne Staatspost
+    Scenario(name: "incident_07", world: "chain_island", seed: 0, start: "saves/incident_07.save", tracks: "0AB", stage: Integration, limit_s: 15, days: 1, state: Pending,
+        criteria: ["S-53"],
+        waits_for: [Gate(track: '0', name: "setup:chain_island"), Gate(track: 'A', name: "chain.stats")]),
+    // Pleite der Staatspost mitten im Lauf
+    Scenario(name: "incident_08", world: "chain_two_states", seed: 1, start: "saves/incident_08.save", tracks: "AGO", stage: Integration, limit_s: 15, days: 3, state: Pending,
+        criteria: ["S-54"],
+        waits_for: [Gate(track: 'A', name: "chain.stats"), Gate(track: 'G', name: "firm.network")]),
+    // Hauptlauf von Tür zu Tür ohne Zwischenstand
+    Scenario(name: "door_to_door", world: "chain_two_states", seed: 1, start: "new", tracks: "ABCEGHI", stage: Long, limit_s: 600, days: 30, state: Pending,
+        criteria: ["S-55", "S-56", "S-57", "S-58"],
+        waits_for: [Gate(track: 'A', name: "parcel.trace"), Gate(track: 'B', name: "site.info"), Gate(track: 'C', name: "route.set"), Gate(track: 'E', name: "sortplan.set"), Gate(track: 'G', name: "line.set"), Gate(track: 'H', name: "slot.book"), Gate(track: 'I', name: "firm.agreements")]),
+]
