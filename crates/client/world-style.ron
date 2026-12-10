@@ -21,7 +21,7 @@ WorldStyle(
     // Sunny midday light with short soft shadows and warm fill light (style
     // guide, Keith's reference pictures 10.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
     sun_color: "plaster_cream",
-    sun_illuminance: 12500.0,
+    sun_illuminance: 4000.0,
     sun_elevation_deg: 49.0,
     sun_azimuth_deg: 220.0,
     // Lilac light of the sky: shadows turn violet instead of black (street reference 05, Keith 10.12.2026).
@@ -32,9 +32,16 @@ WorldStyle(
     // warm contrast, light enough that streets in shade keep their colour (Keith's
     // screenshot 09.12.2026: near black).
     // Measured on the street reference 05 (10.12.2026): shadow to sun on the light
-    // pavement about 0.49 in red and green and 0.70 in blue; with 1300 the view gives 0.51, 0.49, 0.68.
-    ambient_brightness: 1300.0,
-    tonemapping: "tony",
+    // pavement about 0.49 in red and green and 0.70 in blue; without a tone curve, sun 4000 lx and 970 here give 0.46, 0.47, 0.65
+    // and the sunlit pavement #E1CCC7 against #E3C9BB in the reference.
+    ambient_brightness: 970.0,
+    // Light thrown back by the sunlit pavement: lifts walls in the shade and takes
+    // the lilac out of white plaster; the ground gets none of it.
+    fill_color: "pavement_warm",
+    fill_illuminance: 800.0,
+    fill_rise_deg: 15.0,
+    // No tone curve by day: the curve greyed and darkened the colours (brick, plaster).
+    tonemapping: "none",
     contact_shadows: Some((0.6, 16, 0.25)),
     shadow_distance_m: 900.0,
     shadow_reach: 4.0,
@@ -510,6 +517,12 @@ WorldStyle(
             "bushes_rocks": [400.0, 1500.0],
             "cars": [800.0, 3000.0],
             "heavy_vehicles": [3000.0, 15000.0],
+            // The parcel chain (track N of the master plan): single parcels and
+            // load units, containers like heavy vehicles, parts of built sites.
+            "parcels": [250.0],
+            "units": [250.0],
+            "containers": [3000.0, 15000.0],
+            "site_parts": [600.0],
             "trees": [300.0, 3000.0, 40000.0],
             // full, half the triangles, body with roof, block body
             "buildings": [600.0, 2000.0, 8000.0, 40000.0],
