@@ -1,6 +1,6 @@
 # Konzept: Staaten, Grenzen und Verkehrsnetze
 
-> **Teilweise überholt (10.12.2026).** Dieses Konzept bleibt als Verlauf stehen. Nicht mehr gültig sind die eigene kleine Karte je Grenzübergang, die Zollstation je Fassadenfamilie und die Zoomstufen nach Kamerahöhe. Es gilt `docs/specs/weltbild.md`.
+> **Teilweise überholt (10.12.2026).** Dieses Konzept bleibt als Verlauf stehen. Nicht mehr gültig sind die eigene kleine Karte je Grenzübergang, die Zollstation je Fassadenfamilie und die Zoomstufen nach Kamerahöhe. Es gilt `docs/specs/weltbild.md`. Das Auslandspostamt ist kein eigenes Gebäude der Welt mehr, sondern ein Standort der Staatspost aus einer Blaupause (`docs/specs/sendungskette.md`).
 
 Stand: 07.12.2026. Status: von Keith am 07.12.2026 freigegeben, alle elf Fragen sind beantwortet. Führend ist das Online-Dokument https://claude.ai/artifact/SvEK5j2JXwZK8cakguhnyQ, diese Datei ist der Abzug davon. Das Konzept baut auf dem freigegebenen Konzept Weltkugel (`weltkugel.md`) und dem Konzept Stadtgenerierung (`stadtgenerierung.md`) auf und verfeinert deren Abschnitte zu Staaten und Fernverkehr.
 

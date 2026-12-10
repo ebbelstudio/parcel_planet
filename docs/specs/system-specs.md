@@ -42,7 +42,7 @@ Jeder Bau-Thread bekommt diesen Abschnitt plus die Framework-Specs, die er nutzt
 
 ## 7. Sortierzentren und Förderbänder (zweite Welle)
 
-- **Ziel:** Raster-Editor und Bandsimulation.
+- **Ziel:** freies Bauen der Hülle, Raster-Editor für die Anlagen und Bandsimulation (`sendungskette.md`).
 - **Liefert:** Crate `grid`, Editor im Client, Bauteile als Daten, Durchsatz- und Fehlerberechnung, Vorlagen.
 - **Abnahme:** siehe `raster-editor.md`.
 
