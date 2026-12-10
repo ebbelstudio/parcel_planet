@@ -339,7 +339,7 @@ Pannen haben eine Ursache: Ihr Risiko je Kilometer steigt mit überzogener Wartu
 
 - Jeder Einwohner hat einen Treuewert pro Anbieter, der sich durch Erfahrung mit Zustellungen, Preise und Werbung verändert.
 - Werbung ist nur, was in der Welt sichtbar ist: Fahrzeuge mit Logo, Plakate, Billboards, Shops und Packstationen.
-- Jede Firma führt an Filialen, auf Fahrzeugen und auf der Kleidung ihrer Boten ihre Firmenfarbe oder zusätzlich ihr Logo (Keith, 10.12.2026). Logos sind Aufkleber auf den Modellen, nicht Teil der Textur.
+- Jede Firma führt an Filialen, auf Fahrzeugen und auf der Kleidung ihrer Boten ihre Firmenfarbe oder zusätzlich ihr Logo (Keith, 10.12.2026). Logos sind Aufkleber auf den Modellen, nicht Teil der Textur. Die Staatspost jedes Staats trägt ihren eigenen Gelbton; Gelb ist den Staatsposten vorbehalten.
 - Sie wirkt nur auf Einwohner, die wirklich daran vorbeikommen. Der Standort zählt.
 
 ### Neue Technik
