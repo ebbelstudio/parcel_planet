@@ -740,7 +740,7 @@ fn the_reference_houses_build_from_their_descriptions() {
         let m = parts.merged();
         let b = m.bounds().expect("not empty");
         assert!((b.size()[0] - w).abs() < 1e-3, "{id}: {} wide, party walls flush", b.size()[0]);
-        assert!(b.min[2] >= -d / 2.0 - 1.5 && b.max[2] <= d / 2.0 + 2.0, "{id}: depth {:?}", b.size());
+        assert!(b.min[2] >= -d / 2.0 - 1.5 && b.max[2] <= d / 2.0 + 2.6, "{id}: depth {:?}", b.size());
         assert!(m.triangle_count() <= 4000, "{id}: {} triangles", m.triangle_count());
         assert_eq!(parts.doors.iter().filter(|l| l.main).count(), 1, "{id}: one main door leaf");
         for socket in ["socket_door", "socket_mailbox", "socket_sign"] {
@@ -775,9 +775,9 @@ fn party_walls_are_flush_and_rows_stand_wall_to_wall() {
 fn houses_stay_inside_the_building_budget_and_fronts_have_relief() {
     for lot in lots() {
         let m = building::house(kit(), 7, &lot);
-        // homes up to 2600 triangles (both street and yard side are dressed),
-        // shops and large houses up to 4000
-        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 2600 } else { 4000 };
+        // homes up to 3000 triangles (both street and yard side are dressed),
+        // shops and large houses up to 4400 (windows in deep reveals)
+        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 3000 } else { 4400 };
         assert!(m.triangle_count() <= limit, "key {}: {} triangles", lot.key, m.triangle_count());
         let front = lot.d / 2.0;
         let relief = m.positions.iter().filter(|p| p[2] > front + 0.05).count();
@@ -842,7 +842,7 @@ fn corner_houses_dress_the_side_on_the_second_street() {
         assert!(relief(&corner) >= 60 && relief(&corner) > relief(&plain), "key {}: {} against {}", lot.key, relief(&corner), relief(&plain));
         let m = building::house(kit(), 7, &corner);
         assert_eq!(m.sockets.iter().filter(|s| s.name == "socket_door").count(), 1, "one door, on the main front");
-        assert!(m.triangle_count() <= 4800, "key {}: {} triangles", lot.key, m.triangle_count());
+        assert!(m.triangle_count() <= 5400, "key {}: {} triangles", lot.key, m.triangle_count());
         assert!((m.bounds().expect("not empty").min[0] + lot.w / 2.0).abs() < 1e-4, "the other side stays a party wall");
     }
 }
@@ -958,7 +958,7 @@ fn houses_work_at_the_sizes_measured_in_real_towns() {
             let design = Design::roll(kit(), 7, &lot);
             let m = building::build(kit(), 7, &design);
             let b = m.bounds().expect("not empty");
-            assert!(m.triangle_count() <= if w > 14.0 { 7000 } else { 4400 }, "{w} x {d} m, key {}: {} triangles", lot.key, m.triangle_count());
+            assert!(m.triangle_count() <= if w > 14.0 { 7000 } else { 4800 }, "{w} x {d} m, key {}: {} triangles", lot.key, m.triangle_count());
             assert!(b.max[2] <= d / 2.0 + 1.6 && b.min[2] >= -d / 2.0 - 1.6, "{w} x {d} m: depth {} to {}", b.min[2], b.max[2]);
             if !open_left {
                 assert!((b.max[0] - w / 2.0).abs() < 1e-4);

@@ -25,11 +25,14 @@
     front: (
         axes: At([-2.7, 0.0, 2.7]),
         ground: Shop((style: Classic, from: -4.0, to: 1.4, door: -0.55, house_door: Some(2.7), surround: true, piers: [])),
-        window: Some((w: 1.0, h: 1.9, sill: 0.75, head: Hood, bars: Cross)),
-        top: Some((w: 1.0, h: 1.75, sill: 0.75, bars: Cross)),
+        window: Some((w: 1.0, h: 1.9, sill: 0.75, head: Hood, bars: Cross, surround: 0.12)),
+        top: Some((w: 1.0, h: 1.75, sill: 0.75, bars: Cross, surround: 0.12)),
         features: [
-            Band(storey: 1, h: 0.35, depth: 0.18),
-            Cornice(h: 0.5, depth: 0.32),
+            Band(storey: 1, h: 0.35, depth: 0.27),
+            Band(storey: 2, h: 0.24, depth: 0.16),
+            Band(storey: 3, h: 0.24, depth: 0.16),
+            Band(storey: 4, h: 0.24, depth: 0.16),
+            Cornice(h: 0.70, depth: 0.54),
         ],
     ),
     rear: (

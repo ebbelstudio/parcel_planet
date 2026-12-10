@@ -499,15 +499,23 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 f.block(from, ya - 0.08, to, ya + 0.04, 0.0, 0.14, c.rail, false);
             }
             Feature::Sign { x, y, w: sw, h: sh, t } => sign(&mut f, c, x, y, sw, sh, t.unwrap_or(0.1)),
+            Feature::Cross { x, y, size } => {
+                // two bars standing out of the wall, seen from both sides
+                let (t, bar, z0) = (0.16, size / 3.0, 0.25);
+                f.block(x - 0.04, y + size + 0.02, x + 0.04, y + size + 0.1, 0.0, z0 + size, c.rail, true);
+                f.block(x - t / 2.0, y, x + t / 2.0, y + size, z0 + bar, z0 + 2.0 * bar, c.accent, true);
+                f.block(x - t / 2.0, y + bar, x + t / 2.0, y + 2.0 * bar, z0, z0 + bar, c.accent, true);
+                f.block(x - t / 2.0, y + bar, x + t / 2.0, y + 2.0 * bar, z0 + 2.0 * bar, z0 + size, c.accent, true);
+            }
             Feature::Downpipe { x } => downpipe(&mut f, c, x, h - 0.05),
             Feature::Lesenes { ref xs, from, arches } => {
                 let top = h - 0.3;
                 for &x in xs {
-                    f.relief(x - 0.16, s.floor(from), x + 0.16, top, 0.07, c.wall);
+                    f.relief(x - 0.2, s.floor(from), x + 0.2, top, 0.12, c.wall);
                 }
                 if arches {
                     for pair in xs.windows(2) {
-                        let (a, b) = (pair[0] + 0.16, pair[1] - 0.16);
+                        let (a, b) = (pair[0] + 0.2, pair[1] - 0.2);
                         for st in from..s.storeys {
                             let y = s.floor(st + 1) - 0.62;
                             facade::arch(&mut f, (a + b) / 2.0, (b - a) / 2.0, y, 0.32, 0.22, 0.08, c.detail);

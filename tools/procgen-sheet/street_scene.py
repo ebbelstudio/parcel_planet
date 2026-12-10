@@ -50,12 +50,14 @@ def load(path):
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=path)
         objs = [o for o in bpy.data.objects if o not in before]
-        cache[path] = objs
+        # the pose as imported, for later copies (the first copy is moved)
+        cache[path] = [(o, o.matrix_basis.copy()) for o in objs]
         return [o for o in objs if o.parent is None], [o for o in objs if o.type == "MESH"]
     src = cache[path]
     copies = {}
-    for o in src:
+    for o, basis in src:
         c = o.copy()
+        c.matrix_basis = basis
         scene.collection.objects.link(c)
         copies[o] = c
     for o, c in copies.items():
@@ -65,13 +67,14 @@ def load(path):
     return [o for o in objs if o.parent is None], [o for o in objs if o.type == "MESH"]
 
 
-def place(path, x, z, yaw=0.0, y=0.0, align_left=False):
+def place(path, x, z, yaw=0.0, y=0.0, align_left=False, scale=1.0):
     """Scene (x, z) is Blender (x, -z); the glTF importer has already turned
     glTF +Z (front) to Blender -Y, which is scene +z."""
     roots, meshes = load(path)
     for r in roots:
         r.rotation_mode = "XYZ"
         r.rotation_euler.z += math.radians(yaw)
+        r.scale = r.scale * scale
         r.location = Vector((x, -z, y)) + r.location
     bpy.context.view_layer.update()
     if align_left:
@@ -124,7 +127,7 @@ for o in S.get("objects", []):
     if not os.path.exists(p):
         missing.append(o["model"])
         continue
-    meshes = place(p, o["x"], o["z"], o.get("yaw", 0.0), o.get("y", 0.0))
+    meshes = place(p, o["x"], o["z"], o.get("yaw", 0.0), o.get("y", 0.0), scale=o.get("scale", 1.0))
     # firm colour slots: the game paints them per firm at run time
     if o.get("firm"):
         for m in meshes:
@@ -159,6 +162,7 @@ for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
 scene.render.resolution_x = SIZE
 scene.render.resolution_y = SIZE
 scene.view_settings.view_transform = S.get("view_transform", "Standard")
+scene.view_settings.exposure = S.get("exposure", 0.0)
 try:
     scene.view_settings.look = S.get("look", "None")
 except TypeError:

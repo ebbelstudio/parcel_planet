@@ -25,11 +25,14 @@
     front: (
         axes: At([-3.2, -1.05, 1.05, 3.2]),
         ground: Shop((style: Modern, from: -4.5, to: 4.5, door: 2.6, surround: true, piers: [])),
-        window: Some((w: 1.0, h: 1.9, sill: 0.75, bars: Cross)),
+        window: Some((w: 1.0, h: 1.9, sill: 0.75, bars: Cross, surround: 0.12)),
         features: [
-            Band(storey: 1, h: 0.3, depth: 0.16),
-            Cornice(h: 0.5, depth: 0.3),
-            Sign(x: 4.1, y: 3.3, w: 0.7, h: 0.7, t: Some(0.18)),
+            Band(storey: 1, h: 0.34, depth: 0.24),
+            Band(storey: 2, h: 0.24, depth: 0.16),
+            Band(storey: 3, h: 0.24, depth: 0.16),
+            Band(storey: 4, h: 0.24, depth: 0.16),
+            Cornice(h: 0.70, depth: 0.51),
+            Cross(x: 4.15, y: 3.0, size: 0.9),
         ],
     ),
     rear: (

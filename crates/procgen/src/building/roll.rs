@@ -93,7 +93,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         Manner::Plaster => ([Head::Hood, Head::Pediment, Head::Plain][weighted(&mut rng, &[3.0, f32::from(lot.wealth), 1.0])], Bars::Tee),
         Manner::Plain => (Head::Plain, if rng.chance(0.6) { Bars::Cross } else { Bars::Tee }),
     };
-    let win = Window { w: ww, h: wh, sill, head, bars, frame: 0.09, ledge: true, surround: 0.0 };
+    let win = Window { w: ww, h: wh, sill, head, bars, frame: 0.09, ledge: true, surround: if manner == Manner::Brick { 0.0 } else { 0.12 } };
     let top_win = (head == Head::Pediment || manner == Manner::Plaster).then_some(Window { head: Head::Plain, ..win });
     let door_bay = match bays {
         1 => 0,
@@ -187,10 +187,17 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         front.features.push(Feature::Passage { x: xs[pb], w: (step * 0.9).min(3.2) });
     }
     if shop || rng.chance(p("courses")) {
-        front.features.push(Feature::Band { storey: 1, h: 0.25, depth: 0.12 });
+        // strong courses like the reference street: one over the shop, a
+        // finer one at every floor of plastered fronts
+        front.features.push(Feature::Band { storey: 1, h: 0.34, depth: 0.22 });
+        if manner == Manner::Plaster {
+            for st in 2..storeys {
+                front.features.push(Feature::Band { storey: st, h: 0.24, depth: 0.16 });
+            }
+        }
     }
     if ridge == Ridge::Along {
-        front.features.push(Feature::Cornice { h: 0.4, depth: 0.2 });
+        front.features.push(Feature::Cornice { h: 0.6, depth: 0.45 });
     }
     if ridge == Ridge::Across && rise > 2.2 {
         front.gable = gable_windows(&win, hw, rise);

@@ -24,14 +24,14 @@
     front: (
         axes: At([-2.85, -0.95, 0.95, 2.85]),
         ground: Shop((style: Modern, from: -4.0, to: 4.0, door: -1.7, surround: true, piers: [1.55])),
-        window: Some((w: 1.1, h: 1.75, sill: 0.85, bars: High, frame: 0.07)),
+        window: Some((w: 1.1, h: 1.75, sill: 0.85, bars: High, frame: 0.07, surround: 0.12)),
         windows: [
-            (storey: 1, axes: [1, 2], window: Some((w: 1.1, h: 2.4, sill: 0.15, bars: High, frame: 0.07, ledge: false))),
-            (storey: 2, axes: [1, 2], window: Some((w: 1.1, h: 2.4, sill: 0.15, bars: High, frame: 0.07, ledge: false))),
+            (storey: 1, axes: [1, 2], window: Some((w: 1.1, h: 2.4, sill: 0.15, bars: High, frame: 0.07, ledge: false, surround: 0.12))),
+            (storey: 2, axes: [1, 2], window: Some((w: 1.1, h: 2.4, sill: 0.15, bars: High, frame: 0.07, ledge: false, surround: 0.12))),
         ],
         features: [
-            Band(storey: 1, h: 0.35, depth: 0.18),
-            Cornice(h: 0.55, depth: 0.32),
+            Band(storey: 1, h: 0.35, depth: 0.27),
+            Cornice(h: 0.77, depth: 0.54),
             Balcony(axes: (1, 2), storey: 1, reach: 1.0, railing: Iron, posts: true, slab: Some(0.2)),
             Balcony(axes: (1, 2), storey: 2, reach: 1.0, railing: Iron, slab: Some(0.35)),
             Downpipe(x: 0.0),
@@ -43,7 +43,7 @@
         ground: Plain(door: Some(0.0)),
         window: Some((w: 1.1, h: 1.75, sill: 0.85, bars: High, frame: 0.07)),
         features: [
-            Band(storey: 1, h: 0.25, depth: 0.12),
+            Band(storey: 1, h: 0.34, depth: 0.22),
             Cornice(h: 0.45, depth: 0.25),
             Downpipe(x: -3.85),
             Downpipe(x: 3.85),

@@ -319,6 +319,9 @@ pub enum Feature {
         #[serde(default)]
         t: Option<f32>,
     },
+    /// A cross (pharmacy) hanging out from the wall on a bracket, `size`
+    /// across, bottom at `y`, in the accent colour.
+    Cross { x: f32, y: f32, size: f32 },
     Downpipe { x: f32 },
     /// Flat strips between the axes from storey `from` to the eaves, with
     /// arches over each bay at the top of every storey.

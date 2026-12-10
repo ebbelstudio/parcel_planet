@@ -229,9 +229,8 @@ pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, sim
         f.panel(x0 - s, y0, x0, y1 + s, z, col);
         f.panel(x1, y0, x1 + s, y1 + s, z, col);
         f.panel(x0, y1, x1, y1 + s, z, col);
+        // only the top edge catches the light; the side edges are too thin to see
         f.m.quad([x0 - s, y1 + s, z], [x1 + s, y1 + s, z], [x1 + s, y1 + s, 0.0], [x0 - s, y1 + s, 0.0], col);
-        f.m.quad([x0 - s, y0, 0.0], [x0 - s, y0, z], [x0 - s, y1 + s, z], [x0 - s, y1 + s, 0.0], col);
-        f.m.quad([x1 + s, y0, z], [x1 + s, y0, 0.0], [x1 + s, y1 + s, 0.0], [x1 + s, y1 + s, z], col);
     }
     let bar = back + 0.05;
     match w.bars {
