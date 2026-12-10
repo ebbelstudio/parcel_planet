@@ -325,13 +325,12 @@ fn look_at(g: &mut Game, out: &mut Out, id: ParcelId, now: Tick) {
     };
     // rain first: a parcel soaked in this tick is taken in soaked
     if !on.damaged && on.rain_at.is_some_and(|r| r <= now) {
-        // the condition itself waits for `parcel::set_condition` of track A
-        let ok = parcel::set_carrier(
+        let ok = parcel::set_condition(
             g,
             out,
             dropped_cause.clone(),
             id,
-            p.carrier,
+            Condition::Damaged,
             Event::ParcelDamaged {
                 parcel: id,
                 at: p.at,

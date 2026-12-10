@@ -494,31 +494,25 @@ fn start_tour(
     let st = &mut g.state.chain.tour;
     let id = TourId(st.next_tour);
     st.next_tour += 1;
-    let started = parcel::next_event_id(g, out);
-    out.push((
+    let loaded: Vec<ParcelId> = stops.iter().flat_map(|s| s.parcels.iter().copied()).collect();
+    let moved = parcel::move_parcels(
+        g,
+        out,
         Cause::Rule {
             rule: RULE_CUTOFF.into(),
         },
+        &loaded,
+        Place::Vehicle(vehicle),
+        firm,
+        ParcelStatus::OutForDelivery,
         Event::TourStarted {
             tour: id,
             vehicle,
             driver,
         },
-    ));
-    for p in stops.iter().flat_map(|s| s.parcels.iter()) {
-        quiet_move(
-            g,
-            Cause::Event { id: started },
-            *p,
-            Place::Vehicle(vehicle),
-            firm,
-            ParcelStatus::OutForDelivery,
-            Event::TourStarted {
-                tour: id,
-                vehicle,
-                driver,
-            },
-        );
+    );
+    if moved.is_err() {
+        return;
     }
     let mut tour = Tour {
         id,
@@ -541,22 +535,6 @@ fn start_tour(
     let next = drive_on(g, &mut tour, tick);
     g.state.chain.tour.tours.insert(id, tour);
     g.state.chain.tour.wake.insert((next, id));
-}
-
-/// Move a shipment with a station but without its own event: a tour moves
-/// many shipments under one event (`tour.started`, `tour.ended`). Interim
-/// until track A has `move_parcels`.
-fn quiet_move(
-    g: &mut Game,
-    cause: Cause,
-    parcel: ParcelId,
-    to: Place,
-    carrier: FirmId,
-    state: ParcelStatus,
-    event: Event,
-) -> bool {
-    let mut sink = Out::new();
-    parcel::move_parcel(g, &mut sink, cause, parcel, to, carrier, state, event).is_ok()
 }
 
 // ----- driving and stops -----
@@ -825,40 +803,35 @@ fn end_tour(g: &mut Game, out: &mut Out, t: &mut Tour, now: Tick) {
         .at(Place::Vehicle(t.vehicle))
         .map(|p| p.id)
         .collect();
-    let ended = parcel::next_event_id(g, out);
     let left_over = (back.len() + t.left_behind.len()) as u32;
-    out.push((
+    let valuable = &g.content.chain.delivery.valuable_add_on;
+    // C-46: a valuable nobody took waits in the store for the recipient
+    // (interim: the store of the tour's site)
+    let waiting: Vec<ParcelId> = back
+        .iter()
+        .copied()
+        .filter(|p| {
+            g.state.chain.parcel.get(*p).is_some_and(|p| p.add_ons.contains(valuable))
+                && t.stops.iter().any(|s| s.done.is_some() && s.parcels.contains(p))
+        })
+        .collect();
+    let moved = parcel::move_parcels(
+        g,
+        out,
         Cause::Rule {
             rule: format!("tour.{}.home", t.id.0),
         },
+        &back,
+        Place::Store(t.site),
+        t.firm,
+        ParcelStatus::OutForDelivery,
         Event::TourEnded {
             tour: t.id,
             left_over,
         },
-    ));
-    for p in back {
-        let valuable = g
-            .state
-            .chain
-            .parcel
-            .get(p)
-            .is_some_and(|p| p.add_ons.contains(&g.content.chain.delivery.valuable_add_on))
-            && t.stops.iter().any(|s| s.done.is_some() && s.parcels.contains(&p));
-        let moved = quiet_move(
-            g,
-            Cause::Event { id: ended },
-            p,
-            Place::Store(t.site),
-            t.firm,
-            ParcelStatus::OutForDelivery,
-            Event::TourEnded {
-                tour: t.id,
-                left_over,
-            },
-        );
-        if moved && valuable {
-            // C-46: a valuable nobody took waits in the store for the
-            // recipient (interim: the store of the tour's site)
+    );
+    if moved.is_ok() {
+        for p in waiting {
             g.state.chain.delivery.awaiting.insert(p, (t.site, now));
         }
     }

@@ -298,6 +298,7 @@ fn doorstep_parcel_is_taken_in_and_soaked_one_refunded() {
         assert_eq!((p.at, p.state), (Place::Citizen(c), ParcelStatus::Delivered), "C-55");
     }
     assert_eq!(names(&events, "parcel.damaged"), 1, "C-67: once");
+    assert_eq!(t.g.state.chain.parcel.get(wet).unwrap().condition, protocol::chain::Condition::Damaged);
     let refunds = events
         .iter()
         .filter(|e| matches!(e.event, Event::MoneyTransferred { reason: protocol::MoneyReason::Refund, .. }))
@@ -372,15 +373,18 @@ fn self_checks_find_broken_tours() {
     let van = t.tour().vehicle;
     for _ in 0..80 {
         let id = t.parcel(r[0], r[1], "xl", false);
-        assert!(quiet_move(
+        let mut out = Out::new();
+        assert!(parcel::move_parcel(
             &mut t.g,
+            &mut out,
             Cause::Rule { rule: "test".into() },
             id,
             Place::Vehicle(van),
             FIRM,
             ParcelStatus::OutForDelivery,
             Event::TourStarted { tour: TourId(0), vehicle: van, driver: CitizenId(0) },
-        ));
+        )
+        .is_ok());
     }
     let _ = site;
     let found = t.g.check_invariants();
