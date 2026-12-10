@@ -12,7 +12,7 @@
   "credits_per_model": 15,
   "front": "+x",
   "negative": {
-    "default": "text, letters, logo",
+    "default": "text, letters, logo, brand, outline, dirt, rust, scratches, pastel, clay, plush, rounded blob, base plate, ground, voxel",
     "bld_kit_wall": "whole house, building, cube, box, side walls, roof, second storey, extra windows, ground, base plate, text, letters, logo",
     "bld_kit_overlay": "whole house, building, wall, door, window, roof, ground, base plate, text, letters, logo",
     "bld_kit_roof": "whole house, building, large roof surface, chimney, ground, base plate, text, letters, logo",

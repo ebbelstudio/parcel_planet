@@ -1,15 +1,15 @@
 {
-  "_doc": "Fixed prompt style part. Never reworded without a decision by Keith; a change applies to all models (docs/specs/art-style-und-modell-pipeline.md).",
-  "style": "stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 45 degrees above, single object centered, plain light background, soft even lighting",
+  "_doc": "Fixed prompt style part. Never reworded without a decision by Keith; a change applies to all models (docs/specs/art-style-und-modell-pipeline.md). Replaced on 10.12.2026 with Keith's approval: the old block produced the pastel, chunky look that does not match the reference images.",
+  "style": "low-poly 3D game asset, flat shaded faces with hard edges, every face one solid colour, clean crisp geometry, realistic proportions made slightly compact like a neat toy model, saturated warm colours, dark blue-grey window glass, no outlines, no text, no letters, no logos, no dirt, no rust, no noise, no photo texture, no baked shadows, no reflections, single object centered, plain light grey background, soft even lighting, isometric view from 45 degrees above",
   "style_anchors": [
     "veh_postvan_a",
-    "bld_house_mid_a",
-    "bld_shop_a",
-    "chr_mid_f_a",
-    "chr_mid_m_a",
-    "prop_parcel_m_a",
-    "conv_belt_straight_a",
-    "nat_tree_a"
+    "veh_car_mid_a",
+    "veh_truck_tractor_a",
+    "chr_courier_m_a",
+    "bld_townhall_a",
+    "bld_kit_window_altbau_a",
+    "bld_port_crane_a",
+    "prop_packstation_a"
   ],
   "meshy": {
     "concept": {
