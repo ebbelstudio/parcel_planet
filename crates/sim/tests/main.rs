@@ -9,6 +9,7 @@ mod game;
 mod lots;
 mod parking;
 mod pedestrians;
+mod spur_b;
 mod terrain;
 mod town;
 mod town_net;

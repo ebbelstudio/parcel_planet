@@ -34,6 +34,7 @@ postcard.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 memory-stats.workspace = true
+ron.workspace = true
 
 [features]
 # Test worlds and test states of the shipment chain (`chain::testkit`). For
