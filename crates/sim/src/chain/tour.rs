@@ -24,8 +24,8 @@
 //! 4. Back at the site: what is left goes into the store, `tour.ended`.
 //!
 //! Until track B has driver posts (interim, see `drivers`): the drivers are
-//! the post holders of the site whose shift runs today, and the vehicles
-//! are the firm's vehicles in id order, `delivery_vehicles` per site.
+//! the post holders of the site whose shift runs now. Vehicles get a home
+//! site from `assign_vehicles` (C owns the fleet's delivery vehicles).
 
 pub mod cargo;
 pub mod district;
@@ -70,6 +70,8 @@ pub struct TourState {
     /// Next cutoff of every site, as (tick, site) and by site.
     cutoffs: BTreeSet<(Tick, SiteId)>,
     cutoff_of: BTreeMap<SiteId, Tick>,
+    /// Home site of each vehicle the fleet gave one.
+    home: BTreeMap<VehicleId, SiteId>,
 }
 
 /// What a tour does.
@@ -277,28 +279,50 @@ fn stop_pos(g: &Game, stop: TourStop) -> Option<WorldPos> {
     }
 }
 
-/// Vehicles of a delivery site: the firm's free vehicles in id order, the
-/// first `delivery_vehicles` of its sites in site order (interim until the
-/// fleet thread gives a vehicle its home site).
+/// Free vehicles of a delivery site, in id order.
 fn vehicles(g: &Game, site_id: SiteId) -> Vec<VehicleId> {
-    let Some(s) = site::site(g, site_id) else {
-        return Vec::new();
-    };
-    let mut skip = 0usize;
-    for other in site::sites_of(g, s.firm) {
-        if other.id == site_id {
-            break;
-        }
-        skip += usize::from(other.contents.delivery_vehicles);
-    }
-    g.state.firms[s.firm.index()]
-        .vehicles
+    g.state
+        .chain
+        .tour
+        .home
         .iter()
-        .skip(skip)
-        .take(usize::from(s.contents.delivery_vehicles))
-        .copied()
-        .filter(|v| !vehicle_busy(g, *v))
+        .filter(|(v, s)| **s == site_id && !vehicle_busy(g, **v))
+        .map(|(v, _)| *v)
         .collect()
+}
+
+/// The fleet gives every vehicle of a firm a home site: a vehicle without
+/// one (new, or its site closed) goes to the firm's site with a loading
+/// point that has the fewest vehicles, the lowest id first; then every
+/// site of the firm learns its number (`site::set_delivery_vehicles`).
+/// Interim until the fleet thread has a command for it.
+fn assign_vehicles(g: &mut Game, firm: FirmId) {
+    let docks: Vec<SiteId> = site::sites_of(g, firm)
+        .filter(|s| s.contents.loading && !s.closing)
+        .map(|s| s.id)
+        .collect();
+    let st = &mut g.state.chain.tour;
+    let owned: Vec<VehicleId> = g.state.firms[firm.index()].vehicles.clone();
+    st.home.retain(|v, s| !owned.contains(v) || docks.contains(s));
+    if docks.is_empty() {
+        return;
+    }
+    for v in owned {
+        if st.home.contains_key(&v) {
+            continue;
+        }
+        let fewest = docks
+            .iter()
+            .min_by_key(|d| st.home.values().filter(|s| s == d).count())
+            .copied()
+            .expect("docks");
+        st.home.insert(v, fewest);
+    }
+    let all: Vec<SiteId> = site::sites_of(g, firm).map(|s| s.id).collect();
+    for s in all {
+        let n = g.state.chain.tour.home.values().filter(|h| **h == s).count();
+        site::set_delivery_vehicles(g, s, u16::try_from(n).unwrap_or(u16::MAX));
+    }
 }
 
 /// Drivers of a site: post holders whose shift covers `tick` and who are
@@ -367,6 +391,8 @@ fn to_deliver(g: &Game, site_id: SiteId) -> Vec<ParcelId> {
 
 /// The cutoff of a site: build and start its delivery tours.
 fn dispatch(g: &mut Game, out: &mut Out, site_id: SiteId, tick: Tick) {
+    let firm = site::site(g, site_id).expect("open").firm;
+    assign_vehicles(g, firm);
     if !site::has_role(g, site_id, SiteRole::Delivery) {
         return;
     }
@@ -564,7 +590,8 @@ fn drive_on(g: &Game, t: &mut Tour, now: Tick) -> Tick {
     if let Some(stop) = t.stops.get(usize::from(t.next_stop)) {
         let to = stop_pos(g, stop.at);
         let arrive = now.0 + drive_ticks(g, from, to);
-        let back = arrive + drive_ticks(g, to, home);
+        let work = ticks(g, timing::total(&stop_plan(g, t, usize::from(t.next_stop), now, Some(Handling::HandOver))));
+        let back = arrive + work + drive_ticks(g, to, home);
         if back <= t.shift_end.0 {
             t.leg = Leg::Driving;
             return Tick(arrive);
@@ -638,6 +665,18 @@ fn is_letter(g: &Game, p: &protocol::chain::Parcel) -> bool {
 /// Arrival at a stop: plan its steps. Returns the tick it is done.
 fn arrive(g: &mut Game, _out: &mut Out, t: &mut Tour, now: Tick) -> Tick {
     let i = usize::from(t.next_stop);
+    let steps = stop_plan(g, t, i, now, None);
+    let done = Tick(now.0 + ticks(g, timing::total(&steps)).max(1));
+    let stop = &mut t.stops[i];
+    stop.arrive = Some(now);
+    stop.steps = steps;
+    t.leg = Leg::AtStop;
+    done
+}
+
+/// Steps of stop `i` with the outcome of each shipment at `now`, or, for
+/// an estimate before arrival, with every parcel handed over.
+fn stop_plan(g: &Game, t: &Tour, i: usize, now: Tick, assume: Option<Handling>) -> Vec<(Step, u64)> {
     let d = &g.content.chain.delivery;
     let traffic = &g.content.balance.traffic;
     let mut work = StopWork {
@@ -661,7 +700,7 @@ fn arrive(g: &mut Game, _out: &mut Out, t: &mut Tour, now: Tick) -> Tick {
             work.letters += 1;
             continue;
         }
-        let h = handling(g, p, now);
+        let h = assume.unwrap_or_else(|| handling(g, p, now));
         if h == Handling::Drop || h == Handling::CarryBack {
             nobody |= matches!(p.recipient.kind, PartyKind::Citizen(_));
         }
@@ -678,13 +717,7 @@ fn arrive(g: &mut Game, _out: &mut Out, t: &mut Tour, now: Tick) -> Tick {
     if work.door == Door::NoRing && nobody {
         work.door = Door::NobodyHome;
     }
-    let steps = timing::plan(&work, &d.times, &d.carry);
-    let done = Tick(now.0 + ticks(g, timing::total(&steps)).max(1));
-    let stop = &mut t.stops[i];
-    stop.arrive = Some(now);
-    stop.steps = steps;
-    t.leg = Leg::AtStop;
-    done
+    timing::plan(&work, &d.times, &d.carry)
 }
 
 /// End of the work at a stop: every shipment gets its outcome, then

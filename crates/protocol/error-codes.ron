@@ -248,6 +248,18 @@
         details: "Eine Treue liegt außerhalb von loyalty.min bis loyalty.max aus balance/delivery.ron, oder Summe und Zahl des Rufs je Firma und Staat stimmen nicht mit den einzelnen Treuewerten überein. Treue ändert nur change_loyalty in crates/sim/src/chain/delivery.rs.",
     ),
     (
+        code: "E-SIM-0141",
+        system: "sim",
+        summary: "Ein Tourfahrzeug hat mehr Sendungen geladen, als in seinen Laderaum passen (tour.cargo_fits).",
+        details: "Die Sendungen am Ort Fahrzeug einer laufenden Tour lassen sich nicht in das Raster interior_grid des Fahrzeugs packen. Beladen wird nur in crates/sim/src/chain/tour.rs über cargo::load.",
+    ),
+    (
+        code: "E-SIM-0142",
+        system: "sim",
+        summary: "Ein Fahrer oder ein Fahrzeug steht in zwei laufenden Touren zugleich (tour.one_at_a_time).",
+        details: "Zwei nicht beendete Touren nennen denselben Fahrer oder dasselbe Fahrzeug. Der Tourbau in crates/sim/src/chain/tour.rs nimmt nur freie Fahrer und Fahrzeuge.",
+    ),
+    (
         code: "E-UI-0001",
         system: "ui",
         summary: "Bedienelement ohne feste UI-ID.",
