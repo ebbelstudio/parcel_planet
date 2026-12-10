@@ -311,6 +311,9 @@ pub enum Feature {
         /// A balcony on its top.
         #[serde(default)]
         balcony: Option<Railing>,
+        /// Flower boxes hung on the outside of that balcony's railing.
+        #[serde(default)]
+        boxes: u8,
     },
     /// Balcony across the axes at the floor of `storey`; `posts` carry the
     /// balcony of the storey above.

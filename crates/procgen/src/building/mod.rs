@@ -469,7 +469,7 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 }
             }
             _ if simple => {}
-            Feature::Oriel { axes, from, to, depth, balcony } => {
+            Feature::Oriel { axes, from, to, depth, balcony, boxes } => {
                 let (x0, x1) = span(&xs, s, face, from, axes.0, axes.1, 0.55);
                 let (y0, y1) = (s.floor(from) - 0.2, s.floor(to + 1) - 0.12);
                 // the box: a front with its windows in openings, sides, a
@@ -480,7 +480,15 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 f.m.quad([x0, y0, 0.0], [x0, y0, depth], [x0, y1, depth], [x0, y1, 0.0], c.wall);
                 f.m.quad([x1, y0, depth], [x1, y0, 0.0], [x1, y1, 0.0], [x1, y1, depth], c.wall);
                 f.block(x0 - 0.1, y0 - 0.3, x1 + 0.1, y0, 0.0, depth + 0.1, c.trim, true);
+                // a stepped corbel: a narrower step under the first
+                let step = kit.num("house.oriel_corbel_step");
+                f.block(x0 + step, y0 - 0.3 - step, x1 - step, y0 - 0.3, 0.0, depth + 0.1 - step, c.trim, false);
                 f.block(x0 - 0.1, y1, x1 + 0.1, y1 + 0.2, 0.0, depth + 0.1, c.trim, true);
+                // flat pilasters on the front corners
+                let pw = kit.num("house.oriel_pilaster");
+                for (a, b) in [(x0, x0 + pw), (x1 - pw, x1)] {
+                    f.block(a, y0, b, y1, depth, depth + 0.04, c.trim, false);
+                }
                 for st in from + 1..=to {
                     let y = s.floor(st);
                     f.block(x0, y - 0.1, x1, y + 0.04, depth, depth + 0.05, c.trim, false);
@@ -488,7 +496,7 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 // narrow lights in the sides
                 for st in from..=to {
                     let fy = s.floor(st) + 1.0;
-                    let lw = Window { w: (depth * 0.5).max(0.3), h: s.storey_h - 1.6, sill: 0.0, head: spec::Head::Plain, bars: spec::Bars::None, frame: 0.06, ledge: false, surround: 0.0 };
+                    let lw = Window { w: (depth * 0.5).max(0.3), h: s.storey_h - 1.6, sill: 0.0, head: spec::Head::Plain, bars: spec::Bars::High, frame: 0.06, ledge: false, surround: 0.0 };
                     for (sx, syaw) in [(x0, -FRAC_PI_2), (x1, FRAC_PI_2)] {
                         let mut sub = Facade::new();
                         window(&mut sub, c, 0.0, fy, &lw, false);
@@ -497,6 +505,17 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 }
                 if let Some(kind) = balcony {
                     facade::railing(&mut f, c, kind, x0 - 0.05, x1 + 0.05, y1 + 0.2, 0.0, depth + 0.1);
+                    // flower boxes hung on the outside of the railing
+                    let n = boxes as usize;
+                    if n > 0 && !c.flowers.is_empty() {
+                        let cell = (x1 - x0) / n as f32;
+                        for k in 0..n {
+                            let mut sub = Facade::new();
+                            let bx = x0 + cell * (k as f32 + 0.5);
+                            facade::flower_box(&mut sub, c, bx, y1 + 0.2 + c.rail_h - 0.2, cell * 0.7, &c.flowers, k + salt as usize);
+                            f.m.extend_placed(&sub.m, &Place::at([0.0, 0.0, depth]));
+                        }
+                    }
                 }
             }
             Feature::Balcony { axes, storey, reach, railing, posts, slab } => {

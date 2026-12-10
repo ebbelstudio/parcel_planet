@@ -591,6 +591,9 @@
         "house.baluster": 0.06,
         // glazing bars, slim as on the reference
         "house.glazing_bar": 0.05,
+        // bay windows: step of the corbel below, width of the corner pilasters
+        "house.oriel_corbel_step": 0.12,
+        "house.oriel_pilaster": 0.12,
         // window sills: thin slabs standing out of the wall
         // depth of the shop room behind a display window
         "house.shop_room": 1.1,

@@ -747,15 +747,16 @@
    "_": "raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended"
   },
   {
-   "model": "asset:chr/chr_mid_f_d_v01.glb",
-   "x": 16.6,
-   "z": 5.4,
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_staff_f_a/tripo_rigged.glb",
+   "x": 15.4,
+   "z": 3.9,
    "yaw": 90,
-   "_": "cyclist (stands beside the bike)",
+   "_": "cyclist standing beside the bike: the new figures have no riding clip yet (raw rigged figure of the asset thread, scaled to 1.70 m)",
    "pose": {
     "clip": "idle",
     "t": 0.0
-   }
+   },
+   "height": 1.7
   },
   {
    "model": "props:bicycle_2",
@@ -810,12 +811,6 @@
     ]
    },
    "height": 1.7
-  },
-  {
-   "model": "props:cobbles_10x15",
-   "x": 3,
-   "z": 6.45,
-   "y": 0.003
   },
   {
    "model": "props:cobbles_10x15",

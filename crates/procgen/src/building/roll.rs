@@ -220,7 +220,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         let (a, b) = if bays % 2 == 1 { (bays / 2, bays / 2) } else { (bays / 2 - 1, bays / 2) };
         let to = (upper - 1).clamp(1, 2);
         let top_balcony = to + 1 < storeys;
-        front.features.push(Feature::Oriel { axes: (a, b), from: 1, to, depth: 0.7, balcony: top_balcony.then_some(Railing::Balusters) });
+        front.features.push(Feature::Oriel { axes: (a, b), from: 1, to, depth: 0.7, balcony: top_balcony.then_some(Railing::Balusters), boxes: 0 });
         if top_balcony {
             front.windows.push(Override { storey: to + 1, axes: (a..=b).collect(), window: Some(balcony_door(&win, storey_h)) });
         }
