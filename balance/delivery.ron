@@ -24,6 +24,8 @@ DeliveryBalance(
         postbox_empty_ms: 20000,
         // Gehen mit Last: 1,2 m/s.
         carry_walk_dm_per_s: 12,
+        // Vom Stellplatz zur Tür, eine Richtung: 15 m, bis die Tour echt im Parkstreifen parkt.
+        curb_walk_dm: 150,
     ),
     // Ein Gang trägt bis 32 Zellen zu 125 mm (ein L, zwei M, vier S, acht XS) und 31 kg;
     // ein einzelnes größeres Paket (XL) geht allein. Briefe eines Stopps zusätzlich in der Hand.

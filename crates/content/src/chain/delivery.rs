@@ -100,6 +100,9 @@ pub struct StopTimes {
     pub postbox_empty_ms: u32,
     /// Walking speed of a driver carrying parcels.
     pub carry_walk_dm_per_s: u32,
+    /// Way from the parking space to the door, one direction, until the
+    /// tour parks on the real parking strip (`parken.md`).
+    pub curb_walk_dm: u32,
 }
 
 /// What one walk can carry: up to this volume in 125 mm cells and this
@@ -200,6 +203,7 @@ pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
         ("times.counter_ms_per_parcel", t.counter_ms_per_parcel),
         ("times.postbox_empty_ms", t.postbox_empty_ms),
         ("times.carry_walk_dm_per_s", t.carry_walk_dm_per_s),
+        ("times.curb_walk_dm", t.curb_walk_dm),
         ("carry.cells", d.carry.cells),
         ("carry.grams", d.carry.grams),
         ("letters_per_crate", d.letters_per_crate),
