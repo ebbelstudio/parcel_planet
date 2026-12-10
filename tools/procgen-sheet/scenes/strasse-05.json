@@ -666,16 +666,15 @@
    "z": 0.6
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_courier_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_staff_m_a_v01.glb",
    "x": 4.7,
    "z": 2.2,
    "yaw": 300,
-   "_": "courier with parcel; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "courier with parcel; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "walk_carry_box",
     "t": 0.25
-   },
-   "height": 1.7
+   }
   },
   {
    "model": "asset:prop/prop_parcel_m_a_v02.glb",
@@ -689,16 +688,15 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_cap_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_cap_a_v01.glb",
    "x": 27.1,
    "z": 1.6,
    "yaw": 300,
-   "_": "courier with parcel; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "courier with parcel; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "walk_carry_box",
     "t": 0.25
-   },
-   "height": 1.7
+   }
   },
   {
    "model": "asset:prop/prop_parcel_s_a_v02.glb",
@@ -712,7 +710,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_worker_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_worker_a_v01.glb",
    "x": 31.0,
    "z": 2.9,
    "yaw": 270,
@@ -720,11 +718,10 @@
     "clip": "walk",
     "t": 0.3
    },
-   "height": 1.7,
-   "_": "raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended"
+   "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_elder_m_b/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_elder_m_b_v01.glb",
    "x": 38.0,
    "z": 1.2,
    "yaw": 90,
@@ -732,31 +729,28 @@
     "clip": "walk",
     "t": 0.3
    },
-   "height": 1.7,
-   "_": "raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended"
+   "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_track_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_track_a_v01.glb",
    "x": 3.4,
    "z": 12.0,
    "pose": {
     "clip": "idle",
     "t": 0.0
    },
-   "height": 1.7,
-   "_": "raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended"
+   "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_staff_f_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_staff_f_a_v01.glb",
    "x": 15.4,
    "z": 3.9,
    "yaw": 90,
-   "_": "cyclist standing beside the bike: the new figures have no riding clip yet (raw rigged figure of the asset thread, scaled to 1.70 m)",
+   "_": "cyclist standing beside the bike: the new figures have no riding clip yet (game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "idle",
     "t": 0.0
-   },
-   "height": 1.7
+   }
   },
   {
    "model": "props:bicycle_2",
@@ -765,11 +759,11 @@
    "yaw": 90
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_woman_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_woman_a_v01.glb",
    "x": 17.5,
    "z": 0.3,
    "yaw": 90,
-   "_": "café guest on the chair at (17.5, 0.3), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (17.5, 0.3), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -777,15 +771,14 @@
      17.5,
      0.3
     ]
-   },
-   "height": 1.7
+   }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_a_v01.glb",
    "x": 22.0,
    "z": 2.8,
    "yaw": 270,
-   "_": "café guest on the chair at (22.0, 2.4), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (22.0, 2.4), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -793,15 +786,14 @@
      22.0,
      2.8
     ]
-   },
-   "height": 1.7
+   }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_elder_f_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_elder_f_a_v01.glb",
    "x": 23.8,
    "z": 0.4,
    "yaw": 270,
-   "_": "café guest on the chair at (23.8, 0.4), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (23.8, 0.4), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -809,8 +801,7 @@
      23.8,
      0.4
     ]
-   },
-   "height": 1.7
+   }
   },
   {
    "model": "props:cobbles_10x15",
@@ -1186,11 +1177,11 @@
    "y": -0.147
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_elder_m_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_elder_m_a_v01.glb",
    "x": 18.9,
    "z": 0.3,
    "yaw": 270,
-   "_": "café guest on the chair at (18.9, 0.3), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (18.9, 0.3), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -1198,15 +1189,14 @@
      18.9,
      0.3
     ]
-   },
-   "height": 1.7
+   }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_coat_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_coat_a_v01.glb",
    "x": 16.9,
    "z": 2.7,
    "yaw": 90,
-   "_": "café guest on the chair at (16.9, 2.3), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (16.9, 2.3), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -1214,15 +1204,14 @@
      16.9,
      2.7
     ]
-   },
-   "height": 1.7
+   }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_woman_dress_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_woman_dress_a_v01.glb",
    "x": 18.3,
    "z": 2.7,
    "yaw": 270,
-   "_": "café guest on the chair at (18.3, 2.3), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (18.3, 2.3), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -1230,15 +1219,14 @@
      18.3,
      2.7
     ]
-   },
-   "height": 1.7
+   }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_suit_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_suit_a_v01.glb",
    "x": 20.6,
    "z": 2.8,
    "yaw": 90,
-   "_": "café guest on the chair at (20.6, 2.4), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (20.6, 2.4), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -1246,15 +1234,14 @@
      20.6,
      2.8
     ]
-   },
-   "height": 1.7
+   }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_teen_a/tripo_rigged.glb",
+   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_teen_a_v01.glb",
    "x": 22.4,
    "z": 0.4,
    "yaw": 90,
-   "_": "café guest on the chair at (22.4, 0.4), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
+   "_": "café guest on the chair at (22.4, 0.4), clip sit; game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json",
    "pose": {
     "clip": "sit",
     "t": 0.0,
@@ -1262,8 +1249,7 @@
      22.4,
      0.4
     ]
-   },
-   "height": 1.7
+   }
   },
   {
    "model": "props:cobbles_10x100",

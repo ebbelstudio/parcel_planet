@@ -58,7 +58,7 @@ def _set_clip(act, frame):
     bpy.context.view_layer.update()
 
 
-def pose(arm, clips_path, clip, t):
+def pose(arm, clips_path, clip, t, rescale=False):
     """Poses armature `arm` like the skeleton of clips.glb in `clip` at `t`."""
     c = _load(clips_path)
     act = c["actions"][clip]
@@ -79,7 +79,7 @@ def pose(arm, clips_path, clip, t):
     # their own units): the clip's moves scaled by the ratio of hip heights
     hips = "mixamorig:Hips"
     k = 1.0
-    if hips in now and hips in arm.data.bones:
+    if rescale and hips in now and hips in arm.data.bones:
         clip_h = c["rest"][hips].translation.length
         own_h = arm.data.bones[hips].matrix_local.translation.length
         if clip_h > 1e-6 and own_h > 1e-6:

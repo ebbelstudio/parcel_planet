@@ -164,10 +164,9 @@ for spec in S.get("cobble_probe", []):
 if probe_tris:
     print(f"cobble probe: {probe_tris} triangles")
 
-clips_path = f"{models_dir}/../anim/chr/clips.glb"
 
 
-def pose(meshes, clip, t, lift):
+def pose(meshes, clip, t, lift, clips, rescale):
     """Puts the figure of `meshes` into clip `clip` at `t` (0..1 of its
     length) and lifts it by `lift` as the game does; returns the armature."""
     arm = None
@@ -177,7 +176,7 @@ def pose(meshes, clip, t, lift):
                 arm = mod.object
     if arm is None:
         return None
-    figure_pose.pose(arm, clips_path, clip, t)
+    figure_pose.pose(arm, clips, clip, t, rescale)
     root = arm
     while root.parent:
         root = root.parent
@@ -235,8 +234,15 @@ for o in S.get("objects", []):
     # `pose` shows a figure in a clip of the game, e.g. carrying a box
     if o.get("pose"):
         ident = os.path.basename(p).rsplit("_v", 1)[0]
-        lift = json.load(open(f"{models_dir}/../anim/chr/clips.json"))["lift_m"].get(ident, 0.0)
-        arm = pose(meshes, o["pose"]["clip"], o["pose"].get("t", 0.25), lift)
+        # clips and lifts of the checkout the model comes from (figures of
+        # another worktree before they are in main)
+        anim = f"{models_dir}/../anim/chr"
+        if "/assets/models/" in p:
+            anim = p.split("/assets/models/")[0] + "/assets/anim/chr"
+        lift = json.load(open(f"{anim}/clips.json"))["lift_m"].get(ident, 0.0)
+        # a figure scaled to a height (raw files) gets the clip's moves
+        # scaled by its hips; game figures are lifted as the game does
+        arm = pose(meshes, o["pose"]["clip"], o["pose"].get("t", 0.25), lift, f"{anim}/clips.glb", bool(o.get("height")))
         posed.append((o, arm))
         # `seat` [x, z]: moves a seated figure so its hips sit over that point
         if arm is not None and o["pose"].get("seat"):
