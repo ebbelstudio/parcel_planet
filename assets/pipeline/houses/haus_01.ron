@@ -10,8 +10,8 @@
     storey_h: 3.0,
     knee: 0.5,
     colors: (
-        wall: "sand",
-        party_wall: Some("sand"),
+        wall: "plaster_cream",
+        party_wall: Some("plaster_cream"),
         ground: Some("sandstone"),
         trim: "sandstone",
         stone: Some("sandstone"),
@@ -27,7 +27,7 @@
     front: (
         axes: At([-2.7, 0.0, 2.7]),
         ground: Shop((style: Classic, from: -4.0, to: 1.4, door: -0.55, house_door: Some(2.7), surround: true, piers: [])),
-        window: Some((w: 1.0, h: 1.9, sill: 0.75, head: Hood, bars: Cross, surround: 0.12)),
+        window: Some((w: 1.0, h: 1.9, sill: 0.75, bars: Cross, surround: 0.12)),
         top: Some((w: 1.0, h: 1.75, sill: 0.75, bars: Cross, surround: 0.12)),
         features: [
             Band(storey: 1, h: 0.35, depth: 0.27),
