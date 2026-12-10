@@ -1,0 +1,23 @@
+// Wandarten und Öffnungen des freien Bauens (docs/specs/sendungskette.md, „Freies Bauen“).
+// Kosten in Hundertsteln Coins: Wände je Meter bei Standardhöhe, Öffnungen je Meter Breite.
+// Startwerte für das Balancing. Breiten in ganzen Metern auf dem 1-m-Raster der Wände.
+// dock_depth_m: Tiefe der befahrbaren Andockfläche vor einem Ladetor (Sattelzug mit Rangierraum).
+WallCatalog(
+    walls: [
+        WallKindDef(id: "exterior", name_key: "build-wall-exterior", cost_cents_per_m: 60_000),
+        WallKindDef(id: "interior", name_key: "build-wall-interior", cost_cents_per_m: 25_000),
+        WallKindDef(id: "glass", name_key: "build-wall-glass", cost_cents_per_m: 80_000),
+    ],
+    openings: [
+        OpeningKindDef(id: "door", name_key: "build-opening-door", width_m: 1, cost_cents_per_m: 40_000,
+            walkable: true, drivable: false),
+        OpeningKindDef(id: "window", name_key: "build-opening-window", width_m: 2, cost_cents_per_m: 30_000,
+            walkable: false, drivable: false, see_through: true),
+        OpeningKindDef(id: "roller_door", name_key: "build-opening-roller-door", width_m: 4, cost_cents_per_m: 50_000,
+            walkable: true, drivable: true),
+        OpeningKindDef(id: "loading_gate", name_key: "build-opening-loading-gate", width_m: 3, cost_cents_per_m: 120_000,
+            walkable: true, drivable: false, needs_dock: true, dock_depth_m: 20),
+        OpeningKindDef(id: "shop_window", name_key: "build-opening-shop-window", width_m: 3, cost_cents_per_m: 45_000,
+            walkable: false, drivable: false, see_through: true),
+    ],
+)
