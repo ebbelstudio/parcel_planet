@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 det = { path = "engine/det" }
+timetable = { path = "engine/timetable" }
 meshkit = { path = "engine/meshkit" }
 orbitcam = { path = "engine/orbitcam" }
 viewrange = { path = "engine/viewrange" }
