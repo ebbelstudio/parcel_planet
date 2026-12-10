@@ -138,7 +138,7 @@ Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die e
 - Lieferungen zwischen Firmen sind größere Mengen. Sie bestehen immer aus Paketen der fünf Stufen, die der Paketdienst für den Transport auf Paletten, in Rollbehältern oder Containern bündelt, und werden meist über Verträge vergeben.
 - Ein Händler kann nur verkaufen, was im Lager liegt. Kommt der Nachschub zu spät, ist die Ware ausverkauft, Haushalte bestellen woanders oder gar nicht, und das Paketaufkommen sinkt.
 - Wer die Belieferung der Händler gut macht, erhöht damit die Zahl der Pakete, die er später an Haushalte zustellen kann.
-- Wo kein Unternehmen liefert, übernimmt die Staatspost langsam und teuer.
+- Die Staatspost ist eine Firma wie jede andere (Keith, 10.12.2026): gleiche Bausteine, gleiche Kosten. Sie bedient zu Beginn jeden Ort ihres Staats, aber mit dünnem Fahrplan und zu hohen Preisen. Die ganze Kette vom Absender bis zur Haustür beschreibt `docs/specs/sendungskette.md`.
 
 ### Exklusivverträge
 
@@ -165,7 +165,7 @@ Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die e
 3. Löhne steigen, Einwohner steigen in höhere Schichten auf und bestellen mehr.
 4. Die Stadt wächst, neue Firmen siedeln sich an, das Sendungsaufkommen steigt.
 
-Der Kreislauf läuft auch rückwärts. Die langsame, teure Staatspost hält die Welt zu Beginn auf niedrigem Niveau am Laufen.
+Der Kreislauf läuft auch rückwärts. Die Staatspost hält die Welt zu Beginn mit ihrem dünnen Fahrplan auf niedrigem Niveau am Laufen.
 
 ## Sendungen und Leistungen
 
@@ -198,7 +198,7 @@ Standardsendungen ohne Express kosten bei Verspätung kein Geld, senken aber das
 ### Leistungen des Spielers
 
 - Annahme in Filiale, Paketshop und Packstation sowie Abholung bei Firmen und Haushalten.
-- Zustellung an die Haustür. Ist der Empfänger nicht zu Hause, folgt ein zweiter Zustellversuch oder die Abholung in Shop oder Packstation.
+- Zustellung an die Haustür. Ist der Empfänger nicht zu Hause, wird das Paket vor die Tür gelegt (Keith, 10.12.2026); einen zweiten Versuch gibt es nicht. Dort kann es ein vorbeikommender Einwohner stehlen. Wertsendungen gehen stattdessen zur nächsten Annahmestelle.
 - Hausbriefkästen nehmen nur Briefe, nie Pakete (Keith, 07.12.2026). Briefe gehen ohne Anwesenheit des Empfängers in den Briefkasten; Pakete jeder Stufe gehen an die Tür oder an einen Abholpunkt.
 - Retouren vom Haushalt zurück zum Händler.
 - Fernverkehr: Sendungen werden gebündelt (Rollbehälter, Paletten, Container) und per LKW, Bahn, Schiff oder Flugzeug transportiert. Der Spieler entscheidet je Strecke und Dringlichkeit über das Verkehrsmittel.
@@ -218,9 +218,9 @@ Die Kernkette ist Annahme, Abholung, Sortierung, Fernverkehr und Zustellung. Jed
 
 ### Abholpunkte
 
-- **Partner-Shop:** Der Spieler mietet sich bei einem Kiosk oder Laden ein. Der Betreiber erhält Provision und gibt die Öffnungszeiten vor.
+- Drei Wege zu einer Annahmestelle, für jede Firma gleich (Keith, 10.12.2026): einen Postschalter in einem Kiosk oder Laden mieten (der Betreiber erhält Provision und gibt die Öffnungszeiten vor), einen leerstehenden Laden mieten und als Postshop einrichten, oder ein Grundstück kaufen und frei bauen.
 - **Packstation:** Der Spieler pachtet eine kleine Fläche, etwa an einem Supermarkt, oder kauft Grund. Sie läuft rund um die Uhr und hat begrenzte Fächer.
-- **Eigene Filiale:** auf gekauftem Grundstück oder in gemieteter Ladenfläche, mit eigenem Personal.
+- **Briefkästen** stehen an der Straße und nehmen Briefe zum Verschicken an.
 - Gute Standorte sind knapp und können von der Konkurrenz belegt werden.
 
 ### Sortierzentren
@@ -469,13 +469,13 @@ Der Stil ist Low-Poly mit warmen Farben, weichen Schatten und klaren Panels, eig
   - Jedes Viertel bekommt eine eigene Richtung, 0 oder 45 Grad zum Bauraster. Die Stadt ist ein dichter Teppich ohne Ringe und ohne Schachbrett, der Umriss ist nicht rund.
   - Kanäle und eine Bahnlinie stehen schon im Stadtplan, vorerst ohne Spielfunktion.
   - Im Kern stehen 5 bis 7 Geschosse erst ab 15.000 Einwohnern, darunter 3 bis 4.
-  - Jede Stadt hat genau ein kleines Sortierzentrum. Es gehört der Staatspost und steht am Stadtrand.
+  - Jede Stadt ab 8.000 Einwohnern hat zum Start einen kleinen Standort der Staatspost mit Sortierung am Stadtrand.
   - Alle Häuser, Läden und Büros baut der Code. Fassaden sind nur weiß, creme, Ziegel und Ziegel dunkel, Dächer Terrakotta oder Schiefer, Hallendächer grau oder Schiefer. Nur Wahrzeichen behalten ein eigenes Modell (Tripo).
   - Laubbäume sind facettierte Kugeln auf einem Stamm in drei Größen, Nadelbäume Kegel. Hauptstraßen sind Alleen, andere Straßen haben einzelne Bäume mit Baumscheibe. Der Markt hat Stände, Schirme und einen Brunnen. Diese Teile entstehen per Code.
   - Das Licht ist sonniges Mittagslicht mit kurzen, weichen Schatten.
   - Zum Rand hin folgen Vororte, Gärten, Dörfer, Felder und Wald. Felder, Wald und Kleingärten sind Flächen aus der Simulation.
 - **Straßenbahn (Keith, 10.12.2026):** Die Referenzbilder der Altstadt zeigen gelbe Straßenbahnen auf Gleisen in der Hauptstraße. Sie kommt später als öffentliches Verkehrsmittel neben dem Bus und wird jetzt nicht gebaut.
-- **Baubare Gebäude (Keith, 10.12.2026):** Der Spieler setzt nur Logistikbauten einzeln; Wohnhäuser, Läden, Fabriken, Höfe und Wahrzeichen baut die Stadt selbst. Baubar sind: Packstation (Wand mit 1 bis 4 Modulen), Filiale mit Schalter, Zustellstützpunkt (kleine Halle mit 4 bis 8 Toren), Sortierhalle in Rasterlänge mit Torreihe, Hochregallager als eigener hoher Block an der Halle, Bürotrakt mit Leitstand (1 bis 3 Etagen), Pausenraum und Kantine, Technik- und Serverraum, Pförtnerhaus mit Schranke, Lkw-Hof mit Aufliegerplätzen, Fuhrparkhof mit Stellplätzen, Lade- und Zapfsäulen, Werkstatt und Waschhalle, Solardach, Zaun, Tor und Lärmschutzwand, Kai-Containerkran, Portalkran für die Bahn, Containerstellfläche, Umschlaghalle am Gleis, Frachthalle am Vorfeld, Hangar und Zollhof mit Abfertigung. Nicht baubar, aber als Standort oder Kunde wichtig: Supermarkt, Tankstelle, Bahnhofshalle, Tower, Rathaus, Kirche, Schule, Feuerwehr, Mühle, Molkerei, Sägewerk, Raffinerie, Stahlwerk.
+- **Bauen (Keith, 10.12.2026):** Wohnhäuser, Läden, Fabriken, Höfe und Wahrzeichen baut die Stadt selbst. Firmen bauen auf gekauftem Grund frei wie in Software Inc.: Wände ziehen (auf 1 m und 0, 45, 90 Grad), Räume mit Raumart, Etagen mit wählbarer Höhe, Tore, Höfe und Zäune, dazu Anlagen im Raster. Feste Gebäudetypen gibt es nicht; was ein Standort kann, folgt aus seinen Räumen und Anlagen. Gebäude lassen sich als Vorlage speichern, das Spiel bringt Vorlagen mit, und eine Annahmestelle lässt sich auf Knopfdruck ausstatten. Einzelheiten in `docs/specs/sendungskette.md`. Nicht baubar, aber als Standort oder Kunde wichtig: Supermarkt, Tankstelle, Bahnhofshalle, Tower, Rathaus, Kirche, Schule, Feuerwehr, Mühle, Molkerei, Sägewerk, Raffinerie, Stahlwerk.
 
 - **Kamera:** stufenloser Zoom vom Globus bis zur schrägen Stadtansicht, drehbar.
 - **Sichtbare Welt:** Einwohner auf ihren Wegen, Fahrzeuge mit Firmenlogo, Schiffe, Flugzeuge am Himmel, Plakate und Billboards.

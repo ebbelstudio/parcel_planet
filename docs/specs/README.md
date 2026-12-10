@@ -21,6 +21,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | Straßenverkehr | Spuren rechts, Kreuzungen, Wendekreise, Routen (A*), Zeitfenster ohne Durchfahren, Abfragen für die Darstellung | Simulation, Darstellung | Fundament | `strassenverkehr.md` |
 | Parken | Stellplätze im Parkstreifen, auf Parkplätzen und in Garagen, Busbuchten, Belegung, Weg zum Stellplatz | Simulation, Darstellung | Fundament | `parken.md` |
 | Fußgänger | Gehwege, Zebrastreifen, Ampelphasen, Wege mit Abschnitten (Tür, Gehen, Warten, Queren, Ein- und Aussteigen), Straßenzeit | Simulation, Darstellung | Fundament | `fussgaenger.md` |
+| Sendungskette | Weg jeder Sendung vom Absender bis zur Haustür: Annahme, freies Bauen, Sortierung, Leitwege, Transporte, Zoll, Zustellung; Staatspost als Firma wie jede andere; Verprobung | Simulation, Sortierzentren, Fahrzeuge, Oberfläche, Darstellung | Sendungskette | `sendungskette.md` |
 | Stadtgenerierung | Stadtplan aus dem Startwert: Netz, Blöcke, Parzellen, Belegung, Wachstum; Abfragen `city.*` | Simulation, Darstellung, procgen | Stadtgenerierung | `stadtgenerierung.md` |
 | Animation und Audio-Stil | Bewegung und Klang passend zur Optik, beides nur über Events | Darstellung, Ton | Animation, Ton | `animation.md`, `audio-stil.md` |
 

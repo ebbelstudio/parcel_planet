@@ -1,0 +1,16 @@
+{
+  "id": "prop_pallet_jack_a",
+  "object": "manual hand pallet truck, two long flat steel forks close to the ground in mustard yellow, small steering wheels under a compact hydraulic pump at the back, one upright tiller handle with a loop grip, empty",
+  "size_m": [
+    0.55,
+    null,
+    1.6
+  ],
+  "fit_axis": "within",
+  "target_polycount": 1000,
+  "triangles": [
+    50,
+    1200
+  ],
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Moves pallets and roll cages at the ramp. Budget above the prop range: Tripo models crumple when reduced too far."
+}

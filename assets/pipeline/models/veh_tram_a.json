@@ -8,12 +8,12 @@
     12.0
   ],
   "fit_axis": "box",
-  "target_polycount": 3500,
+  "target_polycount": 4000,
   "triangles": [
     800,
     4000
   ],
-  "_doc": "Street view batch (Keith 10.12.2026): tram of the city's public transport, runs on the code-built track. No wheel nodes: the bogies sit behind the skirt and do not turn visibly.",
+  "_doc": "Street view batch (Keith 10.12.2026): tram of the city's public transport, runs on the code-built track. No wheel nodes: the bogies sit behind the skirt and do not turn visibly. Texture 1024 px and the full 4,000 triangles: at 12 m length the 512 px texture looked coarse in the street scene (Keith 10.12.2026).",
   "required_nodes": [],
   "firm_colors": {
     "firm_primary": "mustard",
@@ -25,5 +25,6 @@
     "water_deep": "roof_slate",
     "metal": "roof_slate",
     "sand": "mustard"
-  }
+  },
+  "texture_size": 1024
 }
