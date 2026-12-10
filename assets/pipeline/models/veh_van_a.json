@@ -3,11 +3,19 @@
   "version": 1,
   "object": "European panel van (delivery van) with a short sloping bonnet, high roof and closed box-shaped cargo body without side windows, two rear doors, body painted in one solid white, windscreen and cab side windows are dark blue-grey glass, light grey headlights, dark grey bumpers, separate dark wheels with light grey hubcaps",
   "size_m": [
-    2.0,
-    2.5,
+    2.3,
+    null,
     5.6
   ],
   "fit_axis": "box",
-  "target_polycount": 2000,
-  "_doc": "Street view batch (Keith 10.12.2026): parked and passing vans of other firms and tradesmen."
+  "target_polycount": 2500,
+  "_doc": "Street view batch (Keith 10.12.2026): parked and passing vans of other firms and tradesmen.",
+  "firm_colors": {
+    "firm_primary": "snow",
+    "firm_secondary": "conifer"
+  },
+  "palette_remap": {
+    "light": "snow",
+    "plaster_cream": "snow"
+  }
 }

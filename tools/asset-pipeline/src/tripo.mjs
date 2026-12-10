@@ -71,13 +71,13 @@ export function importTripo(id, glb, { task, model, credits } = {}) {
   return oriented;
 }
 
-/** tripo_budget.py: assets/raw/<id>/tripo.glb -> tripo_fit.glb with at most the template's target_polycount triangles. */
+/** tripo_budget.py: assets/raw/<id>/tripo.glb -> tripo_fit.glb with at most the template's target_polycount triangles; `ground_plate` in the template removes Tripo's shadow plate. */
 export function fitBudget(id) {
   const model = loadModel(id);
   const src = join(rawDir(id), 'tripo.glb');
   if (!existsSync(src)) throw new Error(`no ${src}: run tripo-import first`);
   const out = join(rawDir(id), 'tripo_fit.glb');
-  const log = blender('tripo_budget.py', [src, out, String(model.target_polycount)]);
+  const log = blender('tripo_budget.py', [src, out, String(model.target_polycount), ...(model.ground_plate ? ['plate'] : [])]);
   const line = log.split('\n').find((l) => l.startsWith('TRIPO_BUDGET '));
   if (!line) throw new Error(`tripo_budget.py wrote no result:\n${log.slice(-2000)}`);
   const [, before, after] = line.split(' ');
