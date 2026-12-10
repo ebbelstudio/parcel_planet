@@ -32,6 +32,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Geld entsteht und verschwindet nicht aus dem Nichts; Kauf ohne Geld wird abgelehnt.
 - Wächter: `buying_vehicles_moves_money_and_rejects_when_broke`, `daily_maintenance_is_charged_and_money_is_conserved`, `price_tiers_and_bad_commands`
 
+## Bandrechnung (engine/flow)
+- Thread: Spur D Bandrechnung (Sendungskette)
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `engine/flow/`
+- Darf nicht kaputtgehen: Erhaltung der Stückzahl (angenommen = im Netz + abgeholt + beim Umbau zurückgegeben); Durchsatz je Schritt als Bruch mit verfallendem Guthaben, kein Abschnitt übertrifft ihn; Rückstau wandert je Schritt einen Abschnitt, Zusammenläufe teilen reihum zu; Personalanteil senkt den Durchsatz anteilig; gleicher Lauf ergibt gleichen Hash, ob Schritt für Schritt oder übersprungen.
+- Wächter: `d09_random_networks_1_to_25`, `d13_fractional_throughput`, `d21_chain_fills_up`, `d22_gap_travels_upstream`, `d25_merge_takes_turns`, `d31_to_d34_throughput_follows_staff`, `d42_blocks_and_single_steps_agree`, `d45_state_hash_is_pinned`, `single_feeder_shortcut_equals_round_by_round`
+
 ## Weltkugel und Gelände
 - Thread: Weltkonzept
 - Spec: `docs/specs/weltkugel.md`
@@ -437,10 +444,3 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/chainkit/`, `engine/meshkit/src/kit.rs` (Farbslots), `assets/pipeline/procgen.ron` (chain, firmflag, slot), `crates/procgen/tests/chainkit.rs`
 - Darf nicht kaputtgehen: Flächen in Firmenfarbe hängen am Slot `firm_primary` und heißen im GLB so, eine zweite Firmenfarbe ändert nur sie; Aufkleberflächen sind eben und einfarbig; Öffnungen haben ihre Datenmaße, ein offenes Rolltor gibt Breite und 90 Prozent der Höhe frei, Ladetore liegen auf Lkw-Höhe mit Andockpunkten; Galerie-IDs sind eindeutig; jede Staatspost hat einen eigenen Gelbton.
 - Wächter: `firm_faces_use_the_slot_and_the_glb_names_it_firm_primary`, `a_second_firm_colour_changes_only_the_firm_faces`, `decal_places_are_flat_single_coloured_and_large_enough`, `openings_have_their_data_sizes_and_places_for_people_and_trucks`, `gallery_ids_are_unique_and_the_chain_pieces_are_there`, `every_state_post_gets_its_own_yellow`
-
-## Bandrechnung (engine/flow)
-- Thread: Spur D Bandrechnung (Sendungskette)
-- Spec: `docs/specs/sendungskette.md`
-- Dateien: `engine/flow/`
-- Darf nicht kaputtgehen: Erhaltung der Stückzahl (angenommen = im Netz + abgeholt + beim Umbau zurückgegeben); Durchsatz je Schritt als Bruch mit verfallendem Guthaben, kein Abschnitt übertrifft ihn; Rückstau wandert je Schritt einen Abschnitt, Zusammenläufe teilen reihum zu; Personalanteil senkt den Durchsatz anteilig; gleicher Lauf ergibt gleichen Hash, ob Schritt für Schritt oder übersprungen.
-- Wächter: `d09_random_networks_1_to_25`, `d13_fractional_throughput`, `d21_chain_fills_up`, `d22_gap_travels_upstream`, `d25_merge_takes_turns`, `d31_to_d34_throughput_follows_staff`, `d42_blocks_and_single_steps_agree`, `d45_state_hash_is_pinned`, `single_feeder_shortcut_equals_round_by_round`
