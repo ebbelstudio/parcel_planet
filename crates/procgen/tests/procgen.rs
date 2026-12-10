@@ -690,7 +690,10 @@ fn houses_differ_by_key_and_repeat_by_seed() {
     let designs: Vec<Design> = lots().iter().map(|l| Design::roll(kit(), 7, l)).collect();
     let count = |f: &dyn Fn(&Design) -> u64| designs.iter().map(f).collect::<std::collections::BTreeSet<_>>().len();
     assert_eq!(count(&|d| d.roof as u64), 6, "every roof form turns up");
-    assert!(count(&|d| u64::from(d.facade)) >= 8, "fronts in many colours");
+    // fronts only in white, cream, brick and dark brick (style guide, Keith 10.12.2026)
+    let allowed: Vec<u8> = ["snow", "light", "plaster_cream", "brick", "brick_dark"].iter().map(|c| kit().palette.index(c).unwrap()).collect();
+    assert!(designs.iter().all(|d| allowed.contains(&d.facade)), "a front in a colour off the style guide");
+    assert!(count(&|d| u64::from(d.facade)) >= 4, "fronts in every allowed colour family");
     assert!(count(&|d| u64::from(d.storeys)) >= 3);
     assert!(designs.iter().any(|d| d.oriel.is_some()) && designs.iter().any(|d| d.dormers > 0));
     assert!(designs.iter().all(|d| d.roof != Roof::Hip || (d.lot.open_left && d.lot.open_right)), "hipped roofs only on detached houses");

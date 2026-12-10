@@ -104,6 +104,31 @@ pub fn along(style: &FurnitureStyle, seed: u64, side: &Side) -> Vec<Item> {
             }
         }
     }
+    // trees: an avenue on a main road, single trees on other streets
+    let (trees, spacing) = if side.main { (&style.avenue_trees, style.avenue_spacing_m) } else { (&style.street_trees, style.street_tree_spacing_m) };
+    let mut tree_at = Vec::new();
+    let usable = total - 2.0 * style.end_clear_m;
+    if walk >= style.tree_sidewalk_m && !trees.is_empty() && spacing > 0.0 && usable >= 0.0 {
+        // an even row centred on the street, so a short street gets its tree too
+        let count = (usable / spacing).floor() as u64 + 1;
+        let mut d = style.end_clear_m + (usable - (count - 1) as f32 * spacing) / 2.0;
+        for i in 0..count {
+            if clear(d, style.lamp_clear_m) && boards.iter().all(|b| (b - d).abs() > style.billboard_clear_m) {
+                let h = hash(seed, side.key, 5000 + i);
+                let (p, _, right) = frame_at(side.line, d);
+                // both sides of an avenue, changing sides elsewhere
+                let sides: &[f32] = if side.main { &[1.0, -1.0] } else if i.is_multiple_of(2) { &[1.0] } else { &[-1.0] };
+                for (k, s) in sides.iter().enumerate() {
+                    let at = p + right * *s * (side.half_road + style.curb_clear_m);
+                    let tree = trees[((h >> (8 + 8 * k)) % trees.len() as u64) as usize].clone();
+                    out.push(Item { piece: Piece::Model(style.tree_grate.clone()), at, yaw: 0.0, pick: 0 });
+                    out.push(Item { piece: Piece::Model(tree), at, yaw: (h >> 24) as f32 * 0.37, pick: h >> 8 });
+                }
+                tree_at.push(d);
+            }
+            d += spacing;
+        }
+    }
     let cabinets: Vec<Vec2> = out.iter().filter(|i| matches!(i.piece, Piece::Cabinet(_))).map(|i| i.at).collect();
     if weights == 0 {
         return out;
@@ -113,7 +138,7 @@ pub fn along(style: &FurnitureStyle, seed: u64, side: &Side) -> Vec<Item> {
     while d < total - style.end_clear_m {
         let h = hash(seed, side.key, i);
         let near_cabinet = cabinets.iter().any(|c| c.distance(frame_at(side.line, d).0) < style.lamp_clear_m + side.half_width);
-        let free = clear(d, style.lamp_clear_m) && boards.iter().all(|b| (b - d).abs() > style.billboard_clear_m) && !near_cabinet;
+        let free = clear(d, style.lamp_clear_m) && tree_at.iter().all(|t: &f32| (t - d).abs() > style.tree_clear_m) && boards.iter().all(|b| (b - d).abs() > style.billboard_clear_m) && !near_cabinet;
         if d > style.end_clear_m && free && (h >> 40) % 100 < u64::from(style.fill_percent) {
             let mut pick = h % weights;
             let name = style
@@ -163,6 +188,11 @@ mod tests {
         let items = along(&style, 7, &side);
         assert!(items.len() > 5, "{}", items.len());
         assert!(items.iter().any(|i| i.piece == Piece::Billboard));
+        // an avenue: trees on both sides, a grate under each
+        let trees: Vec<&Item> = items.iter().filter(|i| matches!(&i.piece, Piece::Model(m) if style.avenue_trees.contains(m))).collect();
+        let grates = items.iter().filter(|i| i.piece == Piece::Model(style.tree_grate.clone())).count();
+        assert!(trees.len() >= 20 && trees.len() == grates, "{} trees, {grates} grates", trees.len());
+        assert!(trees.iter().any(|t| t.at.x > 0.0) && trees.iter().any(|t| t.at.x < 0.0));
         for i in &items {
             // beside the carriageway, inside the house line
             assert!(i.at.x.abs() > 2.6 && i.at.x.abs() < 4.5, "{i:?}");

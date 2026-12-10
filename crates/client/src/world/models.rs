@@ -114,6 +114,11 @@ impl ModelLibrary {
         self.slots.insert(id.to_owned(), slot);
     }
 
+    /// Puts a model built by code into the library (`code_models`).
+    pub fn insert(&mut self, id: &str, parts: ModelParts) {
+        self.slots.insert(id.to_owned(), Slot::Ready(parts));
+    }
+
     pub fn get(&self, id: &str) -> Option<&ModelParts> {
         match self.slots.get(id) {
             Some(Slot::Ready(p)) => Some(p),

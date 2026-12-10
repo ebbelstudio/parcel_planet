@@ -353,7 +353,8 @@ pub fn park_plan(block: &Block, style: &PlotStyle, seed: u64, key: u64, lawn: &[
 pub struct BlockParts {
     pub mesh: procgen::Mesh,
     pub trees: Vec<((f64, f64), usize)>,
-    pub props: Vec<(String, (f64, f64))>,
+    /// Model id, place and turn about the vertical axis.
+    pub props: Vec<(String, (f64, f64), f32)>,
     pub keepout: Vec<(f64, f64)>,
 }
 
@@ -396,8 +397,9 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
                 let joints = procgen::town::paving_joints(kit, side, side, y + kit.num("road.paint_lift"));
                 out.mesh.extend_placed(&joints, &Place::at([c[0], 0.0, c[1]]));
                 if let Some(prop) = style.park_props.first() {
-                    out.props.push((prop.clone(), block.face(c)));
+                    out.props.push((prop.clone(), block.face(c), 0.0));
                 }
+                market_stalls(seed, block, key, style, &area, c, &mut out);
             }
         }
         Kind::Square => town_square(kit, seed, block, key, style, &area, &mut out),
@@ -415,7 +417,7 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
                     clear.push([b[0] - 2.0, b[1] - 2.0, b[0] + 2.0, b[1] + 2.0]);
                 }
                 if let (Some(ParkKind::Fountain), Some(prop)) = (plan.kind, style.park_props.first()) {
-                    out.props.push((prop.clone(), block.face(m)));
+                    out.props.push((prop.clone(), block.face(m), 0.0));
                 }
                 if plan.kind == Some(ParkKind::Meadow) && block.area_m2 >= style.pond_min_m2 {
                     let r = (block.area_m2.sqrt() * 0.08).min(9.0);
@@ -647,6 +649,38 @@ fn town_square(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle,
     }
 }
 
+/// Market stalls and umbrellas in rows across the square: back to back in
+/// pairs of rows with a lane between the pairs, none within
+/// `market_stall_clear_m` of the fountain at `centre`.
+fn market_stalls(seed: u64, block: &Block, key: u64, style: &PlotStyle, area: &[[f32; 2]], centre: [f32; 2], out: &mut BlockParts) {
+    if style.market_stalls.is_empty() {
+        return;
+    }
+    let inner = poly::inset(area, 3.0);
+    let (min, max) = inner.iter().fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| ([lo[0].min(p[0]), lo[1].min(p[1])], [hi[0].max(p[0]), hi[1].max(p[1])]));
+    let (sx, sz) = style.market_stall_spacing_m;
+    let (mut z, mut row) = (min[1] + sz / 2.0, 0u64);
+    while z < max[1] {
+        let mut x = min[0] + sx / 2.0;
+        let mut i = 0u64;
+        while x < max[0] {
+            let p = [x, z];
+            let h = hash(seed, key, 9000 + row * 1000 + i);
+            let far = (p[0] - centre[0]).hypot(p[1] - centre[1]) >= style.market_stall_clear_m;
+            if far && poly::contains(&inner, p) && (h >> 16) % 100 < u64::from(style.market_stall_percent) {
+                let id = &style.market_stalls[(h % style.market_stalls.len() as u64) as usize];
+                // rows face each other across their lane
+                let yaw = if row.is_multiple_of(2) { 0.0 } else { std::f32::consts::PI };
+                out.props.push((id.clone(), block.face(p), yaw));
+            }
+            x += sx;
+            i += 1;
+        }
+        z += sz;
+        row += 1;
+    }
+}
+
 /// Lawn on the part of `area` that no plot covers, in rows `row` deep (runs
 /// of free row centres merged into one quad). Lawn and paved yards never lie
 /// on top of each other: a few centimetres apart they flicker from afar.
@@ -738,7 +772,10 @@ mod tests {
         assert!(p.trees.iter().all(|(t, _)| t.0 > lo && t.0 < 80.0 - lo && t.1 > lo && t.1 < 80.0 - lo));
         assert_eq!(p.keepout.len(), 4);
         let m = build(&kit, 1, &block("market"), 1, &style, Some((40.0, 40.0)), &[]);
-        assert_eq!(m.props.len(), 1);
+        // the fountain in the middle, stalls in rows around it
+        assert_eq!(m.props[0], (style.park_props[0].clone(), (40.0, 40.0), 0.0));
+        assert!(m.props.len() > 8, "{} market props", m.props.len());
+        assert!(m.props[1..].iter().all(|(id, at, _)| style.market_stalls.contains(id) && (at.0 - 40.0).hypot(at.1 - 40.0) >= f64::from(style.market_stall_clear_m)));
         assert!(m.mesh.normals.iter().all(|n| n[1] > 0.99), "the market faces up");
         // Keith's screenshot 09.12.2026: square corners stuck out over the
         // rounded curbs and the paving flickered with the sidewalk below

@@ -851,3 +851,126 @@ pub fn chimney(kit: &Kit, seed: u64, kind: Chimney, h: f32, key: u64) -> Mesh {
     m.socket("socket_smoke", [0.0, h + 0.35, 0.0], [0.0, 1.0, 0.0]);
     m
 }
+
+// ---------------------------------------------------------------- squares and avenues
+
+/// Tree grate of an avenue tree: a dark square of soil in a stone frame,
+/// lying on the sidewalk around the trunk.
+pub fn tree_grate(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let s = kit.num("street.grate_size") / 2.0;
+    m.cuboid([-s, 0.0, -s], [s, 0.03, s], kit.color("street.grate_frame"), false);
+    m.cuboid([-s + 0.12, 0.0, -s + 0.12], [s - 0.12, 0.045, s - 0.12], kit.color("street.grate_soil"), false);
+    m
+}
+
+/// Bollard: a short post with a cap.
+pub fn bollard(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let (h, r) = (kit.num("street.bollard_height"), kit.num("street.bollard_radius"));
+    m.cylinder([0.0, 0.0, 0.0], r, r * 0.85, h, 6, kit.color("street.frame"), true);
+    m.cylinder([0.0, h * 0.78, 0.0], r * 1.15, r * 1.15, h * 0.08, 6, kit.color("street.steel"), true);
+    m
+}
+
+/// Litter bin on a post.
+pub fn litter_bin(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let h = kit.num("street.bin_height");
+    m.cylinder([0.0, 0.0, 0.0], 0.04, 0.04, h * 0.4, 5, kit.color("street.frame"), false);
+    m.cylinder([0.0, h * 0.35, 0.0], 0.2, 0.24, h * 0.65, 7, kit.color("street.bin"), true);
+    m.cylinder([0.0, h, 0.0], 0.26, 0.2, 0.05, 7, kit.color("street.frame"), true);
+    m
+}
+
+/// Post box on a foot, slot to +Z.
+pub fn postbox(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let (body, dark) = (kit.color("street.postbox"), kit.color("street.frame"));
+    m.bevel_box([-0.2, 0.0, -0.16], [0.2, 0.12, 0.16], 0.02, dark, false);
+    m.bevel_box([-0.24, 0.12, -0.2], [0.24, 1.25, 0.2], 0.04, body, false);
+    m.cuboid([-0.14, 0.95, 0.2], [0.14, 0.99, 0.215], dark, false);
+    m
+}
+
+/// Planter: a stone tub with a ball of green and flowers.
+pub fn planter(kit: &Kit, seed: u64, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "planter", &[key]);
+    let s = kit.num("street.planter_size") / 2.0;
+    m.bevel_box([-s, 0.0, -s], [s, 0.5, s], 0.05, kit.color("street.planter"), false);
+    m.cuboid([-s + 0.08, 0.5, -s + 0.08], [s - 0.08, 0.52, s - 0.08], kit.color("street.grate_soil"), false);
+    m.blob([0.0, 0.72, 0.0], [s * 0.85, 0.3, s * 0.85], &mut rng, 0.12, kit.color("street.planter_green"));
+    let petals = kit.colors("house.flowers");
+    for _ in 0..4 {
+        let (x, z) = (rng.range(-s * 0.6, s * 0.6), rng.range(-s * 0.6, s * 0.6));
+        let petal = petals[rng.below(petals.len().max(1))];
+        m.blob([x, 0.95, z], [0.09, 0.07, 0.09], &mut rng, 0.1, petal);
+    }
+    m
+}
+
+/// Market stall, front +Z: a table of goods under a striped awning on four posts.
+pub fn market_stall(kit: &Kit, seed: u64, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "stall", &[key]);
+    let (w, d, h) = (kit.num("market.stall_width") / 2.0, kit.num("market.stall_depth") / 2.0, kit.num("market.stall_height"));
+    let (wood, post) = (kit.color("park.bench_wood"), kit.color("street.frame"));
+    let awnings = kit.colors("market.awnings");
+    let cloth = awnings[rng.below(awnings.len().max(1))];
+    let white = kit.color("market.awning_stripe");
+    for (x, z) in [(-w, -d), (w, -d), (-w, d), (w, d)] {
+        m.beam([x, 0.0, z], [x, if z > 0.0 { h - 0.35 } else { h }, z], 0.07, post);
+    }
+    // table and crates of goods
+    m.cuboid([-w + 0.1, 0.75, -d + 0.2], [w - 0.1, 0.82, d - 0.1], wood, true);
+    let goods = kit.colors("market.goods");
+    let n = 4;
+    for i in 0..n {
+        let x0 = -w + 0.2 + i as f32 * (2.0 * w - 0.4) / n as f32;
+        let x1 = x0 + (2.0 * w - 0.4) / n as f32 - 0.08;
+        m.cuboid([x0, 0.82, -d + 0.3], [x1, 0.98, d - 0.2], wood, false);
+        m.cuboid([x0 + 0.04, 0.98, -d + 0.34], [x1 - 0.04, 1.04, d - 0.24], goods[rng.below(goods.len().max(1))], false);
+    }
+    // awning in stripes, sloping to the front
+    let stripes = 6;
+    for i in 0..stripes {
+        let x0 = -w - 0.2 + i as f32 * (2.0 * w + 0.4) / stripes as f32;
+        let x1 = x0 + (2.0 * w + 0.4) / stripes as f32;
+        let c = if i % 2 == 0 { cloth } else { white };
+        let (back, front) = (-d - 0.15, d + 0.35);
+        m.quad([x0, h, back], [x0, h - 0.35, front], [x1, h - 0.35, front], [x1, h, back], c);
+        m.quad([x1, h - 0.03, back], [x1, h - 0.38, front], [x0, h - 0.38, front], [x0, h - 0.03, back], c);
+        m.quad([x0, h - 0.35, front], [x0, h - 0.6, front], [x1, h - 0.6, front], [x1, h - 0.35, front], c);
+        m.quad([x1, h - 0.35, front - 0.01], [x1, h - 0.6, front - 0.01], [x0, h - 0.6, front - 0.01], [x0, h - 0.35, front - 0.01], c);
+    }
+    m
+}
+
+/// Market umbrella over a small round table.
+pub fn market_umbrella(kit: &Kit, seed: u64, key: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "umbrella", &[key]);
+    let (r, h) = (kit.num("market.umbrella_radius"), kit.num("market.umbrella_height"));
+    let awnings = kit.colors("market.awnings");
+    let cloth = awnings[rng.below(awnings.len().max(1))];
+    m.cylinder([0.0, 0.0, 0.0], 0.04, 0.04, h, 5, kit.color("street.frame"), false);
+    m.cylinder([0.0, h - 0.1, 0.0], r, 0.0, 0.55, 8, cloth, false);
+    m.cylinder([0.0, h - 0.1, 0.0], r, 0.0, 0.5, 8, cloth, false);
+    m.cylinder([0.0, 0.0, 0.0], 0.25, 0.25, 0.04, 6, kit.color("street.frame"), true);
+    m.cylinder([0.0, 0.7, 0.0], 0.45, 0.45, 0.04, 8, kit.color("market.awning_stripe"), true);
+    m
+}
+
+/// Fountain: a round stone basin with water and a centre column.
+pub fn fountain(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let r = kit.num("market.fountain_radius");
+    let (stone, water) = (kit.color("market.fountain_stone"), kit.color("market.fountain_water"));
+    m.cylinder([0.0, 0.0, 0.0], r, r, 0.55, 10, stone, true);
+    m.cylinder([0.0, 0.55, 0.0], r - 0.3, r - 0.3, 0.02, 10, water, true);
+    m.cylinder([0.0, 0.0, 0.0], 0.3, 0.22, 1.5, 6, stone, true);
+    m.cylinder([0.0, 1.5, 0.0], 0.75, 0.6, 0.16, 8, stone, true);
+    m.cylinder([0.0, 1.66, 0.0], 0.55, 0.55, 0.02, 8, water, true);
+    m
+}

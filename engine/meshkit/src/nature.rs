@@ -245,3 +245,73 @@ pub fn field(kit: &Kit, seed: u64, crop: Crop, w: f32, d: f32, growth: u8, key: 
     }
     m
 }
+
+// ---------------------------------------------------------------- trees
+
+/// Tree forms of the low-poly look: a deciduous tree is a faceted ball on a
+/// trunk, a conifer a stack of cones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tree {
+    /// Ball crown in three sizes: 0 small, 1 medium, 2 large.
+    Ball(u8),
+    Conifer,
+    /// Ball bush without a trunk.
+    Bush,
+}
+
+impl Tree {
+    pub fn key(self) -> &'static str {
+        match self {
+            Tree::Ball(0) => "ball_small",
+            Tree::Ball(1) => "ball_medium",
+            Tree::Ball(_) => "ball_large",
+            Tree::Conifer => "conifer",
+            Tree::Bush => "bush",
+        }
+    }
+}
+
+/// A tree standing on y = 0. `variant` picks the crown colour and the facet
+/// jitter, so a few variants give a lively row without two equal trees side
+/// by side.
+pub fn tree(kit: &Kit, seed: u64, kind: Tree, variant: u64) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "tree", &[variant, kind.key().len() as u64]);
+    let trunk = kit.color("tree.trunk");
+    let crowns = kit.colors("tree.crowns");
+    let crown = crowns[(variant % crowns.len().max(1) as u64) as usize];
+    let jitter = kit.num("tree.jitter");
+    match kind {
+        Tree::Ball(size) => {
+            let i = usize::from(size.min(2));
+            let h = kit.num(["tree.small_height", "tree.medium_height", "tree.large_height"][i]);
+            let r = kit.num(["tree.small_radius", "tree.medium_radius", "tree.large_radius"][i]);
+            let tr = kit.num("tree.trunk_radius") * (0.7 + 0.3 * i as f32);
+            let stem = h - 1.6 * r;
+            m.cylinder([0.0, 0.0, 0.0], tr * 1.25, tr, stem + 0.4 * r, 6, trunk, false);
+            m.blob([0.0, stem + 0.8 * r, 0.0], [r, 0.85 * r, r], &mut rng, jitter, crown);
+            // a second, smaller ball leaning out makes the crown less of a globe
+            if size > 0 {
+                let a = rng.range(0.0, std::f32::consts::TAU);
+                let (ox, oz) = (a.cos() * r * 0.55, a.sin() * r * 0.55);
+                m.blob([ox, stem + 0.55 * r, oz], [0.62 * r, 0.55 * r, 0.62 * r], &mut rng, jitter, kit.darker(crown, 1));
+            }
+        }
+        Tree::Conifer => {
+            let (h, r) = (kit.num("tree.conifer_height"), kit.num("tree.conifer_radius"));
+            let tr = kit.num("tree.trunk_radius");
+            let dark = kit.color("tree.conifer");
+            m.cylinder([0.0, 0.0, 0.0], tr, tr * 0.8, h * 0.25, 5, trunk, false);
+            for (k, (y, s)) in [(0.16f32, 1.0f32), (0.42, 0.72), (0.66, 0.46)].into_iter().enumerate() {
+                let top = if k == 2 { h * (1.0 - y) } else { h * 0.38 };
+                m.cylinder([0.0, h * y, 0.0], r * s, 0.0, top, 7, dark, false);
+            }
+        }
+        Tree::Bush => {
+            let r = kit.num("tree.bush_radius");
+            // rooted a little in the ground, so no facet hangs in the air
+            m.blob([0.0, 0.72 * r, 0.0], [r, 0.7 * r, r], &mut rng, jitter, crown);
+        }
+    }
+    m
+}
