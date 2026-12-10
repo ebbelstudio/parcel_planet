@@ -266,7 +266,7 @@ fn wants(world: &World, chain: &mut ChainView) -> Vec<Want> {
             out.push(Want::Doorstep { row, look, building: b, at });
         }
     }
-    out.sort_by_key(|w| parcel_of(w));
+    out.sort_by_key(parcel_of);
     out
 }
 
@@ -274,7 +274,7 @@ fn parcel_of(w: &Want) -> u64 {
     let row = match w {
         Want::InHand { row, .. } | Want::Doorstep { row, .. } | Want::Undrawn { row, .. } => row,
     };
-    u64::from(row.parcel.0)
+    row.parcel.0
 }
 
 /// Width, height, depth of a look.
@@ -338,7 +338,7 @@ fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
             Want::InHand { row, look, .. } | Want::Doorstep { row, look, .. } => (row, *look),
             Want::Undrawn { .. } => continue,
         };
-        let parcel = u64::from(row.parcel.0);
+        let parcel = row.parcel.0;
         // four variants of the tape per tier, picked by the parcel id
         let variant = parcel % 4;
         let mesh = match chain.meshes.get(&(look, variant)) {
