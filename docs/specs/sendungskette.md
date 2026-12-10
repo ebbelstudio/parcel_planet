@@ -342,20 +342,44 @@ Wie der Planet, die Städte und das Land aussehen, wie gezoomt wird und was in w
 - **Keine Fototexturen:** Flächen sind einfarbig aus der Palette. Muster wie Pflaster, Plattenfugen und Furchen entstehen per Code in zwei Tönen und nur unter 250 m. Aus den Referenzbildern werden keine Texturen geschnitten; sie sind das Vorbild für Form, Farbe und Dichte, an dem jedes Bild aus dem Spiel gemessen wird.
 - **Abnahme am Bild:** Zu jeder Station entsteht ein Bild aus dem Spiel im selben Blick wie ihr Referenzbild und wird daneben gelegt.
 
-| Station | Referenzbild | Zoombereich | Stand des Referenzbilds |
+Alle Dateien liegen in referenzen/ (JPG) und referenzen/originale/ (PNG), dem Ordner der von Keith abgenommenen Referenzen; Stand 10.12.2026 laut Referenzbilder-Thread. Die Szenen liegen in 1K vor, die Blätter mit 1024 px.
+
+| Station | Referenzbild | Zoombereich | Stand |
 | --- | --- | --- | --- |
 | Einwohner mit Paket, Packstation, Zustellwagen mit offener Hecktür | stadtbild/05-strasse-nah | Straße | passt |
-| Postschalter im Kiosk, Postshop, Briefkasten in Kennfarbe | fehlt | Straße | neu erzeugen |
-| Abholung und Zustellung im Vorort, Paket auf der Schwelle | stadtbild/04-vorort, Nahbild fehlt | Straße | Nahbild neu erzeugen |
-| Standort innen als Schnitt: Tore, Teleskopbänder, Hochband, Wendel, Rutschen, Büro, Leitstand, Kantine | logistik/02-sortierzentrum-innen | Straße, Stadt | passt; die Räume im Schnitt sind zugleich das Vorbild für das freie Bauen |
-| Bauteile der Anlagen | logistik/01-bauteile | Straße | passt |
-| Hof und Torreihe im Gewerbegebiet | stadtbild/02-industriegebiet | Stadt | passt |
-| Hafen mit Kai-Kränen, Stellfläche, Bahnumschlag, Zollhof | logistik/03-containerhafen | Stadt | passt als Gesamtbild; die Schiffe darin sind länger und voller als im Spiel |
-| Terminal einer Firma nah: Tor, Ladegerät, Kran, kurzes Schiff mit 16 Containern | fehlt | Straße, Stadt | neu erzeugen |
-| Güterbahnhof, Frachtflughafen | logistik/05, logistik/04 | Stadt | passt |
-| Schiff auf dem Seeweg, Lkw auf der Fernstraße | zoom/02-2km, zoom/03-8km | Region | passt |
-| Seewege, Flüge und Linien als Symbole | zoom/01-planet | Kontinent, Orbit | passt |
-| Baumodus mit gezogenen Wänden und Raumstilen | fehlt | Straße | neu erzeugen |
+| Postschalter im Kiosk mit Schlange | stadtbild/07-postschalter-kiosk | Straße | passt (Staatspost gelb) |
+| Postshop im Laden | stadtbild/08-postshop-laden, innen logistik/06-annahme-innen | Straße | passt |
+| Postamt im Altbau am Markt | stadtbild/10-postamt-am-markt | Straße, Stadt | passt |
+| Briefkasten und Abholung am Gehweg | stadtbild/09-briefkasten-abholung | Straße | passt |
+| Abholung an der Händlerrampe | stadtbild/13-rampe-abholung | Straße | passt (Hochdach-Wagen) |
+| Zustellung an der Tür, Paket auf der Schwelle | stadtbild/11-zustellung-tuer-schwelle, Regen stadtbild/12-schwelle-regen | Straße | passt |
+| Standort innen als Schnitt | logistik/02-sortierzentrum-innen | Straße, Stadt | passt; die Räume im Schnitt sind zugleich das Vorbild für das freie Bauen |
+| Entladen am Tor mit Teleskopband | logistik/07-entladen-teleskopband | Straße | passt; Band eher Rollenband |
+| Sortierlinie nah | logistik/08-sortierlinie-nah | Straße | passt |
+| Brieflinie | logistik/09-brieflinie | Straße | passt |
+| Raumarten im Schnitt | logistik/18-raumarten | Straße | passt |
+| Bauteile der Anlagen | logistik/19-huelle-oeffnungen-etagen, logistik/22-behaelter-und-pakete, logistik/23-annahme-bauteile (Blätter); logistik/01-bauteile ist ein Gebäudeschnitt | Straße | passt |
+| Packen eines Containers am Tor | logistik/10-container-packen | Straße | passt |
+| Zustellhalle bei einer Kleinstadt | logistik/11-zustellhalle-kleinstadt | Stadt | passt |
+| Hof und Torreihe im Gewerbegebiet | stadtbild/02-industriegebiet, nah logistik/20-hof-fuhrpark | Stadt | passt |
+| Firmenauftritt | logistik/21-firmenauftritt | Straße | passt |
+| Hafen mit Kränen, Stellfläche, Bahnumschlag, Zollhof | logistik/03-containerhafen | Stadt | passt als Gesamtbild; Schiffe länger als im Spiel |
+| Terminaltor mit Lkw und Ladegerät | logistik/12-terminaltor-ladegeraet | Straße, Stadt | passt |
+| Kai-Kran lädt das Schiff, nah | logistik/13-kaikran-schiff-nah | Stadt | passt; Drehkran statt Containerbrücke |
+| Entladen im Zielhafen mit Zollhof | logistik/14-zielhafen-zollhof | Stadt | passt; Schiff trägt mehr als 8 Container |
+| Grenzübergang und Auslandspostamt | logistik/15-grenzuebergang | Stadt | passt; zwei Gelbtöne |
+| Güterbahnhof nah | logistik/16-bahnterminal-nah (Fernblick logistik/05-gueterbahnhof) | Stadt | passt |
+| Frachtflughafen nah | logistik/17-luftfracht-nah (Fernblick logistik/04-frachtflughafen) | Stadt | passt |
+| Störfälle: Panne, Sturm auf See | logistik/24-panne-umladen, logistik/25-sturm-auf-see | Stadt, Region | passt |
+| Fahrzeuge mit Laderaum, begehbare Lieferwagen | fahrzeuge/03-strassenfahrzeuge-laderaum, fahrzeuge/05-lieferwagen-begehbar | Straße | passt |
+| Fernverkehr und Umschlaggeräte | fahrzeuge/04-fernverkehr-und-geraete | Straße, Stadt | passt; Schiffe etwas voller |
+| Figuren mit Paket und Personal | pops/02-figuren-mit-paket-und-personal, Grundhaltung pops/03-figuren-grundhaltung | Straße | passt (Stil wie stadtbild/05) |
+| Schiff auf See, Lkw auf Fernstraße | zoom/02-2km, zoom/03-8km | Region | passt als Landschaft; Lkw kaum erkennbar |
+| Standorte, Häfen, Routen als Symbole | zoom/08-symbole-region | Region | passt (kleine halbtransparente blaue Ringe) |
+| Seewege, Flüge, Fernstraßen als Linien | zoom/09-linien-kontinent | Kontinent, Orbit | passt (blau, halbtransparent); zoom/01-planet ohne Symbole |
+| Baumodus mit Wänden und Raumstilen | oberflaeche/01-baumodus-waende | Straße | passt |
+| Baumodus mit Prüfung und Vorlagen | oberflaeche/02-baumodus-pruefung | Straße | passt |
+| Einer Sendung folgen | oberflaeche/03-sendung-folgen | Straße | passt |
 
 - **Was man je Abstand von der Kette sieht** (nach den Sichtweiten in `zoomstufen-und-kamera.md`): Pakete in der Hand, auf Bändern und auf der Schwelle bis 250 m; Figuren bis 400 m; Briefkästen und Packstationen bis 600 m; Postautos und Transporter bis 800 m, als Kasten bis 3 km; Lkw, Züge, Schiffe und Flugzeuge bis 3 km, einfach bis 15 km; ab 3 km eigene Fahrzeuge und Standorte als Symbole fester Größe, Seewege und Flüge als feine Linien.
 - **Einer Sendung folgen:** Ein Klick auf eine Sendung, ihren Behälter oder ihr Fahrzeug wählt sie aus; „Folgen“ hält die Kamera daran fest. Wechselt die Sendung den Ort (vom Einwohner ins Lager, in den Rollbehälter, in den Lkw, in den Container, aufs Schiff), wechselt die Kamera mit und passt den Abstand an: Straße beim Tragen, Stadt beim Fahren, Region auf See. Das baut auf der vorhandenen Auswahl und Verfolgung von Einwohnern und Autos auf. Die Zeitleiste der Sendung (`parcel.trace`) springt auf Wunsch zu jeder früheren Station.
@@ -533,7 +557,7 @@ Was davon schon in der Tripo-Assetliste steht, klärt der Thread der Assetliste;
 
 Je ein Bild im Stil des Styleguides: Postschalter im Kiosk mit Schlange; Postshop im Laden; Briefkasten und Abholung am Gehweg; Entladen am Tor mit Teleskopband; Packen eines Containers am Tor; Terminaltor mit Lkw und Ladegerät; Kai-Kran lädt das Schiff, nah; Entladen im Zielhafen mit Zollhof; kleiner Standort bei einer Kleinstadt am Morgen; Zustellung an der Tür mit Paket auf der Schwelle; Baumodus mit gezogenen Wänden und Raumstilen. Vorhandene Vorbilder: logistik/01 bis 05 und stadtbild/05.
 
-Keith, 10.12.2026: Für alles, was dargestellt wird, entsteht ein Referenzbild, nicht nur je Station. Die Bestandsaufnahme steht in `docs/specs/sendungskette-abnahme/spur-r.md`: 53 sichtbare Dinge der Spec mit dem vorhandenen Bild und einem Urteil, ob es das Ding wirklich zeigt, dazu die Liste der 35 neuen Motive mit Dateiname, Kamera, Stilreferenz und Merkmalliste (die elf Motive oben und 24 weitere: Blätter für Bauteile, Behälter, Fahrzeuge, Figuren und Firmenauftritt, Nahszenen, Störfälle, ferne Zoomstufen, Oberfläche). Die Dateinamen dort gelten für alle Spuren. Die Tabelle unter „Welt, Kamera und Referenzbilder“ überschätzt den Bestand an vier Stellen (logistik/01-bauteile ist ein Gebäudeschnitt, logistik/04 und 05 sind Fernblicke, zoom/01 zeigt keine Symbole, einzelne Lkw sind in zoom/02 und 03 nicht erkennbar); sie wird berichtigt, sobald Keith die Liste freigegeben hat.
+Keith, 10.12.2026: Für alles, was dargestellt wird, entsteht ein Referenzbild, nicht nur je Station. Die Bestandsaufnahme steht in `docs/specs/sendungskette-abnahme/spur-r.md`: 53 sichtbare Dinge der Spec mit dem vorhandenen Bild und einem Urteil, ob es das Ding wirklich zeigt, dazu die Liste der 35 neuen Motive mit Dateiname, Kamera, Stilreferenz und Merkmalliste (die elf Motive oben und 24 weitere: Blätter für Bauteile, Behälter, Fahrzeuge, Figuren und Firmenauftritt, Nahszenen, Störfälle, ferne Zoomstufen, Oberfläche). Die Dateinamen dort gelten für alle Spuren. Alle 35 Motive sind am 10.12.2026 erzeugt und in referenzen/ abgelegt; die Tabelle unter „Welt, Kamera und Referenzbilder“ ist berichtigt. Die Prompts stehen in referenzen/prompts-sendungskette.md.
 
 ## Engine oder Spiel
 
