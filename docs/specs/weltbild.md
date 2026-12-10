@@ -6,6 +6,7 @@ Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholt
 
 | Thema | Einzelheiten in |
 | --- | --- |
+| Sendungskette, freies Bauen, Standorte der Firmen | `docs/specs/sendungskette.md` |
 | Bildsprache, Referenzbilder, Verbotsliste | Style- und Designguide https://claude.ai/artifact/ASqo19gR3knt5m9dut83fm |
 | Kamera, Zoombereiche, Sichtweiten | `docs/specs/zoomstufen-und-kamera.md` |
 | Planet aus dem Startwert, Staaten, Fernnetz | `docs/specs/weltkugel.md` |
@@ -119,7 +120,7 @@ Von der Stadtmitte nach außen folgen die Räume in dieser Reihenfolge. Die Dich
 | Blockrandviertel und Reihenhäuser | geschlossene Zeilen, kleine Gärten, Alleen | stadtbild/01 |
 | Vorort | Zeilen mit Balkonen, Reihenhäuser, Einzelhäuser mit Hecke, Supermarkt, Schule, Sportplatz | stadtbild/04 |
 | Gewerbe und Industrie | Hallen auf umzäunten Rechteckgrundstücken, nie neben Wohnhäusern | stadtbild/02 |
-| Stadtrand | Kleingärten, Sportplatz, Friedhof, Gärtnerei, Sortierzentrum der Staatspost, einzelne Höfe | stadtbild/01 |
+| Stadtrand | Kleingärten, Sportplatz, Friedhof, Gärtnerei, Standort der Staatspost mit Sortierung, einzelne Höfe | stadtbild/01 |
 | Feldflur | Felder mit Hecken und Feldwegen, Höfe, Landstraßen mit Allee, Bäche | landschaft/01 |
 | Dörfer und Erzeuger | kleine Orte, Mühle, Molkerei, Sägewerk im Kulturland | stadtbild/06 |
 | Forst | Wald mit Schneisen, Schonung, Forsthaus, Hochsitz | landschaft/02 |
@@ -195,10 +196,8 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 
 | Anlage | Aussehen | Wo | Wem |
 | --- | --- | --- | --- |
-| Sortierzentrum der Staatspost | realistisch klein: eine lange Halle mit Torreihe, Hof mit Aufliegern, 1 bis 2 Blöcke | genau eines je Stadt, am Stadtrand (Keith, 10.12.2026) | Staatspost |
-| Sortierhalle des Spielers | Halle in Rasterlänge mit Torreihe, Hochregallager als eigener hoher Block, Bürotrakt mit Leitstand, Pförtnerhaus, Lkw-Hof, Fuhrparkhof | eigenes Grundstück | Spieler |
-| Zustellstützpunkt | kleine Halle mit 4 bis 8 Toren | Stadtrand, Gewerbegebiet | Spieler |
-| Filiale | Laden im Erdgeschoss mit Markise in der Firmenfarbe | Häuserzeile | Spieler |
+| Standort der Staatspost mit Sortierung | realistisch klein: eine lange Halle mit Torreihe, Hof mit Aufliegern, 1 bis 2 Blöcke | zum Start eines je Stadt ab 8.000 Einwohnern, am Stadtrand (Keith, 10.12.2026) | Staatspost |
+| Standorte der Firmen | frei gebaut aus Wänden, Räumen und Anlagen, ohne festen Typ: vom Postshop im Erdgeschoss mit Markise in der Firmenfarbe über die kleine Zustellhalle bis zur großen Halle mit Torreihe, Hochregallager, Bürotrakt und Lkw-Hof (`docs/specs/sendungskette.md`) | gemieteter Laden oder eigenes Grundstück | jede Firma |
 | Packstation | Wand mit 1 bis 4 Modulen | Gehweg, Supermarkt-Parkplatz | Spieler |
 | Hafen | Kai mit Portalkränen, Containerstapel, Bahnumschlag, Zollhof mit Schranken und Flaggen, Backsteinspeicher; Schiffe kurz und spielzeughaft, Container in echter Größe | jede Stadt mit Meer in 5 km, mindestens einer je Staat | öffentlich, Terminals kaufbar |
 | Güterbahnhof | Gleisharfe mit bunten Waggons, Portalkran, Lokschuppen, Umschlaghalle mit Lkw-Toren | an der Stammstrecke, mindestens drei Bahnhöfe je Staat | öffentlich, Terminals kaufbar |
@@ -287,7 +286,7 @@ Jede Fläche außerhalb von Gebäuden hat eine Art. Die Simulation liefert die F
 2. Sechs Bilder einer Kamerafahrt aus 60 m, 500 m, 5 km, 30 km, 200 km und 1.000 km ohne sichtbaren Sprung in Farbe oder Form.
 3. Je Biom ein Bild einer Stadt, einer Kulturlandschaft und einer Wildnis; in der Wildnis ist kein Weg, Zaun, Feld oder Haus zu sehen.
 4. Kein Bild verstößt gegen die Verbotsliste des Styleguides.
-5. In jeder Stadt steht genau ein Sortierzentrum der Staatspost; kein Industrieblock grenzt an einen Wohnblock.
+5. In jeder Stadt ab 8.000 Einwohnern steht zum Start ein Standort der Staatspost mit Sortierung; kein Industrieblock grenzt an einen Wohnblock.
 
 ## Entscheidungen vom 10.12.2026
 

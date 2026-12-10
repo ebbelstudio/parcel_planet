@@ -2,7 +2,7 @@
 
 Stand 10.12.2026, von Keith am 10.12.2026 entschieden. Diese Spec ist die eine Stelle, die beschreibt, wie eine Sendung entsteht, angenommen, sortiert, befördert, verzollt und zugestellt wird, wer das tut und woran man es im Spiel sieht. Sie gilt für die Staatspost, für den Spieler und für jede KI-Firma gleich.
 
-Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Was dadurch überholt ist, steht am Ende unter „Überholt durch diese Spec“ und wird erst nach Keiths Freigabe entfernt.
+Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholten Stellen hat Keith am 10.12.2026 zum Entfernen freigegeben; was entfernt wurde, steht am Ende unter „Bereinigt am 10.12.2026“.
 
 | Thema | Einzelheiten in |
 | --- | --- |
@@ -111,13 +111,13 @@ Selbstprüfungen der Simulation:
 
 | Absender | Anlass | Etikett | Einlieferung |
 | --- | --- | --- | --- |
-| Einwohner | Geschenk oder Brief an einen bestimmten anderen Einwohner, Retoure einer Bestellung | handschriftlich | zu Fuß oder mit dem Auto zur Annahmestelle, Brief in den Briefkasten |
+| Einwohner | Geschenk oder Brief an einen bestimmten anderen Einwohner, Retoure einer Bestellung | handschriftlich, bei Retouren das gedruckte Etikett des Händlers | zu Fuß oder mit dem Auto zur Annahmestelle, Brief in den Briefkasten |
 | Laden ohne Rampe | Bestellung eines Einwohners | gedruckt | ein Angestellter bringt die Pakete zur Annahmestelle |
 | Online-Händler, Fabrik, Großhandel | Bestellung eines Einwohners, Nachschub eines Händlers, Vorprodukte | gedruckt | Abholung an der Rampe nach Vertrag |
 | Behörde, Bank, Firma | Rechnung, Bescheid, Mahnung, Wahlunterlagen | gedruckt | Briefkisten, Abholung oder Einlieferung am Schalter |
 
 - Ein Einwohner bestellt nach Wohlstand und Bedarf bei einem bestimmten Händler. Der Händler hat ein Lager. Bis die Wirtschaft mit Lagerbestand gebaut ist, gilt jedes Lager als gefüllt; die Ursache bleibt die Bestellung dieses Einwohners.
-- Geschenke und private Briefe gehen an Einwohner, zu denen der Absender eine Beziehung hat: frühere Nachbarn, Kollegen, Verwandte in einer anderen Stadt oder einem anderen Staat. Die Beziehungen legt die Weltgenerierung an.
+- Geschenke und private Briefe gehen an Einwohner, zu denen der Absender eine Beziehung hat: frühere Nachbarn, Kollegen, Verwandte in einer anderen Stadt oder einem anderen Staat. Die Weltgenerierung gibt jedem Einwohner drei bis sechs Kontakte: die meisten in der eigenen Stadt, einige im Staat, selten einen im Ausland. Ein Umzug erzeugt neue Fernkontakte (Keith, 10.12.2026).
 - Die Mengen je Einwohner und Tag stehen in `balance/demand.ron`.
 
 ### Wahl des Dienstes
@@ -136,6 +136,7 @@ Drei Wege zu einer Annahmestelle, für jede Firma gleich (Keith, 10.12.2026):
 
 - **Schalter:** ein Bauteil mit einer Stelle. Er bedient einen Kunden nach dem anderen; die Bedienzeit hängt an Stufe und Zusatzleistungen. Wartende stehen in einer Schlange. Wer zu lange wartet, geht und verliert Treue.
 - **Lager der Annahmestelle:** Regalplätze in Zellen wie im Fahrzeug. Ist das Lager voll, lehnt der Schalter ab (`parcel.accept.rejected`, Grund `store_full`). Der Absender versucht es bei der nächsten Annahmestelle oder einem anderen Dienst.
+- **Lage zählt:** Eine Annahmestelle nutzt nur, wer sie auf seinen Wegen erreicht. Bauen darf man sie überall, auf freiem Land kommt aber niemand vorbei, und sie verdient nichts.
 - **Geschlossen:** Kommt ein Einwohner außerhalb der Öffnungszeit, kehrt er um und plant den Gang neu.
 - **Briefkasten:** steht auf dem Gehweg, nimmt nur Briefe, hat ein Fassungsvermögen und eine Leerungszeit. Ein voller Briefkasten nimmt nichts mehr an.
 - **Packstation:** Wand mit Fächern, rund um die Uhr, Fächer je Stufe begrenzt. Sie dient der Annahme und der Abholung.
@@ -150,7 +151,7 @@ Vorbild ist der Baumodus von Software Inc. (Keith, 10.12.2026): Wände werden ei
 - **Grundstück:** gekauft nach `docs/konzepte/grundstueckskauf.md`. Gebaut wird nur auf eigenem Grund oder in gemieteter Fläche.
 - **Wände:** Der Spieler zieht Wandstücke von Punkt zu Punkt. Punkte rasten auf 1 m ein, Richtungen auf 0, 45 und 90 Grad zum Bauraster. Freie Winkel gibt es nicht.
 - **Räume:** Ein geschlossener Wandzug ist ein Raum. Der Raum bekommt eine Raumart mit Stil: Halle, Lager, Schalterraum, Büro, Pausenraum, Werkstatt, Technik, Kühlraum, gesicherter Raum. Fläche und Kosten stehen beim Ziehen an der Wand.
-- **Etagen:** bis vier Ebenen, Höhe wie im Raster-Editor. Hallen dürfen über mehrere Ebenen offen sein. Treppen und Aufzüge verbinden Ebenen für Personal, Wendelförderer für Sendungen.
+- **Etagen:** bis vier Etagen. Die Höhe ist je Etage wählbar (Keith, 10.12.2026): Standard 3 m wie bei den Häusern der Stadt, für Hallen und Hochregallager in Schritten von 1 m bis 12 m. Die Ebenen der Anlagen aus dem Raster-Editor (2,5 m) liegen innerhalb einer Etage; eine 6 m hohe Halle fasst zwei Bandebenen. Treppen und Aufzüge verbinden Ebenen für Personal, Wendelförderer für Sendungen.
 - **Öffnungen:** Tür, Fenster, Rolltor, Ladetor mit Rampe, Schaufenster. Ein Ladetor braucht außen eine Andockfläche mit Zufahrt.
 - **Außenflächen:** Hof, Stellplätze, Zufahrt, Zaun, Schranke, Pförtnerhaus, Containerstellfläche, Gleisanschluss.
 - **Dach:** entsteht von selbst aus dem Umriss (Flachdach oder flaches Satteldach), Solardach und Lüfter sind Bauteile.
@@ -170,9 +171,11 @@ Vorbild ist der Baumodus von Software Inc. (Keith, 10.12.2026): Wände werden ei
 Ein Standort kann mehrere Rollen haben. Ein Briefzentrum ist ein Standort, der nur Briefe bearbeitet; Briefe dürfen aber auch im selben Standort wie Pakete laufen (Keith, 10.12.2026).
 
 - **Prüfung:** Der Editor meldet Räume ohne Tür, Stellen ohne Weg für Personal, Ladetore ohne Zufahrt und Anlagen in ungeeigneten Räumen, je mit Code und Text-Schlüssel.
-- **Kommandos:** `build.wall`, `build.remove_wall`, `build.room_kind`, `build.opening`, `build.floor`, `build.yard`, dazu die `grid.*`-Kommandos für Anlagen. Baukosten werden beim Bestätigen gebucht.
+- **Kommandos:** `build.wall`, `build.remove_wall`, `build.room_kind`, `build.opening`, `build.floor`, `build.yard`, `build.floor_height`, `site.auto_fit` (Filiale automatisch ausstatten), dazu die `grid.*`-Kommandos für Anlagen. Baukosten werden beim Bestätigen gebucht.
 - **Blaupausen:** Hülle und Anlagen eines Standorts lassen sich zusammen als Blaupause speichern und einfügen (`engine/blueprint`). Das Startnetz der Staatspost besteht aus solchen Blaupausen in `content/blueprints/`.
-- **Miete:** In gemieteten Läden ist die Hülle fest; nur Anlagen werden gesetzt.
+- **Vorlagen** (Keith, 10.12.2026): Das Spiel bringt fertige Gebäude als Vorlagen mit, etwa Postshop, Filiale, kleine Zustellhalle und Fuhrparkhof. Jedes eigene Gebäude lässt sich mit Hülle und Anlagen als Vorlage speichern und auf einem anderen Grundstück wieder einfügen. Passt eine Vorlage nicht ganz, zeigt der Editor die Konflikte.
+- **Miete:** Ein gemieteter Laden hat nur das Erdgeschoss und ist so groß, wie der Laden eben ist. Die Hülle ist fest; nur Anlagen werden gesetzt.
+- **„Filiale automatisch ausstatten“:** Ein Knopf richtet eine Annahmestelle von selbst ein, im gemieteten Laden wie im selbst gebauten Raum: Schalter, Regale und Wartebereich passend zur Fläche. Das Ergebnis lässt sich danach von Hand ändern. Für Standorte mit Sortierung gibt es diesen Knopf nicht; dort plant der Spieler selbst oder nutzt eine Vorlage.
 
 ## Sortierung
 
@@ -205,7 +208,7 @@ Der Weg durch einen Standort mit Sortierung nach den Anlagen aus `raster-editor.
 
 - Ein Behälter hat einen Inhalt in Zellen, ein Ziel und einen Träger. Er ist offen, geschlossen, verladen oder leer.
 - Ein Container wird je Zielstaat oder Zielstandort gepackt und geschlossen, wenn er voll ist oder der Schluss der Abfahrt erreicht ist. Ein halb leerer Container fährt mit, kostet aber denselben Stellplatz.
-- Leere Behälter sind Gegenstände und müssen zurück. Fehlen an einem Standort Behälter, stauen sich die Rutschen.
+- Leere Behälter sind Gegenstände und müssen zurück. Der Disponent plant das von selbst (Keith, 10.12.2026): Jede Linie nimmt auf der Rückfahrt leere Rollbehälter mit, und leere Container fahren mit dem nächsten Schiff oder Lkw dorthin, wo sie fehlen. Der Spieler sieht nur eine Meldung, wenn an einem Standort Behälter knapp werden; dann stauen sich die Rutschen.
 
 ## Leitwege
 
@@ -262,9 +265,9 @@ Die Regeln liegen in `crates/sim/src/customs.rs` und werden hier angeschlossen:
 | Gewählte Packstation oder Annahmestelle | Einlegen ins Fach oder Lager, der Empfänger holt ab |
 
 - **Vor der Tür:** Das Paket liegt sichtbar auf der Schwelle, bis der Empfänger heimkommt und es hineinnimmt. Bis dahin kann es ein bestimmter Einwohner stehlen, der vorbeigeht. Ob er es tut, folgt aus seiner Lage (arm, arbeitslos) und einem festen Wurf über Einwohner und Paket. Regen beschädigt Pakete, die lange liegen. Der Dienst haftet dem Absender; ein Diebstahl kostet Erstattung und Treue.
-- **Zweiter Versuch** ist eine Regel, die eine Firma einschalten kann: Statt abzulegen nimmt der Fahrer das Paket wieder mit. Das kostet eine weitere Fahrt und spart Diebstahl. Die Staatspost legt immer ab.
+- **Einen zweiten Zustellversuch gibt es nicht** (Keith, 10.12.2026). Das Paket liegt vor der Tür.
 - **Wirkung:** Der Empfänger ändert seine Treue zum Dienst nach Laufzeit gegenüber seiner Erwartung, Zustand und Art der Zustellung. Der Absender ändert sie ebenfalls. Die Zähler der Rangliste (`FirmStats`) werden bei Annahme und Zustellung geführt.
-- **Retoure:** eine neue Sendung mit dem Anlass „Retoure“, die denselben Weg zurück nimmt.
+- **Retoure:** eine neue Sendung mit dem Anlass „Retoure“. Der Einwohner bringt sie mit dem beiliegenden Etikett des Händlers zu einer Annahmestelle des Dienstes, den der Händler vorgibt; sie läuft durch dieselbe Kette zurück zum Händler.
 
 ## Zusammenarbeit zwischen Firmen
 
@@ -329,6 +332,33 @@ Neue Namen, alle nach `kommandos-und-events.md` und im Katalog `docs/katalog.md`
 - Alle Bewegungen spielt die Darstellung aus den Plänen der Simulation ab; sie erfindet nichts.
 - Aussehen, Symbole, Sichtweiten und Kamera stehen in `weltbild.md` und `zoomstufen-und-kamera.md` und werden hier nicht neu geregelt.
 - Ein Klick auf eine Sendung, einen Behälter oder ein Fahrzeug zeigt Inhalt, Ziel und Verlauf. Das Verfolgen mit der Kamera nutzt die vorhandene Auswahl von Einwohnern und Autos.
+
+## Welt, Kamera und Referenzbilder
+
+Wie der Planet, die Städte und das Land aussehen, wie gezoomt wird und was in welchem Abstand zu sehen ist, steht in `weltbild.md` und `zoomstufen-und-kamera.md` und ist teils gebaut. Diese Spec regelt nichts davon neu. Sie legt nur fest, an welchem Referenzbild sich jede Station der Kette messen lässt und wie man einer Sendung mit der Kamera folgt.
+
+- **Ein Raum, ein Zoom:** Die ganze Kette spielt auf der Kugel. Die Kamera fährt ohne Schnitt vom Orbit bis auf 15 m an die Straße und gleitet mit WASD um den Planeten (in main).
+- **Keine Fototexturen:** Flächen sind einfarbig aus der Palette. Muster wie Pflaster, Plattenfugen und Furchen entstehen per Code in zwei Tönen und nur unter 250 m. Aus den Referenzbildern werden keine Texturen geschnitten; sie sind das Vorbild für Form, Farbe und Dichte, an dem jedes Bild aus dem Spiel gemessen wird.
+- **Abnahme am Bild:** Zu jeder Station entsteht ein Bild aus dem Spiel im selben Blick wie ihr Referenzbild und wird daneben gelegt.
+
+| Station | Referenzbild | Zoombereich | Stand des Referenzbilds |
+| --- | --- | --- | --- |
+| Einwohner mit Paket, Packstation, Zustellwagen mit offener Hecktür | stadtbild/05-strasse-nah | Straße | passt |
+| Postschalter im Kiosk, Postshop, Briefkasten in Kennfarbe | fehlt | Straße | neu erzeugen |
+| Abholung und Zustellung im Vorort, Paket auf der Schwelle | stadtbild/04-vorort, Nahbild fehlt | Straße | Nahbild neu erzeugen |
+| Standort innen als Schnitt: Tore, Teleskopbänder, Hochband, Wendel, Rutschen, Büro, Leitstand, Kantine | logistik/02-sortierzentrum-innen | Straße, Stadt | passt; die Räume im Schnitt sind zugleich das Vorbild für das freie Bauen |
+| Bauteile der Anlagen | logistik/01-bauteile | Straße | passt |
+| Hof und Torreihe im Gewerbegebiet | stadtbild/02-industriegebiet | Stadt | passt |
+| Hafen mit Kai-Kränen, Stellfläche, Bahnumschlag, Zollhof | logistik/03-containerhafen | Stadt | passt als Gesamtbild; die Schiffe darin sind länger und voller als im Spiel |
+| Terminal einer Firma nah: Tor, Ladegerät, Kran, kurzes Schiff mit 16 Containern | fehlt | Straße, Stadt | neu erzeugen |
+| Güterbahnhof, Frachtflughafen | logistik/05, logistik/04 | Stadt | passt |
+| Schiff auf dem Seeweg, Lkw auf der Fernstraße | zoom/02-2km, zoom/03-8km | Region | passt |
+| Seewege, Flüge und Linien als Symbole | zoom/01-planet | Kontinent, Orbit | passt |
+| Baumodus mit gezogenen Wänden und Raumstilen | fehlt | Straße | neu erzeugen |
+
+- **Was man je Abstand von der Kette sieht** (nach den Sichtweiten in `zoomstufen-und-kamera.md`): Pakete in der Hand, auf Bändern und auf der Schwelle bis 250 m; Figuren bis 400 m; Briefkästen und Packstationen bis 600 m; Postautos und Transporter bis 800 m, als Kasten bis 3 km; Lkw, Züge, Schiffe und Flugzeuge bis 3 km, einfach bis 15 km; ab 3 km eigene Fahrzeuge und Standorte als Symbole fester Größe, Seewege und Flüge als feine Linien.
+- **Einer Sendung folgen:** Ein Klick auf eine Sendung, ihren Behälter oder ihr Fahrzeug wählt sie aus; „Folgen“ hält die Kamera daran fest. Wechselt die Sendung den Ort (vom Einwohner ins Lager, in den Rollbehälter, in den Lkw, in den Container, aufs Schiff), wechselt die Kamera mit und passt den Abstand an: Straße beim Tragen, Stadt beim Fahren, Region auf See. Das baut auf der vorhandenen Auswahl und Verfolgung von Einwohnern und Autos auf. Die Zeitleiste der Sendung (`parcel.trace`) springt auf Wunsch zu jeder früheren Station.
+- **Bild im Bild:** Eine zweite kleine Kamera kann einer Sendung folgen, während der Spieler anderswo baut.
 
 ## Verprobung
 
@@ -404,6 +434,67 @@ Ein Paket und ein Brief werden von Tür zu Tür verfolgt. Jede Station ist über
 
 Reihenfolge: S1, S2 und B1 zuerst und gleichzeitig; danach S3 und S4; dann S5, S6, S7; S8 zuletzt. D1, M1 und R1 laufen daneben.
 
+### Parallelplan
+
+Keith, 10.12.2026: Die Arbeit ist so geschnitten, dass viele Threads gleichzeitig bauen können. Der Plan verfeinert die Reihenfolge oben. Umgesetzt wird von Opus-Modellen.
+
+**Regeln**
+
+1. **Erst der Vertrag, dann alle zugleich.** Ein einziger kurzer Thread (Spur 0) legt alles an, was sonst jede Spur anfassen müsste, und bringt es nach main. Danach starten alle Spuren gleichzeitig.
+2. **Jede Spur hat eigene Dateien.** Keine Spur ändert eine Datei einer anderen Spur. Braucht sie dort etwas, bittet sie den Besitzer über den Koordinator.
+3. **Jede Spur hat einen eigenen Worktree und Branch.** Ein gemeinsamer Worktree oder Branch für mehrere Threads lohnt nicht: Das Merge-Tor lässt ohnehin nur einen Merge zur Zeit zu, und getrennte Bäume vermeiden veraltete Builds. Ausnahme: Zwei Threads derselben Spur dürfen nacheinander denselben Branch benutzen.
+4. **Klein und oft mergen.** Jede Spur bringt mindestens einmal am Tag einen grünen Stand nach main, auch wenn die Funktion noch hinter ihrer Schnittstelle leer ist.
+5. **Gegen Schnittstellen bauen, nicht auf Nachbarn warten.** Jede Spur testet mit einer Testwelt aus `content/setups/`, die ihr fertige Eingaben liefert: Die Sortierung bekommt Sendungen aus einem Spielstand, nicht aus der Annahme.
+6. **Der Golden-Wert der Simulation** wird nach jedem Merge neu berechnet (Skill `zusammenfuehren`), nie von einer Seite übernommen.
+
+**Spur 0: Vertrag (ein Thread, zuerst, kurz)**
+
+| Was | Wo |
+| --- | --- |
+| IDs und Datentypen: Sendung, Standort, Behälter, Tour, Linie, Fahrt, Auftrag | `crates/protocol/src/ids.rs`, neues Modul `chain.rs` |
+| alle Kommandos, Events, Ablehnungen und Abfragen dieser Spec als Namen mit Feldern, noch ohne Wirkung | `command.rs`, `event.rs`, `reject.rs`, `catalog.rs`, `docs/katalog.md` |
+| Modulgerüst `crates/sim/src/chain/` mit einer Datei je Spur und den Schnittstellen zwischen ihnen | `mod.rs`, eine leere Datei je Spur |
+| ein einziger Einhängepunkt in Tick, Kommandos und Abfragen, der an die Module verteilt | `game.rs`, `query.rs`, `crates/headless/src/game.rs` |
+| leere Datendateien mit Schema und Prüfung | `content/`, `balance/` nach Abschnitt „Daten“ |
+| eine Sprachdatei je Spur | `locales/de/chain_<spur>.ftl`, `locales/en/chain_<spur>.ftl` |
+| Gerüst der neuen Engine-Crates mit öffentlicher Schnittstelle | `engine/buildkit`, `engine/flow`, `engine/timetable` |
+| Testwelten: eine Stadt, zwei Städte, zwei Staaten mit Hafen | `content/setups/chain_*.ron` |
+
+Nach Spur 0 fasst keine Spur `game.rs`, `query.rs`, `command.rs`, `event.rs` oder `catalog.rs` mehr an, außer um einen Rumpf in der eigenen Datei zu füllen. Fehlt ein Name, ergänzt ihn der Thread der Spur 0.
+
+**Spuren, alle gleichzeitig nach Spur 0**
+
+| Spur | Inhalt | Eigene Dateien | Testet mit | Abschnitt |
+| --- | --- | --- | --- | --- |
+| A Sendung und Anlass | Sendung, Anlass, Beziehungen, Dienstwahl, `parcel.trace`, Selbstprüfungen | `sim/chain/parcel.rs`, `demand.rs`, `balance/demand.ron` | Stadt mit 300 Einwohnern | S1 |
+| B Annahme und Standorte | Standort, Rollen, Mieten, Schalter, Lager, Briefkasten, Packstation, Stellen | `sim/chain/site.rs`, `counter.rs`, `staff.rs` | vorgegebene Sendungen | S1, S2 |
+| C Touren und Zustellung | Stoppliste, Laderaum, Fahrer, Tragen, Tür, Schwelle, Diebstahl, Treue | `sim/chain/tour.rs`, `delivery.rs`, `balance/delivery.ron` | Spielstand mit gefülltem Standort | S3 |
+| D Bandrechnung | Abschnitte mit Warteschlangen, Durchsatz, Personalanteil, spielfrei | `engine/flow` | eigene Tests | S4 |
+| E Sortierung und Behälter | Sortierplan, Scannerfehler, Nachkontrolle, Rutschen, Behälter, Brieflinie; nutzt D | `sim/chain/sorting.rs`, `units.rs`, `content/units/` | Spielstand mit 500 Sendungen am Tor | S4 |
+| F Fahrpläne und Leitwege | Fahrplan, Leitwegtabelle, früheste Ankunft, spielfrei | `engine/timetable` | eigene Tests | S5 |
+| G Linien und Netz | Strecken, Schluss, Linien-Lkw, Netz der Firma; nutzt F | `sim/chain/line.rs`, `network.rs` | zwei Städte | S5 |
+| H Fernverkehr und Zoll | Container, Terminal, Reederei, Bahn, Flug, Zoll anschließen, Auslandspostamt | `sim/chain/terminal.rs`, `voyage.rs`, `border.rs`, `balance/shipping.ron` | zwei Staaten mit Hafen | S6, S7 |
+| I Zusammenarbeit | Aufträge, Übergaben, Abkommen, Haftung | `sim/chain/contract.rs`, `handover.rs` | zwei Firmen in einer Stadt | S7 |
+| J Freies Bauen, Logik | Wände, Räume, Etagen, Öffnungen, Raumerkennung, Prüfung, spielfrei | `engine/buildkit`, `content/rooms/`, `content/walls/` | eigene Tests | B1 |
+| K Bauen im Spiel | `build.*`-Kommandos, Kosten, Rollen aus Inhalt, Blaupausen mit Hülle; nutzt J | `sim/chain/build.rs`, `content/blueprints/` | leeres Grundstück | B1 |
+| L Baumodus im Client | Wand ziehen, Raumstile, Etagen, Kostenanzeige, Prüfmarken | `crates/client/src/build/` | Kommandos aus Spur 0 | B2 |
+| M Hülle und Bauteile per Code | Gebäudehülle aus Wandzügen, Schalter, Regale, Briefkasten, Rollbehälter, Briefkiste, Brieflinie, offener Container | `crates/procgen/src/site/`, Galerie | Kontaktblatt | M1 |
+| N Darstellung der Kette | Paket in der Hand, Schlange, Tragen, Schwelle, Schnittansicht, Hafen, Folgen einer Sendung | `crates/client/src/world/chain/` | Abfragen aus Spur 0 mit Testdaten | D1 |
+| O Staatspost | KI-Profil, Startnetz aus Blaupausen in der Weltgenerierung, Fahrplan, Staatshilfe, Liquidation | `sim/chain/state_post.rs`, `crates/bots`, `balance/state_post.ron` | ein Staat | S8 |
+| P Stadtflächen | mietbare Läden mit Kennzeichen leer oder vermietet, Standplätze für Briefkästen, Grundstück fürs Postamt, Terminalflächen am Hafen | Stadtgenerierung (Thread Städte und Landschaft) | `city.plots` | |
+| Q Tripo-Modelle | Liste aus „Neue Modelle“, Kosten an Keith | Assetliste-Thread | Kontaktblatt | M1 |
+| R Referenzbilder | die fehlenden Bilder aus „Welt, Kamera und Referenzbilder“ | referenzen/ | Abnahme durch Keith | R1 |
+| S Verprobung | Szenario-Skripte je Station, Variante und Störfall, Replays, Lasttest, Bilderfolge; meldet Lücken an die Spuren | `scripts/chain/`, `crates/sim/tests/chain_*.rs`, `docs/berichte/` | alle Testwelten | Verprobung |
+
+**Abhängigkeiten, die bleiben**
+
+- E braucht die Schnittstelle von D, G die von F, K die von J. Die Schnittstellen stehen nach Spur 0 fest; die Spuren bauen zugleich und stecken am Ende zusammen.
+- O setzt Startnetze erst, wenn K Blaupausen einfügen kann. Bis dahin baut O Fahrplan und Profil gegen ein von Hand gesetztes Netz.
+- S läuft von Anfang an mit und schaltet Stationen frei, sobald die Spuren sie liefern. Die volle Kette von Tür zu Tür ist das letzte Stück.
+- M teilt sich: Die Bauteile (Schalter, Regale, Briefkasten, Rollbehälter, Briefkiste, Brieflinie, offener Container) starten sofort. Die Hülle aus Wandzügen baut der Häuser-Thread, sobald Keith die Häuser abgenommen hat, zusammen mit dem Umzug des Baukastens nach `engine/meshkit` (Aufwand 2 bis 3 Arbeitstage). Es fehlen dort noch: ein Einstieg für Wandzüge auf dem 1-m-Raster mit Höhe und Geschossen, Ecken mit Gehrung oder Pfeiler und Abschlüsse an offenen Enden, ein Flachdach mit Attika über beliebigen Vielecken, Achsenteilung und Ladenfront je Wandstück. Bis dahin zeigen L und N die Hülle als einfache Wandkörper in Zielgröße.
+
+Gleichzeitig arbeiten damit nach Spur 0 bis zu 19 Threads, davon 15 am Code.
+
 ### Neue Modelle und Bauteile
 
 | Per | Was |
@@ -419,35 +510,51 @@ Je ein Bild im Stil des Styleguides: Postschalter im Kiosk mit Schlange; Postsho
 
 ## Engine oder Spiel
 
-| Teil | Vorschlag |
+Entschieden von Keith am 10.12.2026:
+
+| Teil | Wohin |
 | --- | --- |
-| Freies Bauen (Wände, Räume, Etagen, Öffnungen, Raumerkennung) | Engine, neuer Crate neben `engine/grid` und `engine/blueprint`; kennt keine Post |
-| Bänder als Abschnitte mit Warteschlangen | Engine, zusammen mit dem Editor-Crate |
-| Fahrpläne, Leitwegtabellen, Laderaum im Raster | Engine, soweit sie keine Sendung kennen |
+| Freies Bauen (Wände, Räume, Etagen, Öffnungen, Raumerkennung) | Engine, neuer Crate `engine/buildkit` neben `engine/grid` und `engine/blueprint`; kennt keine Post |
+| Bänder als Abschnitte mit Warteschlangen | Engine, neuer Crate `engine/flow` |
+| Fahrpläne und Leitwegtabellen | Engine, neuer Crate `engine/timetable` |
 | Sendung, Anlass, Dienst, Zoll, Staatspost, Aufträge | Spiel, `crates/sim` |
 
-Die Entscheidung trifft Keith je Teil, bevor der Bau beginnt.
+Die drei Crates legt Spur 0 an.
 
-## Offene Punkte
+## Entscheidungen vom 10.12.2026
 
-- Höhe einer Ebene: Hallen und Anlagen rechnen mit 2,5 m, Wohnhäuser mit 3 m. Für frei gebaute Gebäude muss eine Höhe gelten.
-- Ob gemietete Läden mehr als eine Ebene haben dürfen.
-- Wie Beziehungen zwischen Einwohnern verschiedener Staaten angelegt werden und wie viele es sind (Balancing).
-- Ob leere Behälter von selbst zurücklaufen oder der Spieler Rückfahrten planen muss. Vorschlag: Der Disponent plant sie in die Linien ein.
-- Dörfer bekommen Zustellung mit dem Bauabschnitt Wirtschaft.
+| Frage | Entscheidung von Keith |
+| --- | --- |
+| Wo gibt ein Einwohner ab? | Schalter im Kiosk oder Laden mieten, leeren Laden mieten oder Grundstück kaufen und bauen; Briefkästen an der Straße |
+| Welche Gebäudetypen gibt es? | keine festen; frei bauen wie in Software Inc., die Rolle folgt aus dem Inhalt |
+| Wie baut die Staatspost? | wie jede Firma, mit denselben Bausteinen und Kosten; sie startet mit einem fertigen Netz und Startkapital |
+| Wer arbeitet dort? | echte Einwohner |
+| Warum ist die Staatspost langsam? | dünner Fahrplan, keine Strafzahl |
+| Wem gehören die Schiffe? | vorerst einer öffentlichen Reederei mit Fahrplan |
+| Wie geht es ins Ausland? | Straße, Schiene, Schiff oder Flugzeug; Inselstaaten nur Schiff oder Flugzeug |
+| Wie werden Briefe zugestellt? | zusammen mit Paketen; Briefe dürfen in einem eigenen Standort bearbeitet werden |
+| Niemand zu Hause? | Paket vor die Tür, für alle Firmen; kein zweiter Versuch; Wertsendungen gehen zum Schalter |
+| Firmen und Online-Händler? | Abholung an der Rampe, kleine Läden bringen selbst; Retouren laufen zurück |
+| Rolle des Spielers? | Die Staatspost kann jede Strecke als Auftrag vergeben, der Spieler kann Sendungen an sie übergeben |
+| Wände | rasten auf 1 m und 0, 45, 90 Grad |
+| Höhe einer Etage | Standard 3 m, je Etage wählbar bis 12 m |
+| Gemietete Läden | nur Erdgeschoss, Größe des Ladens, automatisch ausstattbar |
+| Vorlagen | mitgelieferte Gebäude und eigene, auch für Filialen |
+| Kontakte der Einwohner | drei bis sechs je Einwohner |
+| Leere Behälter | plant der Disponent in die Rückfahrten ein |
+| Dörfer | Annahme und Zustellung erst mit dem Bauabschnitt Wirtschaft |
+| Engine | freies Bauen, Bandrechnung, Fahrpläne und Leitwege als Engine-Crates |
 
-## Überholt durch diese Spec
+## Bereinigt am 10.12.2026
 
-Diese Stellen widersprechen den Entscheidungen vom 10.12.2026. Sie bleiben stehen, bis Keith die Liste freigegeben hat.
+Keith hat die Streichliste am 10.12.2026 freigegeben. Entfernt oder ersetzt wurden:
 
-| Wo | Was überholt ist | Ersatz |
-| --- | --- | --- |
-| Design-Dokument, „Baubare Gebäude“ | feste Gebäudetypen: Filiale, Zustellstützpunkt, Sortierhalle in Rasterlänge, Hochregallager, Bürotrakt | freies Bauen, Rollen aus dem Inhalt |
-| Design-Dokument, „Leistungen des Spielers“ | zweiter Zustellversuch oder Abholung, wenn niemand zu Hause ist | Paket vor die Tür, zweiter Versuch als Regel |
-| Design-Dokument, „Abholpunkte“ | drei feste Arten Partner-Shop, Packstation, eigene Filiale | drei Wege zur Annahmestelle |
-| Design-Dokument, „Wo kein Unternehmen liefert, übernimmt die Staatspost langsam und teuer“ und ähnliche Sätze | Staatspost als Sonderfall | Staatspost als Firma mit dünnem Fahrplan |
-| Weltbild, Tabelle „Logistikanlagen“ | Zeilen Sortierhalle des Spielers, Zustellstützpunkt, Filiale als eigene Typen; „genau ein Sortierzentrum je Stadt“ als Regel der Welt | Standorte der Firmen; das Startnetz der Staatspost hat einen Standort mit Sortierung je Stadt ab 8.000 Einwohnern |
-| Weltbild, Abnahme Punkt 5 | „In jeder Stadt steht genau ein Sortierzentrum der Staatspost“ | gilt für den Start ab 8.000 Einwohnern |
-| System-Specs, Abschnitt 7 | Raster-Editor als einziger Weg zu bauen | Hülle frei, Anlagen im Raster |
-| Raster-Editor, „Einsatzorte“ | Filiale mit einer Ebene als eigener Einsatzort | Raum mit Schalter |
-| Staatenkonzept | „Auslandspostamt“ als eigenes Gebäude der Welt | Standort der Staatspost aus Blaupause |
+| Wo | Was entfernt oder ersetzt wurde |
+| --- | --- |
+| Design-Dokument, „Baubare Gebäude“ | feste Gebäudetypen Filiale, Zustellstützpunkt, Sortierhalle in Rasterlänge, Hochregallager, Bürotrakt; jetzt freies Bauen mit Räumen und Anlagen |
+| Design-Dokument, „Leistungen des Spielers“ | zweiter Zustellversuch; jetzt Paket vor die Tür |
+| Design-Dokument, „Abholpunkte“ | drei feste Arten; jetzt drei Wege zur Annahmestelle |
+| Design-Dokument, Sätze zur Staatspost | Staatspost als Sonderfall, der „langsam und teuer übernimmt“; jetzt Firma mit dünnem Fahrplan |
+| Weltbild, „Logistikanlagen“ und Abnahme Punkt 5 | Sortierhalle, Zustellstützpunkt und Filiale als eigene Typen; „genau ein Sortierzentrum je Stadt“ als Weltregel |
+| System-Specs Abschnitt 7, Raster-Editor „Einsatzorte“ | Raster-Editor als einziger Weg zu bauen; Filiale als eigener Einsatzort |
+| Staatenkonzept | bleibt als Verlauf stehen und trägt oben einen Hinweis zum Auslandspostamt |
