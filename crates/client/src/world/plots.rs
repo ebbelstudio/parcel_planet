@@ -1209,7 +1209,7 @@ impl Drape {
             .extend_placed(mesh, &Place::at([c.x, 0.0, c.z]).yaw(yaw));
     }
 
-    pub fn finish(self, kit: &Kit, grid: &HeightGrid, frame: &WorldFrame, lift: f32) -> HashMap<(usize, usize), Mesh> {
+    pub fn finish(self, kit: &Kit, grid: &HeightGrid, frame: &WorldFrame, lift: f32) -> HashMap<(usize, usize), super::streets::Parts> {
         self.chunks
             .into_iter()
             .map(|(chunk, mesh)| {
@@ -1220,7 +1220,7 @@ impl Drape {
                     let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
                     [p[0], p[1] + grid.height_at(fx, fy) + lift, p[2]]
                 });
-                (chunk, super::streets::to_bevy(&mesh, kit))
+                (chunk, super::streets::to_bevy_parts(&mesh, kit))
             })
             .collect()
     }
@@ -1234,8 +1234,9 @@ impl Drape {
 /// never cut through each other or let the ground show (Keith's report
 /// 09.12.2026: torn zebra crossings, grass on the carriageway).
 pub fn conform(mesh: &procgen::Mesh, cell: impl Fn(f32, f32) -> (f64, f64)) -> procgen::Mesh {
-    // a corner: scene position and grid coordinates (u, v)
-    type C = (V3, [f64; 2]);
+    // a corner: scene position, grid coordinates (u, v) and its place on
+    // the face's pattern
+    type C = (V3, [f64; 2], [f32; 2]);
     fn cut(poly: &[C], f: &dyn Fn(&C) -> f64) -> (Vec<C>, Vec<C>) {
         let (mut lo, mut hi) = (Vec::new(), Vec::new());
         for k in 0..poly.len() {
@@ -1246,7 +1247,8 @@ pub fn conform(mesh: &procgen::Mesh, cell: impl Fn(f32, f32) -> (f64, f64)) -> p
             if (fa < 0.0 && fb > 0.0) || (fa > 0.0 && fb < 0.0) {
                 let t = fa / (fa - fb);
                 let p = std::array::from_fn(|i| a.0[i] + (b.0[i] - a.0[i]) * t as f32);
-                let c = (p, [a.1[0] + (b.1[0] - a.1[0]) * t, a.1[1] + (b.1[1] - a.1[1]) * t]);
+                let uv = std::array::from_fn(|i| a.2[i] + (b.2[i] - a.2[i]) * t as f32);
+                let c = (p, [a.1[0] + (b.1[0] - a.1[0]) * t, a.1[1] + (b.1[1] - a.1[1]) * t], uv);
                 lo.push(c);
                 hi.push(c);
             }
@@ -1256,14 +1258,17 @@ pub fn conform(mesh: &procgen::Mesh, cell: impl Fn(f32, f32) -> (f64, f64)) -> p
     let mut out = procgen::Mesh::new();
     out.sockets = mesh.sockets.clone();
     let tris = mesh.positions.as_chunks::<3>().0.iter().zip(mesh.normals.as_chunks::<3>().0).zip(mesh.colors.as_chunks::<3>().0);
-    for ((t, n), c) in tris {
+    let marks = mesh.patterns.as_chunks::<3>().0.iter().zip(mesh.uvs.as_chunks::<3>().0);
+    for (((t, n), c), (pattern, uv)) in tris.zip(marks) {
         if n[0][1] < 0.5 {
             out.positions.extend(t);
             out.normals.extend(n);
             out.colors.extend(c);
+            out.patterns.extend(pattern);
+            out.uvs.extend(uv);
             continue;
         }
-        let mut pieces: Vec<Vec<C>> = vec![t.iter().map(|p| { let (u, v) = cell(p[0], p[2]); (*p, [u, v]) }).collect()];
+        let mut pieces: Vec<Vec<C>> = vec![t.iter().zip(uv).map(|(p, uv)| { let (u, v) = cell(p[0], p[2]); (*p, [u, v], *uv) }).collect()];
         // cut by the grid lines u = i, v = j and the diagonals u - v = k
         fn u(q: &[f64; 2]) -> f64 { q[0] }
         fn v(q: &[f64; 2]) -> f64 { q[1] }
@@ -1289,6 +1294,8 @@ pub fn conform(mesh: &procgen::Mesh, cell: impl Fn(f32, f32) -> (f64, f64)) -> p
                 out.positions.extend([poly[0].0, poly[k].0, poly[k + 1].0]);
                 out.normals.extend([n[0]; 3]);
                 out.colors.extend([c[0]; 3]);
+                out.patterns.extend([pattern[0]; 3]);
+                out.uvs.extend([poly[0].2, poly[k].2, poly[k + 1].2]);
             }
         }
     }

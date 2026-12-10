@@ -526,7 +526,7 @@ Eigene Threads pro System: Simulation und Wirtschaft, Spieldesign und Balancing,
 
 Die Arbeitsaufträge für die Bau-Threads stehen in [Parcel Planet: Specs und Frameworks](https://claude.ai/artifact/NxVzdGeqsVDApCaPMjJXWz). Acht gemeinsame Frameworks halten das Spiel einheitlich:
 
-- **Art-Style und Modell-Pipeline:** feste Palette mit 29 Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026, Ziegel dunkel am 10.12.2026 ergänzt), 1 Einheit = 1 m, Pivot unten mittig, Polygonbudget je Kategorie, feste Prompt-Vorlage, automatische Prüfung jedes Modells. Die ersten 8 Modelle sind Stilanker.
+- **Art-Style und Modell-Pipeline:** feste Palette mit 34 Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026, Ziegel dunkel, Glas dunkel, Sandstein, Terrakotta hell, Gehweg warm und Himmelsflieder am 10.12.2026 ergänzt), 1 Einheit = 1 m, Pivot unten mittig, Polygonbudget je Kategorie, feste Prompt-Vorlage, automatische Prüfung jedes Modells. Die ersten 8 Modelle sind Stilanker.
 - **UI-Designsystem:** eigenes UI-Kit auf Bevy UI mit Design-Tokens, festen IDs für jedes Bedienelement und Komponenten-Galerie.
 - **Kommandos und Events:** einziger Weg in die Simulation, Grundlage für Netzwerk, KI, Replays und Tests.
 - **Content-Daten:** Fahrzeuge, Waren, Gebäude, Bauteile und alle Balancing-Werte als RON-Dateien.

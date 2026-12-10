@@ -9,7 +9,7 @@ import { NAME_RE, checkModel } from '../src/check.mjs';
 
 test('every palette colour maps onto itself', () => {
   const p = Palette.load();
-  assert.equal(p.colors.length, 29);
+  assert.equal(p.colors.length, 34);
   p.colors.forEach((c, i) => assert.equal(p.nearest(...c.rgb), i, c.id));
 });
 

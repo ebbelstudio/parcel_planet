@@ -91,7 +91,9 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
         m.extend(&paving_joints(kit, 8.0, 8.0, 0.15 + kit.num("road.paint_lift")));
         m
     });
-    add("pg_cobbles".into(), &|| crate::paving::cobbles(kit, seed, 12.0, 16.0, 1));
+    add("pg_cobbles".into(), &|| crate::paving::cobbles(kit, 6.0, 8.0, false));
+    add("pg_cobbles_arcs".into(), &|| crate::paving::cobbles(kit, 6.0, 8.0, true));
+    add("pg_paving_slabs".into(), &|| crate::paving::slabs(kit, 6.0, 8.0));
     add("pg_paving_strip".into(), &|| crate::paving::strip(kit, 16.0));
     add("pg_tram_track".into(), &|| crate::paving::tram_track(kit, 16.0));
     add("pg_kerb_corner".into(), &|| crate::paving::kerb_corner(kit, 3.0, 6.0));
