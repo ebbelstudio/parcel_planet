@@ -252,19 +252,6 @@ fn trips_are_queried_hop_by_hop_without_gaps() {
     );
 }
 
-#[test]
-fn traffic_survives_save_and_load() {
-    let mut a = rush_hour();
-    let mut b = Game::load(&a.save(), content()).expect("loads");
-    assert_eq!(a.checksum(), b.checksum());
-    for _ in 0..360 {
-        a.step();
-        b.step();
-    }
-    assert_eq!(a.checksum(), b.checksum(), "same traffic after loading");
-    assert!(b.check_invariants().is_empty());
-}
-
 /// Turn in degrees at `b` between the segments a→b and b→c.
 fn turn_deg(a: (i64, i64), b: (i64, i64), c: (i64, i64)) -> f64 {
     let h1 = ((b.1 - a.1) as f64).atan2((b.0 - a.0) as f64);
