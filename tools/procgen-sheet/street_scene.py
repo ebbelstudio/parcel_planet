@@ -90,14 +90,14 @@ def model_path(name):
     return {"props": f"{props_dir}/{ident}.glb", "asset": f"{models_dir}/{ident}", "house": f"{houses_dir}/{ident}.glb"}[kind]
 
 
-def house(hid, x, z, yaw):
+def house(hid, x, z, yaw, y=0.0):
     """House `hid` with the left end of its footprint (seen from the street)
     at `x` and its front at `z`; yaw 180 turns it to face -z."""
     fp = json.load(open(f"{houses_dir}/{hid}.json"))
     w, d = fp["w"], fp["d"]
     sgn = 1.0 if yaw == 0 else -1.0
     # the pivot is the footprint's centre
-    place(model_path(f"house:{hid}"), x + w / 2.0, z - sgn * d / 2.0, yaw)
+    place(model_path(f"house:{hid}"), x + w / 2.0, z - sgn * d / 2.0, yaw, y=y)
     return w
 
 
@@ -105,7 +105,8 @@ x = 0.0
 for hid in S["houses"]:
     x += house(hid, x, 0.0, 0.0)
 for h in S.get("opposite", []):
-    house(h["id"], h["x"], S["opposite_z"], 180.0)
+    # `y` sinks a house so that only its roof shows, as lower houses would
+    house(h["id"], h["x"], S["opposite_z"], 180.0, h.get("y", 0.0))
 
 for g in S.get("ground", []):
     x0, z0, x1, z1 = g["rect"]

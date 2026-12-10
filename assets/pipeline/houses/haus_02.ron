@@ -17,7 +17,7 @@
         roof: "roof_slate",
         frame: "light",
         glass: "glass_dark",
-        shop_glass: Some("sandstone"),
+        shop_glass: Some("roof_slate"),
         door: "asphalt",
         accent: "wood",
         fascia: Some("wood"),
