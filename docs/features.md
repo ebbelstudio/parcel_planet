@@ -423,6 +423,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: eine Stadt ab 8.000 Einwohnern hat einen Kanal durch den Kern und genau ein Sortierzentrum der Staatspost, ab 12.000 eine Bahnlinie mit genau einem Bahnhof an der Linie; Kanal und Gleis sind eigene Blockarten, die Straßen an ihnen entlang liegen auf dem Raster und das Netz einer geteilten Stadt bleibt ohne Sackgassen; unter 15.000 Einwohnern hat der Kern höchstens vier Geschosse; ein Bus, der wendet, sperrt keine Kreuzung gegen sich selbst; vor Läden stehen Tische, Aufsteller und Kübel nur innerhalb ihrer Front, Fahrräder nur an Bügeln; Gassen sind gepflastert, breite Gehwege haben einen Pflasterstreifen, und der Belag bleibt unter 2.600 Dreiecken je 100 m Straße.
 - Wächter: `a_town_with_a_railway_line_has_one_station_at_the_line`, `cars_never_drive_through_each_other`, `shops_get_tables_boards_and_plants_within_their_front`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `paving_pieces_lie_flat_and_keep_their_size`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`
 
+## Bauteile der Sendungskette per Code (Spur M, Teil 1)
+- Thread: Spur M Hülle und Bauteile per Code
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `crates/procgen/src/chainkit/`, `engine/meshkit/src/kit.rs` (Farbslots), `assets/pipeline/procgen.ron` (chain, firmflag, slot), `crates/procgen/tests/chainkit.rs`
+- Darf nicht kaputtgehen: Flächen in Firmenfarbe hängen am Slot `firm_primary` und heißen im GLB so, eine zweite Firmenfarbe ändert nur sie; Aufkleberflächen sind eben und einfarbig; Öffnungen haben ihre Datenmaße, ein offenes Rolltor gibt Breite und 90 Prozent der Höhe frei, Ladetore liegen auf Lkw-Höhe mit Andockpunkten; Galerie-IDs sind eindeutig; jede Staatspost hat einen eigenen Gelbton.
+- Wächter: `firm_faces_use_the_slot_and_the_glb_names_it_firm_primary`, `a_second_firm_colour_changes_only_the_firm_faces`, `decal_places_are_flat_single_coloured_and_large_enough`, `openings_have_their_data_sizes_and_places_for_people_and_trucks`, `gallery_ids_are_unique_and_the_chain_pieces_are_there`, `every_state_post_gets_its_own_yellow`
+
 ## Bandrechnung (engine/flow)
 - Thread: Spur D Bandrechnung (Sendungskette)
 - Spec: `docs/specs/sendungskette.md`
