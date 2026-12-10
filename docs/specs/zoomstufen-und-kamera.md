@@ -41,6 +41,9 @@ Regeln über alle Bereiche: Kein Sprung (jeder Wechsel blendet über 15 Prozent 
 | Zäune, Mauern, Hecken | 400 m | Hecken, Lärmschutz 1,5 km | weg |
 | Autos, Lieferwagen, Busse | 800 m | Kasten 3 km | eigene Symbol, fremde weg |
 | Lkw, Züge, Schiffe, Flugzeuge | 3 km | 15 km | Symbol |
+| Pakete, Ladeeinheiten (`parcels`, `units`) | 250 m | | weg |
+| Container (`containers`) | 3 km | 15 km | Symbol |
+| Bauteile eigener Standorte (`site_parts`) | 600 m | | im Gebäudekörper |
 | Bäume | 300 m | 3 km je Kachel zusammengefasst | Wald als Fläche bis 40 km |
 | Gebäude | 600 m | 2 km halbe Dreiecke, 8 km Körper mit Dach | 8 bis 40 km Blockkörper, dann Stadtfleck |
 | Wahrzeichen | 2 km | 25 km | Nadel bis 150 km |
