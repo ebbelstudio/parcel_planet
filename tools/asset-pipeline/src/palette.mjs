@@ -31,7 +31,9 @@ export class Palette {
     this.colors = colors.map((c) => ({ ...c, rgb: hexToRgb(c.hex), lab: rgbToOklab(hexToRgb(c.hex)) }));
     this.byId = new Map(this.colors.map((c, i) => [c.id, i]));
     this.exact = new Set(this.colors.map((c) => (c.rgb[0] << 16) | (c.rgb[1] << 8) | c.rgb[2]));
-    this.cache = new Map();
+    // a palette colour is always itself, whatever the chroma boost does
+    // to its neighbours (terracotta_light would fall onto coral)
+    this.cache = new Map(this.colors.map((c, i) => [(c.rgb[0] << 16) | (c.rgb[1] << 8) | c.rgb[2], i]));
   }
 
   static load() {
