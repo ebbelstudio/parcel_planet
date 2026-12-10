@@ -22,13 +22,7 @@ fn content() -> Arc<ContentSet> {
 }
 
 fn game() -> &'static Game {
-    static GAME: OnceLock<Game> = OnceLock::new();
-    GAME.get_or_init(|| {
-        let mut s = GameSettings::new(5, SetupId::new("small_test").unwrap());
-        s.cities = Some(4);
-        s.citizens = Some(60_000);
-        Game::new(s, content()).expect("game starts").0
-    })
+    crate::town::city_world()
 }
 
 fn at(st: &CityStreets, n: u32) -> (i64, i64) {

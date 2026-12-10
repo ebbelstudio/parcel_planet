@@ -15,6 +15,7 @@ Unter `engine/` liegen Crates, die in künftigen Spielen wiederverwendbar sind. 
 - `engine/det` hält Hashes, Zufallsströme und die Kompass-Tabelle. Ihre Folgen dürfen sich nie ändern, sonst ändern sich jede Welt, jede Stadt und jedes Replay. (Test: `sequences_never_change`, `reference_values_never_change` in `engine/det/src/`)
 - Kleine, heiße Funktionen über Crate-Grenzen bekommen `#[inline]`, weil ohne LTO sonst nicht inlinet wird. (nur Absprache)
 - Beim Herauslösen bleibt der alte Pfad als Weiterleitung (`pub use`), damit laufende Threads nicht kollidieren. Aufräumen erst, wenn der Bereich ruht. (nur Absprache)
+- `engine/flow` rechnet die Bänder nach den Regeln R1 bis R10 im Kopf von `engine/flow/src/lib.rs`. Wer eine Regel ändert, ändert den Kommentar und die Tests mit; der Zustands-Hash ist festgeschrieben, Blockrechnung und Einzelschritte müssen dasselbe ergeben. (Tests: `d45_state_hash_is_pinned`, `d42_blocks_and_single_steps_agree`, `single_feeder_shortcut_equals_round_by_round`)
 
 ## Reihenfolge des Herauslösens
 
@@ -28,6 +29,7 @@ Ein Schritt je Merge, nur wenn kein Thread gerade im betroffenen Bereich arbeite
 7. `engine/orbitcam` (erledigt 09.12.): Orbit-Kamera vom Straßenzoom bis Orbit, Eingabe, Grenzen; das Spiel gibt die Pan-Funktion (Kugel) und die Platzierung über dem Gelände. Offen: Minimap-Kugel als Bevy-Teil (hängt an Spielabfragen und UI-Kit).
 8. `engine/viewrange` (10.12.): Sichtweiten je Objektklasse als Daten, Bevys `VisibilityRange` daraus, Zählung je Klasse; das Spiel gibt die Tabelle und die Zuordnung der Modelle.
 9. `engine/buildkit` (10.12., neu gebaut, nicht herausgelöst): freies Bauen nach Software Inc. Wände als Einheitsschritte auf dem 1-m-Raster, Räume als Flächen des Wandgraphen, Kennungen bleiben beim Teil mit der ersten Ecke, Prüfung ohne Text (Codes `build-reject-…`, `build-problem-…`). Grenzen und Kataloge kommen als `Kit` herein, `ContentSet::build_kit` füllt es. Abnahme: `docs/specs/sendungskette.md`, Tests in `engine/buildkit/tests/suite/`.
+10. `engine/flow` (10.12., neu gebaut, nicht herausgelöst): Bandrechnung der Sortierzentren; das Spiel (Spur E) gibt Parameter und Router herein.
 6. `engine/ui_kit` (erledigt; das Spiel gibt seine Tokens aus `crates/client/tokens.ron` herein, Firmen- und Staatsfarben heißen im Kit Team und Region)
 
 Eigenes Repo erst, wenn ein zweites Spiel startet (`git subtree split --prefix=engine`).
