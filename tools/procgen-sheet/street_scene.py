@@ -17,7 +17,7 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 out, ref, scene_path, houses_dir, props_dir, models_dir = argv[:6]
@@ -129,6 +129,12 @@ for o in S.get("objects", []):
         missing.append(o["model"])
         continue
     meshes = place(p, o["x"], o["z"], o.get("yaw", 0.0), o.get("y", 0.0), scale=o.get("scale", 1.0))
+    # `nodes` swings named nodes about their own up axis (glTF Y), e.g. open
+    # cargo doors {"cargo_l": 110, "cargo_r": -110} (assets/pipeline/doors.json)
+    for name, deg in o.get("nodes", {}).items():
+        for m in meshes:
+            if m.name.split(".")[0] == name:
+                m.matrix_basis = m.matrix_basis @ Matrix.Rotation(math.radians(deg), 4, "Z")
     # firm colour slots: the game paints them per firm at run time
     if o.get("firm"):
         for m in meshes:

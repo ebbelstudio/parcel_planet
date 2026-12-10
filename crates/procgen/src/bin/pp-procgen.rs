@@ -86,6 +86,8 @@ fn main() {
                 ("tree_grate".into(), procgen::town::tree_grate(&kit)),
                 ("parcel_locker".into(), procgen::street::parcel_locker(&kit, 5)),
                 ("cafe_table".into(), procgen::street::cafe_table(&kit)),
+                ("cafe_table_laid_0".into(), procgen::street::cafe_table_laid(&kit, seed, 0)),
+                ("cafe_table_laid_1".into(), procgen::street::cafe_table_laid(&kit, seed, 1)),
                 ("bike_rack".into(), procgen::street::bike_rack(&kit, 3)),
                 ("cafe_chair".into(), procgen::street::cafe_chair(&kit)),
                 ("a_board".into(), procgen::street::a_board(&kit)),
