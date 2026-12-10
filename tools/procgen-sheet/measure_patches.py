@@ -29,6 +29,9 @@ def main(a):
         med, wmed = p[len(p) // 2][0], w[len(w) // 2][0]
         dark = sum(1 for v in p if v[0] < 0.7 * med) / len(p)
         print(f"cobbles/walk {med / wmed:.2f}  dark joints {100 * dark:.0f} %  p10/median {p[len(p) // 10][0] / med:.2f}")
+        stones = [v for v in p if v[0] >= 0.7 * med]
+        s, d = stones[len(stones) // 2], p[len(p) // 40]
+        print(f"stone median {s[1]} {s[2]} {s[3]}  darkest 5 % (p2.5) {d[1]} {d[2]} {d[3]}")
         return
     if a[0] == "--colors":
         import colorsys

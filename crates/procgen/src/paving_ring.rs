@@ -9,11 +9,9 @@ use crate::mesh::Mesh;
 /// radius `r0`, in the same frame, so both are placed alike. The rows run round
 /// the arc: u is the length along the arc at the kerb, v the distance out
 /// from it, so the pattern's rows follow the bend as on old streets.
-/// `scale` stretches the pattern (2.0: stones and joints twice as large).
-pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32, scale: f32) -> Mesh {
-    use crate::pattern::Pattern;
+/// `pattern` is one of the cobble patterns, `color` the ground colour.
+pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32, pattern: crate::pattern::Pattern, color: u8) -> Mesh {
     let mut m = Mesh::new();
-    let color = kit.color("paving.cobble");
     let n = kit.num("paving.corner_segments").max(2.0) as usize * 2;
     let at = |r: f32, k: usize| {
         let a = std::f32::consts::FRAC_PI_2 * k as f32 / n as f32;
@@ -25,9 +23,8 @@ pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32, scale: f32) -> Mesh {
         let (a0, a1, b0, b1) = (at(r0, k), at(r0, k + 1), at(r1, k), at(r1, k + 1));
         let (ua, ub) = (u(k), u(k + 1));
         // faces up: wound so the normal points to +Y
-        let (ua, ub, v) = (ua / scale, ub / scale, v / scale);
-        m.tri_patterned([a0, b0, b1], color, Pattern::CobbleRows, [[ua, 0.0], [ua, v], [ub, v]]);
-        m.tri_patterned([a0, b1, a1], color, Pattern::CobbleRows, [[ua, 0.0], [ub, v], [ub, 0.0]]);
+        m.tri_patterned([a0, b0, b1], color, pattern, [[ua, 0.0], [ua, v], [ub, v]]);
+        m.tri_patterned([a0, b1, a1], color, pattern, [[ua, 0.0], [ub, v], [ub, 0.0]]);
     }
     m
 }
@@ -48,14 +45,13 @@ pub fn gutter_ring(kit: &Kit, r: f32) -> Mesh {
     m
 }
 
-/// Cobbles in rows over `w` by `d` as [`crate::paving::cobbles`], the
-/// pattern stretched by `scale` (2.0: stones and joints twice as large), to
-/// try larger stones against the reference before the pattern module has
-/// its own.
-pub fn cobbles_scaled(kit: &Kit, w: f32, d: f32, scale: f32) -> Mesh {
-    let mut m = crate::paving::cobbles(kit, w, d, false);
-    for uv in &mut m.uvs {
-        *uv = [uv[0] / scale, uv[1] / scale];
-    }
+/// Cobbles over `w` by `d` (top at 0, centred) in `pattern` on the ground
+/// colour `color`: to set the plain and the large cobble pattern and
+/// ground colours side by side against the reference.
+pub fn cobbles(w: f32, d: f32, pattern: crate::pattern::Pattern, color: u8) -> Mesh {
+    let mut m = Mesh::new();
+    let (x, z) = (w / 2.0, d / 2.0);
+    m.quad([-x, 0.0, -z], [-x, 0.0, z], [x, 0.0, z], [x, 0.0, -z], color);
+    m.set_pattern(0, pattern, crate::pattern::uv);
     m
 }

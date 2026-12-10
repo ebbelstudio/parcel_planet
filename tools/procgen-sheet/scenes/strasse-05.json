@@ -837,374 +837,374 @@
    }
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 13,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 23,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 33,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 43,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 53,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 63,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 73,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 83,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 93,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 103,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 113,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 123,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 133,
    "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_large_pavement_warm_10x30",
    "x": 33,
    "z": 8.8,
    "y": -0.147,
    "_": "parking bay, 3 m deep, at road level behind light kerbs"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -7,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -7,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -7,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -7,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -7,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -7,
    "z": 59.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -17,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -17,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -17,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -17,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -17,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -17,
    "z": 59.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -27,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -27,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -27,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -27,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -27,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -27,
    "z": 59.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -37,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -37,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -37,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -37,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -37,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -37,
    "z": 59.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -47,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -47,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -47,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -47,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -47,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -47,
    "z": 59.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -57,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -57,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -57,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -57,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -57,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -57,
    "z": 59.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -67,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -67,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -67,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -67,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -67,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -67,
    "z": 59.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -77,
    "z": 9.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -77,
    "z": 19.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -77,
    "z": 29.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -77,
    "z": 39.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -77,
    "z": 49.2,
    "y": -0.147
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -77,
    "z": 59.2,
    "y": -0.147
@@ -1285,133 +1285,133 @@
    }
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -55,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -45,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -35,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -25,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -15,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": -5,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 5,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 15,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 25,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 35,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 45,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 55,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 65,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 75,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 85,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 95,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 105,
    "z": 26.0,
    "y": -0.147,
    "_": "cobbled far side of the road beyond the tracks, as on the reference"
   },
   {
-   "model": "props:cobbles_10x100",
+   "model": "props:cobbles_large_pavement_warm_10x100",
    "x": 2,
    "z": 18.2,
    "y": -0.147,
    "_": "cobbles round the kerb corner up to the crossing"
   },
   {
-   "model": "props:cobble_ring_8",
+   "model": "props:cobble_ring_8_large_pavement_warm",
    "x": -2.0,
    "z": 13.2,
    "yaw": 270,
@@ -1419,7 +1419,7 @@
    "_": "cobbles in rings round the kerb arc"
   },
   {
-   "model": "props:cobbles_10x15",
+   "model": "props:cobbles_large_pavement_warm_10x15",
    "x": 8,
    "z": 6.45,
    "y": 0.003,
@@ -1542,6 +1542,6 @@
  "sun_color": "#F3E6CF",
  "sky": "#B4AEF0",
  "ao_distance": 3.0,
- "_cobbles": "Cobbles from pp-procgen props cobbles_* (pattern texture cobble_rows, engine/meshkit/src/pattern.rs); rows along x of each piece. The band along the lane is 1.5 m wide (z 5.7 to 7.2), measured against the reference: the cyclist and the cafe tables stand on the smooth sidewalk, the bike rack and the parcel locker's front on the band.",
+ "_cobbles": "Cobbles from pp-procgen props cobbles_* (pattern texture cobble_rows, engine/meshkit/src/pattern.rs); rows along x of each piece. The band along the lane is 1.5 m wide (z 5.7 to 7.2), measured against the reference: the cyclist and the cafe tables stand on the smooth sidewalk, the bike rack and the parcel locker's front on the band. Since 10.12.2026 the large pattern cobble_rows_large on pavement_warm (props cobbles_large_pavement_warm_*), measured closer to the reference than cobble_rows on concrete.",
  "_light": "Light as in the game client (crates/client/world-style.ron, zoom thread a1ff53b, Keith 10.12.2026: lilac ambient stays): sun 4000 lx in plaster_cream, ambient sky_lilac 970, no tone curve. Blender units: 683 lx = 1 W/m2, in theory sun 5.86 and world 1.42 at exposure 0; matched to the client's measured pavement (sun #E1CCC7, shadow #686081) the scene uses sun 6.4, world 1.42, exposure -0.9."
 }
