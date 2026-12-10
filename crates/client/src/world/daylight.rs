@@ -120,7 +120,10 @@ pub fn update(
 /// of 900 m spread the maps so thin that shadows near the street came out
 /// jagged (Keith's screenshot 09.12.2026).
 pub fn cascades(style: &WorldStyle, distance: f32) -> bevy::light::CascadeShadowConfig {
-    let reach = (distance * style.shadow_reach).clamp(style.shadow_min_m, style.shadow_distance_m.max(style.shadow_min_m));
+    // far out the reach is not capped: the maps turn coarse, which the
+    // clouds' shadows bear and nothing else needs there
+    let cap = if distance >= style.clouds.shadows_from_m { f32::INFINITY } else { style.shadow_distance_m.max(style.shadow_min_m) };
+    let reach = (distance * style.shadow_reach).clamp(style.shadow_min_m, cap);
     bevy::light::CascadeShadowConfigBuilder {
         num_cascades: 4,
         first_cascade_far_bound: (distance * 1.2).clamp(10.0, reach * 0.5),

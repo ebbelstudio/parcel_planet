@@ -248,6 +248,9 @@ fn flat_types(content: &ContentSet, type_ids: &[&BuildingTypeId]) -> Vec<bool> {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// A station stands no farther from its line than this, where a plot is free.
+const STATION_BESIDE_DM: i64 = 1000;
+
 /// Where the railway line of a town crosses a main road, nearest the
 /// middle; without such a crossing the point of the line nearest the
 /// middle. None in a town without a line.
@@ -280,6 +283,7 @@ fn station_site(layout: &CityStreets) -> Option<(i64, i64)> {
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn assign_plots(
     content: &ContentSet,
     streets: &StreetGen,
@@ -382,31 +386,6 @@ fn assign_plots(
         .collect();
     let mut placed = vec![u32::MAX; planned.len()];
     let mut left = planned.len();
-    // The station stands on the free plot nearest to where the railway
-    // line crosses a main road; without such a plot it stands like any
-    // other building.
-    let mut wish: Option<(u32, usize, u16)> = None;
-    if let Some(ti) = station
-        && let Some(at) = station_site(layout)
-    {
-        let (fw, fd) = ty(ti).footprint_m;
-        let plot = (0..layout.plots.len() as u32)
-            .filter(|&pi| {
-                let p = &layout.plots[pi as usize];
-                let (mw, md) = p.house_max_dm;
-                !p.landmark && !p.attached && p.building.is_none() && zones[pi as usize] < content::Zone::Trade && fw * 10 <= mw && fd * 10 <= md
-            })
-            .min_by_key(|&pi| {
-                let p = &layout.plots[pi as usize];
-                let (dx, dy) = (i64::from(p.x_dm) - at.0, i64::from(p.y_dm) - at.1);
-                (dx * dx + dy * dy, pi)
-            });
-        if let Some(pi) = plot
-            && let Some(i) = queues[ti as usize].pop()
-        {
-            wish = Some((pi, i, ti));
-        }
-    }
     let mut lost = [0u32; 3];
     for (n, &(_, pi)) in order.iter().enumerate() {
         if left == 0 {
@@ -474,9 +453,7 @@ fn assign_plots(
             (if exact { fw * 10 == mw } else { fw * 10 <= mw }) && fd * 10 <= md
         };
         let mut ground: Option<u16> = None;
-        let (i, ti) = if let Some((_, i, ti)) = wish.filter(|w| w.0 == pi) {
-            (i, ti)
-        } else if plot.attached {
+        let (i, ti) = if plot.attached {
             let kinds = if plot.corner { &corners } else { &rows };
             let n = kinds.len().max(1);
             // Vary the type along the street; the first that takes a
@@ -808,6 +785,53 @@ fn assign_plots(
             plot.storeys += extra;
         }
     }
+    // The station stands on a plot the town left free, beside the line
+    // and nearest to where it crosses a main road. It comes on top of
+    // what the town needs, so the town is laid out the same without it.
+    if let Some(ti) = station
+        && let Some(at) = station_site(layout)
+    {
+        let (fw, fd) = ty(ti).footprint_m;
+        let plot = (0..layout.plots.len() as u32)
+            .filter(|&pi| {
+                let p = &layout.plots[pi as usize];
+                let (mw, md) = p.house_max_dm;
+                !p.landmark && !p.attached && p.building.is_none() && zones[pi as usize] < content::Zone::Trade && fw * 10 <= mw && fd * 10 <= md
+            })
+            // (beside the line first, then near the crossing)
+            .min_by_key(|&pi| {
+                let p = &layout.plots[pi as usize];
+                let q = (i64::from(p.x_dm), i64::from(p.y_dm));
+                let (dx, dy) = (q.0 - at.0, q.1 - at.1);
+                let off = layout
+                    .rails
+                    .iter()
+                    .flat_map(|r| r.pts.windows(2))
+                    .map(|w| {
+                        let (a, b) = ((i64::from(w[0].0), i64::from(w[0].1)), (i64::from(w[1].0), i64::from(w[1].1)));
+                        let (r, v) = ((b.0 - a.0, b.1 - a.1), (q.0 - a.0, q.1 - a.1));
+                        let t = (v.0 * r.0 + v.1 * r.1).clamp(0, r.0 * r.0 + r.1 * r.1);
+                        let len2 = (r.0 * r.0 + r.1 * r.1).max(1);
+                        let (ex, ey) = (v.0 - r.0 * t / len2, v.1 - r.1 * t / len2);
+                        ex * ex + ey * ey
+                    })
+                    .min()
+                    .unwrap_or(0);
+                (off > STATION_BESIDE_DM * STATION_BESIDE_DM, dx * dx + dy * dy, pi)
+            });
+        if let Some(pi) = plot {
+            let plot = &mut layout.plots[pi as usize];
+            town::place_house(plot, (fw * 10, fd * 10));
+            town::settle_yard(plot, streets);
+            plot.building = Some(first_building + planned.len() as u32);
+            plot.storeys = storeys(ty(ti), pi);
+            plot.ground_use = ground_use(ty(ti));
+            // (Its staff belongs to the railway, which does not run yet:
+            // no citizen of the town works there.)
+            planned.push((ti, ty(ti).kind, 0, 0));
+            placed.push(pi);
+        }
+    }
     town::mark_row_ends(layout);
     Some((planned, placed))
 }
@@ -1103,8 +1127,7 @@ pub fn generate(
         // One sorting centre of the state post per town: its jobs count
         // towards the work the town needs.
         let sorting = wg.sorting_centre.as_ref().filter(|bt| content.buildings[*bt].min_population <= pop);
-        let mut jobs = sorting.map_or(0, |bt| content.buildings[bt].jobs)
-            + wg.station.as_ref().filter(|_| wg.streets.made.rail.min_population <= pop).map_or(0, |bt| content.buildings[bt].jobs);
+        let mut jobs = sorting.map_or(0, |bt| content.buildings[bt].jobs);
         for _ in 0..shops {
             let (bt, _) = &shop_types[rng.weighted(&shop_types)];
             let b = &content.buildings[bt];
@@ -1120,10 +1143,6 @@ pub fn generate(
         rng.shuffle(&mut planned);
         // One station per town with a railway line.
         let station = wg.station.as_ref().filter(|_| wg.streets.made.rail.min_population <= pop);
-        if let Some(bt) = station {
-            let b = &content.buildings[bt];
-            planned.push((type_index(bt), b.kind, 0, b.jobs));
-        }
         if let Some(bt) = sorting {
             let b = &content.buildings[bt];
             planned.push((type_index(bt), b.kind, 0, b.jobs));

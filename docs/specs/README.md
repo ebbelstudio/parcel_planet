@@ -15,6 +15,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | Raster-Editor | ein Editor für Sortierzentren, Fahrzeuge, Waggons, Filialen, Frachtterminals | Sortierzentren, Fahrzeuge | Sortierzentren | `raster-editor.md` |
 | Testschnittstelle und Logs | Claude bedient und prüft alles, Fehler sind jederzeit lesbar | Claude, Tests, Bots | Testschnittstelle | `testschnittstelle-und-logs.md` |
 | Lokalisierung | alle Texte und Formate, Glossar | alle | Fundament | `lokalisierung.md` |
+| Weltbild | wie die ganze Welt aussieht: Planet, Naturräume, Wildnis, Land, Dörfer, Städte, Industrie, Logistik, Wasser, Zoombereiche; löst Widersprüche zwischen den Specs auf | Darstellung, Stadtgenerierung, Modelle, Simulation | Weltbild | `weltbild.md` |
 | Weltkugel | Maße, Kugelaufteilung, Gelände, Klima, Staaten, Fernverkehr und die Schnittstelle zur Stadtgenerierung | Simulation, Darstellung, Stadtgenerierung | Weltkugel | `weltkugel.md` |
 | Ortszeit | Weltzeit, Zeitzonen je Stadt, Sonnenrichtung; Tagesablauf, Öffnungszeiten, Schichten nach Ortszeit | Simulation, Oberfläche, Darstellung | Fundament | `ortszeit.md` |
 | Straßenverkehr | Spuren rechts, Kreuzungen, Wendekreise, Routen (A*), Zeitfenster ohne Durchfahren, Abfragen für die Darstellung | Simulation, Darstellung | Fundament | `strassenverkehr.md` |
@@ -23,7 +24,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | Stadtgenerierung | Stadtplan aus dem Startwert: Netz, Blöcke, Parzellen, Belegung, Wachstum; Abfragen `city.*` | Simulation, Darstellung, procgen | Stadtgenerierung | `stadtgenerierung.md` |
 | Animation und Audio-Stil | Bewegung und Klang passend zur Optik, beides nur über Events | Darstellung, Ton | Animation, Ton | `animation.md`, `audio-stil.md` |
 
-So greifen sie ineinander: Oberfläche, KI und Tests schicken Kommandos an die Simulation. Die Simulation liest ihre Inhalte aus den Content-Daten und meldet Events. Oberfläche, Animation, Ton und Logs reagieren nur auf diese Events. Texte kommen immer aus der Lokalisierung, Modelle immer aus der Meshy-Pipeline.
+So greifen sie ineinander: Oberfläche, KI und Tests schicken Kommandos an die Simulation. Die Simulation liest ihre Inhalte aus den Content-Daten und meldet Events. Oberfläche, Animation, Ton und Logs reagieren nur auf diese Events. Texte kommen immer aus der Lokalisierung, Modelle immer aus der Modell-Pipeline.
 
 ## Bau-Threads
 

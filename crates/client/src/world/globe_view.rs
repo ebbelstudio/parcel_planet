@@ -277,6 +277,7 @@ pub fn spawn(world: &mut World, frame: WorldFrame, grid: &HeightGrid, city: u64)
         ..default()
     });
     world.spawn((PlanetPart, Mesh3d(discs), MeshMaterial3d(material), Transform::IDENTITY, NotShadowCaster, NotShadowReceiver));
+    super::sky::spawn(world, &planet, &g.sky, &palette);
     world.insert_resource(planet);
     world.insert_resource(ground);
     world.insert_resource(city_ground);
@@ -337,24 +338,22 @@ pub fn follow_distance(
     mut lenses: Query<(&mut Camera, &mut Projection, &mut DistanceFog)>,
     mut sea: Query<&mut Visibility, With<super::sea::SeaGrid>>,
 ) {
-    let (Some(_), Some(city), Ok(cam)) = (planet, city, cams.single()) else {
+    let (Some(city), Ok(cam)) = (city, cams.single()) else {
         return;
     };
     let g = &style.globe;
     let d = cam.distance_m;
-    let start = style.fog_start_m + d * g.fog_scale.0;
-    let end = style.fog_end_m + d * g.fog_scale.1;
-    let space = {
-        let x = ((d - g.space_from_m) / (g.space_full_m - g.space_from_m)).clamp(0.0, 1.0);
-        x * x * (3.0 - 2.0 * x)
-    };
+    let Some(planet) = planet else { return };
+    let pitch = f64::from(cam.view_pitch(&style.camera)).to_radians();
+    let (start, end, _) = super::sky::horizon(planet.radius, f64::from(d), pitch, &g.sky);
+    let space = super::sky::space_share(g, d);
     let clear_to = if space > 0.0 {
         bevy::camera::ClearColorConfig::Custom(clear.0.mix(&palette.get(&g.space), space))
     } else {
         bevy::camera::ClearColorConfig::Default
     };
     for (mut camera, mut projection, mut fog) in &mut lenses {
-        let (near, far) = ((d * 0.0005).max(0.5), end * 1.5);
+        let (near, far) = ((d * 0.0005).max(0.5), end + planet.radius as f32 * g.sky.beyond_horizon);
         if let Projection::Perspective(p) = projection.as_ref()
             && ((p.far - far).abs() > 1.0 || (p.near - near).abs() > 0.01)
             && let Projection::Perspective(p) = projection.as_mut()
@@ -408,6 +407,7 @@ pub fn state(world: &mut World) -> Value {
         "view_pitch_deg": cam.view_pitch(&style.camera),
         "band": band(&style.globe, cam.distance_m),
         "tiles": super::planet_tiles::state(world),
+        "sky": super::sky::state(world),
     })
 }
 

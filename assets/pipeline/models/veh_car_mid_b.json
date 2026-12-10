@@ -1,13 +1,13 @@
 {
   "id": "veh_car_mid_b",
-  "object": "family station wagon with a long roof and roof rails, body painted in one main color with a contrasting lower band",
+  "object": "European estate car (station wagon) with a long flat roof and an upright tailgate, five doors, body painted in one solid light grey-white, windscreen and all side and rear windows are dark blue-grey glass clearly different from the paint, light grey headlights, dark grey bumpers, separate dark wheels with light grey hubcaps",
   "size_m": [
     1.8,
     1.5,
     4.7
   ],
   "fit_axis": "box",
-  "target_polycount": 1200,
+  "target_polycount": 1500,
   "firm_colors": {
     "firm_primary": "mustard",
     "firm_secondary": "roof_terracotta"
@@ -20,5 +20,6 @@
       0.45,
       0.0
     ]
-  }
+  },
+  "version": 2
 }
