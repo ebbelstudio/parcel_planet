@@ -11,6 +11,7 @@ Unter `engine/` liegen Crates, die in künftigen Spielen wiederverwendbar sind. 
 
 - Eine Engine-Crate hängt nie an einer Crate unter `crates/`. Spielwerte kommen als Parameter-Structs der Engine-Crate herein, `content` befüllt sie aus den RON-Dateien. (Test: `engine_crates_do_not_depend_on_game_crates` in `crates/guards/tests/workspace.rs`)
 - Deterministische Engine-Crates rechnen nur mit Ganzzahlen. (Test: `game_logic_crates_deny_float_arithmetic`)
+- `engine/timetable` rechnet nur mit Ganzzahlen, kennt keine Uhr, keinen Kalender und keine Post; Leitwegtabellen sind immer gleich einem Neuaufbau (jede Änderung leert den Zwischenspeicher) und gleich der Direktsuche. (Test: `f46_changes_equal_a_fresh_build`, `f23_f24_f41_search_and_tables_match_brute_force`, `f53_no_game_words` in `engine/timetable/src/tests.rs`)
 - `engine/det` hält Hashes, Zufallsströme und die Kompass-Tabelle. Ihre Folgen dürfen sich nie ändern, sonst ändern sich jede Welt, jede Stadt und jedes Replay. (Test: `sequences_never_change`, `reference_values_never_change` in `engine/det/src/`)
 - Kleine, heiße Funktionen über Crate-Grenzen bekommen `#[inline]`, weil ohne LTO sonst nicht inlinet wird. (nur Absprache)
 - Beim Herauslösen bleibt der alte Pfad als Weiterleitung (`pub use`), damit laufende Threads nicht kollidieren. Aufräumen erst, wenn der Bereich ruht. (nur Absprache)
