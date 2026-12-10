@@ -10,6 +10,7 @@
 
 pub mod assets;
 pub mod chain;
+pub mod building;
 mod load;
 pub mod types;
 
@@ -42,6 +43,8 @@ pub struct ContentSet {
     pub standard_plots: BTreeMap<String, StandardPlot>,
     /// Data of the shipment chain, one module per track.
     pub chain: chain::ChainContent,
+    /// Free building: room, wall and opening kinds, limits.
+    pub building: building::BuildData,
     pub balance: Balance,
 }
 
@@ -94,6 +97,7 @@ impl ContentSet {
         keys.extend(self.industries.values().map(|i| i.name_key.clone()));
         keys.extend(self.balance.land.sites.iter().map(|s| s.name_key.clone()));
         keys.extend(self.standard_plots.values().map(|p| p.name_key.clone()));
+        keys.extend(self.building.text_keys());
         for p in self.grid_parts.values() {
             keys.insert(p.name_key.clone());
             keys.insert(p.desc_key.clone());

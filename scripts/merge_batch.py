@@ -129,8 +129,13 @@ def build_checks(log):
                     failed += int(w[5])
             say(f"   {passed} passed, {failed} failed")
         if r.returncode != 0:
-            tail = "\n".join(out.splitlines()[-60:])
-            return f"{name} failed (full output: {log}):\n{tail}"
+            # The full log is overwritten by the next run of the batch: keep
+            # what names the culprit (failing tests, panics, compile errors).
+            keep = [l for l in out.splitlines()
+                    if l.startswith(("error", "test ", "thread '", "  -->", "   -->"))
+                    and ("FAILED" in l or "panicked" in l or l.startswith(("error", "  -->", "   -->")))]
+            tail = "\n".join(keep[:40] or out.splitlines()[-60:])
+            return f"{name} failed:\n{tail}"
     return None
 
 

@@ -8,6 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+mod building;
+
 /// Options for loading.
 #[derive(Clone, Debug, Default)]
 pub struct LoadOptions {
@@ -339,6 +341,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let grid_parts = ctx.index("grid_part", grid_parts, |p| p.id.clone());
     let standard_plots = ctx.read_entries::<StandardPlot>("content/standard_plots");
     let standard_plots = ctx.index("standard_plot", standard_plots, |p| p.id.clone());
+    let building = building::read(&mut ctx);
 
     let time = ctx.read_single::<TimeBalance>("balance/time.ron");
     let citizens = ctx.read_single::<CitizenBalance>("balance/citizens.ron");
@@ -386,6 +389,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         grid_parts,
         standard_plots,
         chain,
+        building,
         balance: Balance {
             time,
             citizens,
@@ -487,6 +491,7 @@ fn validate_land(ctx: &mut Ctx<'_>, l: &LandBalance) {
 fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
     validate_grid_parts(ctx, c);
     validate_standard_plots(ctx, c);
+    building::validate(ctx, c);
     validate_ranking(ctx, c);
     validate_fleet(ctx, &c.balance.fleet);
     validate_traffic(ctx, &c.balance.traffic);
