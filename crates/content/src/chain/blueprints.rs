@@ -25,6 +25,10 @@ pub struct Blueprint {
     pub floors: u8,
     /// Roles the finished site has.
     pub roles: Vec<SiteRole>,
+    /// The building itself: hull, parts and yards as an `engine/blueprint`
+    /// (version 2, cells of 1 m, anchor at the south-west corner of the lot).
+    #[serde(default)]
+    pub plan: Option<blueprint::Blueprint>,
 }
 
 pub(crate) fn load(ctx: &mut Ctx<'_>) -> Blueprints {
@@ -36,6 +40,14 @@ pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
     for b in c.chain.blueprints.values() {
         if b.footprint_m.0 == 0 || b.footprint_m.1 == 0 || b.floors == 0 {
             ctx.entry_error(KIND, b.id.as_str(), "footprint_m", "size and floors must be > 0");
+        }
+        if let Some(plan) = &b.plan {
+            if plan.check != plan.checksum() {
+                ctx.entry_error(KIND, b.id.as_str(), "plan", "checksum does not match");
+            }
+            if !plan.problems(1).is_empty() {
+                ctx.entry_error(KIND, b.id.as_str(), "plan", "blueprint has problems");
+            }
         }
         if b.roles.is_empty() {
             ctx.entry_error(KIND, b.id.as_str(), "roles", "a site has at least one role");

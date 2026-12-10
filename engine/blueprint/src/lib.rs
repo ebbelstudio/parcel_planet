@@ -380,8 +380,10 @@ impl Blueprint {
             if !inside {
                 out.push(Problem::ItemOutside { item: i });
             }
+            // Parts on other floors or levels of a building stack above each other.
             for (j, o) in &placed {
-                if o.overlaps(&r) {
+                let other = &self.items[*j];
+                if (other.floor, other.level) == (it.floor, it.level) && o.overlaps(&r) {
                     out.push(Problem::ItemsOverlap { a: *j, b: i });
                 }
             }

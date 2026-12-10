@@ -6,6 +6,7 @@
 
 mod cost;
 mod model;
+pub mod plan;
 #[cfg(test)]
 mod tests;
 
@@ -23,7 +24,7 @@ use protocol::chain::{
 use protocol::{
     Account, BlueprintId, Cents, Event, EventId, FirmId, FloorNo, GridPartId, LotId, LotRect,
     MoneyReason, OpeningKindId, PartNo, Reject, RejectCode, RoomId, RoomKindId, SiteId, Tick,
-    WallId, WallKindId, YardId, YardKindId,
+    TemplateId, WallId, WallKindId, YardId, YardKindId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -43,6 +44,18 @@ pub struct BuildState {
     /// if the session created the site.
     pub drafts: BTreeMap<SiteId, Option<BuiltSite>>,
     pub ids: Ids,
+    /// Templates saved by firms: blueprint texts with hull, parts and yards.
+    #[serde(default)]
+    pub templates: BTreeMap<TemplateId, Template>,
+}
+
+/// A site saved as a template of a firm.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Template {
+    pub firm: FirmId,
+    pub name: String,
+    /// `engine/blueprint` text (version 2) with its checksum.
+    pub text: String,
 }
 
 impl BuildState {
@@ -417,46 +430,15 @@ pub(crate) fn cmd_build_yard(
     rect: LotRect,
     kind: &YardKindId,
 ) -> Result<(), Reject> {
-    use content::chain::blueprints::YardShape;
-    let Some(def) = g.content().chain.build.yards.get(kind) else {
+    if !g.content().chain.build.yards.contains_key(kind) {
         return Err(Reject::new(RejectCode::BuildYardUnknownKind).arg("kind", kind.as_str()));
-    };
-    let shape = def.shape;
-    let r = Rect::new(rect.x_m, rect.y_m, rect.w_m as i32, rect.h_m as i32);
-    let not_own = |reason: &str| Reject::new(RejectCode::BuildYardNotOwnGround).arg("reason", reason);
-    if r.w <= 0 || r.h <= 0 {
-        return Err(not_own("empty"));
     }
+    let r = Rect::new(rect.x_m, rect.y_m, rect.w_m as i32, rect.h_m as i32);
     let mut w = open(g, cx.firm, on)?;
     let shell = w.shell();
-    if shell.locked() {
-        // TODO(spur0): build.yard.rented_hull
-        return Err(not_own("rented_hull"));
-    }
-    let cells = || (r.y..r.y + r.h).flat_map(move |y| (r.x..r.x + r.w).map(move |x| (x, y)));
-    let on_site = |c: (i32, i32)| {
-        shell.site().iter().any(|s| c.0 >= s.x && c.0 < s.x + s.w && c.1 >= s.y && c.1 < s.y + s.h)
-    };
-    if !cells().all(on_site) {
-        return Err(not_own("outside"));
-    }
-    if shape == YardShape::Area {
-        // An area lies beside the building and beside other areas.
-        let indoors = |c: (i32, i32)| {
-            !matches!(shell.place_at(0, (c.0 * 10 + 5, c.1 * 10 + 5)), buildkit::Place::Outside)
-        };
-        let content = g.content();
-        let is_area = |k: &YardKindId| {
-            content.chain.build.yards.get(k).is_some_and(|d| d.shape == YardShape::Area)
-        };
-        let overlaps = w.site.yards.values().any(|y| is_area(&y.kind) && intersects(y.rect, r));
-        // TODO(spur0): build.yard.occupied
-        if overlaps || cells().any(indoors) {
-            return Err(not_own("occupied"));
-        }
-    } else if w.site.yards.values().any(|y| y.rect == r && &y.kind == kind) {
-        return Err(not_own("occupied"));
-    }
+    // TODO(spur0): build.yard.occupied, build.yard.rented_hull
+    plan::yard_fits(g.content(), &shell, &w.site, kind, r)
+        .map_err(|reason| Reject::new(RejectCode::BuildYardNotOwnGround).arg("reason", reason))?;
     let st = &mut g.state.chain.build;
     let yard = YardId(st.ids.yard);
     st.ids.yard += 1;
@@ -464,10 +446,6 @@ pub(crate) fn cmd_build_yard(
     cx.emit(Event::BuildYardBuilt { site: w.id, yard, kind: kind.clone() });
     commit(g, w);
     Ok(())
-}
-
-fn intersects(a: Rect, b: Rect) -> bool {
-    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
 
 /// `build.floor_height`.
@@ -653,16 +631,91 @@ pub(crate) fn cmd_grid_draw_line(
     Ok(())
 }
 
-/// `grid.apply_blueprint`.
+/// `grid.apply_blueprint`: a blueprint of `content/blueprints/` onto a site
+/// (decision 89: the hull whole or not at all, parts and yards as far as
+/// they fit). Paid at `build.confirm` like single commands.
 pub(crate) fn cmd_grid_apply_blueprint(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _blueprint: &BlueprintId,
-    _at: PartCell,
-    _quarter_turns: u8,
+    g: &mut Game,
+    cx: &mut Cx,
+    site: SiteId,
+    blueprint: &BlueprintId,
+    at: PartCell,
+    quarter_turns: u8,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let Some(bp) = g.content().chain.blueprints.get(blueprint).and_then(|b| b.plan.clone()) else {
+        return Err(Reject::new(RejectCode::GridApplyBlueprintUnknownBlueprint).arg("blueprint", blueprint.as_str()));
+    };
+    let (_, applied) = apply_plan(g, cx, BuildOn::Site(site), &bp, (at.x_m, at.y_m), quarter_turns, false)?;
+    cx.emit(Event::GridBlueprintApplied { site, blueprint: blueprint.clone(), parts: applied.parts });
+    Ok(())
+}
+
+/// Builds a blueprint onto an own site inside its build session.
+fn apply_plan(
+    g: &mut Game,
+    cx: &mut Cx,
+    on: BuildOn,
+    bp: &blueprint::Blueprint,
+    at: (i32, i32),
+    turns: u8,
+    mirror: bool,
+) -> Result<(SiteId, plan::Applied), Reject> {
+    let mut w = open(g, cx.firm, on)?;
+    let site = w.id;
+    let mut ids = g.state.chain.build.ids.clone();
+    let applied =
+        plan::apply(g.content(), &w.kit, &mut w.site, &mut ids, bp, at, turns, mirror).map_err(|e| apply_refusal(&e))?;
+    g.state.chain.build.ids = ids;
+    commit(g, w);
+    Ok((site, applied))
+}
+
+/// A template of the firm onto one of its sites. Waits for its command
+/// name (track 0); the body is ready for it.
+pub(crate) fn apply_template(
+    g: &mut Game,
+    cx: &mut Cx,
+    on: BuildOn,
+    template: TemplateId,
+    at: (i32, i32),
+    turns: u8,
+    mirror: bool,
+) -> Result<(SiteId, plan::Applied), Reject> {
+    let Some(t) = g.state.chain.build.templates.get(&template).filter(|t| t.firm == cx.firm) else {
+        return Err(Reject::new(RejectCode::GridApplyBlueprintUnknownBlueprint).arg("template", i64::from(template.0)));
+    };
+    let bp = blueprint::Blueprint::from_text(&t.text, plan::CELL_M).map_err(|e| {
+        // TODO(spur0): grid.apply_blueprint.checksum / .version
+        let reason = match e {
+            blueprint::TextError::Checksum { .. } => "checksum",
+            _ => "invalid",
+        };
+        Reject::new(RejectCode::GridApplyBlueprintUnknownBlueprint).arg("reason", reason)
+    })?;
+    apply_plan(g, cx, on, &bp, at, turns, mirror)
+}
+
+/// Templates a firm sees: its own, by id. For `template.list` (name by track 0).
+pub fn templates_of(g: &Game, firm: FirmId) -> Vec<(TemplateId, &Template)> {
+    g.state.chain.build.templates.iter().filter(|(_, t)| t.firm == firm).map(|(id, t)| (*id, t)).collect()
+}
+
+/// A site of the firm as blueprint text. For `blueprint.site` (name by track 0).
+pub fn site_blueprint_text(g: &Game, firm: FirmId, site: SiteId) -> Option<String> {
+    let s = g.state.chain.build.sites.get(&site).filter(|s| s.firm == firm)?;
+    Some(plan::site_blueprint(s, &format!("site-{}", site.0)).to_text())
+}
+
+/// A blueprint that cannot be applied as a refusal of the command.
+fn apply_refusal(e: &plan::ApplyError) -> Reject {
+    // TODO(spur0): grid.apply_blueprint.checksum, .version, .unknown_kind, .conflict
+    let r = Reject::new(RejectCode::GridApplyBlueprintUnknownBlueprint);
+    match e {
+        plan::ApplyError::Invalid => r.arg("reason", "invalid"),
+        plan::ApplyError::UnknownKind { kind } => r.arg("reason", "unknown_kind").arg("kind", kind.as_str()),
+        plan::ApplyError::Hull { .. } => r.arg("reason", "conflict"),
+        plan::ApplyError::RentedHull => r.arg("reason", "rented_hull"),
+    }
 }
 
 /// `site.set_paint`.
@@ -677,12 +730,26 @@ pub(crate) fn cmd_site_set_paint(
 
 /// `site.save_template`.
 pub(crate) fn cmd_site_save_template(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _name: &str,
+    g: &mut Game,
+    cx: &mut Cx,
+    site: SiteId,
+    name: &str,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let w = open_site(g, cx.firm, site)?;
+    let name = name.trim();
+    if name.is_empty() || (w.site.parts.is_empty() && w.site.walls.is_empty() && w.site.yards.is_empty()) {
+        // TODO(spur0): site.save_template.empty
+        return Err(Reject::new(RejectCode::BuildConfirmNoDraft).arg("reason", "empty"));
+    }
+    let text = plan::site_blueprint(&w.site, name).to_text();
+    let st = &mut g.state.chain.build;
+    let template = TemplateId(st.ids.template);
+    st.ids.template += 1;
+    // Saving costs nothing (K-68). The copy as a file for every game
+    // (decision 90) is written by the server, which sees this event.
+    st.templates.insert(template, Template { firm: cx.firm, name: name.to_string(), text });
+    cx.emit(Event::SiteTemplateSaved { site, template });
+    Ok(())
 }
 
 /// `build.confirm`: pay for the draft and keep it. The money goes to the

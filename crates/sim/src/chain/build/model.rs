@@ -24,6 +24,8 @@ pub struct Ids {
     pub opening: u32,
     #[serde(default)]
     pub yard: u32,
+    #[serde(default)]
+    pub template: u32,
 }
 
 /// An outdoor element on the ground of a site: an area (yard, parking,

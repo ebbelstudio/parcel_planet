@@ -475,3 +475,95 @@ fn preview_tells_what_a_wall_would_do_without_doing_it() {
     send(&mut g, 1, wall(on, (2, 8), (2, 2))).unwrap();
     assert_eq!(draft_cost(&g, site), Cents(before.0 + v.cost.0));
 }
+
+// ----- blueprints and templates -----------------------------------------------
+
+/// A second empty lot of the same size, south of the first.
+const SECOND_LOT: [i64; 4] = [-128, -176, -80, -144];
+
+fn cx(g: &Game, firm: u32) -> Cx {
+    Cx { tick: g.tick(), firm: FirmId(firm), cause: protocol::Cause::Command { firm: FirmId(firm), seq: 0 }, out: Vec::new() }
+}
+
+/// Room with kind and door, a belt, a yard; confirmed.
+fn small_depot(g: &mut Game, lot: LotId) -> SiteId {
+    let site = room_8x6(g, lot);
+    set_kind(g, site, "storage");
+    let w = *g.state.chain.build.sites[&site].walls.keys().next().unwrap();
+    send(g, 1, Command::BuildOpening { wall: w, at_m: 1, kind: OpeningKindId::new("door").unwrap() }).unwrap();
+    send(g, 1, part_at(site, "belt_straight", 4, 4, 0)).unwrap();
+    send(g, 1, yard(BuildOn::Site(site), "yard", 12, 2, 5, 4)).unwrap();
+    site
+}
+
+#[test]
+fn k57_k60_k68_template_builds_the_same_for_the_same_money() {
+    let (mut g, lot) = t1();
+    fund(&mut g, 1, Cents(100_000_000));
+    let site = small_depot(&mut g, lot);
+    let cost_single = draft_cost(&g, site);
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    let ev = send(&mut g, 1, Command::SiteSaveTemplate { site, name: "Depot".into() }).unwrap();
+    let template = ev.iter().find_map(|e| match e { Event::SiteTemplateSaved { template, .. } => Some(*template), _ => None }).unwrap();
+    assert_eq!(templates_of(&g, FirmId(1)).len(), 1);
+    assert!(templates_of(&g, FirmId(2)).is_empty(), "firm 2 does not see it");
+
+    let lot2 = testkit::with_lot(&mut g, FirmId(1), CityId(0), SECOND_LOT).expect("second lot");
+    let mut c = cx(&g, 1);
+    let (site2, applied) = apply_template(&mut g, &mut c, BuildOn::Lot(lot2), template, (0, 0), 0, false).unwrap();
+    assert!(applied.skipped.is_empty(), "{:?}", applied.skipped);
+    assert_eq!(draft_cost(&g, site2), cost_single, "K-60: the same as single commands");
+    let a = site_blueprint_text(&g, FirmId(1), site).unwrap().replace(&format!("site-{}", site.0), "x");
+    let b = site_blueprint_text(&g, FirmId(1), site2).unwrap().replace(&format!("site-{}", site2.0), "x");
+    let strip = |t: &str| t.lines().filter(|l| !l.trim_start().starts_with("check:")).collect::<Vec<_>>().join("\n");
+    assert_eq!(strip(&a), strip(&b), "K-58: same text up to name");
+}
+
+#[test]
+fn k59_turned_and_mirrored_cost_the_same() {
+    let (mut g, lot) = t1();
+    fund(&mut g, 1, Cents(100_000_000));
+    let site = small_depot(&mut g, lot);
+    let cost = draft_cost(&g, site);
+    let bp = plan::site_blueprint(&g.state.chain.build.sites[&site], "x");
+    let kit = g.content().build_kit();
+    // An empty 100 × 100 m site: every turn of the 48 × 32 m plan fits at (10, 10).
+    let base = &g.state.chain.build.sites[&site];
+    let empty = BuiltSite {
+        shell: buildkit::Shell::new(&kit, vec![buildkit::Rect::new(0, 0, 100, 100)]).to_data(),
+        walls: BTreeMap::new(),
+        rooms: BTreeMap::new(),
+        openings: BTreeMap::new(),
+        parts: buildkit::Parts::new(),
+        yards: BTreeMap::new(),
+        ..base.clone()
+    };
+    for turns in 0..4 {
+        for mirror in [false, true] {
+            let mut s = empty.clone();
+            let applied = plan::apply(g.content(), &kit, &mut s, &mut Ids::default(), &bp, (10, 10), turns, mirror)
+                .unwrap_or_else(|e| panic!("turns {turns} mirror {mirror}: {e:?}"));
+            assert!(applied.skipped.is_empty(), "turns {turns} mirror {mirror}: {:?}", applied.skipped);
+            assert_eq!(cost::draft_cost(g.content(), None, &s), cost, "turns {turns} mirror {mirror}");
+        }
+    }
+}
+
+#[test]
+fn k61_k62_conflicts_and_unknown_kinds() {
+    let (mut g, lot) = t1();
+    let site = small_depot(&mut g, lot);
+    let bp = plan::site_blueprint(&g.state.chain.build.sites[&site], "x");
+    let kit = g.content().build_kit();
+    let s = g.state.chain.build.sites[&site].clone();
+    // Shifted by 40 m east the hull leaves the 48 m lot: refused as a whole, every wall listed.
+    let c = plan::conflicts(g.content(), &kit, &s, &bp, (40, 0), 0, false).unwrap();
+    assert!(c.iter().any(|c| matches!(c, plan::Conflict::Wall { .. })));
+    let mut bad = bp.clone();
+    bad.items[0].kind = "teleporter".into();
+    bad.check = bad.checksum();
+    let mut t = s.clone();
+    let e = plan::apply(g.content(), &kit, &mut t, &mut Ids::default(), &bad, (0, 0), 0, false).unwrap_err();
+    assert_eq!(e, plan::ApplyError::UnknownKind { kind: "teleporter".into() });
+    assert_eq!(t, s, "nothing built");
+}
