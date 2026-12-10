@@ -560,8 +560,8 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
     });
     world.insert_resource(ClearColor(palette.get(&style.clear_color)));
     let cam = camera::start(style);
-    let transform = cam.transform(0.0);
-    world.spawn((lens(style, palette), transform, cam));
+    let transform = cam.transform(0.0, &style.camera);
+    world.spawn((lens(style, palette), transform, cam, orbitcam::OrbitGlide::default()));
 
     let assets = world.resource::<AssetServer>().clone();
     let root = world.resource::<StartedWith>().0.root.clone();

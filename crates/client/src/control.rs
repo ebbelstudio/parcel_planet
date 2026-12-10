@@ -465,6 +465,26 @@ struct CameraParams {
     yaw_deg: Option<f32>,
     pitch_deg: Option<f32>,
     distance_m: Option<f32>,
+    lat_deg: Option<f32>,
+    lon_deg: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CameraInputParams {
+    #[serde(default)]
+    pan: [f32; 2],
+    #[serde(default)]
+    fast: bool,
+    #[serde(default)]
+    turn: f32,
+    #[serde(default)]
+    tilt: f32,
+    #[serde(default)]
+    wheel_lines: f32,
+    pointer: Option<[f32; 2]>,
+    #[serde(default)]
+    seconds: f32,
 }
 
 #[derive(Deserialize)]
@@ -576,6 +596,8 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
                     yaw_deg: p.yaw_deg,
                     pitch_deg: p.pitch_deg,
                     distance_m: p.distance_m,
+                    lat_deg: p.lat_deg,
+                    lon_deg: p.lon_deg,
                 })
                     .map(|cam| json!({"preset": p.preset, "camera": cam}))
                     .ok_or_else(|| {
@@ -584,6 +606,29 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
                             format!("camera preset {} needs a view that is not open", p.preset),
                         )
                     })
+            },
+        )
+        .typed(
+            "camera.state",
+            "Where the camera is: focus (scene x, z and, on the planet, lat_deg and lon_deg), yaw, pitch as stored and as seen (view_pitch_deg), distance, zoom band (street, city, region, continent, orbit), whether it still glides.",
+            |world: &mut World, _: Empty| {
+                crate::world::camera::state(world).ok_or_else(|| RpcError::game("E-CLIENT-0003", "camera.state needs the world view"))
+            },
+        )
+        .typed(
+            "camera.input",
+            "Drive the camera as with keys, wheel and pointer: {pan: [x right, y down], fast, turn, tilt, wheel_lines, pointer: [x, y] from -1 to 1, seconds}; keys are held for seconds, the wheel turns once, then the camera glides to rest. Answers camera.state.",
+            |world: &mut World, p: CameraInputParams| {
+                crate::world::camera::drive(world, crate::world::camera::Drive {
+                    pan: Vec2::from(p.pan),
+                    fast: p.fast,
+                    turn: p.turn,
+                    tilt: p.tilt,
+                    wheel_lines: p.wheel_lines,
+                    pointer: p.pointer.map(Vec2::from),
+                    seconds: p.seconds,
+                })
+                .ok_or_else(|| RpcError::game("E-CLIENT-0003", "camera.input needs the world view"))
             },
         )
         .typed(

@@ -539,11 +539,9 @@ pub struct GlobeViewStyle {
     pub grid_n: usize,
     /// Farthest camera distance, metres (the orbit).
     pub max_distance_m: f32,
-    /// From this distance on the camera tilts towards looking straight
-    /// down, fully at `top_down_full_m`.
-    pub top_down_from_m: f32,
-    pub top_down_full_m: f32,
-    pub top_down_pitch_deg: f32,
+    /// Zoom bands by camera distance, nearest first: name and far end in
+    /// metres (the last band has no end).
+    pub bands: Vec<(String, f32)>,
     /// Pole lock: the camera focus stays within this latitude.
     pub max_lat_deg: f32,
     /// Planet water lies this far below its surface, under the city's
@@ -718,6 +716,16 @@ mod tests {
             assert!(ids.contains(&c.as_str()), "{c} is not a palette colour");
         }
         assert!(style.camera.min_distance_m < style.camera.max_distance_m);
+        // the pitch curve starts at the start pitch and runs outwards
+        let curve = &style.camera.pitch_curve;
+        assert_eq!(curve.first().map(|k| k.pitch_deg), Some(style.camera.pitch_deg));
+        assert!(curve.windows(2).all(|w| w[0].distance_m < w[1].distance_m && w[0].pitch_deg <= w[1].pitch_deg));
+        assert!(curve.iter().all(|k| k.min_pitch_deg <= k.pitch_deg && k.pitch_deg <= style.camera.max_pitch_deg));
+        // zoom bands: growing far ends, the last one open, reaching the orbit
+        let bands = &style.globe.bands;
+        assert!(bands.len() >= 2 && bands.last().is_some_and(|b| b.1 == 0.0));
+        assert!(bands[..bands.len() - 1].windows(2).all(|w| w[0].1 < w[1].1));
+        assert!(bands[bands.len() - 2].1 < style.globe.max_distance_m);
         assert!(style.terrain_step_m > 0 && 40 % style.terrain_step_m == 0);
         assert!(super::super::streets::class_of(&style.road_class).is_some());
     }

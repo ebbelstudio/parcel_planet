@@ -305,8 +305,16 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Spielwelt darstellen
 - Spec: `docs/konzepte/alles-auf-der-kugel.md` (Stufe 2, erster Schritt)
 - Dateien: `crates/client/src/world/globe_view.rs`, `crates/client/src/world/camera.rs`
-- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe (Kamerahöhe aus `world.globe`, Boden aus `world.tile`), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 2.500 km; ab 2,5 km neigt sich die Kamera, ab 40 km blickt sie senkrecht nach unten. Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
+- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe (Kamerahöhe aus `world.globe`, Boden aus `world.tile`), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 1.100 km; ab 2,5 km neigt sich die Kamera, ab 400 km blickt sie senkrecht nach unten (Kurve siehe „Kamera gleitet um den Planeten“). Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
 - Wächter: `the_city_sits_on_top_of_the_planet_north_up_the_screen`, `a_focus_maps_to_the_sphere_and_back`, `panning_keeps_the_distance_and_stops_at_the_pole_lock`, `the_camera_turns_to_look_straight_down_on_the_way_out`, `cells_are_found_for_directions`, `globes_read_the_query_and_fall_back_to_the_cities`
+
+## Kamera gleitet um den Planeten
+
+- Thread: Zoomstufen und Kamera
+- Spec: `docs/specs/zoomstufen-und-kamera.md`
+- Dateien: `engine/orbitcam/src/lib.rs`, `crates/client/src/world/camera.rs`, `crates/client/src/world/globe_view.rs`, `crates/client/world-style.ron` (camera, globe.bands)
+- Darf nicht kaputtgehen: WASD führt einmal um den ganzen Planeten, auch über den Punkt gegenüber der Stadt; das Tempo wächst mit dem Abstand bis höchstens 45 Grad der Kugel je Sekunde, Umschalt dreifach. Tasten und Mausrad gleiten an und aus. Das Mausrad zoomt zum Zeiger, ein Zug mit der linken Taste hält den Boden unter dem Zeiger. Die Neigung folgt der Kurve 45 Grad bis 2,5 km, 75 Grad bei 40 km, 89 Grad ab 400 km; das Kippen des Spielers bleibt beim Zoomen erhalten. Abstand 15 m bis 1.100 km. Fünf Zoombereiche (street, city, region, continent, orbit) nach Abstand; `camera.state` und `camera.input` über den Steuerport.
+- Wächter: `pan_has_a_top_speed_and_a_fast_key`, `the_pitch_follows_its_curve_and_keeps_the_players_tilt`, `the_wheel_zooms_towards_the_pointer`, `dragging_keeps_the_grabbed_ground_under_the_pointer`, `keys_and_wheel_glide_in_and_out` (orbitcam), `panning_east_goes_once_round_the_planet_and_comes_back`, `places_have_latitude_longitude_and_a_zoom_band` (client)
 
 ## Gelände der Kugel in Kacheln, je näher desto feiner
 - Thread: Spielwelt darstellen

@@ -1,0 +1,21 @@
+{
+  "id": "veh_truck_tractor_a",
+  "object": "semi truck tractor unit without trailer, flat-nosed cab-over cabin in white, coupling plate on the open frame behind the cabin, two axles",
+  "size_m": [
+    2.5,
+    3.6,
+    6.0
+  ],
+  "fit_axis": "box",
+  "target_polycount": 3000,
+  "triangles": [
+    800,
+    3000
+  ],
+  "firm_colors": {
+    "firm_primary": "plaster_cream",
+    "firm_secondary": "rock"
+  },
+  "_doc": "Tripo style sample (batch 0, Keith 10.12.2026). Tractor of the articulated lorry; the trailer is a model of its own.",
+  "version": 1
+}

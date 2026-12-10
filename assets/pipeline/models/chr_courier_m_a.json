@@ -1,0 +1,14 @@
+{
+  "id": "chr_courier_m_a",
+  "object": "parcel courier man, full body, A-pose, big head, dot eyes, zip jacket and peaked cap in solid coral red, dark blue trousers, dark shoes",
+  "suffix": "single game character standing upright, arms slightly away from the body, plain clothing in solid colours",
+  "size_m": [
+    null,
+    1.75,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1500,
+  "_doc": "Tripo style sample (batch 0, Keith 10.12.2026). Courier in firm colours; jacket and cap are tinted per firm.",
+  "version": 1
+}

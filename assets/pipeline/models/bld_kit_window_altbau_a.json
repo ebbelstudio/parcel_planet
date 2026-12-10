@@ -1,0 +1,23 @@
+{
+  "id": "bld_kit_window_altbau_a",
+  "object": "flat square wall panel with one tall old-town window in the middle, white plaster wall, white window frame with cross bars, stone sill below and small cornice above, straight cut left and right edges",
+  "suffix": "single modular facade piece for a building kit, seen from the front, flat back, straight left and right edges, no ground, no roof, nothing else around it",
+  "size_m": [
+    2.0,
+    3.0,
+    null
+  ],
+  "fit_axis": "box",
+  "target_polycount": 1500,
+  "triangles": [
+    40,
+    1500
+  ],
+  "kit": {
+    "kind": "wall",
+    "cells": 1,
+    "height_m": 3.0
+  },
+  "_doc": "Tripo style sample (batch 0, Keith 10.12.2026): checks once more whether Tripo delivers flat wall modules.",
+  "version": 1
+}

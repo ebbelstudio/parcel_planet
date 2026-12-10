@@ -1,0 +1,14 @@
+{
+  "id": "prop_packstation_a",
+  "object": "parcel locker station module, wide upright cabinet with a grid of square locker doors in mustard yellow, small screen panel in the middle, flat grey roof slab with a slight overhang",
+  "suffix": "single free-standing street object, simple silhouette",
+  "size_m": [
+    3.0,
+    2.2,
+    0.8
+  ],
+  "fit_axis": "box",
+  "target_polycount": 400,
+  "_doc": "Tripo style sample (batch 0, Keith 10.12.2026).",
+  "version": 1
+}
