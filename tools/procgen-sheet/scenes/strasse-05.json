@@ -34,11 +34,44 @@
     6,
     -3,
     130,
-    13.2
+    7.3
    ],
    "color": "#C9C3B8",
    "y": 0.0,
    "_": "light sidewalk without visible joints, as on the reference"
+  },
+  {
+   "rect": [
+    38,
+    7.3,
+    130,
+    10.3
+   ],
+   "color": "#C9C3B8",
+   "y": 0.0,
+   "_": "sidewalk round the lowered parking bay"
+  },
+  {
+   "rect": [
+    6,
+    7.3,
+    28,
+    10.3
+   ],
+   "color": "#C9C3B8",
+   "y": 0.0,
+   "_": "sidewalk round the lowered parking bay"
+  },
+  {
+   "rect": [
+    6,
+    10.3,
+    130,
+    13.2
+   ],
+   "color": "#C9C3B8",
+   "y": 0.0,
+   "_": "sidewalk round the lowered parking bay"
   },
   {
    "rect": [
@@ -885,8 +918,8 @@
    "model": "props:cobbles_10x30",
    "x": 33,
    "z": 8.8,
-   "y": 0.004,
-   "_": "parking bay, 3 m deep for cars parked at 20 degrees"
+   "y": -0.147,
+   "_": "parking bay, 3 m deep, at road level behind light kerbs"
   },
   {
    "model": "props:cobbles_10x100",
@@ -1465,6 +1498,36 @@
    "yaw": 270,
    "y": -0.144,
    "_": "dark gutter at the foot of the kerb (road.gutter)"
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 33,
+   "z": 7.4,
+   "y": -0.15,
+   "_": "light kerb round the parking bay"
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 33,
+   "z": 10.2,
+   "y": -0.15,
+   "_": "light kerb round the parking bay"
+  },
+  {
+   "model": "props:kerb_3",
+   "x": 28.1,
+   "z": 8.8,
+   "yaw": 90,
+   "y": -0.15,
+   "_": "light kerb round the parking bay"
+  },
+  {
+   "model": "props:kerb_3",
+   "x": 37.9,
+   "z": 8.8,
+   "yaw": 90,
+   "y": -0.15,
+   "_": "light kerb round the parking bay"
   }
  ],
  "sun": [

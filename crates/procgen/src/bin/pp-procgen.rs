@@ -129,6 +129,13 @@ fn main() {
             for (w, d) in [(10.0_f32, 1.5_f32), (10.0, 3.0), (10.0, 10.0)] {
                 props.push((format!("cobbles_{w}x{}_x2", (d * 10.0).round()), procgen::paving_ring::cobbles_scaled(&kit, w, d, 2.0)));
             }
+            // a short kerb for the ends of a parking bay
+            props.push(("kerb_3".into(), {
+                let mut m = procgen::Mesh::new();
+                let cw = kit.num("road.curb_width") / 2.0;
+                m.cuboid([-1.5, 0.0, -cw], [1.5, kit.num("road.curb_height"), cw], kit.color("road.curb"), false);
+                m
+            }));
             // the dark gutter at the foot of the kerb, straight and round the arc
             props.push(("gutter_ring_8".into(), procgen::paving_ring::gutter_ring(&kit, 8.0)));
             props.push(("gutter_10".into(), {
