@@ -461,6 +461,8 @@
         // the planet build grid: one cell (Kit::cells, Kit::span)
         "kit.grid": 2.0,
         "house.ground_h": 3.4,
+        // height of house doors: a 1.7 m figure is 0.70 of a door in referenzen/stadtbild/05
+        "house.door_h": 2.4,
         "house.shop_h": 3.9,
         "house.storey_h": 3.2,
         "house.plinth_h": 0.45,
@@ -480,10 +482,10 @@
         "house.fire_wall_rise": 0.6,
         "house.awning_reach": 1.2,
         "house.awning_drop": 0.45,
-        // valance of an awning (height, scallops half of it) and its arms, from referenzen/stadtbild/05
-        "house.awning_valance": 0.16,
-        "house.awning_arm": 0.05,
-        "house.awning_scallop": 0.6,
+        // valance of an awning (height; scallop width, 0 = straight edge as in referenzen/stadtbild/05) and its arms
+        "house.awning_valance": 0.13,
+        "house.awning_arm": 0.04,
+        "house.awning_scallop": 0.0,
         // spacing of the blooms in a flower box (two rows, alternating; a
         // bloom is 0.7 of the spacing wide, many small ones as on the reference)
         "house.bloom_step": 0.22,

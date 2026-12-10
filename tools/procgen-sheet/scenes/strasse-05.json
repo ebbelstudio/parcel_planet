@@ -445,28 +445,28 @@
    "doors": "open"
   },
   {
-   "model": "asset:veh/veh_car_mid_a_v02.glb",
-   "x": 30.6,
-   "z": 6.4,
-   "yaw": 20,
+   "model": "asset:../../../assets-tripo/assets/models/veh/veh_van_b_v01.glb",
+   "x": 31.0,
+   "z": 7.2,
+   "yaw": 290,
    "firm": "#5C86B8",
-   "_": "blue car parked in the lane"
+   "_": "blue van in the parking bay (van_b v01, asset worktree until in main)"
   },
   {
-   "model": "asset:veh/veh_car_mid_b_v02.glb",
-   "x": 34.0,
-   "z": 6.4,
-   "yaw": 20,
+   "model": "asset:../../../assets-tripo/assets/models/veh/veh_car_poor_a_v03.glb",
+   "x": 34.6,
+   "z": 7.0,
+   "yaw": 290,
    "firm": "#F4F1EA",
-   "_": "white car behind it"
+   "_": "light small car beside it (car_poor_a v03, asset worktree)"
   },
   {
-   "model": "asset:veh/veh_car_poor_a_v02.glb",
+   "model": "asset:../../../assets-tripo/assets/models/veh/veh_car_mid_b_v03.glb",
    "x": 9.5,
    "z": 21.5,
    "yaw": 270,
    "firm": "#5C86B8",
-   "_": "blue car on the far side"
+   "_": "blue estate car on the far side (car_mid_b v03, asset worktree)"
   },
   {
    "model": "props:tree_grate",

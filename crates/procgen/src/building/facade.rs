@@ -587,7 +587,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
         f.block(px - 0.22, 0.0, px + 0.22, fascia0, 0.0, 0.12, surround, false);
     }
     if let Some(hx) = s.house_door {
-        door(f, c, hx, 0.95, 2.2, 0.0, true, false);
+        door(f, c, hx, 0.95, kit.num("house.door_h"), 0.0, true, false);
         f.m.socket("socket_door", [hx, 0.0, 0.0], [0.0, 0.0, 1.0]);
     } else {
         f.m.socket("socket_door", [dx, 0.0, 0.0], [0.0, 0.0, 1.0]);

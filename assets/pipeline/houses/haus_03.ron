@@ -40,7 +40,7 @@
             Cornice(h: 0.63, depth: 0.48),
             Oriel(axes: (1, 2), from: 1, to: 2, depth: 0.95, balcony: Some(Balusters)),
             FlowerBoxes(storeys: [1, 2]),
-            Awning(from: -4.7, to: 2.5, reach: 2.4, drop: 0.55),
+            Awning(from: -4.7, to: 2.5, reach: 1.8, drop: 0.5),
         ],
     ),
     rear: (

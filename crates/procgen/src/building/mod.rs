@@ -367,7 +367,7 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
             let win = win.as_ref().or(face.window.as_ref());
             for (i, &x) in xs.iter().enumerate() {
                 if *door_axis == Some(i) {
-                    door(&mut f, c, x, 1.05, 2.15, 0.32, true, simple);
+                    door(&mut f, c, x, 1.05, kit.num("house.door_h"), 0.32, true, simple);
                     f.m.socket("socket_door", [x, 0.0, 0.0], [0.0, 0.0, 1.0]);
                 } else if passage_axis(face, &xs) == Some(i) {
                     // the gateway is drawn with the features
@@ -381,7 +381,7 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 f.relief(-hw, 0.0, hw, s.plinth.min(0.3), 0.05, c.stone);
             }
             if let Some(x) = dx {
-                door(&mut f, c, *x, 1.0, 2.15, 0.16, true, simple);
+                door(&mut f, c, *x, 1.0, kit.num("house.door_h"), 0.16, true, simple);
                 f.m.socket("socket_door", [*x, 0.0, 0.0], [0.0, 0.0, 1.0]);
             }
         }
@@ -501,7 +501,9 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 let vh = kit.num("house.awning_valance");
                 f.m.quad([from, yb - vh, reach], [to, yb - vh, reach], [to, yb, reach], [from, yb, reach], c.accent);
                 f.m.quad([to, yb - vh, reach], [from, yb - vh, reach], [from, yb, reach], [to, yb, reach], c.accent);
-                let n = ((to - from) / kit.num("house.awning_scallop")).round().max(2.0) as usize;
+                // scallops only where a width is set (0 = a straight edge)
+                let sc = kit.num("house.awning_scallop");
+                let n = if sc > 0.0 { ((to - from) / sc).round().max(2.0) as usize } else { 0 };
                 for i in 0..n {
                     let (xa, xb) = (from + (to - from) * i as f32 / n as f32, from + (to - from) * (i as f32 + 1.0) / n as f32);
                     let (xm, yl) = ((xa + xb) / 2.0, yb - vh - vh * 0.5);
