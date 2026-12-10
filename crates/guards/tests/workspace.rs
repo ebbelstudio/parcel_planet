@@ -69,7 +69,9 @@ fn game_logic_crates_deny_float_arithmetic() {
         "engine/det/src/lib.rs",
         "engine/grid/src/lib.rs",
         "engine/blueprint/src/lib.rs",
+        "engine/buildkit/src/lib.rs",
         "engine/townkit/src/lib.rs",
+        "engine/flow/src/lib.rs",
     ] {
         assert!(
             read(lib).contains("#![deny(clippy::float_arithmetic)]"),
@@ -224,6 +226,8 @@ fn merge_gate_is_wired() {
     let hook = read("scripts/githooks/reference-transaction");
     assert!(gate.contains("pp-merge-gate\"") && hook.contains("pp-merge-gate\""));
     assert!(gate.contains("merge_check.py") && gate.contains("--ff-only"));
+    let batch = read("scripts/merge_batch.py");
+    assert!(gate.contains("merge_batch.py") && batch.contains("merge_check.py"));
     assert!(hook.contains("refs/heads/main"));
     #[cfg(unix)]
     {
@@ -231,6 +235,7 @@ fn merge_gate_is_wired() {
         for f in [
             "scripts/merge-to-main.sh",
             "scripts/merge_check.py",
+            "scripts/merge_batch.py",
             "scripts/githooks/reference-transaction",
             "scripts/install-hooks.sh",
         ] {

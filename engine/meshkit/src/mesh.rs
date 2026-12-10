@@ -490,7 +490,7 @@ impl Mesh {
         }
     }
 
-    fn refresh_normals_from(&mut self, start: usize) {
+    pub(crate) fn refresh_normals_from(&mut self, start: usize) {
         for i in (start..self.positions.len()).step_by(3) {
             let (a, b, c) = (self.positions[i], self.positions[i + 1], self.positions[i + 2]);
             let n = norm(cross(sub(b, a), sub(c, a)));

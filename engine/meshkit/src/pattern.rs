@@ -32,10 +32,22 @@ pub enum Pattern {
     Slate = 6,
     /// Window glass: lighter at the top, one tile per pane.
     Glass = 7,
+    /// Cobbles in rows at about twice the size, with wide dark joints: the
+    /// overdrawn look of the street reference, to compare with `CobbleRows`.
+    CobbleRowsLarge = 8,
 }
 
 impl Pattern {
-    pub const ALL: [Pattern; 7] = [Pattern::CobbleRows, Pattern::CobbleArcs, Pattern::Slabs, Pattern::Brick, Pattern::RoofTiles, Pattern::Slate, Pattern::Glass];
+    pub const ALL: [Pattern; 8] = [
+        Pattern::CobbleRows,
+        Pattern::CobbleArcs,
+        Pattern::Slabs,
+        Pattern::Brick,
+        Pattern::RoofTiles,
+        Pattern::Slate,
+        Pattern::Glass,
+        Pattern::CobbleRowsLarge,
+    ];
 
     pub fn id(self) -> u8 {
         self as u8
@@ -55,6 +67,7 @@ impl Pattern {
             Pattern::RoofTiles => "roof_tiles",
             Pattern::Slate => "slate",
             Pattern::Glass => "glass",
+            Pattern::CobbleRowsLarge => "cobble_rows_large",
         }
     }
 }

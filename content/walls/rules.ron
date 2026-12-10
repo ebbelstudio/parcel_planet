@@ -1,0 +1,13 @@
+// Grenzen des freien Bauens (Keith, 10.12.2026): Wände auf 1 m, bis vier Etagen, Höhe je Etage
+// 3 m (wie die Häuser der Stadt) bis 12 m in Schritten von 1 m, Ebenen der Anlagen 2,5 m.
+// max_total_height_m 0 = keine Grenze für die Summe (Rückfrage J 6 offen).
+BuildRules(
+    raster_m: 1,
+    max_floors: 4,
+    min_floor_height_m: 3,
+    max_floor_height_m: 12,
+    floor_height_step_m: 1,
+    default_floor_height_m: 3,
+    level_height_dm: 25,
+    max_total_height_m: 0,
+)

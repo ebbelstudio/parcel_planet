@@ -289,13 +289,32 @@ pub fn tree(kit: &Kit, seed: u64, kind: Tree, variant: u64) -> Mesh {
             let tr = kit.num("tree.trunk_radius") * (0.5 + 0.25 * i as f32);
             // the crown reaches from 1.8 radii below the top up to the top
             let stem = h - 1.8 * r;
-            m.cylinder([0.0, 0.0, 0.0], tr * 1.25, tr, stem + 0.4 * r, 6, trunk, false);
+            // the trunk stands on a flared foot
+            let (foot, foot_h) = (kit.num("tree.foot_flare"), kit.num("tree.foot_height"));
+            m.cylinder([0.0, 0.0, 0.0], tr * foot, tr * 1.25, foot_h, 6, trunk, false);
+            m.cylinder([0.0, foot_h, 0.0], tr * 1.25, tr, stem + 0.4 * r - foot_h, 6, trunk, false);
             // small and medium trees carry one round ball (street trees)
+            let start = m.positions.len();
+            let mid = stem + 0.9 * r;
             if size > 1 {
-                m.blob([0.0, stem + 0.9 * r, 0.0], [r, 0.9 * r, r], &mut rng, jitter, crown);
+                m.blob([0.0, mid, 0.0], [r, 0.9 * r, r], &mut rng, jitter, crown);
             } else {
-                m.ico_blob([0.0, stem + 0.9 * r, 0.0], [r, 0.9 * r, r], &mut rng, kit.num("tree.ball_jitter"), crown);
+                m.ico_blob([0.0, mid, 0.0], [r, 0.9 * r, r], &mut rng, kit.num("tree.ball_jitter"), crown);
+                // wider below its middle than above, like a trimmed crown
+                let wide = kit.num("tree.crown_flare");
+                for p in &mut m.positions[start..] {
+                    let below = ((mid - p[1]) / (0.9 * r)).clamp(0.0, 1.0);
+                    let f = 1.0 + (wide - 1.0) * (1.0 - (1.0 - below).powi(2));
+                    (p[0], p[2]) = (p[0] * f, p[2] * f);
+                }
+                m.refresh_normals_from(start);
             }
+            // the crown is lit from above: its underside is darker
+            let under = kit.num("tree.crown_under");
+            m.set_shade(start, |p, _| {
+                let t = ((p[1] - (mid - 0.9 * r)) / (1.8 * r)).clamp(0.0, 1.0);
+                under + (1.0 - under) * t * t * (3.0 - 2.0 * t)
+            });
             // a second, smaller ball leaning out makes a large crown less of a globe
             if size > 1 {
                 let a = rng.range(0.0, std::f32::consts::TAU);

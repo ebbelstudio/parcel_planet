@@ -1,0 +1,22 @@
+[package]
+name = "flow"
+description = "Networks of segments with queues: items move in fixed steps with capacity, travel time, throughput per step, back pressure and staffing. Integer only, deterministic, no game knowledge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+det.workspace = true
+
+[dev-dependencies]
+ron.workspace = true
+postcard.workspace = true
+
+[[bin]]
+name = "flow-bench"
+path = "src/bin/flow-bench.rs"

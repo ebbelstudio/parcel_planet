@@ -4,6 +4,13 @@
 slow-timeout = { period = "10s", terminate-after = 3 }
 status-level = "fail"
 final-status-level = "slow"
+failure-output = "final"
 
 [profile.integration]
 slow-timeout = { period = "60s", terminate-after = 5 }
+
+# Nightly tier, with the ignored tests (maps, SVG plans, city samples):
+# cargo nextest run --workspace --profile long --run-ignored all
+[profile.long]
+slow-timeout = { period = "60s", terminate-after = 10 }
+final-status-level = "slow"

@@ -1343,7 +1343,7 @@ fn pattern_tiles_repeat_without_a_seam_and_keep_their_tone() {
         assert_eq!(Pattern::from_id(p.id()), Some(p));
         // a pattern keeps the tone of its face: mostly light, and no
         // pixel above the gain its pictures are scaled by
-        assert!(t.mean() > 0.7 && t.mean() <= 1.03 && t.gain >= 1.0 && t.light.iter().all(|v| (0.0..=t.gain).contains(v)), "{p:?}: {}", t.mean());
+        assert!(t.mean() > 0.5 && t.mean() <= 1.03 && t.gain >= 1.0 && t.light.iter().all(|v| (0.0..=t.gain).contains(v)), "{p:?}: {}", t.mean());
         assert_eq!(t, tile(kit(), p), "{p:?} is the same every time");
         // mips halve down to one pixel that holds the mean
         let mips = t.mips();

@@ -4,7 +4,7 @@
 # Manual run (default): removes target/ in the main checkout and
 # target/debug/incremental in every worktree without a running build.
 #
-# --auto (hourly via launchd, see scripts/launchd/): decides on its own.
+# --auto (every 30 minutes via launchd, see scripts/launchd/): decides on its own.
 #   1. Removes a worktree (with its target/) when its branch is merged into
 #      main, it has no uncommitted or untracked changes, nothing in it was
 #      touched for IDLE_HOURS and no process works inside it. The branch stays.
@@ -21,6 +21,11 @@
 #
 # --after-merge <worktree> (called by scripts/merge-to-main.sh): prunes old
 #   build units and target/debug/incremental of that worktree only.
+#
+# --waiting <worktree> (called by scripts/merge-to-main.sh when another merge
+#   holds the gate): removes the whole target/ of that worktree unless a build
+#   runs in it. The gate rebuilds after merging main anyway, and a queue of
+#   waiting threads held 3 to 7 GB each (10.12.2026).
 #
 # Both modes also prune stale build units of the workspace's own crates
 # (target/<profile>/build/<crate>/<hash>/): every code change leaves a new
@@ -39,19 +44,21 @@ PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 root=${CLEAN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
-MIN_FREE_GB=${MIN_FREE_GB:-30}
-IDLE_TARGET_HOURS=${IDLE_TARGET_HOURS:-3}
+MIN_FREE_GB=${MIN_FREE_GB:-60}
+IDLE_TARGET_HOURS=${IDLE_TARGET_HOURS:-1}
 LOW_SPACE_IDLE_HOURS=${LOW_SPACE_IDLE_HOURS:-1}
 KEEP_UNITS=${KEEP_UNITS:-10}
 
 auto=""
 dry=""
 after_merge=""
+waiting=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --auto) auto=1 ;;
         --dry-run) dry=1 ;;
         --after-merge) after_merge=$(cd "$2" && pwd); shift ;;
+        --waiting) waiting=$(cd "$2" && pwd); shift ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
     shift
@@ -196,6 +203,16 @@ if [ -n "$after_merge" ]; then
     log "after merge: pruned $count old build units in $after_merge"
     [ -d "$after_merge/target/debug/incremental" ] && remove "$after_merge/target/debug/incremental"
     exclude_from_backup
+    exit 0
+fi
+
+if [ -n "$waiting" ]; then
+    [ -d "$waiting/target" ] || exit 0
+    if in_use "$waiting" "$(build_dirs)"; then
+        log "waiting for the gate: keeping $waiting/target, build running"
+    else
+        remove "$waiting/target"
+    fi
     exit 0
 fi
 
