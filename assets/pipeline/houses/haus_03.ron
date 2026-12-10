@@ -15,6 +15,7 @@
         trim: "light",
         stone: Some("sandstone"),
         surround: Some("light"),
+        hood: Some("plaster_cream"),
         roof: "terracotta_light",
         frame: "light",
         bars: Some("light"),

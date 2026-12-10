@@ -320,6 +320,7 @@ pub(crate) struct Paint {
     /// Frame of a classic shop front: the door frame colour where a house
     /// gives one, else the door's.
     pub shop_frame: u8,
+    pub hood: u8,
     pub accent: u8,
     pub fascia: Option<u8>,
     pub courses: Option<u8>,
@@ -387,6 +388,7 @@ impl Paint {
             door: id(&c.door),
             door_frame: id(c.door_frame.as_ref().unwrap_or(&c.frame)),
             shop_frame: id(c.door_frame.as_ref().unwrap_or(&c.door)),
+            hood: c.hood.as_deref().map_or(trim, id),
             accent: id(&c.accent),
             fascia: c.fascia.as_deref().map(id),
             courses: c.courses.as_deref().map(id),
@@ -501,8 +503,8 @@ pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, sim
     match w.head {
         Head::Plain => {}
         Head::Hood => {
-            f.panel(x0 - fr - 0.04, y1 + fr + 0.08, x1 + fr + 0.04, y1 + fr + 0.2, 0.08, c.trim);
-            f.ledge(x0 - fr - 0.1, y1 + fr + 0.2, x1 + fr + 0.1, y1 + fr + 0.3, 0.15, true, c.trim);
+            f.panel(x0 - fr - 0.04, y1 + fr + 0.08, x1 + fr + 0.04, y1 + fr + 0.2, 0.08, c.hood);
+            f.ledge(x0 - fr - 0.1, y1 + fr + 0.2, x1 + fr + 0.1, y1 + fr + 0.3, 0.15, true, c.hood);
         }
         Head::Pediment => {
             f.block(x0 - fr - 0.08, y1 + fr + 0.06, x1 + fr + 0.08, y1 + fr + 0.16, 0.0, 0.13, c.trim, true);

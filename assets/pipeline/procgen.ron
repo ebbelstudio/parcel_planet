@@ -587,8 +587,9 @@
         "house.cafe_table_step": 1.1,
         // depth of window reveals, and of house doors, shop doors and shop
         // windows behind the wall (measured on referenzen/stadtbild/05: the
-        // reveal shows about a fifth of the window width)
-        "house.reveal": 0.3,
+        // reveal shows about a fifth of the window width; 0.18 lets the white
+        // frames show from the street view as there)
+        "house.reveal": 0.18,
         // soft shading baked into the vertices of near facades (COLOR_0):
         // how much darker a corner gets (0 = not at all) and over what
         // distance; the reveals keep the wall colour and get their depth
@@ -605,8 +606,8 @@
         "house.rail_bar": 0.022,
         "house.rail_h": 0.9,
         "house.baluster": 0.06,
-        // glazing bars, slim as on the reference
-        "house.glazing_bar": 0.05,
+        // glazing bars: about 2 px at the street view, as on the reference
+        "house.glazing_bar": 0.08,
         // bay windows: step of the corbel below, width of the corner pilasters
         "house.oriel_corbel_step": 0.12,
         "house.oriel_pilaster": 0.12,

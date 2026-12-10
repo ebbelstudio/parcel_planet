@@ -80,6 +80,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         shop_room: None,
         door: id(kit, door_c),
         door_frame: None,
+        hood: None,
         accent: id(kit, accent),
         fascia: None,
         // mortar courses as geometry cost too many triangles on rolled houses

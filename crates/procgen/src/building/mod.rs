@@ -542,7 +542,8 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                         }
                         let Some(wi) = window_at(s, face, st, i) else { continue };
                         let mut sub = Facade::new();
-                        flower_box(&mut sub, c, x, s.floor(st) + wi.sill - 0.18, wi.w, &c.flowers, k);
+                        // standing on the sill, in front of the lowest part of the pane
+                        flower_box(&mut sub, c, x, s.floor(st) + wi.sill + 0.06, wi.w, &c.flowers, k);
                         f.m.extend_placed(&sub.m, &Place::at([0.0, 0.0, oriel_at(face, st, i).unwrap_or(0.0)]));
                         k += 1;
                     }
