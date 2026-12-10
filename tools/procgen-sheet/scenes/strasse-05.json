@@ -1,26 +1,22 @@
 {
- "_doc": "The street of referenzen/stadtbild/05-strasse-nah.jpg with game models. x runs along the row of houses from its left end, z out from the fronts towards the street, metres; yaw in degrees, 0 = the model's front (glTF +Z) towards the street, 90 = towards +x. Models: 'props:<id>' from pp-procgen props, 'asset:<path>' under assets/models/, 'house:<id>' from pp-procgen houses. Read by tools/procgen-sheet/street_scene.py. Optional per object: scale, firm (colour of the firm_* material slots). Figures stand at 1.05 times their game size (1.70 to 1.75 m).",
+ "_doc": "The street of referenzen/stadtbild/05-strasse-nah.jpg with game models. x runs along the row of houses from its left end, z out from the fronts towards the street, metres; yaw in degrees, 0 = the model's front (glTF +Z) towards the street, 90 = towards +x. Models: 'props:<id>' from pp-procgen props, 'asset:<path>' under assets/models/, 'house:<id>' from pp-procgen houses. Read by tools/procgen-sheet/street_scene.py. Optional per object: y, scale, firm (colour of the firm_* material slots). Positions measured in the reference through the scene camera (10.12.2026): sidewalk slabs z -2 to 4.2, a cobbled lane for loading and parking 4.2 to 7.2, a strip with trees, locker and benches 7.2 to 13.2, kerb at 13.2, cobbled road with two tram tracks to 24, a side street left of x = -2 behind a round kerb corner. The sidewalk top is y = 0, the road y = -0.15.",
  "reference": "referenzen/stadtbild/05-strasse-nah.jpg",
- "opposite_z": 24.0,
+ "opposite_z": 33.0,
  "opposite": [
   {
-   "id": "haus_04",
-   "x": 26.0
-  },
-  {
    "id": "haus_01",
-   "x": 34.0
+   "x": 2.0
   }
  ],
  "camera": {
-  "az": -37,
-  "el": 40,
+  "az": -44.0,
+  "el": 32.0,
   "focus": [
-   19.0,
-   5.5
+   13.8,
+   7.5
   ],
   "height": 6.5,
-  "ortho": 27.0
+  "ortho": 26.9
  },
  "houses": [
   "haus_01",
@@ -34,504 +30,1150 @@
  "ground": [
   {
    "rect": [
-    -60,
-    -2,
-    110,
-    6.0
+    -80,
+    -3,
+    130,
+    4.2
    ],
    "color": "#D8CEC6",
-   "y": 0.0,
-   "_": "pavement slabs"
+   "y": -0.001,
+   "_": "under the slabs, beyond their tiles"
   },
   {
    "rect": [
-    -60,
-    6.0,
-    110,
-    7.0
-   ],
-   "color": "#A9A39B",
-   "y": 0.005,
-   "_": "cobble strip"
-  },
-  {
-   "rect": [
-    -60,
-    7.0,
-    110,
-    11.2
-   ],
-   "color": "#CFC4BA",
-   "y": 0.0,
-   "_": "furniture strip"
-  },
-  {
-   "rect": [
-    -60,
-    11.2,
-    110,
-    11.5
-   ],
-   "color": "#C9C3B8",
-   "y": 0.12,
-   "_": "kerb"
-  },
-  {
-   "rect": [
-    -60,
-    11.5,
-    110,
-    24.0
+    -80,
+    4.2,
+    130,
+    60
    ],
    "color": "#8E8A85",
-   "y": -0.02,
-   "_": "street, cobbles"
-  },
-  {
-   "rect": [
-    -60,
-    13.0,
-    110,
-    19.0
-   ],
-   "color": "#7C7A78",
-   "y": -0.015,
-   "_": "tram lane"
-  },
-  {
-   "rect": [
-    -1,
-    7.0,
-    9,
-    11.2
-   ],
-   "color": "#A9A39B",
-   "y": 0.006,
-   "_": "loading bay, cobbles"
-  },
-  {
-   "rect": [
-    12,
-    19.5,
-    12.6,
-    24
-   ],
-   "color": "#F4F1EA",
-   "y": -0.01
-  },
-  {
-   "rect": [
-    13.2,
-    19.5,
-    13.8,
-    24
-   ],
-   "color": "#F4F1EA",
-   "y": -0.01
-  },
-  {
-   "rect": [
-    14.4,
-    19.5,
-    15.0,
-    24
-   ],
-   "color": "#F4F1EA",
-   "y": -0.01
-  },
-  {
-   "rect": [
-    15.6,
-    19.5,
-    16.2,
-    24
-   ],
-   "color": "#F4F1EA",
-   "y": -0.01
-  },
-  {
-   "rect": [
-    -60,
-    13.819999999999999,
-    110,
-    13.94
-   ],
-   "color": "#55524F",
-   "y": -0.008,
-   "_": "tram rail in the pavement (no game model)"
-  },
-  {
-   "rect": [
-    -60,
-    15.26,
-    110,
-    15.38
-   ],
-   "color": "#55524F",
-   "y": -0.008,
-   "_": "tram rail in the pavement (no game model)"
-  },
-  {
-   "rect": [
-    -60,
-    16.62,
-    110,
-    16.74
-   ],
-   "color": "#55524F",
-   "y": -0.008,
-   "_": "tram rail in the pavement (no game model)"
-  },
-  {
-   "rect": [
-    -60,
-    18.06,
-    110,
-    18.179999999999996
-   ],
-   "color": "#55524F",
-   "y": -0.008,
-   "_": "tram rail in the pavement (no game model)"
+   "y": -0.16,
+   "_": "under the road tiles"
   }
  ],
  "objects": [
   {
-   "model": "asset:veh/veh_tram_a_v02.glb",
-   "x": 27.0,
-   "z": 14.6,
+   "model": "props:slabs_10x62",
+   "x": -55,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_0",
+   "x": -55,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -55,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -55,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_1",
+   "x": -55,
+   "z": 5.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_2",
+   "x": -55,
+   "z": 8.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_3",
+   "x": -55,
+   "z": 11.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": -45,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_1",
+   "x": -45,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -45,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -45,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_2",
+   "x": -45,
+   "z": 5.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_3",
+   "x": -45,
+   "z": 8.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_0",
+   "x": -45,
+   "z": 11.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": -35,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_2",
+   "x": -35,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -35,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -35,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_3",
+   "x": -35,
+   "z": 5.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_0",
+   "x": -35,
+   "z": 8.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_1",
+   "x": -35,
+   "z": 11.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": -25,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_3",
+   "x": -25,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -25,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -25,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_0",
+   "x": -25,
+   "z": 5.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_1",
+   "x": -25,
+   "z": 8.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_2",
+   "x": -25,
+   "z": 11.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": -15,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_0",
+   "x": -15,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -15,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -15,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_1",
+   "x": -15,
+   "z": 5.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_2",
+   "x": -15,
+   "z": 8.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_3",
+   "x": -15,
+   "z": 11.7,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": -5,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_1",
+   "x": -5,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -5,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": -5,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 5,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_2",
+   "x": 5,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 5,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 5,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 15,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_3",
+   "x": 15,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 15,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 15,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 25,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_0",
+   "x": 25,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 25,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 25,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 35,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_1",
+   "x": 35,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 35,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 35,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 45,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_2",
+   "x": 45,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 45,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 45,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 55,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_3",
+   "x": 55,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 55,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 55,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 65,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_0",
+   "x": 65,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 65,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 65,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 75,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_1",
+   "x": 75,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 75,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 75,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 85,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_2",
+   "x": 85,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 85,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 85,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 95,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_3",
+   "x": 95,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 95,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 95,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x62",
+   "x": 105,
+   "z": 1.1,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x108_0",
+   "x": 105,
+   "z": 18.6,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 105,
+   "z": 15.4,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:tram_track_10",
+   "x": 105,
+   "z": 18.8,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "props:cobbles_10x30_0",
+   "x": 3,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_1",
+   "x": 13,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_2",
+   "x": 23,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_3",
+   "x": 33,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_0",
+   "x": 43,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_1",
+   "x": 53,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_2",
+   "x": 63,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_3",
+   "x": 73,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_0",
+   "x": 83,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_1",
+   "x": 93,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_2",
+   "x": 103,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:cobbles_10x30_3",
+   "x": 113,
+   "z": 5.7,
+   "y": 0.0,
+   "_": "lane flush with the sidewalk"
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 9,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 9,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 19,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 19,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 29,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 29,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 39,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 39,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 49,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 49,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 59,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 59,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 69,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 69,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 79,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 79,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 89,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 89,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 99,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 99,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:slabs_10x60",
+   "x": 109,
+   "z": 10.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_10",
+   "x": 109,
+   "z": 13.2,
+   "y": -0.15
+  },
+  {
+   "model": "props:kerb_corner",
+   "x": -2.0,
+   "z": 13.2,
    "yaw": 270,
-   "_": "tram, heading to -x",
-   "firm": "#F2C230"
+   "y": -0.15,
+   "_": "round kerb into the side street"
+  },
+  {
+   "model": "props:crosswalk_8",
+   "x": 4.7,
+   "z": 18.6,
+   "yaw": 90,
+   "y": -0.15
+  },
+  {
+   "model": "asset:veh/veh_tram_a_v02.glb",
+   "x": 20.4,
+   "z": 15.4,
+   "yaw": 270,
+   "firm": "#F2C230",
+   "_": "tram heading to -x, front at x 14.4"
   },
   {
    "model": "asset:veh/veh_van_a_v01.glb",
-   "x": 4.5,
-   "z": 9.0,
+   "x": 5.5,
+   "z": 5.7,
    "yaw": 90,
-   "_": "van, rear doors to -x (should stand open)",
-   "firm": "#E2614A"
+   "firm": "#E2614A",
+   "_": "van loading, rear doors to -x (should stand open)"
   },
   {
    "model": "asset:veh/veh_car_mid_a_v02.glb",
-   "x": 38,
-   "z": 8.6,
-   "yaw": 300,
-   "_": "blue car parked",
-   "firm": "#5C86B8"
+   "x": 30.0,
+   "z": 5.8,
+   "yaw": 250,
+   "firm": "#5C86B8",
+   "_": "blue car parked in the lane"
+  },
+  {
+   "model": "asset:veh/veh_car_mid_b_v02.glb",
+   "x": 34.5,
+   "z": 5.8,
+   "yaw": 250,
+   "firm": "#F4F1EA",
+   "_": "white car behind it"
   },
   {
    "model": "asset:veh/veh_car_poor_a_v02.glb",
-   "x": 27,
+   "x": 9.5,
    "z": 21.5,
-   "yaw": 90,
-   "firm": "#5C86B8"
+   "yaw": 270,
+   "firm": "#5C86B8",
+   "_": "blue car on the far side"
   },
   {
    "model": "props:tree_grate",
-   "x": 12.5,
-   "z": 9.3
+   "x": 7.3,
+   "z": 10.6
   },
   {
    "model": "props:tree_small_0",
-   "x": 12.5,
-   "z": 9.3
+   "x": 7.3,
+   "z": 10.6
   },
   {
    "model": "props:tree_grate",
-   "x": 21.0,
-   "z": 8.6
+   "x": 15.1,
+   "z": 10.5
   },
   {
    "model": "props:tree_small_1",
-   "x": 21.0,
-   "z": 8.6
+   "x": 15.1,
+   "z": 10.5
   },
   {
    "model": "props:tree_grate",
-   "x": 31.5,
-   "z": 7.6
+   "x": 23.9,
+   "z": 10.3
   },
   {
    "model": "props:tree_small_2",
-   "x": 31.5,
-   "z": 7.6
+   "x": 23.9,
+   "z": 10.3
   },
   {
    "model": "props:parcel_locker",
-   "x": 16.5,
-   "z": 8.6,
-   "yaw": 0
+   "x": 12.2,
+   "z": 9.0
   },
   {
    "model": "props:bench",
-   "x": 17.5,
-   "z": 10.6,
-   "yaw": 0
+   "x": 12.1,
+   "z": 12.1
   },
   {
    "model": "props:bench",
-   "x": 27.5,
-   "z": 9.8,
-   "yaw": 0
+   "x": 20.5,
+   "z": 11.6
   },
   {
    "model": "props:litter_bin",
-   "x": 19.5,
-   "z": 10.7
+   "x": 9.6,
+   "z": 12.4
   },
   {
    "model": "props:litter_bin",
-   "x": 25.0,
-   "z": 9.6
+   "x": 17.6,
+   "z": 11.8
   },
   {
    "model": "props:lamp",
-   "x": 26.0,
-   "z": 9.0,
-   "yaw": 0
+   "x": 16.9,
+   "z": 12.6
   },
   {
    "model": "props:post_lantern",
-   "x": 2.0,
-   "z": 10.4
+   "x": -1.2,
+   "z": 3.6
   },
   {
    "model": "props:post_lantern",
-   "x": 11.0,
-   "z": 11.0
+   "x": 2.7,
+   "z": 12.7
   },
   {
    "model": "props:post_lantern",
-   "x": 34.5,
-   "z": 4.6
+   "x": 33.0,
+   "z": 3.7
+  },
+  {
+   "model": "props:post_lantern",
+   "x": 30.4,
+   "z": 9.0
   },
   {
    "model": "props:bollard",
-   "x": 9.0,
-   "z": 11.0
+   "x": -1.6,
+   "z": 9.4
   },
   {
    "model": "props:bollard",
-   "x": 10.5,
-   "z": 11.0
-  },
-  {
-   "model": "props:bollard",
-   "x": 14.5,
-   "z": 11.0
-  },
-  {
-   "model": "props:bollard",
-   "x": 20.0,
-   "z": 11.0
-  },
-  {
-   "model": "props:bollard",
-   "x": 23.0,
-   "z": 11.0
+   "x": -1.0,
+   "z": 10.9
   },
   {
    "model": "props:bollard",
    "x": 0.5,
-   "z": 11.0
+   "z": 12.4
+  },
+  {
+   "model": "props:bollard",
+   "x": 7.3,
+   "z": 12.8
+  },
+  {
+   "model": "props:bollard",
+   "x": 10.6,
+   "z": 12.8
+  },
+  {
+   "model": "props:bollard",
+   "x": 14.9,
+   "z": 12.8
+  },
+  {
+   "model": "props:bollard",
+   "x": 21.0,
+   "z": 12.8
+  },
+  {
+   "model": "props:bollard",
+   "x": 23.7,
+   "z": 11.8
+  },
+  {
+   "model": "props:bike_rack",
+   "x": 22.8,
+   "z": 6.4
   },
   {
    "model": "props:bicycle_0",
-   "x": 25.6,
-   "z": 6.4,
-   "yaw": 0
+   "x": 22.4,
+   "z": 6.4
   },
   {
    "model": "props:bicycle_1",
-   "x": 26.4,
-   "z": 6.4,
-   "yaw": 0
+   "x": 23.2,
+   "z": 6.4
   },
   {
    "model": "props:cafe_table",
    "x": 18.2,
-   "z": 2.4
+   "z": 1.2
   },
   {
    "model": "props:cafe_chair",
    "x": 17.5,
-   "z": 2.4,
+   "z": 1.2,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
    "x": 18.9,
-   "z": 2.4,
+   "z": 1.2,
    "yaw": 270
   },
   {
    "model": "props:cafe_table",
-   "x": 20.6,
-   "z": 3.4
+   "x": 17.6,
+   "z": 3.2
   },
   {
    "model": "props:cafe_chair",
-   "x": 19.9,
-   "z": 3.4,
+   "x": 16.9,
+   "z": 3.2,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
+   "x": 18.3,
+   "z": 3.2,
+   "yaw": 270
+  },
+  {
+   "model": "props:cafe_table",
    "x": 21.3,
-   "z": 3.4,
-   "yaw": 270
-  },
-  {
-   "model": "props:cafe_table",
-   "x": 22.6,
-   "z": 2.0
+   "z": 3.3
   },
   {
    "model": "props:cafe_chair",
-   "x": 21.9,
-   "z": 2.0,
+   "x": 20.6,
+   "z": 3.3,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
-   "x": 23.3,
-   "z": 2.0,
+   "x": 22.0,
+   "z": 3.3,
    "yaw": 270
   },
   {
    "model": "props:cafe_table",
-   "x": 24.4,
-   "z": 3.6
+   "x": 23.1,
+   "z": 1.3
   },
   {
    "model": "props:cafe_chair",
-   "x": 23.7,
-   "z": 3.6,
+   "x": 22.4,
+   "z": 1.3,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
-   "x": 25.1,
-   "z": 3.6,
+   "x": 23.8,
+   "z": 1.3,
    "yaw": 270
   },
   {
    "model": "props:a_board",
-   "x": 14.2,
-   "z": 1.6,
-   "yaw": 0
+   "x": 11.8,
+   "z": 1.6
   },
   {
    "model": "props:pot_plant_0",
-   "x": 9.2,
+   "x": 7.0,
    "z": 0.7
   },
   {
    "model": "props:pot_plant_1",
-   "x": 26.6,
-   "z": 0.7
+   "x": 15.0,
+   "z": 0.6
   },
   {
    "model": "props:pot_plant_2",
-   "x": 29.0,
-   "z": 0.7
+   "x": 23.7,
+   "z": 0.5
   },
   {
    "model": "props:pot_plant_0",
-   "x": 3.0,
-   "z": 0.7
+   "x": 25.3,
+   "z": 0.6
   },
   {
    "model": "asset:chr/chr_mid_m_a_v01.glb",
-   "x": 3.0,
-   "z": 6.0,
+   "x": 4.7,
+   "z": 2.2,
    "yaw": 300,
    "_": "courier with parcel"
   },
   {
    "model": "asset:prop/prop_parcel_m_a_v02.glb",
-   "x": 3.0,
-   "z": 6.35,
-   "y": 1.05,
+   "x": 4.7,
+   "z": 2.55,
    "yaw": 300,
+   "y": 1.05,
    "scale": 1.05
   },
   {
    "model": "asset:chr/chr_mid_m_b_v01.glb",
-   "x": 30.5,
-   "z": 3.4,
+   "x": 27.1,
+   "z": 1.6,
    "yaw": 300,
    "_": "courier with parcel"
   },
   {
    "model": "asset:prop/prop_parcel_s_a_v02.glb",
-   "x": 30.5,
-   "z": 3.75,
-   "y": 1.05,
+   "x": 27.1,
+   "z": 1.95,
    "yaw": 300,
+   "y": 1.05,
    "scale": 1.05
   },
   {
    "model": "asset:chr/chr_mid_f_a_v01.glb",
-   "x": 36.5,
-   "z": 4.5,
+   "x": 31.0,
+   "z": 2.9,
    "yaw": 270
   },
   {
    "model": "asset:chr/chr_mid_f_b_v01.glb",
-   "x": 42.0,
-   "z": 2.0,
+   "x": 38.0,
+   "z": 1.2,
    "yaw": 90
   },
   {
    "model": "asset:chr/chr_mid_f_c_v01.glb",
-   "x": 12.0,
-   "z": 11.4,
-   "yaw": 0
+   "x": 3.4,
+   "z": 12.0
   },
   {
    "model": "asset:chr/chr_mid_f_d_v01.glb",
-   "x": 21.4,
-   "z": 6.0,
+   "x": 16.6,
+   "z": 3.9,
    "yaw": 90,
    "_": "cyclist (stands beside the bike)"
   },
   {
    "model": "props:bicycle_2",
-   "x": 21.0,
-   "z": 5.6,
+   "x": 16.2,
+   "z": 3.5,
    "yaw": 90
   },
   {
    "model": "asset:chr/chr_mid_m_c_v01.glb",
    "x": 17.5,
-   "z": 2.4,
+   "z": 1.2,
    "yaw": 90,
    "_": "café guest (standing, no seated pose)"
   },
   {
    "model": "asset:chr/chr_mid_f_e_v01.glb",
-   "x": 21.3,
-   "z": 3.4,
+   "x": 22.0,
+   "z": 3.3,
    "yaw": 270,
    "_": "café guest"
   },
   {
    "model": "asset:chr/chr_mid_m_d_v01.glb",
-   "x": 23.7,
-   "z": 3.6,
-   "yaw": 90,
+   "x": 23.8,
+   "z": 1.3,
+   "yaw": 270,
    "_": "café guest"
   }
  ],
  "sun": [
-  52,
-  -20
+  58,
+  55
  ],
- "sky_strength": 0.6,
+ "sky_strength": 0.75,
  "sun_energy": 4.0,
  "view_transform": "Standard",
  "look": "Medium High Contrast",
- "exposure": -0.2,
- "sun_color": "#FFE2BC"
+ "exposure": -0.35,
+ "sun_color": "#FFE2BC",
+ "sky": "#D2C6E8"
 }

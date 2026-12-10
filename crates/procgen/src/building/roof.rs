@@ -201,7 +201,7 @@ pub(crate) fn roof(kit: &Kit, seed: u64, key: u64, m: &mut Mesh, s: &Spec, c: &P
             Ridge::Along => {
                 for (open, sgn) in [(s.sides.open_left, 1.0), (s.sides.open_right, -1.0)] {
                     if !open {
-                        rr.parapet(m, sgn, c.party, c.coping, 0.3);
+                        rr.parapet(m, sgn, c.party, c.coping, kit.num("house.fire_wall_rise"));
                     }
                 }
             }
@@ -220,6 +220,7 @@ pub(crate) fn roof(kit: &Kit, seed: u64, key: u64, m: &mut Mesh, s: &Spec, c: &P
     if let Gable::Stepped { steps } = r.gable
         && r.ridge == Ridge::Across {
             let mut f = Facade::new();
+            f.courses = c.courses.map(|col| (col, kit.num("house.course_step")));
             stepped_gable(&mut f, c, hw, h, rr.top() - h, steps, simple);
             f.place(m, 0.0, [0.0, 0.0, hd]);
         }
@@ -267,6 +268,7 @@ fn stepped_gable(f: &mut Facade, c: &Paint, hw: f32, h: f32, rise: f32, steps: u
             f.block(x0, h - 0.1, x1, top, -0.35, 0.0, c.wall, false);
             f.back(x0, h - 0.1, x1, top, -0.35, c.wall);
             if !simple {
+                f.course_lines(x0, h - 0.1, x1, top, 0.0);
                 f.block(x0 - 0.06, top, x1 + 0.06, top + 0.14, -0.4, 0.08, c.trim, true);
             }
         }
@@ -276,6 +278,7 @@ fn stepped_gable(f: &mut Facade, c: &Paint, hw: f32, h: f32, rise: f32, steps: u
     f.block(-cw, h - 0.1, cw, top, -0.35, 0.0, c.wall, false);
     f.back(-cw, h - 0.1, cw, top, -0.35, c.wall);
     if !simple {
+        f.course_lines(-cw, h - 0.1, cw, top, 0.0);
         f.block(-cw - 0.06, top, cw + 0.06, top + 0.14, -0.4, 0.08, c.trim, true);
     }
 }

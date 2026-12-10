@@ -94,6 +94,12 @@ pub struct Colors {
     pub door: String,
     /// Awning, sign.
     pub accent: String,
+    /// Sign band of a shop front; the surround colour if not given.
+    #[serde(default)]
+    pub fascia: Option<String>,
+    /// Thin mortar courses across the street faces (brick), in this colour.
+    #[serde(default)]
+    pub courses: Option<String>,
     /// Iron railings, downpipes.
     pub rail: String,
     #[serde(default)]
@@ -325,6 +331,9 @@ pub enum Feature {
     /// A cross (pharmacy) hanging out from the wall on a bracket, `size`
     /// across, bottom at `y`, in the accent colour.
     Cross { x: f32, y: f32, size: f32 },
+    /// A flat cross in the accent colour with a light rim on a shop window,
+    /// `size` across, bottom at `y`.
+    GlassCross { x: f32, y: f32, size: f32 },
     Downpipe { x: f32 },
     /// Flat strips between the axes from storey `from` to the eaves, with
     /// arches over each bay at the top of every storey.

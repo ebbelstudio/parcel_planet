@@ -17,7 +17,7 @@
         roof: "terracotta_light",
         frame: "asphalt",
         glass: "glass_dark",
-        shop_glass: Some("roof_slate"),
+        shop_glass: Some("metal"),
         door: "asphalt",
         accent: "mustard",
         rail: "shadow",

@@ -73,6 +73,9 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         shop_glass: Some(id(kit, kit.color("house.shop_glass"))),
         door: id(kit, door_c),
         accent: id(kit, accent),
+        fascia: None,
+        // mortar courses as geometry cost too many triangles on rolled houses
+        courses: None,
         rail: id(kit, rail),
         flowers: Vec::new(),
     };

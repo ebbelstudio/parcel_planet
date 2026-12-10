@@ -348,6 +348,10 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
     let mut f = if simple { Facade::new() } else { Facade::recessed() };
     // windows in a bay sit in the bay's own front
     let mut bay = Facade::recessed();
+    if !simple && side != Side::Rear
+        && let Some(col) = c.courses {
+            f.courses = Some((col, kit.num("house.course_step")));
+        }
     let hw = w / 2.0;
     let xs = face.axis_xs(w);
     let h = s.eaves();
@@ -492,11 +496,27 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 let ya = g - 0.3;
                 let (yb, z0) = (ya - drop, 0.1);
                 f.m.quad([from, yb, reach], [to, yb, reach], [to, ya, z0], [from, ya, z0], c.accent);
-                f.m.quad([from, yb - 0.22, reach], [to, yb - 0.22, reach], [to, yb, reach], [from, yb, reach], c.accent);
-                f.m.quad([to, yb - 0.22, reach], [from, yb - 0.22, reach], [from, yb, reach], [to, yb, reach], c.accent);
+                // the valance: a straight band with scallops below, seen
+                // from both sides
+                let vh = kit.num("house.awning_valance");
+                f.m.quad([from, yb - vh, reach], [to, yb - vh, reach], [to, yb, reach], [from, yb, reach], c.accent);
+                f.m.quad([to, yb - vh, reach], [from, yb - vh, reach], [from, yb, reach], [to, yb, reach], c.accent);
+                let n = ((to - from) / kit.num("house.awning_scallop")).round().max(2.0) as usize;
+                for i in 0..n {
+                    let (xa, xb) = (from + (to - from) * i as f32 / n as f32, from + (to - from) * (i as f32 + 1.0) / n as f32);
+                    let (xm, yl) = ((xa + xb) / 2.0, yb - vh - vh * 0.5);
+                    f.m.quad([xa, yb - vh, reach], [xm - 0.08, yl, reach], [xm + 0.08, yl, reach], [xb, yb - vh, reach], c.accent);
+                }
                 f.m.tri([from, yb, reach], [from, ya, z0], [from, yb, z0], c.accent);
                 f.m.tri([to, yb, reach], [to, yb, z0], [to, ya, z0], c.accent);
-                f.block(from, ya - 0.08, to, ya + 0.04, 0.0, 0.14, c.rail, false);
+                f.block(from, ya - 0.06, to, ya + 0.02, 0.0, 0.1, c.rail, false);
+                // thin folding arms from the wall to the front bar
+                let t = kit.num("house.awning_arm") / 2.0;
+                for ax in [from + 0.3, to - 0.3] {
+                    let (p0, p1) = ([ax, ya - 0.5, 0.05], [ax, yb - 0.04, reach - 0.05]);
+                    f.m.quad([ax - t, p0[1], p0[2]], [ax + t, p0[1], p0[2]], [ax + t, p1[1], p1[2]], [ax - t, p1[1], p1[2]], c.rail);
+                    f.m.quad([ax + t, p0[1], p0[2]], [ax - t, p0[1], p0[2]], [ax - t, p1[1], p1[2]], [ax + t, p1[1], p1[2]], c.rail);
+                }
             }
             Feature::Sign { x, y, w: sw, h: sh, t } => sign(&mut f, c, x, y, sw, sh, t.unwrap_or(0.1)),
             Feature::Cross { x, y, size } => {
@@ -507,11 +527,22 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 f.block(x - t / 2.0, y + bar, x + t / 2.0, y + 2.0 * bar, z0, z0 + bar, c.accent, true);
                 f.block(x - t / 2.0, y + bar, x + t / 2.0, y + 2.0 * bar, z0 + 2.0 * bar, z0 + size, c.accent, true);
             }
+            Feature::GlassCross { x, y, size } => {
+                // flat on the shop window: a light rim, the cross on it
+                let (bar, z) = (size / 3.0, 0.03);
+                let r = 0.06;
+                for (zz, grow, col) in [(z, r, c.trim), (z + 0.012, 0.0, c.accent)] {
+                    f.panel(x - bar / 2.0 - grow, y - grow, x + bar / 2.0 + grow, y + size + grow, zz, col);
+                    f.panel(x - size / 2.0 - grow, y + bar - grow, x + size / 2.0 + grow, y + 2.0 * bar + grow, zz + 0.002, col);
+                }
+            }
             Feature::Downpipe { x } => downpipe(&mut f, c, x, h - 0.05),
             Feature::Lesenes { ref xs, from, arches } => {
                 let top = h - 0.3;
+                let deep = kit.num("house.lesene_depth");
                 for &x in xs {
-                    f.relief(x - 0.2, s.floor(from), x + 0.2, top, 0.12, c.wall);
+                    f.relief(x - 0.2, s.floor(from), x + 0.2, top, deep, c.wall);
+                    f.course_lines(x - 0.2, s.floor(from), x + 0.2, top, deep);
                 }
                 if arches {
                     for pair in xs.windows(2) {
@@ -536,7 +567,12 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
     }
 
     if f.recess {
-        let (up, down) = paint;
+        let (up, mut down) = paint;
+        // a shop front in a stone surround: the ground floor wall is stone
+        if let Ground::Shop(sh) = &face.ground
+            && sh.surround {
+                down = c.stone;
+            }
         let g = if down != up { s.ground_h } else { 0.0 };
         if g > 0.0 {
             f.wall(-hw, 0.0, hw, g, down);

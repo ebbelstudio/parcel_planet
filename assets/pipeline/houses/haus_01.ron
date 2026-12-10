@@ -44,7 +44,7 @@
     ),
     roof: (
         ridge: Along,
-        pitch: 1.2,
+        pitch: 1.7,
         overhang: 0.3,
         tiles: true,
         fire_walls: true,

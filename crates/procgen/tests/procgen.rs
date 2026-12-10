@@ -801,7 +801,9 @@ fn door_leaves_are_parts_of_their_own_hinged_at_the_side() {
         let (leaf, socket) = (main[0], parts.body.socket_named("socket_door").expect("door socket"));
         let b = leaf.mesh.bounds().expect("leaf");
         assert!(b.min[0].abs() < 1e-4 && b.min[1].abs() < 1e-4 && b.size()[0] > 0.5 && b.size()[1] > 1.9, "key {}: the hinge is the leaf's own Y axis", lot.key);
-        assert!((leaf.hinge[2] - lot.d / 2.0).abs() < 1e-4 && (leaf.hinge[0] + b.size()[0] / 2.0 - socket.pos[0]).abs() < 1.0, "key {}: the leaf stands in the door", lot.key);
+        // the leaf stands at the back of its reveal (house.door_reveal) or flush
+        let back = lot.d / 2.0 - kit().num("house.door_reveal");
+        assert!(leaf.hinge[2] <= lot.d / 2.0 + 1e-4 && leaf.hinge[2] >= back - 1e-3 && (leaf.hinge[0] + b.size()[0] / 2.0 - socket.pos[0]).abs() < 1.0, "key {}: the leaf stands in the door", lot.key);
         // open, the free edge has swung into the house
         let free = leaf.place(1.0).apply([b.max[0], 0.0, 0.0]);
         assert!(free[2] < lot.d / 2.0 - 0.5, "key {}: free edge at z {}", lot.key, free[2]);

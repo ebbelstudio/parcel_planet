@@ -86,12 +86,37 @@ fn main() {
                 ("tree_grate".into(), procgen::town::tree_grate(&kit)),
                 ("parcel_locker".into(), procgen::street::parcel_locker(&kit, 5)),
                 ("cafe_table".into(), procgen::street::cafe_table(&kit)),
+                ("bike_rack".into(), procgen::street::bike_rack(&kit, 3)),
                 ("cafe_chair".into(), procgen::street::cafe_chair(&kit)),
                 ("a_board".into(), procgen::street::a_board(&kit)),
                 ("post_lantern".into(), procgen::street::post_lantern(&kit)),
                 ("lamp".into(), procgen::linear::lamp(&kit, seed, 1)),
                 ("track".into(), procgen::linear::track(&kit, seed, &[[-40.0, 0.0], [40.0, 0.0]], 0, 1)),
             ];
+            // paving pieces to tile streets with: cobbles and slabs 10 m and
+            // 8 m square, rails, kerb corner, zebra crossing over 8 m
+            // cobbles_<w>x<d in dm>_<k>, slabs_<w>x<d in dm> (top at 0.15), kerb_10
+            for (w, d) in [(10.0_f32, 10.8_f32), (10.0, 3.0)] {
+                for k in 0..4 {
+                    props.push((format!("cobbles_{w}x{}_{k}", (d * 10.0).round()), procgen::paving::cobbles(&kit, seed, w, d, k)));
+                }
+            }
+            for (w, d) in [(10.0_f32, 6.2_f32), (10.0, 6.0)] {
+                let mut m = procgen::Mesh::new();
+                m.cuboid([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, 0.15, d / 2.0], kit.color("road.sidewalk"), false);
+                m.extend_placed(&procgen::town::paving_joints(&kit, w, d, 0.15 + kit.num("road.paint_lift")), &procgen::mesh::Place::at([0.0, 0.0, 0.0]));
+                props.push((format!("slabs_{w}x{}", (d * 10.0).round()), m));
+            }
+            props.push(("kerb_10".into(), {
+                let mut m = procgen::Mesh::new();
+                let cw = kit.num("road.curb_width") / 2.0;
+                m.cuboid([-5.0, 0.0, -cw], [5.0, kit.num("road.curb_height"), cw], kit.color("road.curb"), false);
+                m
+            }));
+            props.push(("paving_strip_10".into(), procgen::paving::strip(&kit, 10.0)));
+            props.push(("tram_track_10".into(), procgen::paving::tram_track(&kit, 10.0)));
+            props.push(("kerb_corner".into(), procgen::paving::kerb_corner(&kit, 3.0, 6.0)));
+            props.push(("crosswalk_8".into(), procgen::town::crosswalk(&kit, 8.0, kit.num("road.paint_lift"))));
             for v in 0..5 {
                 props.push((format!("bicycle_{v}"), procgen::street::bicycle(&kit, seed, v)));
             }

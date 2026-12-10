@@ -425,8 +425,27 @@
         "house.bay_max": 2.7,
         "house.balcony_reach": 0.9,
         "house.shop_riser": 0.5,
+        // spacing of the mortar courses drawn on brick fronts
+        "house.course_step": 0.3,
+        // how far lesenes stand out of a brick front
+        "house.lesene_depth": 0.22,
+        // party walls rising above the roof (fire walls)
+        "house.fire_wall_rise": 0.6,
         "house.awning_reach": 1.2,
         "house.awning_drop": 0.45,
+        // valance of an awning (height, scallops half of it) and its arms, from referenzen/stadtbild/05
+        "house.awning_valance": 0.16,
+        "house.awning_arm": 0.05,
+        "house.awning_scallop": 0.6,
+        // spacing of the blooms in a flower box (two rows, alternating)
+        "house.bloom_step": 0.36,
+        // spacing of the loaves on the shelves of a bakery window
+        "house.loaf_step": 0.42,
+        // depth of window reveals, and of house doors, shop doors and shop
+        // windows behind the wall (measured on referenzen/stadtbild/05: the
+        // reveal shows about a fifth of the window width)
+        "house.reveal": 0.3,
+        "house.door_reveal": 0.4,
         "house.pitch_min": 0.55,
         "house.pitch_max": 1.0,
         "house.roof_overhang": 0.38,
