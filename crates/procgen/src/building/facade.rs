@@ -187,6 +187,7 @@ pub(crate) struct Paint {
     pub ground: u8,
     pub trim: u8,
     pub stone: u8,
+    pub surround: u8,
     pub detail: u8,
     pub roof: u8,
     pub frame: u8,
@@ -204,6 +205,12 @@ pub(crate) struct Paint {
     pub step: u8,
     pub coping: u8,
     pub goods: u8,
+    pub emblem: u8,
+    /// Width of the bars of iron railings and of balusters.
+    pub bar: f32,
+    pub baluster: f32,
+    /// Height and reach of window sills.
+    pub sill: (f32, f32),
     /// Spacing of the blooms in a flower box.
     pub bloom_step: f32,
     /// Depth of window reveals and of door and shop openings.
@@ -225,6 +232,7 @@ impl Paint {
             ground: c.ground.as_deref().map_or(wall, id),
             trim,
             stone: c.stone.as_deref().map_or(trim, id),
+            surround: c.surround.as_deref().or(c.stone.as_deref()).map_or(trim, id),
             detail: c.detail.as_deref().map_or_else(|| kit.darker(wall, 1), id),
             roof: id(&c.roof),
             frame: id(&c.frame),
@@ -242,6 +250,10 @@ impl Paint {
             step: kit.color("house.step"),
             coping: kit.color("roof.coping"),
             goods: kit.color("house.goods"),
+            emblem: kit.color("house.emblem"),
+            bar: kit.num("house.rail_bar"),
+            baluster: kit.num("house.baluster"),
+            sill: (kit.num("house.sill_h"), kit.num("house.sill_reach")),
             bloom_step: kit.num("house.bloom_step"),
             reveal: kit.num("house.reveal"),
             door_reveal: kit.num("house.door_reveal"),
@@ -289,7 +301,7 @@ pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, sim
     }
     if w.surround > 0.0 {
         let (s, z) = (w.surround, 0.035);
-        let col = c.stone;
+        let col = c.surround;
         f.panel(x0 - s, y0, x0, y1 + s, z, col);
         f.panel(x1, y0, x1 + s, y1 + s, z, col);
         f.panel(x0, y1, x1, y1 + s, z, col);
@@ -318,7 +330,7 @@ pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, sim
     if w.ledge {
         // a sill standing well out of the wall
         let (o, sy) = (w.surround.max(fr * 0.5) + 0.08, if f.recess { y0 } else { y0 - fr * 0.5 });
-        f.block(x0 - o, sy - 0.12, x1 + o, sy, 0.0, 0.18, c.trim, true);
+        f.block(x0 - o, sy - c.sill.0, x1 + o, sy, 0.0, c.sill.1, c.trim, true);
     }
     match w.head {
         Head::Plain => {}
@@ -356,18 +368,20 @@ pub(crate) fn arch(f: &mut Facade, x: f32, hw: f32, y: f32, rise: f32, t: f32, z
 /// Flower box under a window `ww` wide whose glass starts at `y0`.
 pub(crate) fn flower_box(f: &mut Facade, c: &Paint, x: f32, y0: f32, ww: f32, flowers: &[u8], salt: usize) {
     let (x0, x1) = (x - ww / 2.0, x + ww / 2.0);
-    f.block(x0 - 0.1, y0 - 0.08, x1 + 0.1, y0 + 0.2, 0.1, 0.42, c.wood, false);
-    f.panel(x0 - 0.06, y0 + 0.2, x1 + 0.06, y0 + 0.3, 0.4, c.leaf);
-    f.m.quad([x0 - 0.06, y0 + 0.3, 0.4], [x1 + 0.06, y0 + 0.3, 0.4], [x1 + 0.06, y0 + 0.3, 0.13], [x0 - 0.06, y0 + 0.3, 0.13], c.leaf);
-    // blooms as tufts in two rows, front ones lower, five per metre
+    // a flat box with a strip of leaves and many small blooms over it (the
+    // blooms cover the top of the leaves)
+    f.block(x0 - 0.08, y0 - 0.06, x1 + 0.08, y0 + 0.14, 0.1, 0.34, c.wood, false);
+    f.panel(x0 - 0.05, y0 + 0.14, x1 + 0.05, y0 + 0.22, 0.32, c.leaf);
+    // blooms in two rows, front ones lower; their size follows the spacing
     let n = (ww / c.bloom_step).round().max(3.0) as usize;
+    let half = c.bloom_step * 0.35;
     for i in 0..n {
         let fx = x0 - 0.03 + (ww + 0.06) * (i as f32 + 0.5) / n as f32;
         let col = flowers[(i * 3 + salt) % flowers.len().max(1)];
         let back = i % 2 == 1;
-        let (z1, z0) = if back { (0.3, 0.16) } else { (0.44, 0.28) };
-        let (bx0, bx1) = (fx - 0.11, fx + 0.11);
-        let (by0, by1) = if back { (y0 + 0.28, y0 + 0.48) } else { (y0 + 0.24, y0 + 0.4) };
+        let (z1, z0) = if back { (0.24, 0.14) } else { (0.36, 0.26) };
+        let (bx0, bx1) = (fx - half, fx + half);
+        let (by0, by1) = if back { (y0 + 0.22, y0 + 0.34) } else { (y0 + 0.18, y0 + 0.28) };
         f.panel(bx0, by0, bx1, by1, z1, col);
         f.m.quad([bx0, by1, z1], [bx1, by1, z1], [bx1, by1, z0], [bx0, by1, z0], col);
     }
@@ -442,13 +456,19 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
         f.block(a + 0.08, fascia0, b - 0.08, fascia1, 0.1, 0.17, band, true);
         f.block(a - 0.05, fascia1, b + 0.05, fascia1 + 0.14, 0.0, 0.24, c.trim, true);
         if s.emblem {
-            // a loaf in the trim colour: a body, a rounded top and slashes
+            // a golden loaf on the band: a flat lens with three slashes
             let ex = (a + b) / 2.0;
-            let ey = (fascia0 + fascia1) / 2.0 - 0.05;
-            f.block(ex - 0.5, ey - 0.12, ex + 0.5, ey + 0.1, 0.17, 0.23, c.trim, false);
-            f.block(ex - 0.38, ey + 0.1, ex + 0.38, ey + 0.19, 0.17, 0.22, c.trim, false);
-            for k in [-0.22_f32, 0.0, 0.22] {
-                f.panel(ex + k - 0.03, ey - 0.02, ex + k + 0.03, ey + 0.14, 0.232, band);
+            let ey = (fascia0 + fascia1) / 2.0;
+            let (rx, ry) = (0.55, 0.17);
+            let pts: Vec<[f32; 2]> = (0..10)
+                .map(|k| {
+                    let t = std::f32::consts::TAU * k as f32 / 10.0;
+                    [ex + rx * t.cos(), ey + ry * t.sin()]
+                })
+                .collect();
+            f.poly(&pts, 0.2, c.emblem);
+            for k in [-0.24_f32, 0.0, 0.24] {
+                f.poly(&[[ex + k - 0.07, ey - 0.07], [ex + k - 0.02, ey - 0.07], [ex + k + 0.07, ey + 0.08], [ex + k + 0.02, ey + 0.08]], 0.205, c.goods);
             }
         }
     } else {
@@ -564,7 +584,7 @@ pub(crate) fn railing(f: &mut Facade, c: &Paint, kind: Railing, x0: f32, x1: f32
             let n = ((x1 - x0) / 0.14).round().max(2.0) as usize;
             for i in 0..=n {
                 let bx = x0 + 0.03 + (x1 - x0 - 0.06) * i as f32 / n as f32;
-                let (a, b, z) = (bx - 0.015, bx + 0.015, reach - 0.035);
+                let (a, b, z) = (bx - c.bar / 2.0, bx + c.bar / 2.0, reach - 0.035);
                 f.m.quad([a, y, z], [b, y, z], [b, y + h, z], [a, y + h, z], c.rail);
                 f.m.quad([b, y, z], [a, y, z], [a, y + h, z], [b, y + h, z], c.rail);
             }
@@ -581,17 +601,17 @@ pub(crate) fn railing(f: &mut Facade, c: &Paint, kind: Railing, x0: f32, x1: f32
         }
         Railing::Balusters => {
             // posts at the corners, a rail on top, balusters between
-            for (a, b, za, zb) in [(x0, x1, ri - 0.05, ro), (x0, x0 + 0.12, z0, ri), (x1 - 0.12, x1, z0, ri)] {
-                f.block(a, y + h - 0.12, b, y + h, za, zb, c.trim, true);
-                f.block(a, y, b, y + 0.12, za, zb, c.trim, false);
+            for (a, b, za, zb) in [(x0, x1, ri - 0.04, ro), (x0, x0 + 0.1, z0, ri), (x1 - 0.1, x1, z0, ri)] {
+                f.block(a, y + h - 0.1, b, y + h, za, zb, c.trim, true);
+                f.block(a, y, b, y + 0.1, za, zb, c.trim, false);
             }
-            for px in [x0, x1 - 0.16] {
-                f.block(px, y, px + 0.16, y + h, ro - 0.16, ro + 0.02, c.trim, false);
+            for px in [x0, x1 - 0.12] {
+                f.block(px, y, px + 0.12, y + h, ro - 0.12, ro + 0.02, c.trim, false);
             }
             let n = ((x1 - x0) / 0.2).round().max(3.0) as usize;
             for i in 1..n {
                 let bx = x0 + (x1 - x0) * i as f32 / n as f32;
-                f.block(bx - 0.045, y + 0.12, bx + 0.045, y + h - 0.12, ri - 0.03, ri + 0.04, c.trim, false);
+                f.block(bx - c.baluster / 2.0, y + 0.1, bx + c.baluster / 2.0, y + h - 0.1, ri - 0.02, ri + 0.03, c.trim, false);
             }
         }
     }

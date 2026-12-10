@@ -66,6 +66,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         ground: ground.map(|g| id(kit, g)),
         trim: id(kit, trim),
         stone: Some(id(kit, stone)),
+        surround: None,
         detail: None,
         roof: id(kit, roof_c),
         frame: id(kit, frame),

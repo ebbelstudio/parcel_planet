@@ -82,6 +82,9 @@ pub struct Colors {
     /// Shop surround and plinth; trim if not given.
     #[serde(default)]
     pub stone: Option<String>,
+    /// Window surrounds; the stone colour if not given.
+    #[serde(default)]
+    pub surround: Option<String>,
     /// Arches and strips in a darker shade of the wall (brick).
     #[serde(default)]
     pub detail: Option<String>,

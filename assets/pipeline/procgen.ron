@@ -261,6 +261,8 @@
         "house.gutter": "metal",
         "house.flat_roof": "roof_slate",
         "house.goods": "soil",
+        // the golden loaf on a bakery's sign band
+        "house.emblem": "sand",
         "house.slate": "roof_slate",
         "house.stone_grey": "concrete",
         "house.frame_dark": "asphalt",
@@ -473,14 +475,21 @@
         "house.awning_valance": 0.16,
         "house.awning_arm": 0.05,
         "house.awning_scallop": 0.6,
-        // spacing of the blooms in a flower box (two rows, alternating)
-        "house.bloom_step": 0.36,
+        // spacing of the blooms in a flower box (two rows, alternating; a
+        // bloom is 0.7 of the spacing wide, many small ones as on the reference)
+        "house.bloom_step": 0.22,
         // spacing of the loaves on the shelves of a bakery window
         "house.loaf_step": 0.42,
         // depth of window reveals, and of house doors, shop doors and shop
         // windows behind the wall (measured on referenzen/stadtbild/05: the
         // reveal shows about a fifth of the window width)
         "house.reveal": 0.3,
+        // bars of iron railings and balusters, slim as on the reference
+        "house.rail_bar": 0.022,
+        "house.baluster": 0.06,
+        // window sills: thin slabs standing out of the wall
+        "house.sill_h": 0.08,
+        "house.sill_reach": 0.14,
         "house.door_reveal": 0.4,
         "house.pitch_min": 0.55,
         "house.pitch_max": 1.0,
