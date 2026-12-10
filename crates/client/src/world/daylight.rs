@@ -75,7 +75,7 @@ pub fn night_at(s: &DaylightStyle, elevation: f32) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn update(
     link: Option<Res<GameLink>>,
     style: Res<WorldStyle>,
