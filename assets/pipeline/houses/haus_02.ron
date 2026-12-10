@@ -1,6 +1,6 @@
 // Reference house 02 (referenzen/haeuser/haus-02-*, Tripo assets/raw/bld_ref_house_02):
 // brick, stepped gable to the street, bakery on the ground floor, slate roof.
-// Keys of the house library: crates/procgen/src/building/spec.rs.
+// Keys of the house library: engine/housekit/src/spec.rs.
 (
     w: 8.75,
     d: 12.4,

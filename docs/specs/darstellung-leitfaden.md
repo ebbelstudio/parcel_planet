@@ -103,7 +103,7 @@ Ergebnis in `tools/procgen-sheet/scenes/strasse-05.json`:
 
 **[main]** Häuser entstehen in `crates/procgen/src/building.rs` (ein Würfelwurf je Grundstück).
 
-**[Branch H]** Der Branch ersetzt das durch das Modul `crates/procgen/src/building/` mit `spec.rs`, `roll.rs`, `facade.rs`, `roof.rs` und `mod.rs`, dazu deklarative Hausbeschreibungen in `assets/pipeline/houses/haus_0N.ron`. Die Referenzhäuser haus_01 bis haus_05 stammen aus Referenz 05.
+**[Branch H]** Der Branch ersetzt das durch die Engine-Crate `engine/housekit/` (`spec.rs`, `roll.rs`, `facade.rs`, `roof.rs`, `lib.rs`; abhängig nur von meshkit, in procgen weitergereicht als `procgen::building`; welche Werte sie liest, steht in ihrer Crate-Doku), dazu deklarative Hausbeschreibungen in `assets/pipeline/houses/haus_0N.ron`. Die Referenzhäuser haus_01 bis haus_05 stammen aus Referenz 05.
 
 ### Beschreibung
 

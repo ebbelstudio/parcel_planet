@@ -1,7 +1,7 @@
 // Street reference house 1 (referenzen/stadtbild/05-strasse-nah, far left):
 // cream plaster, tall windows in light surrounds, shop windows on a stone
 // ground floor, steep tiled roof with dormers.
-// Keys of the house library: crates/procgen/src/building/spec.rs.
+// Keys of the house library: engine/housekit/src/spec.rs.
 (
     w: 7.25,
     d: 11.0,

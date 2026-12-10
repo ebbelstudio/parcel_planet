@@ -171,7 +171,7 @@ Flimmermaß: Kamera um einen halben Pixel seitlich verschoben, mittlerer Helligk
 5. Muster Backstein, Dachziegel, Schiefer. Vertex-AO als Funktion im Mesh-Baukasten, die Häuser und Stadtdetails nutzen können.
 6. Bäume: Kronengröße, Farbton, abgedunkelte Unterseite.
 
-**Häuser-Thread (`crates/procgen/src/building`)**
+**Häuser-Thread (`engine/housekit`)**
 
 1. Backstein- und Dachmuster zuweisen, sobald sie da sind.
 2. Vertex-AO in Laibungen, unter Gesimsen und Balkonen, am Sockel.

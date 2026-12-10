@@ -1,7 +1,7 @@
 // Street reference house 5 (referenzen/stadtbild/05-strasse-nah, right):
 // cream plaster with sandstone window surrounds, a pharmacy behind a tall
 // glass front with a green cross.
-// Keys of the house library: crates/procgen/src/building/spec.rs.
+// Keys of the house library: engine/housekit/src/spec.rs.
 (
     w: 9.0,
     d: 11.0,
