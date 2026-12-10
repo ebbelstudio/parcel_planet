@@ -87,11 +87,15 @@ pub fn cafe_table(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (r, h) = (kit.num("streetkit.table_radius"), kit.num("streetkit.table_height"));
     let (wood, leg) = (kit.color("streetkit.cafe_wood"), kit.color("streetkit.cafe_leg"));
-    let (top, post) = (0.025, 0.022);
-    m.cylinder([0.0; 3], r * 0.55, r * 0.5, 0.015, 8, leg, true);
-    m.cylinder([0.0, 0.015, 0.0], post * 1.8, post, 0.06, 6, leg, false);
-    m.cylinder([0.0, 0.075, 0.0], post, post, h - top - 0.115, 6, leg, false);
-    m.cylinder([0.0, h - top - 0.04, 0.0], post, r * 0.3, 0.04, 6, leg, false);
+    let (top, post) = (0.05, 0.05);
+    // cross foot, sturdy pedestal and a collar under the top
+    for yaw in [0.0f32, std::f32::consts::FRAC_PI_2] {
+        let e = meshkit::mesh::rot_y([r * 0.75, 0.03, 0.0], yaw);
+        m.beam_wh([-e[0], 0.03, -e[2]], e, 0.09, 0.06, leg);
+    }
+    m.cylinder([0.0, 0.06, 0.0], post * 1.3, post, 0.08, 6, leg, false);
+    m.cylinder([0.0, 0.14, 0.0], post, post, h - top - 0.2, 6, leg, false);
+    m.cylinder([0.0, h - top - 0.06, 0.0], post, r * 0.4, 0.06, 6, leg, false);
     m.cylinder([0.0, h - top, 0.0], r, r, top, 10, wood, true);
     // underside of the top, seen from the street below a terrace
     m.cylinder([0.0, h - top, 0.0], r * 0.3, r, 0.0, 10, wood, false);
@@ -123,17 +127,18 @@ pub fn cafe_chair(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (s, seat) = (kit.num("streetkit.chair_size") / 2.0, kit.num("streetkit.chair_seat"));
     let (wood, dark) = (kit.color("streetkit.cafe_wood"), kit.color("streetkit.cafe_leg"));
-    let (back, leg) = (seat + s * 1.9, 0.028);
-    for x in [-s * 0.88, s * 0.88] {
-        m.beam([x, 0.0, s * 0.88], [x, seat - 0.03, s * 0.8], leg, dark);
+    let (back, leg, board) = (seat + s * 1.9, 0.05, 0.045);
+    for x in [-s * 0.86, s * 0.86] {
+        m.beam([x, 0.0, s * 0.83], [x, seat - board, s * 0.83], leg, dark);
         // the rear leg runs on as the post of the back, leaning out a little
-        m.beam([x, 0.0, -s * 0.95], [x, seat, -s * 0.85], leg, dark);
+        m.beam([x, 0.0, -s * 0.85], [x, seat, -s * 0.85], leg, dark);
         m.beam([x, seat, -s * 0.85], [x, back, -s * 1.08], leg, dark);
     }
-    m.cuboid([-s, seat - 0.03, -s * 0.9], [s, seat, s], wood, true);
-    for k in [0.45f32, 0.72, 0.97] {
+    m.cuboid([-s, seat - board, -s * 0.9], [s, seat, s], wood, true);
+    // rungs of the back and a wide top rail
+    for (k, half) in [(0.4f32, 0.03f32), (0.66, 0.03), (0.95, 0.05)] {
         let (y, z) = (seat + (back - seat) * k, -s * (0.85 + 0.23 * k));
-        m.cuboid([-s * 0.88, y - 0.035, z - 0.012], [s * 0.88, y + 0.035, z + 0.012], wood, true);
+        m.cuboid([-s * 0.86, y - half, z - 0.015], [s * 0.86, y + half, z + 0.015], wood, true);
     }
     m
 }
@@ -232,52 +237,51 @@ pub fn post_lantern(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (h, r) = (kit.num("streetkit.lantern_height"), kit.num("streetkit.lantern_post_radius"));
     let (post, light) = (kit.color("streetkit.lantern_post"), kit.color("streetkit.lantern_light"));
-    post_foot(&mut m, r, post);
-    m.cylinder([0.0, 0.62, 0.0], r, r * 0.75, h - 0.74, 6, post, false);
+    let foot = post_foot(&mut m, r, post);
+    m.cylinder([0.0, foot, 0.0], r * 1.1, r * 0.85, h - 0.12 - foot, 6, post, false);
     // collar and cradle under the lamp
-    m.cylinder([0.0, h - 0.12, 0.0], r * 1.5, r * 1.5, 0.03, 6, post, true);
-    m.cylinder([0.0, h - 0.09, 0.0], r * 0.8, r * 2.4, 0.09, 6, post, true);
-    // glass between two dark rims, roof and finial
-    let (g0, g1, gh) = (r * 2.2, r * 3.3, 0.36);
+    m.cylinder([0.0, h - 0.12, 0.0], r * 1.7, r * 1.7, 0.03, 6, post, true);
+    m.cylinder([0.0, h - 0.09, 0.0], r * 0.9, r * 2.4, 0.09, 6, post, true);
+    // glass body, narrow below and wide under the hat
+    let (g0, g1, gh) = (r * 2.2, r * 3.6, 0.46);
     m.cylinder([0.0, h, 0.0], g0, g1, gh, 6, light, false);
-    m.cylinder([0.0, h + gh, 0.0], g1 * 1.12, g1 * 1.12, 0.025, 6, post, true);
-    m.cylinder([0.0, h + gh, 0.0], g1 * 0.6, g1 * 1.12, 0.0, 6, post, false);
-    m.cylinder([0.0, h + gh + 0.025, 0.0], g1 * 1.12, r * 0.9, 0.16, 6, post, true);
-    m.cylinder([0.0, h + gh + 0.185, 0.0], r * 0.45, r * 0.2, 0.1, 4, post, true);
+    // the wide six-sided hat with its finial
+    let brim = g1 * 1.3;
+    m.cylinder([0.0, h + gh, 0.0], brim, brim, 0.03, 6, post, true);
+    m.cylinder([0.0, h + gh, 0.0], g1 * 0.6, brim, 0.0, 6, post, false);
+    m.cylinder([0.0, h + gh + 0.03, 0.0], brim, r * 1.1, 0.24, 6, post, true);
+    m.cylinder([0.0, h + gh + 0.27, 0.0], r * 0.5, r * 0.2, 0.1, 4, post, true);
     m.socket("socket_light", [0.0, h + gh * 0.5, 0.0], [0.0, -1.0, 0.0]);
     m
 }
 
-/// Plinth, fluted base and ring that the lantern and the arc lamp stand on.
-fn post_foot(m: &mut Mesh, r: f32, post: u8) {
-    m.cylinder([0.0; 3], r * 2.6, r * 2.3, 0.08, 8, post, true);
-    m.cylinder([0.0, 0.08, 0.0], r * 1.8, r * 1.5, 0.46, 6, post, false);
-    m.cylinder([0.0, 0.54, 0.0], r * 2.0, r * 2.0, 0.04, 8, post, true);
-    m.cylinder([0.0, 0.58, 0.0], r * 1.4, r, 0.04, 6, post, false);
+/// The flared base in two steps that the lantern and the arc lamp stand on;
+/// returns the height where the shaft starts.
+fn post_foot(m: &mut Mesh, r: f32, post: u8) -> f32 {
+    m.cylinder([0.0; 3], r * 3.2, r * 2.8, 0.1, 8, post, true);
+    m.cylinder([0.0, 0.1, 0.0], r * 2.4, r * 2.0, 0.42, 6, post, false);
+    m.cylinder([0.0, 0.52, 0.0], r * 2.4, r * 2.4, 0.05, 8, post, true);
+    m.cylinder([0.0, 0.57, 0.0], r * 1.8, r * 1.4, 0.26, 6, post, false);
+    m.cylinder([0.0, 0.83, 0.0], r * 1.7, r * 1.7, 0.04, 8, post, true);
+    0.87
 }
 
-/// Tall arc lamp beside the tram track: a slim mast whose arm bends over
-/// the street towards +X and carries a flat lamp head.
+/// Tall arc lamp beside the tram track: a sturdy mast on the flared base,
+/// a level arm over the street towards +X and a flat lamp head at its end.
 pub fn arc_lamp(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (h, reach, r) = (kit.num("streetkit.arc_height"), kit.num("streetkit.arc_reach"), kit.num("streetkit.lantern_post_radius"));
     let (post, light) = (kit.color("streetkit.lantern_post"), kit.color("streetkit.lantern_light"));
-    post_foot(&mut m, r * 1.3, post);
-    let rise = reach * 0.45;
-    m.cylinder([0.0, 0.62 * 1.0, 0.0], r * 1.3, r * 0.85, h - rise - 0.62, 6, post, false);
-    // quarter arc in four straight pieces
-    let at = |i: usize| {
-        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 4.0;
-        [reach * 0.75 * (1.0 - a.cos()), h - rise + rise * a.sin(), 0.0]
-    };
-    for i in 0..4 {
-        m.beam(at(i), at(i + 1), r * 1.5, post);
-    }
-    let tip = [reach * 0.75, h, 0.0];
-    m.beam(tip, [reach - 0.3, h, 0.0], r * 1.5, post);
-    m.bevel_box([reach - 0.55, h - 0.07, -0.13], [reach, h + 0.05, 0.13], 0.03, post, false);
-    m.cuboid([reach - 0.5, h - 0.09, -0.1], [reach - 0.05, h - 0.07, 0.1], light, true);
-    m.socket("socket_light", [reach - 0.27, h - 0.09, 0.0], [0.0, -1.0, 0.0]);
+    let foot = post_foot(&mut m, r * 1.5, post);
+    let arm = h - 0.08;
+    m.cylinder([0.0, foot, 0.0], r * 1.7, r * 1.3, arm - foot, 6, post, true);
+    // level arm with a short brace in the corner
+    m.beam_wh([-r, arm, 0.0], [reach - 0.6, arm, 0.0], 0.11, 0.11, post);
+    m.beam([0.0, arm - 0.55, 0.0], [0.55, arm, 0.0], 0.07, post);
+    // flat head, bright below
+    m.bevel_box([reach - 0.8, arm - 0.08, -0.2], [reach, arm + 0.08, 0.2], 0.03, post, false);
+    m.cuboid([reach - 0.74, arm - 0.11, -0.16], [reach - 0.06, arm - 0.08, 0.16], light, true);
+    m.socket("socket_light", [reach - 0.4, arm - 0.11, 0.0], [0.0, -1.0, 0.0]);
     m
 }
 
@@ -304,7 +308,7 @@ mod tests {
         assert!(size(&cafe_chair(&kit))[1] > kit.num("streetkit.chair_seat") * 1.5);
         assert!((size(&a_board(&kit))[1] - kit.num("streetkit.board_height")).abs() < 1e-3);
         let lantern = size(&post_lantern(&kit));
-        assert!(lantern[1] > kit.num("streetkit.lantern_height") && lantern[0] < 0.5, "slim: {lantern:?}");
+        assert!(lantern[1] > kit.num("streetkit.lantern_height") && lantern[0] < 0.65, "slim: {lantern:?}");
         let arc = arc_lamp(&kit);
         let arc_size = size(&arc);
         assert!((arc_size[1] - kit.num("streetkit.arc_height")).abs() < 0.1 && arc_size[0] > kit.num("streetkit.arc_reach"));

@@ -19,7 +19,10 @@ use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
+use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use procgen::mesh::{Place, V3};
+use procgen::pattern::Pattern;
 use procgen::roads::{RoadClass, RoadState, Section};
 use procgen::Kit;
 
@@ -595,7 +598,7 @@ pub fn build(
         let lamp = if l.lantern { procgen::street::post_lantern(kit) } else { procgen::linear::lamp(kit, seed, l.key) };
         put(Vec2::new(p[0], p[1]), &lamp, Place::at(l.at).yaw(l.yaw));
     }
-    let drape = |map: HashMap<(usize, usize), procgen::Mesh>| -> HashMap<(usize, usize), Mesh> {
+    let drape = |map: HashMap<(usize, usize), procgen::Mesh>| -> HashMap<(usize, usize), procgen::Mesh> {
         map.into_iter()
             .map(|(chunk, mesh)| {
                 // cut faces along the terrain's triangles, so the surface
@@ -605,19 +608,21 @@ pub fn build(
                     let (fx, fy) = frame.to_face(Vec3::new(p[0], 0.0, p[2]));
                     [p[0], p[1] + grid.height_at(fx, fy) + lift, p[2]]
                 });
-                (chunk, to_bevy(&mesh, kit))
+                (chunk, mesh)
             })
             .collect()
     };
+    let surface = drape(chunks).into_iter().map(|(chunk, mesh)| (chunk, to_bevy_parts(&mesh, kit))).collect();
+    let glow = drape(glow).into_iter().map(|(chunk, mesh)| (chunk, to_bevy(&mesh, kit))).collect();
     let dead_ends = arms.iter().enumerate().filter(|(_, a)| a.len() == 1).map(|(n, _)| scene(n).to_array()).collect();
-    Streets { surface: drape(chunks), glow: drape(glow), lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, stubs, signal_heads, unpainted_stands: stand_used.iter().filter(|u| !**u).count(), asphalt: Asphalt { roads, plates, half_widths: road_widths } }
+    Streets { surface, glow, lights, props, adverts, lamps_dropped, dead_ends, overlaps, sharp, stubs, signal_heads, unpainted_stands: stand_used.iter().filter(|u| !**u).count(), asphalt: Asphalt { roads, plates, half_widths: road_widths } }
 }
 
 /// Street meshes per terrain chunk: the surfaces with lamps, the lamp heads
 /// that glow at night, and the ground point below every lamp head.
 #[derive(Default)]
 pub struct Streets {
-    pub surface: HashMap<(usize, usize), Mesh>,
+    pub surface: HashMap<(usize, usize), Parts>,
     pub glow: HashMap<(usize, usize), Mesh>,
     pub lights: HashMap<(usize, usize), Vec<Vec3>>,
     /// Furniture props (Meshy models) placed in the scene.
@@ -890,6 +895,77 @@ pub fn to_bevy(mesh: &procgen::Mesh, kit: &Kit) -> Mesh {
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, mesh.positions.clone())
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, mesh.normals.clone())
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, mesh.linear_colors(&kit.palette))
+}
+
+/// A mesh split by pattern: the plain faces under id 0, then one mesh per
+/// pattern (`procgen::pattern::Pattern::id`) with texture coordinates, to
+/// be drawn with that pattern's material (`pattern_materials`).
+pub type Parts = Vec<(u8, Mesh)>;
+
+/// Converts a procgen mesh into its parts, patterns included.
+pub fn to_bevy_parts(mesh: &procgen::Mesh, kit: &Kit) -> Parts {
+    if !mesh.has_patterns() {
+        return vec![(0, to_bevy(mesh, kit))];
+    }
+    let mut ids: Vec<u8> = mesh.patterns.iter().step_by(3).copied().collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.into_iter()
+        .map(|id| {
+            let pick: Vec<usize> = (0..mesh.positions.len()).filter(|&i| mesh.patterns[i] == id).collect();
+            let mut part = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pick.iter().map(|&i| mesh.positions[i]).collect::<Vec<_>>())
+                .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, pick.iter().map(|&i| mesh.normals[i]).collect::<Vec<_>>())
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, pick.iter().map(|&i| kit.palette.linear(mesh.colors[i])).collect::<Vec<_>>());
+            if let Some(pattern) = Pattern::from_id(id) {
+                let size = kit.num(&format!("pattern.{}.tile_m", pattern.key()));
+                part.insert_attribute(Mesh::ATTRIBUTE_UV_0, pick.iter().map(|&i| [mesh.uvs[i][0] / size, mesh.uvs[i][1] / size]).collect::<Vec<_>>());
+                // normal maps need tangents; a face without area gets none
+                let _ = part.generate_tangents();
+            }
+            (id, part)
+        })
+        .collect()
+}
+
+/// One material per pattern: the pattern's tile with all its mip levels as
+/// a repeating texture that multiplies the faces' vertex colours.
+pub fn pattern_materials(kit: &Kit, images: &mut Assets<Image>, materials: &mut Assets<StandardMaterial>, roughness: f32) -> HashMap<u8, Handle<StandardMaterial>> {
+    Pattern::ALL
+        .into_iter()
+        .map(|pattern| {
+            let tile = procgen::pattern::tile(kit, pattern);
+            let mips = tile.mips();
+            let mut texture = |format: TextureFormat, data: Vec<u8>| {
+                let mut image = Image::new_uninit(
+                    Extent3d { width: tile.px as u32, height: tile.px as u32, depth_or_array_layers: 1 },
+                    TextureDimension::D2,
+                    format,
+                    RenderAssetUsages::RENDER_WORLD,
+                );
+                // Bevy makes no mip levels itself; without them the tile flickers
+                image.texture_descriptor.mip_level_count = mips.len() as u32;
+                image.data = Some(data);
+                image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                    address_mode_u: ImageAddressMode::Repeat,
+                    address_mode_v: ImageAddressMode::Repeat,
+                    mag_filter: ImageFilterMode::Linear,
+                    min_filter: ImageFilterMode::Linear,
+                    mipmap_filter: ImageFilterMode::Linear,
+                    anisotropy_clamp: 16,
+                    ..default()
+                });
+                images.add(image)
+            };
+            let colour = texture(TextureFormat::Rgba8UnormSrgb, mips.iter().flat_map(|m| m.srgb_bytes()).flat_map(|v| [v, v, v, 255]).collect());
+            // the relief flattens from level to level, so it fades with distance
+            let normal = (!tile.height.is_empty()).then(|| {
+                texture(TextureFormat::Rgba8Unorm, mips.iter().filter_map(|m| m.normal_bytes()).flat_map(|n| n.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect::<Vec<_>>()).collect())
+            });
+            let material = StandardMaterial { base_color: LinearRgba::gray(tile.gain).into(), base_color_texture: Some(colour), normal_map_texture: normal, perceptual_roughness: roughness, ..default() };
+            (pattern.id(), materials.add(material))
+        })
+        .collect()
 }
 
 #[cfg(test)]
