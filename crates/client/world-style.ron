@@ -517,6 +517,12 @@ WorldStyle(
             "bushes_rocks": [400.0, 1500.0],
             "cars": [800.0, 3000.0],
             "heavy_vehicles": [3000.0, 15000.0],
+            // The parcel chain (track N of the master plan): single parcels and
+            // load units, containers like heavy vehicles, parts of built sites.
+            "parcels": [250.0],
+            "units": [250.0],
+            "containers": [3000.0, 15000.0],
+            "site_parts": [600.0],
             "trees": [300.0, 3000.0, 40000.0],
             // full, half the triangles, body with roof, block body
             "buildings": [600.0, 2000.0, 8000.0, 40000.0],
