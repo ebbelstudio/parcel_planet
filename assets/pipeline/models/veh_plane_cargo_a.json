@@ -18,5 +18,12 @@
     "firm_primary": "snow",
     "firm_secondary": "conifer"
   },
-  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Shortened toy scale like the ships."
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Shortened toy scale like the ships.",
+  "palette_remap": {
+    "concrete": "snow",
+    "plaster_cream": "snow",
+    "sand": "snow",
+    "sage": "metal",
+    "rock": "metal"
+  }
 }

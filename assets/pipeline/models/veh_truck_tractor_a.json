@@ -7,10 +7,10 @@
     6
   ],
   "fit_axis": "box",
-  "target_polycount": 3500,
+  "target_polycount": 5000,
   "triangles": [
     800,
-    4000
+    5000
   ],
   "firm_colors": {
     "firm_primary": "water_deep",
@@ -20,5 +20,6 @@
   "version": 1,
   "palette_remap": {
     "sky_blue": "water_deep"
-  }
+  },
+  "texture_size": 1024
 }

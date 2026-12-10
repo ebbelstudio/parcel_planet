@@ -4,9 +4,9 @@
   "size_m": [
     2.9,
     null,
-    14.0
+    13.0
   ],
-  "fit_axis": "within",
+  "fit_axis": "box",
   "target_polycount": 2500,
   "triangles": [
     800,

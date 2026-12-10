@@ -14,10 +14,14 @@
   ],
   "required_nodes": [],
   "firm_colors": {
-    "firm_primary": "coral",
+    "firm_primary": "mustard",
     "firm_secondary": "rock"
   },
   "_doc": "Ships, Keith 07.12.2026: simple toy style, shortened scale (not 1:1). Containers keep real size; the container ship carries 16 forty-foot containers (2 long x 4 wide x 2 high), the feeder 8 (2 x 2 x 2). First try stood on wheels (vehicle suffix), ships now have their own suffix. Version 2 from Tripo (10.12.2026).",
   "suffix": "ship floating on its waterline, flat bottom at the waterline, no wheels, no water, no base",
-  "version": 2
+  "version": 2,
+  "palette_remap": {
+    "soil": "mustard",
+    "wood": "mustard"
+  }
 }

@@ -282,20 +282,26 @@ pub fn lamp(kit: &Kit, seed: u64, key: u64) -> Mesh {
     let mut rng = Rng::for_object(seed, "lamp", &[key]);
     let h = kit.num("lamp.height") * rng.range(0.95, 1.05);
     let post = kit.color("lamp.post");
-    // as sturdy as the Meshy lamps: post radius from data, base and arm in proportion
+    // a slim mast on a foot with a ring, its arm bending over the street
+    // in a quarter arc, a flat head with the light below
     let r = kit.num("lamp.post_radius");
-    m.cylinder([0.0; 3], r * 2.3, r * 1.9, 0.45, 6, post, true);
-    m.cylinder([0.0, 0.45, 0.0], r, r * 0.75, h - 0.45, 6, post, true);
+    m.cylinder([0.0; 3], r * 2.2, r * 1.7, 0.5, 8, post, true);
+    m.cylinder([0.0, 0.5, 0.0], r * 2.0, r * 2.0, 0.06, 8, post, true);
     let reach = kit.num("lamp.reach");
-    let top = [0.0, h, 0.0];
-    let bend = [0.0, h + 0.2, reach * 0.4];
-    let head = [0.0, h + 0.12, reach];
-    m.beam(top, bend, r * 1.4, post);
-    m.beam(bend, head, r * 1.4, post);
-    // warm head: a hood in the head colour over a wide light
-    m.cylinder(add(head, [0.0, -0.26, 0.0]), 0.3, 0.12, 0.26, 6, kit.color("lamp.head"), true);
-    m.cylinder(add(head, [0.0, -0.33, 0.0]), 0.2, 0.28, 0.07, 6, kit.color("lamp.light"), true);
-    m.socket("socket_light", add(head, [0.0, -0.35, 0.0]), [0.0, -1.0, 0.0]);
+    let rise = reach * 0.5;
+    m.cylinder([0.0, 0.56, 0.0], r * 1.2, r * 0.8, h - rise - 0.56, 6, post, false);
+    let at = |i: usize| {
+        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 4.0;
+        [0.0, h - rise + rise * a.sin(), reach * 0.7 * (1.0 - a.cos())]
+    };
+    for i in 0..4 {
+        m.beam(at(i), at(i + 1), r * 1.5, post);
+    }
+    let head = [0.0, h, reach];
+    m.beam(at(4), add(head, [0.0, 0.0, -0.3]), r * 1.5, post);
+    m.bevel_box(add(head, [-0.13, -0.07, -0.5]), add(head, [0.13, 0.05, 0.0]), 0.03, kit.color("lamp.head"), false);
+    m.cuboid(add(head, [-0.1, -0.09, -0.45]), add(head, [0.1, -0.07, -0.05]), kit.color("lamp.light"), true);
+    m.socket("socket_light", add(head, [0.0, -0.09, -0.25]), [0.0, -1.0, 0.0]);
     m
 }
 

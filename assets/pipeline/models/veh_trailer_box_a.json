@@ -17,5 +17,5 @@
     "firm_primary": "snow",
     "firm_secondary": "conifer"
   },
-  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Line haul trailer for roll cages; firm_primary is the box."
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Line haul trailer for roll cages; firm_primary is the box. Tripo delivered a lorry with a cab twice (10.12.2026); the game uses the code-built procgen::estate::trailer instead."
 }

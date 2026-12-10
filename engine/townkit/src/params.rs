@@ -53,6 +53,26 @@ pub enum HallYard {
     Right,
 }
 
+/// A canal and a railway line through a town: each runs straight along the
+/// building grid past the centre, with one stretch at 45 degrees. A town
+/// has one from `min_population` on (0: never); it lies `offset_permille`
+/// (least, most) of the town radius from the centre.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeGen {
+    pub canal: MadeWayGen,
+    pub rail: MadeWayGen,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeWayGen {
+    pub min_population: u32,
+    /// Width of the way.
+    pub across_m: u32,
+    pub offset_permille: (u32, u32),
+}
+
 /// Streets, blocks and plots of a city: the streets run along the rows
 /// and columns of the building grid, the faces of the network are the
 /// blocks and plots line their edges. Width-like triples are (lane, street, main road).
@@ -124,6 +144,9 @@ pub struct StreetGen {
     pub stall_m2: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
+    /// Canal and railway line that are part of the plan of larger towns.
+    #[serde(default)]
+    pub made: MadeGen,
     /// Road width including pavements.
     pub width_m: (u32, u32, u32),
     /// Land steeper than this from one side of a block to the other
@@ -274,6 +297,10 @@ pub struct CentreGen {
     /// per mille of the centre radius; nearest ring first.
     #[serde(default)]
     pub storey_rings: Vec<(u32, u8)>,
+    /// A town below this population gets no storeys from the rings, and
+    /// its rows are no higher than the second number (0: no limit).
+    #[serde(default)]
+    pub small_town_storeys: (u32, u8),
     /// The middle of a town is sealed: per mille of the gardens that are
     /// paved yards instead, up to a distance from the middle in per
     /// mille of the centre radius; nearest ring first.

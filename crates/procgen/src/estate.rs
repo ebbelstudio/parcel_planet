@@ -269,6 +269,44 @@ pub fn trailer(kit: &Kit, seed: u64, key: u64) -> Mesh {
     m
 }
 
+/// Skeletal container chassis without its tractor, on its landing legs:
+/// rear at z = 0, kingpin towards +Z. Two long beams with cross members and
+/// twist locks carry one forty-foot or two twenty-foot containers, which
+/// sit on `socket_container` (centre of the deck, pointing up).
+pub fn container_chassis(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let (hw, l, deck) = (kit.num("estate.trailer_w") / 2.0, kit.num("estate.chassis_len"), kit.num("estate.trailer_floor"));
+    let (frame, lock) = (kit.color("estate.chassis"), kit.color("estate.steel"));
+    let (beam, rail) = (0.28, 0.5);
+    for s in [-1.0_f32, 1.0] {
+        m.cuboid([s * rail - 0.09, deck - beam, 0.15], [s * rail + 0.09, deck, l - 0.15], frame, true);
+    }
+    // cross members: the end ones reach the corners and carry the twist locks
+    let n = 7;
+    for i in 0..n {
+        let z = 0.1 + (l - 0.2) * i as f32 / (n - 1) as f32;
+        let (reach, d) = if i == 0 || i == n - 1 || i == n / 2 { (hw, 0.1) } else { (rail + 0.09, 0.06) };
+        m.cuboid([-reach, deck - 0.16, z - d], [reach, deck, z + d], frame, true);
+        if reach == hw {
+            for s in [-1.0_f32, 1.0] {
+                m.cuboid([s * (hw - 0.09) - 0.07, deck, z - 0.07], [s * (hw - 0.09) + 0.07, deck + 0.05, z + 0.07], lock, false);
+            }
+        }
+    }
+    m.cuboid([-hw + 0.1, 0.45, -0.05], [hw - 0.1, 0.6, 0.1], frame, false);
+    let r = kit.num("estate.wheel_r");
+    for z in [1.1, 2.45, 3.8] {
+        axle(&mut m, kit, z, hw - 0.05, r, true);
+        m.cuboid([-hw + 0.5, r - 0.06, z - 0.06], [hw - 0.5, r + 0.06, z + 0.06], frame, false);
+    }
+    for s in [-1.0_f32, 1.0] {
+        m.cuboid([s * rail - 0.06, 0.0, l - 3.3], [s * rail + 0.06, deck - beam, l - 3.18], frame, false);
+        m.cuboid([s * rail - 0.18, 0.0, l - 3.4], [s * rail + 0.18, 0.05, l - 3.08], frame, false);
+    }
+    m.socket("socket_container", [0.0, deck + 0.05, l / 2.0], [0.0, 1.0, 0.0]);
+    m
+}
+
 /// Rigid box truck (7.5 t) for small yards: box doors at z = 0, the cab
 /// towards +Z, `box_truck_len` long.
 pub fn box_truck(kit: &Kit, seed: u64, key: u64, total: f32) -> Mesh {

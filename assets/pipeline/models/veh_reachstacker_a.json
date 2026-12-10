@@ -17,5 +17,11 @@
     "firm_primary": "mustard",
     "firm_secondary": "conifer"
   },
-  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Loads containers between yard, trailer and wagon."
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Loads containers between yard, trailer and wagon.",
+  "palette_remap": {
+    "soil": "mustard",
+    "wood": "mustard",
+    "brick_dark": "mustard",
+    "water_deep": "roof_slate"
+  }
 }

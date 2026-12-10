@@ -8,7 +8,7 @@
     5.6
   ],
   "fit_axis": "box",
-  "target_polycount": 2500,
+  "target_polycount": 5000,
   "_doc": "Street view batch (Keith 10.12.2026): parked and passing vans of other firms and tradesmen. Budget up to 3,000: cutting the two cargo doors (cargo_l, cargo_r) adds about 450 triangles to the 2,500 of the body.",
   "firm_colors": {
     "firm_primary": "snow",
@@ -20,6 +20,7 @@
   },
   "triangles": [
     800,
-    3000
-  ]
+    5200
+  ],
+  "texture_size": 1024
 }

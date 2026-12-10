@@ -7,10 +7,18 @@
     1.0
   ],
   "fit_axis": "within",
-  "target_polycount": 1000,
+  "target_polycount": 2000,
   "triangles": [
     50,
-    1200
+    2200
   ],
-  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Courier's cart between van and door. Budget above the prop range: Tripo models crumple when reduced too far."
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Courier's cart between van and door. Budget above the prop range: Tripo models crumple when reduced too far.",
+  "palette_remap": {
+    "wood": "mustard",
+    "soil": "mustard"
+  },
+  "firm_colors": {
+    "firm_primary": "mustard",
+    "firm_secondary": "conifer"
+  }
 }

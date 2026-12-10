@@ -167,6 +167,19 @@ pub fn along(style: &FurnitureStyle, seed: u64, side: &Side) -> Vec<Item> {
             let at = p + right * s * (side.half_road + style.curb_clear_m);
             // racks stand along the curb, the rest faces the street
             let yaw = if piece == Piece::Rack { dir.x.atan2(dir.y) } else { facing.x.atan2(facing.y) };
+            // bicycles lean in some of a rack's stands, across the curb
+            if piece == Piece::Rack && !style.rack_bikes.is_empty() {
+                let n = f32::from(style.rack_stands);
+                for k in 0..u64::from(style.rack_stands) {
+                    let hk = hash(seed, side.key, 7000 + i * 16 + k);
+                    if hk % 100 < u64::from(style.rack_bike_percent) {
+                        let along = (k as f32 - (n - 1.0) / 2.0) * style.rack_step_m;
+                        let bike = style.rack_bikes[((hk >> 8) % style.rack_bikes.len() as u64) as usize].clone();
+                        let turn = if (hk >> 16).is_multiple_of(2) { facing } else { -facing };
+                        out.push(Item { piece: Piece::Model(bike), at: at + dir * along, yaw: turn.x.atan2(turn.y), pick: hk >> 24 });
+                    }
+                }
+            }
             out.push(Item { piece, at, yaw, pick: h >> 8 });
         }
         d += style.spacing_m;
@@ -175,9 +188,58 @@ pub fn along(style: &FurnitureStyle, seed: u64, side: &Side) -> Vec<Item> {
     out
 }
 
+/// What stands before a shop `width` metres wide: model, place along the
+/// front from its middle (to the right seen from the street is negative
+/// x of the house), distance out from the wall, and turn against the
+/// wall's outward direction.
+pub fn shop_front(style: &super::style::ShopFrontStyle, seed: u64, key: u64, width: f32) -> Vec<(String, f32, f32, f32)> {
+    let mut out = Vec::new();
+    let roll = |n: u64| hash(seed, key, 9000 + n);
+    let wide = width >= style.min_front_m;
+    let side = if roll(0).is_multiple_of(2) { 1.0 } else { -1.0 };
+    if wide && roll(1) % 100 < u64::from(style.cafe_percent) {
+        let x = side * width / 4.0;
+        out.push((style.cafe_table.clone(), x, style.cafe_out_m, 0.0));
+        for s in [-1.0f32, 1.0] {
+            // the chairs face the table
+            out.push((style.cafe_chair.clone(), x + s * style.chair_apart_m, style.cafe_out_m, -s * std::f32::consts::FRAC_PI_2));
+        }
+    }
+    if wide && roll(2) % 100 < u64::from(style.board_percent) {
+        out.push((style.board.clone(), -side * width / 4.0, style.board_out_m, 0.0));
+    }
+    if !style.plants.is_empty() && roll(3) % 100 < u64::from(style.plant_percent) {
+        for (n, s) in [-1.0f32, 1.0].into_iter().enumerate() {
+            let plant = style.plants[((roll(4 + n as u64) >> 8) % style.plants.len() as u64) as usize].clone();
+            out.push((plant, s * (width / 2.0 - style.plant_from_end_m), style.plant_out_m, 0.0));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shops_get_tables_boards_and_plants_within_their_front() {
+        let style = crate::world::style::WorldStyle::builtin().unwrap().furniture.shop_front;
+        let (mut tables, mut chairs, mut boards, mut plants) = (0, 0, 0, 0);
+        for key in 0..200 {
+            let items = shop_front(&style, 7, key, 8.0);
+            assert_eq!(items, shop_front(&style, 7, key, 8.0));
+            for (model, x, out, _) in &items {
+                assert!(x.abs() <= 4.0 && *out > 0.0 && *out <= 1.0, "{model} at {x}, {out}");
+                tables += usize::from(*model == style.cafe_table);
+                chairs += usize::from(*model == style.cafe_chair);
+                boards += usize::from(*model == style.board);
+                plants += usize::from(style.plants.contains(model));
+            }
+            // a narrow front has room for plants only
+            assert!(shop_front(&style, 7, key, 3.0).iter().all(|i| style.plants.contains(&i.0)));
+        }
+        assert!(tables > 30 && chairs == 2 * tables && boards > 50 && plants > 150, "{tables} {chairs} {boards} {plants}");
+    }
 
     #[test]
     fn furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends() {
@@ -188,6 +250,11 @@ mod tests {
         let items = along(&style, 7, &side);
         assert!(items.len() > 5, "{}", items.len());
         assert!(items.iter().any(|i| i.piece == Piece::Billboard));
+        // bicycles stand at the racks only
+        let racks: Vec<Vec2> = items.iter().filter(|i| i.piece == Piece::Rack).map(|i| i.at).collect();
+        for b in items.iter().filter(|i| matches!(&i.piece, Piece::Model(m) if style.rack_bikes.contains(m))) {
+            assert!(racks.iter().any(|r| r.distance(b.at) < 2.0), "{b:?}");
+        }
         // an avenue: trees on both sides, a grate under each
         let trees: Vec<&Item> = items.iter().filter(|i| matches!(&i.piece, Piece::Model(m) if style.avenue_trees.contains(m))).collect();
         let grates = items.iter().filter(|i| i.piece == Piece::Model(style.tree_grate.clone())).count();

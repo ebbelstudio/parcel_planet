@@ -91,6 +91,10 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
         m.extend(&paving_joints(kit, 8.0, 8.0, 0.15 + kit.num("road.paint_lift")));
         m
     });
+    add("pg_cobbles".into(), &|| crate::paving::cobbles(kit, seed, 12.0, 16.0, 1));
+    add("pg_paving_strip".into(), &|| crate::paving::strip(kit, 16.0));
+    add("pg_tram_track".into(), &|| crate::paving::tram_track(kit, 16.0));
+    add("pg_kerb_corner".into(), &|| crate::paving::kerb_corner(kit, 3.0, 6.0));
     add("pg_traffic_light".into(), &|| traffic_light(kit));
     add("pg_traffic_light_dark".into(), &|| traffic_light_dark(kit));
     add("pg_utility_box_grey".into(), &|| utility_box(kit, false));
@@ -122,6 +126,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_fountain".into(), &|| crate::town::fountain(kit));
     add("pg_parcel_locker".into(), &|| crate::street::parcel_locker(kit, 5));
     add("pg_cafe_table".into(), &|| crate::street::cafe_table(kit));
+    add("pg_cafe_table_laid".into(), &|| crate::street::cafe_table_laid(kit, seed, 1));
     add("pg_cafe_chair".into(), &|| crate::street::cafe_chair(kit));
     add("pg_a_board".into(), &|| crate::street::a_board(kit));
     add("pg_pot_plant".into(), &|| crate::street::pot_plant(kit, seed, 1));
@@ -341,6 +346,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             add(format!("pg_estate_semi_{i}"), &|| semi_truck(kit, seed, i));
         }
         add("pg_estate_trailer".into(), &|| trailer(kit, seed, 1));
+        add("pg_container_chassis".into(), &|| container_chassis(kit));
         add("pg_estate_box_truck".into(), &|| box_truck(kit, seed, 1, kit.num("estate.box_truck_len")));
         add("pg_estate_van".into(), &|| box_truck(kit, seed, 2, kit.num("estate.van_len")));
         add("pg_estate_cage_box".into(), &|| cage_box(kit, seed, 1, 2));

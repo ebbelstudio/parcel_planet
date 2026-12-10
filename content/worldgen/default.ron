@@ -18,6 +18,11 @@ WorldGen(
     citizens_per_shop: 150,
     // Wahrzeichen am Marktplatz ab dieser Einwohnerzahl (nur Städte mit Platz).
     landmarks: [("civic_townhall", 4000), ("civic_church", 4000)],
+    // Genau ein kleines Sortierzentrum der Staatspost je Stadt, im Gewerbe am Stadtrand (Keith 10.12.2026).
+    // Ab der Einwohnerzahl min_population des Gebäudetyps (8.000): in kleineren Orten ließ es zu viele Grundstücke leer.
+    sorting_centre: Some("post_sorting_centre"),
+    // Der Bahnhof: in jeder Stadt mit Bahnlinie genau einer, dort, wo die Bahn die Hauptstraße kreuzt (Keith 10.12.2026).
+    station: Some("railway_station"),
     // Planeten nach docs/specs/weltkugel.md. Der Planet entsteht aus dem Startwert und wird nie gespeichert.
     // "standard" ist die Spielwelt (Umfang 2.199 km, sechs Staaten mit je vier Städten),
     // "test" eine kleine Kugel für schnelle Tests (zwei Staaten mit je zwei Städten, ohne die Prüfungen der großen Welt).
@@ -210,6 +215,12 @@ WorldGen(
         // Hoffläche je Stellplatz samt Anteil an der Fahrgasse; mehr Stellplätze, als der Hof fasst, gibt es nicht.
         stall_m2: 25,
         bridge_max_m: 80,
+        // Kanal und Bahntrasse im Stadtplan (Keith 10.12.2026, vorerst ohne Spielfunktion): ab min_population Einwohnern,
+        // gerade am Bauraster entlang mit einem Stück unter 45 Grad, Abstand zur Mitte in Promille des Stadtradius.
+        made: (
+            canal: (min_population: 8000, across_m: 16, offset_permille: (220, 380)),
+            rail: (min_population: 12000, across_m: 14, offset_permille: (560, 760)),
+        ),
         width_m: (10, 16, 18),
         max_slope_permille: 160,
         // Eine Hauptstraße darf ab dieser Länge blind aus der Stadt führen; andere Straßen enden nicht blind.
@@ -308,8 +319,10 @@ WorldGen(
             // Rathaus und Kirche stehen auf großen Grundstücken am Marktplatz.
             landmark_plot_m: (32, 34),
             // Zur Mitte hin sind die Häuser der Zeilen höher: Geschosse zusätzlich zu denen des Gebäudetyps,
-            // bis zu diesem Abstand von der Mitte in Promille des Kernradius. Mitte 4 bis 6, dann 3 bis 5, am Rand des Kerns 2 bis 4.
+            // bis zu diesem Abstand von der Mitte in Promille des Kernradius. Mitte 5 bis 7, dann 4 bis 6, am Rand des Kerns 3 bis 5.
             storey_rings: [(350, 2), (700, 1)],
+            // Unter 15.000 Einwohnern gibt es diese Aufstockung nicht, und Zeilen haben höchstens 4 Geschosse (Keith 10.12.2026).
+            small_town_storeys: (15000, 4),
             // Die Innenstadt ist versiegelt: so viele Promille der Gärten sind stattdessen gepflasterte Höfe,
             // bis zu diesem Abstand von der Mitte in Promille des Kernradius. Gärten nehmen nach außen zu.
             sealed_rings: [(400, 950), (800, 850), (1100, 600), (1500, 300)],
