@@ -15,6 +15,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 | Raster-Editor | ein Editor für Sortierzentren, Fahrzeuge, Waggons, Filialen, Frachtterminals | Sortierzentren, Fahrzeuge | Sortierzentren | `raster-editor.md` |
 | Testschnittstelle und Logs | Claude bedient und prüft alles, Fehler sind jederzeit lesbar | Claude, Tests, Bots | Testschnittstelle | `testschnittstelle-und-logs.md` |
 | Lokalisierung | alle Texte und Formate, Glossar | alle | Fundament | `lokalisierung.md` |
+| Weltbild | wie die ganze Welt aussieht: Planet, Naturräume, Wildnis, Land, Dörfer, Städte, Industrie, Logistik, Wasser, Zoombereiche; löst Widersprüche zwischen den Specs auf | Darstellung, Stadtgenerierung, Modelle, Simulation | Weltbild | `weltbild.md` |
 | Weltkugel | Maße, Kugelaufteilung, Gelände, Klima, Staaten, Fernverkehr und die Schnittstelle zur Stadtgenerierung | Simulation, Darstellung, Stadtgenerierung | Weltkugel | `weltkugel.md` |
 | Ortszeit | Weltzeit, Zeitzonen je Stadt, Sonnenrichtung; Tagesablauf, Öffnungszeiten, Schichten nach Ortszeit | Simulation, Oberfläche, Darstellung | Fundament | `ortszeit.md` |
 | Straßenverkehr | Spuren rechts, Kreuzungen, Wendekreise, Routen (A*), Zeitfenster ohne Durchfahren, Abfragen für die Darstellung | Simulation, Darstellung | Fundament | `strassenverkehr.md` |
