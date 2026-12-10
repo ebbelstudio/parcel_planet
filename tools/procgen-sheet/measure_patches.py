@@ -5,6 +5,9 @@
   measure_patches.py --paving <image> w:h:x:y <walk w:h:x:y>
       cobble statistics: patch median / sidewalk median, share of pixels darker
       than 0.7 of the patch median (dark joints), darkest 10 % / median
+  measure_patches.py --colors <image> name:w:h:x:y ...
+      dominant colours of the saturated pixels (flowers): share and median
+      RGB per hue group
 
 Used for the light calibration and the cobble measurements of the street
 comparison (referenzen/haeuser/vergleich). Needs ffmpeg.
@@ -26,6 +29,26 @@ def main(a):
         med, wmed = p[len(p) // 2][0], w[len(w) // 2][0]
         dark = sum(1 for v in p if v[0] < 0.7 * med) / len(p)
         print(f"cobbles/walk {med / wmed:.2f}  dark joints {100 * dark:.0f} %  p10/median {p[len(p) // 10][0] / med:.2f}")
+        return
+    if a[0] == "--colors":
+        import colorsys
+        groups = [("red", 345, 15), ("orange", 15, 40), ("yellow", 40, 70), ("green", 70, 170), ("blue", 170, 260), ("violet/pink", 260, 345)]
+        for spec in a[2:]:
+            name, crop = spec.split(":", 1)
+            p = pixels(a[1], crop)
+            sat, out = [], []
+            for _, r, g, b in p:
+                h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+                if s > 0.35 and 0.15 < l < 0.92:
+                    sat.append((h * 360, r, g, b))
+            light = sum(1 for v in p if v[0] > 215) / len(p)
+            for gname, h0, h1 in groups:
+                px = [v for v in sat if (h0 <= v[0] < h1) or (h0 > h1 and (v[0] >= h0 or v[0] < h1))]
+                if len(px) / len(p) >= 0.03:
+                    px.sort(key=lambda v: 0.2126 * v[1] + 0.7152 * v[2] + 0.0722 * v[3])
+                    m = px[len(px) // 2]
+                    out.append(f"{gname} {100 * len(px) / len(p):.0f} % ({m[1]} {m[2]} {m[3]})")
+            print(f"{name:<10} " + ", ".join(out) + f"; near-white {100 * light:.0f} %")
         return
     img = a[0]
     for spec in a[1:]:
