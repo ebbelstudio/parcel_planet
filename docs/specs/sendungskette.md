@@ -327,8 +327,8 @@ Neue Namen, alle nach `kommandos-und-events.md` und im Katalog `docs/katalog.md`
 | Zustellung | Transporter am Bordstein, Fahrer an der Tür, Paket auf der Schwelle, Brief im Hausbriefkasten | Code, Fahrzeug Tripo |
 
 - Alle Bewegungen spielt die Darstellung aus den Plänen der Simulation ab; sie erfindet nichts.
-- Symbole und Sichtweiten nach `zoomstufen-und-kamera.md`.
-- Ein Klick auf eine Sendung, einen Behälter oder ein Fahrzeug zeigt Inhalt, Ziel und Verlauf.
+- Aussehen, Symbole, Sichtweiten und Kamera stehen in `weltbild.md` und `zoomstufen-und-kamera.md` und werden hier nicht neu geregelt.
+- Ein Klick auf eine Sendung, einen Behälter oder ein Fahrzeug zeigt Inhalt, Ziel und Verlauf. Das Verfolgen mit der Kamera nutzt die vorhandene Auswahl von Einwohnern und Autos.
 
 ## Verprobung
 
