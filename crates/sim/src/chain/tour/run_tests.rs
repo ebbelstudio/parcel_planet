@@ -68,18 +68,6 @@ fn town(driver: bool) -> Town {
         weekdays: 0x7f,
     }];
     send(&mut g, FIRM, Command::SiteSetHours { site, hours: hours.clone() }).expect("hours");
-    if driver {
-        send(
-            &mut g,
-            FIRM,
-            Command::StaffHire {
-                site,
-                post: PostId(0),
-                shift: hours[0],
-            },
-        )
-        .expect("hire");
-    }
     send(
         &mut g,
         FIRM,
@@ -88,6 +76,23 @@ fn town(driver: bool) -> Town {
         },
     )
     .expect("van");
+    g.step(); // the van gets its home site and the site its driver posts
+    if driver {
+        let post = (0..8)
+            .map(PostId)
+            .find(|p| crate::chain::staff::post_kind(&g, site, *p) == crate::chain::staff::PostKind::Driver)
+            .expect("a driver post");
+        send(
+            &mut g,
+            FIRM,
+            Command::StaffHire {
+                site,
+                post,
+                shift: hours[0],
+            },
+        )
+        .expect("hire");
+    }
     Town { g, site }
 }
 
@@ -148,7 +153,9 @@ impl Town {
             protocol::Cents(1_000_000),
             protocol::MoneyReason::Postage,
         );
-        parcel::accept(&mut self.g, &mut out, cause, id, self.site, Place::Store(self.site)).expect("accepted");
+        parcel::accept(&mut self.g, &mut out, cause.clone(), id, self.site, Place::Citizen(from)).expect("accepted");
+        let event = Event::ParcelReturned { parcel: id, at: Place::Store(self.site), carrier: FIRM };
+        crate::chain::counter::put_back(&mut self.g, &mut out, cause, id, self.site, event).expect("into the store");
         id
     }
 
@@ -322,7 +329,7 @@ fn valuable_comes_back_and_waits() {
     t.run_until(|g| g.state.chain.tour.iter().next().is_some_and(|t| t.ended.is_some()));
     let p = t.g.state.chain.parcel.get(v).unwrap();
     assert_eq!(p.at, Place::Store(t.site));
-    assert!(t.g.state.chain.delivery.awaiting.contains_key(&v));
+    assert!(t.g.state.chain.counter.pickups.contains_key(&v), "waits for pickup");
     assert!(to_deliver(&t.g, t.site).is_empty(), "C-44: no second try");
 }
 

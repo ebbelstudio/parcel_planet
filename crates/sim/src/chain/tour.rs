@@ -72,6 +72,8 @@ pub struct TourState {
     cutoff_of: BTreeMap<SiteId, Tick>,
     /// Home site of each vehicle the fleet gave one.
     home: BTreeMap<VehicleId, SiteId>,
+    /// Number of vehicles in the game at the last assignment.
+    fleet_seen: u32,
 }
 
 /// What a tour does.
@@ -186,6 +188,15 @@ fn vehicle_busy(g: &Game, vehicle: VehicleId) -> bool {
 /// Every tick: cutoffs that are due, then tours that are due.
 pub(crate) fn step(g: &mut Game, tick: Tick, out: &mut Out) {
     schedule_new_sites(g, tick);
+    // a vehicle was bought or sold: give it its home site at once, so the
+    // site gets its driver posts (track B) before the first cutoff
+    let fleet = g.state.vehicles.len() as u32;
+    if fleet != g.state.chain.tour.fleet_seen {
+        g.state.chain.tour.fleet_seen = fleet;
+        for f in 0..g.state.firms.len() as u32 {
+            assign_vehicles(g, FirmId(f));
+        }
+    }
     while let Some(&(at, site)) = g.state.chain.tour.cutoffs.first() {
         if at > tick {
             break;
@@ -321,43 +332,23 @@ fn assign_vehicles(g: &mut Game, firm: FirmId) {
     let all: Vec<SiteId> = site::sites_of(g, firm).map(|s| s.id).collect();
     for s in all {
         let n = g.state.chain.tour.home.values().filter(|h| **h == s).count();
-        site::set_delivery_vehicles(g, s, u16::try_from(n).unwrap_or(u16::MAX));
+        let n = u16::try_from(n).unwrap_or(u16::MAX);
+        let before = site::site(g, s).map_or(0, |x| x.contents.delivery_vehicles);
+        if n != before {
+            site::set_delivery_vehicles(g, s, n);
+            super::staff::fit_posts(g, s);
+        }
     }
 }
 
-/// Drivers of a site: post holders whose shift covers `tick` and who are
-/// not on a tour, with the end of their shift (interim until track B has
-/// driver posts, C-18, C-19).
+/// Drivers of a site on shift at `tick` and not on a tour, with the end
+/// of their shift (track B's driver posts, C-18, C-19).
 fn drivers(g: &Game, site_id: SiteId, tick: Tick) -> Vec<(CitizenId, Tick)> {
-    let Some(city) = site::city_of(g, site_id) else {
-        return Vec::new();
-    };
-    let mut out: Vec<(CitizenId, Tick)> = Vec::new();
-    for row in super::staff::post_rows(g, site_id) {
-        let Some(c) = row.citizen else { continue };
-        if out.iter().any(|(o, _)| *o == c) || driver_busy(g, c) {
-            continue;
-        }
-        if let Some(end) = shift_end(g, city, row.shift, tick) {
-            out.push((c, end));
-        }
-    }
-    out
-}
-
-/// End of the run of `shift` that covers `tick`, if one does.
-fn shift_end(g: &Game, city: protocol::CityId, shift: protocol::chain::Shift, tick: Tick) -> Option<Tick> {
-    let clock = &g.rules.clock;
-    let today = g.local.day(city.index(), tick);
-    (today.saturating_sub(1)..=today).find_map(|day| {
-        let weekday = clock.weekday(day);
-        if (shift.weekdays >> weekday) & 1 == 0 {
-            return None;
-        }
-        let start = g.local.at(clock, city.index(), day, u64::from(shift.start_minute));
-        let end = Tick(start.0 + clock.minutes_to_ticks(u64::from(shift.minutes)));
-        (start <= tick && tick < end).then_some(end)
-    })
+    super::staff::drivers_on_shift(g, site_id, tick)
+        .into_iter()
+        .filter(|c| !driver_busy(g, *c))
+        .filter_map(|c| Some((c, super::staff::shift_end(g, site_id, c, tick)?)))
+        .collect()
 }
 
 /// Shipments a delivery site sends out today: in its store, carried by its
@@ -367,10 +358,9 @@ fn to_deliver(g: &Game, site_id: SiteId) -> Vec<ParcelId> {
         return Vec::new();
     };
     let (firm, city) = (s.firm, s.city);
-    g.state
-        .chain
-        .parcel
-        .at(Place::Store(site_id))
+    super::counter::store(g, site_id)
+        .iter()
+        .filter_map(|id| g.state.chain.parcel.get(*id))
         .filter(|p| p.carrier == firm)
         .filter(|p| {
             matches!(
@@ -384,7 +374,7 @@ fn to_deliver(g: &Game, site_id: SiteId) -> Vec<ParcelId> {
                 .get(p.recipient.address.index())
                 .is_some_and(|b| b.city == city)
         })
-        .filter(|p| !g.state.chain.delivery.awaiting.contains_key(&p.id))
+        .filter(|p| !g.state.chain.counter.pickups.contains_key(&p.id))
         .map(|p| p.id)
         .collect()
 }
@@ -399,6 +389,15 @@ fn dispatch(g: &mut Game, out: &mut Out, site_id: SiteId, tick: Tick) {
     let Some(origin) = site::position(g, site_id) else {
         return;
     };
+    for v in vehicles(g, site_id) {
+        let left: Vec<ParcelId> = g.state.chain.parcel.at(Place::Vehicle(v)).map(|p| p.id).collect();
+        if !left.is_empty() {
+            let cause = Cause::Rule {
+                rule: RULE_CUTOFF.into(),
+            };
+            put_away(g, site_id, firm, &left, &[], &cause);
+        }
+    }
     let parcels = to_deliver(g, site_id);
     if parcels.is_empty() {
         return; // C-06: no tour without shipments
@@ -495,12 +494,26 @@ fn start_tour(
     let id = TourId(st.next_tour);
     st.next_tour += 1;
     let loaded: Vec<ParcelId> = stops.iter().flat_map(|s| s.parcels.iter().copied()).collect();
+    let cause = Cause::Rule {
+        rule: RULE_CUTOFF.into(),
+    };
+    // out of the store list of track B; one event for the whole load below
+    let mut sink = Out::new();
+    let taken = super::counter::take(g, &mut sink, &cause, site_id, &loaded, Place::Vehicle(vehicle), firm, |p| {
+        Event::ParcelCollected {
+            parcel: p,
+            at: Place::Vehicle(vehicle),
+            carrier: firm,
+            tour: id,
+        }
+    });
+    if taken.len() != loaded.len() {
+        return; // cannot happen: every shipment was read from the store
+    }
     let moved = parcel::move_parcels(
         g,
         out,
-        Cause::Rule {
-            rule: RULE_CUTOFF.into(),
-        },
+        cause,
         &loaded,
         Place::Vehicle(vehicle),
         firm,
@@ -804,37 +817,27 @@ fn end_tour(g: &mut Game, out: &mut Out, t: &mut Tour, now: Tick) {
         .map(|p| p.id)
         .collect();
     let left_over = (back.len() + t.left_behind.len()) as u32;
-    let valuable = &g.content.chain.delivery.valuable_add_on;
-    // C-46: a valuable nobody took waits in the store for the recipient
-    // (interim: the store of the tour's site)
-    let waiting: Vec<ParcelId> = back
-        .iter()
-        .copied()
-        .filter(|p| {
-            g.state.chain.parcel.get(*p).is_some_and(|p| p.add_ons.contains(valuable))
-                && t.stops.iter().any(|s| s.done.is_some() && s.parcels.contains(p))
-        })
-        .collect();
-    let moved = parcel::move_parcels(
-        g,
-        out,
-        Cause::Rule {
-            rule: format!("tour.{}.home", t.id.0),
-        },
-        &back,
-        Place::Store(t.site),
-        t.firm,
-        ParcelStatus::OutForDelivery,
+    let cause = Cause::Rule {
+        rule: format!("tour.{}.home", t.id.0),
+    };
+    out.push((
+        cause.clone(),
         Event::TourEnded {
             tour: t.id,
             left_over,
         },
-    );
-    if moved.is_ok() {
-        for p in waiting {
-            g.state.chain.delivery.awaiting.insert(p, (t.site, now));
-        }
-    }
+    ));
+    // C-46: a valuable whose stop was worked waits for its recipient
+    let valuable = &g.content.chain.delivery.valuable_add_on;
+    let waiting: Vec<ParcelId> = back
+        .iter()
+        .copied()
+        .filter(|p| {
+            g.state.chain.parcel.get(*p).is_some_and(|x| x.add_ons.contains(valuable))
+                && t.stops.iter().any(|s| s.done.is_some() && s.parcels.contains(p))
+        })
+        .collect();
+    put_away(g, t.site, t.firm, &back, &waiting, &cause);
     t.leg = Leg::Ended;
     t.ended = Some((
         now,
@@ -844,6 +847,30 @@ fn end_tour(g: &mut Game, out: &mut Out, t: &mut Tour, now: Tick) {
             EndReason::Done
         },
     ));
+}
+
+/// Shipments in a vehicle back at its site go into the store (track B's
+/// store list, C-11, C-39); a valuable nobody took waits there for its
+/// recipient (C-46). The stations carry `cause`; the one event is the
+/// caller's. What finds no room stays in the vehicle and is put away at
+/// the next cutoff.
+fn put_away(g: &mut Game, site_id: SiteId, firm: FirmId, parcels: &[ParcelId], waiting: &[ParcelId], cause: &Cause) {
+    let mut sink = Out::new();
+    for &p in parcels {
+        let Some(x) = g.state.chain.parcel.get(p) else { continue };
+        let event = Event::ParcelReturned {
+            parcel: p,
+            at: Place::Store(site_id),
+            carrier: firm,
+        };
+        let result = match (waiting.contains(&p), x.recipient.kind) {
+            (true, PartyKind::Citizen(c)) => {
+                super::counter::put_for_pickup(g, &mut sink, cause.clone(), p, site_id, c, event).map(|_| ())
+            }
+            _ => super::counter::put_back(g, &mut sink, cause.clone(), p, site_id, event),
+        };
+        let _ = result; // no room: stays in the vehicle until the next cutoff
+    }
 }
 
 // ----- self-checks -----

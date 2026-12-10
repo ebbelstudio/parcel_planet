@@ -31,7 +31,7 @@ fn new_game() -> Game {
 }
 
 /// Tracks that filled their bodies; they answer for real (their own tests).
-const FILLED: [char; 2] = ['A', 'B'];
+const FILLED: [char; 3] = ['A', 'B', 'C'];
 
 #[test]
 fn every_chain_command_is_turned_down_and_changes_nothing() {

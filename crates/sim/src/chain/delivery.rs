@@ -14,7 +14,7 @@ use crate::invariants::InvariantViolation;
 use protocol::chain::{Condition, DeliveryKind, LoyaltyReason, ParcelStatus, PartyKind, Place};
 use protocol::{
     Account, BuildingId, Cause, CitizenId, CountryId, Event, EventId, FirmId, MoneyReason,
-    ParcelId, SiteId, Tick,
+    ParcelId, Tick,
 };
 use rules::{Distance, Ending};
 use serde::{Deserialize, Serialize};
@@ -38,9 +38,6 @@ pub struct DeliveryState {
     /// Next look at a doorstep parcel: the recipient may be home, or rain
     /// may have soaked it (C-55, C-67). Nothing else costs time per tick.
     pub wake: BTreeSet<(Tick, ParcelId)>,
-    /// Valuables nobody took, waiting in a store for the recipient (C-46),
-    /// with the tick they came back.
-    pub awaiting: BTreeMap<ParcelId, (SiteId, Tick)>,
 }
 
 /// A parcel on a doorstep.
