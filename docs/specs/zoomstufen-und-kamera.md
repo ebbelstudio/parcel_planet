@@ -105,6 +105,9 @@ Die Kamera schaut auf einen Blickpunkt auf der Kugel; „oben“ ist die Richtun
 3. Zoom zum Zeiger hält den Punkt unter dem Zeiger auf 3 Pixel.
 4. `view.lod` zeigt je Abstand nur erlaubte Fassungen.
 5. Budgets gemessen, Bericht unter `docs/berichte/`.
+6. Kein sichtbarer Sprung beim Wechsel der Detailstufen: Jede Stufe blendet über `view_ranges.fade_share` (15 Prozent ihres Abstands) in die nächste, geprüft an einer Bildfolge in Schritten von 5 Prozent Abstand über jede Grenze der Tabelle; zwischen zwei Bildern ändert sich `view.lod` je Klasse nur innerhalb des Überblendbereichs.
+7. Bildrate je Zoombereich einzeln im Bericht: Straße, Stadt, Region, Kontinent, Orbit, gemessen über `perf.stats` auf ruhigem Rechner (Stand 10.12.2026: nur unter Last gemessen, 60 Bilder je Sekunde nicht erreicht, siehe `docs/berichte/zoom-sichtweiten.md`).
+8. Gemeinsame Schlussabnahme mit der Sendungskette (Masterplan, Spur W3): der Hauptlauf der Verprobung als eine Kamerafahrt vom Einwohner mit Paket auf der Straße über Hafen und Schiff bis zur Haustür im anderen Staat, ohne Schnitt und in jedem Zoombereich innerhalb der Budgets.
 
 ## Umsetzung
 
