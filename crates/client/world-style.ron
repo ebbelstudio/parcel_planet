@@ -26,24 +26,36 @@ WorldStyle(
     ],
     // These four have their door on the +X side: turned so it meets the street.
     model_turn_deg: {"bld_house_poor_c": 270, "bld_house_rich_d": 270, "bld_office_a": 270, "bld_office_b": 270},
-    // Row and corner houses: this share (percent) is built by the procedural
-    // building kit, the rest are Meshy models; mixed per building (Keith, 08.12.2026).
-    // Storeys from the residents of the type: living space per resident
-    // (poor, mid, rich) over the footprint, at least 2, at most 5 storeys.
-    code_houses: (percent: 70, m2_per_resident: (34.0, 50.0, 90.0), storeys: (2, 5)),
-    // Warm late-afternoon sun with long shadows and warm fill light, as in
-    // Keith's reference pictures (07.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
+    // Every house, shop and office is built by the procedural building kit
+    // (Keith 10.12.2026: city like the reference pictures, no bought building
+    // models); only landmarks keep a model. Storeys of houses in a row from
+    // the residents of the type: living space per resident (poor, mid, rich)
+    // over the footprint, at least 2, at most 5 storeys.
+    code_houses: (m2_per_resident: (34.0, 50.0, 90.0), storeys: (2, 5)),
+    // Houses in full (frames, balconies, shop fronts, doors that open) only
+    // within near_m of the camera, simplified bodies beyond (zoom spec: full
+    // to 600 m); a chunk keeps its detail until near_m * hold.
+    house_detail: (near_m: 600.0, hold: 1.15, chunks_per_frame: 2),
+    // Nature the game scatters by the ids of the old model set is drawn by
+    // code-built stand-ins (ball trees, ball bushes); palm, umbrella tree and
+    // cactus follow with the countryside.
+    model_swap: {
+        "nat_tree": ["code_tree_medium_0", "code_tree_large_0", "code_tree_medium_1", "code_tree_small_0", "code_tree_large_1", "code_tree_medium_2", "code_tree_small_1", "code_tree_medium_3", "code_tree_large_2"],
+        "nat_bush": ["code_bush_0", "code_bush_1", "code_bush_2"],
+    },
+    // Sunny midday light with short soft shadows and warm fill light (style
+    // guide, Keith's reference pictures 10.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
     sun_color: "plaster_cream",
-    sun_illuminance: 10000.0,
-    sun_elevation_deg: 32.0,
+    sun_illuminance: 12500.0,
+    sun_elevation_deg: 48.0,
     sun_azimuth_deg: 220.0,
     sky_color: "plaster_cream",
     // Colour of the sky the water reflects.
     sky_reflection_color: "sky_blue",
-    // Light in the shade (lux beside the sun's 10000): dark enough for the
+    // Light in the shade (lux beside the sun): dark enough for the
     // warm contrast, light enough that streets in shade keep their colour (Keith's
     // screenshot 09.12.2026: near black).
-    ambient_brightness: 1400.0,
+    ambient_brightness: 3000.0,
     shadow_distance_m: 900.0,
     shadow_reach: 4.0,
     shadow_min_m: 120.0,
@@ -73,17 +85,21 @@ WorldStyle(
         end_wall_tolerance_m: 0.3,
         end_wall_step_m: 0.5,
         end_wall_colors: ["plaster_cream", "brick", "plaster_peach"],
-        park_trees: ["nat_tree_a", "nat_tree_c", "nat_tree_e"],
-        park_props: ["prop_fountain_a", "prop_playground_a"],
+        park_trees: ["code_tree_medium_0", "code_tree_large_0", "code_tree_medium_1", "code_tree_small_0", "code_tree_large_1", "code_tree_medium_2", "code_tree_small_1"],
+        park_props: ["code_fountain"],
+        market_stalls: ["code_market_stall_0", "code_market_stall_1", "code_market_stall_2", "code_market_stall_3", "code_market_stall_4", "code_market_umbrella_0", "code_market_umbrella_1", "code_market_umbrella_2"],
+        market_stall_spacing_m: (4.5, 6.0),
+        market_stall_clear_m: 8.0,
+        market_stall_percent: 75,
         garden_lift_m: 0.04,
         garage_m: (3.2, 6.0, 2.7),
-        garden_props: ["prop_flowerbed_a", "prop_garden_set_a", "nat_bush_a", "prop_shed_a", "nat_bush_b", "prop_planter_a", "prop_doghouse_a", "nat_tree_c"],
+        garden_props: ["code_bush_0", "code_planter_0", "code_bush_1", "code_tree_small_0", "code_bush_2", "code_planter_1", "code_bench_0", "code_tree_small_2"],
         garden_props_max: 3,
         // lived-in back yards (Keith's reference 08.12.2026): bins at the back
         // door, a washing line, vegetable beds in deep gardens, logs at the fence
-        bike_rack_slots: 4, courtyard_pit_m: 1.6, courtyard_tree_from_depth_m: 10.0, courtyard_tree_percent: 50, courtyard_bed_percent: 50, courtyard_bed_model: "prop_flowerbed_a",
-        bin_model: "prop_trash_bin_a",
-        logs_model: "prop_log_pile_a",
+        bike_rack_slots: 4, courtyard_pit_m: 1.6, courtyard_tree_from_depth_m: 10.0, courtyard_tree_percent: 50, courtyard_bed_percent: 50, courtyard_bed_model: "code_planter_2",
+        bin_model: "code_litter_bin_0",
+        logs_model: "code_bush_1",
         log_pile_percent: 45,
         washing_line_m: 5.0,
         washing_line_from_house_m: 3.5,
@@ -355,11 +371,18 @@ WorldStyle(
         spacing_m: 13.0,
         fill_percent: 70,
         pieces: [
-            ("prop_bench_a", 3), ("prop_bench_b", 2), ("prop_bench_c", 1),
-            ("prop_litter_bin_a", 4), ("prop_trash_bin_a", 1),
-            ("prop_postbox_a", 2), ("prop_planter_a", 3), ("prop_phonebooth_a", 1),
+            ("code_bench_0", 6), ("code_litter_bin_0", 5), ("code_postbox_0", 2),
+            ("code_planter_0", 2), ("code_planter_1", 2), ("code_bollard_0", 2),
             ("bike_rack", 2), ("ad_column", 2),
         ],
+        // avenues on the main roads, single trees along the other streets
+        avenue_trees: ["code_tree_medium_0", "code_tree_medium_1", "code_tree_medium_2", "code_tree_medium_3"],
+        avenue_spacing_m: 10.0,
+        street_trees: ["code_tree_small_0", "code_tree_small_1", "code_tree_small_2", "code_tree_medium_0"],
+        street_tree_spacing_m: 12.0,
+        tree_sidewalk_m: 1.4,
+        tree_clear_m: 2.0,
+        tree_grate: "code_tree_grate",
         curb_clear_m: 0.9,
         min_sidewalk_m: 1.4,
         lamp_clear_m: 2.0,

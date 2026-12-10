@@ -109,6 +109,17 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_pond".into(), &|| pond(kit, seed, 2.0, 1));
     add("pg_pool".into(), &|| pool(kit, 6.0, 3.5));
     add("pg_park_bench".into(), &|| park_bench(kit));
+    for (name, kind) in [("small", crate::nature::Tree::Ball(0)), ("medium", crate::nature::Tree::Ball(1)), ("large", crate::nature::Tree::Ball(2)), ("conifer", crate::nature::Tree::Conifer), ("bush", crate::nature::Tree::Bush)] {
+        add(format!("pg_tree_{name}"), &|| crate::nature::tree(kit, seed, kind, 0));
+    }
+    add("pg_tree_grate".into(), &|| crate::town::tree_grate(kit));
+    add("pg_bollard".into(), &|| crate::town::bollard(kit));
+    add("pg_litter_bin".into(), &|| crate::town::litter_bin(kit));
+    add("pg_postbox".into(), &|| crate::town::postbox(kit));
+    add("pg_planter".into(), &|| crate::town::planter(kit, seed, 1));
+    add("pg_market_stall".into(), &|| crate::town::market_stall(kit, seed, 1));
+    add("pg_market_umbrella".into(), &|| crate::town::market_umbrella(kit, seed, 1));
+    add("pg_fountain".into(), &|| crate::town::fountain(kit));
     add("pg_play_swing".into(), &|| swing(kit));
     add("pg_play_slide".into(), &|| slide(kit));
     add("pg_play_seesaw".into(), &|| seesaw(kit));
