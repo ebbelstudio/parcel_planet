@@ -190,6 +190,16 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
     let walk_y = kit.num("road.curb_height");
     let (asphalt, walk) = (kit.color("road.asphalt"), kit.color("road.sidewalk"));
     let pt = |p: Vec2| [p.x, p.y];
+    // the sidewalk carries its slabs, and behind the kerb of a rounded
+    // corner the strip of small stones goes round with the kerb
+    let paint_y = walk_y + kit.num("road.paint_lift");
+    let (kerb_w, strip_w, strip_min) = (kit.num("road.curb_width"), kit.num("paving.strip_width"), kit.num("paving.strip_min_sidewalk"));
+    let strip_color = kit.color("paving.strip");
+    let slabs = |m: &mut procgen::Mesh, poly: &[[f32; 2]]| {
+        let start = m.positions.len();
+        super::poly::fill(m, poly, walk_y, walk);
+        m.set_pattern(start, Pattern::Slabs, procgen::pattern::uv);
+    };
     let mut road: Vec<[f32; 2]> = Vec::new();
     for i in 0..arms.len() {
         let (a, b) = (arms[i], arms[(i + 1) % arms.len()]);
@@ -218,7 +228,7 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
             walk_poly.push(pt(wb));
             walk_poly.push(pt(rb));
             walk_poly.extend(road_out.iter().rev().copied().map(pt));
-            super::poly::fill(&mut m, &walk_poly, walk_y, walk);
+            slabs(&mut m, &walk_poly);
             continue;
         }
         let mut walk_poly = vec![pt(ra), pt(wa)];
@@ -229,7 +239,36 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
             road.extend(c.arc.iter().copied().map(pt));
             walk_poly.extend(c.arc.iter().rev().copied().map(pt));
         }
-        super::poly::fill(&mut m, &walk_poly, walk_y, walk);
+        slabs(&mut m, &walk_poly);
+        let wide = |arm: Arm| arm.half_width - arm.half_road >= strip_min;
+        if let Some(c) = corner.as_ref().filter(|_| wide(a) && wide(b)) {
+            // the kerb line from arm a round the arc to arm b, each point
+            // with the direction into the sidewalk
+            let mut line = vec![(ra, na)];
+            line.extend(c.arc.iter().map(|&p| (p, (c.centre - p).normalize_or_zero())));
+            line.push((rb, nb));
+            let at = |(p, n): (Vec2, Vec2), off: f32| [p.x + n.x * off, paint_y, p.y + n.y * off];
+            // the rows follow the kerb: u is the length along it
+            let mut u = 0.0;
+            for w in line.windows(2) {
+                let len = w[0].0.distance(w[1].0);
+                if len < 1e-4 {
+                    continue;
+                }
+                let (p0, p1, p2, p3) = (at(w[0], kerb_w), at(w[0], kerb_w + strip_w), at(w[1], kerb_w + strip_w), at(w[1], kerb_w));
+                let (uv0, uv1, uv2, uv3) = ([u, 0.0], [u, strip_w], [u + len, strip_w], [u + len, 0.0]);
+                // facing up whatever way the corner turns
+                let up = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]) >= 0.0;
+                if up {
+                    m.tri_patterned([p0, p1, p2], strip_color, Pattern::CobbleRows, [uv0, uv1, uv2]);
+                    m.tri_patterned([p0, p2, p3], strip_color, Pattern::CobbleRows, [uv0, uv2, uv3]);
+                } else {
+                    m.tri_patterned([p0, p2, p1], strip_color, Pattern::CobbleRows, [uv0, uv2, uv1]);
+                    m.tri_patterned([p0, p3, p2], strip_color, Pattern::CobbleRows, [uv0, uv3, uv2]);
+                }
+                u += len;
+            }
+        }
     }
     super::poly::fill(&mut m, &road, road_y, asphalt);
     (m, road)
