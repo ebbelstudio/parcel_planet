@@ -18,6 +18,8 @@ WorldGen(
     citizens_per_shop: 150,
     // Wahrzeichen am Marktplatz ab dieser Einwohnerzahl (nur Städte mit Platz).
     landmarks: [("civic_townhall", 4000), ("civic_church", 4000)],
+    // Genau ein kleines Sortierzentrum der Staatspost je Stadt, im Gewerbe am Stadtrand (Keith 10.12.2026).
+    sorting_centre: Some("post_sorting_centre"),
     // Planeten nach docs/specs/weltkugel.md. Der Planet entsteht aus dem Startwert und wird nie gespeichert.
     // "standard" ist die Spielwelt (Umfang 2.199 km, sechs Staaten mit je vier Städten),
     // "test" eine kleine Kugel für schnelle Tests (zwei Staaten mit je zwei Städten, ohne die Prüfungen der großen Welt).
@@ -213,8 +215,8 @@ WorldGen(
         // Kanal und Bahntrasse im Stadtplan (Keith 10.12.2026, vorerst ohne Spielfunktion): ab min_population Einwohnern,
         // gerade am Bauraster entlang mit einem Stück unter 45 Grad, Abstand zur Mitte in Promille des Stadtradius.
         made: (
-            canal: (min_population: 8000, width_m: 16, offset_permille: (220, 380)),
-            rail: (min_population: 12000, width_m: 14, offset_permille: (560, 760)),
+            canal: (min_population: 8000, across_m: 16, offset_permille: (220, 380)),
+            rail: (min_population: 12000, across_m: 14, offset_permille: (560, 760)),
         ),
         width_m: (10, 16, 18),
         max_slope_permille: 160,

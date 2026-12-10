@@ -892,6 +892,11 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                 );
             }
         }
+        if let Some(bt) = &w.sorting_centre
+            && c.buildings.get(bt).is_none_or(|b| b.hall.is_none() || b.zone.is_none())
+        {
+            ctx.entry_error("worldgen", id, "sorting_centre", format!("{bt} is not a hall of an estate"));
+        }
         for (bt, _) in w.homes.iter().chain(&w.workplaces).chain(&w.shops) {
             if c.buildings
                 .get(bt)

@@ -68,7 +68,8 @@ pub struct MadeGen {
 #[serde(deny_unknown_fields)]
 pub struct MadeWayGen {
     pub min_population: u32,
-    pub width_m: u32,
+    /// Width of the way.
+    pub across_m: u32,
     pub offset_permille: (u32, u32),
 }
 

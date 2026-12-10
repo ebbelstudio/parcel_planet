@@ -341,6 +341,10 @@ pub struct WorldGen {
     /// for each; only cities with a square get them.
     #[serde(default)]
     pub landmarks: Vec<(BuildingTypeId, u32)>,
+    /// The sorting centre of the state post: every town of at least the
+    /// type's `min_population` gets exactly one, in its estate.
+    #[serde(default)]
+    pub sorting_centre: Option<BuildingTypeId>,
     /// Planets a setup can choose from, by name (`Setup::planet`).
     pub planets: std::collections::BTreeMap<String, PlanetGen>,
     pub terrain: TerrainGen,

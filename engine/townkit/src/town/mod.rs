@@ -789,7 +789,7 @@ fn made_ways(p: &StreetGen, rng: &mut Rng, site: &Site<'_>, m: P, radius: i64, h
     let grid = i64::from(site.module_m.max(1)) * 20;
     let snap = |v: i64| v.div_euclid(grid) * grid;
     let mut taken: Option<usize> = None;
-    let mut range = |rng: &mut Rng, lo: i64, hi: i64| lo + rng.below((hi.max(lo) - lo + 1) as u64) as i64;
+    let range = |rng: &mut Rng, lo: i64, hi: i64| lo + rng.below((hi.max(lo) - lo + 1) as u64) as i64;
     [&p.made.canal, &p.made.rail].map(|g| {
         if g.min_population == 0 || site.population < g.min_population {
             return None;
@@ -807,7 +807,7 @@ fn made_ways(p: &StreetGen, rng: &mut Rng, site: &Site<'_>, m: P, radius: i64, h
         let kink = snap(range(rng, -radius / 3, radius / 3));
         let shift = snap(radius * range(rng, 80, 200) / 1000);
         let pts = [at(-half, offset), at(kink, offset), at(kink + shift, offset + shift), at(half, offset + shift)];
-        let way = MadeWay { pts: pts.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(), width_dm: g.width_m * 10 };
+        let way = MadeWay { pts: pts.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(), width_dm: g.across_m * 10 };
         Some((way, side))
     })
 }

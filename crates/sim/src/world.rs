@@ -1047,6 +1047,12 @@ pub fn generate(
             jobs += b.jobs;
             planned.push((type_index(bt), b.kind, 0, b.jobs));
         }
+        // One sorting centre of the state post per town.
+        if let Some(bt) = wg.sorting_centre.as_ref().filter(|bt| content.buildings[*bt].min_population <= pop) {
+            let b = &content.buildings[bt];
+            jobs += b.jobs;
+            planned.push((type_index(bt), b.kind, 0, b.jobs));
+        }
         while jobs < employed {
             let (bt, _) = &work_types[rng.weighted(&work_types)];
             let b = &content.buildings[bt];

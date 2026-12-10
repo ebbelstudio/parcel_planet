@@ -2061,3 +2061,22 @@ fn only_large_towns_build_high_in_the_middle() {
     }
     assert!(large > 0 && small > 0, "{large} large and {small} small towns");
 }
+
+/// Every town has exactly one sorting centre of the state post, in its
+/// trade or industrial estate (Keith, 10.12.2026).
+#[test]
+fn every_town_has_one_sorting_centre_of_the_state_post() {
+    let g = game(5, 4, 60_000);
+    let id = g.worldgen().sorting_centre.clone().expect("worldgen names the sorting centre");
+    let st = g.state();
+    for (ci, streets) in st.streets.iter().enumerate() {
+        let here: Vec<_> = streets
+            .plots
+            .iter()
+            .filter(|p| p.building.is_some_and(|b| g.content().buildings.keys().nth(usize::from(st.buildings[b as usize].type_index)) == Some(&id)))
+            .collect();
+        assert_eq!(here.len(), 1, "town {ci} has {} sorting centres", here.len());
+        let block = here[0].block.expect("stands in a block");
+        assert!(streets.blocks[block as usize].zone >= content::Zone::Trade, "town {ci}: sorting centre outside the estate");
+    }
+}
