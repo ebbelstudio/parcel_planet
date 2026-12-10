@@ -51,7 +51,7 @@ Regel von Keith: Tests werden vom ersten Tag an auf Geschwindigkeit optimiert.
 | Lang | nächtlich: Lasttest, Replays, Balancing-Läufe, Screenshot-Vergleich | unter 60 Minuten |
 
 - Tests laufen parallel (cargo-nextest, Einstellungen `.config/nextest.toml`) mit Build-Cache: sccache (`.cargo/config.toml`) hält alles Übersetzte für alle Worktrees bereit, auch die eigenen Crates, weil inkrementelles Bauen aus ist (`Cargo.toml`). Ein Worktree ohne target ist damit in wenigen Minuten statt 20 Minuten gebaut (Messung 10.12.2026).
-- Jeder Compiler-Lauf geht über `scripts/rustc-wrapper.pl`: Auf dem ganzen Mac laufen höchstens 4 gleichzeitig (Umgebungsvariable `PP_BUILD_SLOTS`), weitere warten. Das gilt für jeden Worktree, der main enthält, ohne eigenes Zutun.
+- Jeder Compiler-Lauf geht über `scripts/rustc-wrapper.pl`: Auf dem ganzen Mac laufen höchstens 4 gleichzeitig (Umgebungsvariable `PP_BUILD_SLOTS`), weitere warten. Während das Merge-Tor läuft, warten alle anderen Builds ganz; das Tor selbst wartet nie (`PP_BUILD_PRIORITY=1`). Das gilt für jeden Worktree, der main enthält, ohne eigenes Zutun.
 - Regel von Keith (10.12.2026): Threads testen nur die betroffenen Crates mit `scripts/test-changed.sh` (geänderte Crates, alle davon abhängigen und die Wächter-Tests). Den ganzen Workspace bauen und testen nur das Merge-Tor und der nächtliche Lauf, kein `cargo test --workspace` und kein `cargo build --workspace` im Thread. (nur Absprache)
 - Kleine Testwelten statt voller Planet: wenige hundert Einwohner, fester Startwert.
 - Gespeicherte Zwischenstände statt langer Vorlaufzeit: Ein Test startet aus einem Spielstand, statt erst 30 Spieltage zu simulieren.
