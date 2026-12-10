@@ -316,6 +316,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: WASD führt einmal um den ganzen Planeten, auch über den Punkt gegenüber der Stadt; das Tempo wächst mit dem Abstand bis höchstens 45 Grad der Kugel je Sekunde, Umschalt dreifach. Tasten und Mausrad gleiten an und aus. Das Mausrad zoomt zum Zeiger, ein Zug mit der linken Taste hält den Boden unter dem Zeiger. Die Neigung folgt der Kurve 45 Grad bis 2,5 km, 75 Grad bei 40 km, 89 Grad ab 400 km; das Kippen des Spielers bleibt beim Zoomen erhalten. Abstand 15 m bis 1.100 km. Fünf Zoombereiche (street, city, region, continent, orbit) nach Abstand; `camera.state` und `camera.input` über den Steuerport.
 - Wächter: `pan_has_a_top_speed_and_a_fast_key`, `the_pitch_follows_its_curve_and_keeps_the_players_tilt`, `the_wheel_zooms_towards_the_pointer`, `dragging_keeps_the_grabbed_ground_under_the_pointer`, `keys_and_wheel_glide_in_and_out` (orbitcam), `panning_east_goes_once_round_the_planet_and_comes_back`, `places_have_latitude_longitude_and_a_zoom_band` (client)
 
+## Sichtweiten je Objektklasse
+
+- Thread: Zoomstufen und Kamera
+- Spec: `docs/specs/zoomstufen-und-kamera.md`
+- Dateien: `engine/viewrange/src/lib.rs`, `crates/client/src/world/models.rs`, `crates/client/src/world/style.rs`, `crates/client/world-style.ron` (view_ranges, view_models)
+- Darf nicht kaputtgehen: Wie weit eine Objektklasse gezeichnet wird, steht als Daten in `view_ranges` (Abstand zur Kamera, nicht zur Stadtmitte), jeder Wechsel blendet über 15 Prozent seines Abstands. Modelle bekommen ihre Klasse über den Präfix in `view_models`; ohne einfachere Fassung bleibt das volle Modell bis zum letzten Abstand der Klasse. Gebäude haben keine Klasse, bis ihre einfachen Fassungen gebaut sind. `view.lod` meldet je Klasse, was gezeichnet wird.
+- Wächter: `a_step_fades_out_over_its_share_and_the_next_takes_over`, `without_a_stand_in_the_whole_object_stays_to_the_last_distance`, `faulty_tables_are_refused`, `the_tally_counts_meshes_per_class_and_what_is_drawn` (viewrange), `models_are_drawn_by_the_distances_of_their_class` (client)
+
 ## Gelände der Kugel in Kacheln, je näher desto feiner
 - Thread: Spielwelt darstellen
 - Konzept: https://claude.ai/artifact/6ijjy4xEWcvMdRdE5kFLKh (Schritt 1)

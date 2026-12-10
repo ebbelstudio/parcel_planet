@@ -27,6 +27,7 @@ Claude, Tests und Bots steuern das Spiel über eine einzige Schnittstelle: JSON-
 | `ui.click`, `ui.type`, `ui.hover` | Bedienelement über `UiId` auslösen | nein | ja |
 | `camera.set` | Kamera auf Position oder benannte Voreinstellung | nein | ja |
 | `camera.state`, `camera.input` | Kamerazustand mit Zoombereich; Kamera wie mit Tasten, Mausrad und Zeiger fahren | nein | ja |
+| `view.lod` | Sichtweiten je Objektklasse und was die Kamera davon gerade zeichnet | nein | ja |
 | `screenshot` | Bild aus Kamera, Größe, optional ohne UI, als PNG-Datei | nein | ja |
 
 ## Screenshots

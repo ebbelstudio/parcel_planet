@@ -632,6 +632,13 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
             },
         )
         .typed(
+            "view.lod",
+            "How far each class of object is drawn: per class of view_ranges its distances (steps_m), the tagged meshes and how many of them the camera draws right now, in all, per detail step and as whole objects without a stand-in; with the camera's distance_m and zoom band.",
+            |world: &mut World, _: Empty| {
+                crate::world::view_lod(world).ok_or_else(|| RpcError::game("E-CLIENT-0003", "view.lod needs the world view"))
+            },
+        )
+        .typed(
             "world.stats",
             "World view: city, buildings, scatter objects, terrain chunks, models, travellers, game time; ready once everything is drawn.",
             |world: &mut World, _: Empty| Ok(crate::world::stats(world)),

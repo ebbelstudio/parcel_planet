@@ -1375,7 +1375,7 @@ fn populate(
             Name::new(if board { "poster board" } else { "advertising column" }),
         ));
     }
-    signals::spawn(world, link, std::mem::take(&mut view.signal_heads), frame, &style.signals);
+    signals::spawn(world, link, std::mem::take(&mut view.signal_heads), frame, &style.signals, style.view_ranges.tag("street_furniture", viewrange::Step::Whole));
     let trees = park_trees.len();
     for (n, (model, (x, y), rot)) in park_trees.into_iter().chain(yard_models).enumerate() {
         if street.contains(x, y, clear) {
@@ -1445,6 +1445,16 @@ fn populate(
     view.in_street = in_street;
     world.insert_resource(house_boxes(&plot_list, frame, grid, &style.selection));
     items
+}
+
+/// `view.lod`: what the camera draws of each class of `view_ranges`.
+pub fn view_lod(world: &mut World) -> Option<Value> {
+    let ranges = world.get_resource::<WorldStyle>()?.view_ranges.clone();
+    let cam = camera::state(world)?;
+    let mut v = ranges.tally(world);
+    v["distance_m"] = cam["distance_m"].clone();
+    v["band"] = cam["band"].clone();
+    Some(v)
 }
 
 /// Boxes of the houses on the plots for picking and outlining

@@ -82,6 +82,7 @@ Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele 
 | `engine/det/` | Hashes, Zufallsströme, Kompass-Tabelle |
 | `engine/townkit/` | Stadtanlage und Straßenverkehr: Straßennetz, Grundstücke, Straßennamen, Gehwege, Parken, Autos, Busse, Fußgänger; Boden über das Trait `SiteGround` |
 | `engine/orbitcam/` | Orbit-Kamera für Bevy vom Straßenzoom bis Orbit; `crates/client/src/world/camera.rs` setzt sie mit Presets und Kugel-Pan ein |
+| `engine/viewrange/` | Sichtweiten je Objektklasse als Daten (Abstand zur Kamera, Überblenden), Zählung für `view.lod`; die Tabelle des Spiels steht in `crates/client/world-style.ron` (`view_ranges`) |
 | `engine/meshkit/` | allgemeiner Mesh-Baukasten (Mesh, GLB, Palette-Kit, Straßen, Stadtdetails, Natur, Wasser, Seegang, Himmel, Baustellen); `crates/procgen` baut darauf auf |
 | `engine/planet/` | Weltkugel: Würfelkugel, Platten, Klima, Flüsse, Staaten, Grenzen, Städte, Fernnetz |
 | `engine/grid/` | Bauraster auf der Kugel nach Dyson Sphere Program |

@@ -51,6 +51,10 @@ Regeln über alle Bereiche: Kein Sprung (jeder Wechsel blendet über 15 Prozent 
 | Objektschatten | 2,5 km | | Wolkenschatten, Hangschattierung |
 | Stadtnamen, Grenzen | ab 15 km, Staaten ab 60 km | | bis Orbit |
 
+Die Tabelle steht als Daten in `crates/client/world-style.ron`: `view_ranges.classes` gibt je Klasse die Abstände, an denen eine Fassung endet und die nächste beginnt (Gebäude: 600, 2.000, 8.000, 40.000), `view_ranges.fade_share` den Anteil, über den überblendet wird, `view_models` ordnet Modell-Präfixe den Klassen zu. Das Engine-Crate `engine/viewrange` macht daraus Bevys `VisibilityRange` (Überblenden mit Punktmuster): `ViewRanges::tag(klasse, Step::At(n))` für Fassung n, `Step::Whole` für das volle Objekt, solange es keine einfachere Fassung gibt (es bleibt dann bis zum letzten Abstand). Die Marke gehört auf jedes Mesh, sie vererbt sich nicht.
+
+Heute nach Kameraabstand gezeichnet: Bäume (bis 3 km), Büsche und Felsen, Kleinteile, Blumen, Straßenmöbel als Modelle, Ampellichter, Autos und Busse (bis 3 km), Lkw und Schiffe. Noch nicht: Gebäude (bleiben, bis es ihre einfachen Fassungen gibt), Figuren (eigene Stufen in `anim.rs`), alles, was in große Netze zusammengefasst ist (Markierungen, Zäune, Gärten), und der Streukreis um die Stadtmitte (`scatter_radius_m`), der mit dem Nachladen je Kachel fällt.
+
 Einfache Gebäudefassungen, Blockkörper, Stadtfleck, Felder, Wald und Muster baut der Thread „Städte und Landschaft“; er hängt sie an die Sichtweiten.
 
 ## Kamera
@@ -78,6 +82,8 @@ Die Kamera schaut auf einen Blickpunkt auf der Kugel; „oben“ ist die Richtun
 - `camera.set`: wie bisher, dazu `lat_deg` und `lon_deg`; `pitch_deg` ist die gesehene Neigung. Setzt ohne Gleiten.
 - `camera.input {pan, fast, turn, tilt, wheel_lines, pointer, seconds}`: fährt die Kamera wie mit Tasten, Mausrad und Zeiger in festen Schritten von 1/60 s und lässt sie ausgleiten.
 
+- `view.lod`: je Klasse die Abstände (`steps_m`), die markierten Netze (`meshes`) und wie viele davon die Kamera gerade zeichnet (`drawn`), insgesamt, je Fassung (`steps`) und als volles Objekt ohne Fassung (`whole`); dazu `distance_m` und `band`.
+
 ## Budgets und Abnahme
 
 60 Bilder je Sekunde in jedem Abstand auf dem M1 Pro (Stadt mit 20.000 Einwohnern), kein Bild länger als 25 ms während einer Fahrt von 1.100 km auf 15 m, höchstens 6 ms je Bild fürs Nachladen, höchstens 3 Millionen Dreiecke je Bild, höchstens 300 MB mehr Arbeitsspeicher.
@@ -92,8 +98,8 @@ Die Kamera schaut auf einen Blickpunkt auf der Kugel; „oben“ ist die Richtun
 
 | Schritt | Inhalt | Stand |
 | --- | --- | --- |
-| 1 | Kamera: Umrundung, Tempogrenze, Gleiten, Zoom zum Zeiger, Greifen, Neigungskurve, `camera.state`, `camera.input` | in Arbeit (10.12.2026) |
-| 2 | Sichtweiten als Daten (`engine/viewrange`), `view.lod`, vorhandene Objekte nach Kameraabstand | offen |
+| 1 | Kamera: Umrundung, Tempogrenze, Gleiten, Zoom zum Zeiger, Greifen, Neigungskurve, `camera.state`, `camera.input` | in main (10.12.2026); offen: Kamera 2 m über dem Gelände, Leertaste, C |
+| 2 | Sichtweiten als Daten (`engine/viewrange`), `view.lod`, vorhandene Objekte nach Kameraabstand | in main (10.12.2026) für alle einzeln gesetzten Modelle; offen: zusammengefasste Netze (Markierungen, Zäune), Figuren, Gebäude |
 | 3 | Himmel: Horizontverlauf statt Nebel, Atmosphärensaum, Sterne, Tag- und Nachtseite | offen |
 | 4 | Wolkenschicht mit Schatten | offen |
 | 5 | Symbole, Ortsnamen, Grenzen (mit dem HUD) | offen |
