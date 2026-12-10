@@ -44,14 +44,3 @@ pub fn gutter_ring(kit: &Kit, r: f32) -> Mesh {
     }
     m
 }
-
-/// Cobbles over `w` by `d` (top at 0, centred) in `pattern` on the ground
-/// colour `color`: to set the plain and the large cobble pattern and
-/// ground colours side by side against the reference.
-pub fn cobbles(w: f32, d: f32, pattern: crate::pattern::Pattern, color: u8) -> Mesh {
-    let mut m = Mesh::new();
-    let (x, z) = (w / 2.0, d / 2.0);
-    m.quad([-x, 0.0, -z], [-x, 0.0, z], [x, 0.0, z], [x, 0.0, -z], color);
-    m.set_pattern(0, pattern, crate::pattern::uv);
-    m
-}

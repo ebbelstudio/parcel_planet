@@ -123,21 +123,7 @@ fn main() {
             // the wide kerb arc of an old junction (referenzen/stadtbild/05: about
             // 8 m) and cobbles in rings round it out to 18 m
             props.push(("kerb_corner_8".into(), procgen::paving::kerb_corner(&kit, 8.0, 9.0)));
-            props.push(("cobble_ring_8".into(), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0, procgen::pattern::Pattern::CobbleRows, kit.color("paving.cobble"))));
-            // cobbles in the plain and the large pattern, on the cobble colour
-            // and on other ground colours (cobbles_<kind>_<colour>_<w>x<d dm>,
-            // cobble_ring_8_<kind>_<colour>), to set them side by side against
-            // the reference
-            use procgen::pattern::Pattern;
-            for (kind, pattern) in [("rows", Pattern::CobbleRows), ("large", Pattern::CobbleRowsLarge)] {
-                for colour in ["concrete", "pavement_warm", "light", "snow"] {
-                    let col = kit.palette.index(colour).expect("palette colour");
-                    props.push((format!("cobble_ring_8_{kind}_{colour}"), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0, pattern, col)));
-                    for (w, d) in [(10.0_f32, 1.5_f32), (10.0, 3.0), (10.0, 10.0)] {
-                        props.push((format!("cobbles_{kind}_{colour}_{w}x{}", (d * 10.0).round()), procgen::paving_ring::cobbles(w, d, pattern, col)));
-                    }
-                }
-            }
+            props.push(("cobble_ring_8".into(), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0, procgen::pattern::Pattern::CobbleRowsLarge, kit.color("paving.cobble"))));
             // a short kerb for the ends of a parking bay
             props.push(("kerb_3".into(), {
                 let mut m = procgen::Mesh::new();
