@@ -90,6 +90,7 @@ fn main() {
                 ("cafe_chair".into(), procgen::street::cafe_chair(&kit)),
                 ("a_board".into(), procgen::street::a_board(&kit)),
                 ("post_lantern".into(), procgen::street::post_lantern(&kit)),
+                ("arc_lamp".into(), procgen::street::arc_lamp(&kit)),
                 ("lamp".into(), procgen::linear::lamp(&kit, seed, 1)),
                 ("track".into(), procgen::linear::track(&kit, seed, &[[-40.0, 0.0], [40.0, 0.0]], 0, 1)),
             ];

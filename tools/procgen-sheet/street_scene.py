@@ -149,7 +149,7 @@ scene.world = world
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
 sun.data.energy = S.get("sun_energy", 4.0)
 sun.data.color = srgb(S.get("sun_color", "#FFF1DC"))
-sun.data.angle = math.radians(2)
+sun.data.angle = math.radians(S.get("sun_angle", 2))
 el, az = S.get("sun", [48, 28])
 sun.rotation_euler = (math.radians(el), 0.0, math.radians(az))
 scene.collection.objects.link(sun)
@@ -159,6 +159,12 @@ for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
         break
     except TypeError:
         continue
+# ambient occlusion in corners and reveals: Eevee's fast GI (screen-space
+# horizon scan) where the build has it
+ee = getattr(scene, "eevee", None)
+for key, value in (("use_fast_gi", S.get("fast_gi", True)), ("fast_gi_distance", S.get("ao_distance", 1.5)), ("use_shadows", True), ("shadow_ray_count", 3), ("shadow_step_count", 12)):
+    if ee is not None and hasattr(ee, key):
+        setattr(ee, key, value)
 scene.render.resolution_x = SIZE
 scene.render.resolution_y = SIZE
 scene.view_settings.view_transform = S.get("view_transform", "Standard")

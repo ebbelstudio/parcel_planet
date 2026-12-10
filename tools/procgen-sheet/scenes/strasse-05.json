@@ -861,7 +861,7 @@
    "z": 10.6
   },
   {
-   "model": "props:tree_small_0",
+   "model": "props:tree_medium_0",
    "x": 7.3,
    "z": 10.6
   },
@@ -871,7 +871,7 @@
    "z": 10.5
   },
   {
-   "model": "props:tree_small_1",
+   "model": "props:tree_medium_2",
    "x": 15.1,
    "z": 10.5
   },
@@ -881,7 +881,7 @@
    "z": 10.3
   },
   {
-   "model": "props:tree_small_2",
+   "model": "props:tree_medium_0",
    "x": 23.9,
    "z": 10.3
   },
@@ -911,9 +911,10 @@
    "z": 11.8
   },
   {
-   "model": "props:lamp",
+   "model": "props:arc_lamp",
    "x": 16.9,
-   "z": 12.6
+   "z": 12.6,
+   "yaw": 270
   },
   {
    "model": "props:post_lantern",
@@ -1166,8 +1167,8 @@
   }
  ],
  "sun": [
-  58,
-  55
+  53,
+  80
  ],
  "sky_strength": 0.75,
  "sun_energy": 4.0,
