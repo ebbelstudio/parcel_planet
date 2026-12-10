@@ -1,0 +1,21 @@
+{
+  "id": "veh_trailer_box_a",
+  "object": "European box semi-trailer without tractor unit, long plain white rectangular cargo box with completely smooth flat side walls, two rear doors with locking bars, three axles with six separate dark wheels at the rear, two small landing legs at the front, dark grey chassis and underrun bar",
+  "size_m": [
+    2.55,
+    null,
+    13.6
+  ],
+  "fit_axis": "box",
+  "target_polycount": 3000,
+  "triangles": [
+    800,
+    4000
+  ],
+  "required_nodes": [],
+  "firm_colors": {
+    "firm_primary": "snow",
+    "firm_secondary": "conifer"
+  },
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Line haul trailer for roll cages; firm_primary is the box."
+}

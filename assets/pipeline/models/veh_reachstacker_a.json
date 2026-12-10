@@ -1,0 +1,21 @@
+{
+  "id": "veh_reachstacker_a",
+  "object": "container reach stacker vehicle, heavy low yellow chassis with four very large dark wheels, small glass driver cabin in the middle, one long thick telescopic boom rising diagonally from the rear over the cabin to the front, a wide container spreader frame hanging at the boom tip, no container",
+  "size_m": [
+    4.2,
+    null,
+    11.0
+  ],
+  "fit_axis": "within",
+  "target_polycount": 3500,
+  "triangles": [
+    800,
+    4000
+  ],
+  "required_nodes": [],
+  "firm_colors": {
+    "firm_primary": "mustard",
+    "firm_secondary": "conifer"
+  },
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Loads containers between yard, trailer and wagon."
+}
