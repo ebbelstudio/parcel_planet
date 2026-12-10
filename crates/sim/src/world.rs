@@ -248,6 +248,42 @@ fn flat_types(content: &ContentSet, type_ids: &[&BuildingTypeId]) -> Vec<bool> {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// A station stands no farther from its line than this, where a plot is free.
+const STATION_BESIDE_DM: i64 = 1000;
+
+/// Where the railway line of a town crosses a main road, nearest the
+/// middle; without such a crossing the point of the line nearest the
+/// middle. None in a town without a line.
+fn station_site(layout: &CityStreets) -> Option<(i64, i64)> {
+    let m = layout.nodes.first().map_or((0, 0), |n| (i64::from(n.x_dm), i64::from(n.y_dm)));
+    let near = |q: &(i64, i64)| (q.0 - m.0).pow(2) + (q.1 - m.1).pow(2);
+    let rail: Vec<[(i64, i64); 2]> = layout
+        .rails
+        .iter()
+        .flat_map(|r| r.pts.windows(2).map(|w| [(i64::from(w[0].0), i64::from(w[0].1)), (i64::from(w[1].0), i64::from(w[1].1))]))
+        .collect();
+    let cross = |[a, b]: [(i64, i64); 2], [c, d]: [(i64, i64); 2]| -> Option<(i64, i64)> {
+        let (r, s) = ((b.0 - a.0, b.1 - a.1), (d.0 - c.0, d.1 - c.1));
+        let den = r.0 * s.1 - r.1 * s.0;
+        if den == 0 {
+            return None;
+        }
+        let (t, u) = ((c.0 - a.0) * s.1 - (c.1 - a.1) * s.0, (c.0 - a.0) * r.1 - (c.1 - a.1) * r.0);
+        let within = |v: i64| if den > 0 { (0..=den).contains(&v) } else { (den..=0).contains(&v) };
+        (within(t) && within(u)).then(|| (a.0 + r.0 * t / den, a.1 + r.1 * t / den))
+    };
+    let roads = layout.segments.iter().filter(|s| s.class == RoadClass::Main).map(|s| {
+        let (a, b) = (layout.nodes[s.a as usize], layout.nodes[s.b as usize]);
+        [(i64::from(a.x_dm), i64::from(a.y_dm)), (i64::from(b.x_dm), i64::from(b.y_dm))]
+    });
+    let crossings: Vec<(i64, i64)> = roads.flat_map(|road| rail.iter().filter_map(move |&r| cross(r, road))).collect();
+    crossings.iter().min_by_key(|q| (near(q), **q)).copied().or_else(|| {
+        // (the ends of its stretches and their middles are near enough)
+        rail.iter().flat_map(|&[a, b]| [a, ((a.0 + b.0) / 2, (a.1 + b.1) / 2), b]).min_by_key(|q| (near(q), *q))
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
 fn assign_plots(
     content: &ContentSet,
     streets: &StreetGen,
@@ -258,6 +294,8 @@ fn assign_plots(
     layout: &mut CityStreets,
     first_building: u32,
     module_dm: u32,
+    population: u32,
+    station: Option<u16>,
 ) -> Option<(Vec<Planned>, Vec<u32>)> {
     let ty = |ti: u16| &content.buildings[type_ids[ti as usize]];
     let mut planned = planned.to_vec();
@@ -734,9 +772,64 @@ fn assign_plots(
         }
         let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
         let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
+        // A small town stays low: no storeys on top, rows up to its limit.
+        let (small_below, small_max) = streets.centre.small_town_storeys;
+        if population < small_below {
+            if small_max > 0 {
+                plot.storeys = plot.storeys.min(small_max);
+            }
+            continue;
+        }
         let rings = &streets.centre.storey_rings;
         if let Some(&(_, extra)) = rings.iter().find(|&&(to, _)| far <= i64::from(to)) {
             plot.storeys += extra;
+        }
+    }
+    // The station stands on a plot the town left free, beside the line
+    // and nearest to where it crosses a main road. It comes on top of
+    // what the town needs, so the town is laid out the same without it.
+    if let Some(ti) = station
+        && let Some(at) = station_site(layout)
+    {
+        let (fw, fd) = ty(ti).footprint_m;
+        let plot = (0..layout.plots.len() as u32)
+            .filter(|&pi| {
+                let p = &layout.plots[pi as usize];
+                let (mw, md) = p.house_max_dm;
+                !p.landmark && !p.attached && p.building.is_none() && zones[pi as usize] < content::Zone::Trade && fw * 10 <= mw && fd * 10 <= md
+            })
+            // (beside the line first, then near the crossing)
+            .min_by_key(|&pi| {
+                let p = &layout.plots[pi as usize];
+                let q = (i64::from(p.x_dm), i64::from(p.y_dm));
+                let (dx, dy) = (q.0 - at.0, q.1 - at.1);
+                let off = layout
+                    .rails
+                    .iter()
+                    .flat_map(|r| r.pts.windows(2))
+                    .map(|w| {
+                        let (a, b) = ((i64::from(w[0].0), i64::from(w[0].1)), (i64::from(w[1].0), i64::from(w[1].1)));
+                        let (r, v) = ((b.0 - a.0, b.1 - a.1), (q.0 - a.0, q.1 - a.1));
+                        let t = (v.0 * r.0 + v.1 * r.1).clamp(0, r.0 * r.0 + r.1 * r.1);
+                        let len2 = (r.0 * r.0 + r.1 * r.1).max(1);
+                        let (ex, ey) = (v.0 - r.0 * t / len2, v.1 - r.1 * t / len2);
+                        ex * ex + ey * ey
+                    })
+                    .min()
+                    .unwrap_or(0);
+                (off > STATION_BESIDE_DM * STATION_BESIDE_DM, dx * dx + dy * dy, pi)
+            });
+        if let Some(pi) = plot {
+            let plot = &mut layout.plots[pi as usize];
+            town::place_house(plot, (fw * 10, fd * 10));
+            town::settle_yard(plot, streets);
+            plot.building = Some(first_building + planned.len() as u32);
+            plot.storeys = storeys(ty(ti), pi);
+            plot.ground_use = ground_use(ty(ti));
+            // (Its staff belongs to the railway, which does not run yet:
+            // no citizen of the town works there.)
+            planned.push((ti, ty(ti).kind, 0, 0));
+            placed.push(pi);
         }
     }
     town::mark_row_ends(layout);
@@ -1031,7 +1124,10 @@ pub fn generate(
         };
         let (shop_types, work_types) = (for_town(&wg.shops), for_town(&wg.workplaces));
         let shops = (pop / wg.citizens_per_shop).max(1);
-        let mut jobs = 0u32;
+        // One sorting centre of the state post per town: its jobs count
+        // towards the work the town needs.
+        let sorting = wg.sorting_centre.as_ref().filter(|bt| content.buildings[*bt].min_population <= pop);
+        let mut jobs = sorting.map_or(0, |bt| content.buildings[bt].jobs);
         for _ in 0..shops {
             let (bt, _) = &shop_types[rng.weighted(&shop_types)];
             let b = &content.buildings[bt];
@@ -1045,6 +1141,12 @@ pub fn generate(
             planned.push((type_index(bt), b.kind, 0, b.jobs));
         }
         rng.shuffle(&mut planned);
+        // One station per town with a railway line.
+        let station = wg.station.as_ref().filter(|_| wg.streets.made.rail.min_population <= pop);
+        if let Some(bt) = sorting {
+            let b = &content.buildings[bt];
+            planned.push((type_index(bt), b.kind, 0, b.jobs));
+        }
 
         // Streets and plots, laid out again larger until every building fits.
         // The first main roads follow the long-distance roads and lead to the port.
@@ -1226,6 +1328,8 @@ pub fn generate(
                     &mut layout,
                     first,
                     wg.build_grid.module_m.max(1) * 10,
+                    pop,
+                    station.map(type_index),
                 ) {
                     break 'attempts (layout, plan, placed);
                 }

@@ -3,23 +3,32 @@
   "object": "European estate car (station wagon) with a long flat roof and an upright tailgate, five doors, body painted in one solid light grey-white, windscreen and all side and rear windows are dark blue-grey glass clearly different from the paint, light grey headlights, dark grey bumpers, separate dark wheels with light grey hubcaps",
   "size_m": [
     1.8,
-    1.5,
+    null,
     4.7
   ],
   "fit_axis": "box",
-  "target_polycount": 1500,
+  "target_polycount": 5000,
   "firm_colors": {
-    "firm_primary": "mustard",
-    "firm_secondary": "roof_terracotta"
+    "firm_primary": "snow",
+    "firm_secondary": "conifer"
   },
   "wealth": "mid",
-  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours).",
+  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours). Tripo: 2,300 triangles before the door cut, which adds about 200.",
   "sockets": {
     "socket_driver": [
       0.2,
       0.45,
-      0.0
+      0
     ]
   },
-  "version": 2
+  "version": 2,
+  "palette_remap": {
+    "light": "snow",
+    "plaster_cream": "snow"
+  },
+  "triangles": [
+    800,
+    5000
+  ],
+  "texture_size": 1024
 }

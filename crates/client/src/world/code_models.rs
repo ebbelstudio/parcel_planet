@@ -15,7 +15,7 @@ use procgen::Kit;
 pub const PREFIX: &str = "code_";
 
 /// The kinds and how many variants each has.
-const KINDS: [(&str, u64); 14] = [
+const KINDS: [(&str, u64); 15] = [
     ("tree_small", 3),
     ("tree_medium", 4),
     ("tree_large", 3),
@@ -29,10 +29,11 @@ const KINDS: [(&str, u64); 14] = [
     ("market_stall", 5),
     ("market_umbrella", 4),
     ("pot_plant", 3),
+    ("cafe_table_laid", 2),
     ("bicycle", 5),
 ];
 /// Pieces without variants beside `KINDS`.
-const SINGLE: [&str; 7] = ["fountain", "tree_grate", "parcel_locker", "cafe_table", "cafe_chair", "a_board", "post_lantern"];
+const SINGLE: [&str; 9] = ["fountain", "tree_grate", "parcel_locker", "cafe_table", "cafe_chair", "a_board", "post_lantern", "arc_lamp", "bike_rack"];
 
 /// Every id of a code model.
 pub fn ids() -> Vec<String> {
@@ -66,12 +67,15 @@ pub fn mesh(kit: &Kit, seed: u64, id: &str) -> Option<procgen::Mesh> {
         "fountain" => procgen::town::fountain(kit),
         "tree_grate" => procgen::town::tree_grate(kit),
         "pot_plant" => procgen::street::pot_plant(kit, seed, variant),
+        "cafe_table_laid" => procgen::street::cafe_table_laid(kit, seed, variant),
         "bicycle" => procgen::street::bicycle(kit, seed, variant),
         "parcel_locker" => procgen::street::parcel_locker(kit, 5),
         "cafe_table" => procgen::street::cafe_table(kit),
         "cafe_chair" => procgen::street::cafe_chair(kit),
         "a_board" => procgen::street::a_board(kit),
         "post_lantern" => procgen::street::post_lantern(kit),
+        "arc_lamp" => procgen::street::arc_lamp(kit),
+        "bike_rack" => procgen::street::bike_rack(kit, 4),
         _ => return None,
     })
 }

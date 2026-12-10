@@ -1,11 +1,12 @@
 # Weltbild: wie die Welt von Parcel Planet aussieht
 
-Stand 10.12.2026, Entwurf zur Abnahme durch Keith. Diese Spec ist die eine Stelle, die beschreibt, wie die ganze Welt aussieht: Planet, Naturräume, Wildnis, Land, Dörfer, Städte, Industrie, Logistik, Wasser und Zoomstufen. Sie fasst zusammen, was bis zum 10.12.2026 entschieden ist, und nennt je Thema die Spec, in der die Einzelheiten stehen.
+Stand 10.12.2026, von Keith am 10.12.2026 entschieden. Diese Spec ist die eine Stelle, die beschreibt, wie die ganze Welt aussieht: Planet, Naturräume, Wildnis, Land, Dörfer, Städte, Industrie, Logistik, Wasser und Zoomstufen. Sie fasst zusammen, was bis zum 10.12.2026 entschieden ist, und nennt je Thema die Spec, in der die Einzelheiten stehen.
 
-Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholten Stellen hat Keith am 10.12.2026 zum Entfernen freigegeben; was entfernt wurde, steht am Ende unter „Bereinigt am 10.12.2026“. Was hier als Vorschlag markiert ist, hat Keith noch nicht entschieden; die Fragen dazu stehen unter „Offene Fragen“.
+Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholten Stellen hat Keith am 10.12.2026 zum Entfernen freigegeben; was entfernt wurde, steht am Ende unter „Bereinigt am 10.12.2026“. Die acht offenen Fragen hat Keith am 10.12.2026 alle wie empfohlen entschieden; sie stehen unter „Entscheidungen vom 10.12.2026“.
 
 | Thema | Einzelheiten in |
 | --- | --- |
+| Sendungskette, freies Bauen, Standorte der Firmen | `docs/specs/sendungskette.md` |
 | Bildsprache, Referenzbilder, Verbotsliste | Style- und Designguide https://claude.ai/artifact/ASqo19gR3knt5m9dut83fm |
 | Kamera, Zoombereiche, Sichtweiten | `docs/specs/zoomstufen-und-kamera.md` |
 | Planet aus dem Startwert, Staaten, Fernnetz | `docs/specs/weltkugel.md` |
@@ -119,13 +120,13 @@ Von der Stadtmitte nach außen folgen die Räume in dieser Reihenfolge. Die Dich
 | Blockrandviertel und Reihenhäuser | geschlossene Zeilen, kleine Gärten, Alleen | stadtbild/01 |
 | Vorort | Zeilen mit Balkonen, Reihenhäuser, Einzelhäuser mit Hecke, Supermarkt, Schule, Sportplatz | stadtbild/04 |
 | Gewerbe und Industrie | Hallen auf umzäunten Rechteckgrundstücken, nie neben Wohnhäusern | stadtbild/02 |
-| Stadtrand | Kleingärten, Sportplatz, Friedhof, Gärtnerei, Sortierzentrum der Staatspost, einzelne Höfe | stadtbild/01 |
+| Stadtrand | Kleingärten, Sportplatz, Friedhof, Gärtnerei, Standort der Staatspost mit Sortierung, einzelne Höfe | stadtbild/01 |
 | Feldflur | Felder mit Hecken und Feldwegen, Höfe, Landstraßen mit Allee, Bäche | landschaft/01 |
 | Dörfer und Erzeuger | kleine Orte, Mühle, Molkerei, Sägewerk im Kulturland | stadtbild/06 |
 | Forst | Wald mit Schneisen, Schonung, Forsthaus, Hochsitz | landschaft/02 |
 | Wildnis | keine Wege, Zäune, Felder oder Häuser | landschaft/03 bis 10 |
 
-Vorschlag für die Breite des Kulturlands (Frage 2): um eine Stadt 4 bis 10 km je nach Einwohnerzahl, um ein Dorf 1,5 km, beidseits einer Fernstraße 500 m. Alles Übrige ist Wildnis; das sind etwa zwei Drittel des Landes.
+Breite des Kulturlands (Keith, 10.12.2026): um eine Stadt 4 bis 10 km je nach Einwohnerzahl, um ein Dorf 1,5 km, beidseits einer Fernstraße 500 m. Alles Übrige ist Wildnis; das sind etwa zwei Drittel des Landes.
 
 ## Wildnis
 
@@ -148,7 +149,7 @@ Vorschlag für die Breite des Kulturlands (Frage 2): um eine Stadt 4 bis 10 km j
 
 ### Kulisse
 
-Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: Seilbahn, Stausee und Windräder (Keith, 10.12.2026); als Vorschlag dazu Frachtkahn, Seilfähre, Fischkutter am Fischerhafen, Lawinengalerie und alle Tiere (Frage 6).
+Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: Seilbahn, Stausee und Windräder , dazu Frachtkahn, Seilfähre, Fischkutter am Fischerhafen, Lawinengalerie und alle Tiere (Keith, 10.12.2026). Tunnel gibt es vorerst nicht.
 
 ## Dörfer
 
@@ -156,7 +157,7 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 - **Was dazugehört:** Kirche oder Kapelle mit mintgrünem Turmhelm, Feuerwehr, Dorfladen, Höfe mit großen Grundstücken, Obstwiesen. Die Felder beginnen direkt hinter den Gärten.
 - **Häuser:** ein bis zwei Geschosse, Satteldach in Terrakotta, Wände in Weiß, Creme und Ziegel.
 - **Lage:** im Kulturland an Landstraße, Bach oder Kreuzung. Eingemeindete Orte liegen als kleine dichte Inseln mit eigenem Markt im Stadtteppich.
-- Vorschlag (Frage 3): Dörfer sind echte Orte mit Einwohnern, die Pakete bekommen, 6 bis 10 je Staat mit 80 bis 600 Einwohnern. Sie kommen mit dem Bauabschnitt Wirtschaft.
+- Dörfer sind echte Orte mit Einwohnern, die Pakete bekommen, 6 bis 10 je Staat mit 80 bis 600 Einwohnern. Sie kommen mit dem Bauabschnitt Wirtschaft (Keith, 10.12.2026).
 
 ## Städte
 
@@ -173,7 +174,7 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 - **Vorort** (stadtbild/04): Zeilen mit Balkonen, Reihenhäuser, Einzelhäuser mit Hecke, Schuppen, Trampolin und Pool, Supermarkt mit Parkplatz, Schule, Sportplatz, Spielplatz. Außenbezirke sind verästelt mit Stichstraßen und Wendekreisen.
 - **Wachstum und Verfall sind sichtbar:** Baustellen mit Gerüst am Rand, Verfall als dunklere Palettenstufe mit Brettern und Unkraut. Schmutz als Stilmittel gibt es nicht.
 - **Öffentlicher Verkehr:** Busse mit Haltestellen. Die Straßenbahn aus den Referenzbildern kommt später (Keith, 10.12.2026).
-- **Stadt je Biom:** Vorschlag (Frage 1): überall dieselben vier Wandfarben und zwei Dachfarben; das Biom ändert nur die Mischung, die Dachform und die Bäume an der Straße.
+- **Stadt je Biom** (Keith, 10.12.2026): überall dieselben vier Wandfarben und zwei Dachfarben; das Biom ändert nur die Mischung, die Dachform und die Bäume an der Straße.
 
 | Biom | Wände überwiegend | Dächer | Straßenbäume |
 | --- | --- | --- | --- |
@@ -195,10 +196,8 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 
 | Anlage | Aussehen | Wo | Wem |
 | --- | --- | --- | --- |
-| Sortierzentrum der Staatspost | realistisch klein: eine lange Halle mit Torreihe, Hof mit Aufliegern, 1 bis 2 Blöcke | genau eines je Stadt, am Stadtrand (Keith, 10.12.2026) | Staatspost |
-| Sortierhalle des Spielers | Halle in Rasterlänge mit Torreihe, Hochregallager als eigener hoher Block, Bürotrakt mit Leitstand, Pförtnerhaus, Lkw-Hof, Fuhrparkhof | eigenes Grundstück | Spieler |
-| Zustellstützpunkt | kleine Halle mit 4 bis 8 Toren | Stadtrand, Gewerbegebiet | Spieler |
-| Filiale | Laden im Erdgeschoss mit Markise in der Firmenfarbe | Häuserzeile | Spieler |
+| Standort der Staatspost mit Sortierung | realistisch klein: eine lange Halle mit Torreihe, Hof mit Aufliegern, 1 bis 2 Blöcke | zum Start eines je Stadt ab 8.000 Einwohnern, am Stadtrand (Keith, 10.12.2026) | Staatspost |
+| Standorte der Firmen | frei gebaut aus Wänden, Räumen und Anlagen, ohne festen Typ: vom Postshop im Erdgeschoss mit Markise in der Firmenfarbe über die kleine Zustellhalle bis zur großen Halle mit Torreihe, Hochregallager, Bürotrakt und Lkw-Hof (`docs/specs/sendungskette.md`) | gemieteter Laden oder eigenes Grundstück | jede Firma |
 | Packstation | Wand mit 1 bis 4 Modulen | Gehweg, Supermarkt-Parkplatz | Spieler |
 | Hafen | Kai mit Portalkränen, Containerstapel, Bahnumschlag, Zollhof mit Schranken und Flaggen, Backsteinspeicher; Schiffe kurz und spielzeughaft, Container in echter Größe | jede Stadt mit Meer in 5 km, mindestens einer je Staat | öffentlich, Terminals kaufbar |
 | Güterbahnhof | Gleisharfe mit bunten Waggons, Portalkran, Lokschuppen, Umschlaghalle mit Lkw-Toren | an der Stammstrecke, mindestens drei Bahnhöfe je Staat | öffentlich, Terminals kaufbar |
@@ -229,7 +228,7 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 ## Himmel, Licht und Wetter
 
 - **Licht:** sonniger Mittag als Maßstab. Warmes Sonnenlicht von links oben, kühles Himmelslicht in den Schattenseiten, Schatten weich, kurz und warm violett-braun, nie schwarz.
-- **Tag und Nacht** laufen nach der Ortszeit des Blickpunkts. Nachts leuchten Laternen und Fenster, Städte sind aus der Ferne warme Lichtfelder. Vorschlag (Frage 5): Die Nacht ist ein tiefes Blau und bleibt lesbar, Abnahmebilder entstehen immer am Mittag.
+- **Tag und Nacht** laufen nach der Ortszeit des Blickpunkts. Nachts leuchten Laternen und Fenster, Städte sind aus der Ferne warme Lichtfelder. Die Nacht ist ein tiefes Blau mit warmen Lichtern und bleibt lesbar, Abnahmebilder entstehen immer am Mittag (Keith, 10.12.2026).
 - **Kein Dunst und kein Nebel.** Nur ein schmaler Verlauf ins Himmelblau im letzten Drittel vor dem Horizont und der Atmosphärensaum aus dem All.
 - **Wolken:** kantige weiße Klumpen auf 2.000 m, Unterseite kühl getönt, bei Sturm schiefergrau, nie lila. Sie werfen Schatten, lösen sich nahe der Kamera auf und bedecken höchstens 40 Prozent des Bildes.
 - **Wetter** kommt aus der Simulation: Wolken ziehen mit dem Wind, Rauch steigt aus Schloten, Regen fällt, Schaumkronen im Sturm.
@@ -257,10 +256,10 @@ Der Zoom ist stufenlos; die fünf Bereiche sind Namen für Abschnitte des Kamera
 | Code | Gelände, Felder, Wald und alle Bäume, Felsen, Schilf, Straßen, Gleise, Kai, Brücken, Hauskörper, Dächer, Fenster, Hallen, Scheunen, Heustadel, Hochsitz, Stege, Container, Pakete, Förderbänder, Zäune, Hecken, Laternen, Poller, Bänke, Marktstände, Brunnen, Wolken, Wasser |
 | Tripo | Fahrzeuge, Schiffe, Züge, Flugzeuge, Figuren, Wahrzeichen, Kräne, Geräte, Schmuckteile der Fassaden, geformte Straßenmöbel, Windmühle, Wassermühle, Leuchtturm, Almhütte |
 
-- Alle Farben kommen aus der festen Palette mit 29 Farben. Fahrzeuge haben ein Lackmaterial, das je Exemplar gefärbt wird.
+- Alle Farben kommen aus der festen Palette mit 34 Farben. Fahrzeuge haben ein Lackmaterial, das je Exemplar gefärbt wird.
 - Jedes Modell liegt als GLB vor, nachbearbeitete zusätzlich als Blender-Datei. Per Code gebaute Teile werden als GLB exportiert.
 - Jede Tripo-Charge braucht Keiths Freigabe mit Kosten. Bis ein Modell geliefert ist, steht an seiner Stelle ein Kasten in Zielgröße.
-- Die Farbklänge der Biome nennen Töne, die es in der Palette nicht gibt (Weizengelb, Blaugrün, Birkengelbgrün, Moosocker, Smaragd, Eisblau, rotbrauner Fels). Vorschlag (Frage 7): eine eigene Landschaftspalette nur für Boden und Flächen.
+- Die Farbklänge der Biome nennen Töne, die es in der Palette nicht gibt (Weizengelb, Blaugrün, Birkengelbgrün, Moosocker, Smaragd, Eisblau, rotbrauner Fels). Dafür gibt es eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen; Modelle bleiben bei den 34 Farben (Keith, 10.12.2026). Die Töne legt der Landschafts-Thread fest.
 
 ## Daten und Zuständigkeit
 
@@ -287,11 +286,13 @@ Jede Fläche außerhalb von Gebäuden hat eine Art. Die Simulation liefert die F
 2. Sechs Bilder einer Kamerafahrt aus 60 m, 500 m, 5 km, 30 km, 200 km und 1.000 km ohne sichtbaren Sprung in Farbe oder Form.
 3. Je Biom ein Bild einer Stadt, einer Kulturlandschaft und einer Wildnis; in der Wildnis ist kein Weg, Zaun, Feld oder Haus zu sehen.
 4. Kein Bild verstößt gegen die Verbotsliste des Styleguides.
-5. In jeder Stadt steht genau ein Sortierzentrum der Staatspost; kein Industrieblock grenzt an einen Wohnblock.
+5. In jeder Stadt ab 8.000 Einwohnern steht zum Start ein Standort der Staatspost mit Sortierung; kein Industrieblock grenzt an einen Wohnblock.
 
-## Offene Fragen an Keith
+## Entscheidungen vom 10.12.2026
 
-| Nr. | Frage | Empfehlung |
+Keith hat alle acht Fragen wie empfohlen entschieden.
+
+| Nr. | Frage | Entscheidung |
 | --- | --- | --- |
 | 1 | Sehen Städte in jedem Biom gleich aus? | Dieselben vier Wandfarben und zwei Dachfarben überall. Das Biom ändert nur Mischung, Dachform und Straßenbäume (Tabelle unter „Städte“). Bunte mediterrane Fassaden entfallen. |
 | 2 | Wie viel Land ist Kulturland? | 4 bis 10 km um Städte, 1,5 km um Dörfer, 500 m beidseits der Fernstraßen. Der Rest, etwa zwei Drittel des Landes, ist Wildnis. |
@@ -299,7 +300,7 @@ Jede Fläche außerhalb von Gebäuden hat eine Art. Die Simulation liefert die F
 | 4 | Bleibt die Ringstraße ab 6.000 Einwohnern? | Nein als Pflicht. Große Städte ab 15.000 Einwohnern dürfen einen unregelmäßigen Grünzug auf Teilen eines alten Walls haben. Entschieden wird am 2D-Plan der neuen Stadtgenerierung. |
 | 5 | Wie sieht die Nacht aus? | Tag und Nacht bleiben. Die Nacht ist ein tiefes Blau mit warmen Lichtern und bleibt lesbar; Abnahmebilder entstehen am Mittag. |
 | 6 | Was ist reine Kulisse? | Zusätzlich zu Seilbahn, Stausee und Windrädern auch Frachtkahn, Seilfähre, Fischkutter, Lawinengalerie und alle Tiere. Tunnel gibt es vorerst nicht. |
-| 7 | Woher kommen die Bodenfarben der Biome? | Eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen. Modelle bleiben bei den 29 Farben. |
+| 7 | Woher kommen die Bodenfarben der Biome? | Eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen. Modelle bleiben bei den 34 Farben. |
 | 8 | Was geschieht mit überholten Stellen in den Konzepten? | Konzepte bleiben als Verlauf erhalten und bekommen oben einen Hinweis, was überholt ist. In Specs und Design-Dokument wird wirklich gelöscht. |
 
 ## Bereinigt am 10.12.2026

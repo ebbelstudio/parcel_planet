@@ -1,13 +1,13 @@
 # Raster-Editor
 
-Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster baut: Sortierzentren, Fahrzeug-Innenräume, Waggons, Filialen, Frachtterminals und die Räume für Arbeitsbedingungen. Bedienung, Regeln und Vorlagen sind überall gleich. Die Logik bekommt einen eigenen Crate `editor` engine-unabhängig neben `sim`, die Darstellung im Client. Der Name `grid` ist seit 08.12.2026 vergeben: `engine/grid` ist das globale Bauraster der Kugel (`docs/konzepte/bauraster.md`), auf dem der Editor aufsetzt. Zuständig: Thread "Sortierzentren und Förderbänder", der Fahrzeug-Thread nutzt ihn.
+Ein einziger Raster-Editor dient für alles, was der Spieler auf einem Raster baut: Sortierzentren, Fahrzeug-Innenräume, Waggons, Filialen, Frachtterminals und die Räume für Arbeitsbedingungen. Bedienung, Regeln und Vorlagen sind überall gleich. Seit dem 10.12.2026 zieht der Spieler die Hülle eines Gebäudes frei (Wände, Räume, Etagen; `sendungskette.md`, „Freies Bauen“); der Raster-Editor setzt die Anlagen in diese Räume und auf die Höfe. Feste Gebäudetypen gibt es nicht. Die Logik bekommt einen eigenen Crate `editor` engine-unabhängig neben `sim`, die Darstellung im Client. Der Name `grid` ist seit 08.12.2026 vergeben: `engine/grid` ist das globale Bauraster der Kugel (`docs/konzepte/bauraster.md`), auf dem der Editor aufsetzt. Zuständig: Thread "Sortierzentren und Förderbänder", der Fahrzeug-Thread nutzt ihn.
 
 ## Einsatzorte
 
 | Einsatz | Zelle | Ebenen | Besonderheit |
 | --- | --- | --- | --- |
 | Sortierzentrum | 1 m | bis 4, je 2,5 m hoch | Förderbänder, Ladezonen, Straßenelemente, Gleisanschluss |
-| Filiale, Abholpunkt | 1 m | 1 | Schalter, Regale, Packstation-Fächer |
+| Annahmestelle (Raum mit Schalter, gemieteter Laden) | 1 m | 1 | Schalter, Regale, Packstation-Fächer; auf Knopfdruck automatisch ausstattbar |
 | Fahrzeug-Innenraum | 0,5 m | 1 bis 2 | Regale, Paletten, Kühlfächer, gesicherte Fächer |
 | Waggon | 0,5 m | 1 bis 2 | zusätzlich Sortierplätze für Bahnpost |
 | Fuhrparkhof | 1 m | 1 | Stellplätze, Zapfsäulen, Ladepunkte, Werkstattplätze für eigene Fahrzeuge (`fuhrpark.md`) |

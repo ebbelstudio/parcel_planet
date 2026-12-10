@@ -550,7 +550,8 @@ fn skew_row(lots: &[Lot], square: &CellRect, corner: usize, m: i32, deep: i32) -
         .iter()
         .map(|&(_, w)| (w * 1000 + m * DIAGONAL - 1) / (m * DIAGONAL))
         .collect();
-    while steps.iter().sum::<i32>() > room {
+    // (No room at all beside the corner: no step is left.)
+    while !steps.is_empty() && steps.iter().sum::<i32>() > room {
         steps.pop();
     }
     if steps.is_empty() {
@@ -1278,7 +1279,7 @@ mod tests {
                 if let Some(clear) = cut.clear {
                     keep_clear(&mut lots, &clear, 60);
                 }
-                if let Some((square, corner, deep)) = cut.skew {
+            if let Some((square, corner, deep)) = cut.skew {
                     // Along the diagonal the plots are turned to face it:
                     // rectangles on points of the grid, inside the half
                     // of the square the block keeps, side by side.

@@ -4,12 +4,12 @@ import { existsSync } from 'node:fs';
 import { buildPrompt, listModelIds, loadModel, loadStyle } from '../src/config.mjs';
 import { Palette, hexToRgb } from '../src/palette.mjs';
 import { connectedComponents, bbox, trisPoints } from '../src/mesh.mjs';
-import { findWheels, fitScale, outputPath } from '../src/process.mjs';
+import { cutWheels, findWheels, fitScale, outputPath } from '../src/process.mjs';
 import { NAME_RE, checkModel } from '../src/check.mjs';
 
 test('every palette colour maps onto itself', () => {
   const p = Palette.load();
-  assert.equal(p.colors.length, 29);
+  assert.equal(p.colors.length, 34);
   p.colors.forEach((c, i) => assert.equal(p.nearest(...c.rgb), i, c.id));
 });
 
@@ -260,4 +260,24 @@ test('dilation fills the background between UV islands with island colours', asy
   for (let i = 0; i < size * size; i++) rgba.set(mask[i] ? [200, 80, 60, 255] : [40, 90, 60, 255], i * 4);
   const out = dilate(rgba, trimRims(rgba, mask, size), size);
   for (let i = 0; i < size * size; i++) assert.deepEqual([...out.subarray(i * 4, i * 4 + 3)], [200, 80, 60], `texel ${i}`);
+});
+
+test('welded wheels: dark low faces at the corners become wheels, the body stays', () => {
+  // body 2 x 1.5 x 4 m, one dark quad low at each corner, one dark window high up
+  const quad = (x, y, z, dark) => [
+    { p: [[x, y, z], [x, y + 0.2, z], [x, y, z + 0.2]], dark },
+    { p: [[x, y + 0.2, z], [x, y + 0.2, z + 0.2], [x, y, z + 0.2]], dark },
+  ];
+  const faces = [
+    ...[-0.95, 0.95].flatMap((x) => [-1.5, 1.3].flatMap((z) => [...quad(x, 0, z, true), ...quad(x, 0.2, z, true)])),
+    ...quad(0.95, 1.2, 0, true),
+    ...quad(0.95, 0.7, 0, false),
+  ];
+  const box = { min: [-1, 0, -2], center: [0, 0.75, 0], size: [2, 1.5, 4] };
+  const wheels = cutWheels(faces, box);
+  assert.deepEqual(Object.keys(wheels).sort(), ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr']);
+  for (const w of Object.values(wheels)) assert.equal(w.tris.length, 4);
+  assert.ok(wheels.wheel_fl.b.center[0] > 0 && wheels.wheel_fl.b.center[2] > 0, 'front left is +X, +Z');
+  // a wheel that was already found as a part of its own is not cut again
+  assert.deepEqual(Object.keys(cutWheels(faces, box, { wheel_fl: {} })).sort(), ['wheel_fr', 'wheel_rl', 'wheel_rr']);
 });

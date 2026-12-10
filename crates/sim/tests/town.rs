@@ -68,6 +68,8 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             BlockKind::Market | BlockKind::Square => "#d8c9a8",
             BlockKind::Park => "#9cc47a",
             BlockKind::Green => "#b9d49a",
+            BlockKind::Water => "#b9d49a",
+            BlockKind::Rails => "#b5b0a8",
             // Land of a housing block that no plot holds is its common
             // inside: a paved court in the core, trees and grass outside.
             BlockKind::Housing if b.zone == content::Zone::Industry => "#a9afbd",
@@ -82,6 +84,12 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             .map(|q| format!("{},{}", q.0, q.1))
             .collect();
         out += &format!("<polygon points='{}' fill='{fill}'/>\n", pts.join(" "));
+    }
+    for (ways, colour) in [(&st.canals, "#7fb3d5"), (&st.rails, "#6b6b6b")] {
+        for w in ways {
+            let pts: Vec<String> = w.pts.iter().map(|q| format!("{},{}", q.0, q.1)).collect();
+            out += &format!("<polyline points='{}' fill='none' stroke='{colour}' stroke-width='{}'/>\n", pts.join(" "), w.width_dm);
+        }
     }
     for p in &st.plots {
         let rect = |w: f64, d: f64, cx: f64, cy: f64| {
@@ -297,6 +305,8 @@ fn dump_city_samples() {
                         BlockKind::Market | BlockKind::Square => json!({"place": "square"}),
                         BlockKind::Park => json!({"leisure": "park"}),
                         BlockKind::Green => json!({"landuse": "grass"}),
+                        BlockKind::Water => json!({"waterway": "canal"}),
+                        BlockKind::Rails => json!({"landuse": "railway"}),
                         BlockKind::Housing => return None,
                     };
                     let mut ring: Vec<_> = b.outline.iter().map(|q| rel(q.0, q.1)).collect();
@@ -540,8 +550,10 @@ fn cities_get_streets_blocks_plots_and_houses() {
         // empty plots between the houses (Keith, 07.12.2026).
         let (per_house, holes) = density(layout);
         assert!(per_house <= 220, "{per_house} dm of built street per house");
+        // (Towns of 5,000 draw between 7 and 36 per mille with the same
+        // values, by the reserve streets at their edge.)
         assert!(
-            holes <= 30,
+            holes <= 40,
             "{holes} per mille of the plots in town are empty"
         );
         // Some yards have a shed, some deep plots a rear house; each
@@ -2032,4 +2044,83 @@ fn plots_along_a_diagonal_street_face_it() {
     }
     println!("{turned} plots turned to a diagonal street");
     assert!(turned >= 8, "{turned} plots along diagonal streets");
+}
+
+/// Five to seven storeys stand in the middle only from 15,000 citizens;
+/// a smaller town has rows of four storeys at most (Keith, 10.12.2026).
+#[test]
+fn only_large_towns_build_high_in_the_middle() {
+    let g = game(5, 4, 60_000);
+    let (small_below, small_max) = g.worldgen().streets.centre.small_town_storeys;
+    assert!(small_below > 0 && small_max > 0);
+    let (mut large, mut small) = (0, 0);
+    for (city, st) in g.state().cities.iter().zip(&g.state().streets) {
+        let rows = st.plots.iter().filter(|p| p.building.is_some() && p.attached && !p.landmark);
+        let highest = rows.map(|p| p.storeys).max().unwrap_or(0);
+        if city.population < small_below {
+            small += 1;
+            assert!(highest <= small_max, "town of {} citizens has {highest} storeys", city.population);
+        } else {
+            large += 1;
+            assert!((5..=7).contains(&highest), "town of {} citizens has {highest} storeys", city.population);
+        }
+    }
+    assert!(large > 0 && small > 0, "{large} large and {small} small towns");
+}
+
+/// Every town large enough for one has exactly one sorting centre of the
+/// state post, in its trade or industrial estate (Keith, 10.12.2026).
+#[test]
+fn every_town_has_one_sorting_centre_of_the_state_post() {
+    let g = game(5, 4, 60_000);
+    let id = g.worldgen().sorting_centre.clone().expect("worldgen names the sorting centre");
+    let st = g.state();
+    for (ci, streets) in st.streets.iter().enumerate() {
+        let here: Vec<_> = streets
+            .plots
+            .iter()
+            .filter(|p| p.building.is_some_and(|b| g.content().buildings.keys().nth(usize::from(st.buildings[b as usize].type_index)) == Some(&id)))
+            .collect();
+        let wanted = usize::from(st.cities[ci].population >= g.content().buildings[&id].min_population);
+        assert_eq!(here.len(), wanted, "town {ci} has {} sorting centres", here.len());
+        if wanted == 0 {
+            continue;
+        }
+        let block = here[0].block.expect("stands in a block");
+        assert!(streets.blocks[block as usize].zone >= content::Zone::Trade, "town {ci}: sorting centre outside the estate");
+    }
+}
+
+/// Every town with a railway line has exactly one station, close to
+/// the line (Keith, 10.12.2026).
+#[test]
+fn a_town_with_a_railway_line_has_one_station_at_the_line() {
+    let g = game(5, 4, 60_000);
+    let id = g.worldgen().station.clone().expect("worldgen names the station");
+    let st = g.state();
+    let mut seen = 0;
+    for (ci, streets) in st.streets.iter().enumerate() {
+        let here: Vec<_> = streets
+            .plots
+            .iter()
+            .filter(|p| p.building.is_some_and(|b| g.content().buildings.keys().nth(usize::from(st.buildings[b as usize].type_index)) == Some(&id)))
+            .collect();
+        assert_eq!(here.len(), usize::from(!streets.rails.is_empty()), "town {ci} has {} stations", here.len());
+        let Some(p) = here.first() else { continue };
+        seen += 1;
+        let far = streets
+            .rails
+            .iter()
+            .flat_map(|r| r.pts.windows(2))
+            .map(|w| {
+                let (ax, ay) = (f64::from(w[0].0), f64::from(w[0].1));
+                let (dx, dy) = (f64::from(w[1].0) - ax, f64::from(w[1].1) - ay);
+                let (px, py) = (f64::from(p.x_dm) - ax, f64::from(p.y_dm) - ay);
+                let t = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+                (px - t * dx).hypot(py - t * dy) / 10.0
+            })
+            .fold(f64::MAX, f64::min);
+        assert!(far <= 150.0, "town {ci}: the station stands {far:.0} m from the line");
+    }
+    assert!(seen > 0, "no town with a railway line");
 }
