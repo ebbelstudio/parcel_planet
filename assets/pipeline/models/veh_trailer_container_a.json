@@ -13,5 +13,5 @@
     4000
   ],
   "required_nodes": [],
-  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Carries one 40 ft or two 20 ft containers built by code."
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Carries one 40 ft or two 20 ft containers built by code. Tripo delivered side walls and a drop-side trailer (10.12.2026); the game uses the code-built procgen::estate::container_chassis instead."
 }

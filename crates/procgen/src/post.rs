@@ -171,6 +171,12 @@ mod tests {
         let (bs, bo) = (shut.bounds().unwrap(), open.bounds().unwrap());
         assert!(bo.max[2] > bs.max[2] + 0.3 && bo.size()[0] > bs.size()[0] + 0.5, "{:?} against {:?}", bo.size(), bs.size());
         assert_eq!(container_open(&kit, 7, ContainerSize::Ft20, None, 1, 0.0).positions, shut.positions);
+        // the container chassis is long enough for a forty-foot box and offers it a seat
+        let chassis = crate::estate::container_chassis(&kit);
+        let cb = chassis.bounds().unwrap();
+        assert!(cb.min[1].abs() < 1e-3 && cb.size()[2] >= kit.num("container.ft40.length") && cb.size()[2] < 13.0);
+        let seat = chassis.socket_named("socket_container").expect("seat");
+        assert!((seat.pos[1] - cb.max[1]).abs() < 1e-3 && chassis.triangle_count() <= 600, "{}", chassis.triangle_count());
         for (name, mesh, cap) in [
             ("counter", counter(&kit), 120),
             ("shelf", shelf(&kit, 3, 4), 260),
