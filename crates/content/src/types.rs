@@ -345,6 +345,10 @@ pub struct WorldGen {
     /// type's `min_population` gets exactly one, in its estate.
     #[serde(default)]
     pub sorting_centre: Option<BuildingTypeId>,
+    /// The railway station: every town with a railway line gets exactly
+    /// one, where the line crosses a main road.
+    #[serde(default)]
+    pub station: Option<BuildingTypeId>,
     /// Planets a setup can choose from, by name (`Setup::planet`).
     pub planets: std::collections::BTreeMap<String, PlanetGen>,
     pub terrain: TerrainGen,

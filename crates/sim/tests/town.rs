@@ -2090,3 +2090,37 @@ fn every_town_has_one_sorting_centre_of_the_state_post() {
         assert!(streets.blocks[block as usize].zone >= content::Zone::Trade, "town {ci}: sorting centre outside the estate");
     }
 }
+
+/// Every town with a railway line has exactly one station, close to
+/// the line (Keith, 10.12.2026).
+#[test]
+fn a_town_with_a_railway_line_has_one_station_at_the_line() {
+    let g = game(5, 4, 60_000);
+    let id = g.worldgen().station.clone().expect("worldgen names the station");
+    let st = g.state();
+    let mut seen = 0;
+    for (ci, streets) in st.streets.iter().enumerate() {
+        let here: Vec<_> = streets
+            .plots
+            .iter()
+            .filter(|p| p.building.is_some_and(|b| g.content().buildings.keys().nth(usize::from(st.buildings[b as usize].type_index)) == Some(&id)))
+            .collect();
+        assert_eq!(here.len(), usize::from(!streets.rails.is_empty()), "town {ci} has {} stations", here.len());
+        let Some(p) = here.first() else { continue };
+        seen += 1;
+        let far = streets
+            .rails
+            .iter()
+            .flat_map(|r| r.pts.windows(2))
+            .map(|w| {
+                let (ax, ay) = (f64::from(w[0].0), f64::from(w[0].1));
+                let (dx, dy) = (f64::from(w[1].0) - ax, f64::from(w[1].1) - ay);
+                let (px, py) = (f64::from(p.x_dm) - ax, f64::from(p.y_dm) - ay);
+                let t = ((px * dx + py * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+                (px - t * dx).hypot(py - t * dy) / 10.0
+            })
+            .fold(f64::MAX, f64::min);
+        assert!(far <= 150.0, "town {ci}: the station stands {far:.0} m from the line");
+    }
+    assert!(seen > 0, "no town with a railway line");
+}
