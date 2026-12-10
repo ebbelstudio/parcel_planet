@@ -1,19 +1,19 @@
 {
   "id": "veh_car_mid_b",
-  "object": "European estate car (station wagon) with a long flat roof and an upright tailgate, five doors, body painted in one solid light grey-white, windscreen and all side and rear windows are dark blue-grey glass clearly different from the paint, light grey headlights, dark grey bumpers, separate dark wheels with light grey hubcaps",
+  "object": "estate car after the green estate of referenzen/fahrzeuge/01-fahrzeugblatt (top row, third): long roof with rails, dark inset windows, clean wheel arches",
   "size_m": [
     1.8,
     null,
-    4.7
+    4.6
   ],
   "fit_axis": "box",
-  "target_polycount": 5000,
+  "target_polycount": 8000,
   "firm_colors": {
-    "firm_primary": "snow",
-    "firm_secondary": "conifer"
+    "firm_primary": "sky_blue",
+    "firm_secondary": "rock"
   },
   "wealth": "mid",
-  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours). Tripo: 2,300 triangles before the door cut, which adds about 200.",
+  "_doc": "Version 3 (Keith 10.12.2026: every model after a Firefly reference): Tripo image to model from the crop of the vehicle sheet, 12,000 faces ordered, 8,000 kept; colour of the street reference 05 by palette_remap.",
   "sockets": {
     "socket_driver": [
       0.2,
@@ -21,14 +21,18 @@
       0
     ]
   },
-  "version": 2,
+  "version": 3,
   "palette_remap": {
-    "light": "snow",
-    "plaster_cream": "snow"
+    "conifer": "sky_blue",
+    "foliage_dark": "sky_blue",
+    "sage": "sky_blue",
+    "glass": "concrete",
+    "water_shallow": "concrete",
+    "brick_dark": "shadow"
   },
   "triangles": [
     800,
-    5000
+    9000
   ],
   "texture_size": 1024
 }
