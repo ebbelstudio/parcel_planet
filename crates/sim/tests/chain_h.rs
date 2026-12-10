@@ -255,8 +255,11 @@ fn a_trip_at_home_sees_no_customs() {
     let route = (CityId(from as u16), mode, CityId(to as u16));
     hand_in_unit(&mut g, FirmId(0), UnitId(7000), "container_20", route, shipments(20, c, c, 0))
         .expect("the gate takes it");
-    let events = run_until(&mut g, 8640 * 12, |e| matches!(e.event, Event::UnitUnloaded { .. }));
-    assert!(events.iter().any(|e| matches!(e.event, Event::UnitUnloaded { .. })), "it arrived");
+    let mut events =
+        run_until(&mut g, 8640 * 12, |e| matches!(e.event, Event::VoyageArrived { voyage, .. } if voyage == id));
+    events.extend(run_until(&mut g, 8640, |_| false));
+    let unloaded = events.iter().filter(|e| matches!(e.event, Event::UnitUnloaded { .. })).count();
+    assert_eq!(unloaded, 2, "off the truck at home, off the trip at the far end");
     assert!(!events.iter().any(|e| matches!(e.event, Event::CustomsArrived { .. } | Event::CustomsCleared { .. })));
     assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
 }
