@@ -327,3 +327,29 @@ mod tests {
         assert!((0..6).any(|k| bicycle(&kit, 7, k).colors != bike.colors));
     }
 }
+
+/// Cobbles in rings round a kerb arc: a quarter annulus from radius `r0` to
+/// `r1` round the centre of the arc of [`crate::paving::kerb_corner`] with
+/// radius `r0`, in the same frame, so both are placed alike. The rows run round
+/// the arc: u is the length along the arc at the kerb, v the distance out
+/// from it, so the pattern's rows follow the bend as on old streets.
+pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32) -> Mesh {
+    use crate::pattern::Pattern;
+    let mut m = Mesh::new();
+    let color = kit.color("paving.cobble");
+    let n = kit.num("paving.corner_segments").max(2.0) as usize * 2;
+    let at = |r: f32, k: usize| {
+        let a = std::f32::consts::FRAC_PI_2 * k as f32 / n as f32;
+        [-r0 + r * a.sin(), 0.0, -r0 + r * a.cos()]
+    };
+    let u = |k: usize| r0 * std::f32::consts::FRAC_PI_2 * k as f32 / n as f32;
+    let v = r1 - r0;
+    for k in 0..n {
+        let (a0, a1, b0, b1) = (at(r0, k), at(r0, k + 1), at(r1, k), at(r1, k + 1));
+        let (ua, ub) = (u(k), u(k + 1));
+        // faces up: wound so the normal points to +Y
+        m.tri_patterned([a0, b0, b1], color, Pattern::CobbleRows, [[ua, 0.0], [ua, v], [ub, v]]);
+        m.tri_patterned([a0, b1, a1], color, Pattern::CobbleRows, [[ua, 0.0], [ub, v], [ub, 0.0]]);
+    }
+    m
+}

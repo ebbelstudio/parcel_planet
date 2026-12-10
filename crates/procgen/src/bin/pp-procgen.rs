@@ -120,6 +120,10 @@ fn main() {
             props.push(("paving_strip_10".into(), procgen::paving::strip(&kit, 10.0)));
             props.push(("tram_track_10".into(), procgen::paving::tram_track(&kit, 10.0)));
             props.push(("kerb_corner".into(), procgen::paving::kerb_corner(&kit, 3.0, 6.0)));
+            // the wide kerb arc of an old junction (referenzen/stadtbild/05: about
+            // 8 m) and cobbles in rings round it out to 18 m
+            props.push(("kerb_corner_8".into(), procgen::paving::kerb_corner(&kit, 8.0, 9.0)));
+            props.push(("cobble_ring_8".into(), procgen::street::cobble_ring(&kit, 8.0, 18.0)));
             props.push(("crosswalk_8".into(), procgen::town::crosswalk(&kit, 8.0, kit.num("road.paint_lift"))));
             for v in 0..5 {
                 props.push((format!("bicycle_{v}"), procgen::street::bicycle(&kit, seed, v)));

@@ -31,7 +31,7 @@
  "ground": [
   {
    "rect": [
-    1,
+    6,
     -3,
     130,
     13.2
@@ -44,12 +44,12 @@
    "rect": [
     -2,
     -3,
-    1,
-    10.2
+    6,
+    5.2
    ],
    "color": "#C9C3B8",
    "y": 0.0,
-   "_": "beside the round kerb corner (kerb_corner fills the quarter circle)"
+   "_": "sidewalk above the centre of the kerb arc (kerb_corner_8 fills the rounded corner)"
   },
   {
    "rect": [
@@ -315,7 +315,7 @@
   },
   {
    "model": "props:kerb_10",
-   "x": 9,
+   "x": 12,
    "z": 13.2,
    "y": -0.15
   },
@@ -380,12 +380,12 @@
    "y": -0.15
   },
   {
-   "model": "props:kerb_corner",
+   "model": "props:kerb_corner_8",
    "x": -2.0,
    "z": 13.2,
    "yaw": 270,
    "y": -0.15,
-   "_": "round kerb into the side street"
+   "_": "round kerb into the side street, radius 8 m as on the reference"
   },
   {
    "model": "props:crosswalk_8",
@@ -504,8 +504,8 @@
   },
   {
    "model": "props:post_lantern",
-   "x": 2.7,
-   "z": 12.7
+   "x": 2.9,
+   "z": 12.0
   },
   {
    "model": "props:post_lantern",
@@ -519,18 +519,18 @@
   },
   {
    "model": "props:bollard",
-   "x": -1.6,
-   "z": 9.4
+   "x": -1.14,
+   "z": 7.8
   },
   {
    "model": "props:bollard",
-   "x": -1.0,
-   "z": 10.9
+   "x": 0.63,
+   "z": 10.57
   },
   {
    "model": "props:bollard",
-   "x": 0.5,
-   "z": 12.4
+   "x": 3.4,
+   "z": 12.34
   },
   {
    "model": "props:bollard",
@@ -1376,6 +1376,21 @@
    "z": 18.2,
    "y": -0.147,
    "_": "cobbles round the kerb corner up to the crossing"
+  },
+  {
+   "model": "props:cobble_ring_8",
+   "x": -2.0,
+   "z": 13.2,
+   "yaw": 270,
+   "y": -0.147,
+   "_": "cobbles in rings round the kerb arc"
+  },
+  {
+   "model": "props:cobbles_10x15",
+   "x": 8,
+   "z": 6.45,
+   "y": 0.003,
+   "_": "band starts at the van rear, as on the reference"
   }
  ],
  "sun": [
