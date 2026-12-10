@@ -16,6 +16,11 @@ use warnings;
 use Fcntl qw(:flock);
 
 my $sccache = '/opt/homebrew/bin/sccache';
+# Hide cargo's jobserver from sccache: a sccache server started by this run
+# would take over the jobserver of this one cargo and keep it after cargo
+# ends. Lost tokens then left the shared server compiling one crate at a time
+# for every worktree (seen 10.12.2026). Without it the server uses all cores.
+delete @ENV{qw(CARGO_MAKEFLAGS MAKEFLAGS MFLAGS)} if -x $sccache;
 my @cmd = -x $sccache ? ($sccache, @ARGV) : @ARGV;
 
 if (!$ENV{PP_BUILD_PRIORITY} && grep { $_ eq '--crate-name' } @ARGV) {
