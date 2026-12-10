@@ -407,6 +407,7 @@
         "estate.sign_h": 3.6,
         "estate.trailer_w": 2.55,
         "estate.trailer_len": 13.6,
+        "estate.chassis_len": 12.4,
         "estate.trailer_h": 4.0,
         "estate.trailer_floor": 1.25,
         "estate.wheel_r": 0.5,

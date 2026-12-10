@@ -341,6 +341,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             add(format!("pg_estate_semi_{i}"), &|| semi_truck(kit, seed, i));
         }
         add("pg_estate_trailer".into(), &|| trailer(kit, seed, 1));
+        add("pg_container_chassis".into(), &|| container_chassis(kit));
         add("pg_estate_box_truck".into(), &|| box_truck(kit, seed, 1, kit.num("estate.box_truck_len")));
         add("pg_estate_van".into(), &|| box_truck(kit, seed, 2, kit.num("estate.van_len")));
         add("pg_estate_cage_box".into(), &|| cage_box(kit, seed, 1, 2));
