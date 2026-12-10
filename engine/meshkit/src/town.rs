@@ -538,15 +538,20 @@ pub fn park_bench(kit: &Kit) -> Mesh {
     let (len, seat) = (kit.num("park.bench_length"), kit.num("park.bench_seat"));
     let (wood, foot) = (kit.color("park.bench_wood"), kit.color("park.bench_foot"));
     let half = len / 2.0 - 0.15;
+    // slim dark frames: two legs, a rail under the seat, the back's stay
+    let t = kit.num("park.bench_frame");
     for x in [-half, half] {
-        m.bevel_box([x - 0.05, 0.0, -0.22], [x + 0.05, seat, 0.2], 0.015, foot, false);
-        m.beam([x, seat, -0.2], [x, seat + 0.42, -0.26], 0.06, foot);
+        for z in [-0.2, 0.17] {
+            m.beam([x, 0.0, z], [x, seat, z], t, foot);
+        }
+        m.beam([x, seat - t / 2.0, -0.2], [x, seat - t / 2.0, 0.17], t, foot);
+        m.beam([x, seat, -0.2], [x, seat + 0.46, -0.27], t, foot);
     }
-    for z in [-0.12, 0.04, 0.18] {
-        m.cuboid([-len / 2.0, seat, z - 0.06], [len / 2.0, seat + 0.04, z + 0.06], wood, false);
+    for z in [-0.13, -0.02, 0.09, 0.2] {
+        m.cuboid([-len / 2.0, seat, z - 0.045], [len / 2.0, seat + 0.035, z + 0.045], wood, false);
     }
-    for y in [0.18, 0.34] {
-        m.cuboid([-len / 2.0, seat + y, -0.27], [len / 2.0, seat + y + 0.09, -0.23], wood, false);
+    for y in [0.14, 0.26, 0.38] {
+        m.cuboid([-len / 2.0, seat + y, -0.275 - y * 0.03], [len / 2.0, seat + y + 0.08, -0.24 - y * 0.03], wood, false);
     }
     m
 }
@@ -854,13 +859,31 @@ pub fn chimney(kit: &Kit, seed: u64, kind: Chimney, h: f32, key: u64) -> Mesh {
 
 // ---------------------------------------------------------------- squares and avenues
 
-/// Tree grate of an avenue tree: a dark square of soil in a stone frame,
-/// lying on the sidewalk around the trunk.
+/// Tree grate of an avenue tree: a dark iron grid over the soil in a stone
+/// frame, lying on the sidewalk around the trunk.
 pub fn tree_grate(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let s = kit.num("street.grate_size") / 2.0;
-    m.cuboid([-s, 0.0, -s], [s, 0.03, s], kit.color("street.grate_frame"), false);
-    m.cuboid([-s + 0.12, 0.0, -s + 0.12], [s - 0.12, 0.045, s - 0.12], kit.color("street.grate_soil"), false);
+    let (frame, soil, iron) = (kit.color("street.grate_frame"), kit.color("street.grate_soil"), kit.color("street.grate_iron"));
+    m.cuboid([-s, 0.0, -s], [s, 0.03, s], frame, false);
+    let i = s - 0.1;
+    m.cuboid([-i, 0.0, -i], [i, 0.035, i], soil, false);
+    // bars both ways, a ring left open around the trunk
+    let n = kit.num("street.grate_bars").max(2.0) as usize;
+    let (w, hole) = (kit.num("street.grate_bar"), kit.num("street.grate_hole"));
+    for k in 0..=n {
+        let c = -i + 2.0 * i * k as f32 / n as f32;
+        for (a, b) in [(-i, -hole), (hole, i)] {
+            if c.abs() < hole {
+                m.cuboid([c - w / 2.0, 0.035, a], [c + w / 2.0, 0.05, b], iron, false);
+                m.cuboid([a, 0.035, c - w / 2.0], [b, 0.05, c + w / 2.0], iron, false);
+            }
+        }
+        if c.abs() >= hole {
+            m.cuboid([c - w / 2.0, 0.035, -i], [c + w / 2.0, 0.05, i], iron, false);
+            m.cuboid([-i, 0.035, c - w / 2.0], [i, 0.05, c + w / 2.0], iron, false);
+        }
+    }
     m
 }
 
@@ -868,8 +891,13 @@ pub fn tree_grate(kit: &Kit) -> Mesh {
 pub fn bollard(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (h, r) = (kit.num("street.bollard_height"), kit.num("street.bollard_radius"));
-    m.cylinder([0.0, 0.0, 0.0], r, r * 0.85, h, 6, kit.color("street.frame"), true);
-    m.cylinder([0.0, h * 0.78, 0.0], r * 1.15, r * 1.15, h * 0.08, 6, kit.color("street.steel"), true);
+    let dark = kit.color("street.frame");
+    // a foot ring, a slim shaft, a neck ring and a rounded head
+    m.cylinder([0.0, 0.0, 0.0], r * 1.35, r * 1.2, h * 0.06, 8, dark, true);
+    m.cylinder([0.0, h * 0.06, 0.0], r * 0.8, r * 0.7, h * 0.72, 8, dark, false);
+    m.cylinder([0.0, h * 0.78, 0.0], r * 1.05, r * 1.05, h * 0.04, 8, kit.color("street.steel"), true);
+    m.cylinder([0.0, h * 0.82, 0.0], r * 0.7, r * 1.0, h * 0.08, 8, dark, false);
+    m.cylinder([0.0, h * 0.9, 0.0], r * 1.0, r * 0.45, h * 0.1, 8, dark, true);
     m
 }
 
@@ -877,9 +905,14 @@ pub fn bollard(kit: &Kit) -> Mesh {
 pub fn litter_bin(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let h = kit.num("street.bin_height");
-    m.cylinder([0.0, 0.0, 0.0], 0.04, 0.04, h * 0.4, 5, kit.color("street.frame"), false);
-    m.cylinder([0.0, h * 0.35, 0.0], 0.2, 0.24, h * 0.65, 7, kit.color("street.bin"), true);
-    m.cylinder([0.0, h, 0.0], 0.26, 0.2, 0.05, 7, kit.color("street.frame"), true);
+    let (dark, body) = (kit.color("street.frame"), kit.color("street.bin"));
+    // a foot plate, a slim post, the tub, a lid ring over a dark opening
+    m.cylinder([0.0, 0.0, 0.0], 0.12, 0.1, 0.03, 8, dark, true);
+    m.cylinder([0.0, 0.03, 0.0], 0.03, 0.03, h * 0.35, 6, dark, false);
+    m.cylinder([0.0, h * 0.33, 0.0], 0.17, 0.2, h * 0.6, 10, body, true);
+    m.cylinder([0.0, h * 0.4, 0.0], 0.205, 0.21, 0.03, 10, dark, true);
+    m.cylinder([0.0, h * 0.93, 0.0], 0.21, 0.21, 0.04, 10, dark, true);
+    m.cylinder([0.0, h * 0.93 + 0.04, 0.0], 0.16, 0.16, 0.006, 10, kit.color("street.grate_iron"), true);
     m
 }
 
@@ -898,14 +931,24 @@ pub fn planter(kit: &Kit, seed: u64, key: u64) -> Mesh {
     let mut m = Mesh::new();
     let mut rng = Rng::for_object(seed, "planter", &[key]);
     let s = kit.num("street.planter_size") / 2.0;
-    m.bevel_box([-s, 0.0, -s], [s, 0.5, s], 0.05, kit.color("street.planter"), false);
-    m.cuboid([-s + 0.08, 0.5, -s + 0.08], [s - 0.08, 0.52, s - 0.08], kit.color("street.grate_soil"), false);
-    m.blob([0.0, 0.72, 0.0], [s * 0.85, 0.3, s * 0.85], &mut rng, 0.12, kit.color("street.planter_green"));
+    let tub = kit.color("street.planter");
+    // a tub on a recessed plinth, widening to a rim, soil inside
+    m.cuboid([-s * 0.8, 0.0, -s * 0.8], [s * 0.8, 0.06, s * 0.8], kit.darker(tub, 1), false);
+    m.bevel_box([-s * 0.9, 0.06, -s * 0.9], [s * 0.9, 0.44, s * 0.9], 0.04, tub, false);
+    m.bevel_box([-s, 0.44, -s], [s, 0.52, s], 0.02, tub, false);
+    m.cuboid([-s + 0.07, 0.52, -s + 0.07], [s - 0.07, 0.53, s - 0.07], kit.color("street.grate_soil"), false);
+    // a low mound of green, smaller balls around it, flowers on top
+    let green = kit.color("street.planter_green");
+    m.ico_blob([0.0, 0.7, 0.0], [s * 0.6, 0.26, s * 0.6], &mut rng, 0.08, green);
+    for k in 0..4 {
+        let a = std::f32::consts::FRAC_PI_2 * k as f32 + rng.range(0.2, 1.2);
+        m.blob([a.cos() * s * 0.5, 0.62, a.sin() * s * 0.5], [s * 0.32, 0.16, s * 0.32], &mut rng, 0.12, kit.darker(green, k as u8 % 2));
+    }
     let petals = kit.colors("house.flowers");
-    for _ in 0..4 {
+    for _ in 0..6 {
         let (x, z) = (rng.range(-s * 0.6, s * 0.6), rng.range(-s * 0.6, s * 0.6));
         let petal = petals[rng.below(petals.len().max(1))];
-        m.blob([x, 0.95, z], [0.09, 0.07, 0.09], &mut rng, 0.1, petal);
+        m.blob([x, 0.9, z], [0.06, 0.05, 0.06], &mut rng, 0.1, petal);
     }
     m
 }
