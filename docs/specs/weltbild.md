@@ -43,6 +43,7 @@ Alle Bilder liegen unter referenzen/ im Hauptordner und nicht in git.
 | Industriegebiet | stadtbild/02-industriegebiet | Stadt |
 | Feldflur, Forst, Flusstal, Almtal, Küste mit Fischerhafen | landschaft/01, 02, 11, 12, 13 | Kulturland |
 | Wilder Fluss, Hochgebirge, wilde Küste, nordische Wildnis, Trockenland, Tropenküste, Polareis, See und Moor | landschaft/03 bis 10 | Wildnis |
+| Bäume, Büsche, Felsen und Totholz je Biom | landschaft/14 bis 18 | Objektblatt |
 | Bauteile, Sortierzentrum innen | logistik/01, 02 | Schnitt, 16:9 |
 | Containerhafen, Frachtflughafen, Güterbahnhof | logistik/03, 04, 05 | Stadt |
 | Fahrzeuge, Figuren | fahrzeuge/01, 02, pops/01 | Objektblatt |
@@ -90,6 +91,23 @@ Regeln für alle Naturräume:
 - **Ufer wechseln.** Auf kurzer Strecke folgen Schilf, Sand, Fels und überhängende Bäume; an der Küste Steilwand, Bucht, Düne und Lagune.
 - **Gebirge zeigt Höhenstufen:** Talwiese, Tannenwald, Baumgrenze als klare Linie, Matten, Schutt, Fels, Schnee in großen ebenen Facetten. Die höchsten Berge sind 2.500 m hoch.
 - **Tiere beleben die Fläche:** kleine Gruppen je Biom, maßstäblich und sparsam (Rehe, Störche, Steinböcke, Elche, Antilopen, Papageien, Robben). Sie sind Kulisse.
+
+### Regionsansichten und Naturobjekte
+
+Die vier Regionsansichten zoom/04 bis zoom/07 zeigen je Biom eine Region aus 8 km mit genau einer kleinen Stadt, sonst Wildnis. Fünf Objektblätter zeigen die einzelnen Naturobjekte; sie sind die Vorlage für die Code-Modelle und die Assetliste.
+
+| Blatt | Biom | Bäume | Kleinpflanzen | Felsen und Totholz |
+| --- | --- | --- | --- | --- |
+| landschaft/14 | Gemäßigt | Eiche, Buche, Pappel, Linde, Birke, Weide, Apfelbaum, Fichte, Kiefer, Herbstbaum | Büsche, Hecke, Schilf, Gras, Blumen, Farn | Findlinge, Kiesel, Stamm, Stumpf, Holzstapel, Biberdamm |
+| landschaft/15 | Nordisch | Fichten, Tanne, Kiefer, Lärche, Birken, Schneefichte, toter Baum, Eberesche | Wacholder, Heide, Beerenstrauch, Rentiermoos, Wollgras, Schilf | Granitblöcke mit Moos und Schnee, Stamm, Stumpf, Treibholz |
+| landschaft/16 | Trocken | Schirmakazie, Flaschenbaum, Zypresse, Olive, Pinie, toter Baum, Dattelpalme | Kakteen (Säule, Kugel, Feige), Agave, Yucca, Trockenbüsche, Steppengras, Steppenläufer, Dornbusch | Sandsteinsäule, Tafelfels, Sandblöcke, Geröll, Totholz |
+| landschaft/17 | Tropisch | Kokospalme, Fächerpalme, Urwaldriese mit Brettwurzeln, Bananenstaude, Mangrove, Bambus, Baumfarn, Blütenbaum, Lianenbaum, Papaya | Dschungelbüsche, Hibiskus, Taro, Elefantengras | Vulkanfels, Moosfels, Strandstein, Koralle, Palmstamm, Kokosnüsse, Treibholz |
+| landschaft/18 | Gebirge und Eis | Bergfichte, Zirbe, Lärche, Wetterkiefer, Latsche, Schneefichte | Alpenrose, Enzian, Edelweiß, Berggras, Moos | Felsnadel, Felsplatte, Blöcke, Geröll, Schneefels, Wasserfallstufe; Eisberg, Eisscholle, Gletscherblock, Schneewehe, Eissplitter |
+
+- **Bäume sind wenige große Facettenkörper:** Laubkronen aus ein bis fünf Vielflächnern, Nadelbäume als gestapelte Kegel, Stämme kurz und einfarbig.
+- **Kleinpflanzen dürfen feiner sein,** bleiben aber einfarbig je Blatt und ohne Textur.
+- **Felsen tragen die Biomfarbe:** grau im gemäßigten und nordischen Raum, Terrakotta und Sand im Trockenen, dunkel im Tropischen, Schiefergrau und Rotbraun im Gebirge.
+- **Nicht übernommen wird:** die runden Bewässerungsfelder in zoom/05 (Felder bleiben eckig und folgen dem Raster) und die schwarze Kiefer in Blatt 14 (Kiefern sind dunkelgrün).
 
 ## Die Folge der Räume
 
