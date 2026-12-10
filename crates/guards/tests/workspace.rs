@@ -72,6 +72,7 @@ fn game_logic_crates_deny_float_arithmetic() {
         "engine/buildkit/src/lib.rs",
         "engine/townkit/src/lib.rs",
         "engine/flow/src/lib.rs",
+        "engine/packing/src/lib.rs",
     ] {
         assert!(
             read(lib).contains("#![deny(clippy::float_arithmetic)]"),

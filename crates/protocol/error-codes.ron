@@ -242,6 +242,12 @@
         details: "Porto, Miete, Lohn, Gebühr oder Vertragszahlung der Sendungskette ohne Buchung zwischen zwei Konten im Hauptbuch. Buchung über das vorhandene Hauptbuch statt direkter Änderung des Kontostands.",
     ),
     (
+        code: "E-SIM-0140",
+        system: "sim",
+        summary: "Treue außerhalb ihres Bereichs oder Ruf passt nicht zur Treue (loyalty.in_range).",
+        details: "Eine Treue liegt außerhalb von loyalty.min bis loyalty.max aus balance/delivery.ron, oder Summe und Zahl des Rufs je Firma und Staat stimmen nicht mit den einzelnen Treuewerten überein. Treue ändert nur change_loyalty in crates/sim/src/chain/delivery.rs.",
+    ),
+    (
         code: "E-UI-0001",
         system: "ui",
         summary: "Bedienelement ohne feste UI-ID.",

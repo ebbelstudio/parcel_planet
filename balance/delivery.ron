@@ -1,15 +1,80 @@
-// Spur C der Sendungskette: Bedien- und Tragezeiten, Diebstahl vor der Tür, Regenschaden,
-// Erwartung der Einwohner an die Laufzeit je Paketstufe. Platzhalterwerte bis Spur C sie einstellt.
+// Spur C der Sendungskette: Touren und Zustellung an der Tür (docs/specs/sendungskette.md,
+// Abnahme docs/specs/sendungskette-abnahme/spur-c.md). Startwerte für das Balancing.
+// Zeiten in Millisekunden Straßenzeit: Auf der Uhr dauern sie street_slowdown-mal länger
+// (balance/traffic.ron), wie alles auf der Straße (Keith, 10.12.2026, Rückfrage 29).
 DeliveryBalance(
-    serve_seconds_per_parcel: 60,
-    carry_seconds_per_10m: 8,
-    door_wait_seconds: 45,
-    doorstep_theft_permille_per_day: 20,
-    rain_damage_permille: 100,
-    expected_minutes: [
-        (tier: "letter", minutes: 2880),
-        (tier: "s", minutes: 4320),
-        (tier: "m", minutes: 4320),
-        (tier: "l", minutes: 5760),
-    ],
+    // Schluss am Morgen (Ortszeit, Minute nach Mitternacht): Was später ins Lager kommt,
+    // fährt mit der Tour des nächsten Tages.
+    tour_cutoff_minute: 360,
+    times: StopTimes(
+        cargo_door_ms: 3000,
+        search_ms: 5000,
+        // Zuschlag je Stopp, wenn der Laderaum nicht in Tourfolge sortiert ist.
+        search_unsorted_ms: 20000,
+        load_ms_per_parcel: 4000,
+        ring_ms: 5000,
+        door_wait_ms: 45000,
+        hand_over_ms: 15000,
+        drop_ms: 5000,
+        mailbox_ms: 5000,
+        ramp_ms_per_parcel: 5000,
+        rollcage_move_ms: 60000,
+        locker_ms_per_parcel: 10000,
+        counter_ms_per_parcel: 10000,
+        postbox_empty_ms: 20000,
+        // Gehen mit Last: 1,2 m/s.
+        carry_walk_dm_per_s: 12,
+    ),
+    // Ein Gang trägt bis 32 Zellen zu 125 mm (ein L, zwei M, vier S, acht XS) und 31 kg;
+    // ein einzelnes größeres Paket (XL) geht allein. Briefe eines Stopps zusätzlich in der Hand.
+    carry: CarryLimit(cells: 32, grams: 31000),
+    // Briefe reisen in Briefkisten mit dem Platz eines M-Pakets.
+    letters_per_crate: 200,
+    letter_crate_tier: "m",
+    valuable_add_on: "valuable",
+    // Diebstahl vor der Tür: Wahrscheinlichkeit je Vorbeigehendem und Paket (fester Wurf über
+    // Einwohner und Paket, kein neuer Wurf je Vorbeigehen). Klassen: arm, mittel, wohlhabend.
+    theft: TheftBalance(
+        poor_jobless_permille: 150,
+        class_permille: (10, 0, 0),
+        reach_dm: 40,
+    ),
+    // Regen ab Niederschlagsstufe 2 von 3, länger als 2 Stunden auf der Schwelle.
+    rain: RainBalance(min_precipitation: 2, after_minutes: 120),
+    // Erstattung an den Absender: Porto zurück plus Pauschale je Stufe; Wertsendung höher;
+    // Regenschaden mit kleinerem Satz (Keith, 10.12.2026, Rückfrage 30).
+    refund: RefundBalance(
+        flat: [
+            (tier: "letter", cents: 200),
+            (tier: "xs", cents: 1000),
+            (tier: "s", cents: 2000),
+            (tier: "m", cents: 3000),
+            (tier: "l", cents: 4000),
+            (tier: "xl", cents: 5000),
+        ],
+        valuable_extra: 20000,
+        damage_permille: 500,
+    ),
+    // Treue je Einwohner oder Betrieb und Dienst. Änderung je Zustellung = Zeitanteil + Art.
+    // Zeitanteil = time_weight * (erwartet - tatsächlich) / erwartet, höchstens time_weight
+    // nach oben und time_cap nach unten. Erwartung: gleiche Stadt, Inland, Ausland.
+    loyalty: LoyaltyBalance(
+        min: -100,
+        max: 100,
+        start: 0,
+        time_weight: 4,
+        time_cap: 10,
+        expected_minutes: (1440, 2880, 7200),
+        handed_over: 2,
+        mailbox: 1,
+        ramp: 1,
+        pickup_point: 0,
+        doorstep_taken_in: 0,
+        damaged: -5,
+        stolen: -10,
+    ),
+    // Wertsendung wartet 7 Spieltage an der Annahmestelle, dann zurück an den Absender.
+    pickup_days: 7,
+    // Betriebe und Packstationen: täglich neu eingeplant, nach 5 Tagen zurück.
+    retry_days: 5,
 )

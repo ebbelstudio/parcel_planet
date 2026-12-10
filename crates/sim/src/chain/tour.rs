@@ -4,6 +4,10 @@
 //! the track fills its bodies; names and fields are the contract of track 0
 //! (`protocol::chain::OWNERS`, `docs/katalog.md`).
 
+pub mod cargo;
+pub mod district;
+pub mod timing;
+
 use super::{Cx, Out, not_implemented, stub};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
@@ -46,3 +50,13 @@ pub(crate) fn query_tour_info(_g: &Game, args: &Value) -> Result<Value, QueryErr
 }
 
 // Events of this track: `parcel.collected`, `tour.started`, `tour.stop_done`, `tour.ended`, `route.changed`.
+
+/// Content of the repository, loaded once for the unit tests of the track.
+#[cfg(test)]
+pub(crate) fn test_content() -> std::sync::Arc<content::ContentSet> {
+    static C: std::sync::OnceLock<std::sync::Arc<content::ContentSet>> = std::sync::OnceLock::new();
+    C.get_or_init(|| {
+        std::sync::Arc::new(content::ContentSet::load_repo_default().expect("repository content loads").content)
+    })
+    .clone()
+}

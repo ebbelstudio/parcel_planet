@@ -40,6 +40,8 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0013", "parcel.no_silent_change"),
     ("E-SIM-0014", "capacity.respected"),
     ("E-SIM-0015", "chain.money_booked"),
+    // track C
+    ("E-SIM-0140", "loyalty.in_range"),
 ];
 
 impl Game {

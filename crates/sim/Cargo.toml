@@ -21,6 +21,7 @@ content.workspace = true
 planet.workspace = true
 grid.workspace = true
 blueprint.workspace = true
+packing.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
