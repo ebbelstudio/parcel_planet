@@ -531,8 +531,9 @@
   },
   {
    "model": "props:post_lantern",
-   "x": -1.2,
-   "z": 3.6
+   "x": -0.6,
+   "z": 5.3,
+   "_": "corner lantern, measured in the reference through the scene camera"
   },
   {
    "model": "props:post_lantern",
