@@ -34,7 +34,8 @@ pub struct SiteMap<'t, 'a> {
     height: Vec<i32>,
     /// Made ways laid over the ground: polyline, half width and the kind
     /// of ground they count as.
-    strips: Vec<(Vec<P>, i64, u8)>,
+    /// (The last number is a tag of the caller.)
+    strips: Vec<(Vec<P>, i64, u8, u8)>,
 }
 
 /// Whether `q` lies within `half` of the stretch from `a` to `b`.
@@ -88,8 +89,18 @@ impl<'t, 'a> SiteMap<'t, 'a> {
     /// Lays a made way over the ground: within `half` of the polyline the
     /// ground counts as `kind`, unless it is wetter already. Call before
     /// the first question about the ground.
-    pub fn lay(&mut self, pts: Vec<P>, half: i64, kind: u8) {
-        self.strips.push((pts, half, kind));
+    pub fn lay(&mut self, pts: Vec<P>, half: i64, kind: u8, tag: u8) {
+        self.strips.push((pts, half, kind, tag));
+    }
+
+    /// Tag of the made way a point lies on, banks included.
+    pub fn made_way(&self, p: P) -> Option<u8> {
+        self.made_way_within(p, self.cell / 2)
+    }
+
+    /// Tag of the made way no farther from a point than this.
+    pub fn made_way_within(&self, p: P, bank: i64) -> Option<u8> {
+        self.strips.iter().find(|(pts, half, ..)| pts.windows(2).any(|w| near_stretch(p, w[0], w[1], half + bank))).map(|s| s.3)
     }
 
     fn kind_at(&self, p: P) -> u8 {
@@ -121,7 +132,7 @@ impl<'t, 'a> SiteMap<'t, 'a> {
         let bank = self.cell / 2;
         self.strips
             .iter()
-            .filter(|(pts, half, _)| pts.windows(2).any(|w| near_stretch(p, w[0], w[1], half + bank)))
+            .filter(|(pts, half, ..)| pts.windows(2).any(|w| near_stretch(p, w[0], w[1], half + bank)))
             .map(|s| s.2)
             .max()
             .unwrap_or(0)

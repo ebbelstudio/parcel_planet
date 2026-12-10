@@ -1040,15 +1040,12 @@ pub fn generate(
         };
         let (shop_types, work_types) = (for_town(&wg.shops), for_town(&wg.workplaces));
         let shops = (pop / wg.citizens_per_shop).max(1);
-        let mut jobs = 0u32;
+        // One sorting centre of the state post per town: its jobs count
+        // towards the work the town needs.
+        let sorting = wg.sorting_centre.as_ref().filter(|bt| content.buildings[*bt].min_population <= pop);
+        let mut jobs = sorting.map_or(0, |bt| content.buildings[bt].jobs);
         for _ in 0..shops {
             let (bt, _) = &shop_types[rng.weighted(&shop_types)];
-            let b = &content.buildings[bt];
-            jobs += b.jobs;
-            planned.push((type_index(bt), b.kind, 0, b.jobs));
-        }
-        // One sorting centre of the state post per town.
-        if let Some(bt) = wg.sorting_centre.as_ref().filter(|bt| content.buildings[*bt].min_population <= pop) {
             let b = &content.buildings[bt];
             jobs += b.jobs;
             planned.push((type_index(bt), b.kind, 0, b.jobs));
@@ -1060,6 +1057,10 @@ pub fn generate(
             planned.push((type_index(bt), b.kind, 0, b.jobs));
         }
         rng.shuffle(&mut planned);
+        if let Some(bt) = sorting {
+            let b = &content.buildings[bt];
+            planned.push((type_index(bt), b.kind, 0, b.jobs));
+        }
 
         // Streets and plots, laid out again larger until every building fits.
         // The first main roads follow the long-distance roads and lead to the port.

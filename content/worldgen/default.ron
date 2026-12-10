@@ -19,6 +19,7 @@ WorldGen(
     // Wahrzeichen am Marktplatz ab dieser Einwohnerzahl (nur Städte mit Platz).
     landmarks: [("civic_townhall", 4000), ("civic_church", 4000)],
     // Genau ein kleines Sortierzentrum der Staatspost je Stadt, im Gewerbe am Stadtrand (Keith 10.12.2026).
+    // Ab der Einwohnerzahl min_population des Gebäudetyps (8.000): in kleineren Orten ließ es zu viele Grundstücke leer.
     sorting_centre: Some("post_sorting_centre"),
     // Planeten nach docs/specs/weltkugel.md. Der Planet entsteht aus dem Startwert und wird nie gespeichert.
     // "standard" ist die Spielwelt (Umfang 2.199 km, sechs Staaten mit je vier Städten),

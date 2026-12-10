@@ -358,6 +358,10 @@ pub enum BlockKind {
     /// A small square of the town, laid out by the street net: paved, no
     /// plots; the blocks around it front it.
     Square,
+    /// A canal between its quays.
+    Water,
+    /// A railway line between the lanes beside it.
+    Rails,
 }
 
 /// A block: the area between streets. The outline runs along the street
@@ -483,12 +487,36 @@ pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Si
     let half = radius * 3 / 2 + 1000;
     let mut map = site::SiteMap::new(ground, p, site.face, m, half);
     let made = made_ways(p, rng, site, m, radius, half);
-    for (way, _) in made.iter().flatten() {
+    for (tag, way) in made.iter().enumerate() {
+        let Some((way, _)) = way else { continue };
         let pts = way.pts.iter().map(|&(x, y)| (i64::from(x), i64::from(y))).collect();
-        map.lay(pts, i64::from(way.width_dm) / 2, site::RIVER);
+        map.lay(pts, i64::from(way.width_dm) / 2, site::RIVER, tag as u8);
     }
     let [canal, rail] = made.map(|w| w.map(|(way, _)| way));
-    let net = net::Net::new(&mut map, m, radius, centre_radius);
+    // A street on each bank of the canal, a lane on each side of the line.
+    let cell = i64::from(site.module_m.max(1)) * 10;
+    let mut quays = Vec::new();
+    for (way, class) in [(&canal, RoadClass::Street), (&rail, RoadClass::Lane)] {
+        let Some(way) = way else { continue };
+        let street = i64::from(CityStreets::width_dm(p, class)) / 2;
+        let off = (i64::from(way.width_dm) / 2 + i64::from(p.cell_m) * 5 + street + cell - 1) / cell * cell;
+        for w in way.pts.windows(2) {
+            let (a, b) = ((i64::from(w[0].0), i64::from(w[0].1)), (i64::from(w[1].0), i64::from(w[1].1)));
+            if a.0 != b.0 && a.1 != b.1 {
+                continue;
+            }
+            let vert = a.0 == b.0;
+            let (axis, from, to) = if vert { (a.0, a.1.min(b.1), a.1.max(b.1)) } else { (a.1, a.0.min(b.0), a.0.max(b.0)) };
+            // (both edges of the street on cell lines)
+            quays.extend([-off, off].map(|o| {
+                let c = axis + o;
+                (vert, c + (street - c).rem_euclid(20) * o.signum(), from, to, class)
+            }));
+        }
+    }
+    let cut = canal.is_some() || rail.is_some();
+    let mut net = net::Net::new(&mut map, m, radius, centre_radius);
+    net.quays = quays;
     let (lines, square, estate_seat) = net.build(rng, site);
     // Outside the core a street may end blind: suburbs branch out, they
     // are no closed net.
@@ -503,7 +531,10 @@ pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Si
             i64::from(p.junction_apart_m) * 10,
         ),
         |shape| {
-            geom::length(shape) >= blind
+            // (a town a canal or a railway line cuts keeps its net closed:
+            // no street ends blind on a bank)
+            !cut
+                && geom::length(shape) >= blind
                 && !geom::in_core(
                     shape[shape.len() / 2],
                     m,
@@ -610,6 +641,9 @@ pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Si
             BlockKind::Market
         } else if graph.squares.contains(&(lo, hi)) {
             BlockKind::Square
+        } else if let Some(way) = map.made_way(c).filter(|_| inside(&outline, c)) {
+            // the land between the quays of a canal or a railway line
+            if way == 0 { BlockKind::Water } else { BlockKind::Rails }
         } else if area_dm2 < 600 * 100 {
             BlockKind::Green
         } else {

@@ -51,6 +51,9 @@ struct Street {
     arm: Option<(i64, i64)>,
     /// Runs on over open land and bridges between two built parts.
     through: bool,
+    /// Runs along a canal or a railway line: kept stretch by stretch,
+    /// where land stands on its far side.
+    quay: bool,
 }
 
 /// A quarter of the town: `p` runs along its bands and `q` across them,
@@ -174,6 +177,12 @@ pub struct Net<'s, 't, 'a> {
     apart_slant: i64,
     /// Seams of the building grid south and north of the town (y).
     seams: (i64, i64),
+    /// Streets along the banks of canals and beside railway lines: along
+    /// a column (true) or a row, its axis, its ends and its class.
+    pub quays: Vec<(bool, i64, i64, i64, RoadClass)>,
+    /// The quays as laid: no building land lies across one, it ends at
+    /// the edge of the street (axis, ends, half width).
+    banks: Vec<(bool, i64, i64, i64, i64)>,
 }
 
 impl<'s, 't, 'a> Net<'s, 't, 'a> {
@@ -199,6 +208,8 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             step: 40,
             apart: i64::from(p.junction_apart_m) * 10,
             seams: (i64::MIN / 4, i64::MAX / 4),
+            quays: Vec::new(),
+            banks: Vec::new(),
             site,
         }
     }
@@ -456,6 +467,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             market: false,
             arm: None,
             through: class != RoadClass::Lane,
+            quay: false,
         });
     }
 
@@ -474,7 +486,31 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
             };
             (k, leg)
         });
-        self.blocks.push(Land { a: lo, b: hi, cut });
+        if cut.is_some() {
+            self.blocks.push(Land { a: lo, b: hi, cut });
+            return;
+        }
+        // Land a quay runs through is two pieces of land, one on each side.
+        let mut lands = vec![(lo, hi)];
+        for &(vert, c, a, b, half) in &self.banks {
+            let mut next = Vec::new();
+            for (lo, hi) in lands {
+                let (across, along) = if vert { ((lo.0, hi.0), (lo.1, hi.1)) } else { ((lo.1, hi.1), (lo.0, hi.0)) };
+                if across.0 >= c + half || across.1 <= c - half || along.1 <= a || along.0 >= b {
+                    next.push((lo, hi));
+                    continue;
+                }
+                for (from, to) in [(across.0, c - half), (c + half, across.1)] {
+                    if to - from >= self.step {
+                        next.push(if vert { ((from, lo.1), (to, hi.1)) } else { ((lo.0, from), (hi.0, to)) });
+                    }
+                }
+            }
+            lands = next;
+        }
+        for (a, b) in lands {
+            self.blocks.push(Land { a, b, cut: None });
+        }
     }
 
     /// How far a main road runs from `from` towards `to`: over rivers a
@@ -546,6 +582,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                         market: true,
                         arm: None,
                         through: true,
+                        quay: false,
                     });
                 }
             }
@@ -596,7 +633,18 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 market: false,
                 arm: (len > 0).then_some((o.min(e), o.max(e))),
                 through: true,
+                quay: false,
             });
+        }
+        // Quays: the land on either side of a canal or a railway line is
+        // a block of its own, and the bank a street to walk along.
+        for (vert, c, a, b, class) in std::mem::take(&mut self.quays) {
+            let (lo, hi) = (if vert { m.1 } else { m.0 } - reach, if vert { m.1 } else { m.0 } + reach);
+            let (a, b) = (a.max(lo), b.min(hi));
+            if b - a >= self.apart {
+                self.streets.push(Street { vert, c, a, b, class, market: false, arm: None, through: true, quay: true });
+                self.banks.push((vert, c, a, b, self.half[class.index()]));
+            }
         }
         self.seat_estate(site);
         // Along a diagonal junctions lie as far apart as elsewhere.
@@ -1066,6 +1114,7 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
         };
         let streets = std::mem::take(&mut self.streets);
         let mut lines = Vec::new();
+        let mut quay_lines = Vec::new();
         for s in &streets {
             let mut cuts = vec![s.a, s.b];
             if let Some(j) = self.joints.get(&(u8::from(s.vert), s.c)) {
@@ -1080,6 +1129,13 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                     }
                 }
             }
+            if s.quay {
+                let mut v = s.a + self.apart;
+                while v < s.b {
+                    cuts.push(v);
+                    v += self.apart;
+                }
+            }
             cuts.sort_unstable();
             cuts.dedup();
             let beside = self.half[s.class.index()] + self.step / 2;
@@ -1087,6 +1143,15 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 .windows(2)
                 .map(|w| {
                     let mid = (w[0] + w[1]) / 2;
+                    // (no quay close beside a street of the net: that
+                    // street is the one along the bank)
+                    if s.quay
+                        && streets.iter().any(|o| {
+                            !o.quay && o.vert == s.vert && (o.c - s.c).abs() < self.apart && o.a <= w[1] && w[0] <= o.b
+                        })
+                    {
+                        return false;
+                    }
                     s.arm.is_some_and(|(a, b)| a <= w[0] && w[1] <= b)
                         || s.market
                         || [s.c - beside, s.c + beside]
@@ -1132,6 +1197,9 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 if a >= b {
                     continue;
                 }
+                if s.quay {
+                    quay_lines.push(lines.len());
+                }
                 lines.push(Line {
                     pts: vec![at(a), at(b)],
                     class: s.class,
@@ -1139,6 +1207,46 @@ impl<'s, 't, 'a> Net<'s, 't, 'a> {
                 });
             }
         }
+        // A quay runs from one street that meets it to another: it never
+        // ends blind on the bank.
+        let reach = 0;
+        loop {
+            let mut changed = false;
+            for &i in &quay_lines {
+                let (a, b) = (lines[i].pts[0], lines[i].pts[1]);
+                if a == b {
+                    continue;
+                }
+                let vert = a.0 == b.0;
+                let (c, from, to) = if vert { (a.0, a.1, b.1) } else { (a.1, a.0, b.0) };
+                let met: Vec<i64> = lines
+                    .iter()
+                    .enumerate()
+                    .filter(|&(k, l)| k != i && l.pts.len() == 2 && l.pts[0] != l.pts[1])
+                    .filter_map(|(_, l)| {
+                        let (p, q) = (l.pts[0], l.pts[1]);
+                        let (oc, lo, hi) = match (vert, p.0 == q.0, p.1 == q.1) {
+                            (true, _, true) => (p.1, p.0.min(q.0), p.0.max(q.0)),
+                            (false, true, _) => (p.0, p.1.min(q.1), p.1.max(q.1)),
+                            _ => return None,
+                        };
+                        (lo - reach <= c && c <= hi + reach && from <= oc && oc <= to).then_some(oc)
+                    })
+                    .collect();
+                let ends = match (met.iter().min(), met.iter().max()) {
+                    (Some(&lo), Some(&hi)) if hi - lo >= self.apart => (lo, hi),
+                    _ => (from, from),
+                };
+                if ends != (from, to) {
+                    changed = true;
+                    lines[i].pts = if vert { vec![(c, ends.0), (c, ends.1)] } else { vec![(ends.0, c), (ends.1, c)] };
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+        lines.retain(|l| l.pts.len() != 2 || l.pts[0] != l.pts[1]);
         // A diagonal runs from the market as far as land stands beside
         // it, without a gap.
         let hm = self.half[2];
