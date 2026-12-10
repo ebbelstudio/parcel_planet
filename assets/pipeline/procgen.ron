@@ -227,6 +227,7 @@
         "border.sign_board": "light",
         // houses (crates/procgen building kit)
         "house.glass": "glass_dark",
+        "house.shop_glass": "roof_slate",
         "house.frame": "light",
         "house.plinth": "rock",
         "house.wood": "wood",

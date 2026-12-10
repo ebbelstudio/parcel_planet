@@ -145,6 +145,7 @@ pub(crate) struct Paint {
     pub roof: u8,
     pub frame: u8,
     pub glass: u8,
+    pub shop_glass: u8,
     pub door: u8,
     pub accent: u8,
     pub rail: u8,
@@ -172,6 +173,7 @@ impl Paint {
             roof: id(&c.roof),
             frame: id(&c.frame),
             glass: id(&c.glass),
+            shop_glass: id(c.shop_glass.as_ref().unwrap_or(&c.glass)),
             door: id(&c.door),
             accent: id(&c.accent),
             rail: id(&c.rail),
@@ -336,7 +338,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
     let (a, b) = (s.from.max(-hw), s.to.min(hw));
     let surround = if s.surround { c.stone } else { c.trim };
     if simple {
-        f.panel(a + 0.3, 0.4, b - 0.3, g - 0.9, 0.03, c.glass);
+        f.panel(a + 0.3, 0.4, b - 0.3, g - 0.9, 0.03, c.shop_glass);
         f.m.socket("socket_sign", [(a + b) / 2.0, g - 0.5, 0.1], [0.0, 0.0, 1.0]);
         f.m.socket("socket_door", [s.door, 0.0, 0.0], [0.0, 0.0, 1.0]);
         return;
@@ -401,7 +403,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
             continue;
         }
         f.relief(pa, 0.0, pb, riser, 0.06, if s.style == ShopStyle::Modern { c.rail } else { surround });
-        f.panel(pa, riser, pb, head, 0.012, c.glass);
+        f.panel(pa, riser, pb, head, 0.012, c.shop_glass);
         f.relief(pa, riser, pa + 0.07, head, 0.05, frame);
         f.relief(pb - 0.07, riser, pb, head, 0.05, frame);
         f.relief(pa, head - 0.07, pb, head, 0.05, frame);

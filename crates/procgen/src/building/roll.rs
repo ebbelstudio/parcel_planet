@@ -70,6 +70,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         roof: id(kit, roof_c),
         frame: id(kit, frame),
         glass: id(kit, kit.color("house.glass")),
+        shop_glass: Some(id(kit, kit.color("house.shop_glass"))),
         door: id(kit, door_c),
         accent: id(kit, accent),
         rail: id(kit, rail),

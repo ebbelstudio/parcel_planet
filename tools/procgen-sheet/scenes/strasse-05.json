@@ -525,13 +525,13 @@
   }
  ],
  "sun": [
-  38,
-  -62
+  52,
+  -20
  ],
  "sky_strength": 0.6,
  "sun_energy": 4.0,
  "view_transform": "Standard",
- "look": "None",
- "exposure": -0.3,
+ "look": "Medium High Contrast",
+ "exposure": -0.2,
  "sun_color": "#FFE2BC"
 }

@@ -88,6 +88,9 @@ pub struct Colors {
     pub roof: String,
     pub frame: String,
     pub glass: String,
+    /// Shop windows, lighter than the dark panes upstairs; `glass` if none.
+    #[serde(default)]
+    pub shop_glass: Option<String>,
     pub door: String,
     /// Awning, sign.
     pub accent: String,

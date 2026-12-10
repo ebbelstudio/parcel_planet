@@ -5,8 +5,8 @@
     w: 8.0,
     d: 7.0,
     storeys: 5,
-    ground_h: 3.9,
-    storey_h: 3.3,
+    ground_h: 3.6,
+    storey_h: 3.0,
     knee: 0.55,
     colors: (
         wall: "brick",
@@ -17,6 +17,7 @@
         roof: "terracotta_light",
         frame: "asphalt",
         glass: "glass_dark",
+        shop_glass: Some("roof_slate"),
         door: "asphalt",
         accent: "mustard",
         rail: "shadow",
