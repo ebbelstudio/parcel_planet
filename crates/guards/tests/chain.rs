@@ -145,12 +145,17 @@ fn chain_locales_exist_per_track() {
         .collect();
     assert_eq!(de, expected);
     assert_eq!(en, expected);
-    for f in &de {
-        let text = read(&format!("locales/de/{f}"));
+    for (lang, f) in de.iter().map(|f| ("de", f)).chain(en.iter().map(|f| ("en", f))) {
+        let text = read(&format!("locales/{lang}/{f}"));
         let track = &f["chain_".len()..f.len() - ".ftl".len()];
-        assert!(text.starts_with(&format!("# Spur {}", track.to_uppercase())), "{f}");
+        if lang == "de" {
+            assert!(text.starts_with(&format!("# Spur {}", track.to_uppercase())), "{f}");
+        }
+        let mut keys = BTreeSet::new();
         for line in text.lines().filter(|l| l.contains(" = ")) {
             assert!(line.starts_with(&format!("chain-{track}-")), "{f}: {line}");
+            let key = line.split(" = ").next().unwrap_or_default();
+            assert!(keys.insert(key.to_string()), "{f}: {key} twice");
         }
     }
 }
