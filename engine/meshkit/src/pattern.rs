@@ -66,6 +66,10 @@ pub struct Tile {
     pub size_m: f32,
     /// Brightness per pixel in linear light, row by row, 1.0 = unchanged.
     pub light: Vec<f32>,
+    /// The brightest value a pixel may have, at least 1.0. Pictures hold
+    /// `light / gain`; whoever shows them multiplies the colour by `gain`,
+    /// so a pattern may also lighten its face (pale joints of a brick wall).
+    pub gain: f32,
     /// Height per pixel in metres (0 = the face, joints lie below it);
     /// empty when the pattern is flat.
     pub height: Vec<f32>,
@@ -77,12 +81,13 @@ impl Tile {
         self.light.iter().sum::<f32>() / self.light.len().max(1) as f32
     }
 
-    /// The tile as sRGB-encoded bytes, one per pixel (for picture files).
+    /// The tile as sRGB-encoded bytes of `light / gain`, one per pixel (for
+    /// picture files).
     pub fn srgb_bytes(&self) -> Vec<u8> {
         self.light
             .iter()
             .map(|v| {
-                let v = v.clamp(0.0, 1.0);
+                let v = (v / self.gain).clamp(0.0, 1.0);
                 let s = if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
                 (s * 255.0).round() as u8
             })
@@ -130,7 +135,7 @@ impl Tile {
                     .collect()
             };
             let height = if last.height.is_empty() { Vec::new() } else { halve(&last.height) };
-            out.push(Tile { px, size_m: last.size_m, light: halve(&last.light), height });
+            out.push(Tile { px, size_m: last.size_m, light: halve(&last.light), gain: last.gain, height });
         }
         out
     }
@@ -181,7 +186,8 @@ pub fn tile(kit: &Kit, pattern: Pattern) -> Tile {
     if let Some(top) = opt("gradient_top") {
         let bottom = num("gradient_bottom");
         let light = (0..px * px).map(|i| top + (bottom - top) * ((i / px) as f32 + 0.5) / px as f32).collect();
-        return Tile { px, size_m, light, height: Vec::new() };
+        let gain = top.max(bottom).max(1.0);
+        return Tile { px, size_m, light, gain, height: Vec::new() };
     }
     let salt = u64::from(pattern.id());
     let per_m = px as f32 / size_m;
@@ -259,7 +265,7 @@ pub fn tile(kit: &Kit, pattern: Pattern) -> Tile {
             } else {
                 let e = if ex < round && ey < round { round - (round - ex).hypot(round - ey) } else { ex.min(ey) };
                 let tone = if shades.is_empty() { 1.0 } else { shades[(hash(r, stone, salt) % shades.len() as u64) as usize] };
-                let tone = (tone * (1.0 + shade_jitter * (2.0 * rand(r, stone, salt + 3) - 1.0))).min(1.0);
+                let tone = tone * (1.0 + shade_jitter * (2.0 * rand(r, stone, salt + 3) - 1.0));
                 let tone = if e < bevel { tone + (joint - tone) * bevel_dark * (1.0 - e / bevel) } else { tone };
                 // the face: up from the joint over the rounded edge, then tilted
                 let rise = if edge > 0.0 && e < edge { 1.0 - (1.0 - e / edge).powi(2) } else { 1.0 };
@@ -272,7 +278,8 @@ pub fn tile(kit: &Kit, pattern: Pattern) -> Tile {
             }
         }
     }
-    Tile { px, size_m, light, height }
+    let gain = light.iter().fold(1.0f32, |a, &v| a.max(v));
+    Tile { px, size_m, light, gain, height }
 }
 
 /// Where a point of a face lies on its pattern, in metres: flat faces by

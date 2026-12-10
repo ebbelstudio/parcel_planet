@@ -13,6 +13,10 @@ use crate::mesh::Mesh;
 use crate::pattern::{self, Pattern, Tile};
 use serde_json::{json, Value};
 
+/// A pattern's tile inside a file: pattern id, key, tile size in metres,
+/// colour texture, normal texture, gain.
+type Embedded = (u8, &'static str, f32, usize, Option<usize>, f32);
+
 /// The mesh in plain colours; patterns are left out.
 pub fn to_glb(mesh: &Mesh, palette: &Palette, name: &str) -> Vec<u8> {
     write(mesh, palette, name, &|_| None)
@@ -30,8 +34,8 @@ fn write(mesh: &Mesh, palette: &Palette, name: &str, tile_of: &dyn Fn(u8) -> Opt
     colors.dedup();
     let mut images = Vec::new();
     let mut textures = Vec::new();
-    // pattern id, key, tile size, colour texture, normal texture
-    let mut tiles: Vec<(u8, &'static str, f32, usize, Option<usize>)> = Vec::new();
+    // pattern id, key, tile size, colour texture, normal texture, gain
+    let mut tiles: Vec<Embedded> = Vec::new();
     let mut bin: Vec<u8> = Vec::new();
     let mut views = Vec::new();
     let mut accessors = Vec::new();
@@ -57,7 +61,7 @@ fn write(mesh: &Mesh, palette: &Palette, name: &str, tile_of: &dyn Fn(u8) -> Opt
             };
             let colour = embed(pattern::png(&tile), key.to_string());
             let normal = pattern::normal_png(&tile).map(|png| embed(png, format!("{key}_normal")));
-            tiles.push((pat, key, tile.size_m, colour, normal));
+            tiles.push((pat, key, tile.size_m, colour, normal, tile.gain));
             Some(tiles.len() - 1)
         } else {
             None
@@ -95,7 +99,7 @@ fn write(mesh: &Mesh, palette: &Palette, name: &str, tile_of: &dyn Fn(u8) -> Opt
                 primitives.push(json!({"attributes": {"POSITION": a - 2, "NORMAL": a - 1}, "material": mi}));
             }
             Some(k) => {
-                let (_, key, size, colour, normal) = tiles[k];
+                let (_, key, size, colour, normal, gain) = tiles[k];
                 let uv_off = bin.len();
                 for &i in &idx {
                     for v in mesh.uvs[i] {
@@ -106,7 +110,7 @@ fn write(mesh: &Mesh, palette: &Palette, name: &str, tile_of: &dyn Fn(u8) -> Opt
                 accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5126, "count": idx.len(), "type": "VEC2"}));
                 let mut material = json!({
                     "name": format!("{}+{key}", palette.id(c)),
-                    "pbrMetallicRoughness": {"baseColorFactor": lin, "baseColorTexture": {"index": colour}, "metallicFactor": 0.0, "roughnessFactor": 0.85}
+                    "pbrMetallicRoughness": {"baseColorFactor": [(lin[0] * gain).min(1.0), (lin[1] * gain).min(1.0), (lin[2] * gain).min(1.0), lin[3]], "baseColorTexture": {"index": colour}, "metallicFactor": 0.0, "roughnessFactor": 0.85}
                 });
                 if let Some(normal) = normal {
                     material["normalTexture"] = json!({"index": normal});

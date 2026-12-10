@@ -962,7 +962,7 @@ pub fn pattern_materials(kit: &Kit, images: &mut Assets<Image>, materials: &mut 
             let normal = (!tile.height.is_empty()).then(|| {
                 texture(TextureFormat::Rgba8Unorm, mips.iter().filter_map(|m| m.normal_bytes()).flat_map(|n| n.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect::<Vec<_>>()).collect())
             });
-            let material = StandardMaterial { base_color_texture: Some(colour), normal_map_texture: normal, perceptual_roughness: roughness, ..default() };
+            let material = StandardMaterial { base_color: Color::linear_rgb(tile.gain, tile.gain, tile.gain), base_color_texture: Some(colour), normal_map_texture: normal, perceptual_roughness: roughness, ..default() };
             (pattern.id(), materials.add(material))
         })
         .collect()
