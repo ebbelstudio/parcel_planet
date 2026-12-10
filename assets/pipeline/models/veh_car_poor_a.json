@@ -7,7 +7,7 @@
     3
   ],
   "fit_axis": "box",
-  "target_polycount": 2300,
+  "target_polycount": 5000,
   "firm_colors": {
     "firm_primary": "roof_terracotta",
     "firm_secondary": "conifer"
@@ -25,5 +25,10 @@
   "palette_remap": {
     "coral": "roof_terracotta",
     "brick": "roof_terracotta"
-  }
+  },
+  "triangles": [
+    800,
+    5000
+  ],
+  "texture_size": 1024
 }
