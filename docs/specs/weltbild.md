@@ -2,7 +2,7 @@
 
 Stand 10.12.2026, Entwurf zur Abnahme durch Keith. Diese Spec ist die eine Stelle, die beschreibt, wie die ganze Welt aussieht: Planet, Naturräume, Wildnis, Land, Dörfer, Städte, Industrie, Logistik, Wasser und Zoomstufen. Sie fasst zusammen, was bis zum 10.12.2026 entschieden ist, und nennt je Thema die Spec, in der die Einzelheiten stehen.
 
-Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholten Stellen stehen am Ende unter „Überholte Aussagen“ und werden nach Keiths Freigabe entfernt. Was hier als Vorschlag markiert ist, hat Keith noch nicht entschieden; die Fragen dazu stehen unter „Offene Fragen“.
+Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholten Stellen hat Keith am 10.12.2026 zum Entfernen freigegeben; was entfernt wurde, steht am Ende unter „Bereinigt am 10.12.2026“. Was hier als Vorschlag markiert ist, hat Keith noch nicht entschieden; die Fragen dazu stehen unter „Offene Fragen“.
 
 | Thema | Einzelheiten in |
 | --- | --- |
@@ -302,29 +302,20 @@ Jede Fläche außerhalb von Gebäuden hat eine Art. Die Simulation liefert die F
 | 7 | Woher kommen die Bodenfarben der Biome? | Eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen. Modelle bleiben bei den 29 Farben. |
 | 8 | Was geschieht mit überholten Stellen in den Konzepten? | Konzepte bleiben als Verlauf erhalten und bekommen oben einen Hinweis, was überholt ist. In Specs und Design-Dokument wird wirklich gelöscht. |
 
-## Überholte Aussagen
+## Bereinigt am 10.12.2026
 
-Diese Stellen widersprechen dem Weltbild. Sie werden erst nach Keiths Freigabe entfernt oder ersetzt.
+Keith hat die Streichliste am 10.12.2026 freigegeben. Entfernt oder ersetzt wurden im Repo:
 
-| Nr. | Wo | Überholte Aussage | Es gilt |
-| --- | --- | --- | --- |
-| 1 | Design-Dokument, Spielwelt | „Meer, Küsten und Häfen (07.12.2026)“: Staaten als Landstreifen, 60 km auseinander | Kontinente der Weltkugel; die Sätze zu Hafen, Schelf und Sturm bleiben |
-| 2 | Design-Dokument, Spielwelt | „Bauraster (Keith, 08.12.2026)“: Raster folgt der Straße wie in Manor Lords, eigene Karte je Baufeld, Meshy-Gebäude | Kugelraster nach Dyson Sphere Program |
-| 3 | Design-Dokument, Spielwelt | „Zoom bis in den Orbit, erster Schritt“: Zoom bis 2.500 km, ab 2,5 km senkrecht | Zoomstufen und Kamera |
-| 4 | Design-Dokument, Spielwelt | „Stadtbild: europäisch gewachsen (07.12.2026)“: erster Generator mit Ringstraße, Wachstum in Ringen von 100 m, Park je 6.000 Einwohner | Stadtbild nach den Referenzbildern |
-| 5 | Design-Dokument, Spielwelt und Spec Stadtgenerierung | Straßen sind freie Kurven und schwingen, „kein Raster“ | Richtungen 0, 90 und 45 Grad im Kugelraster, Ecken als Bogen |
-| 6 | Design-Dokument, Spec und Konzept Stadtgenerierung | Fassadenfamilien Klinker, Putz und Mediterran, bunte Uferzeilen, Feld `facade` an Modellen | vier Wandfarben, zwei Dachfarben (Frage 1) |
-| 7 | Design-Dokument, Weltkugel | „Jede Stadt liegt auf einer eigenen flachen Karte“, „Es gilt eine Weltzeit für alle Städte“, „Bergwerke, Höfe und Dörfer bekommen eigene kleine Karten“ | ein Raum auf der Kugel, Ortszeit je Stadt |
-| 8 | Design-Dokument, Optik | „Erste Stadtansicht“: sechs überblendete Bodentexturen, Nebel; „warmes, tiefes Licht“ beim Hafen; Nebel bei Tag und Nacht | Palettenfarben ohne Textur, kein Nebel, Mittagslicht |
-| 9 | Design-Dokument, Optik | Reihenhaus-Modelle, Brandwände wegen zackiger Modelle, „Meshy liefert Gebäude nur im fertigen Zustand“, „Code-Teile folgen dem Stil der Meshy-Modelle“ mit Fase | Häuser und Hallen per Code, harte Kanten |
-| 10 | Design-Dokument, Spielwelt | Zollstation als Meshy-Modell `bld_customs_station_a`; Minimap mit „Pastellfläche“ bleibt, nur das Modell entfällt | Zollstation per Code oder Tripo |
-| 11 | Design-Dokument, erste Zeile der Spielwelt | „15 bis 25 Städte“ | 24 Städte in sechs Staaten |
-| 12 | Spec Weltkugel | Zeilen „Tageszeit“, „Ländliche Erzeuger und Dörfer“ (eigene Karten), „Koordinaten im Spiel“ (Nummer der Stadtkarte) | Ortszeit, ein Raum |
-| 13 | Spec System-Specs, Abschnitt 5 | Kugel mit 150 km Radius | 350 km |
-| 14 | Spec Art-Style | „Leicht überzeichnet, gedrungen und rundlich“; Fase an Code-Teilen; modularer Meshy-Baukasten mit Wandmodulen; „Code-Häuser und Meshy-Häuser gemischt“; Sonderbauten und Hallen als Meshy-Modelle; Abschnitt „Meshy-Pipeline“ mit Reihenhäusern, Terminals und Geräten als Meshy-Modellen; Stadtparzellen in Vielfachen von 4 m; Sprites für die Globusansicht; „Putz Pfirsich“ und „Erde: Äcker“ als Verwendung | Aufteilung Code und Tripo, neuer Stilblock, Budgets der Assetliste |
-| 15 | Spec Stadtgenerierung | Ziel „kein Raster“, Ring ab 6.000 Einwohnern, Kreisplätze, Fassaden je Biom, rund 10 fehlende Hausmodelle | neuer 2D-Plan des Threads Städte und Landschaft |
-| 16 | Konzept Weltkugel und Konzept Staaten | Tabellen der Zoomstufen nach Kamerahöhe (5 bis 30 km, 70 bis 350 km), Stadtabstände 30 bis 60 km, eigene Karte je Grenzübergang, Zollstation je Fassadenfamilie | Zoomstufen und Kamera, Spec Weltkugel |
-| 17 | Konzept Stadtgenerierung | Ring auf der Stadtmauer, Kreisplätze, Fassadenfamilien, Formenkanon mit Fase neben Meshy-Häusern | wie Nr. 15 |
-| 18 | Plan Hausbaukasten (online) | Wandmodule, Fenster und Türen über Meshy oder Tripo, 76 Module | Wände und Fenster per Code, Tripo nur für Schmuckteile |
-| 19 | Fehlende Spielelemente (online) | Prompt mit „many mint-green copper roofs“, „miniature diorama look“, mehreren großen Sortierzentren; Liste „nicht im Spiel“: Straßenbahn, Schule, Windräder | Mint nur auf Wahrzeichen, ein kleines Sortierzentrum, Straßenbahn später, Schule im Vorort, Windräder als Kulisse |
-| 20 | Styleguide (online) | „Die 28 festen Palettenfarben“; Kern pauschal mit 5 bis 7 Geschossen | 29 Farben; 5 bis 7 Geschosse erst ab 15.000 Einwohnern |
+| Wo | Was entfernt oder ersetzt wurde |
+| --- | --- |
+| Design-Dokument, Spielwelt | Staaten als Landstreifen; Bauraster nach Manor Lords mit eigener Karte je Baufeld; „Zoom bis in den Orbit, erster Schritt“; der Abschnitt „Stadtbild: europäisch gewachsen“ mit dem ersten Generator; eigene flache Karte je Stadt; eine Weltzeit für alle Städte; eigene Karten für Dörfer; Fassadenfamilien; „15 bis 25 Städte“ |
+| Design-Dokument, Optik | Bodentexturen, Nebel, „warmes, tiefes Licht“, Meshy als Quelle der Gebäude, Fase an Code-Teilen, zackige Reihenhaus-Modelle |
+| Spec Art-Style | „gedrungen und rundlich“, Fase, modularer Meshy-Baukasten mit Wandmodulen, Mischung aus Code- und Meshy-Häusern, Meshy-Schritte der Pipeline, Reihenhaus-Modelle, Parzellen in Vielfachen von 4 m, Sprites für die Globusansicht, Pfirsich als Wandfarbe, Erde für Äcker |
+| Spec Stadtgenerierung | Ziel „kein Raster“, Pflicht zur Ringstraße, Kreisplätze, Fassaden je Biom, fehlende Hausmodelle. Die Beschreibung des heutigen Generators bleibt, bis der neue 2D-Plan abgenommen ist. |
+| Spec Weltkugel, System-Specs, Übersicht | eine Weltzeit, Nummer der Stadtkarte als Koordinate, eigene Karten für Dörfer, 150 km Radius, „Meshy-Pipeline“ |
+| Konzepte Weltkugel, Staaten, Stadtgenerierung | bleiben als Verlauf stehen und tragen oben einen Hinweis, was überholt ist |
+
+Noch offen:
+
+- Der heutige Stadtgenerator baut weiter eine Ringstraße und kennt die Fassadenfamilien im Code; das ändert der Thread Städte und Landschaft mit dem neuen 2D-Plan.
+- Code-Teile haben in `crates/procgen` teils noch eine Fase; der Stil verlangt harte Kanten.
