@@ -311,3 +311,12 @@ fn every_state_post_gets_its_own_yellow() {
     }
     assert_eq!(state_post_tone(k, 9, 3), state_post_tone(k, 9, 3));
 }
+
+#[test]
+fn every_parcel_size_fits_on_a_shelf_level() {
+    // Keith 10.12.2026 (question 23): one rule for all sizes, XL included
+    let k = kit();
+    let clear = k.num("postkit.shelf_level") - 0.04;
+    let xl = procgen::cargo::ParcelTier::XL.size(k);
+    assert!(clear >= xl[1], "clear height {clear:.2} m, XL is {:.2} m", xl[1]);
+}
