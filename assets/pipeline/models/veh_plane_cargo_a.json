@@ -1,0 +1,22 @@
+{
+  "id": "veh_plane_cargo_a",
+  "object": "very simple stylized toy-like cargo aeroplane, chunky short white fuselage without passenger windows, only cockpit windows at the nose, large cargo door outline on the left side, two jet engines under straight wings, simple tail fin, standing on short landing gear",
+  "size_m": [
+    30,
+    null,
+    32
+  ],
+  "fit_axis": "within",
+  "target_polycount": 5000,
+  "triangles": [
+    3000,
+    6000
+  ],
+  "required_nodes": [],
+  "suffix": "aircraft standing on its landing gear, plain empty fuselage sides for a decal, no ground, no base",
+  "firm_colors": {
+    "firm_primary": "snow",
+    "firm_secondary": "conifer"
+  },
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Shortened toy scale like the ships."
+}

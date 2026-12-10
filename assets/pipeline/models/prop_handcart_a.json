@@ -1,0 +1,16 @@
+{
+  "id": "prop_handcart_a",
+  "object": "platform hand truck for parcels, flat rectangular dark grey steel platform on four small black caster wheels, one upright tubular push handle in mustard yellow at one end, empty",
+  "size_m": [
+    0.6,
+    null,
+    1.0
+  ],
+  "fit_axis": "within",
+  "target_polycount": 1000,
+  "triangles": [
+    50,
+    1200
+  ],
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Courier's cart between van and door. Budget above the prop range: Tripo models crumple when reduced too far."
+}

@@ -1,0 +1,17 @@
+{
+  "id": "veh_wagon_container_a",
+  "object": "European railway container flat wagon without container, long empty flat dark grey steel deck frame with twist lock pins, two bogies with four small dark rail wheels each, buffers at both ends, no rails",
+  "size_m": [
+    2.9,
+    null,
+    14.0
+  ],
+  "fit_axis": "within",
+  "target_polycount": 2500,
+  "triangles": [
+    800,
+    4000
+  ],
+  "required_nodes": [],
+  "_doc": "Shipment chain M1 (Keith 10.12.2026), from Tripo. Shortened scale; carries one 40 ft or two 20 ft containers built by code."
+}
