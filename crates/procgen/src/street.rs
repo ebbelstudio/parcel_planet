@@ -98,6 +98,26 @@ pub fn cafe_table(kit: &Kit) -> Mesh {
     m
 }
 
+/// The café table laid for guests: plates and cups on the top; `key` picks the places.
+pub fn cafe_table_laid(kit: &Kit, seed: u64, key: u64) -> Mesh {
+    let mut m = cafe_table(kit);
+    let mut rng = Rng::for_object(seed, "cafe_table", &[key]);
+    let (r, h) = (kit.num("streetkit.table_radius"), kit.num("streetkit.table_height"));
+    let (china, drink) = (kit.color("streetkit.china"), kit.color("streetkit.cafe_wood"));
+    let turn = rng.range(0.0, std::f32::consts::TAU);
+    let places = 2 + (key % 2) as usize;
+    for i in 0..places {
+        let a = turn + std::f32::consts::TAU * i as f32 / places as f32;
+        let (x, z) = (a.cos() * r * 0.55, a.sin() * r * 0.55);
+        m.cylinder([x, h, z], 0.085, 0.1, 0.012, 7, china, true);
+        // cup beside the plate, the coffee dark inside
+        let (cx, cz) = ((a + 0.9).cos() * r * 0.5, (a + 0.9).sin() * r * 0.5);
+        m.cylinder([cx, h, cz], 0.03, 0.04, 0.06, 6, china, false);
+        m.cylinder([cx, h + 0.045, cz], 0.036, 0.036, 0.005, 6, drink, true);
+    }
+    m
+}
+
 /// Café chair with thin legs and a slatted back, the sitter looks towards +Z.
 pub fn cafe_chair(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
@@ -278,6 +298,9 @@ mod tests {
         assert!(locker[0] >= kit.num("streetkit.locker_column") * 5.0);
         assert!(size(&parcel_locker(&kit, 3))[0] < locker[0]);
         assert!((size(&cafe_table(&kit))[1] - kit.num("streetkit.table_height")).abs() < 1e-3);
+        let laid = cafe_table_laid(&kit, 7, 1);
+        assert!(size(&laid)[1] > kit.num("streetkit.table_height") && laid.triangle_count() <= 300, "{}", laid.triangle_count());
+        assert!(cafe_table_laid(&kit, 7, 0).triangle_count() < laid.triangle_count());
         assert!(size(&cafe_chair(&kit))[1] > kit.num("streetkit.chair_seat") * 1.5);
         assert!((size(&a_board(&kit))[1] - kit.num("streetkit.board_height")).abs() < 1e-3);
         let lantern = size(&post_lantern(&kit));

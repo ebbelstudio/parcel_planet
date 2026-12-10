@@ -15,7 +15,7 @@ use procgen::Kit;
 pub const PREFIX: &str = "code_";
 
 /// The kinds and how many variants each has.
-const KINDS: [(&str, u64); 14] = [
+const KINDS: [(&str, u64); 15] = [
     ("tree_small", 3),
     ("tree_medium", 4),
     ("tree_large", 3),
@@ -29,6 +29,7 @@ const KINDS: [(&str, u64); 14] = [
     ("market_stall", 5),
     ("market_umbrella", 4),
     ("pot_plant", 3),
+    ("cafe_table_laid", 2),
     ("bicycle", 5),
 ];
 /// Pieces without variants beside `KINDS`.
@@ -66,6 +67,7 @@ pub fn mesh(kit: &Kit, seed: u64, id: &str) -> Option<procgen::Mesh> {
         "fountain" => procgen::town::fountain(kit),
         "tree_grate" => procgen::town::tree_grate(kit),
         "pot_plant" => procgen::street::pot_plant(kit, seed, variant),
+        "cafe_table_laid" => procgen::street::cafe_table_laid(kit, seed, variant),
         "bicycle" => procgen::street::bicycle(kit, seed, variant),
         "parcel_locker" => procgen::street::parcel_locker(kit, 5),
         "cafe_table" => procgen::street::cafe_table(kit),
