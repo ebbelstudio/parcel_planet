@@ -597,6 +597,7 @@ pub struct GlobeViewStyle {
     pub space_from_m: f32,
     pub space_full_m: f32,
     pub sky: SkyStyle,
+    pub marks: MarkStyle,
     /// Other cities seen from afar: a flat disc of this radius and colour.
     pub city_radius_m: f32,
     pub city: String,
@@ -632,6 +633,32 @@ impl WorldStyle {
         let hit = self.model_swap.iter().filter(|(k, v)| id.starts_with(k.as_str()) && !v.is_empty()).max_by_key(|(k, _)| k.len());
         hit.map_or_else(|| id.to_owned(), |(_, v)| v[(pick % v.len() as u64) as usize].clone())
     }
+}
+
+/// Names and borders on the planet (`world::map_marks`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarkStyle {
+    /// City names show from this camera distance, metres.
+    pub names_from_m: f32,
+    /// From here on only capitals keep their name.
+    pub capitals_only_from_m: f32,
+    pub country_names_from_m: f32,
+    pub borders_from_m: f32,
+    /// Names sit this far over the ground of their place, metres.
+    pub label_lift_m: f32,
+    /// Names closer to the planet's edge than this share are hidden.
+    pub edge_margin: f32,
+    pub shadow_color: String,
+    pub shadow_alpha: f32,
+    pub shadow_px: f32,
+    pub border_color: String,
+    pub border_alpha: f32,
+    /// Width of the border lines on screen, pixels.
+    pub border_px: f32,
+    pub border_lift_m: f32,
+    /// How much nearer to the camera than the land the lines are drawn (0 to -1).
+    pub border_depth_bias: f32,
 }
 
 /// The cloud layer (`world::clouds`).
@@ -805,7 +832,7 @@ mod tests {
         let m = &style.minimap;
         used.extend(m.biomes.values());
         used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere, &m.night]);
-        used.extend([&style.globe.sky.rim_color, &style.globe.sky.star_color]);
+        used.extend([&style.globe.sky.rim_color, &style.globe.sky.star_color, &style.globe.marks.shadow_color, &style.globe.marks.border_color]);
         for biome in m.letters.values() {
             assert!(m.biomes.contains_key(biome), "letter for unknown biome {biome}");
         }

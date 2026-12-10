@@ -47,6 +47,7 @@ pub mod conveyor;
 pub mod gallery;
 pub mod industry;
 pub mod modkit;
+pub mod post;
 pub mod street;
 
 // The generic kit lives in the engine crate meshkit; its modules keep their

@@ -84,7 +84,7 @@ Obergrenzen in Dreiecken für die höchste Detailstufe. Die Engine erzeugt zwei 
 | Kategorie | Kürzel | Dreiecke | Beispiel |
 | --- | --- | --- | --- |
 | Figuren | chr | 800 bis 1.500 | Einwohner, Fahrer |
-| Kleine Fahrzeuge | veh | 800 bis 2.000 | Postwagen, Transporter, Privatautos |
+| Kleine Fahrzeuge | veh | 800 bis 2.600 | Postwagen, Transporter, Privatautos |
 | Große Fahrzeuge | veh | 2.000 bis 4.000 | LKW, Waggon, Lok, Stadtbus |
 | Schiffe, Flugzeuge | veh | 3.000 bis 6.000 | Containerschiff, Frachtflugzeug |
 | Wohnhäuser | bld | 500 bis 2.000 | Reihenhaus, Wohnblock |

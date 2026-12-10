@@ -2,15 +2,26 @@
   "id": "veh_postvan_a",
   "object": "large delivery van with high roof, short sloped bonnet, sliding side door, two rear doors, plain empty side panels, separate dark wheels, body in one solid coral red paint",
   "size_m": [
-    1.9,
-    2.2,
+    2.0,
+    null,
     4.5
   ],
   "fit_axis": "box",
-  "target_polycount": 2000,
+  "target_polycount": 5000,
   "firm_colors": {
-    "firm_primary": "plaster_cream",
-    "firm_secondary": "rock"
+    "firm_primary": "coral",
+    "firm_secondary": "conifer"
   },
-  "version": 3
+  "version": 3,
+  "ground_plate": true,
+  "palette_remap": {
+    "roof_terracotta": "coral",
+    "brick_dark": "coral"
+  },
+  "triangles": [
+    800,
+    5000
+  ],
+  "_doc": " Budget up to 3,000: cutting the two cargo doors (cargo_l, cargo_r) adds about 450 triangles to the 2,500 of the body.",
+  "texture_size": 1024
 }

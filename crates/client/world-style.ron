@@ -300,6 +300,24 @@ WorldStyle(
         // on the last quarter of the way to the horizon. From space that is
         // the bright edge of the planet; two thin shells give the rim of the
         // atmosphere outside it, and the stars come up with the dark.
+        // Names and borders: city names from the region band on, far out
+        // only capitals; borders with them, country names from 60 km.
+        marks: (
+            names_from_m: 15000.0,
+            capitals_only_from_m: 150000.0,
+            country_names_from_m: 60000.0,
+            borders_from_m: 15000.0,
+            label_lift_m: 200.0,
+            edge_margin: 0.08,
+            shadow_color: "shadow",
+            shadow_alpha: 0.85,
+            shadow_px: 1.5,
+            border_color: "light",
+            border_alpha: 0.8,
+            border_px: 2.0,
+            border_lift_m: 400.0,
+            border_depth_bias: -0.0002,
+        ),
         sky: (
             horizon_fade_from: 0.75,
             horizon_min_m: 2500.0,

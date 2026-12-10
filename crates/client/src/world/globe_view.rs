@@ -408,6 +408,7 @@ pub fn state(world: &mut World) -> Value {
         "band": band(&style.globe, cam.distance_m),
         "tiles": super::planet_tiles::state(world),
         "sky": super::sky::state(world),
+        "marks": super::map_marks::state(world),
     })
 }
 

@@ -1,4 +1,4 @@
-// Stage 4: post-processing of a raw Meshy glb (replaces the Blender step of the spec).
+// Stage 4: post-processing of a raw glb from Tripo (tripo_fit.glb) or Meshy (meshy.glb) (replaces the Blender step of the spec).
 // Scale to target size, pivot bottom centre, front +Z, flat normals, texture snapped to the
 // palette at 512 px, firm colour materials, movable parts and sockets as named nodes.
 import { existsSync, mkdirSync } from 'node:fs';
@@ -77,6 +77,35 @@ export function findWheels(components, box) {
   return wheels;
 }
 
+/** Palette colours a tyre is painted in. */
+const TYRE_COLORS = ['shadow', 'asphalt', 'roof_slate'];
+
+/**
+ * Wheels of a welded model for the corners `found` does not have: per corner the dark
+ * faces near the ground on the outer third of the width, taken around the axle that
+ * lies furthest out, one wheel diameter long.
+ */
+export function cutWheels(faces, box, found = {}) {
+  const corners = { wheel_fl: [1, 1], wheel_fr: [-1, 1], wheel_rl: [1, -1], wheel_rr: [-1, -1] };
+  const centre = (f) => [0, 1, 2].map((k) => (f.p[0][k] + f.p[1][k] + f.p[2][k]) / 3);
+  const low = faces.filter((f) => f.dark && centre(f)[1] < box.min[1] + 0.3 * box.size[1]);
+  const wheels = {};
+  for (const [name, [sx, sz]] of Object.entries(corners)) {
+    if (found[name]) continue;
+    const side = low.filter((f) => {
+      const c = centre(f);
+      return (c[0] - box.center[0]) * sx > box.size[0] / 6 && (c[2] - box.center[2]) * sz > 0;
+    });
+    if (side.length < 4) continue;
+    const top = Math.max(...side.flatMap((f) => f.p.map((p) => p[1])));
+    const diameter = top - box.min[1];
+    const outer = Math.max(...side.map((f) => (centre(f)[2] - box.center[2]) * sz));
+    const tris = side.filter((f) => outer - (centre(f)[2] - box.center[2]) * sz <= diameter);
+    if (tris.length >= 4) wheels[name] = { tris, b: bbox(trisPoints(tris)) };
+  }
+  return wheels;
+}
+
 export async function processModel(id, { rotateY: rotateOverride } = {}) {
   const style = loadStyle();
   const model = loadModel(id);
@@ -89,7 +118,9 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
     return out;
   }
   const palette = Palette.load();
-  const rawPath = join(RAW_DIR, id, 'meshy.glb');
+  // A Tripo model fitted to its budget (tripo-fit) is newer than any Meshy raw model.
+  const fitted = join(RAW_DIR, id, 'tripo_fit.glb');
+  const rawPath = existsSync(fitted) ? fitted : join(RAW_DIR, id, 'meshy.glb');
   if (!existsSync(rawPath)) throw new Error(`${id}: no raw model at ${rawPath}`);
   const src = await io().read(rawPath);
   const { tris, textures } = await collectTriangles(src);
@@ -122,7 +153,8 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   // --- texture: resize to 512 px and snap to palette ---------------------------
   const srcMat = tris.find((t) => textures.get(t.material))?.material;
   const srcImg = srcMat ? textures.get(srcMat) : null;
-  const size = style.post.texture_size;
+  // long models spread the texture over many metres and may ask for a larger one
+  const size = model.texture_size ?? style.post.texture_size;
   let snapped = null, png = null;
   if (srcImg) {
     const { data, info } = await sharp(srcImg.data, { raw: { width: srcImg.width, height: srcImg.height, channels: srcImg.channels } })
@@ -139,13 +171,15 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   // --- per-face slot: base or one of the firm colours ---------------------------
   const firmByPalette = new Map(Object.entries(model.firm_colors ?? {}).map(([slot, colorId]) => [palette.byId.get(colorId), slot]));
   const faces = tris.map((t, i) => {
-    let slot = 'base';
+    let slot = 'base', dark = false;
     if (snapped && t.uv) {
       const u = (t.uv[0][0] + t.uv[1][0] + t.uv[2][0]) / 3, v = (t.uv[0][1] + t.uv[1][1] + t.uv[2][1]) / 3;
       const [r, g, b] = sampleTexture(snapped, u, v);
-      slot = firmByPalette.get(palette.nearest(r, g, b)) ?? 'base';
+      const nearest = palette.nearest(r, g, b);
+      slot = firmByPalette.get(nearest) ?? 'base';
+      dark = TYRE_COLORS.includes(palette.colors[nearest].id);
     }
-    return { p: pts[i], uv: t.uv, slot };
+    return { p: pts[i], uv: t.uv, slot, dark };
   });
 
   // --- terraced houses: flat party walls on both sides -------------------------
@@ -159,6 +193,8 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   const pivots = new Map([['body', [0, 0, 0]]]);
   if (model.category.required_nodes.some((n) => n.startsWith('wheel_'))) {
     const wheels = findWheels(connectedComponents(faces), box);
+    // Tripo welds the wheels to the body: cut the dark low faces at each corner instead.
+    for (const [name, w] of Object.entries(cutWheels(faces, box, wheels))) wheels[name] = w;
     const taken = new Set();
     for (const [name, w] of Object.entries(wheels)) {
       w.tris.forEach((t) => taken.add(t));

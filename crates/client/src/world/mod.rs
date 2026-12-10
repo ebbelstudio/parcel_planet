@@ -30,6 +30,7 @@ pub mod frame;
 pub mod house_doors;
 pub mod house_lod;
 pub mod lots;
+pub mod map_marks;
 pub mod minimap;
 pub mod models;
 pub mod parked;
@@ -302,6 +303,7 @@ impl Plugin for WorldPlugin {
                     (build_grid::keys, build_grid::pointer, build_grid::update).chain().after(camera::place),
                     globe_view::follow_distance.after(camera::place).after(daylight::update),
                     sky::update.after(globe_view::follow_distance),
+                    (map_marks::build, map_marks::update).chain().after(camera::place).after(minimap::rebuild),
                     (clouds::keys, clouds::follow_weather, clouds::update).chain().after(camera::place).run_if(resource_exists::<clouds::Clouds>),
                     planet_tiles::update.after(camera::place),
                 ),

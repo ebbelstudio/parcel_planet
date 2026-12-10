@@ -126,11 +126,23 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_fountain".into(), &|| crate::town::fountain(kit));
     add("pg_parcel_locker".into(), &|| crate::street::parcel_locker(kit, 5));
     add("pg_cafe_table".into(), &|| crate::street::cafe_table(kit));
+    add("pg_cafe_table_laid".into(), &|| crate::street::cafe_table_laid(kit, seed, 1));
     add("pg_cafe_chair".into(), &|| crate::street::cafe_chair(kit));
     add("pg_a_board".into(), &|| crate::street::a_board(kit));
     add("pg_pot_plant".into(), &|| crate::street::pot_plant(kit, seed, 1));
     add("pg_bicycle".into(), &|| crate::street::bicycle(kit, seed, 1));
     add("pg_post_lantern".into(), &|| crate::street::post_lantern(kit));
+    add("pg_arc_lamp".into(), &|| crate::street::arc_lamp(kit));
+    add("pg_bike_rack".into(), &|| crate::street::bike_rack(kit, 4));
+    add("pg_locker_module".into(), &|| crate::street::locker_module(kit, false, 0));
+    add("pg_locker_console".into(), &|| crate::street::locker_module(kit, true, 0));
+    add("pg_post_counter".into(), &|| crate::post::counter(kit));
+    add("pg_post_shelf".into(), &|| crate::post::shelf(kit, 3, 4));
+    add("pg_postbox".into(), &|| crate::post::postbox(kit));
+    add("pg_house_mailbox".into(), &|| crate::post::house_mailbox(kit));
+    add("pg_letter_tray".into(), &|| crate::post::letter_tray(kit, 0.7));
+    add("pg_letter_line".into(), &|| crate::post::letter_line(kit, 2));
+    add("pg_container_open".into(), &|| crate::cargo::container_open(kit, seed, ContainerSize::Ft20, None, 1, 1.0));
     add("pg_play_swing".into(), &|| swing(kit));
     add("pg_play_slide".into(), &|| slide(kit));
     add("pg_play_seesaw".into(), &|| seesaw(kit));
@@ -334,6 +346,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             add(format!("pg_estate_semi_{i}"), &|| semi_truck(kit, seed, i));
         }
         add("pg_estate_trailer".into(), &|| trailer(kit, seed, 1));
+        add("pg_container_chassis".into(), &|| container_chassis(kit));
         add("pg_estate_box_truck".into(), &|| box_truck(kit, seed, 1, kit.num("estate.box_truck_len")));
         add("pg_estate_van".into(), &|| box_truck(kit, seed, 2, kit.num("estate.van_len")));
         add("pg_estate_cage_box".into(), &|| cage_box(kit, seed, 1, 2));

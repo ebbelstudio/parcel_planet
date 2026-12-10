@@ -101,7 +101,8 @@ export async function checkModel(id, { writeMeta = true } = {}) {
     if (mat.getMetallicFactor() !== style.post.metallic && !/metal/.test(mat.getName())) fail(`material ${mat.getName()} metallic ${mat.getMetallicFactor()}`);
     const img = await decodeTexture(mat.getBaseColorTexture());
     if (!img) continue;
-    if (img.width > style.post.texture_size || img.height > style.post.texture_size) fail(`texture ${img.width}x${img.height} larger than ${style.post.texture_size}`);
+    const limit = model.texture_size ?? style.post.texture_size;
+    if (img.width > limit || img.height > limit) fail(`texture ${img.width}x${img.height} larger than ${limit}`);
     const n = img.width * img.height;
     hit += palette.exactShare(img.data, img.channels) * n;
     total += n;
