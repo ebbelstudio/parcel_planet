@@ -382,3 +382,11 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/code_models.rs`, `crates/client/src/world/house_lod.rs`, `crates/client/src/world/furniture.rs`, `crates/client/src/world/blocks.rs` (market_stalls), `crates/client/src/world/mod.rs` (code_lot), `crates/client/world-style.ron` (code_houses, house_detail, model_swap, furniture), `crates/procgen/src/building.rs` (Design::simplified), `engine/meshkit/src/nature.rs` (tree), `engine/meshkit/src/town.rs` (market_stall, fountain, tree_grate), `assets/pipeline/procgen.ron` (house.plaster, house.brick, house.roof, hall.wall, hall.roof, tree.*, market.*)
 - Darf nicht kaputtgehen: alle Häuser, Läden und Büros baut der Code, nur Wahrzeichen behalten ein Modell; Fassaden nur in Weiß, Creme, Ziegel und Ziegel dunkel; Bäume, Büsche und Straßenmöbel sind Code-Modelle mit Ids `code_*`, alte Natur-Ids werden ersetzt; Hauptstraßen sind Alleen mit Baumscheiben, auch kurze Straßen bekommen ihren Baum; der Markt hat Stände um den Brunnen; fern stehen vereinfachte Häuser, volle Häuser mit Tür nur nahe der Stadtkamera.
 - Wächter: `houses_differ_by_key_and_repeat_by_seed`, `a_simplified_house_keeps_its_shape_with_far_fewer_triangles`, `every_code_model_builds_and_stands_on_the_ground`, `near_chunks_get_detail_nearest_first_and_far_ones_lose_it`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`
+
+## Weltbild: eine Spec für das Aussehen der ganzen Welt
+- Thread: Weltbild festlegen
+- Keith: eine verbindliche Spec, wie die ganze Welt aussieht; überholte Teile raus, 10.12.2026
+- Spec: `docs/specs/weltbild.md`
+- Dateien: `docs/specs/weltbild.md`, `docs/specs/README.md`
+- Darf nicht kaputtgehen: die Spec nennt nur Pfade, die es gibt; ihre Tabelle der Zoombereiche hat je Bereich des Clients eine Zeile mit derselben Obergrenze; sie nennt die Größe der Palette richtig.
+- Wächter: `the_world_spec_matches_the_repo`
