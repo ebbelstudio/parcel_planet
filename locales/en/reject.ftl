@@ -72,5 +72,3 @@ reject-grid-place-blocked = There is no room for the part here.
 reject-grid-place-wrong-room = This part does not fit this room kind.
 reject-grid-place-insufficient-funds = Not enough money: { $needed } needed, { $available } available.
 reject-grid-apply-blueprint-unknown-blueprint = This template does not exist.
-reject-unit-buy-unknown-kind = This container kind does not exist.
-reject-unit-buy-insufficient-funds = Not enough money: { $needed } needed, { $available } available.

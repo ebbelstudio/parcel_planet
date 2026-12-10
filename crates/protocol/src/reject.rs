@@ -153,14 +153,10 @@ pub enum RejectCode {
     GridPlaceInsufficientFunds,
     #[serde(rename = "grid.apply_blueprint.unknown_blueprint")]
     GridApplyBlueprintUnknownBlueprint,
-    #[serde(rename = "unit.buy.unknown_kind")]
-    UnitBuyUnknownKind,
-    #[serde(rename = "unit.buy.insufficient_funds")]
-    UnitBuyInsufficientFunds,
 }
 
 impl RejectCode {
-    pub const ALL: [RejectCode; 74] = [
+    pub const ALL: [RejectCode; 72] = [
         RejectCode::UnsupportedVersion,
         RejectCode::UnknownFirm,
         RejectCode::VehicleBuyUnknownModel,
@@ -233,8 +229,6 @@ impl RejectCode {
         RejectCode::GridPlaceWrongRoom,
         RejectCode::GridPlaceInsufficientFunds,
         RejectCode::GridApplyBlueprintUnknownBlueprint,
-        RejectCode::UnitBuyUnknownKind,
-        RejectCode::UnitBuyInsufficientFunds,
     ];
 
     /// The code text, e.g. `vehicle.buy.insufficient_funds`.
@@ -314,8 +308,6 @@ impl RejectCode {
             RejectCode::GridApplyBlueprintUnknownBlueprint => {
                 "grid.apply_blueprint.unknown_blueprint"
             }
-            RejectCode::UnitBuyUnknownKind => "unit.buy.unknown_kind",
-            RejectCode::UnitBuyInsufficientFunds => "unit.buy.insufficient_funds",
         }
     }
 

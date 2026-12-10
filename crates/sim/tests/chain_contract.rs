@@ -56,7 +56,7 @@ fn every_chain_command_is_turned_down_and_changes_nothing() {
         }
         assert_eq!(g.checksum(), before, "{name} changed the state");
     }
-    assert!(seen >= 28, "{seen} chain commands");
+    assert!(seen >= 27, "{seen} chain commands");
     assert!(g.check_invariants().is_empty());
 }
 

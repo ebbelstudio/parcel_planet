@@ -244,7 +244,6 @@ pub(crate) fn apply(
         Command::SiteSaveTemplate { site, name } => {
             build::cmd_site_save_template(g, cx, *site, name)
         }
-        Command::UnitBuy { site, kind, count } => units::cmd_unit_buy(g, cx, *site, kind, *count),
         // the four commands of the game itself never come here
         _ => Err(not_implemented()),
     };

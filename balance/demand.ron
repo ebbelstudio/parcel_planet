@@ -1,6 +1,6 @@
 // Spur A der Sendungskette: Sendungen je 1000 Einwohner, Betriebe und Behörden am Tag nach Anlass,
 // Faktor je Wohlstandsstufe in Promille (Index = Stufe). Platzhalterwerte bis Spur A sie einstellt.
-// Anlässe: order, return, gift, private_mail, invoice, notice, restock, contract (VORSCHLAG, Rückfrage 1).
+// Anlässe nach Keith (10.12.2026, Rückfrage 1): order, return, gift, private_mail, invoice, notice, restock.
 DemandBalance(
     citizens_per_1000_per_day: [
         (occasion: "order", per_day: 20),

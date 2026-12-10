@@ -188,13 +188,6 @@ pub enum Command {
     SiteSetPaint { site: SiteId, scope: PaintScope },
     #[serde(rename = "site.save_template")]
     SiteSaveTemplate { site: SiteId, name: String },
-    /// Buy containers (letter trays, roll cages, containers) for a site.
-    #[serde(rename = "unit.buy")]
-    UnitBuy {
-        site: SiteId,
-        kind: UnitKindId,
-        count: u16,
-    },
 }
 
 impl Command {
@@ -232,7 +225,6 @@ impl Command {
             Command::FirmSetBrand { .. } => "firm.set_brand",
             Command::SiteSetPaint { .. } => "site.set_paint",
             Command::SiteSaveTemplate { .. } => "site.save_template",
-            Command::UnitBuy { .. } => "unit.buy",
         }
     }
 

@@ -517,20 +517,6 @@ Save a site with hull and parts as a template for other lots.
 }
 ```
 
-### `unit.buy`
-
-Buy containers (letter trays, roll cages, containers) for a site.
-
-```json
-{
-  "unit.buy": {
-    "site": 1,
-    "kind": "roll_cage",
-    "count": 20
-  }
-}
-```
-
 ## Ablehnungen
 
 | Code | Text-Schlüssel |
@@ -607,8 +593,6 @@ Buy containers (letter trays, roll cages, containers) for a site.
 | `grid.place.wrong_room` | `reject-grid-place-wrong-room` |
 | `grid.place.insufficient_funds` | `reject-grid-place-insufficient-funds` |
 | `grid.apply_blueprint.unknown_blueprint` | `reject-grid-apply-blueprint-unknown-blueprint` |
-| `unit.buy.unknown_kind` | `reject-unit-buy-unknown-kind` |
-| `unit.buy.insufficient_funds` | `reject-unit-buy-insufficient-funds` |
 
 ## Events
 
@@ -1525,19 +1509,6 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 }
 ```
 
-### `unit.bought`
-
-```json
-{
-  "unit.bought": {
-    "firm": 0,
-    "site": 1,
-    "kind": "roll_cage",
-    "count": 20
-  }
-}
-```
-
 ## Abfragen
 
 Aufruf über die Testschnittstelle als `query.<name>`; optional `viewer` (Firma).
@@ -2151,7 +2122,6 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 | `firm.set_brand` | Kommando | B | `site.rs` |  |
 | `site.set_paint` | Kommando | K | `build.rs` |  |
 | `site.save_template` | Kommando | K | `build.rs` |  |
-| `unit.buy` | Kommando | E | `units.rs` |  |
 | `parcel.created` | Event | A | `parcel.rs` |  |
 | `parcel.accepted` | Event | B | `counter.rs` |  |
 | `parcel.accept.rejected` | Event | B | `counter.rs` |  |
@@ -2207,7 +2177,6 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 | `firm.brand_changed` | Event | B | `site.rs` |  |
 | `site.painted` | Event | K | `build.rs` |  |
 | `site.template_saved` | Event | K | `build.rs` |  |
-| `unit.bought` | Event | E | `units.rs` |  |
 | `parcel.trace` | Abfrage | A | `parcel.rs` | öffentlich |
 | `parcel.list` | Abfrage | A | `parcel.rs` | öffentlich |
 | `citizen.parcels` | Abfrage | A | `parcel.rs` | öffentlich |

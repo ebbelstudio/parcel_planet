@@ -686,14 +686,6 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
             },
             "Save a site with hull and parts as a template for other lots.",
         ),
-        (
-            Command::UnitBuy {
-                site: SiteId(1),
-                kind: UnitKindId("roll_cage".into()),
-                count: 20,
-            },
-            "Buy containers (letter trays, roll cages, containers) for a site.",
-        ),
     ]
 }
 
@@ -1065,12 +1057,6 @@ pub fn event_examples() -> Vec<Event> {
             site: SiteId(1),
             template: TemplateId(0),
         },
-        Event::UnitBought {
-            firm: FirmId(0),
-            site: SiteId(1),
-            kind: UnitKindId("roll_cage".into()),
-            count: 20,
-        },
     ]
 }
 
@@ -1121,8 +1107,7 @@ fn exhaustive(c: &Command, e: &Event) {
         | Command::GridApplyBlueprint { .. }
         | Command::FirmSetBrand { .. }
         | Command::SiteSetPaint { .. }
-        | Command::SiteSaveTemplate { .. }
-        | Command::UnitBuy { .. } => {}
+        | Command::SiteSaveTemplate { .. } => {}
     }
     match e {
         Event::GameStarted { .. }
@@ -1192,8 +1177,7 @@ fn exhaustive(c: &Command, e: &Event) {
         | Event::GridBlueprintApplied { .. }
         | Event::FirmBrandChanged { .. }
         | Event::SitePainted { .. }
-        | Event::SiteTemplateSaved { .. }
-        | Event::UnitBought { .. } => {}
+        | Event::SiteTemplateSaved { .. } => {}
     }
 }
 
@@ -1464,7 +1448,6 @@ mod tests {
             ("firm.set_brand", "firm.brand_changed"),
             ("site.set_paint", "site.painted"),
             ("site.save_template", "site.template_saved"),
-            ("unit.buy", "unit.bought"),
         ];
         let cmds = OWNERS
             .iter()

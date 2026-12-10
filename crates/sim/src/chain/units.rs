@@ -4,12 +4,12 @@
 //! the track fills its bodies; names and fields are the contract of track 0
 //! (`protocol::chain::OWNERS`, `docs/katalog.md`).
 
-use super::{Cx, Out, not_implemented, stub};
+use super::{Out, stub};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
 use protocol::chain::UnitInfoView;
-use protocol::{EventId, Reject, SiteId, Tick, UnitKindId};
+use protocol::{EventId, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -30,20 +30,9 @@ pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &
 /// Self-checks of this track (codes in `crate::invariants::RULES`).
 pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
-/// `unit.buy`.
-pub(crate) fn cmd_unit_buy(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _kind: &UnitKindId,
-    _count: u16,
-) -> Result<(), Reject> {
-    Err(not_implemented())
-}
-
 /// `query.unit.info`.
 pub(crate) fn query_unit_info(_g: &Game, args: &Value) -> Result<Value, QueryError> {
     stub::<UnitInfoView>(args, &["unit"])
 }
 
-// Events of this track: `unit.closed`, `unit.loaded`, `unit.unloaded`, `unit.bought`.
+// Events of this track: `unit.closed`, `unit.loaded`, `unit.unloaded`.

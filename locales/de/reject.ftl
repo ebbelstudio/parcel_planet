@@ -79,5 +79,3 @@ reject-grid-place-blocked = Hier ist kein Platz für das Bauteil.
 reject-grid-place-wrong-room = Dieses Bauteil passt nicht in diese Raumart.
 reject-grid-place-insufficient-funds = Nicht genug Geld: { $needed } nötig, { $available } verfügbar.
 reject-grid-apply-blueprint-unknown-blueprint = Diese Vorlage gibt es nicht.
-reject-unit-buy-unknown-kind = Diesen Behälter gibt es nicht.
-reject-unit-buy-insufficient-funds = Nicht genug Geld: { $needed } nötig, { $available } verfügbar.

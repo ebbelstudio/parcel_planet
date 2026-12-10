@@ -74,7 +74,6 @@ pub enum MoneyReason {
     Penalty,
     Refund,
     Construction,
-    UnitPurchase,
 }
 
 /// Why a postal licence was warned or revoked.
@@ -537,13 +536,6 @@ pub enum Event {
     SitePainted { site: SiteId, scope: PaintScope },
     #[serde(rename = "site.template_saved")]
     SiteTemplateSaved { site: SiteId, template: TemplateId },
-    #[serde(rename = "unit.bought")]
-    UnitBought {
-        firm: FirmId,
-        site: SiteId,
-        kind: UnitKindId,
-        count: u16,
-    },
 }
 
 impl Event {
@@ -618,7 +610,6 @@ impl Event {
             Event::FirmBrandChanged { .. } => "firm.brand_changed",
             Event::SitePainted { .. } => "site.painted",
             Event::SiteTemplateSaved { .. } => "site.template_saved",
-            Event::UnitBought { .. } => "unit.bought",
         }
     }
 }

@@ -66,11 +66,13 @@ pub enum Place {
     Doorstep(BuildingId),
     /// In the house mailbox of a building.
     HouseMailbox(BuildingId),
+    /// Stolen: with the thief, out of reach (state `lost`).
+    Thief,
 }
 
 impl Place {
     /// All kinds of place, as their JSON names.
-    pub const KINDS: [&'static str; 7] = [
+    pub const KINDS: [&'static str; 8] = [
         "citizen",
         "store",
         "part",
@@ -78,6 +80,7 @@ impl Place {
         "vehicle",
         "doorstep",
         "house_mailbox",
+        "thief",
     ];
 }
 
@@ -115,10 +118,9 @@ impl ParcelStatus {
 
 /// Why a shipment exists. Nothing is sent by chance.
 ///
-/// Decision of track 0 (open question 1 of the acceptance criteria, as
-/// recommended): seven reasons of the spec plus `private_mail`; dunning
-/// letters count as invoices, election papers as notices, supplies as
-/// restock.
+/// Keith, 10.12.2026 (open question 1 of the acceptance criteria): seven
+/// reasons; dunning letters count as invoices, election papers as notices,
+/// supplies as restock, and there is no reason "contract".
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Occasion {
@@ -136,12 +138,10 @@ pub enum Occasion {
     Notice,
     /// Restock or supplies of a merchant.
     Restock { merchant: BuildingId },
-    /// Shipment under a contract between firms.
-    Contract { contract: ContractId },
 }
 
 impl Occasion {
-    pub const KINDS: [&'static str; 8] = [
+    pub const KINDS: [&'static str; 7] = [
         "order",
         "return",
         "gift",
@@ -149,7 +149,6 @@ impl Occasion {
         "invoice",
         "notice",
         "restock",
-        "contract",
     ];
 }
 
@@ -889,7 +888,6 @@ pub const OWNERS: &[Owner] = &[
     own(C, "firm.set_brand", 'B', "site.rs", true),
     own(C, "site.set_paint", 'K', "build.rs", true),
     own(C, "site.save_template", 'K', "build.rs", true),
-    own(C, "unit.buy", 'E', "units.rs", true),
     // events: stations of the chain
     own(E, "parcel.created", 'A', "parcel.rs", true),
     own(E, "parcel.accepted", 'B', "counter.rs", true),
@@ -947,7 +945,6 @@ pub const OWNERS: &[Owner] = &[
     own(E, "firm.brand_changed", 'B', "site.rs", true),
     own(E, "site.painted", 'K', "build.rs", true),
     own(E, "site.template_saved", 'K', "build.rs", true),
-    own(E, "unit.bought", 'E', "units.rs", true),
     // queries
     own(Q, "parcel.trace", 'A', "parcel.rs", true),
     own(Q, "parcel.list", 'A', "parcel.rs", true),
@@ -1159,9 +1156,6 @@ mod tests {
             Occasion::Restock {
                 merchant: BuildingId(1),
             },
-            Occasion::Contract {
-                contract: ContractId(1),
-            },
         ];
         assert_eq!(tags(&occ), Occasion::KINDS);
         let places = [
@@ -1175,6 +1169,7 @@ mod tests {
             Place::Vehicle(VehicleId(1)),
             Place::Doorstep(BuildingId(1)),
             Place::HouseMailbox(BuildingId(1)),
+            Place::Thief,
         ];
         assert_eq!(tags(&places), Place::KINDS);
         let targets = [
