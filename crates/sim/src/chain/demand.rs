@@ -133,6 +133,7 @@ pub(crate) fn world_generated(g: &mut Game) {
     s.contact_start.push(s.contacts.len() as u32);
 }
 
+#[allow(clippy::needless_range_loop)] // columns of `Citizens` by index
 fn make_contacts(g: &Game) -> Vec<Vec<u32>> {
     let d = &g.content.chain.demand;
     let cz = &g.state.citizens;
@@ -370,6 +371,7 @@ pub(crate) fn step(g: &mut Game, tick: Tick, out: &mut Out) {
 /// At the start of each day: roll the occasions of the day, returns of
 /// orders delivered yesterday, and drop finished shipments past their
 /// keeping time.
+#[allow(clippy::needless_range_loop)] // columns of `Citizens` by index
 pub(crate) fn start_day(g: &mut Game, tick: Tick, _day_event: EventId, _out: &mut Out) {
     let tpd = g.rules.clock.ticks_per_day;
     let day = tick.0 / tpd.max(1);

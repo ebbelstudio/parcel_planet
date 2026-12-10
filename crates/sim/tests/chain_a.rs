@@ -325,3 +325,27 @@ fn choice_follows_each_input() {
     let one = &offers([5000, 1], [0, 1000], [0, 1000], [9999, 0])[..1];
     assert_eq!(share_first(one, true), 200);
 }
+
+/// Moving several shipments is all or nothing, with one event.
+#[test]
+fn move_several_all_or_nothing() {
+    let (g, _) = three_days();
+    let mut g = Game::load(&g.save(), content()).expect("loads");
+    let ids: Vec<ParcelId> = g.state().chain.parcel.iter().take(3).map(|p| p.id).collect();
+    let site = SiteId(0);
+    let event = |id: ParcelId| Event::ParcelLost { parcel: id, at: Place::Thief, carrier: FirmId(0) };
+    // created → lost is not allowed: nothing moves
+    let mut out = Vec::new();
+    let before = g.checksum();
+    let r = parcel::move_parcels(&mut g, &mut out, Cause::WorldGen, &ids, Place::Thief, FirmId(0), ParcelStatus::Lost, event(ids[0]));
+    assert!(r.is_err());
+    assert!(out.is_empty());
+    assert_eq!(g.checksum(), before);
+    // a move inside the state with one event for all
+    let r = parcel::move_parcels(&mut g, &mut out, Cause::WorldGen, &ids, Place::Store(site), FirmId(0), ParcelStatus::Created, Event::ParcelLost { parcel: ids[0], at: Place::Store(site), carrier: FirmId(0) });
+    assert!(r.is_ok());
+    assert_eq!(out.len(), 1);
+    for id in &ids {
+        assert_eq!(g.state().chain.parcel.get(*id).unwrap().at, Place::Store(site));
+    }
+}
