@@ -242,6 +242,12 @@
         details: "Porto, Miete, Lohn, Gebühr oder Vertragszahlung der Sendungskette ohne Buchung zwischen zwei Konten im Hauptbuch. Buchung über das vorhandene Hauptbuch statt direkter Änderung des Kontostands.",
     ),
     (
+        code: "E-SIM-0160",
+        system: "sim",
+        summary: "Bandrechnung eines Sortierstandorts inkonsistent (sorting.network_consistent).",
+        details: "Die Abschnitte der Sortieranlage (engine/flow) halten nicht mehr alle angenommenen Sendungen oder führen eine Sendung doppelt. Aufbau und Einspeisen in crates/sim/src/chain/sorting.rs (Plant::build, feed, refeed) prüfen.",
+    ),
+    (
         code: "E-UI-0001",
         system: "ui",
         summary: "Bedienelement ohne feste UI-ID.",

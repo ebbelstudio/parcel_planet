@@ -1,7 +1,17 @@
 // Spur E der Sendungskette: Behälter der Firmen, nie Kundengut (Spec, Abschnitt Behälter).
-// Maße in cm, Leergewicht in g. Platzhalterwerte bis Spur E sie einstellt.
+// Maße in mm, Leergewicht in g. Platz wird in Zellen gerechnet (Kantenlänge cell_mm aus
+// balance/sorting.ron): Paketstufen und Behälter belegen ganze Zellen, aufgerundet.
+// Die Briefkiste hat außen das Maß der Paketstufe M (500 × 250 × 250 mm) und belegt so viel
+// Platz wie ein Paket M (Spec, Abschnitt Sortierung). Der Rollbehälter steht auf 1 × 1 m.
+// Kein Luftfrachtcontainer: der kommt laut Spec später.
 [
-    UnitKind(id: "letter_crate", name_key: "chain-e-unit-letter-crate-name", inner_cm: (60, 40, 30), empty_g: 1_500, footprint_cm: (64, 44), letters_only: true),
-    UnitKind(id: "roll_cage", name_key: "chain-e-unit-roll-cage-name", inner_cm: (95, 95, 160), empty_g: 40_000, footprint_cm: (100, 100)),
-    UnitKind(id: "container_20", name_key: "chain-e-unit-container-20-name", inner_cm: (590, 235, 239), empty_g: 2_200_000, footprint_cm: (606, 244)),
+    UnitKind(id: "letter_crate", name_key: "chain-e-unit-letter-crate-name",
+        inner_mm: (480, 230, 230), outer_mm: (500, 250, 250), empty_g: 1_500, footprint_mm: (500, 250),
+        holds: [Letters], letters: 300),
+    UnitKind(id: "roll_cage", name_key: "chain-e-unit-roll-cage-name",
+        inner_mm: (1000, 1000, 1500), outer_mm: (1000, 1000, 1750), empty_g: 40_000, footprint_mm: (1000, 1000),
+        holds: [Parcels, Unit("letter_crate")]),
+    UnitKind(id: "container_20", name_key: "chain-e-unit-container-20-name",
+        inner_mm: (5900, 2350, 2375), outer_mm: (6058, 2438, 2591), empty_g: 2_200_000, footprint_mm: (6058, 2438),
+        holds: [Parcels, Unit("roll_cage")]),
 ]
