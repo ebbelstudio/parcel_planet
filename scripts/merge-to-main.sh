@@ -4,6 +4,8 @@
 # Run it inside the worktree of the branch, with everything committed:
 #     scripts/merge-to-main.sh
 # 1. Takes the gate lock, so that two threads never merge at the same time.
+#    While another merge holds it, the waiting worktree's target/ is removed
+#    (scripts/clean-targets.sh --waiting) so that a queue does not fill the disk.
 # 2. Merges main into the branch if it is behind. A conflict stops the gate:
 #    resolve it in the worktree (git merge main), commit, run the gate again.
 # 3. scripts/merge_check.py: lines of main the branch would lose need
@@ -42,6 +44,8 @@ lock="$common/pp-merge-gate.lock"
 if ! mkdir "$lock" 2>/dev/null; then
     pid=$(cat "$lock/pid" 2>/dev/null || true)
     if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        # Waiting costs no disk: the gate rebuilds after merging main anyway.
+        "$wt/scripts/clean-targets.sh" --waiting "$wt" >&2 || true
         die "another merge is running ($(cat "$lock/branch" 2>/dev/null)), try again in a few minutes"
     fi
     rm -rf "$lock"
