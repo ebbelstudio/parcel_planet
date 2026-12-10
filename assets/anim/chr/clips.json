@@ -121,6 +121,24 @@
     "chr_rich_m_e": -0.0543,
     "chr_rich_m_f": -0.1098,
     "chr_rich_m_g": -0.2283,
-    "chr_rich_m_h": -0.0436
+    "chr_rich_m_h": -0.0436,
+    "chr_pop_woman_a": -0.008,
+    "chr_pop_man_a": -0.0364,
+    "chr_pop_elder_f_a": -0.047,
+    "chr_pop_elder_m_a": -0.1133,
+    "chr_pop_teen_a": -0.0406,
+    "chr_pop_girl_a": -0.0953,
+    "chr_pop_man_coat_a": -0.1376,
+    "chr_pop_man_suit_a": -0.0084,
+    "chr_pop_woman_dress_a": -0.0196,
+    "chr_pop_worker_a": -0.0764,
+    "chr_pop_elder_m_b": -0.0443,
+    "chr_pop_boy_a": -0.1069,
+    "chr_pop_man_track_a": -0.0408,
+    "chr_pop_man_cap_a": -0.0819,
+    "chr_pop_staff_m_a": -0.0795,
+    "chr_pop_staff_f_a": 0.0017,
+    "chr_pop_staff_f_b": 0.0011,
+    "chr_pop_customs_a": -0.0475
   }
 }
