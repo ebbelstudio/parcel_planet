@@ -41,6 +41,9 @@ Regeln über alle Bereiche: Kein Sprung (jeder Wechsel blendet über 15 Prozent 
 | Zäune, Mauern, Hecken | 400 m | Hecken, Lärmschutz 1,5 km | weg |
 | Autos, Lieferwagen, Busse | 800 m | Kasten 3 km | eigene Symbol, fremde weg |
 | Lkw, Züge, Schiffe, Flugzeuge | 3 km | 15 km | Symbol |
+| Pakete, Ladeeinheiten (`parcels`, `units`) | 250 m | | weg |
+| Container (`containers`) | 3 km | 15 km | Symbol |
+| Bauteile eigener Standorte (`site_parts`) | 600 m | | im Gebäudekörper |
 | Bäume | 300 m | 3 km je Kachel zusammengefasst | Wald als Fläche bis 40 km |
 | Gebäude | 600 m | 2 km halbe Dreiecke, 8 km Körper mit Dach | 8 bis 40 km Blockkörper, dann Stadtfleck |
 | Wahrzeichen | 2 km | 25 km | Nadel bis 150 km |
@@ -59,7 +62,7 @@ Einfache Gebäudefassungen, Blockkörper, Stadtfleck, Felder, Wald und Muster ba
 
 ## Licht
 
-Nach der Straßenvorlage stadtbild/05 (Keith, 10.12.2026): warme Sonne auf 49 Grad mit 4.000 lx, das Umgebungslicht in der Palettenfarbe `sky_lilac` mit 970, damit Schatten violett statt schwarz werden. Keine Tonkurve am Tag (`tonemapping: "none"`): Die Kurve hat Backstein und Putz grau und dunkel gemacht. Kontaktschatten im Bild (`contact_shadows`) für Hausfüße, Räder und Möbel. Gemessen im Straßenbild (preset street, 40 m, Mittag): heller Platz in der Sonne #E1CCC7, im Schatten #686081, Verhältnis 0,46 / 0,47 / 0,65; Vorlage #E3C9BB und #6E6284, Verhältnis 0,49 / 0,49 / 0,70. Geprüft im Bild: Stadt aus 600 m, Nacht mit Laternen, Orbit. Entschieden (Keith, 10.12.2026): Es bleibt bei `sky_lilac`; ein graueres Umgebungslicht #CBB8CC traf das besonnte Pflaster genauer, machte die Schatten aber grau.
+Nach der Straßenvorlage stadtbild/05 (Keith, 10.12.2026): warme Sonne auf 49 Grad mit 4.000 lx, das Umgebungslicht in der Palettenfarbe `sky_lilac` mit 970, damit Schatten violett statt schwarz werden. Keine Tonkurve am Tag (`tonemapping: "none"`): Die Kurve hat Backstein und Putz grau und dunkel gemacht. Kontaktschatten im Bild (`contact_shadows`) für Hausfüße, Räder und Möbel. Gemessen im Straßenbild (preset street, 40 m, Mittag): heller Platz in der Sonne #E1CCC7, im Schatten #686081, Verhältnis 0,46 / 0,47 / 0,65; Vorlage #E3C9BB und #6E6284, Verhältnis 0,49 / 0,49 / 0,70. Geprüft im Bild: Stadt aus 600 m, Nacht mit Laternen, Orbit. Ein warmes Fülllicht ohne Schatten (`fill_color`, `fill_illuminance`, `fill_rise_deg`) kommt aus der Gegenrichtung der Sonne und steigt leicht an: Es steht für das Licht, das besonntes Pflaster auf Schattenwände wirft, hebt weiße Wände im Schatten von lila auf neutral und lässt den Boden unberührt; nachts ist es aus. Abnahme-Ansicht des Häuser-Threads: preset street, focus 20/20, yaw 200, pitch 32, 40 m, 12 Uhr. Entschieden (Keith, 10.12.2026): Es bleibt bei `sky_lilac`; ein graueres Umgebungslicht #CBB8CC traf das besonnte Pflaster genauer, machte die Schatten aber grau.
 
 ## Himmel
 

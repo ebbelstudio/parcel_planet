@@ -285,6 +285,31 @@ pub fn arc_lamp(kit: &Kit) -> Mesh {
     m
 }
 
+/// Inner sidewalk corner, the counterpart of [`crate::paving::kerb_corner`]
+/// for the back corners of a parking bay: the two kerb lines meet at the
+/// origin and the road lies towards -X and -Z. The piece fills the corner
+/// between the origin and the kerb, which sweeps round with `radius` from
+/// (-radius, 0) to (0, -radius). The top lies at `road.curb_height`.
+pub fn kerb_corner_inner(kit: &Kit, radius: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let (h, cw) = (kit.num("road.curb_height"), kit.num("road.curb_width"));
+    let (walk, kerb) = (kit.color("road.sidewalk"), kit.color("road.curb"));
+    let n = kit.num("paving.corner_segments").max(2.0) as usize;
+    let arc = |rr: f32, k: usize| {
+        let a = std::f32::consts::FRAC_PI_2 * k as f32 / n as f32;
+        [(-radius + rr * a.sin()).min(0.0), (-radius + rr * a.cos()).min(0.0)]
+    };
+    let p = |q: [f32; 2], y: f32| [q[0], y, q[1]];
+    let below = [0.0, h - 1.0, 0.0];
+    for k in 0..n {
+        let (a0, a1, b0, b1) = (arc(radius, k), arc(radius, k + 1), arc(radius + cw, k), arc(radius + cw, k + 1));
+        m.convex_quad([p(a0, h), p(a1, h), p(b1, h), p(b0, h)], below, kerb);
+        m.quad(p(a1, h), p(a0, h), p(a0, 0.0), p(a1, 0.0), kerb);
+        m.convex_tri(p([0.0, 0.0], h), p(b0, h), p(b1, h), below, walk);
+    }
+    m
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
