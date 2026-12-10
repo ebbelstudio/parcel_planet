@@ -354,12 +354,23 @@ WorldStyle(
     ),
     signals: (colors: ("coral", "mustard", "mint"), glow: 4.0, lamp_radius_m: 0.11, amber_share: 0.75, match_m: 4.0, match_deg: 25.0),
     furniture: (
+        // Fahrräder an den Bügeln, und was vor einem Laden steht (Straßenansicht, Referenz stadtbild/05)
+        rack_bikes: ["code_bicycle_0", "code_bicycle_1", "code_bicycle_2", "code_bicycle_3", "code_bicycle_4"],
+        rack_stands: 4,
+        rack_step_m: 0.7,
+        rack_bike_percent: 55,
+        shop_front: (
+            cafe_percent: 30, cafe_table: "code_cafe_table", cafe_chair: "code_cafe_chair", cafe_out_m: 0.9, chair_apart_m: 0.65,
+            board_percent: 45, board: "code_a_board", board_out_m: 0.8,
+            plant_percent: 60, plants: ["code_pot_plant_0", "code_pot_plant_1", "code_pot_plant_2"], plant_out_m: 0.35, plant_from_end_m: 0.5,
+            min_front_m: 5.0,
+        ),
         spacing_m: 13.0,
         fill_percent: 70,
         pieces: [
             ("code_bench_0", 6), ("code_litter_bin_0", 5), ("code_postbox_0", 2),
             ("code_planter_0", 2), ("code_planter_1", 2), ("code_bollard_0", 2),
-            ("bike_rack", 2), ("ad_column", 2),
+            ("bike_rack", 2), ("ad_column", 2), ("code_parcel_locker", 1),
         ],
         // avenues on the main roads, single trees along the other streets
         avenue_trees: ["code_tree_medium_0", "code_tree_medium_1", "code_tree_medium_2", "code_tree_medium_3"],

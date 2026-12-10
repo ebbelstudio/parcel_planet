@@ -134,8 +134,38 @@ pub struct SignalStyle {
 }
 
 /// Street furniture (`world::furniture`): distances in metres.
+/// What stands before a shop, measured from its front wall outwards:
+/// a table with two chairs before some, an A-board before some, potted
+/// plants at the ends of the front of some.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShopFrontStyle {
+    pub cafe_percent: u8,
+    pub cafe_table: String,
+    pub cafe_chair: String,
+    pub cafe_out_m: f32,
+    pub chair_apart_m: f32,
+    pub board_percent: u8,
+    pub board: String,
+    pub board_out_m: f32,
+    pub plant_percent: u8,
+    pub plants: Vec<String>,
+    pub plant_out_m: f32,
+    pub plant_from_end_m: f32,
+    /// Least width of a front that gets a table or a board.
+    pub min_front_m: f32,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct FurnitureStyle {
+    /// Bicycles at a rack: models, how many stands a rack has, their
+    /// distance, and the share of stands that hold a bicycle.
+    pub rack_bikes: Vec<String>,
+    pub rack_stands: u8,
+    pub rack_step_m: f32,
+    pub rack_bike_percent: u8,
+    /// Before a shop (`ShopFrontStyle`).
+    pub shop_front: ShopFrontStyle,
     pub spacing_m: f32,
     /// Share of the places that get a piece.
     pub fill_percent: u8,
