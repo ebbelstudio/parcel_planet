@@ -42,7 +42,7 @@ fn main() {
             let gen_ms = t0.elapsed().as_secs_f64() * 1000.0;
             let mut report = Vec::new();
             for p in &list {
-                let bytes = procgen::glb::to_glb(&p.mesh, &kit.palette, &p.id);
+                let bytes = procgen::glb::to_glb_patterned(&p.mesh, &kit, &p.id);
                 std::fs::write(format!("{dir}/{}.glb", p.id), bytes).expect("write glb");
                 let b = p.mesh.bounds().map(|b| b.size()).unwrap_or([0.0; 3]);
                 report.push(json!({"id": p.id, "triangles": p.mesh.triangle_count(), "size_m": b, "sockets": p.mesh.sockets.iter().map(|s| &s.name).collect::<Vec<_>>()}));

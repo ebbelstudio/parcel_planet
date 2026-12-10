@@ -36,6 +36,8 @@ Entscheidungen von Keith (10.12.2026):
 
 34 feste Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026 von Keith ergänzt, damit sich die sechs Staatsfarben klar unterscheiden; Ziegel dunkel am 10.12.2026 nach den Referenzbildern der Altstadt; Glas dunkel, Sandstein und Terrakotta hell am 10.12.2026 für die Code-Häuser nach den Referenzhäusern; Gehweg warm am 10.12.2026 für die Gehwegplatten nach dem Straßenbild; Himmelsflieder am 10.12.2026 als Ton des Umgebungslichts). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
 
+Flächen von Code-Modellen können zusätzlich ein Muster tragen (Pflaster in Reihen oder Bögen, Gehwegplatten; Backstein, Dachziegel und Schiefer folgen). Ein Muster ist eine kachelbare Helligkeitstextur, die per Code entsteht (`engine/meshkit/src/pattern.rs`, Werte unter `pattern.` in `assets/pipeline/procgen.ron`) und die Palettenfarbe der Fläche nur abdunkelt. So bleibt jede Farbe eine Palettenfarbe, und Fugen kosten keine Dreiecke. In der Ferne geht das Muster in seinen Mittelton über.
+
 | Gruppe | Name | Hex | Verwendung |
 | --- | --- | --- | --- |
 | Natur | Wiese | #8DBF5A | Gras, Parks |

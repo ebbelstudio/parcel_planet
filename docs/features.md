@@ -423,6 +423,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: eine Stadt ab 8.000 Einwohnern hat einen Kanal durch den Kern und genau ein Sortierzentrum der Staatspost, ab 12.000 eine Bahnlinie mit genau einem Bahnhof an der Linie; Kanal und Gleis sind eigene Blockarten, die Straßen an ihnen entlang liegen auf dem Raster und das Netz einer geteilten Stadt bleibt ohne Sackgassen; unter 15.000 Einwohnern hat der Kern höchstens vier Geschosse; ein Bus, der wendet, sperrt keine Kreuzung gegen sich selbst; vor Läden stehen Tische, Aufsteller und Kübel nur innerhalb ihrer Front, Fahrräder nur an Bügeln; Gassen sind gepflastert, breite Gehwege haben einen Pflasterstreifen, und der Belag bleibt unter 2.600 Dreiecken je 100 m Straße.
 - Wächter: `a_town_with_a_railway_line_has_one_station_at_the_line`, `cars_never_drive_through_each_other`, `shops_get_tables_boards_and_plants_within_their_front`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `paving_pieces_lie_flat_and_keep_their_size`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`
 
+## Mustertextur per Code (Pflaster, Gehwegplatten)
+- Thread: Städte und Landschaft wie die Referenzbilder darstellen
+- Keith: Pflaster „vielleicht durch Texturen“, kleinteilig in nahen Grautönen, Gehweg aus großen hellen Platten (10.12.2026)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `engine/meshkit/src/pattern.rs` (Kacheln, PNG), `engine/meshkit/src/mesh.rs` (patterns, uvs, set_pattern), `engine/meshkit/src/glb.rs` (to_glb_patterned), `engine/meshkit/src/roads.rs` (sidewalk_paving), `engine/meshkit/src/paving.rs`, `crates/client/src/world/streets.rs` (to_bevy_parts, pattern_materials), `crates/client/src/world/plots.rs` (conform trägt Muster mit), `assets/pipeline/procgen.ron` (Schlüssel mit Vorsatz pattern)
+- Darf nicht kaputtgehen: jede Fläche eines Code-Modells kann neben ihrer Palettenfarbe ein Muster tragen; die Kachel wiederholt sich ohne Naht und multipliziert die Farbe; Gehwege tragen Platten, breite Gehwege einen Pflasterstreifen mit Reihen längs der Straße, Gassen Pflaster in Bögen; Pflaster kostet keine Dreiecke je Stein; Pflastersteine sind verschieden lang, ihre Längsfuge ist nur auf einem Teil der Steinlänge dunkel, und ein Muster mit Höhe liefert eine Normal Map; die Muster Backstein, Dachziegel, Schiefer und Glas stehen für die Häuser bereit; GLB-Dateien betten Kachel und Normal Map ein; neue Muster kommen ans Ende der Musterliste und werden nie umnummeriert
+- Wächter: `pattern_tiles_repeat_without_a_seam_and_keep_their_tone`, `glb_embeds_the_tile_of_a_patterned_face`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`, `paving_pieces_lie_flat_and_keep_their_size`
+
 ## Bauteile der Sendungskette per Code (Spur M, Teil 1)
 - Thread: Spur M Hülle und Bauteile per Code
 - Spec: `docs/specs/sendungskette.md`

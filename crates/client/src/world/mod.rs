@@ -123,7 +123,7 @@ pub struct CityView {
     pub net: StreetNet,
     pub roads: RoadCells,
     /// Street meshes per terrain chunk, handed to the chunk when it is built.
-    pub streets: HashMap<(usize, usize), Mesh>,
+    pub streets: HashMap<(usize, usize), streets::Parts>,
     /// Lamp heads that glow at night, and the points below them for the
     /// pools of light, per terrain chunk.
     pub lamp_glow: HashMap<(usize, usize), Mesh>,
@@ -182,7 +182,7 @@ pub struct CityView {
     /// Ground cover meshes per terrain chunk, flowers until they are spawned.
     pub cover: HashMap<(usize, usize), Mesh>,
     /// Gardens and parks per terrain chunk.
-    pub gardens: HashMap<(usize, usize), Mesh>,
+    pub gardens: HashMap<(usize, usize), streets::Parts>,
     pub flowers: Vec<(Transform, Color)>,
     pub cover_pieces: usize,
     /// Sideways offset of walkers from the street centre line (on the
@@ -207,13 +207,26 @@ pub struct CityView {
     pub setup_ms: f64,
 }
 
+/// Roughness of street and paving materials (the art style's value for
+/// everything built by code).
+const ROAD_ROUGHNESS: f32 = 0.85;
+
 /// Shared materials of the terrain chunks.
 #[derive(Resource)]
 struct WorldMaterials {
     terrain: Handle<TerrainMaterial>,
     water: Handle<StandardMaterial>,
     road: Handle<StandardMaterial>,
+    /// The road material with a pattern's tile, by pattern id.
+    patterns: HashMap<u8, Handle<StandardMaterial>>,
     grid: Handle<build_grid::GridMaterial>,
+}
+
+impl WorldMaterials {
+    /// The material of street and ground faces that carry `pattern` (0 = plain).
+    fn surface(&self, pattern: u8) -> Handle<StandardMaterial> {
+        self.patterns.get(&pattern).unwrap_or(&self.road).clone()
+    }
 }
 
 impl Plugin for WorldPlugin {
@@ -622,7 +635,7 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
     });
     // Street colours come from the mesh's vertex colours (procgen).
     let road = mats.add(StandardMaterial {
-        perceptual_roughness: 0.85,
+        perceptual_roughness: ROAD_ROUGHNESS,
         ..default()
     });
     let night = daylight::NightMaterials::new(&mut mats);
@@ -634,6 +647,7 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         terrain,
         water,
         road,
+        patterns: HashMap::default(),
         grid,
     });
 }
@@ -1566,12 +1580,18 @@ fn build_chunks(
     grid: Res<HeightGrid>,
     frame: Res<WorldFrame>,
     style: Res<WorldStyle>,
-    materials: Res<WorldMaterials>,
+    mut materials: ResMut<WorldMaterials>,
     night: Res<daylight::NightMaterials>,
     build: Res<build_grid::BuildMode>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut standard: ResMut<Assets<StandardMaterial>>,
 ) {
     let n = style.chunk_cells;
+    // the pattern materials need the kit, which arrives with the city
+    if materials.patterns.is_empty() && !view.chunk_queue.is_empty() {
+        materials.patterns = streets::pattern_materials(&view.kit, &mut images, &mut standard, ROAD_ROUGHNESS);
+    }
     for _ in 0..style.chunks_per_frame {
         let Some((ci, cj)) = view.chunk_queue.pop() else {
             return;
@@ -1585,11 +1605,8 @@ fn build_chunks(
             Name::new(format!("terrain {ci},{cj}")),
         ));
         chunk.with_child(build_grid::overlay_bundle(ground, materials.grid.clone(), &style, build.on));
-        if let Some(road) = view.streets.remove(&(ci, cj)) {
-            chunk.with_child((
-                Mesh3d(meshes.add(road)),
-                MeshMaterial3d(materials.road.clone()),
-            ));
+        for (pattern, road) in view.streets.remove(&(ci, cj)).unwrap_or_default() {
+            chunk.with_child((Mesh3d(meshes.add(road)), MeshMaterial3d(materials.surface(pattern))));
         }
         if let Some(glow) = view.lamp_glow.remove(&(ci, cj)) {
             chunk.with_child((Mesh3d(meshes.add(glow)), MeshMaterial3d(night.glow.clone())));
@@ -1606,11 +1623,8 @@ fn build_chunks(
                 bevy::light::NotShadowReceiver,
             ));
         }
-        if let Some(garden) = view.gardens.remove(&(ci, cj)) {
-            chunk.with_child((
-                Mesh3d(meshes.add(garden)),
-                MeshMaterial3d(materials.road.clone()),
-            ));
+        for (pattern, garden) in view.gardens.remove(&(ci, cj)).unwrap_or_default() {
+            chunk.with_child((Mesh3d(meshes.add(garden)), MeshMaterial3d(materials.surface(pattern))));
         }
         if let Some(cover) = view.cover.remove(&(ci, cj)) {
             chunk.with_child((

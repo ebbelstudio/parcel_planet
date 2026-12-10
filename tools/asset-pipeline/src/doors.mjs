@@ -87,6 +87,73 @@ function writePrim(doc, prim, tris, shift) {
   return out;
 }
 
+/**
+ * The cargo hold behind the rear doors, built before they are cut: a room with floor,
+ * walls, ceiling and shelves along both sides, open to the rear, in its own node `hold`.
+ * `socket_hold` marks where a figure stands in the aisle. Shares are of the body's size.
+ */
+function addHold(doc, body, model, hold) {
+  const root = doc.getRoot();
+  const pts = body.getMesh().listPrimitives().flatMap((p) => { const a = p.getAttribute('POSITION'); return Array.from({ length: a.getCount() }, (_, i) => a.getElement(i, [])); });
+  const min = [0, 1, 2].map((j) => Math.min(...pts.map((p) => p[j]))), max = [0, 1, 2].map((j) => Math.max(...pts.map((p) => p[j])));
+  const size = max.map((m, j) => m - min[j]);
+  const back = pts.filter((p) => p[2] < min[2] + 0.3 * size[2] && p[1] > min[1] + 0.4 * size[1]).map((p) => p[0]);
+  const [bx0, bx1] = [Math.min(...back), Math.max(...back)];
+  const cx = (bx0 + bx1) / 2;
+  const hw = hold.half_width * (bx1 - bx0);
+  const [y0, y1] = [min[1] + hold.bottom * size[1], min[1] + hold.top * size[1]];
+  const [z0, z1] = [min[2] + hold.rear_inset * size[2], min[2] + hold.length * size[2]];
+  const palette = Palette.load();
+  const buffer = root.listBuffers()[0];
+  const style = loadStyle().post;
+  const groups = new Map();
+  const quad = (color, a, b, c, d) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const l = Math.hypot(...n) || 1;
+    const g = groups.get(color) ?? groups.set(color, { pos: [], nor: [] }).get(color);
+    for (const p of [a, b, c, a, c, d]) {
+      g.pos.push(...p);
+      g.nor.push(n[0] / l, n[1] / l, n[2] / l);
+    }
+  };
+  // a box seen from outside (shelves) or from inside (the room, without its rear wall)
+  const box = (color, lo, hi, inside) => {
+    const [x0, yl, zl] = lo, [x1, yh, zh] = hi;
+    const faces = [
+      [[x0, yl, zl], [x1, yl, zl], [x1, yl, zh], [x0, yl, zh]], // bottom, looks up from inside
+      [[x0, yh, zh], [x1, yh, zh], [x1, yh, zl], [x0, yh, zl]], // top
+      [[x0, yl, zl], [x0, yl, zh], [x0, yh, zh], [x0, yh, zl]], // -x
+      [[x1, yl, zh], [x1, yl, zl], [x1, yh, zl], [x1, yh, zh]], // +x
+      [[x1, yl, zh], [x1, yh, zh], [x0, yh, zh], [x0, yl, zh]], // +z, looks back from inside
+    ];
+    if (!inside) faces.push([[x0, yl, zl], [x0, yh, zl], [x1, yh, zl], [x1, yl, zl]]);
+    faces.forEach((f, i) => quad(typeof color === 'function' ? color(i) : color, ...(inside ? f : [...f].reverse())));
+  };
+  box((i) => (i === 0 ? hold.floor : hold.wall), [cx - hw, y0, z0], [cx + hw, y1, z1], true);
+  const depth = hold.shelf_depth * (bx1 - bx0);
+  for (const s of [-1, 1]) {
+    const [xa, xb] = s < 0 ? [cx - hw, cx - hw + depth] : [cx + hw - depth, cx + hw];
+    for (const share of hold.shelves) {
+      const y = y0 + share * (y1 - y0);
+      box(hold.shelf, [xa, y - 0.02, z0 + 0.1], [xb, y + 0.02, z1 - 0.05], false);
+    }
+  }
+  const mesh = doc.createMesh('hold');
+  for (const [color, g] of groups) {
+    const [r, gg, b] = palette.colors[palette.byId.get(color)].rgb;
+    const name = `hold_${color}`;
+    const material = root.listMaterials().find((m) => m.getName() === name)
+      ?? doc.createMaterial(name).setBaseColorFactor([srgbToLinear(r), srgbToLinear(gg), srgbToLinear(b), 1]).setRoughnessFactor(style.roughness).setMetallicFactor(style.metallic);
+    mesh.addPrimitive(doc.createPrimitive().setMaterial(material)
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.pos)).setBuffer(buffer))
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(g.nor)).setBuffer(buffer)));
+  }
+  const shift = body.getTranslation();
+  model.addChild(doc.createNode('hold').setMesh(mesh).setTranslation(shift));
+  model.addChild(doc.createNode('socket_hold').setTranslation([cx + shift[0], y0 + shift[1], (z0 + z1) / 2 + shift[2]]));
+}
+
 /** Cuts the planned doors out of the model at `path` (in place). Returns the door names cut. */
 export async function cutDoors(id, path, plan = loadDoorPlan()) {
   const doors = doorsFor(id, plan);
@@ -98,6 +165,8 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
   if (!body?.getMesh()) throw new Error(`${id}: no body node to cut doors from`);
   const model = root.listScenes()[0].listChildren()[0];
   const cut = [];
+  const hold = (plan.holds ?? []).find((h) => id.startsWith(h.prefix));
+  if (hold && !nodes.some((n) => n.getName() === 'hold')) addHold(doc, body, model, hold);
   for (const door of doors) {
     if (nodes.some((n) => n.getName() === door.node)) {
       cut.push(door.node);
@@ -116,6 +185,12 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
     const min = [0, 1, 2].map((j) => Math.min(...all.map((p) => p[j])));
     const max = [0, 1, 2].map((j) => Math.max(...all.map((p) => p[j])));
     const size = max.map((m, j) => m - min[j]);
+    if (rear) {
+      // across the body the rear counts, not the mirrors up front
+      const back = all.filter((p) => p[0] > max[0] - 0.3 * size[0] && p[1] > min[1] + 0.4 * size[1]).map((p) => p[2]);
+      [min[2], max[2]] = [Math.min(...back), Math.max(...back)];
+      size[2] = max[2] - min[2];
+    }
     const cz = (min[2] + max[2]) / 2;
     const box = {
       z: [cz + door.back * size[2], cz + door.front * size[2]],
@@ -129,17 +204,20 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
       const nx = e1[1] * e2[2] - e1[2] * e2[1];
       const len = Math.hypot(nx, e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) || 1;
       const cx = (a[0] + b[0] + d[0]) / 3;
-      return cx >= box.x[0] && cx <= box.x[1] && (nx / len) * side > 0.3;
+      return cx >= box.x[0] && cx <= box.x[1] && (nx / len) * side > (door.facing ?? 0.3);
     };
+    const inBand = (t) => { const cx = (t[0].POSITION[0] + t[1].POSITION[0] + t[2].POSITION[0]) / 3; return cx >= box.x[0] && cx <= box.x[1]; };
     const split = prims.map(({ prim: p, tris }) => {
       const keep = [], inDoor = [];
       for (const t of tris) {
-        if (!onSide(t)) {
+        const facing = onSide(t);
+        // in front of a hold nothing may stay in the opening: what does not face out is dropped
+        if (!facing && !(rear && hold && inBand(t))) {
           keep.push(t);
           continue;
         }
         const [i, o] = clipTriangle(t, box);
-        inDoor.push(...i);
+        if (facing) inDoor.push(...i);
         keep.push(...o);
       }
       return { prim: p, keep, door: inDoor };
@@ -165,9 +243,17 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
     const inset = plan.inset_m * side;
     const back = split.flatMap((s) => s.door).map((t) => t.map((v) => turnBack([v.POSITION[0] - inset, v.POSITION[1], v.POSITION[2]])));
     const buffer = root.listBuffers()[0];
-    newBody.addPrimitive(doc.createPrimitive().setMaterial(interior)
+    if (!(rear && hold)) newBody.addPrimitive(doc.createPrimitive().setMaterial(interior)
       .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(back.flat(2))).setBuffer(buffer))
       .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(back.flatMap((t) => t.flatMap(() => turnBack([side, 0, 0]))))).setBuffer(buffer)));
+    if (rear && hold) {
+      // the inner lining of a cargo door, seen once it stands open
+      const lining = root.listMaterials().find((m) => m.getName() === `hold_${hold.wall}`);
+      const inner = split.flatMap((s) => s.door).map((t) => [t[0], t[2], t[1]].map((v) => turnBack([v.POSITION[0] - 0.02, v.POSITION[1], v.POSITION[2]]).map((x, k) => x - hinge[k])));
+      doorMesh.addPrimitive(doc.createPrimitive().setMaterial(lining)
+        .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(inner.flat(2))).setBuffer(buffer))
+        .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(inner.flatMap((t) => t.flatMap(() => turnBack([-1, 0, 0]))))).setBuffer(buffer)));
+    }
     mesh.dispose();
     body.setMesh(newBody);
     model.addChild(doc.createNode(door.node).setMesh(doorMesh).setTranslation(hinge.map((v, j) => v + bodyShift[j])));
