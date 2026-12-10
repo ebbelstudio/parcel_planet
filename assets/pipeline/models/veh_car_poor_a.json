@@ -1,19 +1,19 @@
 {
   "id": "veh_car_poor_a",
-  "object": "very small three-door European city car, short and tall, rounded boxy shape, body painted in one solid warm red, windscreen and all side and rear windows are dark blue-grey glass clearly different from the paint, light grey headlights, dark grey bumpers, separate dark wheels with light grey hubcaps",
+  "object": "small three-door city car after the red car of referenzen/fahrzeuge/01-fahrzeugblatt (top row, first): short rounded body, dark inset windows, clean wheel arches",
   "size_m": [
-    1.5,
+    1.6,
     null,
-    3
+    3.4
   ],
   "fit_axis": "box",
-  "target_polycount": 5000,
+  "target_polycount": 8000,
   "firm_colors": {
-    "firm_primary": "roof_terracotta",
-    "firm_secondary": "conifer"
+    "firm_primary": "snow",
+    "firm_secondary": "rock"
   },
   "wealth": "poor",
-  "_doc": "Private and public transport for residents (07.12.2026): residents walk, then take the bus, later drive with rising wealth. firm_primary is the body colour Meshy painted, firm_secondary the lower band; the game tints them per car (or with the bus operator's colours). Tripo: 2,300 triangles before the door cut, which adds about 200.",
+  "_doc": "Version 3 (Keith 10.12.2026: every model after a Firefly reference): Tripo image to model from the crop of the vehicle sheet, 12,000 faces ordered, 8,000 kept; colour of the street reference 05 by palette_remap.",
   "sockets": {
     "socket_driver": [
       0.2,
@@ -21,14 +21,18 @@
       0
     ]
   },
-  "version": 2,
+  "version": 3,
   "palette_remap": {
-    "coral": "roof_terracotta",
-    "brick": "roof_terracotta"
+    "coral": "snow",
+    "roof_terracotta": "snow",
+    "brick_dark": "concrete",
+    "brick": "snow",
+    "plaster_peach": "snow",
+    "rose": "snow"
   },
   "triangles": [
     800,
-    5000
+    9000
   ],
   "texture_size": 1024
 }
