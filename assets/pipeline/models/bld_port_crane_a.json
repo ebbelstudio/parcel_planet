@@ -6,7 +6,7 @@
     null,
     20
   ],
-  "fit_axis": "box",
+  "fit_axis": "within",
   "target_polycount": 4000,
   "_doc": "Industry and port, Keith 07.12.2026.",
   "suffix": "single free-standing harbour machine, no ground, no ship, no containers",
