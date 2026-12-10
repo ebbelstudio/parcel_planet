@@ -28,7 +28,9 @@ pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &
 /// Self-checks of this track (codes in `crate::invariants::RULES`).
 pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
-/// `line.set`.
+/// `line.set`. Takes the fields of the command one by one like every
+/// other command of the chain.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn cmd_line_set(
     _g: &mut Game,
     _cx: &mut Cx,
