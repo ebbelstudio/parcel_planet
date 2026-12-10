@@ -466,3 +466,32 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `engine/timetable/`
 - Darf nicht kaputtgehen: früheste Ankunft über Schluss und Umsteigezeit (verpasster Schluss kostet genau eine Periode), billigster Weg, Klassen mit erlaubten Verkehrsarten und Vorgaben je Knotenpaar ohne stilles Ausweichen, Gleichstand nach Ankunft, Zahl der Strecken, kleinerer ID der ersten Strecke und hängt nie von der Reihenfolge des Anlegens ab, Leitwegtabellen stimmen mit der Direktsuche überein und führen nie im Kreis, Neuberechnung nach einer Änderung gleich Neuaufbau, Prüfsumme der Tabellen fest.
 - Wächter: `f10_f11_missed_cutoff_costs_one_period`, `f23_f24_f41_search_and_tables_match_brute_force`, `f28_building_order_does_not_matter`, `f46_changes_equal_a_fresh_build`, `f29_f58_checksum_is_fixed`, `f53_no_game_words`
+
+## Laderaum im Raster (engine/packing)
+- Thread: Spur C Touren und Zustellung
+- Keith: engine/packing als Engine-Crate freigegeben, 10.12.2026
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `engine/packing/`, `crates/sim/src/chain/tour/cargo.rs`
+- Darf nicht kaputtgehen: Pakete liegen im 125-mm-Raster des Fahrzeugs, nie überlappend und nie über den Rand; was nicht passt, bleibt im Lager und steht in der Liste „nicht mitgenommen“; Briefe reisen in Briefkisten; gleiche Ladeliste ergibt dieselben Zellen.
+- Wächter: `exact_fill_leaves_no_gap_and_one_more_does_not_fit`, `too_many_boxes_never_overlap_or_stick_out`, `same_boxes_same_cells`, `overfull_lists_stay_inside_the_space`, `exactly_full_then_one_more_stays`, `letters_take_crates`, `a_broken_load_is_found`
+
+## Zustelltour und Zustellung an der Tür
+- Thread: Spur C Touren und Zustellung
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `crates/sim/src/chain/tour.rs`, `crates/sim/src/chain/tour/`, `balance/delivery.ron`, `crates/content/src/chain/delivery.rs`, `locales/de/chain_c.ftl`, `locales/en/chain_c.ftl`
+- Darf nicht kaputtgehen: Zum Schluss fährt je Bezirk genau eine Tour mit einem Stopp je Anschrift; Briefe kommen ohne Klingeln in den Hausbriefkasten, Pakete werden übergeben oder vor die Tür gelegt, Wertsendungen nie abgelegt; der Fahrer kehrt vor Schichtende um; was übrig ist, liegt danach wieder im Lager; keine Sendung entsteht oder verschwindet; gleicher Zustand ergibt dieselbe Tour; für alle Firmen gleich.
+- Wächter: `delivery_tour_runs_to_the_end`, `same_state_same_tour`, `no_tour_without_shipments_or_driver`, `shift_end_sends_the_tour_home`, `valuable_comes_back_and_waits`, `route_set_reorders_open_stops`, `self_checks_find_broken_tours`, `time_follows_the_amount`, `letters_need_no_ringing`, `delivery_is_the_same_for_every_firm`, `delivery_has_no_floats_and_no_free_randomness`
+
+## Paket vor der Tür mit Regenschaden
+- Thread: Spur C Touren und Zustellung
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `crates/sim/src/chain/delivery.rs`, `crates/sim/src/chain/delivery/rules.rs`
+- Darf nicht kaputtgehen: Ein abgelegtes Paket liegt ohne Rechenzeit je Tick, bis der Empfänger heimkommt und es hineinnimmt; Regen schadet erst nach der Liegezeit und höchstens einmal; ein beschädigtes Paket bringt genau eine Erstattung; der Diebstahlwurf ist je Einwohner und Paket fest.
+- Wächter: `doorstep_parcel_is_taken_in_and_soaked_one_refunded`, `rain_needs_time`, `refund_amounts`, `roll_is_fixed_per_pair`, `some_never_steal`
+
+## Treue nach Zustellung
+- Thread: Spur C Touren und Zustellung
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `crates/sim/src/chain/delivery.rs`, `crates/sim/src/chain/delivery/rules.rs`
+- Darf nicht kaputtgehen: Treue ändert sich nur mit `loyalty.changed`, bleibt in ihrem Bereich, folgt Laufzeit gegen Erwartung und Art der Zustellung (übergeben ≥ hineingenommen ≥ beschädigt > gestohlen); der Ruf je Firma und Staat passt zu den Treuewerten.
+- Wächter: `loyalty_and_reputation`, `loyalty_follows_the_time`, `loyalty_follows_the_ending`, `loyalty_stays_in_range`
