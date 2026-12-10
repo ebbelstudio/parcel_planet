@@ -22,15 +22,18 @@ WorldStyle(
     // guide, Keith's reference pictures 10.12.2026); shadows soft (art style spec "Licht macht die Stimmung").
     sun_color: "plaster_cream",
     sun_illuminance: 12500.0,
-    sun_elevation_deg: 48.0,
+    sun_elevation_deg: 49.0,
     sun_azimuth_deg: 220.0,
-    sky_color: "plaster_cream",
+    // Lilac light of the sky: shadows turn violet instead of black (street reference 05, Keith 10.12.2026).
+    sky_color: "sky_lilac",
     // Colour of the sky the water reflects.
     sky_reflection_color: "sky_blue",
     // Light in the shade (lux beside the sun): dark enough for the
     // warm contrast, light enough that streets in shade keep their colour (Keith's
     // screenshot 09.12.2026: near black).
-    ambient_brightness: 3000.0,
+    // Measured on the street reference 05 (10.12.2026): shadow to sun on the light
+    // pavement about 0.49 in red and green and 0.70 in blue; with 1300 the view gives 0.51, 0.49, 0.68.
+    ambient_brightness: 1300.0,
     shadow_distance_m: 900.0,
     shadow_reach: 4.0,
     shadow_min_m: 120.0,
