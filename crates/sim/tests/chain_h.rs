@@ -233,3 +233,30 @@ fn a_plane_takes_no_container() {
     assert!(hand_in_unit(&mut g, FirmId(0), UnitId(2), "roll_cage", route, Vec::new()).is_ok());
     let _ = Tick(0);
 }
+
+// H-38: nothing is cleared at home
+#[test]
+fn a_trip_at_home_sees_no_customs() {
+    let mut g = game();
+    let home = ["rail", "sea"].into_iter().find_map(|mode| {
+        voyages(&g, mode).into_iter().find(|v| {
+            country(&g, v["from_city"].as_u64().unwrap()) == country(&g, v["to_city"].as_u64().unwrap())
+                && v["departs"].as_u64().unwrap() > g.tick().0 + 8640
+        }).map(|v| (mode, v))
+    });
+    let Some((mode, trip)) = home else {
+        return;
+    };
+    let mode = if mode == "rail" { TransportMode::Rail } else { TransportMode::Sea };
+    let (from, to) = (trip["from_city"].as_u64().unwrap(), trip["to_city"].as_u64().unwrap());
+    let c = country(&g, from);
+    let id = VoyageId(trip["voyage"].as_u64().unwrap() as u32);
+    send(&mut g, 0, Command::SlotBook { mode, voyage: id, slots: 1 }).unwrap();
+    let route = (CityId(from as u16), mode, CityId(to as u16));
+    hand_in_unit(&mut g, FirmId(0), UnitId(7000), "container_20", route, shipments(20, c, c, 0))
+        .expect("the gate takes it");
+    let events = run_until(&mut g, 8640 * 12, |e| matches!(e.event, Event::UnitUnloaded { .. }));
+    assert!(events.iter().any(|e| matches!(e.event, Event::UnitUnloaded { .. })), "it arrived");
+    assert!(!events.iter().any(|e| matches!(e.event, Event::CustomsArrived { .. } | Event::CustomsCleared { .. })));
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
+}
