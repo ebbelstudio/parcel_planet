@@ -466,3 +466,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `engine/timetable/`
 - Darf nicht kaputtgehen: früheste Ankunft über Schluss und Umsteigezeit (verpasster Schluss kostet genau eine Periode), billigster Weg, Klassen mit erlaubten Verkehrsarten und Vorgaben je Knotenpaar ohne stilles Ausweichen, Gleichstand nach Ankunft, Zahl der Strecken, kleinerer ID der ersten Strecke und hängt nie von der Reihenfolge des Anlegens ab, Leitwegtabellen stimmen mit der Direktsuche überein und führen nie im Kreis, Neuberechnung nach einer Änderung gleich Neuaufbau, Prüfsumme der Tabellen fest.
 - Wächter: `f10_f11_missed_cutoff_costs_one_period`, `f23_f24_f41_search_and_tables_match_brute_force`, `f28_building_order_does_not_matter`, `f46_changes_equal_a_fresh_build`, `f29_f58_checksum_is_fixed`, `f53_no_game_words`
+
+## Straßenbahn, Handrequisiten und Innenecke per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/transit.rs`, `crates/procgen/src/handheld.rs`, `crates/procgen/src/street.rs`
+- Darf nicht kaputtgehen: die Straßenbahn hat zwei gleiche Wagenteile, Glas auf beiden Seiten und den Stromabnehmer über den Dachkästen; Requisiten hängen am Griff im Ursprung, die Botentasche trägt die Firmenfarbe; die Innenecke ragt nicht in die Fahrbahn.
+- Wächter: `the_tram_has_two_mirrored_sections_and_a_pantograph_above_the_roof`, `handheld_pieces_hang_from_their_grip_and_the_courier_bag_takes_the_firm_colour`, `the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc`

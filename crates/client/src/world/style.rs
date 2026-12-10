@@ -23,6 +23,11 @@ pub struct WorldStyle {
     pub sky_color: String,
     pub sky_reflection_color: String,
     pub ambient_brightness: f32,
+    /// Warm light thrown back by the sunlit ground onto walls in the shade
+    /// (no shadows): colour, strength in lux and how steeply it rises.
+    pub fill_color: String,
+    pub fill_illuminance: f32,
+    pub fill_rise_deg: f32,
     /// Tone curve of the world camera: "none" keeps the colours as lit,
     /// "tony" compresses bright light (and greys it).
     pub tonemapping: String,
@@ -796,6 +801,7 @@ mod tests {
         assert!(!ids.is_empty());
         let mut used = vec![
             &style.sun_color,
+            &style.fill_color,
             &style.sky_color,
             &style.clear_color,
             &style.fog_color,

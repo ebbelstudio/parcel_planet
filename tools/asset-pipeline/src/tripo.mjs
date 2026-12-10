@@ -121,11 +121,43 @@ export async function fitRig(id) {
   const palette = Palette.load();
   const size = model.texture_size ?? loadStyle().post.texture_size;
   const doc = await io().read(out);
+  let snapped = null;
   for (const texture of doc.getRoot().listTextures()) {
     const { data, info } = await sharp(Buffer.from(texture.getImage())).resize(size, size, { kernel: 'lanczos3' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     palette.snapPixels(data, info.channels);
     remapColors(data, info.channels, palette, model.palette_remap);
+    snapped = { data, width: info.width, height: info.height, channels: info.channels };
     texture.setImage(await sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }).png({ palette: false }).toBuffer()).setMimeType('image/png');
+  }
+  // firm colours: faces of that palette colour move to an untextured material the game tints
+  const firm = new Map(Object.entries(model.firm_colors ?? {}).map(([slot, colorId]) => [palette.byId.get(colorId), slot]));
+  if (snapped && firm.size) {
+    const { sampleTexture } = await import('./mesh.mjs');
+    const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    for (const mesh of doc.getRoot().listMeshes()) {
+      for (const prim of mesh.listPrimitives()) {
+        const uv = prim.getAttribute('TEXCOORD_0'), idx = prim.getIndices();
+        if (!uv || !idx) continue;
+        const bySlot = new Map([['base', []]]);
+        for (let i = 0; i < idx.getCount(); i += 3) {
+          const tri = [idx.getScalar(i), idx.getScalar(i + 1), idx.getScalar(i + 2)];
+          const [a, b, c] = tri.map((v) => uv.getElement(v, [0, 0]));
+          const [r, g, bl] = sampleTexture(snapped, (a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3);
+          const slot = firm.get(palette.nearest(r, g, bl)) ?? 'base';
+          if (!bySlot.has(slot)) bySlot.set(slot, []);
+          bySlot.get(slot).push(...tri);
+        }
+        const buffer = doc.getRoot().listBuffers()[0];
+        for (const [slot, tri] of bySlot) {
+          if (!tri.length) continue;
+          const indices = doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(tri)).setBuffer(buffer);
+          if (slot === 'base') { prim.setIndices(indices); continue; }
+          const [r, g, b] = palette.colors[palette.byId.get(model.firm_colors[slot])].rgb;
+          const material = doc.createMaterial(slot).setBaseColorFactor([lin(r), lin(g), lin(b), 1]);
+          mesh.addPrimitive(prim.clone().setIndices(indices).setMaterial(material));
+        }
+      }
+    }
   }
   await io().write(out, doc);
   appendTaskLog(id, { step: 'tripo-rig', source: 'tripo_rigged.glb', triangles, bones });
