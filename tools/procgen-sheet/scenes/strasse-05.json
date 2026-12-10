@@ -957,5 +957,6 @@
    "_": "side street, rows across"
   }
  ],
- "_cobble_probe": "Variant b of the cobble probe (10.12.2026): stones as geometry, tools/procgen-sheet/cobble_probe.py; measured in the reference: stones about 0.3 to 0.4 x 0.2 to 0.3 m, joints 2 to 3 cm, dark joints along the rows, faint cross joints."
+ "_cobble_probe": "Variant b of the cobble probe (10.12.2026): stones as geometry, tools/procgen-sheet/cobble_probe.py; measured in the reference: stones about 0.3 to 0.4 x 0.2 to 0.3 m, joints 2 to 3 cm, dark joints along the rows, faint cross joints.",
+ "ao_distance": 3.0
 }
