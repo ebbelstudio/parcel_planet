@@ -58,7 +58,7 @@ Gemessen auf 1024², als sRGB 0–255.
 
 | Fläche | Vorlage 05 | Client (Abnahme-Ansicht) | Blender-Szene |
 | --- | --- | --- | --- |
-| Gehweg in der Sonne | 227 201 187 (`#E3C9BB`) | 221 201 194 | 222 201 204 |
+| Gehweg in der Sonne | 227 200 191 (Feld `24:10:200:900`) | 221 201 194 | 222 201 204 |
 | Gehweg im Schatten | – | 104 95 128 | 104 96 129 |
 | weiße Wand im Schatten | 155 143 155 | – | 140 134 168 (mit Fülllicht) |
 | Backstein im Schatten | nicht vermessen | – | 100 93 115 |
