@@ -23,6 +23,12 @@ pub struct WorldStyle {
     pub sky_color: String,
     pub sky_reflection_color: String,
     pub ambient_brightness: f32,
+    /// Tone curve of the world camera: "none" keeps the colours as lit,
+    /// "tony" compresses bright light (and greys it).
+    pub tonemapping: String,
+    /// Small shadows where things touch the ground, traced in the picture:
+    /// ray length in metres, steps and assumed thickness; `None` switches them off.
+    pub contact_shadows: Option<(f32, u32, f32)>,
     pub shadow_distance_m: f32,
     /// Shadows reach this many camera distances, at least `shadow_min_m`
     /// and at most `shadow_distance_m`: the shadow maps stay sharp near the

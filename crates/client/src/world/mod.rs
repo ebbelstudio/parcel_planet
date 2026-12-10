@@ -470,6 +470,11 @@ fn grid_area(grid: &HeightGrid, frame: WorldFrame) -> (Vec2, Vec2) {
 
 /// Camera with the look of the world view: perspective, ambient occlusion,
 /// edge smoothing and distance fog.
+/// Contact shadows of the world cameras, as the style sets them.
+fn contact_shadows(style: &WorldStyle) -> Option<bevy::pbr::ContactShadows> {
+    style.contact_shadows.map(|(length, linear_steps, thickness)| bevy::pbr::ContactShadows { linear_steps, thickness, length })
+}
+
 fn lens(
     style: &WorldStyle,
     palette: &Palette,
@@ -480,6 +485,7 @@ fn lens(
     ScreenSpaceAmbientOcclusion,
     bevy::anti_alias::smaa::Smaa,
     DistanceFog,
+    bevy::core_pipeline::tonemapping::Tonemapping,
 ) {
     (
         Camera3d::default(),
@@ -499,6 +505,10 @@ fn lens(
                 end: style.globe.sky.horizon_min_m,
             },
             ..default()
+        },
+        match style.tonemapping.as_str() {
+            "none" => bevy::core_pipeline::tonemapping::Tonemapping::None,
+            _ => bevy::core_pipeline::tonemapping::Tonemapping::TonyMcMapface,
         },
     )
 }
@@ -538,6 +548,9 @@ pub fn photo_camera(world: &mut World) -> Option<(Entity, Handle<Image>)> {
             ChildOf(parent),
         ))
         .id();
+    if let Some(shadows) = contact_shadows(&style) {
+        world.entity_mut(photo).insert(shadows);
+    }
     Some((photo, handle))
 }
 
@@ -554,6 +567,7 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
             color: palette.get(&style.sun_color),
             illuminance: style.sun_illuminance,
             shadow_maps_enabled: true,
+            contact_shadows_enabled: style.contact_shadows.is_some(),
             ..default()
         },
         Transform::from_rotation(sun),
@@ -570,7 +584,10 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
     world.insert_resource(ClearColor(palette.get(&style.clear_color)));
     let cam = camera::start(style);
     let transform = cam.transform(0.0, &style.camera);
-    world.spawn((lens(style, palette), transform, cam, orbitcam::OrbitGlide::default()));
+    let view = world.spawn((lens(style, palette), transform, cam, orbitcam::OrbitGlide::default())).id();
+    if let Some(shadows) = contact_shadows(style) {
+        world.entity_mut(view).insert(shadows);
+    }
 
     let assets = world.resource::<AssetServer>().clone();
     let root = world.resource::<StartedWith>().0.root.clone();

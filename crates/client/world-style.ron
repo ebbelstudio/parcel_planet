@@ -34,6 +34,8 @@ WorldStyle(
     // Measured on the street reference 05 (10.12.2026): shadow to sun on the light
     // pavement about 0.49 in red and green and 0.70 in blue; with 1300 the view gives 0.51, 0.49, 0.68.
     ambient_brightness: 1300.0,
+    tonemapping: "tony",
+    contact_shadows: Some((0.6, 16, 0.25)),
     shadow_distance_m: 900.0,
     shadow_reach: 4.0,
     shadow_min_m: 120.0,
