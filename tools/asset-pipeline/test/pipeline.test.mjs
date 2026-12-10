@@ -281,3 +281,26 @@ test('welded wheels: dark low faces at the corners become wheels, the body stays
   // a wheel that was already found as a part of its own is not cut again
   assert.deepEqual(Object.keys(cutWheels(faces, box, { wheel_fl: {} })).sort(), ['wheel_fr', 'wheel_rl', 'wheel_rr']);
 });
+
+test('figures with firm colours carry a material per slot that the game can tint', async () => {
+  const { io: gio } = await import('../src/mesh.mjs');
+  const { loadModel: load, listModelIds: list } = await import('../src/config.mjs');
+  const { outputPath: outPath } = await import('../src/process.mjs');
+  const ids = list().filter((id) => id.startsWith('chr_pop_'));
+  let staff = 0;
+  for (const id of ids) {
+    const model = load(id);
+    const slots = Object.keys(model.firm_colors ?? {});
+    if (!slots.length) continue;
+    staff += 1;
+    const doc = await gio().read(outPath(model));
+    for (const slot of slots) {
+      const material = doc.getRoot().listMaterials().find((m) => m.getName() === slot);
+      assert.ok(material, `${id}: material ${slot} missing`);
+      assert.equal(material.getBaseColorTexture(), null, `${id}: ${slot} must be untextured`);
+      const used = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => p.getMaterial() === material);
+      assert.ok(used.some((p) => p.getIndices().getCount() >= 300), `${id}: ${slot} covers too few faces`);
+    }
+  }
+  assert.ok(staff >= 3, 'staff figures with firm colours');
+});

@@ -588,6 +588,16 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
         bevy::camera::visibility::RenderLayers::from_layers(&[0, clouds::SHADOW_LAYER]),
         daylight::cascades(style, style.camera.start_distance_m),
     ));
+    world.spawn((
+        daylight::Fill,
+        DirectionalLight {
+            color: palette.get(&style.fill_color),
+            illuminance: style.fill_illuminance,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::from_rotation(daylight::fill_rotation(style.sun_azimuth_deg, style.fill_rise_deg)),
+    ));
     world.insert_resource(bevy::light::DirectionalLightShadowMap { size: style.shadow_map_px });
     world.insert_resource(GlobalAmbientLight {
         color: palette.get(&style.sky_color),
