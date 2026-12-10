@@ -123,7 +123,12 @@ fn main() {
             // the wide kerb arc of an old junction (referenzen/stadtbild/05: about
             // 8 m) and cobbles in rings round it out to 18 m
             props.push(("kerb_corner_8".into(), procgen::paving::kerb_corner(&kit, 8.0, 9.0)));
-            props.push(("cobble_ring_8".into(), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0)));
+            props.push(("cobble_ring_8".into(), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0, 1.0)));
+            // stones twice as large, to compare with the reference (props *_x2)
+            props.push(("cobble_ring_8_x2".into(), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0, 2.0)));
+            for (w, d) in [(10.0_f32, 1.5_f32), (10.0, 3.0), (10.0, 10.0)] {
+                props.push((format!("cobbles_{w}x{}_x2", (d * 10.0).round()), procgen::paving_ring::cobbles_scaled(&kit, w, d, 2.0)));
+            }
             // the dark gutter at the foot of the kerb, straight and round the arc
             props.push(("gutter_ring_8".into(), procgen::paving_ring::gutter_ring(&kit, 8.0)));
             props.push(("gutter_10".into(), {

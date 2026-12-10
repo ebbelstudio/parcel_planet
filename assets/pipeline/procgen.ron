@@ -586,10 +586,11 @@
         // spacing of the small tables seen through a cafe window
         "house.cafe_table_step": 1.1,
         // depth of window reveals, and of house doors, shop doors and shop
-        // windows behind the wall (measured on referenzen/stadtbild/05: the
-        // reveal shows about a fifth of the window width; 0.18 lets the white
-        // frames show from the street view as there)
-        "house.reveal": 0.18,
+        // windows behind the wall. Measured on referenzen/stadtbild/05 (house 3,
+        // street wall): the visible reveal is 0.28 of the window's width;
+        // 0.18 m gives 0.21, 0.28 m gives 0.48 (the reveal hides the pane),
+        // 0.21 m gives 0.26
+        "house.reveal": 0.21,
         // soft shading baked into the vertices of near facades (COLOR_0):
         // how much darker a corner gets (0 = not at all) and over what
         // distance; the reveals keep the wall colour and get their depth

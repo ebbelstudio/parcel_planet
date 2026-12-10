@@ -9,7 +9,8 @@ use crate::mesh::Mesh;
 /// radius `r0`, in the same frame, so both are placed alike. The rows run round
 /// the arc: u is the length along the arc at the kerb, v the distance out
 /// from it, so the pattern's rows follow the bend as on old streets.
-pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32) -> Mesh {
+/// `scale` stretches the pattern (2.0: stones and joints twice as large).
+pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32, scale: f32) -> Mesh {
     use crate::pattern::Pattern;
     let mut m = Mesh::new();
     let color = kit.color("paving.cobble");
@@ -24,6 +25,7 @@ pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32) -> Mesh {
         let (a0, a1, b0, b1) = (at(r0, k), at(r0, k + 1), at(r1, k), at(r1, k + 1));
         let (ua, ub) = (u(k), u(k + 1));
         // faces up: wound so the normal points to +Y
+        let (ua, ub, v) = (ua / scale, ub / scale, v / scale);
         m.tri_patterned([a0, b0, b1], color, Pattern::CobbleRows, [[ua, 0.0], [ua, v], [ub, v]]);
         m.tri_patterned([a0, b1, a1], color, Pattern::CobbleRows, [[ua, 0.0], [ub, v], [ub, 0.0]]);
     }
@@ -42,6 +44,18 @@ pub fn gutter_ring(kit: &Kit, r: f32) -> Mesh {
     };
     for k in 0..n {
         m.quad(at(r, k), at(r + w, k), at(r + w, k + 1), at(r, k + 1), color);
+    }
+    m
+}
+
+/// Cobbles in rows over `w` by `d` as [`crate::paving::cobbles`], the
+/// pattern stretched by `scale` (2.0: stones and joints twice as large), to
+/// try larger stones against the reference before the pattern module has
+/// its own.
+pub fn cobbles_scaled(kit: &Kit, w: f32, d: f32, scale: f32) -> Mesh {
+    let mut m = crate::paving::cobbles(kit, w, d, false);
+    for uv in &mut m.uvs {
+        *uv = [uv[0] / scale, uv[1] / scale];
     }
     m
 }
