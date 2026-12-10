@@ -593,3 +593,48 @@ fn e08_self_check_finds_broken_containers() {
     assert!(codes.contains(&"E-SIM-0012"), "{codes:?}");
     assert!(codes.contains(&"E-SIM-0014"), "{codes:?}");
 }
+
+/// E-11: the six roll cages of V2 are unloaded, emptied and belong to the
+/// stock of the site afterwards (empty or in use again).
+#[test]
+fn e11_unloaded_cages_join_the_stock_of_the_site() {
+    let mut w = world();
+    let v2: Vec<UnitId> = w.plant.yard[1].units.clone();
+    assert_eq!(v2.len(), 6);
+    w.run(2 * HOUR);
+    for u in &v2 {
+        let x = &w.units.units[u];
+        assert_eq!(x.site, SITE);
+        assert!(!matches!(x.at, Place::Vehicle(_)), "cage {} still in the vehicle", u.0);
+    }
+    let unloaded: Vec<UnitId> = w
+        .events()
+        .filter_map(|(_, e)| match e {
+            Event::UnitUnloaded { unit, .. } => Some(*unit),
+            _ => None,
+        })
+        .collect();
+    assert!(v2.iter().all(|u| unloaded.contains(u)));
+}
+
+/// E-36: parcels put on the belt after the cut-off wait in an open
+/// container for the next departure; none is lost.
+#[test]
+fn e36_missed_cutoff_waits_for_the_next_departure() {
+    let mut w = world();
+    let s2 = TARGETS[2];
+    w.plant.departures = vec![Departure { target: s2, cutoff: Tick(900) }];
+    w.run(900);
+    let m = units::tier_cells(&content(), &protocol::ids::ParcelTierId("m".into()));
+    let late: Vec<Incoming> = (0..20)
+        .map(|i| Incoming { parcel: ParcelId(5000 + i), label: Label::Printed, cells: m, letter: false, target: s2 })
+        .collect();
+    w.arrive(VehicleId(4), &late, &[]);
+    w.run(HOUR);
+    for i in &late {
+        let holder = w.units.units.values().find(|u| u.parcels.contains(&i.parcel)).expect("in a container");
+        assert_eq!(holder.state, UnitStatus::Open, "parcel {} should wait for the next departure", i.parcel.0);
+        assert_eq!(holder.target, Some(s2));
+        assert!(!w.plant.staged.contains(&holder.id));
+    }
+}
