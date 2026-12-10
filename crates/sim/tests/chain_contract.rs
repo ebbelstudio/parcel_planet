@@ -30,13 +30,17 @@ fn new_game() -> Game {
     Game::new(s, content()).expect("game starts").0
 }
 
+/// Tracks that filled their bodies; they answer for real (their own tests).
+const FILLED: [char; 2] = ['A', 'B'];
+
 #[test]
 fn every_chain_command_is_turned_down_and_changes_nothing() {
     let mut g = new_game();
     let before = g.checksum();
     let mut seen = 0;
     for (seq, (command, _)) in command_examples().into_iter().enumerate() {
-        if !command.is_chain() {
+        // tracks that filled their bodies answer for real (their own tests)
+        if !command.is_chain() || FILLED.contains(&owner(command.name()).expect("owner").track) {
             continue;
         }
         seen += 1;
@@ -56,7 +60,7 @@ fn every_chain_command_is_turned_down_and_changes_nothing() {
         }
         assert_eq!(g.checksum(), before, "{name} changed the state");
     }
-    assert!(seen >= 27, "{seen} chain commands");
+    assert!(seen >= 20, "{seen} chain commands");
     assert!(g.check_invariants().is_empty());
 }
 
@@ -69,10 +73,8 @@ fn every_unfilled_chain_query_answers_empty() {
     let g = new_game();
     let chain: Vec<_> = QUERIES.iter().filter(|q| is_chain_query(q.name)).collect();
     assert!(chain.len() >= 15);
-    // tracks that filled their bodies answer for real (their own tests)
-    let filled = ['A'];
     for q in chain {
-        if filled.contains(&owner(q.name).expect("owner").track) {
+        if FILLED.contains(&owner(q.name).expect("owner").track) {
             continue;
         }
         let answer = g

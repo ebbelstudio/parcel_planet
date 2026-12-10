@@ -5,6 +5,9 @@
 //! sim_tests town::`.
 
 mod blueprints;
+mod chain_a;
+mod chain_contract;
+mod chain_worlds;
 mod game;
 mod lots;
 mod parking;

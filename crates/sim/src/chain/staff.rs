@@ -67,17 +67,73 @@ pub fn shifts_for(hours: &[Shift], shift_minutes: u16) -> Vec<Shift> {
     out
 }
 
-/// Posts of a site: (post, shift), counter by counter.
+/// Posts of a site: (post, shift), first counter by counter, then one
+/// driver post per delivery vehicle (track C, C-18), each shift by shift.
 pub fn posts(g: &Game, id: SiteId) -> Vec<(PostId, Shift)> {
     let Some(s) = site::site(g, id) else {
         return Vec::new();
     };
     let shifts = shifts_for(&s.hours, shift_minutes(g));
-    (0..u32::from(s.contents.counters))
+    let seats = u32::from(s.contents.counters) + u32::from(s.contents.delivery_vehicles);
+    (0..seats)
         .flat_map(|_| shifts.iter().copied())
         .enumerate()
         .map(|(i, sh)| (PostId(i as u32), sh))
         .collect()
+}
+
+/// What a post is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PostKind {
+    Counter,
+    Driver,
+}
+
+/// Number of counter posts of a site; the driver posts follow them.
+fn counter_posts(g: &Game, id: SiteId) -> u32 {
+    site::site(g, id).map_or(0, |s| {
+        u32::from(s.contents.counters) * shifts_for(&s.hours, shift_minutes(g)).len() as u32
+    })
+}
+
+/// Whether a post of a site is a counter or a driver post.
+pub fn post_kind(g: &Game, id: SiteId, post: PostId) -> PostKind {
+    if post.0 < counter_posts(g, id) {
+        PostKind::Counter
+    } else {
+        PostKind::Driver
+    }
+}
+
+/// Drivers of a site whose shift runs at `tick`, in order of their posts
+/// (track C, C-18 to C-22). Whether a driver is in the depot or on tour is
+/// track C's business.
+pub fn drivers_on_shift(g: &Game, id: SiteId, tick: Tick) -> Vec<CitizenId> {
+    let Some(city) = site::city_of(g, id) else {
+        return Vec::new();
+    };
+    let first = counter_posts(g, id);
+    post_rows(g, id)
+        .into_iter()
+        .filter(|r| r.post.0 >= first && site::hours_cover(g, city, &[r.shift], tick))
+        .filter_map(|r| r.citizen)
+        .collect()
+}
+
+/// Tick at which the running shift of `citizen` at site `id` ends, or
+/// `None` if the citizen has no post there or the shift does not run now.
+pub fn shift_end(g: &Game, id: SiteId, citizen: CitizenId, tick: Tick) -> Option<Tick> {
+    let city = site::city_of(g, id)?;
+    let row = post_rows(g, id)
+        .into_iter()
+        .find(|r| r.citizen == Some(citizen) && site::hours_cover(g, city, &[r.shift], tick))?;
+    let now = g.local.time(&g.rules.clock, city.index(), tick);
+    let minute = u64::from(now.hour) * 60 + u64::from(now.minute);
+    let start = u64::from(row.shift.start_minute);
+    // minutes since the shift started, also past midnight
+    let since = (minute + 1440 - start) % 1440;
+    let left = u64::from(row.shift.minutes).saturating_sub(since);
+    Some(Tick(tick.0 + g.rules.clock.minutes_to_ticks(left)))
 }
 
 fn shift_minutes(g: &Game) -> u16 {
@@ -92,6 +148,7 @@ pub fn post_rows(g: &Game, id: SiteId) -> Vec<PostRow> {
         _ => Vec::new(),
     };
     let st = &g.state.chain.staff;
+    let first = counter_posts(g, id);
     posts(g, id)
         .into_iter()
         .enumerate()
@@ -99,7 +156,7 @@ pub fn post_rows(g: &Game, id: SiteId) -> Vec<PostRow> {
             post,
             part: None,
             shift,
-            citizen: if operator_staff.is_empty() {
+            citizen: if operator_staff.is_empty() || post.0 >= first {
                 st.posts.get(&post_key(id, post)).copied()
             } else {
                 Some(operator_staff[i % operator_staff.len()])
@@ -130,8 +187,10 @@ pub fn staffed_now(g: &Game, id: SiteId, tick: Tick) -> u16 {
     };
     let building = site::building_of(g, id).map(|b| b.0);
     let c = &g.state.citizens;
+    let first = counter_posts(g, id);
     let served = post_rows(g, id)
         .into_iter()
+        .filter(|row| row.post.0 < first)
         .filter(|row| site::hours_cover(g, s.city, &[row.shift], tick))
         .filter(|row| {
             row.citizen.is_some_and(|who| {
