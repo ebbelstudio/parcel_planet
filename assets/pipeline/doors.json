@@ -1,5 +1,5 @@
 {
-  "_doc": "Doors cut out of vehicle models (docs/specs/animation.md, Fahrzeuge). For every model whose id starts with a prefix, the triangles of the body inside a door box move into their own node, pivoted on the hinge, and a dark copy of the door, inset_m further in, closes the opening behind it. Box values are shares of the body: along (z, front +) from the centre in body lengths, up (y) from the bottom in body heights, depth (x) inward from the side in body widths. side: 1 = the driver's left (+X, right-hand traffic). open_deg: how far the door swings out; the game reads it from here. face \"rear\": the door lies in the rear wall (cargo doors); then front and back are shares of the body width from the centre (+ = the driver's left) and depth runs inward from the rear. hinge \"back\" puts the hinge on the back edge of the box instead of the front edge. Cargo doors are named cargo_*; the client swings only door_* nodes with the driver.",
+  "_doc": "Doors cut out of vehicle models (docs/specs/animation.md, Fahrzeuge). For every model whose id starts with a prefix, the triangles of the body inside a door box move into their own node, pivoted on the hinge, and a dark copy of the door, inset_m further in, closes the opening behind it. Box values are shares of the body: along (z, front +) from the centre in body lengths, up (y) from the bottom in body heights, depth (x) inward from the side in body widths. side: 1 = the driver's left (+X, right-hand traffic). open_deg: how far the door swings out; the game reads it from here. face \"rear\": the door lies in the rear wall (cargo doors); then front and back are shares of the body width from the centre (+ = the driver's left) and depth runs inward from the rear. hinge \"back\" puts the hinge on the back edge of the box instead of the front edge. Cargo doors are named cargo_*; the client swings only door_* nodes with the driver. facing: how squarely a triangle must face out to belong to the door (share of its normal, default 0.3); rear doors use a high value so no side wall comes along. holds: vehicles whose cargo hold a figure can walk into (Keith 10.12.2026); the pipeline builds the room behind the rear doors as node hold with socket_hold in the aisle. Shares of the body: half_width (x), bottom and top (y), rear_inset and length (z from the rear), shelf_depth (x); shelves are heights as shares of the room; wall, floor and shelf are palette ids.",
   "interior_color": "shadow",
   "inset_m": 0.04,
   "vehicles": [
@@ -25,24 +25,26 @@
           "node": "cargo_l",
           "face": "rear",
           "side": 1,
-          "front": 0.5,
+          "front": 0.37,
           "back": 0.0,
           "bottom": 0.22,
           "top": 0.9,
-          "depth": 0.12,
-          "open_deg": 110
+          "depth": 0.1,
+          "open_deg": 110,
+          "facing": 0.3
         },
         {
           "node": "cargo_r",
           "face": "rear",
           "side": -1,
           "front": 0.0,
-          "back": -0.5,
+          "back": -0.37,
           "hinge": "back",
           "bottom": 0.22,
           "top": 0.9,
-          "depth": 0.12,
-          "open_deg": 110
+          "depth": 0.1,
+          "open_deg": 110,
+          "facing": 0.3
         }
       ]
     },
@@ -53,54 +55,62 @@
           "node": "cargo_l",
           "face": "rear",
           "side": 1,
-          "front": 0.5,
+          "front": 0.37,
           "back": 0.0,
           "bottom": 0.22,
           "top": 0.9,
-          "depth": 0.12,
-          "open_deg": 110
+          "depth": 0.1,
+          "open_deg": 110,
+          "facing": 0.3
         },
         {
           "node": "cargo_r",
           "face": "rear",
           "side": -1,
           "front": 0.0,
-          "back": -0.5,
+          "back": -0.37,
           "hinge": "back",
           "bottom": 0.22,
           "top": 0.9,
-          "depth": 0.12,
-          "open_deg": 110
+          "depth": 0.1,
+          "open_deg": 110,
+          "facing": 0.3
         }
       ]
+    }
+  ],
+  "holds": [
+    {
+      "prefix": "veh_van_a",
+      "half_width": 0.36,
+      "bottom": 0.22,
+      "top": 0.9,
+      "rear_inset": 0.02,
+      "length": 0.55,
+      "shelf_depth": 0.17,
+      "shelves": [
+        0.3,
+        0.62
+      ],
+      "wall": "snow",
+      "floor": "metal",
+      "shelf": "concrete"
     },
     {
-      "prefix": "veh_van_b",
-      "doors": [
-        {
-          "node": "cargo_l",
-          "face": "rear",
-          "side": 1,
-          "front": 0.5,
-          "back": 0.0,
-          "bottom": 0.22,
-          "top": 0.9,
-          "depth": 0.12,
-          "open_deg": 110
-        },
-        {
-          "node": "cargo_r",
-          "face": "rear",
-          "side": -1,
-          "front": 0.0,
-          "back": -0.5,
-          "hinge": "back",
-          "bottom": 0.22,
-          "top": 0.9,
-          "depth": 0.12,
-          "open_deg": 110
-        }
-      ]
+      "prefix": "veh_postvan_a",
+      "half_width": 0.36,
+      "bottom": 0.22,
+      "top": 0.9,
+      "rear_inset": 0.02,
+      "length": 0.55,
+      "shelf_depth": 0.17,
+      "shelves": [
+        0.3,
+        0.62
+      ],
+      "wall": "snow",
+      "floor": "metal",
+      "shelf": "concrete"
     }
   ]
 }
