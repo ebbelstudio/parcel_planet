@@ -16,6 +16,7 @@
 //   tripo-import <id> <file.glb> [--task=..] [--model=..] [--credits=n]  raw copy, turned to +Z, logged
 //   dilate    fill the background between UV islands of finished models (in place; ids or --dir=veh)
 //   tripo-fit <id>...  tripo_budget.py: assets/raw/<id>/tripo.glb -> tripo_fit.glb within target_polycount
+//   tripo-rig <id>...  tripo_rig_fit.py: assets/raw/<id>/tripo_rigged.glb -> rig/rigged.glb for `clips`
 //   kit       kit_fit.py: assets/raw/<id>/tripo.glb -> assets/models/kit/<id>.glb and .blend
 import { listModelIds } from './config.mjs';
 
@@ -151,6 +152,11 @@ switch (cmd) {
   case 'tripo-fit': {
     const { fitBudget } = await import('./tripo.mjs');
     for (const id of ids) console.log(JSON.stringify(fitBudget(id)));
+    break;
+  }
+  case 'tripo-rig': {
+    const { fitRig } = await import('./tripo.mjs');
+    for (const id of ids) console.log(JSON.stringify(await fitRig(id)));
     break;
   }
   case 'kit': {
