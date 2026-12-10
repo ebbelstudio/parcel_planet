@@ -67,7 +67,7 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
 
 ### Prüfung im flachen Plan, Ring und Richtungsfeld (Keith, 08.12.2026)
 
-- **Erst 2D, dann Weltkugel:** Das Stadtbild wird im flachen Plan geprüft und abgenommen (`PP_SVG_DIR=… cargo test -p sim --test town dump_city_plans -- --ignored`), erst danach im Spiel. Der Plan zeigt Gärten, gepflasterte Höfe, Stellplätze, unbebaute Grundstücke und Blockland ohne Grundstück in eigenen Farben; `PP_SVG_DEBUG` markiert offene Zeilenenden. Natürliches Aussehen hat Vorrang.
+- **Erst 2D, dann Weltkugel:** Das Stadtbild wird im flachen Plan geprüft und abgenommen (`PP_SVG_DIR=… cargo test -p sim --test sim_tests town::dump_city_plans -- --ignored`), erst danach im Spiel. Der Plan zeigt Gärten, gepflasterte Höfe, Stellplätze, unbebaute Grundstücke und Blockland ohne Grundstück in eigenen Farben; `PP_SVG_DEBUG` markiert offene Zeilenenden. Natürliches Aussehen hat Vorrang.
 - **Ring:** Die Ringstraße ist kein Kreis. Drei Wellen ziehen sie um bis zu `ring_swing_permille` nach innen und außen.
 - **Richtungsfeld:** Der Markt richtet nur noch seine nächste Umgebung aus (`field.market`), damit der Kern nicht in Kreisringen um den Markt liegt.
 - **Wahrzeichen:** Das Grundstück für Rathaus und Kirche war zuerst 24 × 28 m (jetzt 32 × 34 m, siehe Kirchplatz), damit beide auch auf schiefem Grund Platz finden.

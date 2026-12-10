@@ -222,14 +222,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/strassenverkehr.md`
 - Dateien: `engine/townkit/src/roads.rs`, `engine/townkit/src/traffic.rs`, `crates/sim/src/query_roads.rs`, `balance/traffic.ron`
 - Darf nicht kaputtgehen: Fahrzeuge fahren nur auf der Fahrbahn, auf Spuren rechts der Mittellinie; zwei Fahrzeuge belegen nie dieselbe Zelle oder Kreuzung zugleich und kommen sich nie näher als eine Wagenlänge; die Spuren folgen den gezeichneten Straßen; Fahrten laufen nach dem Laden gleich weiter; jede Straßenart hat eine feste Spurbreite, in die jedes Fahrzeug mit Rand passt (Keith 08.12.2026), auch auf schmalen Straßen; Wenden und scharfe Abbiegungen laufen als Bogen ohne Spitzknick.
-- Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `traffic_survives_save_and_load`, `traffic_lanes_match_the_drawn_streets`, `vehicles_fit_their_lanes`, `cars_drive_round_corners_without_jumps`
+- Wächter: `every_lane_point_is_on_the_right_of_the_road`, `routes_keep_to_the_right_lane_on_the_road`, `cars_never_drive_through_each_other`, `trips_are_queried_hop_by_hop_without_gaps`, `save_and_load_continue_identically`, `traffic_lanes_match_the_drawn_streets`, `vehicles_fit_their_lanes`, `cars_drive_round_corners_without_jumps`
 
 ## Fußgänger, Ampeln, Ein- und Aussteigen, Straßenzeit
 - Thread: Fundament
 - Spec: `docs/specs/fussgaenger.md`
 - Dateien: `engine/townkit/src/walkways.rs`, `engine/townkit/src/pedestrians.rs`, `crates/sim/src/query_walks.rs`, `engine/townkit/src/roads.rs`, `engine/townkit/src/traffic.rs`, `balance/traffic.ron`
 - Darf nicht kaputtgehen: Fußgänger gehen auf dem Gehweg und queren nur an Kreuzungen mit drei oder mehr Armen; an Ampeln nur im Fußgängergrün, sonst nie, während ein Auto durch die Kreuzung fährt; Autos fahren an Ampeln nur bei Grün ein; Fahrer gehen zum Auto, steigen ein und am Ziel aus; Bewegungen in der Stadt zählen in Straßenzeit; Wege laufen nach dem Laden gleich weiter.
-- Wächter: `sidewalks_run_on_both_sides_of_every_street`, `walkers_keep_to_the_sidewalk_and_cross_safely`, `drivers_walk_to_their_car_get_in_and_out`, `cars_enter_junctions_with_lights_only_on_green`, `walk_queries_show_people_and_sidewalks`, `walks_survive_save_and_load`
+- Wächter: `sidewalks_run_on_both_sides_of_every_street`, `walkers_keep_to_the_sidewalk_and_cross_safely`, `drivers_walk_to_their_car_get_in_and_out`, `cars_enter_junctions_with_lights_only_on_green`, `walk_queries_show_people_and_sidewalks`, `save_and_load_continue_identically`
 
 ## Ortszeit und wandernde Sonne
 - Thread: Fundament
@@ -271,7 +271,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/parken.md`
 - Dateien: `engine/townkit/src/parking.rs`, `crates/sim/src/game.rs`, `crates/sim/src/cars.rs`, `balance/traffic.ron`
 - Darf nicht kaputtgehen: kein parkendes Auto auf der Fahrbahn oder in einer Busbucht; Garagen nur für die Bewohner; fast jedes Auto findet einen Stellplatz; Fahrer steigen am Stellplatz ein und aus.
-- Wächter: `street_stands_lie_beside_the_carriageway`, `every_car_has_a_stand_and_none_takes_a_bus_bay`, `drivers_get_in_and_out_where_the_car_stands`, `parking_survives_save_and_load`, `business_stalls_are_lot_stands_off_the_house`, `cars_drive_round_corners_without_jumps`
+- Wächter: `street_stands_lie_beside_the_carriageway`, `every_car_has_a_stand_and_none_takes_a_bus_bay`, `drivers_get_in_and_out_where_the_car_stands`, `save_and_load_continue_identically`, `business_stalls_are_lot_stands_off_the_house`, `cars_drive_round_corners_without_jumps`
 
 ## Autotüren und Clips je Wegabschnitt
 - Thread: Pop-Animationen
@@ -459,3 +459,17 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/protocol/src/chain.rs`, `crates/sim/src/chain/mod.rs`, `crates/sim/src/chain/testkit.rs`, `crates/content/src/chain/mod.rs`, `content/setups/chain.ron`
 - Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
 - Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
+
+## Fahrpläne und Leitwege (engine/timetable)
+- Thread: Spur F Fahrpläne und Leitwege
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `engine/timetable/`
+- Darf nicht kaputtgehen: früheste Ankunft über Schluss und Umsteigezeit (verpasster Schluss kostet genau eine Periode), billigster Weg, Klassen mit erlaubten Verkehrsarten und Vorgaben je Knotenpaar ohne stilles Ausweichen, Gleichstand nach Ankunft, Zahl der Strecken, kleinerer ID der ersten Strecke und hängt nie von der Reihenfolge des Anlegens ab, Leitwegtabellen stimmen mit der Direktsuche überein und führen nie im Kreis, Neuberechnung nach einer Änderung gleich Neuaufbau, Prüfsumme der Tabellen fest.
+- Wächter: `f10_f11_missed_cutoff_costs_one_period`, `f23_f24_f41_search_and_tables_match_brute_force`, `f28_building_order_does_not_matter`, `f46_changes_equal_a_fresh_build`, `f29_f58_checksum_is_fixed`, `f53_no_game_words`
+
+## Straßenbahn, Handrequisiten und Innenecke per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/transit.rs`, `crates/procgen/src/handheld.rs`, `crates/procgen/src/street.rs`
+- Darf nicht kaputtgehen: die Straßenbahn hat zwei gleiche Wagenteile, Glas auf beiden Seiten und den Stromabnehmer über den Dachkästen; Requisiten hängen am Griff im Ursprung, die Botentasche trägt die Firmenfarbe; die Innenecke ragt nicht in die Fahrbahn.
+- Wächter: `the_tram_has_two_mirrored_sections_and_a_pantograph_above_the_roof`, `handheld_pieces_hang_from_their_grip_and_the_courier_bag_takes_the_firm_colour`, `the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc`
