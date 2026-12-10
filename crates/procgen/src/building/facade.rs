@@ -116,10 +116,21 @@ impl Facade {
     /// A door leaf `w` by `h` hinged at (`x`, `y`): a thin slab in `color`
     /// with inset panels (`insets`: bottom and top, colour) on its face.
     pub(crate) fn leaf(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool) {
+        self.leaf_with(x, y, w, h, color, insets, main, 0.12, None);
+    }
+
+    /// As [`Facade::leaf`], with the side rim of the insets `rim` wide and
+    /// a bar handle (colour) on the side away from the hinge.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn leaf_with(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool, rim: f32, handle: Option<u8>) {
         let mut m = Mesh::new();
         m.cuboid([0.0, 0.0, -0.02], [w, h, 0.03], color, false);
         for &(a, b, col) in insets {
-            m.quad([0.12, a, 0.045], [w - 0.12, a, 0.045], [w - 0.12, b, 0.045], [0.12, b, 0.045], col);
+            m.quad([rim, a, 0.045], [w - rim, a, 0.045], [w - rim, b, 0.045], [rim, b, 0.045], col);
+        }
+        if let Some(col) = handle {
+            let hx = w - rim * 0.5;
+            m.cuboid([hx - 0.02, 0.85, 0.03], [hx + 0.02, 1.25, 0.08], col, false);
         }
         self.leaves.push((m, [x, y, 0.0], main));
     }
@@ -290,7 +301,8 @@ impl Facade {
             } else if n[2].abs() < 0.5 && p[2] < -1e-3 && reveal > 0.0 {
                 // a reveal: lighter at the wall, darker at its back
                 s = 1.0 - ao.reveal * (-p[2] / reveal).min(1.0);
-            } else if n[1] < -0.9 && p[2] > 0.01 {
+            } else if n[1] < -0.3 && p[2] > 0.01 {
+                // undersides, flat or sloping (awnings)
                 s = 1.0 - ao.soffit;
             } else if n[0].abs() > 0.9 && p[2] < 0.05 && p[2] > -1e-3 {
                 // the side of something standing out, where it meets the wall
@@ -654,7 +666,9 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
     let f = &mut inner;
     outer.opening(dx - dw / 2.0 - 0.06, 0.1, dx + dw / 2.0 + 0.06, head, depth, surround, c.step);
     f.panel(dx - dw / 2.0, 0.1, dx + dw / 2.0, head, 0.008, c.dark);
-    f.leaf(dx - dw / 2.0, 0.1, dw, (head - 0.1).min(2.4), frame, &[(0.2, (head - 0.3).min(2.2), c.glass)], s.house_door.is_none());
+    // a wide wooden rim round the glass and a light bar handle (street reference 05)
+    let rim = kit.num("house.shop_door_rim");
+    f.leaf_with(dx - dw / 2.0, 0.1, dw, (head - 0.1).min(2.4), frame, &[(0.2, (head - 0.3).min(2.2), c.glass)], s.house_door.is_none(), rim, Some(kit.color("house.door_handle")));
     if head - 0.1 > 2.5 {
         f.panel(dx - dw / 2.0, 2.6, dx + dw / 2.0, head, 0.012, c.glass);
         f.panel(dx - dw / 2.0, 2.5, dx + dw / 2.0, 2.6, 0.03, frame);
@@ -708,7 +722,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
         let top = head - 0.25;
         let scale = kit.num("house.loaf_scale");
         let (shelves, step, tilt): (Vec<(f32, f32)>, f32, f32) = if s.goods {
-            ((0..3).map(|k| (riser + 0.2 + 0.45 * k as f32, -0.1 - 0.3 * k as f32)).collect(), kit.num("house.loaf_step") * scale * 0.75, kit.num("house.shelf_tilt"))
+            ((0..3).map(|k| (riser + 0.2 + 0.45 * k as f32, -0.1 - 0.3 * k as f32)).collect(), kit.num("house.loaf_step") * kit.num("house.loaf_spacing") * 0.75, kit.num("house.shelf_tilt"))
         } else {
             (vec![(riser + 0.5, -0.3), (riser + 1.1, -0.65)], 2.0 * kit.num("house.loaf_step"), 0.0)
         };

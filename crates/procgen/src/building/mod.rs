@@ -553,6 +553,8 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 let ya = g - 0.3;
                 let (yb, z0) = (ya - drop, 0.1);
                 f.m.quad([from, yb, reach], [to, yb, reach], [to, ya, z0], [from, ya, z0], c.accent);
+                // the underside, seen from the street (darkened as a soffit)
+                f.m.quad([from, ya, z0], [to, ya, z0], [to, yb, reach], [from, yb, reach], c.accent);
                 // the valance: a straight band with scallops below, seen
                 // from both sides
                 let vh = kit.num("house.awning_valance");

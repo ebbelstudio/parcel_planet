@@ -295,6 +295,7 @@
         "house.goods": "soil",
         // the golden loaf on a bakery's sign band
         "house.emblem": "plaster_peach",
+        "house.door_handle": "light",
         // board of a hanging shop sign inside its wooden rim (dark brown on
         // the reference bakery, referenzen/stadtbild/05)
         "house.sign_board": "brick_dark",
@@ -581,7 +582,12 @@
         "house.loaf_step": 0.42,
         // bakery loaves this much larger than the base sizes, boards tilted
         // up to the back by this much so the bread faces the street
-        "house.loaf_scale": 2.0,
+        // bread in the bakery window: smaller and more of it, as on street reference 05
+        "house.loaf_scale": 1.45,
+        // spacing of the bread on the boards, apart from its size (keeps the count inside the budget)
+        "house.loaf_spacing": 2.0,
+        // the shop door: rim of the leaf round its glass, handle colour
+        "house.shop_door_rim": 0.2,
         "house.shelf_tilt": 0.1,
         // spacing of the small tables seen through a cafe window
         "house.cafe_table_step": 1.1,

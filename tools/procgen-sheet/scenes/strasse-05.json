@@ -699,7 +699,7 @@
    "z": 0.6
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_staff_m_a_v01.glb",
+   "model": "asset:chr/chr_pop_staff_m_a_v01.glb",
    "x": 4.7,
    "z": 2.2,
    "yaw": 300,
@@ -721,7 +721,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_staff_f_b_v01.glb",
+   "model": "asset:chr/chr_pop_staff_f_b_v01.glb",
    "x": 27.1,
    "z": 1.6,
    "yaw": 300,
@@ -743,7 +743,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_worker_a_v01.glb",
+   "model": "asset:chr/chr_pop_worker_a_v01.glb",
    "x": 31.0,
    "z": 2.9,
    "yaw": 270,
@@ -754,7 +754,7 @@
    "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_elder_m_b_v01.glb",
+   "model": "asset:chr/chr_pop_elder_m_b_v01.glb",
    "x": 38.0,
    "z": 1.2,
    "yaw": 90,
@@ -765,7 +765,7 @@
    "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_track_a_v01.glb",
+   "model": "asset:chr/chr_pop_man_track_a_v01.glb",
    "x": 3.4,
    "z": 12.0,
    "pose": {
@@ -775,7 +775,7 @@
    "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_staff_f_a_v01.glb",
+   "model": "asset:chr/chr_pop_staff_f_a_v01.glb",
    "x": 15.4,
    "z": 3.9,
    "yaw": 90,
@@ -792,7 +792,7 @@
    "yaw": 90
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_woman_a_v01.glb",
+   "model": "asset:chr/chr_pop_woman_a_v01.glb",
    "x": 17.5,
    "z": 0.3,
    "yaw": 90,
@@ -807,7 +807,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_a_v01.glb",
+   "model": "asset:chr/chr_pop_man_a_v01.glb",
    "x": 22.0,
    "z": 2.8,
    "yaw": 270,
@@ -822,7 +822,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_elder_f_a_v01.glb",
+   "model": "asset:chr/chr_pop_elder_f_a_v01.glb",
    "x": 23.8,
    "z": 0.4,
    "yaw": 270,
@@ -917,9 +917,9 @@
   {
    "model": "props:cobbles_large_pavement_warm_10x30",
    "x": 33,
-   "z": 8.8,
-   "y": -0.147,
-   "_": "parking bay, 3 m deep, at road level behind light kerbs"
+   "z": 8.75,
+   "y": 0.004,
+   "_": "parking bay at the level of the cobbled band, open to it as on the reference (z 7.25 to 10.25, touching the band)"
   },
   {
    "model": "props:cobbles_large_pavement_warm_10x100",
@@ -1210,7 +1210,7 @@
    "y": -0.147
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_elder_m_a_v01.glb",
+   "model": "asset:chr/chr_pop_elder_m_a_v01.glb",
    "x": 18.9,
    "z": 0.3,
    "yaw": 270,
@@ -1225,7 +1225,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_coat_a_v01.glb",
+   "model": "asset:chr/chr_pop_man_coat_a_v01.glb",
    "x": 16.9,
    "z": 2.7,
    "yaw": 90,
@@ -1240,7 +1240,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_woman_dress_a_v01.glb",
+   "model": "asset:chr/chr_pop_woman_dress_a_v01.glb",
    "x": 18.42,
    "z": 2.7,
    "yaw": 270,
@@ -1255,7 +1255,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_man_suit_a_v01.glb",
+   "model": "asset:chr/chr_pop_man_suit_a_v01.glb",
    "x": 20.6,
    "z": 2.8,
    "yaw": 90,
@@ -1270,7 +1270,7 @@
    }
   },
   {
-   "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/.worktrees/assets-tripo/assets/models/chr/chr_pop_teen_a_v01.glb",
+   "model": "asset:chr/chr_pop_teen_a_v01.glb",
    "x": 22.4,
    "z": 0.4,
    "yaw": 90,
@@ -1502,32 +1502,25 @@
   {
    "model": "props:kerb_10",
    "x": 33,
-   "z": 7.4,
-   "y": -0.15,
-   "_": "light kerb round the parking bay"
-  },
-  {
-   "model": "props:kerb_10",
-   "x": 33,
    "z": 10.2,
-   "y": -0.15,
-   "_": "light kerb round the parking bay"
+   "y": -0.13,
+   "_": "light edge round the parking bay, 2 cm proud of the paving"
   },
   {
    "model": "props:kerb_3",
    "x": 28.1,
    "z": 8.8,
    "yaw": 90,
-   "y": -0.15,
-   "_": "light kerb round the parking bay"
+   "y": -0.13,
+   "_": "light edge round the parking bay, 2 cm proud of the paving"
   },
   {
    "model": "props:kerb_3",
    "x": 37.9,
    "z": 8.8,
    "yaw": 90,
-   "y": -0.15,
-   "_": "light kerb round the parking bay"
+   "y": -0.13,
+   "_": "light edge round the parking bay, 2 cm proud of the paving"
   }
  ],
  "sun": [
