@@ -469,6 +469,8 @@ Der Stil ist Low-Poly mit warmen Farben, weichen Schatten und klaren Panels, eig
 - **Stadtbild nach den Referenzbildern (Keith, 10.12.2026):** Städte und Umland werden nach den Referenzbildern Altstadt, Industriegebiet, Vorort mit Dorfrand und Straße nah dargestellt, in drei Schritten: Darstellung, Umland, neue Stadtgenerierung (erst als 2D-Plan zur Abnahme). Entschieden ist:
   - Jedes Viertel bekommt eine eigene Richtung, 0 oder 45 Grad zum Bauraster. Die Stadt ist ein dichter Teppich ohne Ringe und ohne Schachbrett, der Umriss ist nicht rund.
   - Kanäle und eine Bahnlinie stehen schon im Stadtplan, vorerst ohne Spielfunktion.
+  - Der Kanal läuft durch den Kern, mit Uferstraßen und kurzen Brücken. Wo die Bahnlinie die Hauptstraße kreuzt, steht ein Bahnhof. Kanal und Bahn werden später an Fluss oder Küste und an das Fernnetz angeschlossen (Keith, 10.12.2026). Kanal ab 8.000, Bahnlinie ab 12.000 Einwohnern.
+  - Das Sortierzentrum der Staatspost gibt es ab 8.000 Einwohnern; seine Arbeitsplätze zählen zum Bedarf der Stadt.
   - Im Kern stehen 5 bis 7 Geschosse erst ab 15.000 Einwohnern, darunter 3 bis 4.
   - Jede Stadt ab 8.000 Einwohnern hat zum Start einen kleinen Standort der Staatspost mit Sortierung am Stadtrand.
   - Alle Häuser, Läden und Büros baut der Code. Fassaden sind nur weiß, creme, Ziegel und Ziegel dunkel, Dächer Terrakotta oder Schiefer, Hallendächer grau oder Schiefer. Nur Wahrzeichen behalten ein eigenes Modell (Tripo).

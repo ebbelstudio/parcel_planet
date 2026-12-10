@@ -23,6 +23,10 @@ pub enum Kind {
     Green,
     /// A small square of the street net: paved, trees in pits, benches.
     Square,
+    /// A canal between its quays.
+    Water,
+    /// A railway line between the lanes beside it.
+    Rails,
 }
 
 /// One block in face metres.
@@ -97,6 +101,8 @@ impl Block {
                     "park" => Kind::Park,
                     "green" => Kind::Green,
                     "square" => Kind::Square,
+                    "water" => Kind::Water,
+                    "rails" => Kind::Rails,
                     _ => Kind::Housing,
                 },
                 central: b["central"].as_bool().unwrap_or(false),
@@ -470,6 +476,9 @@ pub fn build(kit: &Kit, seed: u64, block: &Block, key: u64, style: &PlotStyle, f
                 z += spacing;
             }
         }
+        // (the canal's walls and the tracks follow with the countryside)
+        Kind::Water => poly::fill(&mut out.mesh, &area, lawn_y, kit.color("garden.pond")),
+        Kind::Rails => poly::fill(&mut out.mesh, &area, lawn_y, kit.color("track.ballast")),
         Kind::Housing => {}
     }
     out
