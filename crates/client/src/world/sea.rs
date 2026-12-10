@@ -101,7 +101,9 @@ pub struct Sea {
     pub forced_bft: Option<u8>,
     material: Handle<WaterMaterial>,
     since_weather_s: f32,
-    /// Time the last wave update took, milliseconds.
+    /// Whether the loaded area has sea at all; an inland city computes no waves.
+    pub in_area: bool,
+    /// Time the last wave update took, milliseconds; 0 while the sea is not shown.
     pub update_ms: f32,
     /// Darker deep water in a storm: share at Bft 12.
     storm_tint: f32,
@@ -286,9 +288,9 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
     let s = &style.sea;
 
     let ocean = Ocean::new(&kit, seed, harbour.map_or(0, |h| h.port));
-    let depth_map = {
+    let (depth_map, in_area) = {
         let grid = world.resource::<HeightGrid>();
-        depth_image(grid, s.depth_scale_m)
+        (depth_image(grid, s.depth_scale_m), harbour.is_some() || grid.has_sea())
     };
     let (n, levels) = (ocean.cascades[0].n, mip_levels(ocean.cascades[0].n));
     let wave_images: Vec<Handle<Image>> = {
@@ -469,6 +471,7 @@ pub fn spawn(world: &mut World, kit: Kit, seed: u64, harbour: Option<Harbour>, a
         forced_bft: None,
         material,
         since_weather_s: f32::INFINITY,
+        in_area,
         update_ms: 0.0,
     });
 }
@@ -590,8 +593,17 @@ pub fn animate(
     mut upload: ResMut<WaveUpload>,
     mut materials: ResMut<Assets<WaterMaterial>>,
     mut ships: Query<(&mut Ship, &mut Transform)>,
+    grids: Query<&Visibility, With<SeaGrid>>,
     mut scratch: Local<Vec<[f32; 4]>>,
 ) {
+    // The wave fields cost milliseconds every frame: none are computed for a
+    // city without sea or while the sea grid is hidden (camera far out or
+    // away from the city), once the shader has its first textures.
+    let shown = sea.in_area && grids.iter().any(|v| *v != Visibility::Hidden);
+    if !shown && upload.version > 0 {
+        sea.update_ms = 0.0;
+        return;
+    }
     let t = time.elapsed_secs();
     let dt = time.delta_secs().min(0.25);
     let started = std::time::Instant::now();
