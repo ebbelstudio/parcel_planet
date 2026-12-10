@@ -31,7 +31,7 @@ Jeder Bau-Thread bekommt diesen Abschnitt plus die Framework-Specs, die er nutzt
 ## 5. Planet und Darstellung (zweite Welle)
 
 - **Ziel:** Globus mit stufenlosem Zoom bis zur Stadt.
-- **Liefert:** Kugel nach `weltkugel.md` (echte Kugel mit 150 km Radius, Vierbaum je Würfelseite, fünf Zoomstufen), Gelände, Wasser, Wolken, Übergang Globus zu Schrägansicht, Straßennetz auf der Kugel, Licht nach Art-Style, Tag und Nacht, Karten-Einfärbungen, Detailstufen.
+- **Liefert:** Kugel nach `weltkugel.md` (echte Kugel mit 350 km Radius, Vierbaum je Würfelseite, fünf Zoomstufen), Gelände, Wasser, Wolken, Übergang Globus zu Schrägansicht, Straßennetz auf der Kugel, Licht nach Art-Style, Tag und Nacht, Karten-Einfärbungen, Detailstufen.
 - **Abnahme:** Screenshots aller benannten Kameras; 60 Bilder pro Sekunde mit einer Stadt im Lasttest.
 
 ## 6. Simulation und Wirtschaft (zweite Welle)

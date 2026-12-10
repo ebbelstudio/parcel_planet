@@ -1,0 +1,14 @@
+{
+  "id": "chr_cyclist_a",
+  "version": 1,
+  "object": "young woman cyclist without a bicycle, full body, A-pose, big head, dot eyes, orange bicycle helmet, solid orange t-shirt, dark blue shorts, white trainers, small backpack",
+  "suffix": "single game character standing upright, arms slightly away from the body, plain clothing in solid colours",
+  "size_m": [
+    null,
+    1.7,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 1500,
+  "_doc": "Street view batch (Keith 10.12.2026): rides the code-built bicycle with a riding clip."
+}

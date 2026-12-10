@@ -1,0 +1,18 @@
+{
+  "id": "bld_ref_house_03",
+  "object": "white plaster Gruenderzeit town house with a bay window over three floors, flower boxes and a yellow awning",
+  "suffix": "single terraced town house as a free-standing model, no ground, no street",
+  "size_m": [
+    null,
+    null,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 10000,
+  "triangles": [
+    500,
+    12000
+  ],
+  "_doc": "Reference only, never loaded by the game (Keith 10.12.2026): Tripo image-to-model from referenzen/haeuser/haus-03-2-schraeg.jpg, the target the code house library is rebuilt against. Raw GLB in assets/raw, no palette pass.",
+  "version": 1
+}

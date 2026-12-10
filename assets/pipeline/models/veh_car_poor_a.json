@@ -1,13 +1,13 @@
 {
   "id": "veh_car_poor_a",
-  "object": "tiny old two-door city car, boxy and short, round headlights, small wheels, body painted in one main color with a contrasting lower band",
+  "object": "very small three-door European city car, short and tall, rounded boxy shape, body painted in one solid warm red, windscreen and all side and rear windows are dark blue-grey glass clearly different from the paint, light grey headlights, dark grey bumpers, separate dark wheels with light grey hubcaps",
   "size_m": [
     1.5,
     1.45,
     3.0
   ],
   "fit_axis": "box",
-  "target_polycount": 1000,
+  "target_polycount": 1500,
   "firm_colors": {
     "firm_primary": "plaster_cream",
     "firm_secondary": "roof_terracotta"
@@ -20,5 +20,6 @@
       0.45,
       0.0
     ]
-  }
+  },
+  "version": 2
 }

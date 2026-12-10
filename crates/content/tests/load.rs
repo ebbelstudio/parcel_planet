@@ -306,25 +306,25 @@ fn strict_assets_turns_missing_models_into_errors() {
     assert!(ContentSet::load(&root, &strict).is_ok());
 
     // The plot must hold the measured model size from the pipeline's meta file.
-    let kiosk = root.join(content::assets::model_dir("bld_kiosk_a"));
-    let meta = |x: &str| format!("(id: \"bld_kiosk_a\", check: (ok: true, size_m: ({x}, 3.7, 4)))");
-    std::fs::write(kiosk.join("bld_kiosk_a_v02.meta.ron"), meta("4")).unwrap();
+    let church = root.join(content::assets::model_dir("bld_church_a"));
+    let meta = |x: &str| format!("(id: \"bld_church_a\", check: (ok: true, size_m: ({x}, 12, 19)))");
+    std::fs::write(church.join("bld_church_a_v02.meta.ron"), meta("14")).unwrap();
     assert!(ContentSet::load(&root, &strict).is_ok());
-    std::fs::write(kiosk.join("bld_kiosk_a_v02.meta.ron"), meta("4.5")).unwrap();
+    std::fs::write(church.join("bld_church_a_v02.meta.ron"), meta("14.5")).unwrap();
     let Err(errors) = ContentSet::load(&root, &strict) else {
         panic!("a model larger than its plot must fail");
     };
     assert!(
         errors
             .iter()
-            .any(|e| e.entry.as_deref() == Some("shop_kiosk")
+            .any(|e| e.entry.as_deref() == Some("civic_church")
                 && e.field.as_deref() == Some("footprint_m")),
         "{errors:?}"
     );
-    std::fs::remove_file(kiosk.join("bld_kiosk_a_v02.meta.ron")).unwrap();
+    std::fs::remove_file(church.join("bld_church_a_v02.meta.ron")).unwrap();
 
     // One building variant missing: error on the building's models field.
-    let missing = "bld_market_c";
+    let missing = "bld_townhall_c";
     for v in ["v01", "v02"] {
         std::fs::remove_file(
             root.join(content::assets::model_dir(missing))
@@ -338,7 +338,7 @@ fn strict_assets_turns_missing_models_into_errors() {
     assert!(
         errors
             .iter()
-            .any(|e| e.entry.as_deref() == Some("shop_market")
+            .any(|e| e.entry.as_deref() == Some("civic_townhall")
                 && e.field.as_deref() == Some("models")
                 && e.message.contains(missing)),
         "{errors:?}"
@@ -553,9 +553,9 @@ fn a_hall_needs_a_zone_and_only_a_hall_has_a_forecourt() {
             "forecourt_m",
         ),
         (
-            "hall_models",
-            "models: [], storeys: (1, 1), zone: Some(trade), hall: Some(workshop)",
-            "models: [], storeys: (1, 1)",
+            "landmark_models",
+            "models: [\"bld_church_a\"]",
+            "models: []",
             "models",
         ),
     ] {
