@@ -592,35 +592,35 @@
   {
    "model": "props:cafe_table_laid_1",
    "x": 17.6,
-   "z": 3.9
+   "z": 2.7
   },
   {
    "model": "props:cafe_chair",
    "x": 16.9,
-   "z": 3.9,
+   "z": 2.7,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
    "x": 18.3,
-   "z": 3.9,
+   "z": 2.7,
    "yaw": 270
   },
   {
    "model": "props:cafe_table_laid_0",
    "x": 21.3,
-   "z": 4.0
+   "z": 2.8
   },
   {
    "model": "props:cafe_chair",
    "x": 20.6,
-   "z": 4.0,
+   "z": 2.8,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
    "x": 22.0,
-   "z": 4.0,
+   "z": 2.8,
    "yaw": 270
   },
   {
@@ -783,7 +783,7 @@
   {
    "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_a/tripo_rigged.glb",
    "x": 22.0,
-   "z": 4.0,
+   "z": 2.8,
    "yaw": 270,
    "_": "café guest on the chair at (22.0, 2.4), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
    "pose": {
@@ -791,7 +791,7 @@
     "t": 0.0,
     "seat": [
      22.0,
-     4.0
+     2.8
     ]
    },
    "height": 1.7
@@ -1204,7 +1204,7 @@
   {
    "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_coat_a/tripo_rigged.glb",
    "x": 16.9,
-   "z": 3.9,
+   "z": 2.7,
    "yaw": 90,
    "_": "café guest on the chair at (16.9, 2.3), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
    "pose": {
@@ -1212,7 +1212,7 @@
     "t": 0.0,
     "seat": [
      16.9,
-     3.9
+     2.7
     ]
    },
    "height": 1.7
@@ -1220,7 +1220,7 @@
   {
    "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_woman_dress_a/tripo_rigged.glb",
    "x": 18.3,
-   "z": 3.9,
+   "z": 2.7,
    "yaw": 270,
    "_": "café guest on the chair at (18.3, 2.3), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
    "pose": {
@@ -1228,7 +1228,7 @@
     "t": 0.0,
     "seat": [
      18.3,
-     3.9
+     2.7
     ]
    },
    "height": 1.7
@@ -1236,7 +1236,7 @@
   {
    "model": "file:/Users/keithschuijlenburg/Projects/parcel planet/assets/raw/chr_pop_man_suit_a/tripo_rigged.glb",
    "x": 20.6,
-   "z": 4.0,
+   "z": 2.8,
    "yaw": 90,
    "_": "café guest on the chair at (20.6, 2.4), clip sit; raw rigged figure of the asset thread (assets/raw, 10.12.2026), scaled to 1.70 m as intended",
    "pose": {
@@ -1244,7 +1244,7 @@
     "t": 0.0,
     "seat": [
      20.6,
-     4.0
+     2.8
     ]
    },
    "height": 1.7
