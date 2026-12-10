@@ -232,7 +232,7 @@ Der Weg durch einen Standort mit Sortierung nach den Anlagen aus `raster-editor.
 | Luft | Frachtflugzeug | Rollbehälter, später Luftfrachtcontainer | teuer, schnell |
 | Zustelltour | Transporter, Postauto | Pakete in Tourfolge, Briefkisten | Stoppliste |
 
-- **Laderaum:** Jedes Fahrzeug hat einen Innenraum im 0,5-m-Raster. Geladen wird nur, was hineinpasst. Der Rest bleibt stehen und zählt als „nicht mitgenommen“.
+- **Laderaum:** Jedes Fahrzeug hat einen Innenraum im 0,5-m-Raster. Geladen wird nur, was hineinpasst. Der Rest bleibt stehen und zählt als „nicht mitgenommen“. Der Laderaum eines Lieferwagens ist begehbar (Keith, 10.12.2026): Am Stopp steigt der Bote durch Hecktür oder Schiebetür ein, holt die Sendung vom Regal und steigt wieder aus. Das Heraussuchen kostet Zeit und dauert länger, je voller und ungeordneter der Laderaum ist. Spur C rechnet diese Zeit, Spur N zeigt den Boten beim Einsteigen und im Laderaum, die Modelle mit begehbarem Laderaum und Türen kommen von W4.
 - **Fahrer:** ein Einwohner mit Schicht. Er beginnt am Standort seines Fahrzeugs, fährt nach `strassenverkehr.md`, parkt nach `parken.md` und geht die letzten Meter zu Fuß. Endet seine Schicht vor dem Ende der Tour, kehrt er um; der Rest der Tour fällt aus.
 - **Stopp:** Halten, Aussteigen, Hecktür öffnen, Sendungen tragen, je Gang so viele, wie eine Figur tragen kann, oder ein Rollbehälter über die Rampe. Die Dauer folgt aus der Menge.
 - **Öffentliche Reederei, Bahn und Fluglinie:** fahren nach festem Fahrplan, auch halb leer. Jede Firma bucht Stellplätze. Ist das Schiff voll, bleibt der Container bis zur nächsten Abfahrt auf der Stellfläche. Eigene Schiffe, Züge und Flugzeuge kommen später.
