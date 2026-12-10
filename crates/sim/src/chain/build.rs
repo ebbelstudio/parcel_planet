@@ -112,9 +112,9 @@ fn lot_frame(rects: &[LotRect]) -> ((i32, i32), Vec<Rect>) {
 
 /// Opens the site a command builds on: an own site, or an own lot that
 /// becomes a site with its first accepted action.
-fn open(g: &mut Game, firm: FirmId, on: BuildOn) -> Result<Work, Reject> {
+fn open(g: &Game, firm: FirmId, on: BuildOn) -> Result<Work, Reject> {
     let kit = g.content().build_kit();
-    let st = &mut g.state.chain.build;
+    let st = &g.state.chain.build;
     match on {
         BuildOn::Site(id) => open_site(g, firm, id),
         BuildOn::Lot(lot) => {
@@ -801,7 +801,52 @@ pub(crate) fn query_site_check(g: &Game, args: &Value) -> Result<Value, QueryErr
     Ok(serde_json::to_value(view).expect("views serialize"))
 }
 
-/// `query.build.preview`.
-pub(crate) fn query_build_preview(_g: &Game, args: &Value) -> Result<Value, QueryError> {
-    stub::<BuildPreviewView>(args, &["floor"])
+/// Arguments of `query.build.preview`.
+#[derive(Deserialize)]
+struct PreviewArgs {
+    firm: FirmId,
+    on: BuildOn,
+    floor: FloorNo,
+    from: GridPoint,
+    to: GridPoint,
+    kind: WallKindId,
+}
+
+/// `query.build.preview`: what `build.wall` with these arguments would do,
+/// without doing it. The cost is what the wall adds to the open session.
+pub(crate) fn query_build_preview(g: &Game, args: &Value) -> Result<Value, QueryError> {
+    let a: PreviewArgs = serde_json::from_value(args.clone()).map_err(|e| QueryError::InvalidArgument {
+        name: "args".into(),
+        message: e.to_string(),
+    })?;
+    let invalid = |r: Reject| QueryError::InvalidArgument { name: "on".into(), message: r.code.code().into() };
+    let w = open(g, a.firm, a.on).map_err(invalid)?;
+    let mut shell = w.shell();
+    let before: Vec<u32> = shell.rooms().map(|r| r.id.0).collect();
+    shell
+        .add_wall(&w.kit, a.floor.0, pt(a.from), pt(a.to), a.kind.as_str())
+        .map_err(|e| QueryError::InvalidArgument { name: "to".into(), message: e.as_str().into() })?;
+    let room_area_m2 = shell
+        .rooms()
+        .filter(|r| !before.contains(&r.id.0))
+        .map(|r| (r.area_half_m2 / 2) as u32)
+        .max()
+        .unwrap_or(0);
+    let length_m = (a.to.x_m - a.from.x_m).abs().max((a.to.y_m - a.from.y_m).abs()) as u32;
+    let mut after = w.site.clone();
+    after.store(&shell, &mut g.state.chain.build.ids.clone());
+    let st = &g.state.chain.build;
+    // The session's base: the site before the session, the site as it is if
+    // there is no session yet, nothing for a new site.
+    let base = if w.created { None } else { st.drafts.get(&w.id).cloned().unwrap_or_else(|| Some(w.site.clone())) };
+    let now = if w.created { Cents::ZERO } else { cost::draft_cost(g.content(), base.as_ref(), &w.site) };
+    let then = cost::draft_cost(g.content(), base.as_ref(), &after);
+    let view = BuildPreviewView {
+        implemented: true,
+        length_m,
+        room_area_m2,
+        cost: Cents(then.0 - now.0),
+        findings: findings(g, &after).into_iter().map(|f| f.finding).collect(),
+    };
+    Ok(serde_json::to_value(view).expect("views serialize"))
 }

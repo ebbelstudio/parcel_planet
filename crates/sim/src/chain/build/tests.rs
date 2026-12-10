@@ -454,3 +454,24 @@ fn yards_lie_beside_the_building_and_cost_area_or_length() {
     let fence = y[&YardKindId::new("fence").unwrap()].cost_cents_per_m * 5;
     assert_eq!(draft_cost(&g, site), Cents(walls.0 + area + fence));
 }
+
+#[test]
+fn preview_tells_what_a_wall_would_do_without_doing_it() {
+    let (mut g, lot) = t1();
+    let on = BuildOn::Lot(lot);
+    for (a, b) in [((2, 2), (10, 2)), ((10, 2), (10, 8)), ((10, 8), (2, 8))] {
+        send(&mut g, 1, wall(on, a, b)).unwrap();
+    }
+    let sum = g.checksum();
+    let args = serde_json::json!({
+        "firm": 1, "on": {"lot": lot.0}, "floor": 0,
+        "from": {"x_m": 2, "y_m": 8}, "to": {"x_m": 2, "y_m": 2}, "kind": "exterior",
+    });
+    let v: BuildPreviewView = serde_json::from_value(query_build_preview(&g, &args).unwrap()).unwrap();
+    assert_eq!(g.checksum(), sum);
+    assert_eq!((v.length_m, v.room_area_m2), (6, 48));
+    let site = g.state.chain.build.by_lot[&lot];
+    let before = draft_cost(&g, site);
+    send(&mut g, 1, wall(on, (2, 8), (2, 2))).unwrap();
+    assert_eq!(draft_cost(&g, site), Cents(before.0 + v.cost.0));
+}
