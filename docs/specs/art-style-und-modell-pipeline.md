@@ -34,7 +34,7 @@ Entscheidungen von Keith (10.12.2026):
 
 ## Palette
 
-29 feste Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026 von Keith ergänzt, damit sich die sechs Staatsfarben klar unterscheiden; Ziegel dunkel am 10.12.2026 nach den Referenzbildern der Altstadt). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
+33 feste Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026 von Keith ergänzt, damit sich die sechs Staatsfarben klar unterscheiden; Ziegel dunkel am 10.12.2026 nach den Referenzbildern der Altstadt; Glas dunkel, Sandstein und Terrakotta hell am 10.12.2026 für die Code-Häuser nach den Referenzhäusern; Gehweg warm am 10.12.2026 für die Gehwegplatten nach dem Straßenbild). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
 
 | Gruppe | Name | Hex | Verwendung |
 | --- | --- | --- | --- |
@@ -52,6 +52,10 @@ Entscheidungen von Keith (10.12.2026):
 | Bau | Putz Pfirsich | #F2B98B | Akzentflächen, nicht für Hauswände (seit 10.12.2026) |
 | Bau | Ziegel | #C8664B | Wände, Schornsteine |
 | Bau | Ziegel dunkel | #8E4A3A | nur Wände: dunkler, braunroter Backstein |
+| Bau | Glas dunkel | #3E4A66 | Fensterscheiben der Wohn- und Geschäftshäuser |
+| Bau | Sandstein | #D8BE9C | Sockel, Ladeneinfassungen, Gesimse, Fensterbänke |
+| Bau | Terrakotta hell | #E2865C | Ziegeldächer der Altstadthäuser |
+| Bau | Gehweg warm | #D8CEC6 | Gehwegplatten und Plätze |
 | Bau | Dach Terrakotta | #B5523B | Dächer |
 | Bau | Dach Schiefer | #5D6A7A | Dächer, Industrie |
 | Bau | Holz | #A4704A | Türen, Paletten, Regale |

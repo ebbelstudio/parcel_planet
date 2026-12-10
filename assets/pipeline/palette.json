@@ -1,5 +1,5 @@
 {
-  "_doc": "The 29 fixed colours (sage and conifer added 07.12.2026, lilac and rose added 08.12.2026, brick_dark added 10.12.2026, Keith) from docs/specs/art-style-und-modell-pipeline.md. Order and ids never change; models may only use these.",
+  "_doc": "The 33 fixed colours (sage and conifer added 07.12.2026, lilac and rose added 08.12.2026, brick_dark added 10.12.2026, glass_dark, sandstone and terracotta_light added 10.12.2026 for the code houses, pavement_warm added 10.12.2026 for the sidewalks, Keith) from docs/specs/art-style-und-modell-pipeline.md. Order and ids never change; models may only use these.",
   "colors": [
     { "id": "meadow",        "hex": "#8DBF5A" },
     { "id": "foliage_dark",  "hex": "#5E9A47" },
@@ -29,6 +29,10 @@
     { "id": "conifer",       "hex": "#3D6B4C" },
     { "id": "lilac",         "hex": "#A88BD0" },
     { "id": "rose",          "hex": "#E78FB3" },
-    { "id": "brick_dark",    "hex": "#8E4A3A" }
+    { "id": "brick_dark",    "hex": "#8E4A3A" },
+    { "id": "glass_dark",    "hex": "#3E4A66" },
+    { "id": "sandstone",     "hex": "#D8BE9C" },
+    { "id": "terracotta_light","hex": "#E2865C" },
+    { "id": "pavement_warm", "hex": "#D8CEC6" }
   ]
 }
