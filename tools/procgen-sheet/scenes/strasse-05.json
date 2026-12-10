@@ -1536,5 +1536,9 @@
  "sky": "#B4AEF0",
  "ao_distance": 3.0,
  "_cobbles": "Cobbles from pp-procgen props cobbles_* (pattern texture cobble_rows, engine/meshkit/src/pattern.rs); rows along x of each piece. The band along the lane is 1.5 m wide (z 5.7 to 7.2), measured against the reference: the cyclist and the cafe tables stand on the smooth sidewalk, the bike rack and the parcel locker's front on the band. Since 10.12.2026 the large pattern cobble_rows_large on pavement_warm (props cobbles_large_pavement_warm_*), measured closer to the reference than cobble_rows on concrete.",
- "_light": "Light as in the game client (crates/client/world-style.ron, a1ff53b, Keith 10.12.2026: lilac ambient stays): sun plaster_cream, ambient sky_lilac, no tone curve. Matched to the client in its acceptance view (client-runde-11b, 10.12.2026): pavement in sun 221 201 194 and in shade 104 95 128; the scene gives 222 201 204 and 104 96 129 with sun 6.9, world 1.1, exposure -0.9."
+ "_light": "Light as in the game client (crates/client/world-style.ron, a1ff53b, Keith 10.12.2026: lilac ambient stays): sun plaster_cream, ambient sky_lilac, no tone curve. Matched to the client in its acceptance view (client-runde-11b, 10.12.2026): pavement in sun 221 201 194 and in shade 104 95 128; the scene gives 222 201 204 and 104 96 129 with sun 6.9, world 1.1, exposure -0.9.",
+ "fill_energy": 1.38,
+ "fill_color": "#D8CEC6",
+ "fill_rise": 15.0,
+ "_fill": "Fill light as in the client (world-style.ron fill_*, 30a9900): pavement_warm, 800 lx against a sun of 4000 lx, so fill_energy = sun_energy * 0.2, rising 15 degrees, no shadows."
 }

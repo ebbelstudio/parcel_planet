@@ -357,6 +357,15 @@ sun.data.angle = math.radians(S.get("sun_angle", 2))
 el, az = S.get("sun", [48, 28])
 sun.rotation_euler = (math.radians(el), 0.0, math.radians(az))
 scene.collection.objects.link(sun)
+# fill: a warm light without shadows from the side away from the sun,
+# rising `fill_rise` degrees, as the game client's fill light
+if S.get("fill_energy", 0.0) > 0.0:
+    fill = bpy.data.objects.new("fill", bpy.data.lights.new("fill", "SUN"))
+    fill.data.energy = S["fill_energy"]
+    fill.data.color = srgb(S.get("fill_color", "#D8CEC6"))
+    fill.data.use_shadow = False
+    fill.rotation_euler = (-math.radians(90.0 - S.get("fill_rise", 15.0)), 0.0, math.radians(az))
+    scene.collection.objects.link(fill)
 for engine in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE"):
     try:
         scene.render.engine = engine
