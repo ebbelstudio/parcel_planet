@@ -19,7 +19,12 @@ Die Online-Dokumente sind führend. Neue Entscheidungen werden dort eingetragen 
 
 ## Referenzbilder
 
-Alle von Keith abgenommenen Referenzen (Firefly-Bilder usw.) liegen im Hauptordner unter referenzen/ und nicht in git. Neue fertige Referenzen kommen dorthin, nummeriert und nach Thema in Unterordnern, z. B. referenzen/stadtbild/01-region-hamburg.png. Das Aufräumskript fasst den Ordner nicht an.
+Alle von Keith abgenommenen Referenzen (Firefly-Bilder usw.) liegen im Hauptordner unter referenzen/ und nicht in git. Neue fertige Referenzen kommen dorthin, nummeriert und nach Thema in Unterordnern, jeweils in zwei Fassungen:
+
+- referenzen/originale/<thema>/NN-name.png: das unveränderte Original.
+- referenzen/<thema>/NN-name.jpg: Fassung für Firefly, JPG Qualität 92 in voller Auflösung, sicher unter dem Firefly-Limit von 20 MB (z. B. mit `sips -s format jpeg -s formatOptions 92`).
+
+Beispiel: referenzen/originale/stadtbild/01-region-hamburg.png und referenzen/stadtbild/01-region-hamburg.jpg. Das Aufräumskript fasst den Ordner nicht an.
 
 ## Nach main nur über das Merge-Tor
 
