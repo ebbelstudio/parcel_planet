@@ -127,6 +127,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_pot_plant".into(), &|| crate::street::pot_plant(kit, seed, 1));
     add("pg_bicycle".into(), &|| crate::street::bicycle(kit, seed, 1));
     add("pg_post_lantern".into(), &|| crate::street::post_lantern(kit));
+    add("pg_bike_rack".into(), &|| crate::street::bike_rack(kit, 4));
     add("pg_play_swing".into(), &|| swing(kit));
     add("pg_play_slide".into(), &|| slide(kit));
     add("pg_play_seesaw".into(), &|| seesaw(kit));

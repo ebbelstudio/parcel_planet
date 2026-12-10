@@ -19,7 +19,7 @@ pub fn parcel_locker(kit: &Kit, columns: usize) -> Mesh {
     let (x0, zf) = (-w / 2.0, d / 2.0);
     m.cuboid([x0 - 0.04, 0.0, -zf - 0.04], [x0 + w + 0.04, foot, zf + 0.04], plinth, false);
     m.cuboid([x0, foot, -zf], [x0 + w, h - roof, zf], frame, false);
-    m.cuboid([x0 - 0.06, h - roof, -zf - 0.04], [x0 + w + 0.06, h, zf + 0.12], frame, false);
+    m.cuboid([x0 - 0.06, h - roof, -zf - 0.04], [x0 + w + 0.06, h, zf + 0.12], kit.color("streetkit.locker_roof"), false);
     // door rows per column: a few layouts so the grid of doors reads at a glance
     let layouts: [&[f32]; 3] = [&[2.0, 1.0, 1.0, 1.0, 2.0], &[1.0, 1.0, 2.0, 1.0, 1.0, 1.0], &[3.0, 2.0, 2.0]];
     let (bottom, top) = (foot + gap, h - roof - gap);
@@ -41,6 +41,22 @@ pub fn parcel_locker(kit: &Kit, columns: usize) -> Mesh {
             m.cuboid([a, y + gap / 2.0, zf], [b, y + r * unit - gap / 2.0, zf + 0.02], door, false);
             y += r * unit;
         }
+    }
+    m
+}
+
+/// Bicycle stand: a row of steel hoops across the pavement, the bikes lean along Z.
+pub fn bike_rack(kit: &Kit, hoops: usize) -> Mesh {
+    let mut m = Mesh::new();
+    let (w, h, step) = (kit.num("streetkit.rack_width"), kit.num("streetkit.rack_height"), kit.num("streetkit.rack_spacing"));
+    let (metal, t) = (kit.color("streetkit.bike_metal"), 0.05);
+    let n = hoops.max(1);
+    for i in 0..n {
+        let x = (i as f32 - (n - 1) as f32 / 2.0) * step;
+        let (a, b) = (-w / 2.0, w / 2.0);
+        m.cuboid([x - t / 2.0, 0.0, a], [x + t / 2.0, h - t, a + t], metal, false);
+        m.cuboid([x - t / 2.0, 0.0, b - t], [x + t / 2.0, h - t, b], metal, false);
+        m.cuboid([x - t / 2.0, h - t, a], [x + t / 2.0, h, b], metal, false);
     }
     m
 }
@@ -176,6 +192,9 @@ mod tests {
         assert!(size(&cafe_chair(&kit))[1] > kit.num("streetkit.chair_seat") * 1.5);
         assert!((size(&a_board(&kit))[1] - kit.num("streetkit.board_height")).abs() < 1e-3);
         assert!(size(&post_lantern(&kit))[1] > kit.num("streetkit.lantern_height"));
+        let rack = size(&bike_rack(&kit, 4));
+        assert!((rack[1] - kit.num("streetkit.rack_height")).abs() < 1e-3 && rack[0] > kit.num("streetkit.rack_spacing") * 3.0);
+        assert!(bike_rack(&kit, 4).triangle_count() <= 160);
         let bike = bicycle(&kit, 7, 1);
         assert!(size(&bike)[2] > kit.num("streetkit.bike_wheelbase"));
         // small pieces stay cheap: they stand by the dozen along a street

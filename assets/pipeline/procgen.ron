@@ -5,7 +5,8 @@
     colors: {
         // street furniture of the shopping street (crates/procgen/src/street.rs)
         "streetkit.locker": "mustard",
-        "streetkit.locker_frame": "roof_slate",
+        "streetkit.locker_frame": "wood",
+        "streetkit.locker_roof": "rock",
         "streetkit.locker_console": "concrete",
         "streetkit.locker_plinth": "rock",
         "streetkit.screen": "shadow",
@@ -308,9 +309,9 @@
     },
     numbers: {
         // street furniture of the shopping street, metres
-        "streetkit.locker_column": 0.6,
-        "streetkit.locker_height": 2.1,
-        "streetkit.locker_depth": 0.7,
+        "streetkit.locker_column": 0.7,
+        "streetkit.locker_height": 2.3,
+        "streetkit.locker_depth": 0.8,
         "streetkit.table_radius": 0.4,
         "streetkit.table_height": 0.74,
         "streetkit.chair_size": 0.42,
@@ -321,6 +322,9 @@
         "streetkit.pot_height": 0.42,
         "streetkit.bike_wheel": 0.34,
         "streetkit.bike_wheelbase": 1.05,
+        "streetkit.rack_width": 0.8,
+        "streetkit.rack_height": 0.8,
+        "streetkit.rack_spacing": 0.7,
         "streetkit.lantern_height": 3.6,
         "streetkit.lantern_post_radius": 0.07,
         // houses: storey heights, openings, roofs
