@@ -190,6 +190,16 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
     let walk_y = kit.num("road.curb_height");
     let (asphalt, walk) = (kit.color("road.asphalt"), kit.color("road.sidewalk"));
     let pt = |p: Vec2| [p.x, p.y];
+    // the sidewalk carries its slabs, and behind the kerb of a rounded
+    // corner the strip of small stones goes round with the kerb
+    let paint_y = walk_y + kit.num("road.paint_lift");
+    let (kerb_w, strip_w, strip_min) = (kit.num("road.curb_width"), kit.num("paving.strip_width"), kit.num("paving.strip_min_sidewalk"));
+    let strip_color = kit.color("paving.strip");
+    let slabs = |m: &mut procgen::Mesh, poly: &[[f32; 2]]| {
+        let start = m.positions.len();
+        super::poly::fill(m, poly, walk_y, walk);
+        m.set_pattern(start, Pattern::Slabs, procgen::pattern::uv);
+    };
     let mut road: Vec<[f32; 2]> = Vec::new();
     for i in 0..arms.len() {
         let (a, b) = (arms[i], arms[(i + 1) % arms.len()]);
@@ -218,7 +228,7 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
             walk_poly.push(pt(wb));
             walk_poly.push(pt(rb));
             walk_poly.extend(road_out.iter().rev().copied().map(pt));
-            super::poly::fill(&mut m, &walk_poly, walk_y, walk);
+            slabs(&mut m, &walk_poly);
             continue;
         }
         let mut walk_poly = vec![pt(ra), pt(wa)];
@@ -229,7 +239,36 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
             road.extend(c.arc.iter().copied().map(pt));
             walk_poly.extend(c.arc.iter().rev().copied().map(pt));
         }
-        super::poly::fill(&mut m, &walk_poly, walk_y, walk);
+        slabs(&mut m, &walk_poly);
+        let wide = |arm: Arm| arm.half_width - arm.half_road >= strip_min;
+        if let Some(c) = corner.as_ref().filter(|_| wide(a) && wide(b)) {
+            // the kerb line from arm a round the arc to arm b, each point
+            // with the direction into the sidewalk
+            let mut line = vec![(ra, na)];
+            line.extend(c.arc.iter().map(|&p| (p, (c.centre - p).normalize_or_zero())));
+            line.push((rb, nb));
+            let at = |(p, n): (Vec2, Vec2), off: f32| [p.x + n.x * off, paint_y, p.y + n.y * off];
+            // the rows follow the kerb: u is the length along it
+            let mut u = 0.0;
+            for w in line.windows(2) {
+                let len = w[0].0.distance(w[1].0);
+                if len < 1e-4 {
+                    continue;
+                }
+                let (p0, p1, p2, p3) = (at(w[0], kerb_w), at(w[0], kerb_w + strip_w), at(w[1], kerb_w + strip_w), at(w[1], kerb_w));
+                let (uv0, uv1, uv2, uv3) = ([u, 0.0], [u, strip_w], [u + len, strip_w], [u + len, 0.0]);
+                // facing up whatever way the corner turns
+                let up = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]) >= 0.0;
+                if up {
+                    m.tri_patterned([p0, p1, p2], strip_color, Pattern::CobbleRows, [uv0, uv1, uv2]);
+                    m.tri_patterned([p0, p2, p3], strip_color, Pattern::CobbleRows, [uv0, uv2, uv3]);
+                } else {
+                    m.tri_patterned([p0, p2, p1], strip_color, Pattern::CobbleRows, [uv0, uv2, uv1]);
+                    m.tri_patterned([p0, p3, p2], strip_color, Pattern::CobbleRows, [uv0, uv3, uv2]);
+                }
+                u += len;
+            }
+        }
     }
     super::poly::fill(&mut m, &road, road_y, asphalt);
     (m, road)
@@ -916,10 +955,15 @@ pub fn to_bevy_parts(mesh: &procgen::Mesh, kit: &Kit) -> Parts {
             let mut part = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
                 .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pick.iter().map(|&i| mesh.positions[i]).collect::<Vec<_>>())
                 .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, pick.iter().map(|&i| mesh.normals[i]).collect::<Vec<_>>())
-                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, pick.iter().map(|&i| kit.palette.linear(mesh.colors[i])).collect::<Vec<_>>());
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, {
+                    let all = mesh.linear_colors(&kit.palette);
+                    pick.iter().map(|&i| all[i]).collect::<Vec<_>>()
+                });
             if let Some(pattern) = Pattern::from_id(id) {
                 let size = kit.num(&format!("pattern.{}.tile_m", pattern.key()));
                 part.insert_attribute(Mesh::ATTRIBUTE_UV_0, pick.iter().map(|&i| [mesh.uvs[i][0] / size, mesh.uvs[i][1] / size]).collect::<Vec<_>>());
+                // normal maps need tangents; a face without area gets none
+                let _ = part.generate_tangents();
             }
             (id, part)
         })
@@ -934,24 +978,33 @@ pub fn pattern_materials(kit: &Kit, images: &mut Assets<Image>, materials: &mut 
         .map(|pattern| {
             let tile = procgen::pattern::tile(kit, pattern);
             let mips = tile.mips();
-            let mut image = Image::new_uninit(
-                Extent3d { width: tile.px as u32, height: tile.px as u32, depth_or_array_layers: 1 },
-                TextureDimension::D2,
-                TextureFormat::Rgba8UnormSrgb,
-                RenderAssetUsages::RENDER_WORLD,
-            );
-            image.texture_descriptor.mip_level_count = mips.len() as u32;
-            image.data = Some(mips.iter().flat_map(|m| m.srgb_bytes()).flat_map(|v| [v, v, v, 255]).collect());
-            image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-                address_mode_u: ImageAddressMode::Repeat,
-                address_mode_v: ImageAddressMode::Repeat,
-                mag_filter: ImageFilterMode::Linear,
-                min_filter: ImageFilterMode::Linear,
-                mipmap_filter: ImageFilterMode::Linear,
-                anisotropy_clamp: 8,
-                ..default()
+            let mut texture = |format: TextureFormat, data: Vec<u8>| {
+                let mut image = Image::new_uninit(
+                    Extent3d { width: tile.px as u32, height: tile.px as u32, depth_or_array_layers: 1 },
+                    TextureDimension::D2,
+                    format,
+                    RenderAssetUsages::RENDER_WORLD,
+                );
+                // Bevy makes no mip levels itself; without them the tile flickers
+                image.texture_descriptor.mip_level_count = mips.len() as u32;
+                image.data = Some(data);
+                image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                    address_mode_u: ImageAddressMode::Repeat,
+                    address_mode_v: ImageAddressMode::Repeat,
+                    mag_filter: ImageFilterMode::Linear,
+                    min_filter: ImageFilterMode::Linear,
+                    mipmap_filter: ImageFilterMode::Linear,
+                    anisotropy_clamp: 16,
+                    ..default()
+                });
+                images.add(image)
+            };
+            let colour = texture(TextureFormat::Rgba8UnormSrgb, mips.iter().flat_map(|m| m.srgb_bytes()).flat_map(|v| [v, v, v, 255]).collect());
+            // the relief flattens from level to level, so it fades with distance
+            let normal = (!tile.height.is_empty()).then(|| {
+                texture(TextureFormat::Rgba8Unorm, mips.iter().filter_map(|m| m.normal_bytes()).flat_map(|n| n.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect::<Vec<_>>()).collect())
             });
-            let material = StandardMaterial { base_color_texture: Some(images.add(image)), perceptual_roughness: roughness, ..default() };
+            let material = StandardMaterial { base_color: LinearRgba::gray(tile.gain).into(), base_color_texture: Some(colour), normal_map_texture: normal, perceptual_roughness: roughness, ..default() };
             (pattern.id(), materials.add(material))
         })
         .collect()

@@ -32,6 +32,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Geld entsteht und verschwindet nicht aus dem Nichts; Kauf ohne Geld wird abgelehnt.
 - Wächter: `buying_vehicles_moves_money_and_rejects_when_broke`, `daily_maintenance_is_charged_and_money_is_conserved`, `price_tiers_and_bad_commands`
 
+## Bandrechnung (engine/flow)
+- Thread: Spur D Bandrechnung (Sendungskette)
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `engine/flow/`
+- Darf nicht kaputtgehen: Erhaltung der Stückzahl (angenommen = im Netz + abgeholt + beim Umbau zurückgegeben); Durchsatz je Schritt als Bruch mit verfallendem Guthaben, kein Abschnitt übertrifft ihn; Rückstau wandert je Schritt einen Abschnitt, Zusammenläufe teilen reihum zu; Personalanteil senkt den Durchsatz anteilig; gleicher Lauf ergibt gleichen Hash, ob Schritt für Schritt oder übersprungen.
+- Wächter: `d09_random_networks_1_to_25`, `d13_fractional_throughput`, `d21_chain_fills_up`, `d22_gap_travels_upstream`, `d25_merge_takes_turns`, `d31_to_d34_throughput_follows_staff`, `d42_blocks_and_single_steps_agree`, `d45_state_hash_is_pinned`, `single_feeder_shortcut_equals_round_by_round`
+
 ## Weltkugel und Gelände
 - Thread: Weltkonzept
 - Spec: `docs/specs/weltkugel.md`
@@ -423,12 +430,19 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: eine Stadt ab 8.000 Einwohnern hat einen Kanal durch den Kern und genau ein Sortierzentrum der Staatspost, ab 12.000 eine Bahnlinie mit genau einem Bahnhof an der Linie; Kanal und Gleis sind eigene Blockarten, die Straßen an ihnen entlang liegen auf dem Raster und das Netz einer geteilten Stadt bleibt ohne Sackgassen; unter 15.000 Einwohnern hat der Kern höchstens vier Geschosse; ein Bus, der wendet, sperrt keine Kreuzung gegen sich selbst; vor Läden stehen Tische, Aufsteller und Kübel nur innerhalb ihrer Front, Fahrräder nur an Bügeln; Gassen sind gepflastert, breite Gehwege haben einen Pflasterstreifen, und der Belag bleibt unter 2.600 Dreiecken je 100 m Straße.
 - Wächter: `a_town_with_a_railway_line_has_one_station_at_the_line`, `cars_never_drive_through_each_other`, `shops_get_tables_boards_and_plants_within_their_front`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `paving_pieces_lie_flat_and_keep_their_size`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`
 
+## Freies Bauen, Logik
+- Thread: Freies Bauen als Logik (Spur J)
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `engine/buildkit/`, `content/rooms/`, `content/walls/`, `crates/content/src/building.rs`, `crates/content/src/load/building.rs`, `locales/de/chain_j.ftl`, `locales/en/chain_j.ftl`
+- Darf nicht kaputtgehen: Wände nur auf 1 m und in acht Richtungen; jeder geschlossene Wandzug ist ein Raum mit Fläche bis zur Wandachse (G1 24 m², G2 27 m², G3 22 m², G4 4,5 m², G6 74 und 6 m², G7 zweimal 12 m²); Raumkennungen bleiben beim Teilen und Vereinen beim Teil mit der ersten Ecke; abgelehnte Handlungen ändern nichts; obere Etagen nur über Räumen der Etage darunter; die Prüfung meldet Raum ohne Tür, Stelle ohne Weg, Ladetor ohne Andockfläche oder Zufahrt und Anlage im falschen Raum mit festen Codes; gleiche Handlungen ergeben denselben Hash; der Crate kennt keine Spielwerte.
+- Wächter: `j16_rectangle`, `j17_l_shape`, `j18_cut_corner`, `j19_triangle`, `j20_open_loop_closes`, `j21_room_in_room`, `j59_room_without_door`, `j66_gate_without_dock`, `j92_same_actions_same_shell`, `j75_codes_are_complete_and_tested`, `j77_sample_site_is_clean`, `buildkit_knows_no_game_values`, `j87_broken_building_data_is_refused`
+
 ## Mustertextur per Code (Pflaster, Gehwegplatten)
 - Thread: Städte und Landschaft wie die Referenzbilder darstellen
 - Keith: Pflaster „vielleicht durch Texturen“, kleinteilig in nahen Grautönen, Gehweg aus großen hellen Platten (10.12.2026)
 - Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `engine/meshkit/src/pattern.rs` (Kacheln, PNG), `engine/meshkit/src/mesh.rs` (patterns, uvs, set_pattern), `engine/meshkit/src/glb.rs` (to_glb_patterned), `engine/meshkit/src/roads.rs` (sidewalk_paving), `engine/meshkit/src/paving.rs`, `crates/client/src/world/streets.rs` (to_bevy_parts, pattern_materials), `crates/client/src/world/plots.rs` (conform trägt Muster mit), `assets/pipeline/procgen.ron` (Schlüssel mit Vorsatz pattern)
-- Darf nicht kaputtgehen: jede Fläche eines Code-Modells kann neben ihrer Palettenfarbe ein Muster tragen; die Kachel wiederholt sich ohne Naht und multipliziert die Farbe; Gehwege tragen Platten, breite Gehwege einen Pflasterstreifen mit Reihen längs der Straße, Gassen Pflaster in Bögen; Pflaster kostet keine Dreiecke je Stein; GLB-Dateien betten die Kachel ein; neue Muster kommen ans Ende der Musterliste und werden nie umnummeriert
+- Darf nicht kaputtgehen: jede Fläche eines Code-Modells kann neben ihrer Palettenfarbe ein Muster tragen; die Kachel wiederholt sich ohne Naht und multipliziert die Farbe; Gehwege tragen Platten, breite Gehwege einen Pflasterstreifen mit Reihen längs der Straße, Gassen Pflaster in Bögen; Pflaster kostet keine Dreiecke je Stein; Pflastersteine sind verschieden lang, ihre Längsfuge ist nur auf einem Teil der Steinlänge dunkel, und ein Muster mit Höhe liefert eine Normal Map; die Muster Backstein, Dachziegel, Schiefer und Glas stehen für die Häuser bereit; ein Muster darf seine Fläche auch aufhellen (helle Backsteinfuge); jede Ecke eines Meshs kann eine Helligkeit tragen, die Client und GLB (COLOR_0) einrechnen; GLB-Dateien betten Kachel und Normal Map ein; neue Muster kommen ans Ende der Musterliste und werden nie umnummeriert
 - Wächter: `pattern_tiles_repeat_without_a_seam_and_keep_their_tone`, `glb_embeds_the_tile_of_a_patterned_face`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`, `paving_pieces_lie_flat_and_keep_their_size`
 
 ## Bauteile der Sendungskette per Code (Spur M, Teil 1)

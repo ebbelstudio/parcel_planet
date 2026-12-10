@@ -97,6 +97,10 @@ pub struct Mesh {
     pub patterns: Vec<u8>,
     /// Where each vertex lies on its pattern, in metres; [0, 0] on plain faces.
     pub uvs: Vec<[f32; 2]>,
+    /// Brightness per vertex, 1.0 = the colour as it is; lower values darken
+    /// a corner softly (under a cornice, in a reveal, at the foot of a
+    /// wall). Empty while no vertex is shaded; read it with `shade`.
+    pub shades: Vec<f32>,
     pub sockets: Vec<Socket>,
 }
 
@@ -139,6 +143,9 @@ impl Mesh {
         self.colors.extend([color; 3]);
         self.patterns.extend([0; 3]);
         self.uvs.extend([[0.0; 2]; 3]);
+        if !self.shades.is_empty() {
+            self.shades.extend([1.0; 3]);
+        }
     }
 
     /// One triangle that carries `pattern`, with each corner's place on it
@@ -160,6 +167,36 @@ impl Mesh {
             self.patterns[i] = pattern.id();
             self.uvs[i] = uv(self.positions[i], self.normals[i]);
         }
+    }
+
+    /// Brightness of vertex `i` (1.0 unless shaded).
+    pub fn shade(&self, i: usize) -> f32 {
+        self.shades.get(i).copied().unwrap_or(1.0)
+    }
+
+    /// Shades every vertex added since `start` (a vertex count taken before
+    /// they were built): `shade` gives a vertex's brightness from its
+    /// position and normal, 1.0 = unchanged. The brightness runs smoothly
+    /// across each face between its corners.
+    pub fn set_shade(&mut self, start: usize, shade: impl Fn(V3, V3) -> f32) {
+        self.shades.resize(self.positions.len(), 1.0);
+        for i in start..self.positions.len() {
+            self.shades[i] = shade(self.positions[i], self.normals[i]);
+        }
+    }
+
+    /// True when any vertex is shaded.
+    pub fn has_shades(&self) -> bool {
+        self.shades.iter().any(|&s| s != 1.0)
+    }
+
+    /// Appends the shades of `other`, whose vertices were just appended.
+    fn extend_shades(&mut self, other: &Mesh) {
+        if self.shades.is_empty() && other.shades.is_empty() {
+            return;
+        }
+        self.shades.resize(self.positions.len() - other.positions.len(), 1.0);
+        self.shades.extend((0..other.positions.len()).map(|i| other.shade(i)));
     }
 
     /// True when any face carries a pattern.
@@ -428,6 +465,7 @@ impl Mesh {
         self.colors.extend_from_slice(&other.colors);
         self.patterns.extend_from_slice(&other.patterns);
         self.uvs.extend_from_slice(&other.uvs);
+        self.extend_shades(other);
         self.sockets.extend(other.sockets.iter().cloned());
     }
 
@@ -442,6 +480,7 @@ impl Mesh {
         self.colors.extend_from_slice(&other.colors);
         self.patterns.extend_from_slice(&other.patterns);
         self.uvs.extend_from_slice(&other.uvs);
+        self.extend_shades(other);
         if at.scale != [1.0; 3] {
             let start = self.positions.len() - other.positions.len();
             self.refresh_normals_from(start);
@@ -451,7 +490,7 @@ impl Mesh {
         }
     }
 
-    fn refresh_normals_from(&mut self, start: usize) {
+    pub(crate) fn refresh_normals_from(&mut self, start: usize) {
         for i in (start..self.positions.len()).step_by(3) {
             let (a, b, c) = (self.positions[i], self.positions[i + 1], self.positions[i + 2]);
             let n = norm(cross(sub(b, a), sub(c, a)));
@@ -491,7 +530,14 @@ impl Mesh {
 
     /// Linear RGBA per vertex, ready for an engine vertex colour attribute.
     pub fn linear_colors(&self, palette: &Palette) -> Vec<[f32; 4]> {
-        self.colors.iter().map(|&c| palette.linear(c)).collect()
+        self.colors
+            .iter()
+            .enumerate()
+            .map(|(i, &c)| {
+                let (lin, s) = (palette.linear(c), self.shade(i));
+                [lin[0] * s, lin[1] * s, lin[2] * s, lin[3]]
+            })
+            .collect()
     }
 
     pub fn socket_named(&self, name: &str) -> Option<&Socket> {

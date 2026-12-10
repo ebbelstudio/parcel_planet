@@ -1,0 +1,31 @@
+{
+  "id": "chr_courier_a",
+  "object": "parcel courier after referenzen/pops/02-figuren-mit-paket-und-personal (third row, third figure): slim figure without face, cap and polo shirt in the firm colour, blue trousers, brown shoes",
+  "size_m": [
+    null,
+    1.7,
+    null
+  ],
+  "fit_axis": "y",
+  "target_polycount": 3000,
+  "texture_size": 1024,
+  "firm_colors": {
+    "firm_primary": "coral",
+    "firm_secondary": "rock"
+  },
+  "_doc": "Trial figure of the pops/02 style (Keith 10.12.2026): Tripo image to model from the crop of the figure sheet, rigged by Tripo with Mixamo bone names (raw: tripo_rigged.glb). Not in the game yet: the scanner is part of the hands and the rest pose has bent arms.",
+  "wealth": "mid",
+  "palette_remap": {
+    "asphalt": "water_deep",
+    "roof_slate": "water_deep",
+    "mustard": "plaster_peach",
+    "soil": "plaster_peach",
+    "brick_dark": "wood",
+    "brick": "coral",
+    "roof_terracotta": "coral"
+  },
+  "triangles": [
+    300,
+    3500
+  ]
+}
