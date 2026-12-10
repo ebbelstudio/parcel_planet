@@ -572,7 +572,7 @@
         "house.awning_scallop": 0.0,
         // spacing of the blooms in a flower box (two rows, alternating; a
         // bloom is 0.7 of the spacing wide, many small ones as on the reference)
-        "house.bloom_step": 0.22,
+        "house.bloom_step": 0.16,
         // spacing of the loaves on the shelves of a bakery window
         "house.loaf_step": 0.42,
         // bakery loaves this much larger than the base sizes, boards tilted

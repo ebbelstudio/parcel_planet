@@ -23,7 +23,7 @@
         door: "wood",
         accent: "mustard",
         rail: "light",
-        flowers: ["coral", "mustard", "roof_terracotta", "lilac"],
+        flowers: ["coral", "mustard", "roof_terracotta", "light"],
     ),
     front: (
         axes: At([-3.95, -1.35, 1.35, 3.95]),

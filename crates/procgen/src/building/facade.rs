@@ -437,14 +437,15 @@ pub(crate) fn flower_box(f: &mut Facade, c: &Paint, x: f32, y0: f32, ww: f32, fl
     f.panel(x0 - 0.05, y0 + 0.14, x1 + 0.05, y0 + 0.22, 0.32, c.leaf);
     // blooms in two rows, front ones lower; their size follows the spacing
     let n = (ww / c.bloom_step).round().max(3.0) as usize;
-    let half = c.bloom_step * 0.35;
+    // round, close blooms: wider than high so they read as dots, not stalks
+    let half = c.bloom_step * 0.5;
     for i in 0..n {
         let fx = x0 - 0.03 + (ww + 0.06) * (i as f32 + 0.5) / n as f32;
         let col = flowers[(i * 3 + salt) % flowers.len().max(1)];
         let back = i % 2 == 1;
         let (z1, z0) = if back { (0.24, 0.14) } else { (0.36, 0.26) };
         let (bx0, bx1) = (fx - half, fx + half);
-        let (by0, by1) = if back { (y0 + 0.22, y0 + 0.34) } else { (y0 + 0.18, y0 + 0.28) };
+        let (by0, by1) = if back { (y0 + 0.21, y0 + 0.3) } else { (y0 + 0.17, y0 + 0.25) };
         f.panel(bx0, by0, bx1, by1, z1, col);
         f.m.quad([bx0, by1, z1], [bx1, by1, z1], [bx1, by1, z0], [bx0, by1, z0], col);
     }
