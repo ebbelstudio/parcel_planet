@@ -1,0 +1,18 @@
+[package]
+name = "buildkit"
+description = "Free building after Software Inc.: walls on a 1 m raster in eight directions, rooms from closed wall loops, floors, openings and a check of the shell."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+det.workspace = true
+serde.workspace = true
+ron.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

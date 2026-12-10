@@ -23,6 +23,7 @@ content = { path = "crates/content" }
 planet = { path = "engine/planet" }
 grid = { path = "engine/grid" }
 blueprint = { path = "engine/blueprint" }
+buildkit = { path = "engine/buildkit" }
 server = { path = "crates/server" }
 ui_kit = { path = "engine/ui_kit" }
 
@@ -70,6 +71,10 @@ opt-level = 1
 [profile.dev.package.townkit]
 opt-level = 1
 
+# Item networks: property tests run hundreds of thousands of steps.
+[profile.dev.package.flow]
+opt-level = 2
+
 # The world generator is number crunching over hundreds of thousands of cells.
 [profile.dev.package.planet]
 opt-level = 2
@@ -80,6 +85,14 @@ opt-level = 2
 opt-level = 2
 
 [profile.dev.package.meshkit]
+opt-level = 2
+
+# Room finding over thousands of wall steps, run after every wall in tests.
+[profile.dev.package.buildkit]
+opt-level = 2
+
+# Routing profiles over large random networks in the fast test tier.
+[profile.dev.package.timetable]
 opt-level = 2
 
 [profile.release]

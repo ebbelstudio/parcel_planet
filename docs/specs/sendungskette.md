@@ -342,7 +342,7 @@ Wie der Planet, die Städte und das Land aussehen, wie gezoomt wird und was in w
 - **Keine Fototexturen:** Flächen sind einfarbig aus der Palette. Muster wie Pflaster, Plattenfugen und Furchen entstehen per Code in zwei Tönen und nur unter 250 m. Aus den Referenzbildern werden keine Texturen geschnitten; sie sind das Vorbild für Form, Farbe und Dichte, an dem jedes Bild aus dem Spiel gemessen wird.
 - **Abnahme am Bild:** Zu jeder Station entsteht ein Bild aus dem Spiel im selben Blick wie ihr Referenzbild und wird daneben gelegt.
 
-Alle Dateien liegen in referenzen/ (JPG) und referenzen/originale/ (PNG), dem Ordner der von Keith abgenommenen Referenzen; Stand 10.12.2026 laut Referenzbilder-Thread. Die Szenen liegen in 1K vor, die Blätter mit 1024 px.
+Alle Dateien liegen in referenzen/ (JPG) und referenzen/originale/ (PNG), und sind von Keith am 10.12.2026 abgenommen. Die abgenommenen Szenen bleiben in 1K (Keith, 10.12.2026), neue Szenen entstehen in 2K, Blätter mit 1024 px.
 
 | Station | Referenzbild | Zoombereich | Stand |
 | --- | --- | --- | --- |

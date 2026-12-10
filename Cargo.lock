@@ -2089,6 +2089,16 @@ name = "bots"
 version = "0.1.0"
 
 [[package]]
+name = "buildkit"
+version = "0.1.0"
+dependencies = [
+ "det",
+ "ron",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2360,6 +2370,7 @@ dependencies = [
 name = "content"
 version = "0.1.0"
 dependencies = [
+ "buildkit",
  "grid",
  "l10n",
  "postcard",
@@ -2816,6 +2827,16 @@ dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",
  "zlib-rs",
+]
+
+[[package]]
+name = "flow"
+version = "0.1.0"
+dependencies = [
+ "det",
+ "postcard",
+ "ron",
+ "serde",
 ]
 
 [[package]]
@@ -5653,6 +5674,15 @@ checksum = "7e689342a48d2ea927c87ea50cabf8594854bf940e9310208848d680d668ed85"
 dependencies = [
  "num-conv",
  "time-core",
+]
+
+[[package]]
+name = "timetable"
+version = "0.1.0"
+dependencies = [
+ "det",
+ "ron",
+ "serde",
 ]
 
 [[package]]

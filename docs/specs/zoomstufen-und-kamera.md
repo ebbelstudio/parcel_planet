@@ -57,6 +57,10 @@ Heute nach Kameraabstand gezeichnet: Bäume (bis 3 km), Büsche und Felsen, Klei
 
 Einfache Gebäudefassungen, Blockkörper, Stadtfleck, Felder, Wald und Muster baut der Thread „Städte und Landschaft“; er hängt sie an die Sichtweiten.
 
+## Licht
+
+Nach der Straßenvorlage stadtbild/05 (Keith, 10.12.2026): warme Sonne auf 49 Grad mit 4.000 lx, das Umgebungslicht in der Palettenfarbe `sky_lilac` mit 970, damit Schatten violett statt schwarz werden. Keine Tonkurve am Tag (`tonemapping: "none"`): Die Kurve hat Backstein und Putz grau und dunkel gemacht. Kontaktschatten im Bild (`contact_shadows`) für Hausfüße, Räder und Möbel. Gemessen im Straßenbild (preset street, 40 m, Mittag): heller Platz in der Sonne #E1CCC7, im Schatten #686081, Verhältnis 0,46 / 0,47 / 0,65; Vorlage #E3C9BB und #6E6284, Verhältnis 0,49 / 0,49 / 0,70. Geprüft im Bild: Stadt aus 600 m, Nacht mit Laternen, Orbit. Entschieden (Keith, 10.12.2026): Es bleibt bei `sky_lilac`; ein graueres Umgebungslicht #CBB8CC traf das besonnte Pflaster genauer, machte die Schatten aber grau.
+
 ## Himmel
 
 Kein Dunst über dem Land. Der Boden geht nur auf dem letzten Viertel des Wegs zum Horizont in die Himmelsfarbe über (`globe.sky.horizon_fade_from` 0,75); wie weit der Horizont liegt, ergibt sich aus der Höhe der Kamera über der Kugel, mindestens 2,5 km (`horizon_min_m`). Der Boden senkrecht unter der Kamera bleibt immer klar. Aus dem All ist derselbe Verlauf der helle Rand des Planeten; zwei dünne Schalen (`rim_shells`) zeichnen außen den Atmosphärensaum, die Sterne (`star_count`) kommen mit dem Dunkel des Alls zwischen 40 und 600 km. Code: `crates/client/src/world/sky.rs`; Zustand in `world.stats` unter `view.globe.sky` (`haze_from_m`, `horizon_m`, `space`, `rim_shells`, `stars`).
@@ -105,6 +109,9 @@ Die Kamera schaut auf einen Blickpunkt auf der Kugel; „oben“ ist die Richtun
 3. Zoom zum Zeiger hält den Punkt unter dem Zeiger auf 3 Pixel.
 4. `view.lod` zeigt je Abstand nur erlaubte Fassungen.
 5. Budgets gemessen, Bericht unter `docs/berichte/`.
+6. Kein sichtbarer Sprung beim Wechsel der Detailstufen: Jede Stufe blendet über `view_ranges.fade_share` (15 Prozent ihres Abstands) in die nächste, geprüft an einer Bildfolge in Schritten von 5 Prozent Abstand über jede Grenze der Tabelle; zwischen zwei Bildern ändert sich `view.lod` je Klasse nur innerhalb des Überblendbereichs.
+7. Bildrate je Zoombereich einzeln im Bericht: Straße, Stadt, Region, Kontinent, Orbit, gemessen über `perf.stats` auf ruhigem Rechner (Stand 10.12.2026: nur unter Last gemessen, 60 Bilder je Sekunde nicht erreicht, siehe `docs/berichte/zoom-sichtweiten.md`).
+8. Gemeinsame Schlussabnahme mit der Sendungskette (Masterplan, Spur W3): der Hauptlauf der Verprobung als eine Kamerafahrt vom Einwohner mit Paket auf der Straße über Hafen und Schiff bis zur Haustür im anderen Staat, ohne Schnitt und in jedem Zoombereich innerhalb der Budgets.
 
 ## Umsetzung
 
