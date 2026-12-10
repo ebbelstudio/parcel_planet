@@ -239,6 +239,8 @@ fn diagonals_cut_corners_off_rectangles_of_cells() {
         let beside: Vec<_> = st
             .blocks
             .iter()
+            // (a canal or a railway line between its quays is no land)
+            .filter(|b| !matches!(b.kind, BlockKind::Water | BlockKind::Rails))
             .filter(|b| {
                 let k = b.outline.len();
                 (0..k).any(|i| {

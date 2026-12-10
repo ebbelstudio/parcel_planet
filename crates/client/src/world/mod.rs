@@ -1028,6 +1028,7 @@ fn populate(
     let mut gates: HashMap<u64, (f32, f32)> = HashMap::default();
     let mut hall_openings: HashMap<u64, estate::Openings> = HashMap::default();
     let mut code_count = 0usize;
+    let mut shop_fronts: Vec<(String, (f64, f64), f32)> = Vec::new();
     let mut off_cells = Vec::new();
     let mut plot_wealth: HashMap<u64, u8> = HashMap::default();
     for b in list["buildings"].as_array().into_iter().flatten() {
@@ -1110,6 +1111,7 @@ fn populate(
             // already be, `code_houses_off_cells` counts those that were not
             let lot = on_cells(lot, &kit, p, &mut off_cells);
             let (w, d) = (lot.w, lot.d);
+            let shop = lot.usage != procgen::building::Use::Home;
             let design = procgen::building::Design::roll(&kit, seed, &lot);
             let h = grid.min_height(x, y, f64::from(w) / 2.0, f64::from(d) / 2.0);
             keepout.add((x, y), f64::from(w.hypot(d)) / 2.0 + 1.0);
@@ -1117,6 +1119,13 @@ fn populate(
             let (fx, fy) = (f64::from(dx), f64::from(dy));
             let (hw, hd) = (f64::from(w) / 2.0, f64::from(d) / 2.0);
             let corner = |u: f64, v: f64| (x + fy * u + fx * v, y - fx * u + fy * v);
+            if shop {
+                // tables, a board and potted plants before a shop, on the sidewalk
+                let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
+                for (model, u, out, turn) in furniture::shop_front(&style.furniture.shop_front, seed, id, w) {
+                    shop_fronts.push((model, corner(f64::from(u), hd + f64::from(out)), yaw + turn));
+                }
+            }
             if p.attached {
                 footprints.insert(p.id, plots::Footprint { corners: [corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd)], centre: (x, y), base: h, height: design.wall_height() });
             }
@@ -1409,6 +1418,13 @@ fn populate(
         scatter.by_model.entry(model).or_default().push(
             Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y)))
                 .with_rotation(Quat::from_rotation_y(rot)),
+        );
+    }
+    // (these stand in the street's space on purpose: on the sidewalk)
+    let walk_lift = kit.num("road.curb_height");
+    for (model, (x, y), rot) in shop_fronts {
+        scatter.by_model.entry(model).or_default().push(
+            Transform::from_translation(frame.to_scene(x, y, grid.height_at(x, y) + walk_lift)).with_rotation(Quat::from_rotation_y(rot)),
         );
     }
     let flowers = std::mem::take(&mut view.flowers);

@@ -203,6 +203,8 @@ mod tests {
             face: 0,
             square: None,
             centre_radius_dm: 0,
+            canals: vec![],
+            rails: vec![],
             parks: vec![],
             nodes: vec![
                 RoadNode { x_dm: 0, y_dm: 0 },

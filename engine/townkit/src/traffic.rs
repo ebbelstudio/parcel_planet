@@ -182,18 +182,25 @@ impl Occupancy {
         for (i, h) in trip.hops.iter().enumerate() {
             let (key, entry) = net.hop_key(hop_elem(net, trip, i));
             let out = trip.hops[(i + cover).min(last)].out_ms;
-            self.insert(
-                key,
-                Slot {
-                    in_ms: h.in_ms,
-                    until_ms: if entry {
-                        net.taken_until(hop_elem(net, trip, i), h.in_ms, h.out_ms, headway)
-                    } else {
-                        out + headway
-                    },
-                    car,
-                },
-            );
+            let mut until_ms = if entry {
+                net.taken_until(hop_elem(net, trip, i), h.in_ms, h.out_ms, headway)
+            } else {
+                out + headway
+            };
+            // Where the vehicle comes by the same place again while its
+            // tail has only just left it (a bus that turns round at the end
+            // of a short street and comes back through the junction),
+            // the first window ends where the next begins: it is one
+            // vehicle.
+            if !entry {
+                let again = (i + 1..=last)
+                    .take_while(|&j| trip.hops[j].in_ms < until_ms)
+                    .find(|&j| net.hop_key(hop_elem(net, trip, j)).0 == key);
+                if let Some(j) = again {
+                    until_ms = trip.hops[j].in_ms;
+                }
+            }
+            self.insert(key, Slot { in_ms: h.in_ms, until_ms, car });
         }
     }
 

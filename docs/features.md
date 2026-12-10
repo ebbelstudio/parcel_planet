@@ -414,3 +414,18 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `docs/specs/weltbild.md`, `docs/specs/README.md`
 - Darf nicht kaputtgehen: die Spec nennt nur Pfade, die es gibt; ihre Tabelle der Zoombereiche hat je Bereich des Clients eine Zeile mit derselben Obergrenze; sie nennt die Größe der Palette richtig.
 - Wächter: `the_world_spec_matches_the_repo`
+
+## Stadtbild nach den Referenzbildern (Schritt 2: Kanal, Bahn, Bahnhof, Straßenbild)
+- Thread: Städte und Landschaft wie die Referenzbilder darstellen
+- Keith: „alle 3 ja“ (Kanal durch den Kern, Bahnhof an der Hauptstraße, spätere Anbindung), Merge freigegeben am 10.12.2026
+- Spec: `docs/design-dokument.md`
+- Dateien: `engine/townkit/src/town/mod.rs` (made ways, quays), `engine/townkit/src/town/net.rs` (quays), `engine/townkit/src/town/site.rs` (made_way), `engine/townkit/src/traffic.rs` (add_long), `crates/sim/src/world.rs` (station_site, assign_plots), `content/worldgen/default.ron` (made, sorting_centre, station, small_town_storeys), `content/buildings/buildings.ron` (post_sorting_centre, railway_station), `crates/client/src/world/blocks.rs` (Water, Rails), `crates/client/src/world/furniture.rs` (shop_front, Fahrräder an Bügeln), `crates/client/src/world/streets.rs` (Laternen in Gassen), `engine/meshkit/src/paving.rs`, `engine/meshkit/src/roads.rs` (joint_grid), `engine/meshkit/src/mesh.rs` (ico_blob), `engine/meshkit/src/town.rs` (park_bench, litter_bin, bollard, tree_grate, planter), `engine/meshkit/src/linear.rs` (lamp)
+- Darf nicht kaputtgehen: eine Stadt ab 8.000 Einwohnern hat einen Kanal durch den Kern und genau ein Sortierzentrum der Staatspost, ab 12.000 eine Bahnlinie mit genau einem Bahnhof an der Linie; Kanal und Gleis sind eigene Blockarten, die Straßen an ihnen entlang liegen auf dem Raster und das Netz einer geteilten Stadt bleibt ohne Sackgassen; unter 15.000 Einwohnern hat der Kern höchstens vier Geschosse; ein Bus, der wendet, sperrt keine Kreuzung gegen sich selbst; vor Läden stehen Tische, Aufsteller und Kübel nur innerhalb ihrer Front, Fahrräder nur an Bügeln; Gassen sind gepflastert, breite Gehwege haben einen Pflasterstreifen, und der Belag bleibt unter 2.600 Dreiecken je 100 m Straße.
+- Wächter: `a_town_with_a_railway_line_has_one_station_at_the_line`, `cars_never_drive_through_each_other`, `shops_get_tables_boards_and_plants_within_their_front`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `paving_pieces_lie_flat_and_keep_their_size`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`
+
+## Bauteile der Sendungskette per Code (Spur M, Teil 1)
+- Thread: Spur M Hülle und Bauteile per Code
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `crates/procgen/src/chainkit/`, `engine/meshkit/src/kit.rs` (Farbslots), `assets/pipeline/procgen.ron` (chain, firmflag, slot), `crates/procgen/tests/chainkit.rs`
+- Darf nicht kaputtgehen: Flächen in Firmenfarbe hängen am Slot `firm_primary` und heißen im GLB so, eine zweite Firmenfarbe ändert nur sie; Aufkleberflächen sind eben und einfarbig; Öffnungen haben ihre Datenmaße, ein offenes Rolltor gibt Breite und 90 Prozent der Höhe frei, Ladetore liegen auf Lkw-Höhe mit Andockpunkten; Galerie-IDs sind eindeutig; jede Staatspost hat einen eigenen Gelbton.
+- Wächter: `firm_faces_use_the_slot_and_the_glb_names_it_firm_primary`, `a_second_firm_colour_changes_only_the_firm_faces`, `decal_places_are_flat_single_coloured_and_large_enough`, `openings_have_their_data_sizes_and_places_for_people_and_trucks`, `gallery_ids_are_unique_and_the_chain_pieces_are_there`, `every_state_post_gets_its_own_yellow`
