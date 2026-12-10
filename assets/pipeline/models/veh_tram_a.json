@@ -1,7 +1,7 @@
 {
   "id": "veh_tram_a",
-  "version": 1,
-  "object": "modern European low-floor city tram, one single short articulated car with two body sections, driver cab with a large slanted windscreen at both ends, body painted in one solid bright yellow with a dark grey skirt, a long row of large dark blue-grey windows and four double doors along each side, flat light grey roof with equipment boxes and one black pantograph current collector on top, no track, no overhead wire",
+  "version": 2,
+  "object": "short European city tram made of exactly two long body sections joined by one bellows joint in the middle, driver cab with a large slanted windscreen at both ends, body painted in one solid bright yellow with a dark grey skirt, a long row of large dark blue-grey windows and double doors along each side, flat light grey roof, on the roof one tall black diamond-shaped pantograph current collector with raised arms standing clearly above the roof, no track, no overhead wire",
   "size_m": [
     2.4,
     3.6,
