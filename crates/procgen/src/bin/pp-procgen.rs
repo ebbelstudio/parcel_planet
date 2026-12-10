@@ -69,6 +69,38 @@ fn main() {
                 println!("{id}: {} triangles, far {} triangles, {:.2} x {:.2} x {:.2} m", full.triangle_count(), far.triangle_count(), b[0], b[1], b[2]);
             }
         }
+        Some("house-hashes") => {
+            // triangle count and a hash of the glb of the reference houses and
+            // of 240 rolled houses: a move or refactor of the building kit must
+            // leave this listing unchanged (diff before and after)
+            fn fnv(bytes: &[u8]) -> u64 {
+                bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+            }
+            use procgen::building::{build, build_parts, row, Design, Lot, Use};
+            let line = |name: &str, m: &procgen::Mesh| println!("{name} {} {:016x}", m.triangle_count(), fnv(&procgen::glb::to_glb_patterned(m, &kit, name)));
+            for (id, spec) in procgen::building::templates(&content::repo_root()) {
+                let design = Design::of_spec(spec, Use::HomeShop, 1);
+                line(&id, &build(&kit, seed, &design));
+                line(&format!("{id}_far"), &build(&kit, seed, &design.simplified()));
+            }
+            let widths = [5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0, 14.0];
+            let mut lots = Vec::new();
+            for i in 0..240u64 {
+                let usage = [Use::Home, Use::HomeShop, Use::Shop][(i % 3) as usize];
+                let lot = Lot::new(widths[(i / 9 % 8) as usize], 12.0, usage, (i / 3 % 3) as u8, i);
+                let lot = match i / 72 % 4 {
+                    0 => lot.attached(),
+                    1 => lot.corner(i % 2 == 0),
+                    2 => Lot { passage: true, ..lot.attached() },
+                    _ => lot,
+                };
+                let parts = build_parts(&kit, seed, &Design::roll(&kit, seed, &lot));
+                line(&format!("rolled_{i}"), &parts.merged());
+                line(&format!("rolled_{i}_far"), &build(&kit, seed, &Design::roll(&kit, seed, &lot).simplified()));
+                lots.push(lot.attached());
+            }
+            line("row", &row(&kit, seed, &lots[..12]));
+        }
         Some("props") => {
             // street props as the client builds them (crates/client/src/world/code_models.rs),
             // for scenes rendered outside the game (tools/procgen-sheet/street_scene.py)
