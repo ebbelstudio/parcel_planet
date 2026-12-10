@@ -48,3 +48,25 @@ Bäume bleiben bis 40 km, weil ihre zusammengefassten Fassungen noch fehlen; in 
 Der Arbeitsspeicher sinkt dabei von rund 1.535 auf 1.320 MB.
 
 Nah an der Stadt bleibt es bei rund 43 ms. Eine Stichprobe des Prozesses (`sample`, 5 s bei 300 m) zeigt: Die Fäden warten überwiegend; der Render-Faden steht ein knappes Viertel der Zeit in `nextDrawable` (Warten auf das nächste Bild des Bildschirms), die Systeme der Hauptwelt brauchen rund ein Drittel. Die leere Galerie läuft im selben Aufbau mit 66 Bildern je Sekunde, ein kleines Fenster (640 mal 360) bringt die Stadt nur von 43 auf 35 ms: Es liegt also weder an der Füllrate noch am Messaufbau allein. Offen bleibt, welche Systeme die Zeit kosten; dafür braucht es einen Lauf mit einem Profiler je System (Tracy über das Bevy-Feature `trace_tracy`).
+
+## Nachtrag: Zeit je System (10.12.2026)
+
+Aufzeichnung mit dem Bevy-Feature `trace_chrome` (`cargo build --release -p client --features bevy/trace_chrome`, Umgebungsvariable `TRACE_CHROME` für die Datei), 124 Bilder bei 300 m Abstand, 47,9 ms je Bild. Vorbehalt für alle Zahlen dieses Berichts: Während der Messungen bauten andere Threads auf demselben Rechner (Last 44 bis 56 auf 10 Kernen), die absoluten Zeiten sind deshalb zu hoch und schwanken von Lauf zu Lauf um mehrere Millisekunden. Die Verhältnisse stimmen.
+
+| Wo | ms je Bild | Was |
+| --- | --- | --- |
+| Render-Faden, `prepare_windows` | 25,1 | Warten auf das nächste Bild des Bildschirms (`nextDrawable`), keine Arbeit |
+| Render-Faden, übrige Arbeit | etwa 20 | davon `render_system` 6,2, Befehle abschicken 4,5, Puffer für Instanzen und Schatten 3,9 |
+| Hauptwelt gesamt | 21,4 | läuft parallel zum Render-Faden |
+| davon Sichtbarkeit | 5,2 | `check_visibility` über 38.000 Entities |
+| davon Schatten-Sichtbarkeit | 3,4 | `check_dir_light_mesh_visibility` |
+| davon `planet_tiles::update` | 2,2 | wählte in jedem Bild zweimal die Kacheln neu; ruht jetzt bei stehender Kamera |
+| davon `parked::follow` | 2,1 im Mittel | liest alle paar Sekunden alle Autos und Stellplätze in einem Bild: ein Ruck von rund 250 ms (`frame_ms_max`) |
+| davon `agents::move_walkers` | 1,0 | |
+| davon `anim::pose_figures`, `house_doors::open_house_doors` | je 0,5 | |
+
+Was daraus folgt, in der Reihenfolge des Nutzens:
+
+1. Entities senken. 16.500 der 38.000 Entities sind Einzelteile von rund 1.300 Autos (etwa 13 Netze je Auto). Ein Auto als ein Netz (Räder und Türen nur nah als eigene Teile) spart den größten Teil der Sichtbarkeitsprüfung und der Instanzpuffer.
+2. `parked::follow` auf mehrere Bilder verteilen oder nur Änderungen lesen, damit der Ruck verschwindet.
+3. Messung auf dem ruhenden Rechner wiederholen; erst dann lässt sich sagen, wie weit die Stadt vom Budget 16,7 ms entfernt ist.
