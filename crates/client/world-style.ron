@@ -373,9 +373,10 @@ WorldStyle(
             ("bike_rack", 2), ("ad_column", 2), ("code_parcel_locker", 1),
         ],
         // avenues on the main roads, single trees along the other streets
-        avenue_trees: ["code_tree_medium_0", "code_tree_medium_1", "code_tree_medium_2", "code_tree_medium_3"],
+        // (Kronen im hellen Grün der Vorlage stadtbild/05, zwei Formen)
+        avenue_trees: ["code_tree_medium_0", "code_tree_medium_2"],
         avenue_spacing_m: 10.0,
-        street_trees: ["code_tree_small_0", "code_tree_small_1", "code_tree_small_2", "code_tree_medium_0"],
+        street_trees: ["code_tree_small_0", "code_tree_small_2", "code_tree_medium_0"],
         street_tree_spacing_m: 12.0,
         tree_sidewalk_m: 1.4,
         tree_clear_m: 2.0,

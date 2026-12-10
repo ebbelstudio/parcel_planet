@@ -291,15 +291,53 @@ impl Mesh {
         }
     }
 
+    /// Faceted ball of 80 even triangles (an icosahedron split once), its
+    /// vertices pushed by `amount` (0..1): few large faces that read as a
+    /// round crown.
+    pub fn ico_blob(&mut self, center: V3, radii: V3, jitter: &mut crate::rng::Rng, amount: f32, color: u8) {
+        let t = (1.0 + 5.0f32.sqrt()) / 2.0;
+        let mut verts: Vec<V3> = [
+            [-1.0, t, 0.0], [1.0, t, 0.0], [-1.0, -t, 0.0], [1.0, -t, 0.0],
+            [0.0, -1.0, t], [0.0, 1.0, t], [0.0, -1.0, -t], [0.0, 1.0, -t],
+            [t, 0.0, -1.0], [t, 0.0, 1.0], [-t, 0.0, -1.0], [-t, 0.0, 1.0],
+        ]
+        .iter()
+        .map(|v| norm(*v))
+        .collect();
+        const FACES: [(usize, usize, usize); 20] = [
+            (0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11),
+            (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+            (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9),
+            (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1),
+        ];
+        let mut mids = std::collections::HashMap::new();
+        let mut tris = Vec::with_capacity(80);
+        for &(a, b, c) in &FACES {
+            let mut mid = |a: usize, b: usize| -> usize {
+                *mids.entry((a.min(b), a.max(b))).or_insert_with(|| {
+                    verts.push(norm(lerp(verts[a], verts[b], 0.5)));
+                    verts.len() - 1
+                })
+            };
+            let (ab, bc, ca) = (mid(a, b), mid(b, c), mid(c, a));
+            tris.extend([(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]);
+        }
+        let pts: Vec<V3> = verts
+            .iter()
+            .map(|v| {
+                let k = 1.0 + amount * jitter.range(-1.0, 1.0);
+                add(center, [v[0] * radii[0] * k, v[1] * radii[1] * k, v[2] * radii[2] * k])
+            })
+            .collect();
+        for (a, b, c) in tris {
+            // (the faces above wind counter-clockwise seen from outside)
+            self.tri(pts[a], pts[b], pts[c], color);
+        }
+    }
+
     /// Low-poly blob: an octahedron-based sphere with one subdivision, its
     /// vertices pushed by `jitter` (0..1) for a faceted, hand-made look.
     pub fn blob(&mut self, center: V3, radii: V3, jitter: &mut crate::rng::Rng, amount: f32, color: u8) {
-        self.blob_fine(center, radii, jitter, amount, color, 1);
-    }
-
-    /// A blob like [`Mesh::blob`] with its faces split `levels` times
-    /// (8 faces unsplit, four times as many with every level).
-    pub fn blob_fine(&mut self, center: V3, radii: V3, jitter: &mut crate::rng::Rng, amount: f32, color: u8, levels: u8) {
         let base: [V3; 6] = [
             [1.0, 0.0, 0.0],
             [-1.0, 0.0, 0.0],
@@ -328,16 +366,12 @@ impl Mesh {
                 verts.len() - 1
             })
         };
-        let mut tris: Vec<(usize, usize, usize)> = faces.to_vec();
-        for _ in 0..levels {
-            let mut next = Vec::with_capacity(tris.len() * 4);
-            for &(a, b, c) in &tris {
-                let ab = mid(a, b, &mut verts);
-                let bc = mid(b, c, &mut verts);
-                let ca = mid(c, a, &mut verts);
-                next.extend([(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]);
-            }
-            tris = next;
+        let mut tris = Vec::new();
+        for &(a, b, c) in &faces {
+            let ab = mid(a, b, &mut verts);
+            let bc = mid(b, c, &mut verts);
+            let ca = mid(c, a, &mut verts);
+            tris.extend([(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]);
         }
         let pts: Vec<V3> = verts
             .iter()
