@@ -12,14 +12,14 @@ fn rect(m: &mut Mesh, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, color: u8) {
 }
 
 /// Cobbled surface `w` wide and `d` long: rows of stones across, a share of
-/// the stones a shade darker (`paving.cobble_dark_share`). `key` makes two
+/// the stones in a second tone (`paving.cobble_dark_share`). `key` makes two
 /// patches differ.
 pub fn cobbles(kit: &Kit, seed: u64, w: f32, d: f32, key: u64) -> Mesh {
     let mut m = Mesh::new();
     let (sw, sl, j) = (kit.num("paving.cobble_w"), kit.num("paving.cobble_l"), kit.num("paving.cobble_joint") / 2.0);
     let lift = kit.num("road.paint_lift");
     let (stone, joint) = (kit.color("paving.cobble"), kit.color("paving.cobble_joint"));
-    let dark = kit.darker(stone, 1);
+    let dark = kit.color("paving.cobble_alt");
     rect(&mut m, -w / 2.0, -d / 2.0, w / 2.0, d / 2.0, 0.0, stone);
     let nx = (w / sw).round().max(1.0) as usize;
     let nz = (d / sl).round().max(1.0) as usize;
