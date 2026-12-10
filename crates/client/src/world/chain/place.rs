@@ -51,6 +51,25 @@ pub fn doorstep_stack(sizes: &[[f32; 3]], out_m: f32, gap_m: f32, per_row: usize
     out
 }
 
+/// Places of a queue in the door's frame (x right seen from outside, z out):
+/// the first stands `first_m` in front of the door, every next one
+/// `spacing_m` further out; past `max_straight` places the line turns along
+/// the front to the right, so a long queue stays on the sidewalk and never
+/// runs into the house.
+pub fn queue_line(count: usize, first_m: f32, spacing_m: f32, max_straight: usize) -> Vec<Vec3> {
+    let straight = max_straight.max(1);
+    (0..count)
+        .map(|i| {
+            if i < straight {
+                Vec3::new(0.0, 0.0, first_m + spacing_m * i as f32)
+            } else {
+                let along = (i - straight + 1) as f32;
+                Vec3::new(spacing_m * along, 0.0, first_m + spacing_m * (straight - 1) as f32)
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,5 +123,21 @@ mod tests {
             }
         }
         assert!(doorstep_stack(&[], 0.35, 0.04, 2).is_empty());
+    }
+
+    /// N-13, N-14: queue places keep their spacing, never overlap and stay out of the house.
+    #[test]
+    fn a_queue_keeps_its_spacing_and_stays_in_front_of_the_door() {
+        for count in [0, 5, 15] {
+            let line = queue_line(count, 1.0, 0.8, 6);
+            assert_eq!(line.len(), count);
+            for w in line.windows(2) {
+                assert!((w[0].distance(w[1]) - 0.8).abs() < 1e-4, "{w:?}");
+            }
+            for (i, a) in line.iter().enumerate() {
+                assert!(a.z >= 1.0 - 1e-5, "place {i} inside the house");
+                assert!(line[i + 1..].iter().all(|b| a.distance(*b) >= 0.8 - 1e-4));
+            }
+        }
     }
 }
