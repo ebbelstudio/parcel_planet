@@ -114,35 +114,35 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 
 ## Code-Häuser im Stadtbild
 - Thread: Stadtbild
-- Spec: `docs/specs/art-style-und-meshy.md`
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `crates/client/src/world/mod.rs`, `crates/client/src/world/plots.rs`, `crates/client/src/world/blocks.rs`, `crates/client/src/world/cover.rs`, `crates/client/world-style.ron`
 - Darf nicht kaputtgehen: Code-Häuser und Meshy-Modelle stehen gemischt (Anteil `code_houses.percent`); ein Zeilenende ist immer ein Code-Haus; eine Hausseite ohne angebauten Zeilennachbarn (fehlt, freistehend, niedrig, Zeile knickt) ist offen und mit Fenstern statt Brandwand; Höfe zentraler Blöcke sind Rasen ohne Überlappung mit Grundstücken; Parkhöfe enden wenige Meter hinter dem Haus, gepflasterte Höfe sind versiegelte Innenhöfe bis zur Hinterkante (Mülltonnen, Fahrradständer, Wäscheleine, höchstens ein Baum in der Baumscheibe oder ein kleines Beet); jedes Meshy-Gebäude zeigt mit der Tür zur Straße (geprüft in `fronts_checked` oder gedreht über `model_turn_deg`); Parkhöfe sind zu den Nachbarn mit Hecken abgegrenzt, gepflasterte Höfe mit Mauern; kein Baum, Schuppen oder Requisit steht im Straßenraum (Haus- zu Hauslinie), Selbstprüfung `world.stats` → `in_street`; ein Laden, Kiosk oder eine Werkstatt im Erdgeschoss (`ground_building` des Grundstücks) ist kein eigenes Haus, das Wohnhaus darüber baut der Baukasten mit Laden unten (`ground_trades` in `world.stats`); Hallen (Werkstatt, Lager, Fabrik, Supermarkt) baut der Baukasten mit Ladehof zur Seite aus `hall_yard`, ihr Grundstück ist gepflastert ohne Garten und Hecke, mit Parkplatz wo Platz ist (Supermarkt vor der Glasfront; `halls`, `forecourts` in `world.stats`); Gärten und die langen Gärten hinter gepflasterten Höfen reichen bis zur Hinterkante des Grundstücks und tragen Alltagsdinge ohne Überlappung: Mülltonnen an der Hintertür, Wäscheleine, Gemüsebeete in tiefen Gärten, Holzstapel am hinteren Zaun. Stellplätze der Betriebe (`stalls` aus `city.plots`) werden gezeichnet, nie mehr als verlangt: Betrieb mit Zufahrt als Parkplatz hinter dem Haus, sonst Buchten vor dem Haus (längs der Bordkante, wenn der Vorgarten flach ist), Hallen auf dem Hof mit Zufahrt zur Straße oder längs der Halle; der Streifen des Hallenparkplatzes ist bis zur Grundstückskante asphaltiert, damit Nachbarparkplätze ineinander übergehen (`stalls` in `world.stats`: wanted, drawn, drives).
 - Wächter: `paved_yards_are_sealed_courtyards_to_the_back_edge_with_bins_and_bikes` (Innenhöfe), `business_stalls_are_drawn_behind_in_front_or_beside_the_hall_never_more_than_wanted` (Stellplätze), `long_back_gardens_get_bins_a_washing_line_and_beds_inside_the_plot` (Hinterhöfe), `hall_plots_are_paved_with_a_car_park_where_there_is_room` (Hallen), `street_space_holds_the_whole_width_and_nothing_beside_it` (Straßenraum), `style_parses_and_uses_only_palette_colours` (Fronten), `neighbours_share_one_fence_and_houses_cut_it` (Hecken), `grid_plots_with_a_cut_corner_keep_yard_and_fences_inside` (Grundstücke im Kugelraster mit 45°-Schnittecke), `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`, `a_row_house_beside_a_detached_neighbour_opens_that_side`, `the_inside_of_a_housing_block_is_meadow_with_trees_clear_of_the_plots`, `a_line_cuts_a_polygon_into_two_parts_that_add_up`
 
 ## Meer, Seegang und Schiffe
 - Thread: Wasser
-- Spec: `docs/specs/art-style-und-meshy.md`
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `engine/meshkit/src/sea.rs`, `crates/client/src/world/sea.rs`, `crates/client/src/world/water.wesl`, `crates/client/src/world/water_prepass.wesl`
 - Darf nicht kaputtgehen: Wellen deterministisch, Schiffe schwimmen auf ihrem Tiefgang, Containerschiffe tragen genau ihre sichtbare Ladung, beide Shader nutzen denselben Wellencode.
 - Wächter: `fft_matches_a_direct_sum`, `ships_float_at_their_draft_in_calm_water`, `ships_carry_exactly_their_deck_load`, `ships_match_their_models_and_the_container_ship_carries_sixteen`, `shared_wave_code_is_identical_in_both_shaders`
 
 ## Prozedurale Welt-Elemente
 - Thread: Procgen
-- Spec: `docs/specs/art-style-und-meshy.md`
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `crates/procgen/`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: alle Galerie-Teile sind gültige Meshes im Budget, Ausgabe deterministisch, Pakete in DIN-Größen, Container in ISO-Größen, Bänder und Laternen entlang von Linien mit doppelten Punkten liegen flach und stehen seitlich.
 - Wächter: `every_gallery_piece_is_valid_mesh_data`, `output_is_deterministic_per_seed`, `roads_lie_flat_over_repeated_points`, `narrow_streets_keep_room_for_a_car_each_way_and_narrow_their_sidewalks`, `streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane`, `lamps_stand_beside_a_line_with_repeated_points`, `parcels_have_exact_din_sizes_and_label_sockets`, `containers_have_iso_sizes`
 
 ## Gebäudebaukasten
 - Thread: Gebäudebaukasten
-- Spec: `docs/specs/art-style-und-meshy.md`
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `crates/procgen/src/building.rs`, `tools/procgen-sheet/street.mjs`
 - Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild.
 - Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`, `the_side_to_the_yard_is_dressed_too`, `houses_work_at_the_sizes_measured_in_real_towns`, `sheds_fill_their_footprint_and_stay_small`
 
 ## Hallen für Gewerbe und Industrie
 - Thread: Gebäudebaukasten
-- Spec: `docs/specs/art-style-und-meshy.md`
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `crates/procgen/src/industry.rs`
 - Darf nicht kaputtgehen: Werkstätten, Lagerhallen, Fabriken und Supermärkte entstehen in jeder Breite und Tiefe aus Grundfläche und Startwert immer gleich, füllen ihre Grundfläche, bleiben im Dreiecksbudget und haben Andockpunkte für Tür, Firmenschild, Ladetore und Schornsteinrauch.
 - Wächter: `halls_differ_by_key_and_repeat_by_seed`, `halls_fill_their_footprint_and_stay_inside_the_budget`, `halls_have_door_sign_and_places_for_trucks`
@@ -156,14 +156,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 
 ## Modularer Hausbaukasten: Zusammenbau und Platzhalter
 - Thread: Gebäudebaukasten
-- Spec: `docs/specs/art-style-und-meshy.md`
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `crates/procgen/src/modkit.rs`, `assets/pipeline/kit.json`, `tools/asset-pipeline/blender/kit_fit.py`, `assets/pipeline/models/bld_kit_window_plain.json` und elf weitere Vorlagen dieser Art
 - Darf nicht kaputtgehen: Ein Haus ist eine Liste von Modulen auf dem Raster (2 m breit, 3 m je Geschoss, 4 m im Erdgeschoss mit Gewerbe). Jede Zelle der Fassade ist genau einmal belegt, jedes Haus hat eine Tür, Laden, Kiosk und Werkstatt bekommen ihre Module und ein Schild. Platzhalter und Vorlagen haben dieselben Maße wie das Raster. Seit dem Kugelraster (09.12.2026): Grundflächen sind Rechtecke ganzer 2-m-Zellen (`KitLot` in Zellen, Code-Häuser rasten mit `Lot::on_grid` ein), `kit.grid` ist die Zelle jedes Planeten, und ein Haus wird mit der Ost-West-Breite seiner Rasterzeile als Ganzes gedehnt, ohne dass sich sein Plan ändert.
 - Wächter: `kit_modules_fill_their_grid_cell_and_stay_inside_the_budget`, `kit_houses_cover_every_cell_of_the_front_exactly_once`, `kit_ground_floors_hold_a_door_and_their_trade`, `kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget`, `kit_templates_match_the_grid`, `kit_plans_name_every_delivered_module_and_every_colour_role`, `kit_houses_stand_on_whole_cells_and_stretch_with_the_grid_row`, `code_house_lots_snap_to_whole_grid_cells`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets
-- Spec: `docs/specs/art-style-und-meshy.md`
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `assets/models/`, `crates/content/src/assets.rs`, `crates/client/src/world/models.rs`, `tools/asset-pipeline/`
 - Darf nicht kaputtgehen: die höchste Modellversion gewinnt; Modellnamen folgen dem Schema; fehlende Modelle sind im strengen Modus Fehler.
 - Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_follow_the_naming_scheme`

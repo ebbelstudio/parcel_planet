@@ -284,7 +284,7 @@ impl Plugin for WorldPlugin {
                     build_chunks.run_if(resource_exists::<CityView>),
                     flow_water.run_if(resource_exists::<WorldMaterials>),
                     camera::control.run_if(minimap::pointer_free).run_if(lots::camera_free),
-                    (camera::keep_following.after(agents::move_travellers), camera::place, camera::focus_blur, daylight::fit_shadows).chain(),
+                    (camera::keep_following.after(agents::move_travellers), camera::place, daylight::fit_shadows).chain(),
                     models::finish_loading,
                     models::spawn_waiting,
                     build_end_walls.after(models::spawn_waiting),
@@ -467,7 +467,6 @@ fn lens(
     ScreenSpaceAmbientOcclusion,
     bevy::anti_alias::smaa::Smaa,
     DistanceFog,
-    bevy::post_process::dof::DepthOfField,
 ) {
     (
         Camera3d::default(),
@@ -488,16 +487,6 @@ fn lens(
             },
             ..default()
         },
-        // Diorama look: sharp at the focus, soft before and behind it;
-        // the focus follows the camera distance (`camera::focus_blur`).
-        bevy::post_process::dof::DepthOfField {
-            mode: bevy::post_process::dof::DepthOfFieldMode::Gaussian,
-            focal_distance: style.camera.start_distance_m,
-            aperture_f_stops: style.depth_of_field.aperture_f_stops,
-            max_circle_of_confusion_diameter: style.depth_of_field.max_blur_px,
-            max_depth: style.fog_end_m,
-            ..default()
-        },
     )
 }
 
@@ -512,7 +501,7 @@ pub fn photo_camera(world: &mut World) -> Option<(Entity, Handle<Image>)> {
     let style = world.get_resource::<WorldStyle>()?.clone();
     let palette = world.get_resource::<Palette>()?.clone();
     let mut cams = world.query::<(Entity, &camera::CityCamera)>();
-    let (parent, distance) = cams.single(world).map(|(e, c)| (e, c.distance_m)).ok()?;
+    let parent = cams.single(world).map(|(e, _)| e).ok()?;
     let mut windows = world.query_filtered::<&Window, With<PrimaryWindow>>();
     let size = windows.single(world).ok()?.physical_size();
     let mut image = Image::new_target_texture(
@@ -523,8 +512,7 @@ pub fn photo_camera(world: &mut World) -> Option<(Entity, Handle<Image>)> {
     );
     image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
     let handle = world.resource_mut::<Assets<Image>>().add(image);
-    let mut photo_lens = lens(&style, &palette);
-    camera::aim(&mut photo_lens.6, &style, distance);
+    let photo_lens = lens(&style, &palette);
     let photo = world
         .spawn((
             photo_lens,

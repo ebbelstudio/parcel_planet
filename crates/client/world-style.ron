@@ -253,13 +253,9 @@ WorldStyle(
         ],
     ),
 
-    // Diorama look (tilt-shift) as in Keith's reference pictures: the focus
-    // follows the camera distance; the aperture is set for start_distance_m and
-    // closes when the camera comes nearer, so close-ups do not drown in blur.
-    depth_of_field: (aperture_f_stops: 0.004, max_blur_px: 24.0),
-
+    // Start view 45 degrees as in the style guide (Keith, 10.12.2026).
     camera: (
-        pitch_deg: 50.0,
+        pitch_deg: 45.0,
         min_pitch_deg: 25.0,
         max_pitch_deg: 75.0,
         start_distance_m: 420.0,

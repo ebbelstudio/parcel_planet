@@ -5,7 +5,7 @@ description: Nutzen, wenn 3D-Modelle für Parcel Planet erzeugt, nachbearbeitet,
 
 # 3D-Modelle mit Tripo (früher Meshy)
 
-Spec: `docs/specs/art-style-und-meshy.md`. Werkzeug: `tools/asset-pipeline` (Node 22).
+Spec: `docs/specs/art-style-und-modell-pipeline.md`. Werkzeug: `tools/asset-pipeline` (Node 22).
 
 ## Ablauf
 

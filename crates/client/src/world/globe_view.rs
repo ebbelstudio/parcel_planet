@@ -323,7 +323,7 @@ pub fn follow_distance(
     planet: Option<Res<Planet>>,
     city: Option<Res<CityGround>>,
     cams: Query<&super::camera::CityCamera>,
-    mut lenses: Query<(&mut Camera, &mut Projection, &mut DistanceFog, Option<&mut bevy::post_process::dof::DepthOfField>)>,
+    mut lenses: Query<(&mut Camera, &mut Projection, &mut DistanceFog)>,
     mut sea: Query<&mut Visibility, With<super::sea::SeaGrid>>,
 ) {
     let (Some(_), Some(city), Ok(cam)) = (planet, city, cams.single()) else {
@@ -342,7 +342,7 @@ pub fn follow_distance(
     } else {
         bevy::camera::ClearColorConfig::Default
     };
-    for (mut camera, mut projection, mut fog, dof) in &mut lenses {
+    for (mut camera, mut projection, mut fog) in &mut lenses {
         let (near, far) = ((d * 0.0005).max(0.5), end * 1.5);
         if let Projection::Perspective(p) = projection.as_ref()
             && ((p.far - far).abs() > 1.0 || (p.near - near).abs() > 0.01)
@@ -355,11 +355,6 @@ pub fn follow_distance(
             && ((s - start).abs() > 1.0 || (e - end).abs() > 1.0)
         {
             fog.falloff = FogFalloff::Linear { start, end };
-        }
-        if let Some(mut dof) = dof
-            && (dof.max_depth - end).abs() > 1.0
-        {
-            dof.max_depth = end;
         }
         use bevy::camera::ClearColorConfig as C;
         let same = match (&camera.clear_color, &clear_to) {

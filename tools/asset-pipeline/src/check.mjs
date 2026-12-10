@@ -1,4 +1,4 @@
-// Stage 5: acceptance checks from docs/specs/art-style-und-meshy.md ("Prüfung und Freigabe").
+// Stage 5: acceptance checks from docs/specs/art-style-und-modell-pipeline.md ("Prüfung und Freigabe").
 // Reads the written glb from disk; never trusts what the processing step believes it did.
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';

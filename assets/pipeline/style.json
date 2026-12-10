@@ -1,6 +1,6 @@
 {
-  "_doc": "Fixed prompt style part. Never reworded without a decision by Keith; a change applies to all models (docs/specs/art-style-und-meshy.md).",
-  "style": "stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting",
+  "_doc": "Fixed prompt style part. Never reworded without a decision by Keith; a change applies to all models (docs/specs/art-style-und-modell-pipeline.md).",
+  "style": "stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 45 degrees above, single object centered, plain light background, soft even lighting",
   "style_anchors": [
     "veh_postvan_a",
     "bld_house_mid_a",

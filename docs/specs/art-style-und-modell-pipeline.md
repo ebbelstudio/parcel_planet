@@ -1,6 +1,6 @@
-# Art-Style und Meshy
+# Art-Style und Modell-Pipeline
 
-Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, ein automatischer Nachbearbeitungsschritt zwingt es auf Palette, Maßstab und Pivot, eine Prüfung entscheidet über die Aufnahme. Kein Modell kommt ohne diese Prüfung ins Spiel. Zuständig: Thread "3D-Modelle mit Meshy".
+Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Tripo erzeugt die Rohform (bis 08.12.2026 Meshy, dessen Modelle bleiben), ein automatischer Nachbearbeitungsschritt zwingt es auf Palette, Maßstab und Pivot, eine Prüfung entscheidet über die Aufnahme. Kein Modell kommt ohne diese Prüfung ins Spiel. Zuständig: Thread "3D-Modelle mit Meshy".
 
 ## Stilregeln
 
@@ -8,7 +8,7 @@ Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, 
 - **Leicht überzeichnet.** Gebäude und Fahrzeuge etwas gedrungen und rundlich, Figuren mit großem Kopf (Kopf zu Körper 1 zu 4,5). Eigene Formensprache, keine Nachbildung bestehender Spiele.
 - **Warme Farben aus der festen Palette.** Kein reines Schwarz und kein reines Weiß. Schattenfarbe ist ein warmes Violett-Braun.
 - **Kein Text und keine Logos auf Modellen.** Schilder, Beschriftungen und Firmenlogos kommen zur Laufzeit als Aufkleber auf Andockpunkte, damit sie übersetzbar und pro Firma färbbar bleiben.
-- **Lesbar aus der Schrägansicht.** Jedes Modell muss aus 35 Grad von oben und aus 150 m Kameraabstand an seiner Silhouette erkennbar sein.
+- **Lesbar aus der Schrägansicht.** Jedes Modell muss aus 45 Grad von oben (Keith, 10.12.2026; vorher 35 Grad) und aus 150 m Kameraabstand an seiner Silhouette erkennbar sein.
 - **Licht macht die Stimmung, nicht die Textur.** Keine eingebackenen Schatten oder Glanzlichter. Die Engine liefert warmes Sonnenlicht, kühles Himmelslicht, weiche Schatten und leichte Umgebungsverdeckung.
 - **Zustände für Gebäude und Straßen.** Jedes Gebäude zeigt fünf Zustände: Baustelle mit Fundament, Baustelle mit Rohbau und Gerüst, fertig, leicht verfallen (abgeblätterte Farbe, Bretter vor Fenstern), stark verfallen (Unkraut, Efeu, Schutt). Meshy liefert nur den Zustand „fertig“. Die anderen vier und die Instandsetzung mit Gerüst erzeugt `crates/procgen` als Überlagerung aus der Bounding Box des Gebäudes (Keith, 07.12.2026). Verfall dunkelt die Farben des Modells um ein oder zwei Stufen auf dunklere Palettenwerte ab (Tabelle `darker` in `assets/pipeline/procgen.ron`). Neue Farben entstehen dabei nicht. Straßen sind ein Baukasten in vier Breiten (Wohnweg, Straße, Hauptstraße, große Hauptstraße mit Grünstreifen) mit Kreuzungen, Kurven, Enden und Übergängen, jeweils als Baustelle, fertig und abgenutzt in zwei Stufen (Flicken, Schlaglöcher, Risse, Unkraut). Auch sie entstehen per Code.
 - **Per Code statt Meshy (Keith, 07.12.2026).** Was festen Regeln folgt, erzeugt `crates/procgen` im selben Stil (flache Flächen, nur Palettenfarben, Pivot unten mittig): Straßen, Zäune, Hecken und Mauern, Strommasten, Laternen, Gleise und Weichen, Felder, Bodendecke, Flüsse und Brücken, Baustellen, Gerüste und Verfall, Pakete und Container, Ladeflächen, Kaimauern, Bahnsteige, Start- und Landebahnen, Rollwege und Vorfeld, Wolken, Rauch und Regen sowie Seegang. Für das Stadtbild kommen Fahrbahnmarkierungen (Haltelinien, Pfeile, Parkbuchten, Parkplätze), Gehwegfugen, Ampeln, Gartenteile (Rasen, Wege, Terrassen, Teiche, Pools), Füllwände für Keilspalten, Dachränder, Dachgeräte und Schornsteine hinzu. Für einen einheitlichen Stil bekommen freistehende Kästen eine Fase (`bevel.wall`), wie die abgeschrägten Kanten der Meshy-Modelle. Teile, die an Nachbarteile stoßen (Straßen, Kai, Bahnsteige), bleiben ohne Fase, damit keine Rillen entstehen. Pakete übernehmen die Stufendetails der Meshy-Pakete (07.12.2026). Blumen baut die Asset-Pipeline ebenfalls per Code (`nat_flower_*`). Fahrzeuge, Figuren und Sonderbauten wie Hallen, Kräne, Bahnhof, Tower und Hangar bleiben Meshy-Modelle.
@@ -23,9 +23,20 @@ Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, 
 - **Erste Tripo-Charge des Hausbaukastens (08.12.2026).** Alle 12 Module direkt aus Text über Tripo HD (Text to Model, 15 Credits je Modell, 3 Module wiederholt). Die 9 Wandmodule sind mit 1.500 Dreiecken brauchbar: Stil und Farben passen, typische Fehler sind ein zusätzliches Fenster oder eine Dachkante. Die Aufsätze (Balkon, Gesims, Gaube) zerfallen bei 400 Dreiecken, bei 1.200 sind Balkon und Gaube erkennbar. Keith hob deshalb das Budget der Aufsätze auf 1.200 an; das Gesims ist so einfach, dass es besser per Code entsteht. Bilder: `assets/contact-sheets/sheet_2026-12-08_tripo-kit_*.png`. Werkzeug: `pp-assets tripo-prompt`, `tripo-import`, `kit`, Einstellungen in `assets/pipeline/tripo.json`.
 - **Blender-Regel (Keith, 08.12.2026).** Jedes Modell liegt in einem Format vor, das Blender öffnet: GLB, nachbearbeitete Modelle zusätzlich als Blender-Datei.
 
+## Referenzbilder und Styleguide
+
+Wie Parcel Planet aussieht, legt der Style- und Designguide fest: https://claude.ai/artifact/ASqo19gR3knt5m9dut83fm. Maßstab sind die Stilanker `stadtbild/01-region-hamburg` und `stadtbild/03-altstadt`; jedes neue Referenzbild und jedes Modell wird an ihnen gemessen. Der Guide nennt je Thema (Altstadt, Vorort, Dorf, Industrie, Sortierzentrum, Hafen, Flughafen, Güterbahnhof, Fahrzeuge, Figuren, Zoomstufen) ein Vorbild unter den Referenzbildern, die Verbotsliste und die Firefly-Arbeitsweise. Die Bilder liegen auf Keiths Mac im Hauptordner unter referenzen/ und nicht in git (siehe CLAUDE.md).
+
+Entscheidungen von Keith (10.12.2026):
+
+- 45 Grad ist der Standardwinkel für Referenzbilder, Startkamera der Stadtansicht und Lesbarkeitsprüfung der Modelle.
+- Dunkler Backstein bekommt die Palettenfarbe „Ziegel dunkel“ #8E4A3A, nur für Wände.
+- Mint steht auf Dächern nur bei Wahrzeichen (Rathaus, Kirche) und markierten Altstadtblöcken.
+- Keine Schrift, keine Konturlinien, kein Schmutz, kein Voxel-Look, keine echten Automarken.
+
 ## Palette
 
-28 feste Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026 von Keith ergänzt, damit sich die sechs Staatsfarben klar unterscheiden). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
+29 feste Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026 von Keith ergänzt, damit sich die sechs Staatsfarben klar unterscheiden; Ziegel dunkel am 10.12.2026 nach den Referenzbildern der Altstadt). Modelle verwenden nur diese Farben. Die Nachbearbeitung setzt jede Texturfarbe auf den nächsten Palettenwert.
 
 | Gruppe | Name | Hex | Verwendung |
 | --- | --- | --- | --- |
@@ -42,6 +53,7 @@ Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, 
 | Bau | Putz Creme | #F3E6CF | Hauswände |
 | Bau | Putz Pfirsich | #F2B98B | Hauswände |
 | Bau | Ziegel | #C8664B | Wände, Schornsteine |
+| Bau | Ziegel dunkel | #8E4A3A | nur Wände: dunkler, braunroter Backstein |
 | Bau | Dach Terrakotta | #B5523B | Dächer |
 | Bau | Dach Schiefer | #5D6A7A | Dächer, Industrie |
 | Bau | Holz | #A4704A | Türen, Paletten, Regale |
@@ -51,8 +63,10 @@ Jedes 3D-Modell durchläuft dieselbe feste Pipeline: Meshy erzeugt die Rohform, 
 | Bau | Metall | #8C96A0 | Förderbänder, Container |
 | Akzent | Senfgelb | #F2B33D | Hervorhebung, Briefkästen |
 | Akzent | Koralle | #EE6C4D | Hervorhebung, Markisen |
-| Akzent | Mint | #7FD1AE | Hervorhebung, Läden |
+| Akzent | Mint | #7FD1AE | Hervorhebung, Läden; auf Dächern nur bei Wahrzeichen und markierten Altstadtblöcken (Kupferdach) |
 | Akzent | Himmelblau | #6BA8E0 | Hervorhebung, Behörden |
+| Akzent | Flieder | #A88BD0 | Staats- und Firmenfarbe |
+| Akzent | Rosa | #E78FB3 | Staats- und Firmenfarbe |
 | Grund | Schatten | #3B2F3A | dunkelste Farbe, Fugen |
 | Grund | Licht | #FFF8EC | hellste Farbe |
 
@@ -132,7 +146,7 @@ Der Prompt besteht aus dem Objektteil und einem festen Stilteil. Nur der Objektt
 ```
 OBJEKT: {objekt auf Englisch}, {2 bis 4 prägende Merkmale}, {Kategorie-Zusatz}
 
-STIL (fest): stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 35 degrees above, single object centered, plain light background, soft even lighting
+STIL (fest): stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 45 degrees above, single object centered, plain light background, soft even lighting
 ```
 
 Kategorie-Zusätze:

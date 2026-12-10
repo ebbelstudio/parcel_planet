@@ -1,4 +1,4 @@
-// Contact sheet: every model rendered from the standard camera (35 degrees from above)
+// Contact sheet: every model rendered from the standard camera (45 degrees from above)
 // next to its concept image. Small software rasteriser, no GPU or browser needed.
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -72,7 +72,7 @@ async function decalImage(name) {
   return decalCache.get(name);
 }
 
-export async function renderTris(tris, textures, { yawDeg = 35, pitchDeg = 35, tint = null } = {}) {
+export async function renderTris(tris, textures, { yawDeg = 35, pitchDeg = 45, tint = null } = {}) {
   const palette = Palette.load();
   const bg = hexToRgb(palette.colors[palette.byId.get('light')].hex);
   const shadowCol = hexToRgb(palette.colors[palette.byId.get('shadow')].hex);

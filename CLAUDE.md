@@ -24,7 +24,7 @@ Alle von Keith abgenommenen Referenzen (Firefly-Bilder usw.) liegen im Hauptordn
 - referenzen/originale/<thema>/NN-name.png: das unveränderte Original.
 - referenzen/<thema>/NN-name.jpg: Fassung für Firefly, JPG Qualität 92 in voller Auflösung, sicher unter dem Firefly-Limit von 20 MB (z. B. mit `sips -s format jpeg -s formatOptions 92`).
 
-Beispiel: referenzen/originale/stadtbild/01-region-hamburg.png und referenzen/stadtbild/01-region-hamburg.jpg. Das Aufräumskript fasst den Ordner nicht an.
+Beispiel: referenzen/originale/stadtbild/01-region-hamburg.png und referenzen/stadtbild/01-region-hamburg.jpg. Verworfene Referenzbilder werden gelöscht, nicht aufbewahrt (Keith, 10.12.2026); einen Ordner für Verworfenes gibt es nicht. Wie die Bilder aussehen müssen, legt der Style- und Designguide fest (Link in `docs/specs/art-style-und-modell-pipeline.md`). Das Aufräumskript fasst den Ordner nicht an.
 
 ## Nach main nur über das Merge-Tor
 

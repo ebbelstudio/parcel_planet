@@ -232,28 +232,6 @@ pub fn set_preset(world: &mut World, name: &str, adjust: Adjust) -> Option<Value
 }
 
 
-/// Keeps the depth of field focused on the camera's focus point, for the
-/// city camera and the photo camera that rides along with it.
-pub fn focus_blur(
-    style: Res<WorldStyle>,
-    cams: Query<&CityCamera, Changed<CityCamera>>,
-    mut lenses: Query<&mut bevy::post_process::dof::DepthOfField>,
-) {
-    let Ok(cam) = cams.single() else {
-        return;
-    };
-    for mut dof in &mut lenses {
-        aim(&mut dof, &style, cam.distance_m);
-    }
-}
-
-/// Focus at `distance` with the aperture for that distance.
-pub fn aim(dof: &mut bevy::post_process::dof::DepthOfField, style: &WorldStyle, distance: f32) {
-    dof.focal_distance = distance;
-    dof.aperture_f_stops = style.depth_of_field.aperture_f_stops
-        * (style.camera.start_distance_m / distance.max(1.0)).max(1.0);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

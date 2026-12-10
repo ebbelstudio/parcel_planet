@@ -85,7 +85,6 @@ pub struct WorldStyle {
     /// with its middle half this far behind.
     pub bus_length_m: f32,
     pub sea: SeaStyle,
-    pub depth_of_field: DepthOfFieldStyle,
     pub camera: CameraStyle,
     /// The planet around the city and the zoom out to the orbit (world::globe_view).
     pub globe: GlobeViewStyle,
@@ -313,14 +312,6 @@ pub struct SelectionStyle {
     pub hall_m: f32,
     /// People listed by name in the building panel; the rest are counted.
     pub people_shown: usize,
-}
-
-/// Diorama blur: smaller f-stops blur more; the blur is capped in pixels.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DepthOfFieldStyle {
-    pub aperture_f_stops: f32,
-    pub max_blur_px: f32,
 }
 
 /// Sea, harbour and ships at anchor (`world::sea`).

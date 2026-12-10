@@ -8,7 +8,7 @@ Diese Specs übersetzen das Design-Dokument (`../design-dokument.md`) in Arbeits
 
 | Framework | Was es einheitlich macht | Nutzer | Gebaut von | Datei |
 | --- | --- | --- | --- | --- |
-| Art-Style und Meshy-Pipeline | Optik aller Modelle: Palette, Maßstab, Pivot, feste Prompt-Vorlage, automatische Prüfung | Modelle, Darstellung, Animation | 3D-Modelle | `art-style-und-meshy.md` |
+| Art-Style und Modell-Pipeline | Optik aller Modelle: Palette, Maßstab, Pivot, feste Prompt-Vorlage, automatische Prüfung | Modelle, Darstellung, Animation | 3D-Modelle | `art-style-und-modell-pipeline.md` |
 | UI-Designsystem | Bedienung und Aussehen aller Bildschirme, feste IDs | alle Bildschirme | Oberfläche | `ui-designsystem.md` |
 | Kommandos und Events | einziger Weg in die Simulation; Grundlage für Netzwerk, KI, Replays, Tests | alle | Fundament | `kommandos-und-events.md` |
 | Content-Daten | Fahrzeuge, Waren, Gebäude, Bauteile, Balancing als Datendateien | alle Spielsysteme, Balancing-KI | Fundament | `content-daten.md` |
@@ -33,9 +33,9 @@ Gebaut wird in drei Wellen. Die Kurz-Specs je Thread stehen in `system-specs.md`
 | --- | --- | --- |
 | 1 | Fundament | Kommandos und Events, Content-Daten, Lokalisierung, Testschnittstelle und Logs |
 | 1 | Testschnittstelle | Testschnittstelle und Logs, Kommandos und Events |
-| 1 | 3D-Modelle mit Meshy | Art-Style und Meshy, Content-Daten |
+| 1 | 3D-Modelle mit Meshy | Art-Style und Modell-Pipeline, Content-Daten |
 | 1 | Oberfläche | UI-Designsystem, Lokalisierung, Testschnittstelle und Logs |
-| 2 | Planet und Darstellung | Art-Style und Meshy, Animation, Testschnittstelle und Logs |
+| 2 | Planet und Darstellung | Art-Style und Modell-Pipeline, Animation, Testschnittstelle und Logs |
 | 2 | Simulation und Wirtschaft | Kommandos und Events, Content-Daten |
 | 2 | Sortierzentren und Förderbänder | Raster-Editor, Content-Daten, UI-Designsystem |
 | 2 | Fahrzeuge und Routen | Raster-Editor, Content-Daten, Fuhrpark (`fuhrpark.md`), Animation |
