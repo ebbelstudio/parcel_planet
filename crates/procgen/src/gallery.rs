@@ -127,6 +127,7 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_pot_plant".into(), &|| crate::street::pot_plant(kit, seed, 1));
     add("pg_bicycle".into(), &|| crate::street::bicycle(kit, seed, 1));
     add("pg_post_lantern".into(), &|| crate::street::post_lantern(kit));
+    add("pg_arc_lamp".into(), &|| crate::street::arc_lamp(kit));
     add("pg_bike_rack".into(), &|| crate::street::bike_rack(kit, 4));
     add("pg_locker_module".into(), &|| crate::street::locker_module(kit, false, 0));
     add("pg_locker_console".into(), &|| crate::street::locker_module(kit, true, 0));

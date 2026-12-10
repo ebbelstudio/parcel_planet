@@ -82,65 +82,79 @@ pub fn bike_rack(kit: &Kit, hoops: usize) -> Mesh {
     m
 }
 
-/// Round café table on one leg.
+/// Round café table: a thin top on a slim leg with a flat foot.
 pub fn cafe_table(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (r, h) = (kit.num("streetkit.table_radius"), kit.num("streetkit.table_height"));
     let (wood, leg) = (kit.color("streetkit.cafe_wood"), kit.color("streetkit.cafe_leg"));
-    m.cylinder([0.0; 3], r * 0.55, r * 0.5, 0.03, 8, leg, true);
-    m.cylinder([0.0, 0.03, 0.0], 0.035, 0.035, h - 0.07, 6, leg, false);
-    m.cylinder([0.0, h - 0.04, 0.0], r, r, 0.04, 8, wood, true);
+    let (top, post) = (0.025, 0.022);
+    m.cylinder([0.0; 3], r * 0.55, r * 0.5, 0.015, 8, leg, true);
+    m.cylinder([0.0, 0.015, 0.0], post * 1.8, post, 0.06, 6, leg, false);
+    m.cylinder([0.0, 0.075, 0.0], post, post, h - top - 0.115, 6, leg, false);
+    m.cylinder([0.0, h - top - 0.04, 0.0], post, r * 0.3, 0.04, 6, leg, false);
+    m.cylinder([0.0, h - top, 0.0], r, r, top, 10, wood, true);
     // underside of the top, seen from the street below a terrace
-    m.cylinder([0.0, h - 0.04, 0.0], r * 0.5, r, 0.0, 8, wood, false);
+    m.cylinder([0.0, h - top, 0.0], r * 0.3, r, 0.0, 10, wood, false);
     m
 }
 
-/// Café chair, the sitter looks towards +Z.
+/// Café chair with thin legs and a slatted back, the sitter looks towards +Z.
 pub fn cafe_chair(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (s, seat) = (kit.num("streetkit.chair_size") / 2.0, kit.num("streetkit.chair_seat"));
-    let wood = kit.color("streetkit.cafe_wood");
-    let back = seat + s * 2.0;
-    for (x, z) in [(-s, s), (s, s)] {
-        m.beam([x * 0.9, 0.0, z * 0.9], [x * 0.9, seat, z * 0.9], 0.04, wood);
+    let (wood, dark) = (kit.color("streetkit.cafe_wood"), kit.color("streetkit.cafe_leg"));
+    let (back, leg) = (seat + s * 1.9, 0.028);
+    for x in [-s * 0.88, s * 0.88] {
+        m.beam([x, 0.0, s * 0.88], [x, seat - 0.03, s * 0.8], leg, dark);
+        // the rear leg runs on as the post of the back, leaning out a little
+        m.beam([x, 0.0, -s * 0.95], [x, seat, -s * 0.85], leg, dark);
+        m.beam([x, seat, -s * 0.85], [x, back, -s * 1.08], leg, dark);
     }
-    for x in [-s, s] {
-        m.beam([x * 0.9, 0.0, -s * 0.9], [x * 0.9, back, -s * 1.05], 0.04, wood);
-    }
-    m.cuboid([-s, seat - 0.04, -s], [s, seat, s], wood, true);
-    for y in [seat + s * 0.9, seat + s * 1.6] {
-        m.cuboid([-s, y, -s * 1.08], [s, y + s * 0.4, -s * 0.98], wood, true);
+    m.cuboid([-s, seat - 0.03, -s * 0.9], [s, seat, s], wood, true);
+    for k in [0.45f32, 0.72, 0.97] {
+        let (y, z) = (seat + (back - seat) * k, -s * (0.85 + 0.23 * k));
+        m.cuboid([-s * 0.88, y - 0.035, z - 0.012], [s * 0.88, y + 0.035, z + 0.012], wood, true);
     }
     m
 }
 
-/// Pavement sign: two boards leaning against each other, the faces to ±Z.
+/// Pavement sign: two framed boards on short legs leaning against each other, the faces to ±Z.
 pub fn a_board(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (w, h) = (kit.num("streetkit.board_width") / 2.0, kit.num("streetkit.board_height"));
     let (frame, face) = (kit.color("streetkit.board_frame"), kit.color("streetkit.board_face"));
-    let spread = h * 0.28;
+    let (spread, lift) = (h * 0.28, 0.14);
     for side in [-1.0f32, 1.0] {
-        let (foot, t) = (side * spread, 0.03);
+        let (foot, t) = (side * spread, 0.025);
         let p = |x: f32, k: f32, out: f32| -> V3 { [x, h * k, foot * (1.0 - k) + side * out] };
-        // frame board from the ground to the ridge, the dark face lifted slightly off it
-        m.convex_quad([p(-w, 0.0, 0.0), p(w, 0.0, 0.0), p(w, 1.0, 0.0), p(-w, 1.0, 0.0)], [0.0, h / 2.0, 0.0], frame);
-        m.convex_quad([p(-w, 0.0, -t), p(w, 0.0, -t), p(w, 1.0, -t), p(-w, 1.0, -t)], [0.0, h / 2.0, side * 9.0], frame);
-        let i = w * 0.8;
-        m.convex_quad([p(-i, 0.2, 0.012), p(i, 0.2, 0.012), p(i, 0.9, 0.012), p(-i, 0.9, 0.012)], [0.0, h / 2.0, 0.0], face);
+        // legs carry the board clear of the ground, the dark face sits in a narrow frame
+        for x in [-w + 0.02, w - 0.02] {
+            m.beam(p(x, 0.02, 0.0), p(x, lift, 0.0), 0.03, frame);
+            m.cuboid([x - 0.02, 0.0, foot - 0.02], [x + 0.02, 0.03, foot + 0.02], frame, false);
+        }
+        m.convex_quad([p(-w, lift, 0.0), p(w, lift, 0.0), p(w, 1.0, 0.0), p(-w, 1.0, 0.0)], [0.0, h / 2.0, 0.0], frame);
+        m.convex_quad([p(-w, lift, -t), p(w, lift, -t), p(w, 1.0, -t), p(-w, 1.0, -t)], [0.0, h / 2.0, side * 9.0], frame);
+        let i = w - 0.04;
+        m.convex_quad([p(-i, lift + 0.05, 0.008), p(i, lift + 0.05, 0.008), p(i, 0.95, 0.008), p(-i, 0.95, 0.008)], [0.0, h / 2.0, 0.0], face);
     }
+    m.beam([-w, h - 0.0175, 0.0], [w, h - 0.0175, 0.0], 0.035, frame);
     m
 }
 
-/// Potted shrub beside a shop door: a clipped ball of green in a clay pot.
+/// Potted shrub beside a shop door: a clipped ball of green in a clay pot with a rim.
 pub fn pot_plant(kit: &Kit, seed: u64, key: u64) -> Mesh {
     let mut m = Mesh::new();
     let mut rng = Rng::for_object(seed, "pot_plant", &[key]);
     let (r, h) = (kit.num("streetkit.pot_radius"), kit.num("streetkit.pot_height"));
-    m.cylinder([0.0; 3], r * 0.75, r, h, 7, kit.color("streetkit.pot"), true);
-    let ball = r * rng.range(1.25, 1.5);
+    let pot = kit.color("streetkit.pot");
+    m.cylinder([0.0; 3], r * 0.72, r * 0.95, h - 0.06, 8, pot, false);
+    m.cylinder([0.0, h - 0.06, 0.0], r * 1.06, r * 1.06, 0.06, 8, pot, false);
+    m.cylinder([0.0, h - 0.06, 0.0], r * 0.95, r * 1.06, 0.0, 8, pot, false);
+    m.cylinder([0.0, h - 0.03, 0.0], r * 0.95, r * 0.95, 0.01, 8, kit.color("streetkit.pot_soil"), true);
+    let ball = r * rng.range(1.2, 1.4);
     let green = *rng.pick(kit.colors("streetkit.pot_greens"));
-    m.blob([0.0, h + ball * 0.8, 0.0], [ball, ball * rng.range(0.95, 1.15), ball], &mut rng, 0.08, green);
+    m.cylinder([0.0, h - 0.02, 0.0], 0.03, 0.03, ball * 0.45, 5, kit.color("streetkit.cafe_wood"), false);
+    m.blob([0.0, h + ball * 1.05, 0.0], [ball, ball * rng.range(0.95, 1.1), ball], &mut rng, 0.06, green);
     m
 }
 
@@ -155,7 +169,7 @@ fn wheel(m: &mut Mesh, x: f32, y: f32, z: f32, r: f32, t: f32, sides: usize, col
     }
 }
 
-/// Parked bicycle, front wheel towards +Z; `key` picks the frame colour.
+/// Parked bicycle with thin tubes, front wheel towards +Z; `key` picks the frame colour.
 pub fn bicycle(kit: &Kit, seed: u64, key: u64) -> Mesh {
     let mut m = Mesh::new();
     let mut rng = Rng::for_object(seed, "bicycle", &[key]);
@@ -163,33 +177,87 @@ pub fn bicycle(kit: &Kit, seed: u64, key: u64) -> Mesh {
     let (tyre, metal) = (kit.color("streetkit.bike_tyre"), kit.color("streetkit.bike_metal"));
     let frame = *rng.pick(kit.colors("streetkit.bike_frames"));
     for z in [-base, base] {
-        wheel(&mut m, 0.0, r, z, r - 0.02, 0.045, 8, tyre);
+        wheel(&mut m, 0.0, r, z, r - 0.015, 0.03, 12, tyre);
+        m.beam([-0.04, r, z], [0.04, r, z], 0.035, metal);
     }
-    let t = 0.04;
-    let (rear, front, crank) = ([0.0, r, -base], [0.0, r, base], [0.0, r * 0.95, -base * 0.1]);
-    let (seat, head) = ([0.0, r * 2.55, -base * 0.38], [0.0, r * 2.75, base * 0.55]);
+    let t = 0.026;
+    let (rear, front, crank) = ([0.0, r, -base], [0.0, r, base], [0.0, r * 0.85, -base * 0.08]);
+    let (seat, head, neck) = ([0.0, r * 2.3, -base * 0.36], [0.0, r * 2.45, base * 0.58], [0.0, r * 2.0, base * 0.66]);
+    // rear triangle, main triangle, fork
     m.beam(rear, crank, t, frame);
+    m.beam(rear, seat, t, frame);
     m.beam(crank, seat, t, frame);
-    m.beam(rear, [0.0, r * 2.2, -base * 0.33], t, frame);
-    m.beam([0.0, r * 2.2, -base * 0.33], [0.0, r * 2.45, base * 0.6], t, frame);
-    m.beam(crank, [0.0, r * 2.45, base * 0.6], t, frame);
-    m.beam(front, head, t, metal);
-    m.beam([-0.24, r * 2.75, base * 0.55], [0.24, r * 2.75, base * 0.55], t, metal);
-    m.cuboid([-0.06, r * 2.55, -base * 0.38 - 0.13], [0.06, r * 2.55 + 0.05, -base * 0.38 + 0.11], tyre, true);
+    m.beam(seat, head, t, frame);
+    m.beam(crank, neck, t, frame);
+    m.beam(neck, [0.0, r * 2.85, base * 0.52], t, frame);
+    m.beam(neck, front, t, metal);
+    // seat post and saddle, handlebar with grips, chain ring with pedals, carrier
+    m.beam(seat, [0.0, r * 2.75, -base * 0.42], t * 0.8, metal);
+    m.cuboid([-0.05, r * 2.75, -base * 0.42 - 0.13], [0.05, r * 2.75 + 0.04, -base * 0.42 + 0.1], tyre, true);
+    let bar = [0.0, r * 2.85, base * 0.52];
+    m.beam([-0.22, bar[1], bar[2]], [0.22, bar[1], bar[2]], t * 0.8, metal);
+    for x in [-0.22f32, 0.22] {
+        m.beam([x, bar[1], bar[2]], [x, bar[1], bar[2] - 0.09], t, tyre);
+    }
+    wheel(&mut m, 0.03, crank[1], crank[2], 0.085, 0.018, 6, metal);
+    m.beam([-0.09, crank[1] - 0.12, crank[2] + 0.06], [0.09, crank[1] + 0.12, crank[2] - 0.06], t * 0.7, tyre);
+    m.cuboid([-0.06, r * 2.08, -base - 0.1], [0.06, r * 2.08 + 0.015, -base * 0.4], metal, true);
+    m.beam([0.0, r * 2.08, -base - 0.05], rear, t * 0.6, metal);
     m
 }
 
-/// Old-town lantern: a slim post carrying a four-sided lamp housing.
+/// Classic street lantern: a slim dark post on a plinth with a base ring,
+/// a glass body widening upwards and a small roof with a finial.
 pub fn post_lantern(kit: &Kit) -> Mesh {
     let mut m = Mesh::new();
     let (h, r) = (kit.num("streetkit.lantern_height"), kit.num("streetkit.lantern_post_radius"));
     let (post, light) = (kit.color("streetkit.lantern_post"), kit.color("streetkit.lantern_light"));
-    m.cylinder([0.0; 3], r * 2.4, r * 1.6, 0.5, 6, post, true);
-    m.cylinder([0.0, 0.5, 0.0], r, r * 0.8, h - 0.5, 6, post, false);
-    m.cylinder([0.0, h, 0.0], r * 1.4, r * 2.6, 0.08, 4, post, true);
-    m.cylinder([0.0, h + 0.08, 0.0], r * 2.2, r * 3.2, 0.42, 4, light, true);
-    m.cylinder([0.0, h + 0.5, 0.0], r * 3.8, r * 0.8, 0.22, 4, post, true);
-    m.socket("socket_light", [0.0, h + 0.3, 0.0], [0.0, -1.0, 0.0]);
+    post_foot(&mut m, r, post);
+    m.cylinder([0.0, 0.62, 0.0], r, r * 0.75, h - 0.74, 6, post, false);
+    // collar and cradle under the lamp
+    m.cylinder([0.0, h - 0.12, 0.0], r * 1.5, r * 1.5, 0.03, 6, post, true);
+    m.cylinder([0.0, h - 0.09, 0.0], r * 0.8, r * 2.4, 0.09, 6, post, true);
+    // glass between two dark rims, roof and finial
+    let (g0, g1, gh) = (r * 2.2, r * 3.3, 0.36);
+    m.cylinder([0.0, h, 0.0], g0, g1, gh, 6, light, false);
+    m.cylinder([0.0, h + gh, 0.0], g1 * 1.12, g1 * 1.12, 0.025, 6, post, true);
+    m.cylinder([0.0, h + gh, 0.0], g1 * 0.6, g1 * 1.12, 0.0, 6, post, false);
+    m.cylinder([0.0, h + gh + 0.025, 0.0], g1 * 1.12, r * 0.9, 0.16, 6, post, true);
+    m.cylinder([0.0, h + gh + 0.185, 0.0], r * 0.45, r * 0.2, 0.1, 4, post, true);
+    m.socket("socket_light", [0.0, h + gh * 0.5, 0.0], [0.0, -1.0, 0.0]);
+    m
+}
+
+/// Plinth, fluted base and ring that the lantern and the arc lamp stand on.
+fn post_foot(m: &mut Mesh, r: f32, post: u8) {
+    m.cylinder([0.0; 3], r * 2.6, r * 2.3, 0.08, 8, post, true);
+    m.cylinder([0.0, 0.08, 0.0], r * 1.8, r * 1.5, 0.46, 6, post, false);
+    m.cylinder([0.0, 0.54, 0.0], r * 2.0, r * 2.0, 0.04, 8, post, true);
+    m.cylinder([0.0, 0.58, 0.0], r * 1.4, r, 0.04, 6, post, false);
+}
+
+/// Tall arc lamp beside the tram track: a slim mast whose arm bends over
+/// the street towards +X and carries a flat lamp head.
+pub fn arc_lamp(kit: &Kit) -> Mesh {
+    let mut m = Mesh::new();
+    let (h, reach, r) = (kit.num("streetkit.arc_height"), kit.num("streetkit.arc_reach"), kit.num("streetkit.lantern_post_radius"));
+    let (post, light) = (kit.color("streetkit.lantern_post"), kit.color("streetkit.lantern_light"));
+    post_foot(&mut m, r * 1.3, post);
+    let rise = reach * 0.45;
+    m.cylinder([0.0, 0.62 * 1.0, 0.0], r * 1.3, r * 0.85, h - rise - 0.62, 6, post, false);
+    // quarter arc in four straight pieces
+    let at = |i: usize| {
+        let a = std::f32::consts::FRAC_PI_2 * i as f32 / 4.0;
+        [reach * 0.75 * (1.0 - a.cos()), h - rise + rise * a.sin(), 0.0]
+    };
+    for i in 0..4 {
+        m.beam(at(i), at(i + 1), r * 1.5, post);
+    }
+    let tip = [reach * 0.75, h, 0.0];
+    m.beam(tip, [reach - 0.3, h, 0.0], r * 1.5, post);
+    m.bevel_box([reach - 0.55, h - 0.07, -0.13], [reach, h + 0.05, 0.13], 0.03, post, false);
+    m.cuboid([reach - 0.5, h - 0.09, -0.1], [reach - 0.05, h - 0.07, 0.1], light, true);
+    m.socket("socket_light", [reach - 0.27, h - 0.09, 0.0], [0.0, -1.0, 0.0]);
     m
 }
 
@@ -212,7 +280,12 @@ mod tests {
         assert!((size(&cafe_table(&kit))[1] - kit.num("streetkit.table_height")).abs() < 1e-3);
         assert!(size(&cafe_chair(&kit))[1] > kit.num("streetkit.chair_seat") * 1.5);
         assert!((size(&a_board(&kit))[1] - kit.num("streetkit.board_height")).abs() < 1e-3);
-        assert!(size(&post_lantern(&kit))[1] > kit.num("streetkit.lantern_height"));
+        let lantern = size(&post_lantern(&kit));
+        assert!(lantern[1] > kit.num("streetkit.lantern_height") && lantern[0] < 0.5, "slim: {lantern:?}");
+        let arc = arc_lamp(&kit);
+        let arc_size = size(&arc);
+        assert!((arc_size[1] - kit.num("streetkit.arc_height")).abs() < 0.1 && arc_size[0] > kit.num("streetkit.arc_reach"));
+        assert!(arc.socket_named("socket_light").is_some() && post_lantern(&kit).triangle_count() <= 220 && arc.triangle_count() <= 220);
         let module = size(&locker_module(&kit, false, 0));
         assert!((module[0] - kit.num("streetkit.locker_column")).abs() < 1e-3 && (module[1] - locker[1]).abs() < 1e-3);
         assert!(locker_module(&kit, true, 0).positions != locker_module(&kit, false, 0).positions);
@@ -223,9 +296,9 @@ mod tests {
         assert!(size(&bike)[2] > kit.num("streetkit.bike_wheelbase"));
         // small pieces stay cheap: they stand by the dozen along a street
         for (name, m) in [("table", cafe_table(&kit)), ("chair", cafe_chair(&kit)), ("board", a_board(&kit)), ("pot", pot_plant(&kit, 7, 0))] {
-            assert!(m.triangle_count() <= 120, "{name}: {}", m.triangle_count());
+            assert!(m.triangle_count() <= 200, "{name}: {}", m.triangle_count());
         }
-        assert!(bike.triangle_count() <= 320 && parcel_locker(&kit, 5).triangle_count() <= 400);
+        assert!(bike.triangle_count() <= 640 && parcel_locker(&kit, 5).triangle_count() <= 400);
         // variants differ, the same key gives the same piece
         assert_eq!(pot_plant(&kit, 7, 2).positions, pot_plant(&kit, 7, 2).positions);
         assert!((0..6).any(|k| bicycle(&kit, 7, k).colors != bike.colors));
