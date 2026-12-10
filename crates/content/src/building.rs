@@ -46,8 +46,9 @@ pub struct RoomKindDef {
 pub struct WallKindDef {
     pub id: String,
     pub name_key: String,
-    /// Cost per metre of wall at the standard floor height.
-    pub cost_cents_per_m: i64,
+    /// Cost per m² of wall face: real length (a diagonal step is 1.414 m)
+    /// times floor height, so tall walls cost more.
+    pub cost_cents_per_m2: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

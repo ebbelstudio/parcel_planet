@@ -116,6 +116,11 @@ pub struct WallTally {
     pub straight_m: u64,
     pub diagonal_steps: u64,
     pub length_mm: u64,
+    /// Height of the floor these walls stand on.
+    pub height_dm: u16,
+    /// Wall face: real length times height, in cm² (1 mm × 1 dm). Wall
+    /// costs follow it, so a tall hall pays for its tall walls.
+    pub face_cm2: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -125,7 +130,7 @@ pub struct OpeningTally {
     pub width_m: u32,
 }
 
-/// Amounts for costs: area per room kind, wall length per floor and kind,
+/// Amounts for costs: area per room kind, wall length and face per floor and kind,
 /// openings per kind. Spur K prices them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Quantities {
@@ -677,12 +682,18 @@ impl Shell {
                 .collect(),
             walls: walls
                 .into_iter()
-                .map(|((floor, kind), (s, dg))| WallTally {
-                    floor,
-                    kind: kind.to_string(),
-                    straight_m: s,
-                    diagonal_steps: dg,
-                    length_mm: s * 1000 + dg * geom::DIAGONAL_STEP_MM,
+                .map(|((floor, kind), (s, dg))| {
+                    let length_mm = s * 1000 + dg * geom::DIAGONAL_STEP_MM;
+                    let height_dm = self.floors[floor as usize].height_dm;
+                    WallTally {
+                        floor,
+                        kind: kind.to_string(),
+                        straight_m: s,
+                        diagonal_steps: dg,
+                        length_mm,
+                        height_dm,
+                        face_cm2: length_mm * u64::from(height_dm),
+                    }
                 })
                 .collect(),
             openings: openings

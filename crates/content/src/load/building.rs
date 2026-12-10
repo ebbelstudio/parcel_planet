@@ -54,8 +54,8 @@ pub(super) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
         if !is_valid_text_key(&w.name_key) {
             ctx.entry_error("wall_kind", &w.id, "name_key", "text key must use a-z, 0-9 and - only");
         }
-        if w.cost_cents_per_m <= 0 {
-            ctx.entry_error("wall_kind", &w.id, "cost_cents_per_m", "must be greater than 0");
+        if w.cost_cents_per_m2 <= 0 {
+            ctx.entry_error("wall_kind", &w.id, "cost_cents_per_m2", "must be greater than 0");
         }
     }
     for o in b.openings.values() {

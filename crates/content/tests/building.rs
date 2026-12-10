@@ -48,7 +48,7 @@ fn j85_wall_kinds_and_five_openings() {
     let c = content();
     let b = &c.building;
     assert!(!b.walls.is_empty());
-    assert!(b.walls.values().all(|w| w.cost_cents_per_m > 0));
+    assert!(b.walls.values().all(|w| w.cost_cents_per_m2 > 0));
     let ids: Vec<&str> = b.openings.keys().map(String::as_str).collect();
     assert_eq!(ids, ["door", "loading_gate", "roller_door", "shop_window", "window"]);
     assert!(b.openings.values().all(|o| o.width_m >= 1 && o.cost_cents_per_m > 0));

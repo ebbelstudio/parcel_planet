@@ -207,3 +207,21 @@ fn j36_quantities() {
     assert_eq!(inner, 4);
     assert!(q.openings.is_empty());
 }
+
+/// Wall amounts follow real length (diagonal step 1.414 m) and floor height,
+/// so a high-bay warehouse pays for its tall walls.
+#[test]
+fn j36_wall_face_follows_length_and_height() {
+    let mut s = build(&g3());
+    let walls = |s: &Shell| s.quantities().walls;
+    let len: u64 = walls(&s).iter().map(|t| t.length_mm).sum();
+    let diag: u64 = walls(&s).iter().map(|t| t.diagonal_steps).sum();
+    let straight: u64 = walls(&s).iter().map(|t| t.straight_m).sum();
+    assert!(diag > 0);
+    assert_eq!(len, straight * 1000 + diag * DIAGONAL_STEP_MM);
+    let face = |s: &Shell| -> u64 { walls(s).iter().map(|t| t.face_cm2).sum() };
+    assert_eq!(face(&s), len * 30);
+    s.set_floor_height(&kit(), 0, 120).unwrap();
+    assert_eq!(face(&s), len * 120);
+    assert!(walls(&s).iter().all(|t| t.height_dm == 120));
+}
