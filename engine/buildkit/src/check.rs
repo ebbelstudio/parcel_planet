@@ -159,7 +159,7 @@ impl Shell {
                     p.room = Some(id);
                     out.push(p);
                 }
-                Some(k) if !k.allowed_parts.iter().any(|a| *a == part.name) => {
+                Some(k) if !k.allowed_parts.contains(&part.name) => {
                     out.push(problem(ProblemCode::PartInUnsuitableRoom, Some(id)));
                 }
                 Some(_) => {}

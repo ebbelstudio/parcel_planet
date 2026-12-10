@@ -102,7 +102,7 @@ fn j83_fit_on_a_smaller_site() {
     assert!(p.iter().all(|p| p.problem == ProblemCode::WallOutsideSite));
     let walls: Vec<_> = p.iter().filter_map(|p| p.wall).collect();
     assert!(walls.contains(&((10, 0), (10, 8))));
-    assert!(!walls.iter().any(|w| *w == ((3, 3), (6, 3))));
+    assert!(!walls.contains(&((3, 3), (6, 3))));
     assert_eq!(s.hash(), before);
     assert!(s.fit_problems(&site()).is_empty());
 }

@@ -111,11 +111,13 @@ fn j28_diamond_of_diagonals() {
     assert_eq!(areas(&s), vec![16]);
 }
 
+type RoomShape = (u8, Vec<Pt>, Vec<Vec<Pt>>, u64);
+
 #[test]
 fn j29_order_of_walls_does_not_matter() {
     for plan in [g6(), g7()] {
         let reference = build(&plan);
-        let shape = |s: &Shell| -> Vec<(u8, Vec<Pt>, Vec<Vec<Pt>>, u64)> {
+        let shape = |s: &Shell| -> Vec<RoomShape> {
             s.rooms().map(|r| (r.floor, r.outline.clone(), r.holes.clone(), r.area_half_m2)).collect()
         };
         let mut rng = det::Xoshiro::new(29);
