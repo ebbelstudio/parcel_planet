@@ -1391,6 +1391,80 @@
    "z": 6.45,
    "y": 0.003,
    "_": "band starts at the van rear, as on the reference"
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 12,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 19,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 29,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 39,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 49,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 59,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 69,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 79,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 89,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 99,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_10",
+   "x": 109,
+   "z": 13.3,
+   "y": -0.144
+  },
+  {
+   "model": "props:gutter_ring_8",
+   "x": -2.0,
+   "z": 13.2,
+   "yaw": 270,
+   "y": -0.144,
+   "_": "dark gutter at the foot of the kerb (road.gutter)"
   }
  ],
  "sun": [

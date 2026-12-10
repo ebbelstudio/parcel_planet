@@ -29,3 +29,19 @@ pub fn cobble_ring(kit: &Kit, r0: f32, r1: f32) -> Mesh {
     }
     m
 }
+
+/// The dark gutter line at the foot of a kerb arc of radius `r` (in the
+/// frame of [`cobble_ring`]), `road.gutter_width` wide, in `road.gutter`.
+pub fn gutter_ring(kit: &Kit, r: f32) -> Mesh {
+    let mut m = Mesh::new();
+    let (w, color) = (kit.num("road.gutter_width"), kit.color("road.gutter"));
+    let n = kit.num("paving.corner_segments").max(2.0) as usize * 2;
+    let at = |rr: f32, k: usize| {
+        let a = std::f32::consts::FRAC_PI_2 * k as f32 / n as f32;
+        [-r + rr * a.sin(), 0.0, -r + rr * a.cos()]
+    };
+    for k in 0..n {
+        m.quad(at(r, k), at(r + w, k), at(r + w, k + 1), at(r, k + 1), color);
+    }
+    m
+}

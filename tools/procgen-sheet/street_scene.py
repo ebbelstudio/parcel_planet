@@ -369,6 +369,16 @@ ee = getattr(scene, "eevee", None)
 for key, value in (("use_fast_gi", S.get("fast_gi", True)), ("fast_gi_distance", S.get("ao_distance", 1.5)), ("use_shadows", True), ("shadow_ray_count", 3), ("shadow_step_count", 12)):
     if ee is not None and hasattr(ee, key):
         setattr(ee, key, value)
+# texture filtering as in the client (mipmaps, 16x anisotropic, linear);
+# the film filter at 1 px so joints are not blurred beyond what the GPU does
+prefs = bpy.context.preferences.system
+for key, value in (("use_mipmaps", True), ("anisotropic_filter", "FILTER_16")):
+    if hasattr(prefs, key):
+        setattr(prefs, key, value)
+if ee is not None and hasattr(ee, "filter_size"):
+    ee.filter_size = S.get("filter_size", 1.0)
+for img_node in (n for mat in bpy.data.materials if mat.use_nodes for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"):
+    img_node.interpolation = "Linear"
 scene.render.resolution_x = SIZE
 scene.render.resolution_y = SIZE
 scene.view_settings.view_transform = S.get("view_transform", "Standard")

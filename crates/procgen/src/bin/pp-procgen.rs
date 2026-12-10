@@ -124,6 +124,14 @@ fn main() {
             // 8 m) and cobbles in rings round it out to 18 m
             props.push(("kerb_corner_8".into(), procgen::paving::kerb_corner(&kit, 8.0, 9.0)));
             props.push(("cobble_ring_8".into(), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0)));
+            // the dark gutter at the foot of the kerb, straight and round the arc
+            props.push(("gutter_ring_8".into(), procgen::paving_ring::gutter_ring(&kit, 8.0)));
+            props.push(("gutter_10".into(), {
+                let mut m = procgen::Mesh::new();
+                let w = kit.num("road.gutter_width");
+                m.quad([-5.0, 0.0, 0.0], [-5.0, 0.0, w], [5.0, 0.0, w], [5.0, 0.0, 0.0], kit.color("road.gutter"));
+                m
+            }));
             props.push(("crosswalk_8".into(), procgen::town::crosswalk(&kit, 8.0, kit.num("road.paint_lift"))));
             for v in 0..5 {
                 props.push((format!("bicycle_{v}"), procgen::street::bicycle(&kit, seed, v)));
