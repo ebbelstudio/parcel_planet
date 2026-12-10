@@ -99,6 +99,9 @@ pub struct Colors {
     #[serde(default)]
     pub shop_room: Option<String>,
     pub door: String,
+    /// Frame round the doors; the window frame colour if not given.
+    #[serde(default)]
+    pub door_frame: Option<String>,
     /// Awning, sign.
     pub accent: String,
     /// Sign band of a shop front; the surround colour if not given.

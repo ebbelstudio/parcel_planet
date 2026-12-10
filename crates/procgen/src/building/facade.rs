@@ -23,12 +23,14 @@ pub(crate) struct Facade {
     pub(crate) holes: Vec<[f32; 4]>,
     /// Mortar courses on the wall: colour and spacing.
     pub(crate) courses: Option<(u8, f32)>,
+    /// Courses start at this height (above a stone ground floor).
+    pub(crate) course_from: f32,
 }
 
 
 impl Facade {
     pub(crate) fn new() -> Self {
-        Self { m: Mesh::new(), leaves: Vec::new(), recess: false, holes: Vec::new(), courses: None }
+        Self { m: Mesh::new(), leaves: Vec::new(), recess: false, holes: Vec::new(), courses: None, course_from: 0.0 }
     }
 
     /// A facade whose windows sit in openings of its own wall.
@@ -99,6 +101,7 @@ impl Facade {
     /// dark lines at every multiple of the spacing, a hair in front.
     pub(crate) fn course_lines(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
         let Some((col, step)) = self.courses else { return };
+        let y0 = y0.max(self.course_from);
         let t = 0.022;
         let mut k = (y0 / step).ceil() as i32;
         while (k as f32) * step + t <= y1 {
@@ -221,6 +224,7 @@ pub(crate) struct Paint {
     pub bars: u8,
     pub glass: u8,
     pub door: u8,
+    pub door_frame: u8,
     pub accent: u8,
     pub fascia: Option<u8>,
     pub courses: Option<u8>,
@@ -282,6 +286,7 @@ impl Paint {
             bars: id(c.bars.as_ref().unwrap_or(&c.frame)),
             glass: id(&c.glass),
             door: id(&c.door),
+            door_frame: id(c.door_frame.as_ref().unwrap_or(&c.frame)),
             accent: id(&c.accent),
             fascia: c.fascia.as_deref().map(id),
             courses: c.courses.as_deref().map(id),
@@ -461,7 +466,7 @@ pub(crate) fn door(f: &mut Facade, c: &Paint, x: f32, w: f32, h: f32, lift: f32,
     inner.panel(x0, y0, x1, y0 + h, 0.008, c.dark);
     inner.leaf(x0, y0, w, h, c.door, &[(0.25, h * 0.45, c.dark), (h * 0.55, h - 0.25, c.glass)], main);
     inner.panel(x0, y0 + h + 0.08, x1, y0 + h + light, 0.012, c.glass);
-    inner.panel(x0, y0 + h, x1, y0 + h + 0.08, 0.03, c.frame);
+    inner.panel(x0, y0 + h, x1, y0 + h + 0.08, 0.03, c.door_frame);
     let depth = if f.recess { c.door_reveal } else { 0.0 };
     f.opening(x0, y0, x1, y0 + h + light, depth, c.reveal_side, c.step);
     f.set_back(inner, depth);
@@ -469,9 +474,9 @@ pub(crate) fn door(f: &mut Facade, c: &Paint, x: f32, w: f32, h: f32, lift: f32,
         return y0 + h + light;
     }
     let top = y0 + h + light;
-    f.relief(x0 - 0.12, y0, x0, top, 0.08, c.frame);
-    f.relief(x1, y0, x1 + 0.12, top, 0.08, c.frame);
-    f.relief(x0 - 0.12, top, x1 + 0.12, top + 0.1, 0.08, c.frame);
+    f.relief(x0 - 0.12, y0, x0, top, 0.08, c.door_frame);
+    f.relief(x1, y0, x1 + 0.12, top, 0.08, c.door_frame);
+    f.relief(x0 - 0.12, top, x1 + 0.12, top + 0.1, 0.08, c.door_frame);
     top + 0.1
 }
 
@@ -641,7 +646,10 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
         f.block(px - 0.22, 0.0, px + 0.22, fascia0, 0.0, 0.12, surround, false);
     }
     if let Some(hx) = s.house_door {
-        door(f, c, hx, 0.95, kit.num("house.door_h"), 0.0, true, false);
+        // the house door sits in the stone of the shop front
+        let mut dc = c.clone();
+        dc.reveal_side = kit.darker(c.stone, 1);
+        door(f, &dc, hx, 0.95, kit.num("house.door_h"), 0.0, true, false);
         f.m.socket("socket_door", [hx, 0.0, 0.0], [0.0, 0.0, 1.0]);
     } else {
         f.m.socket("socket_door", [dx, 0.0, 0.0], [0.0, 0.0, 1.0]);

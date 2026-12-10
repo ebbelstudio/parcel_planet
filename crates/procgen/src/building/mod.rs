@@ -387,6 +387,10 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
     let xs = face.axis_xs(w);
     let h = s.eaves();
     let g = s.ground_h;
+    if matches!(face.ground, spec::Ground::Shop(_)) {
+        // a shop front is stone over the whole ground floor
+        f.course_from = g;
+    }
 
     // ground floor
     match &face.ground {
