@@ -23,6 +23,24 @@ pub struct StatePostState {
     pub state_posts: BTreeMap<CountryId, FirmId>,
 }
 
+/// The state post of `country`, if it has one (none after its liquidation,
+/// none in a state without a state post). Lookup for other tracks
+/// (`handover.rs`, `border.rs`, `contract.rs`); no track branches on it in
+/// its own chain logic.
+pub fn state_post_of(g: &Game, country: CountryId) -> Option<FirmId> {
+    g.state.chain.state_post.state_posts.get(&country).copied()
+}
+
+/// The country whose state post `firm` is, if it is one.
+pub fn country_of_state_post(g: &Game, firm: FirmId) -> Option<CountryId> {
+    g.state
+        .chain
+        .state_post
+        .state_posts
+        .iter()
+        .find_map(|(c, f)| (*f == firm).then_some(*c))
+}
+
 /// Every tick.
 pub(crate) fn step(_g: &mut Game, _tick: Tick, _out: &mut Out) {}
 
@@ -34,3 +52,137 @@ pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
 /// Once at world generation: state posts and their start networks.
 pub(crate) fn world_generated(_g: &mut Game) {}
+
+/// What the start network puts into one town (spec "Startnetz je Staat").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TownPlan {
+    /// A site with sorting at the edge of town.
+    pub sorting_site: bool,
+    /// A small site for delivery only (towns below the sorting size).
+    pub delivery_site: bool,
+    /// A post office at the market.
+    pub post_office: bool,
+    /// Counters in rented shops.
+    pub counters: u32,
+    /// Street mailboxes.
+    pub mailboxes: u32,
+}
+
+/// Plan of the start network for a town of `citizens` (O-09, O-10). Pure:
+/// all thresholds come from `balance/state_post.ron`.
+pub fn plan_town(citizens: u32, b: &content::chain::state_post::StatePostBalance) -> TownPlan {
+    let n = &b.start_network;
+    let sorting_site = citizens >= n.sorting_from_citizens;
+    TownPlan {
+        sorting_site,
+        delivery_site: !sorting_site && citizens < n.delivery_site_below_citizens,
+        post_office: citizens >= n.post_office_from_citizens,
+        counters: rounded_share(citizens, b.citizens_per_counter),
+        mailboxes: rounded_share(citizens, b.citizens_per_mailbox),
+    }
+}
+
+/// `citizens / per`, rounded half up, at least 1.
+fn rounded_share(citizens: u32, per: u32) -> u32 {
+    if per == 0 {
+        return 1;
+    }
+    ((u64::from(citizens) * 2 + u64::from(per)) / (u64::from(per) * 2)).max(1) as u32
+}
+
+/// Record of the state aid a state post received.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AidRecord {
+    pub grants: u8,
+    /// Day number of the last grant.
+    pub last_day: Option<u32>,
+}
+
+/// Amount of state aid due today (O-44, O-46, O-47, O-48), or `None`.
+/// `cash` is the state post's balance, `treasury` the state's. Never more
+/// than the treasury holds; nothing when the treasury is empty.
+pub fn aid_due(
+    cash: i64,
+    treasury: i64,
+    today: u32,
+    record: &AidRecord,
+    rules: &content::chain::state_post::StateAid,
+) -> Option<i64> {
+    if cash >= rules.below_cents || record.grants >= rules.max_grants {
+        return None;
+    }
+    if let Some(last) = record.last_day {
+        if today < last.saturating_add(u32::from(rules.min_days_between)) {
+            return None;
+        }
+    }
+    let amount = rules.amount_cents.min(treasury);
+    (amount > 0).then_some(amount)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use content::chain::state_post::{StartNetwork, StateAid, StatePostBalance};
+
+    fn balance(sorting: u32, office: u32, counter: u32) -> StatePostBalance {
+        StatePostBalance {
+            citizens_per_counter: counter,
+            citizens_per_mailbox: 500,
+            start_network: StartNetwork {
+                sorting_from_citizens: sorting,
+                post_office_from_citizens: office,
+                delivery_site_below_citizens: sorting,
+            },
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn start_network_follows_the_thresholds() {
+        let b = balance(8000, 4000, 1500);
+        let plans: Vec<_> = [300, 3999, 4000, 7999, 8000, 20_000]
+            .map(|c| plan_town(c, &b))
+            .to_vec();
+        assert_eq!(plans.iter().map(|p| p.sorting_site).collect::<Vec<_>>(), [false, false, false, false, true, true]);
+        assert_eq!(plans.iter().map(|p| p.delivery_site).collect::<Vec<_>>(), [true, true, true, true, false, false]);
+        assert_eq!(plans.iter().map(|p| p.post_office).collect::<Vec<_>>(), [false, false, true, true, true, true]);
+        assert_eq!(plans.iter().map(|p| p.counters).collect::<Vec<_>>(), [1, 3, 3, 5, 5, 13]);
+        assert_eq!(plans.iter().map(|p| p.mailboxes).collect::<Vec<_>>(), [1, 8, 8, 16, 16, 40]);
+    }
+
+    #[test]
+    fn start_network_follows_changed_balance() {
+        let b = balance(5000, 2000, 1000);
+        let p = plan_town(4000, &b);
+        assert!(!p.sorting_site && p.delivery_site && p.post_office);
+        assert_eq!(p.counters, 4);
+        assert!(plan_town(5000, &b).sorting_site);
+    }
+
+    fn rules() -> StateAid {
+        StateAid { below_cents: 500, amount_cents: 1000, max_grants: 2, min_days_between: 30 }
+    }
+
+    #[test]
+    fn aid_only_below_threshold_with_limits() {
+        let r = rules();
+        let none = AidRecord::default();
+        assert_eq!(aid_due(500, 10_000, 0, &none, &r), None, "not below");
+        assert_eq!(aid_due(499, 10_000, 0, &none, &r), Some(1000));
+        let once = AidRecord { grants: 1, last_day: Some(10) };
+        assert_eq!(aid_due(0, 10_000, 39, &once, &r), None, "too soon");
+        assert_eq!(aid_due(0, 10_000, 40, &once, &r), Some(1000));
+        let twice = AidRecord { grants: 2, last_day: Some(40) };
+        assert_eq!(aid_due(0, 10_000, 400, &twice, &r), None, "max grants");
+    }
+
+    #[test]
+    fn aid_never_more_than_the_treasury() {
+        let r = rules();
+        let none = AidRecord::default();
+        assert_eq!(aid_due(0, 300, 0, &none, &r), Some(300));
+        assert_eq!(aid_due(0, 0, 0, &none, &r), None);
+        assert_eq!(aid_due(0, -5, 0, &none, &r), None);
+    }
+}
