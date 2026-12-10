@@ -27,3 +27,11 @@ postcard.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 memory-stats.workspace = true
+
+[features]
+# Test worlds and test states of the shipment chain (`chain::testkit`). For
+# tests only; never reachable through commands or the test interface.
+testkit = []
+
+[dev-dependencies]
+sim = { path = ".", features = ["testkit"] }

@@ -3161,6 +3161,7 @@ dependencies = [
  "content",
  "grid",
  "l10n",
+ "protocol",
 ]
 
 [[package]]
@@ -5313,6 +5314,7 @@ dependencies = [
  "protocol",
  "serde",
  "serde_json",
+ "sim",
  "thiserror 2.0.21",
  "townkit",
  "tracing",

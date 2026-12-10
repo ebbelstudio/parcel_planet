@@ -72,6 +72,465 @@ Buy land: joined rectangles in grid rows and columns of a city (metres east and 
 }
 ```
 
+### `build.wall`
+
+Draw a wall piece between two points of the 1 m grid on an own lot or site, at 0, 45 or 90 degrees. A closed run of walls is a room. Cost is booked on confirmation.
+
+```json
+{
+  "build.wall": {
+    "on": {
+      "lot": 0
+    },
+    "floor": 0,
+    "from": {
+      "x_m": 0,
+      "y_m": 0
+    },
+    "to": {
+      "x_m": 24,
+      "y_m": 0
+    },
+    "kind": "brick"
+  }
+}
+```
+
+### `build.remove_wall`
+
+Remove a wall piece. Rooms it closed open up again.
+
+```json
+{
+  "build.remove_wall": {
+    "wall": 3
+  }
+}
+```
+
+### `build.room_kind`
+
+Give a room its kind and style (hall, store, counter room, office, ...).
+
+```json
+{
+  "build.room_kind": {
+    "room": 1,
+    "kind": "hall"
+  }
+}
+```
+
+### `build.opening`
+
+Put an opening (door, window, roller door, dock gate, shop window) into a wall piece, at_m metres from its start.
+
+```json
+{
+  "build.opening": {
+    "wall": 3,
+    "at_m": 4,
+    "kind": "dock_gate"
+  }
+}
+```
+
+### `build.floor`
+
+Add a floor on top of a site (up to four).
+
+```json
+{
+  "build.floor": {
+    "site": 1
+  }
+}
+```
+
+### `build.yard`
+
+Lay out an outdoor area: yard, parking, drive, fence, barrier, gatehouse, container yard, rail siding.
+
+```json
+{
+  "build.yard": {
+    "on": {
+      "site": 1
+    },
+    "rect": {
+      "x_m": 0,
+      "y_m": -20,
+      "w_m": 30,
+      "h_m": 20
+    },
+    "kind": "parking"
+  }
+}
+```
+
+### `build.floor_height`
+
+Set the height of a floor in whole metres (3 to 12).
+
+```json
+{
+  "build.floor_height": {
+    "site": 1,
+    "floor": 0,
+    "height_m": 6
+  }
+}
+```
+
+### `site.auto_fit`
+
+Fit out an acceptance point by itself: counters, shelves and waiting area for the space. Not for sites with sorting.
+
+```json
+{
+  "site.auto_fit": {
+    "site": 2,
+    "room": null
+  }
+}
+```
+
+### `site.rent`
+
+Rent a counter in a kiosk or shop (commission per shipment) or a whole empty shop (rent per day, ground floor only).
+
+```json
+{
+  "site.rent": {
+    "building": 42,
+    "kind": "counter"
+  }
+}
+```
+
+### `site.close`
+
+Close a site: end the rent or stop using an own building.
+
+```json
+{
+  "site.close": {
+    "site": 2
+  }
+}
+```
+
+### `route.set`
+
+Override the stop list of a tour.
+
+```json
+{
+  "route.set": {
+    "tour": 0,
+    "stops": [
+      {
+        "site": 2
+      },
+      {
+        "building": 42
+      }
+    ]
+  }
+}
+```
+
+### `line.set`
+
+Create a line (line: null) or change one: sites at both ends, mode of transport, departures and cut-off before each departure.
+
+```json
+{
+  "line.set": {
+    "line": null,
+    "from": 1,
+    "to": 4,
+    "mode": "road",
+    "departures": [
+      {
+        "minute": 1320,
+        "weekdays": 127
+      }
+    ],
+    "cutoff_minutes": 30
+  }
+}
+```
+
+### `sortplan.set`
+
+Set the destination of chutes of a site's sorting plan.
+
+```json
+{
+  "sortplan.set": {
+    "site": 1,
+    "chutes": [
+      {
+        "chute": 0,
+        "target": {
+          "district": 1
+        }
+      },
+      {
+        "chute": 1,
+        "target": "rest"
+      }
+    ]
+  }
+}
+```
+
+### `slot.book`
+
+Book places on a public ship, train or plane.
+
+```json
+{
+  "slot.book": {
+    "mode": "sea",
+    "voyage": 7,
+    "slots": 2
+  }
+}
+```
+
+### `contract.offer`
+
+Offer one leg of the chain as a contract to other firms: leg, time window, quantity, payment and penalty.
+
+```json
+{
+  "contract.offer": {
+    "leg": {
+      "kind": "container_run",
+      "from": 1,
+      "to": 9
+    },
+    "window": {
+      "first_day": 3,
+      "last_day": 30,
+      "start_minute": 360,
+      "end_minute": 600
+    },
+    "parcels": 400,
+    "payment": 120000,
+    "penalty": 40000
+  }
+}
+```
+
+### `contract.accept`
+
+Take an offered contract; the firm becomes the carrier of that leg.
+
+```json
+{
+  "contract.accept": {
+    "contract": 0
+  }
+}
+```
+
+### `handover.agree`
+
+Agree a fixed rate per shipment handed over to another firm.
+
+```json
+{
+  "handover.agree": {
+    "partner": 1,
+    "rate": 350
+  }
+}
+```
+
+### `staff.hire`
+
+Fill a post of a site for a shift; a citizen of the town takes the job.
+
+```json
+{
+  "staff.hire": {
+    "site": 1,
+    "post": 3,
+    "shift": {
+      "start_minute": 1320,
+      "minutes": 480,
+      "weekdays": 63
+    }
+  }
+}
+```
+
+### `grid.place`
+
+Place a part of the grid editor in a room or yard.
+
+```json
+{
+  "grid.place": {
+    "site": 1,
+    "part": "conveyor",
+    "at": {
+      "x_m": 4,
+      "y_m": 2,
+      "floor": 0,
+      "level": 0
+    },
+    "quarter_turns": 1
+  }
+}
+```
+
+### `grid.remove`
+
+Remove a placed part.
+
+```json
+{
+  "grid.remove": {
+    "site": 1,
+    "part": 5
+  }
+}
+```
+
+### `grid.rotate`
+
+Turn a placed part by a quarter.
+
+```json
+{
+  "grid.rotate": {
+    "site": 1,
+    "part": 5
+  }
+}
+```
+
+### `grid.move`
+
+Move a placed part.
+
+```json
+{
+  "grid.move": {
+    "site": 1,
+    "part": 5,
+    "to": {
+      "x_m": 6,
+      "y_m": 2,
+      "floor": 0,
+      "level": 0
+    }
+  }
+}
+```
+
+### `grid.draw_line`
+
+Draw a line of parts (a belt) from one cell to another.
+
+```json
+{
+  "grid.draw_line": {
+    "site": 1,
+    "part": "conveyor",
+    "from": {
+      "x_m": 0,
+      "y_m": 0,
+      "floor": 0,
+      "level": 0
+    },
+    "to": {
+      "x_m": 12,
+      "y_m": 0,
+      "floor": 0,
+      "level": 0
+    }
+  }
+}
+```
+
+### `grid.apply_blueprint`
+
+Insert a shipped or saved template with hull and parts.
+
+```json
+{
+  "grid.apply_blueprint": {
+    "site": 1,
+    "blueprint": "post_shop",
+    "at": {
+      "x_m": 0,
+      "y_m": 0,
+      "floor": 0,
+      "level": 0
+    },
+    "quarter_turns": 0
+  }
+}
+```
+
+### `firm.set_brand`
+
+Choose how the firm shows itself: colour only or colour and logo.
+
+```json
+{
+  "firm.set_brand": {
+    "style": "color_and_logo",
+    "color_rgb": 12599328
+  }
+}
+```
+
+### `site.set_paint`
+
+Paint the colour band, the roof or the whole building in the firm colour.
+
+```json
+{
+  "site.set_paint": {
+    "site": 1,
+    "scope": "roof"
+  }
+}
+```
+
+### `site.save_template`
+
+Save a site with hull and parts as a template for other lots.
+
+```json
+{
+  "site.save_template": {
+    "site": 1,
+    "name": "Filiale Nord"
+  }
+}
+```
+
+### `unit.buy`
+
+Buy containers (letter trays, roll cages, containers) for a site.
+
+```json
+{
+  "unit.buy": {
+    "site": 1,
+    "kind": "roll_cage",
+    "count": 20
+  }
+}
+```
+
 ## Ablehnungen
 
 | Code | Text-Schlüssel |
@@ -99,6 +558,57 @@ Buy land: joined rectangles in grid rows and columns of a city (metres east and 
 | `lot.buy.no_country` | `reject-lot-buy-no-country` |
 | `lot.buy.no_license` | `reject-lot-buy-no-license` |
 | `lot.buy.insufficient_funds` | `reject-lot-buy-insufficient-funds` |
+| `command.not_implemented` | `reject-command-not-implemented` |
+| `command.unknown_site` | `reject-command-unknown-site` |
+| `command.unknown_room` | `reject-command-unknown-room` |
+| `command.unknown_wall` | `reject-command-unknown-wall` |
+| `command.unknown_tour` | `reject-command-unknown-tour` |
+| `command.unknown_line` | `reject-command-unknown-line` |
+| `command.unknown_voyage` | `reject-command-unknown-voyage` |
+| `command.unknown_contract` | `reject-command-unknown-contract` |
+| `command.unknown_partner` | `reject-command-unknown-partner` |
+| `command.unknown_part` | `reject-command-unknown-part` |
+| `command.unknown_lot` | `reject-command-unknown-lot` |
+| `command.not_owner` | `reject-command-not-owner` |
+| `build.wall.bad_angle` | `reject-build-wall-bad-angle` |
+| `build.wall.zero_length` | `reject-build-wall-zero-length` |
+| `build.wall.not_own_ground` | `reject-build-wall-not-own-ground` |
+| `build.wall.rented_hull` | `reject-build-wall-rented-hull` |
+| `build.wall.unknown_kind` | `reject-build-wall-unknown-kind` |
+| `build.wall.insufficient_funds` | `reject-build-wall-insufficient-funds` |
+| `build.remove_wall.rented_hull` | `reject-build-remove-wall-rented-hull` |
+| `build.room_kind.unknown_kind` | `reject-build-room-kind-unknown-kind` |
+| `build.room_kind.insufficient_funds` | `reject-build-room-kind-insufficient-funds` |
+| `build.opening.outside_wall` | `reject-build-opening-outside-wall` |
+| `build.opening.unknown_kind` | `reject-build-opening-unknown-kind` |
+| `build.opening.rented_hull` | `reject-build-opening-rented-hull` |
+| `build.opening.insufficient_funds` | `reject-build-opening-insufficient-funds` |
+| `build.floor.too_many_floors` | `reject-build-floor-too-many-floors` |
+| `build.floor.rented_hull` | `reject-build-floor-rented-hull` |
+| `build.floor.insufficient_funds` | `reject-build-floor-insufficient-funds` |
+| `build.floor_height.out_of_range` | `reject-build-floor-height-out-of-range` |
+| `build.yard.not_own_ground` | `reject-build-yard-not-own-ground` |
+| `build.yard.unknown_kind` | `reject-build-yard-unknown-kind` |
+| `build.yard.insufficient_funds` | `reject-build-yard-insufficient-funds` |
+| `site.auto_fit.has_sorting` | `reject-site-auto-fit-has-sorting` |
+| `site.rent.not_for_rent` | `reject-site-rent-not-for-rent` |
+| `site.rent.insufficient_funds` | `reject-site-rent-insufficient-funds` |
+| `line.set.same_site` | `reject-line-set-same-site` |
+| `sortplan.set.unknown_chute` | `reject-sortplan-set-unknown-chute` |
+| `slot.book.no_free_slot` | `reject-slot-book-no-free-slot` |
+| `slot.book.insufficient_funds` | `reject-slot-book-insufficient-funds` |
+| `contract.offer.bad_window` | `reject-contract-offer-bad-window` |
+| `contract.accept.not_open` | `reject-contract-accept-not-open` |
+| `handover.agree.self` | `reject-handover-agree-self` |
+| `staff.hire.post_taken` | `reject-staff-hire-post-taken` |
+| `staff.hire.insufficient_funds` | `reject-staff-hire-insufficient-funds` |
+| `grid.place.unknown_part` | `reject-grid-place-unknown-part` |
+| `grid.place.blocked` | `reject-grid-place-blocked` |
+| `grid.place.wrong_room` | `reject-grid-place-wrong-room` |
+| `grid.place.insufficient_funds` | `reject-grid-place-insufficient-funds` |
+| `grid.apply_blueprint.unknown_blueprint` | `reject-grid-apply-blueprint-unknown-blueprint` |
+| `unit.buy.unknown_kind` | `reject-unit-buy-unknown-kind` |
+| `unit.buy.insufficient_funds` | `reject-unit-buy-insufficient-funds` |
 
 ## Events
 
@@ -273,6 +783,757 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
     "citizen": 5,
     "at": 42,
     "purpose": "work"
+  }
+}
+```
+
+### `parcel.created`
+
+```json
+{
+  "parcel.created": {
+    "parcel": 77,
+    "at": {
+      "citizen": 5
+    },
+    "carrier": 0,
+    "tier": "s",
+    "add_ons": [
+      "fragile"
+    ],
+    "sender": {
+      "kind": {
+        "citizen": 5
+      },
+      "address": 10,
+      "post_code": {
+        "country": 0,
+        "district": 3,
+        "quarter": 12
+      }
+    },
+    "recipient": {
+      "kind": {
+        "citizen": 9
+      },
+      "address": 61,
+      "post_code": {
+        "country": 0,
+        "district": 3,
+        "quarter": 12
+      }
+    },
+    "cause": "gift",
+    "label": "handwritten",
+    "service": 0
+  }
+}
+```
+
+### `parcel.accepted`
+
+```json
+{
+  "parcel.accepted": {
+    "parcel": 77,
+    "at": {
+      "store": 2
+    },
+    "carrier": 0,
+    "site": 2
+  }
+}
+```
+
+### `parcel.accept.rejected`
+
+```json
+{
+  "parcel.accept.rejected": {
+    "parcel": 77,
+    "at": {
+      "citizen": 5
+    },
+    "carrier": 0,
+    "reason": "store_full",
+    "site": 2,
+    "service": 0
+  }
+}
+```
+
+### `parcel.collected`
+
+```json
+{
+  "parcel.collected": {
+    "parcel": 77,
+    "at": {
+      "vehicle": 3
+    },
+    "carrier": 0,
+    "tour": 1
+  }
+}
+```
+
+### `parcel.scanned`
+
+```json
+{
+  "parcel.scanned": {
+    "parcel": 77,
+    "at": {
+      "part": {
+        "site": 1,
+        "part": 12
+      }
+    },
+    "carrier": 0,
+    "read": false
+  }
+}
+```
+
+### `parcel.missorted`
+
+```json
+{
+  "parcel.missorted": {
+    "parcel": 77,
+    "at": {
+      "unit": 30
+    },
+    "carrier": 0,
+    "target": {
+      "site": 5
+    }
+  }
+}
+```
+
+### `parcel.sorted`
+
+```json
+{
+  "parcel.sorted": {
+    "parcel": 77,
+    "at": {
+      "unit": 31
+    },
+    "carrier": 0,
+    "target": {
+      "site": 4
+    }
+  }
+}
+```
+
+### `parcel.delivered`
+
+```json
+{
+  "parcel.delivered": {
+    "parcel": 77,
+    "at": {
+      "citizen": 9
+    },
+    "carrier": 0,
+    "kind": "handed_over"
+  }
+}
+```
+
+### `parcel.dropped`
+
+```json
+{
+  "parcel.dropped": {
+    "parcel": 77,
+    "at": {
+      "doorstep": 61
+    },
+    "carrier": 0
+  }
+}
+```
+
+### `parcel.stolen`
+
+```json
+{
+  "parcel.stolen": {
+    "parcel": 77,
+    "at": {
+      "citizen": 14
+    },
+    "carrier": 0,
+    "thief": 14
+  }
+}
+```
+
+### `parcel.damaged`
+
+```json
+{
+  "parcel.damaged": {
+    "parcel": 77,
+    "at": {
+      "doorstep": 61
+    },
+    "carrier": 0,
+    "condition": "damaged"
+  }
+}
+```
+
+### `parcel.returned`
+
+```json
+{
+  "parcel.returned": {
+    "parcel": 77,
+    "at": {
+      "store": 2
+    },
+    "carrier": 0
+  }
+}
+```
+
+### `parcel.lost`
+
+```json
+{
+  "parcel.lost": {
+    "parcel": 77,
+    "at": {
+      "vehicle": 3
+    },
+    "carrier": 0
+  }
+}
+```
+
+### `unit.closed`
+
+```json
+{
+  "unit.closed": {
+    "unit": 31,
+    "site": 1,
+    "target": {
+      "site": 4
+    },
+    "parcels": 48
+  }
+}
+```
+
+### `unit.loaded`
+
+```json
+{
+  "unit.loaded": {
+    "unit": 31,
+    "site": 1,
+    "into": {
+      "vehicle": 8
+    }
+  }
+}
+```
+
+### `unit.unloaded`
+
+```json
+{
+  "unit.unloaded": {
+    "unit": 31,
+    "site": 4,
+    "from": {
+      "vehicle": 8
+    }
+  }
+}
+```
+
+### `tour.started`
+
+```json
+{
+  "tour.started": {
+    "tour": 1,
+    "vehicle": 3,
+    "driver": 20
+  }
+}
+```
+
+### `tour.stop_done`
+
+```json
+{
+  "tour.stop_done": {
+    "tour": 1,
+    "stop": 4,
+    "parcels": 3
+  }
+}
+```
+
+### `tour.ended`
+
+```json
+{
+  "tour.ended": {
+    "tour": 1,
+    "left_over": 0
+  }
+}
+```
+
+### `line.departed`
+
+```json
+{
+  "line.departed": {
+    "line": 0,
+    "vehicle": 8,
+    "units": 6
+  }
+}
+```
+
+### `line.arrived`
+
+```json
+{
+  "line.arrived": {
+    "line": 0,
+    "vehicle": 8
+  }
+}
+```
+
+### `voyage.departed`
+
+```json
+{
+  "voyage.departed": {
+    "voyage": 7,
+    "mode": "sea",
+    "units": 12
+  }
+}
+```
+
+### `voyage.arrived`
+
+```json
+{
+  "voyage.arrived": {
+    "voyage": 7,
+    "mode": "sea",
+    "delay_ticks": 40
+  }
+}
+```
+
+### `customs.arrived`
+
+```json
+{
+  "customs.arrived": {
+    "unit": 50,
+    "country": 1,
+    "parcels": 300
+  }
+}
+```
+
+### `customs.cleared`
+
+```json
+{
+  "customs.cleared": {
+    "unit": 50,
+    "country": 1,
+    "fee": 45000,
+    "wait_ticks": 96
+  }
+}
+```
+
+### `customs.seized`
+
+```json
+{
+  "customs.seized": {
+    "parcel": 80,
+    "at": {
+      "unit": 50
+    },
+    "carrier": 0,
+    "country": 1
+  }
+}
+```
+
+### `handover.done`
+
+```json
+{
+  "handover.done": {
+    "parcel": 77,
+    "at": {
+      "store": 12
+    },
+    "from": 0,
+    "to": 2
+  }
+}
+```
+
+### `loyalty.changed`
+
+```json
+{
+  "loyalty.changed": {
+    "citizen": 9,
+    "firm": 0,
+    "change": -3,
+    "reason": "late"
+  }
+}
+```
+
+### `build.wall_built`
+
+```json
+{
+  "build.wall_built": {
+    "site": 1,
+    "wall": 3,
+    "floor": 0,
+    "length_m": 24
+  }
+}
+```
+
+### `build.wall_removed`
+
+```json
+{
+  "build.wall_removed": {
+    "site": 1,
+    "wall": 3
+  }
+}
+```
+
+### `build.room_changed`
+
+```json
+{
+  "build.room_changed": {
+    "site": 1,
+    "room": 1,
+    "kind": "hall",
+    "area_m2": 576
+  }
+}
+```
+
+### `build.opening_built`
+
+```json
+{
+  "build.opening_built": {
+    "site": 1,
+    "wall": 3,
+    "opening": 0,
+    "kind": "dock_gate"
+  }
+}
+```
+
+### `build.floor_added`
+
+```json
+{
+  "build.floor_added": {
+    "site": 1,
+    "floor": 1
+  }
+}
+```
+
+### `build.yard_built`
+
+```json
+{
+  "build.yard_built": {
+    "site": 1,
+    "yard": 0,
+    "kind": "parking"
+  }
+}
+```
+
+### `build.floor_height_changed`
+
+```json
+{
+  "build.floor_height_changed": {
+    "site": 1,
+    "floor": 0,
+    "height_m": 6
+  }
+}
+```
+
+### `site.fitted`
+
+```json
+{
+  "site.fitted": {
+    "site": 2,
+    "parts": 7
+  }
+}
+```
+
+### `site.rented`
+
+```json
+{
+  "site.rented": {
+    "firm": 0,
+    "site": 2,
+    "building": 42,
+    "kind": "counter"
+  }
+}
+```
+
+### `site.closed`
+
+```json
+{
+  "site.closed": {
+    "firm": 0,
+    "site": 2
+  }
+}
+```
+
+### `route.changed`
+
+```json
+{
+  "route.changed": {
+    "tour": 0,
+    "stops": 2
+  }
+}
+```
+
+### `line.changed`
+
+```json
+{
+  "line.changed": {
+    "line": 0,
+    "from": 1,
+    "to": 4
+  }
+}
+```
+
+### `sortplan.changed`
+
+```json
+{
+  "sortplan.changed": {
+    "site": 1,
+    "chutes": 2
+  }
+}
+```
+
+### `slot.booked`
+
+```json
+{
+  "slot.booked": {
+    "firm": 0,
+    "slot": 0,
+    "voyage": 7,
+    "slots": 2
+  }
+}
+```
+
+### `contract.offered`
+
+```json
+{
+  "contract.offered": {
+    "contract": 0,
+    "client": 1
+  }
+}
+```
+
+### `contract.accepted`
+
+```json
+{
+  "contract.accepted": {
+    "contract": 0,
+    "carrier": 0
+  }
+}
+```
+
+### `handover.agreed`
+
+```json
+{
+  "handover.agreed": {
+    "agreement": 0,
+    "firm": 0,
+    "partner": 1,
+    "rate": 350
+  }
+}
+```
+
+### `staff.hired`
+
+```json
+{
+  "staff.hired": {
+    "site": 1,
+    "post": 3,
+    "citizen": 20
+  }
+}
+```
+
+### `grid.part_placed`
+
+```json
+{
+  "grid.part_placed": {
+    "site": 1,
+    "part": 5,
+    "kind": "conveyor"
+  }
+}
+```
+
+### `grid.part_removed`
+
+```json
+{
+  "grid.part_removed": {
+    "site": 1,
+    "part": 5
+  }
+}
+```
+
+### `grid.part_rotated`
+
+```json
+{
+  "grid.part_rotated": {
+    "site": 1,
+    "part": 5
+  }
+}
+```
+
+### `grid.part_moved`
+
+```json
+{
+  "grid.part_moved": {
+    "site": 1,
+    "part": 5
+  }
+}
+```
+
+### `grid.line_drawn`
+
+```json
+{
+  "grid.line_drawn": {
+    "site": 1,
+    "parts": 12
+  }
+}
+```
+
+### `grid.blueprint_applied`
+
+```json
+{
+  "grid.blueprint_applied": {
+    "site": 1,
+    "blueprint": "post_shop",
+    "parts": 9
+  }
+}
+```
+
+### `firm.brand_changed`
+
+```json
+{
+  "firm.brand_changed": {
+    "firm": 0,
+    "style": "color_and_logo",
+    "color_rgb": 12599328
+  }
+}
+```
+
+### `site.painted`
+
+```json
+{
+  "site.painted": {
+    "site": 1,
+    "scope": "roof"
+  }
+}
+```
+
+### `site.template_saved`
+
+```json
+{
+  "site.template_saved": {
+    "site": 1,
+    "template": 0
+  }
+}
+```
+
+### `unit.bought`
+
+```json
+{
+  "unit.bought": {
+    "firm": 0,
+    "site": 1,
+    "kind": "roll_cage",
+    "count": 20
   }
 }
 ```
@@ -737,3 +1998,239 @@ Lots a firm owns: city, country, frame, rectangles, area, price paid and the tic
 {"firm": 0}
 ```
 
+### `query.parcel.trace`
+
+Shipment chain: every station of a shipment with tick, place, carrier and cause (ParcelTraceView). Public.
+
+```json
+{"parcel": 77}
+```
+
+### `query.parcel.list`
+
+Shipment chain: shipments filtered by place (at), state and service (ParcelListView); all filters optional. Public.
+
+```json
+{"at": {"store": 2}, "state": "accepted", "service": 0}
+```
+
+### `query.citizen.parcels`
+
+Shipment chain: shipments a citizen sent and receives (CitizenParcelsView). Public.
+
+```json
+{"citizen": 5}
+```
+
+### `query.chain.stats`
+
+Shipment chain: transit times, backlogs and losses per firm and country (ChainStatsView). Public.
+
+```json
+{}
+```
+
+### `query.site.info`
+
+Shipment chain: roles, store, posts, throughput and backlog of a site (SiteInfoView). Private to the firm.
+
+```json
+{"site": 1}
+```
+
+### `query.site.sortplan`
+
+Shipment chain: chutes of a site and their destinations (SortplanView). Private to the firm.
+
+```json
+{"site": 1}
+```
+
+### `query.firm.network`
+
+Shipment chain: sites, lines and timetables of a firm (FirmNetworkView). Private to the firm.
+
+```json
+{"firm": 0}
+```
+
+### `query.route.table`
+
+Shipment chain: routing table of a site, per destination postal code the next site and departure (RouteTableView). Private to the firm.
+
+```json
+{"site": 1}
+```
+
+### `query.tour.info`
+
+Shipment chain: stop list, vehicle, driver and progress of a tour (TourInfoView). Private to the firm.
+
+```json
+{"tour": 1}
+```
+
+### `query.unit.info`
+
+Shipment chain: kind, state, destination, place and content of a container (UnitInfoView). Private to the firm.
+
+```json
+{"unit": 31}
+```
+
+### `query.voyage.list`
+
+Shipment chain: trips of the public shipping line, railway and airline with free places (VoyageListView); mode optional. Public.
+
+```json
+{"mode": "sea"}
+```
+
+### `query.contract.list`
+
+Shipment chain: open and running contracts between firms (ContractListView); firm optional. Public.
+
+```json
+{"firm": 0}
+```
+
+### `query.firm.agreements`
+
+Shipment chain: standing agreements of a firm with fixed rates (FirmAgreementsView). Private to the firm.
+
+```json
+{"firm": 0}
+```
+
+### `query.site.check`
+
+Shipment chain: findings of the building check of a site (SiteCheckView). Private to the firm.
+
+```json
+{"site": 1}
+```
+
+### `query.build.preview`
+
+Shipment chain: length, closed room area, cost and findings of a wall before build.wall (BuildPreviewView). Private to the firm.
+
+```json
+{"firm": 0, "on": {"lot": 0}, "floor": 0, "from": {"x_m": 0, "y_m": 0}, "to": {"x_m": 24, "y_m": 0}, "kind": "brick"}
+```
+
+## Sendungskette: Besitz der Namen
+
+Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `crates/sim/src/chain/` (`chain::OWNERS`). Ablehnungscodes gehören der Spur ihres Kommandos, `command.*` der Spur 0. Rümpfe lehnen mit `command.not_implemented` ab, Abfragen liefern `implemented: false`.
+
+| Name | Art | Spur | Datei | Sichtbar |
+| --- | --- | --- | --- | --- |
+| `build.wall` | Kommando | K | `build.rs` |  |
+| `build.remove_wall` | Kommando | K | `build.rs` |  |
+| `build.room_kind` | Kommando | K | `build.rs` |  |
+| `build.opening` | Kommando | K | `build.rs` |  |
+| `build.floor` | Kommando | K | `build.rs` |  |
+| `build.yard` | Kommando | K | `build.rs` |  |
+| `build.floor_height` | Kommando | K | `build.rs` |  |
+| `site.auto_fit` | Kommando | K | `build.rs` |  |
+| `site.rent` | Kommando | B | `site.rs` |  |
+| `site.close` | Kommando | B | `site.rs` |  |
+| `route.set` | Kommando | C | `tour.rs` |  |
+| `line.set` | Kommando | G | `line.rs` |  |
+| `sortplan.set` | Kommando | E | `sorting.rs` |  |
+| `slot.book` | Kommando | H | `voyage.rs` |  |
+| `contract.offer` | Kommando | I | `contract.rs` |  |
+| `contract.accept` | Kommando | I | `contract.rs` |  |
+| `handover.agree` | Kommando | I | `handover.rs` |  |
+| `staff.hire` | Kommando | B | `staff.rs` |  |
+| `grid.place` | Kommando | K | `build.rs` |  |
+| `grid.remove` | Kommando | K | `build.rs` |  |
+| `grid.rotate` | Kommando | K | `build.rs` |  |
+| `grid.move` | Kommando | K | `build.rs` |  |
+| `grid.draw_line` | Kommando | K | `build.rs` |  |
+| `grid.apply_blueprint` | Kommando | K | `build.rs` |  |
+| `firm.set_brand` | Kommando | B | `site.rs` |  |
+| `site.set_paint` | Kommando | K | `build.rs` |  |
+| `site.save_template` | Kommando | K | `build.rs` |  |
+| `unit.buy` | Kommando | E | `units.rs` |  |
+| `parcel.created` | Event | A | `parcel.rs` |  |
+| `parcel.accepted` | Event | B | `counter.rs` |  |
+| `parcel.accept.rejected` | Event | B | `counter.rs` |  |
+| `parcel.collected` | Event | C | `tour.rs` |  |
+| `parcel.scanned` | Event | E | `sorting.rs` |  |
+| `parcel.missorted` | Event | E | `sorting.rs` |  |
+| `parcel.sorted` | Event | E | `sorting.rs` |  |
+| `parcel.delivered` | Event | C | `delivery.rs` |  |
+| `parcel.dropped` | Event | C | `delivery.rs` |  |
+| `parcel.stolen` | Event | C | `delivery.rs` |  |
+| `parcel.damaged` | Event | C | `delivery.rs` |  |
+| `parcel.returned` | Event | C | `delivery.rs` |  |
+| `parcel.lost` | Event | A | `parcel.rs` |  |
+| `unit.closed` | Event | E | `units.rs` |  |
+| `unit.loaded` | Event | E | `units.rs` |  |
+| `unit.unloaded` | Event | E | `units.rs` |  |
+| `tour.started` | Event | C | `tour.rs` |  |
+| `tour.stop_done` | Event | C | `tour.rs` |  |
+| `tour.ended` | Event | C | `tour.rs` |  |
+| `line.departed` | Event | G | `line.rs` |  |
+| `line.arrived` | Event | G | `line.rs` |  |
+| `voyage.departed` | Event | H | `voyage.rs` |  |
+| `voyage.arrived` | Event | H | `voyage.rs` |  |
+| `customs.arrived` | Event | H | `border.rs` |  |
+| `customs.cleared` | Event | H | `border.rs` |  |
+| `customs.seized` | Event | H | `border.rs` |  |
+| `handover.done` | Event | I | `handover.rs` |  |
+| `loyalty.changed` | Event | C | `delivery.rs` |  |
+| `build.wall_built` | Event | K | `build.rs` |  |
+| `build.wall_removed` | Event | K | `build.rs` |  |
+| `build.room_changed` | Event | K | `build.rs` |  |
+| `build.opening_built` | Event | K | `build.rs` |  |
+| `build.floor_added` | Event | K | `build.rs` |  |
+| `build.yard_built` | Event | K | `build.rs` |  |
+| `build.floor_height_changed` | Event | K | `build.rs` |  |
+| `site.fitted` | Event | K | `build.rs` |  |
+| `site.rented` | Event | B | `site.rs` |  |
+| `site.closed` | Event | B | `site.rs` |  |
+| `route.changed` | Event | C | `tour.rs` |  |
+| `line.changed` | Event | G | `line.rs` |  |
+| `sortplan.changed` | Event | E | `sorting.rs` |  |
+| `slot.booked` | Event | H | `voyage.rs` |  |
+| `contract.offered` | Event | I | `contract.rs` |  |
+| `contract.accepted` | Event | I | `contract.rs` |  |
+| `handover.agreed` | Event | I | `handover.rs` |  |
+| `staff.hired` | Event | B | `staff.rs` |  |
+| `grid.part_placed` | Event | K | `build.rs` |  |
+| `grid.part_removed` | Event | K | `build.rs` |  |
+| `grid.part_rotated` | Event | K | `build.rs` |  |
+| `grid.part_moved` | Event | K | `build.rs` |  |
+| `grid.line_drawn` | Event | K | `build.rs` |  |
+| `grid.blueprint_applied` | Event | K | `build.rs` |  |
+| `firm.brand_changed` | Event | B | `site.rs` |  |
+| `site.painted` | Event | K | `build.rs` |  |
+| `site.template_saved` | Event | K | `build.rs` |  |
+| `unit.bought` | Event | E | `units.rs` |  |
+| `parcel.trace` | Abfrage | A | `parcel.rs` | öffentlich |
+| `parcel.list` | Abfrage | A | `parcel.rs` | öffentlich |
+| `citizen.parcels` | Abfrage | A | `parcel.rs` | öffentlich |
+| `chain.stats` | Abfrage | A | `parcel.rs` | öffentlich |
+| `site.info` | Abfrage | B | `site.rs` | eigene Firma |
+| `site.sortplan` | Abfrage | E | `sorting.rs` | eigene Firma |
+| `firm.network` | Abfrage | G | `network.rs` | eigene Firma |
+| `route.table` | Abfrage | G | `network.rs` | eigene Firma |
+| `tour.info` | Abfrage | C | `tour.rs` | eigene Firma |
+| `unit.info` | Abfrage | E | `units.rs` | eigene Firma |
+| `voyage.list` | Abfrage | H | `voyage.rs` | öffentlich |
+| `contract.list` | Abfrage | I | `contract.rs` | öffentlich |
+| `firm.agreements` | Abfrage | I | `handover.rs` | eigene Firma |
+| `site.check` | Abfrage | K | `build.rs` | eigene Firma |
+| `build.preview` | Abfrage | K | `build.rs` | eigene Firma |
+
+### Offen: Handlungen ohne Namen
+
+Der Thread der Spur 0 legt sie an, sobald die Spur sie braucht.
+
+- Spur B: staff: dismiss, change shift
+- Spur B: site: opening hours
+- Spur C: delivery districts by hand
+- Spur I: contract: withdraw
+- Spur I: agreement: cancel
+- Spur O: auction bid after the state post's liquidation

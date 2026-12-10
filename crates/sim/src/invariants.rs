@@ -35,6 +35,11 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0009", "walk.safe"),
     ("E-SIM-0010", "traffic.red_light"),
     ("E-SIM-0011", "parking.stand"),
+    // shipment chain (docs/specs/sendungskette.md, "Die Sendung")
+    ("E-SIM-0012", "parcel.one_place"),
+    ("E-SIM-0013", "parcel.no_silent_change"),
+    ("E-SIM-0014", "capacity.respected"),
+    ("E-SIM-0015", "chain.money_booked"),
 ];
 
 impl Game {
@@ -50,6 +55,7 @@ impl Game {
         self.check_traffic(&mut out);
         self.check_walks(&mut out);
         self.check_parking(&mut out);
+        crate::chain::invariants(self, &mut out);
         for v in &out {
             tracing::error!(
                 system = "sim",
@@ -63,7 +69,7 @@ impl Game {
         out
     }
 
-    fn violation(
+    pub(crate) fn violation(
         &self,
         out: &mut Vec<InvariantViolation>,
         code: &'static str,

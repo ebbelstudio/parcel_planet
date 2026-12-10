@@ -10,6 +10,7 @@
 #![deny(clippy::float_arithmetic)]
 
 pub mod cars;
+pub mod chain;
 pub mod citizens;
 pub mod clock;
 pub mod customs;
@@ -20,8 +21,8 @@ pub mod land;
 pub mod license;
 pub mod localtime;
 mod query;
-mod query_globe;
 mod query_blueprint;
+mod query_globe;
 mod query_grid;
 mod query_lots;
 mod query_roads;

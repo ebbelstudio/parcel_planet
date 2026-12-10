@@ -73,6 +73,95 @@ numeric_id!(
     u64
 );
 
+// ----- shipment chain (docs/specs/sendungskette.md) -----
+
+numeric_id!(
+    /// A site of a firm: own land with rooms and parts, a rented shop, a
+    /// rented counter or a mailbox on the sidewalk.
+    SiteId,
+    u32
+);
+numeric_id!(
+    /// A container of a firm: letter tray, roll cage or shipping container.
+    UnitId,
+    u64
+);
+numeric_id!(
+    /// A pickup or delivery tour with its stop list.
+    TourId,
+    u32
+);
+numeric_id!(
+    /// A line: a scheduled run of a firm between two sites.
+    LineId,
+    u32
+);
+numeric_id!(
+    /// One trip of a public ship, train or plane on its timetable.
+    VoyageId,
+    u32
+);
+numeric_id!(
+    /// An order between two firms for one leg of the chain.
+    ContractId,
+    u32
+);
+numeric_id!(
+    /// A room: a closed run of walls on one floor of a site.
+    RoomId,
+    u32
+);
+numeric_id!(
+    /// One wall piece between two points of the 1 m grid.
+    WallId,
+    u32
+);
+numeric_id!(
+    /// An opening (door, window, gate) in a wall piece.
+    OpeningId,
+    u32
+);
+numeric_id!(
+    /// An outdoor area of a site: yard, parking, drive, fence.
+    YardId,
+    u32
+);
+numeric_id!(
+    /// Floor number of a site, 0 = ground floor.
+    FloorNo,
+    u8
+);
+numeric_id!(
+    /// A post (Stelle): one work place for one citizen per shift.
+    PostId,
+    u32
+);
+numeric_id!(
+    /// A chute (or other destination) of a site's sorting plan.
+    ChuteId,
+    u16
+);
+numeric_id!(
+    /// A placed part of a site's facilities (a counter, a belt, a crane).
+    PartNo,
+    u32
+);
+numeric_id!(
+    /// A booking of places on a ship, train or plane.
+    SlotId,
+    u32
+);
+numeric_id!(
+    /// A standing agreement between two firms (fixed rate per shipment).
+    AgreementId,
+    u32
+);
+numeric_id!(
+    /// A building template a firm saved from one of its sites.
+    TemplateId,
+    u32
+);
+
 /// Error for a content id that breaks the naming rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InvalidContentId(pub String);
@@ -181,6 +270,32 @@ content_id!(
     GridPartId
 );
 
+content_id!(
+    /// A room kind with style and allowed parts (content data of track J).
+    RoomKindId
+);
+content_id!(
+    /// An outdoor area kind: yard, parking, fence (content data of track J).
+    YardKindId
+);
+content_id!(
+    /// A wall kind (content data of track J).
+    WallKindId
+);
+content_id!(
+    /// An opening kind (door, window, roller door, dock gate, shop window),
+    /// content data of track J.
+    OpeningKindId
+);
+content_id!(
+    /// A container kind (letter tray, roll cage, container), from `content/units/`.
+    UnitKindId
+);
+content_id!(
+    /// A shipped building template, from `content/blueprints/`.
+    BlueprintId
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,6 +309,22 @@ mod tests {
         assert!(!is_valid_content_id("post-van"));
         assert!(!is_valid_content_id("1van"));
         assert!(VehicleModelId::new("bad id").is_err());
+    }
+
+    /// Sendungskette 0-01: every chain id is its own type, a bare number in
+    /// JSON and has an index.
+    #[test]
+    fn chain_ids_are_bare_numbers() {
+        assert_eq!(serde_json::to_string(&SiteId(3)).unwrap(), "3");
+        assert_eq!(serde_json::to_string(&UnitId(4)).unwrap(), "4");
+        assert_eq!(serde_json::to_string(&TourId(5)).unwrap(), "5");
+        assert_eq!(serde_json::to_string(&LineId(6)).unwrap(), "6");
+        assert_eq!(serde_json::to_string(&VoyageId(7)).unwrap(), "7");
+        assert_eq!(serde_json::to_string(&ContractId(8)).unwrap(), "8");
+        assert_eq!(
+            SiteId(3).index() + UnitId(4).index() + ContractId(8).index(),
+            15
+        );
     }
 
     #[test]

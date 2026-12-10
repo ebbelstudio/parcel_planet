@@ -215,6 +215,32 @@
         summary: "Parkendes Auto nicht auf seinem Stellplatz (parking.stand).",
         details: "Ein Stellplatz liegt auf der Fahrbahn, zwei Autos stehen auf einem Stellplatz, ein Auto steht auf einer Busbucht oder im Hof bzw. in der Garage eines fremden Hauses, oder Auto und Stellplatz verweisen nicht aufeinander. Stellplätze in engine/townkit/src/parking.rs, Vergabe in crates/sim/src/game.rs (take_stand) prüfen.",
     ),
+    // Sendungskette: E-SIM-0012 bis E-SIM-0015 gelten für alle Spuren. Eigene Codes je Spur
+    // ab E-SIM-0100 in Blöcken zu 20: A 0100, B 0120, C 0140, E 0160, G 0180, H 0200, I 0220, K 0240, O 0260.
+    (
+        code: "E-SIM-0012",
+        system: "sim",
+        summary: "Sendung nicht an genau einem Ort (parcel.one_place).",
+        details: "Eine Sendung steht an keinem oder an mehr als einem Ort (Einwohner, Lager, Anlage, Behälter, Fahrzeug, Türschwelle, Hausbriefkasten). Den Ort ändert nur die Schnittstelle von Spur A in crates/sim/src/chain/parcel.rs; ihren Aufrufer im Verlauf (parcel.trace) suchen.",
+    ),
+    (
+        code: "E-SIM-0013",
+        system: "sim",
+        summary: "Sendung ohne Eintrag geändert (parcel.no_silent_change).",
+        details: "Ort oder Zustand einer Sendung hat sich geändert, ohne dass ein Eintrag im Verlauf und ein Event mit Ursache entstand. Änderung über die Schnittstelle in crates/sim/src/chain/parcel.rs statt direkt am Feld.",
+    ),
+    (
+        code: "E-SIM-0014",
+        system: "sim",
+        summary: "Platz eines Lagers, Behälters oder Fahrzeugs überschritten (capacity.respected).",
+        details: "Mehr Sendungen in einem Lager, Behälter oder Fahrzeug als sein Platz zulässt. Platzprüfung der Zuordnung in crates/sim/src/chain/mod.rs und den Aufrufer der Spur (B, C, E) prüfen.",
+    ),
+    (
+        code: "E-SIM-0015",
+        system: "sim",
+        summary: "Geld der Kette ohne Buchung (chain.money_booked).",
+        details: "Porto, Miete, Lohn, Gebühr oder Vertragszahlung der Sendungskette ohne Buchung zwischen zwei Konten im Hauptbuch. Buchung über das vorhandene Hauptbuch statt direkter Änderung des Kontostands.",
+    ),
     (
         code: "E-UI-0001",
         system: "ui",

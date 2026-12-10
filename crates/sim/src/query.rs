@@ -285,6 +285,9 @@ impl Game {
                 "handled_citizen_events": self.handled_citizen_events(),
                 "sim_memory_bytes": self.memory_estimate(),
             })),
+            chain if protocol::chain::is_chain_query(chain) => {
+                crate::chain::query(self, chain, viewer, args)
+            }
             other => Err(QueryError::Unknown(other.to_string())),
         }
     }

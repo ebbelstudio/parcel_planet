@@ -27,7 +27,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Format version of save games. Bump with a converter when `State` changes.
-pub const SAVE_FORMAT_VERSION: u16 = 14;
+/// The tracks of the shipment chain raise their own part (`chain::FORMAT_VERSION`).
+pub const SAVE_FORMAT_VERSION: u16 = 15 + crate::chain::FORMAT_VERSION;
 
 // Keys for stateless citizen rolls.
 const ROLL_WORK_START: u64 = 1;
@@ -132,6 +133,8 @@ pub struct State {
     pub licensing: Licensing,
     /// Land bought with the lot tool (`estate`), by id.
     pub lots: Vec<crate::estate::Lot>,
+    /// The shipment chain, one part per track (`chain`).
+    pub chain: crate::chain::ChainState,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -333,6 +336,7 @@ impl Game {
             ledger: Ledger::default(),
             licensing: Licensing::default(),
             lots: Vec::new(),
+            chain: Default::default(),
         };
         state.cars = Cars::assign(
             &mut state.citizens,
@@ -427,6 +431,7 @@ impl Game {
             let day = game.local.day(city, Tick::ZERO);
             game.schedule_day(c, day, Tick::ZERO);
         }
+        crate::chain::world_generated(&mut game);
         Ok((game, events))
     }
 
@@ -572,6 +577,7 @@ impl Game {
             &setup.worldgen,
             &setup.planet,
             save.state.cities.len() as u16,
+            setup.countries,
             Some(save.state.planet_attempt),
         )?);
         let found = land.world.checksum();
@@ -895,6 +901,10 @@ impl Game {
                     },
                 );
             }
+            chain => {
+                let out = crate::chain::apply(self, firm, cause, chain)?;
+                self.emit_chain(tick, out, &mut events);
+            }
         }
         Ok(events)
     }
@@ -925,6 +935,10 @@ impl Game {
         }
         self.handled_citizen_events += due.len() as u64;
         self.due = due;
+
+        let mut chain_out = Vec::new();
+        crate::chain::step(self, tick, &mut chain_out);
+        self.emit_chain(tick, chain_out, &mut events);
         events
     }
 
@@ -1082,6 +1096,22 @@ impl Game {
                     },
                 ),
             };
+        }
+
+        let mut chain_out = Vec::new();
+        crate::chain::start_day(self, tick, day_event, &mut chain_out);
+        self.emit_chain(tick, chain_out, events);
+    }
+
+    /// Give the events of the shipment chain their ids and tick.
+    fn emit_chain(&mut self, tick: Tick, out: crate::chain::Out, events: &mut Vec<EventEnvelope>) {
+        let mut em = Emitter {
+            next_id: &mut self.state.next_event_id,
+            tick,
+            out: events,
+        };
+        for (cause, event) in out {
+            em.emit(cause, event);
         }
     }
 
