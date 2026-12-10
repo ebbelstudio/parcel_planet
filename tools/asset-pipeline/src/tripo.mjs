@@ -71,6 +71,19 @@ export function importTripo(id, glb, { task, model, credits } = {}) {
   return oriented;
 }
 
+/** tripo_budget.py: assets/raw/<id>/tripo.glb -> tripo_fit.glb with at most the template's target_polycount triangles. */
+export function fitBudget(id) {
+  const model = loadModel(id);
+  const src = join(rawDir(id), 'tripo.glb');
+  if (!existsSync(src)) throw new Error(`no ${src}: run tripo-import first`);
+  const out = join(rawDir(id), 'tripo_fit.glb');
+  const log = blender('tripo_budget.py', [src, out, String(model.target_polycount)]);
+  const line = log.split('\n').find((l) => l.startsWith('TRIPO_BUDGET '));
+  if (!line) throw new Error(`tripo_budget.py wrote no result:\n${log.slice(-2000)}`);
+  const [, before, after] = line.split(' ');
+  return { id, before: Number(before), after: Number(after), out };
+}
+
 /** kit_fit.py on assets/raw/<id>/tripo.glb -> assets/models/kit/<id>.glb and .blend. */
 export function fitKit(id) {
   if (!loadModel(id).kit) throw new Error(`${id} is no kit module (no block "kit")`);

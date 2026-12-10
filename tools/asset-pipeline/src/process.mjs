@@ -1,4 +1,4 @@
-// Stage 4: post-processing of a raw Meshy glb (replaces the Blender step of the spec).
+// Stage 4: post-processing of a raw glb from Tripo (tripo_fit.glb) or Meshy (meshy.glb) (replaces the Blender step of the spec).
 // Scale to target size, pivot bottom centre, front +Z, flat normals, texture snapped to the
 // palette at 512 px, firm colour materials, movable parts and sockets as named nodes.
 import { existsSync, mkdirSync } from 'node:fs';
@@ -89,7 +89,9 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
     return out;
   }
   const palette = Palette.load();
-  const rawPath = join(RAW_DIR, id, 'meshy.glb');
+  // A Tripo model fitted to its budget (tripo-fit) is newer than any Meshy raw model.
+  const fitted = join(RAW_DIR, id, 'tripo_fit.glb');
+  const rawPath = existsSync(fitted) ? fitted : join(RAW_DIR, id, 'meshy.glb');
   if (!existsSync(rawPath)) throw new Error(`${id}: no raw model at ${rawPath}`);
   const src = await io().read(rawPath);
   const { tris, textures } = await collectTriangles(src);

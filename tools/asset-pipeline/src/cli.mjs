@@ -15,6 +15,7 @@
 //   tripo-prompt  print the tripo_text_to_model request of a template (Tripo runs over Claude's MCP)
 //   tripo-import <id> <file.glb> [--task=..] [--model=..] [--credits=n]  raw copy, turned to +Z, logged
 //   dilate    fill the background between UV islands of finished models (in place; ids or --dir=veh)
+//   tripo-fit <id>...  tripo_budget.py: assets/raw/<id>/tripo.glb -> tripo_fit.glb within target_polycount
 //   kit       kit_fit.py: assets/raw/<id>/tripo.glb -> assets/models/kit/<id>.glb and .blend
 import { listModelIds } from './config.mjs';
 
@@ -145,6 +146,11 @@ switch (cmd) {
     const { importTripo } = await import('./tripo.mjs');
     const credits = flags.credits === undefined ? undefined : Number(flags.credits);
     console.log(importTripo(id, glb, { task: flags.task, model: flags.model, credits }));
+    break;
+  }
+  case 'tripo-fit': {
+    const { fitBudget } = await import('./tripo.mjs');
+    for (const id of ids) console.log(JSON.stringify(fitBudget(id)));
     break;
   }
   case 'kit': {
