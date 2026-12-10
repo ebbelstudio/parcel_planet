@@ -37,11 +37,10 @@ WorldStyle(
     // to 600 m); a chunk keeps its detail until near_m * hold.
     house_detail: (near_m: 600.0, hold: 1.15, chunks_per_frame: 2),
     // Nature the game scatters by the ids of the old model set is drawn by
-    // code-built stand-ins (ball trees, cone conifers, ball bushes).
+    // code-built stand-ins (ball trees, ball bushes); palm, umbrella tree and
+    // cactus follow with the countryside.
     model_swap: {
         "nat_tree": ["code_tree_medium_0", "code_tree_large_0", "code_tree_medium_1", "code_tree_small_0", "code_tree_large_1", "code_tree_medium_2", "code_tree_small_1", "code_tree_medium_3", "code_tree_large_2"],
-        "nat_tree_d": ["code_conifer_0", "code_conifer_1"],
-        "nat_tree_g": ["code_conifer_0", "code_conifer_1"],
         "nat_bush": ["code_bush_0", "code_bush_1", "code_bush_2"],
     },
     // Sunny midday light with short soft shadows and warm fill light (style

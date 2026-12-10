@@ -15,6 +15,9 @@ use procgen::building::Design;
 use procgen::mesh::Place;
 use procgen::Kit;
 
+/// A terrain chunk by its column and row.
+pub type Key = (usize, usize);
+
 /// One house of the kit where it stands in the scene.
 pub struct Placed {
     pub design: Design,
@@ -80,7 +83,7 @@ impl HouseLod {
 /// gets its full houses, at most `budget` chunks per call and the nearest
 /// first; a chunk beyond `near_m * hold` loses them. Between the two a
 /// chunk keeps what it has, so a camera at the edge does not flicker.
-pub fn plan(chunks: &[((usize, usize), Vec3, bool)], eye: Vec3, near_m: f32, hold: f32, budget: usize) -> (Vec<(usize, usize)>, Vec<(usize, usize)>) {
+pub fn plan(chunks: &[(Key, Vec3, bool)], eye: Vec3, near_m: f32, hold: f32, budget: usize) -> (Vec<Key>, Vec<Key>) {
     let mut build: Vec<(f32, (usize, usize))> = Vec::new();
     let mut drop = Vec::new();
     for &(key, centre, detailed) in chunks {
@@ -141,7 +144,7 @@ pub fn update(world: &mut World) {
                 world.entity_mut(e).despawn();
             }
             chunk.detail_triangles = 0;
-            let doors: Vec<_> = chunk.doors.drain(..).collect();
+            let doors = std::mem::take(&mut chunk.doors);
             if let Some(mut all) = world.get_resource_mut::<house_doors::HouseDoors>() {
                 for d in doors {
                     all.by_door.remove(&d);
