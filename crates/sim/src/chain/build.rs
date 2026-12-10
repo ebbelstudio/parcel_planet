@@ -4,27 +4,59 @@
 //! the track fills its bodies; names and fields are the contract of track 0
 //! (`protocol::chain::OWNERS`, `docs/katalog.md`).
 
+mod cost;
+mod model;
+#[cfg(test)]
+mod tests;
+
+pub use model::{BuiltSite, Ids, WallKey};
+
 use super::{Cx, Out, not_implemented, stub};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
-use protocol::chain::{BuildOn, BuildPreviewView, GridPoint, PaintScope, PartCell, SiteCheckView};
+use buildkit::{Kit, Rect, RejectCode as Rc, Shell};
+use protocol::chain::{
+    BuildFinding, BuildOn, BuildPreviewView, FindingRow, GridPoint, PaintScope, PartCell,
+    SiteCheckView,
+};
 use protocol::{
-    BlueprintId, EventId, FloorNo, GridPartId, LotRect, OpeningKindId, PartNo, Reject, RoomId,
-    RoomKindId, SiteId, Tick, WallId, WallKindId, YardKindId,
+    Account, BlueprintId, Cents, Event, EventId, FirmId, FloorNo, GridPartId, LotId, LotRect,
+    MoneyReason, OpeningKindId, PartNo, Reject, RejectCode, RoomId, RoomKindId, SiteId, Tick,
+    WallId, WallKindId, YardKindId,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// Save format of this track's state. Raise it by one whenever
 /// `BuildState` changes shape; the save format of the game follows.
-pub const FORMAT: u16 = 0;
+pub const FORMAT: u16 = 1;
 
 /// State of track K. Part of the save game and the checksum.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BuildState {}
+pub struct BuildState {
+    pub sites: BTreeMap<SiteId, BuiltSite>,
+    /// The site standing on a lot.
+    pub by_lot: BTreeMap<LotId, SiteId>,
+    /// Open build sessions: the site as it was before the session, `None`
+    /// if the session created the site.
+    pub drafts: BTreeMap<SiteId, Option<BuiltSite>>,
+    pub ids: Ids,
+}
 
-/// Every tick.
+impl BuildState {
+    /// Site holding a wall.
+    fn site_of_wall(&self, wall: WallId) -> Option<SiteId> {
+        self.sites.iter().find(|(_, s)| s.walls.contains_key(&wall)).map(|(id, _)| *id)
+    }
+
+    fn site_of_room(&self, room: RoomId) -> Option<SiteId> {
+        self.sites.iter().find(|(_, s)| s.rooms.contains_key(&room)).map(|(id, _)| *id)
+    }
+}
+
+/// Every tick. Buildings without operation compute nothing.
 pub(crate) fn step(_g: &mut Game, _tick: Tick, _out: &mut Out) {}
 
 /// At the start of each day, after `day.started` (`day_event`).
@@ -33,52 +65,347 @@ pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &
 /// Self-checks of this track (codes in `crate::invariants::RULES`).
 pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
-/// `build.wall`.
-pub(crate) fn cmd_build_wall(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _on: BuildOn,
-    _floor: FloorNo,
-    _from: GridPoint,
-    _to: GridPoint,
-    _kind: &WallKindId,
-) -> Result<(), Reject> {
-    Err(not_implemented())
+// ----- reading -------------------------------------------------------------
+
+/// Cost of the open draft of a site; zero without a session.
+pub fn draft_cost(g: &Game, site: SiteId) -> Cents {
+    let st = &g.state.chain.build;
+    match (st.sites.get(&site), st.drafts.get(&site)) {
+        (Some(now), Some(base)) => cost::draft_cost(g.content(), base.as_ref(), now),
+        _ => Cents::ZERO,
+    }
 }
 
-/// `build.remove_wall`.
-pub(crate) fn cmd_build_remove_wall(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _wall: WallId,
+/// A site of track K, if it exists.
+pub fn site(g: &Game, site: SiteId) -> Option<&BuiltSite> {
+    g.state.chain.build.sites.get(&site)
+}
+
+// ----- the frame of every building command ---------------------------------
+
+/// A site taken out for one command; written back only on success, so a
+/// refused command changes nothing.
+struct Work {
+    id: SiteId,
+    site: BuiltSite,
+    /// The site is new: the command creates it.
+    created: bool,
+    kit: Kit,
+}
+
+impl Work {
+    fn shell(&self) -> Shell {
+        self.site.shell(&self.kit)
+    }
+}
+
+/// The lot's rectangles in site metres and the site's origin in city metres.
+fn lot_frame(rects: &[LotRect]) -> ((i32, i32), Vec<Rect>) {
+    let x0 = rects.iter().map(|r| r.x_m).min().unwrap_or(0);
+    let y0 = rects.iter().map(|r| r.y_m).min().unwrap_or(0);
+    let local = rects
+        .iter()
+        .map(|r| Rect::new(r.x_m - x0, r.y_m - y0, r.w_m as i32, r.h_m as i32))
+        .collect();
+    ((x0, y0), local)
+}
+
+/// Opens the site a command builds on: an own site, or an own lot that
+/// becomes a site with its first accepted action.
+fn open(g: &mut Game, firm: FirmId, on: BuildOn) -> Result<Work, Reject> {
+    let kit = g.content().build_kit();
+    let st = &mut g.state.chain.build;
+    match on {
+        BuildOn::Site(id) => open_site(g, firm, id),
+        BuildOn::Lot(lot) => {
+            if let Some(&id) = st.by_lot.get(&lot) {
+                return open_site(g, firm, id);
+            }
+            let Some(l) = g.state.lots.iter().find(|l| l.id == lot) else {
+                return Err(Reject::new(RejectCode::UnknownLot).arg("lot", i64::from(lot.0)));
+            };
+            if l.owner != firm {
+                return Err(Reject::new(RejectCode::NotOwner).arg("lot", i64::from(lot.0)));
+            }
+            let (origin, rects) = lot_frame(&l.rects);
+            let shell = Shell::new(&kit, rects);
+            let id = SiteId(st.ids.site);
+            Ok(Work {
+                id,
+                site: BuiltSite {
+                    firm,
+                    city: l.city,
+                    lot: Some(lot),
+                    origin,
+                    shell: shell.to_data(),
+                    walls: BTreeMap::new(),
+                    rooms: BTreeMap::new(),
+                    openings: BTreeMap::new(),
+                    parts: buildkit::Parts::new(),
+                },
+                created: true,
+                kit,
+            })
+        }
+    }
+}
+
+fn open_site(g: &Game, firm: FirmId, id: SiteId) -> Result<Work, Reject> {
+    let Some(s) = g.state.chain.build.sites.get(&id) else {
+        return Err(Reject::new(RejectCode::UnknownSite).arg("site", i64::from(id.0)));
+    };
+    if s.firm != firm {
+        return Err(Reject::new(RejectCode::NotOwner).arg("site", i64::from(id.0)));
+    }
+    Ok(Work {
+        id,
+        site: s.clone(),
+        created: false,
+        kit: g.content().build_kit(),
+    })
+}
+
+/// Writes a changed site back and opens its draft if there is none.
+fn commit(g: &mut Game, w: Work) {
+    let st = &mut g.state.chain.build;
+    if w.created {
+        st.ids.site += 1;
+        if let Some(lot) = w.site.lot {
+            st.by_lot.insert(lot, w.id);
+        }
+        st.drafts.insert(w.id, None);
+    } else if !st.drafts.contains_key(&w.id) {
+        let before = st.sites.get(&w.id).cloned();
+        st.drafts.insert(w.id, before);
+    }
+    st.sites.insert(w.id, w.site);
+}
+
+/// The site of a build session, for `build.confirm` and `build.cancel`.
+fn session_site(g: &Game, firm: FirmId, on: BuildOn) -> Result<SiteId, Reject> {
+    let st = &g.state.chain.build;
+    let id = match on {
+        BuildOn::Site(id) => id,
+        BuildOn::Lot(lot) => match st.by_lot.get(&lot) {
+            Some(&id) => id,
+            None if g.state.lots.iter().any(|l| l.id == lot) => {
+                return Err(Reject::new(RejectCode::BuildConfirmNoDraft));
+            }
+            None => {
+                return Err(Reject::new(RejectCode::UnknownLot).arg("lot", i64::from(lot.0)));
+            }
+        },
+    };
+    let s = st
+        .sites
+        .get(&id)
+        .ok_or_else(|| Reject::new(RejectCode::UnknownSite).arg("site", i64::from(id.0)))?;
+    if s.firm != firm {
+        return Err(Reject::new(RejectCode::NotOwner).arg("site", i64::from(id.0)));
+    }
+    if !st.drafts.contains_key(&id) {
+        return Err(Reject::new(RejectCode::BuildConfirmNoDraft));
+    }
+    Ok(id)
+}
+
+/// A refusal of `engine/buildkit` as a refusal of the command.
+fn refuse(code: Rc, map: &[(Rc, RejectCode)], fallback: RejectCode) -> Reject {
+    let rc = map.iter().find(|(k, _)| *k == code).map_or(fallback, |(_, r)| *r);
+    Reject::new(rc).arg("reason", code.as_str())
+}
+
+fn pt(p: GridPoint) -> (i32, i32) {
+    (p.x_m, p.y_m)
+}
+
+// ----- commands ------------------------------------------------------------
+
+/// `build.wall`.
+pub(crate) fn cmd_build_wall(
+    g: &mut Game,
+    cx: &mut Cx,
+    on: BuildOn,
+    floor: FloorNo,
+    from: GridPoint,
+    to: GridPoint,
+    kind: &WallKindId,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let mut w = open(g, cx.firm, on)?;
+    let mut shell = w.shell();
+    shell
+        .add_wall(&w.kit, floor.0, pt(from), pt(to), kind.as_str())
+        .map_err(|e| {
+            refuse(
+                e,
+                &[
+                    (Rc::WallBadAngle, RejectCode::BuildWallBadAngle),
+                    (Rc::WallZeroLength, RejectCode::BuildWallZeroLength),
+                    (Rc::WallOutsideSite, RejectCode::BuildWallNotOwnGround),
+                    (Rc::WallUnknownKind, RejectCode::BuildWallUnknownKind),
+                    (Rc::ShellLocked, RejectCode::BuildWallRentedHull),
+                    // TODO(spur0): build.wall.overlap, build.wall.unsupported
+                ],
+                RejectCode::BuildWallBadAngle,
+            )
+        })?;
+    let before: Vec<u32> = w.site.rooms.values().copied().collect();
+    let new = w.site.store(&shell, &mut g.state.chain.build.ids);
+    for (wall, key) in new {
+        let length_m = (key.b.0 - key.a.0).abs().max((key.b.1 - key.a.1).abs()) as u32;
+        cx.emit(Event::BuildWallBuilt {
+            site: w.id,
+            wall,
+            floor: FloorNo(key.floor),
+            length_m,
+        });
+    }
+    emit_rooms(cx, &w, &shell, &before);
+    commit(g, w);
+    Ok(())
+}
+
+/// One `build.room_changed` per room that is new or changed shape.
+fn emit_rooms(cx: &mut Cx, w: &Work, shell: &Shell, before: &[u32]) {
+    for r in shell.rooms() {
+        if before.contains(&r.id.0) {
+            continue;
+        }
+        if let Some(room) = w.site.room_global(r.id) {
+            cx.emit(Event::BuildRoomChanged {
+                site: w.id,
+                room,
+                kind: r.kind.as_deref().and_then(|k| RoomKindId::new(k).ok()),
+                area_m2: (r.area_half_m2 / 2) as u32,
+            });
+        }
+    }
+}
+
+/// `build.remove_wall`: removes the whole wall piece.
+pub(crate) fn cmd_build_remove_wall(g: &mut Game, cx: &mut Cx, wall: WallId) -> Result<(), Reject> {
+    let Some(id) = g.state.chain.build.site_of_wall(wall) else {
+        return Err(Reject::new(RejectCode::UnknownWall).arg("wall", i64::from(wall.0)));
+    };
+    let mut w = open_site(g, cx.firm, id)?;
+    let key = w.site.wall(wall).expect("wall of the site");
+    let before = w.shell();
+    let mut shell = before.clone();
+    shell.remove_wall(key.floor, key.a, key.b).map_err(|e| {
+        refuse(
+            e,
+            &[(Rc::ShellLocked, RejectCode::BuildRemoveWallRentedHull)],
+            // TODO(spur0): build.remove_wall.supports_floor_above, .room_in_use
+            RejectCode::BuildRemoveWallRentedHull,
+        )
+    })?;
+    if w.site.parts_left_open(&before, &shell) {
+        // TODO(spur0): build.remove_wall.room_in_use
+        return Err(Reject::new(RejectCode::BuildRemoveWallRentedHull).arg("reason", "room_in_use"));
+    }
+    w.site.store(&shell, &mut g.state.chain.build.ids);
+    cx.emit(Event::BuildWallRemoved { site: id, wall });
+    commit(g, w);
+    Ok(())
 }
 
 /// `build.room_kind`.
 pub(crate) fn cmd_build_room_kind(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _room: RoomId,
-    _kind: &RoomKindId,
+    g: &mut Game,
+    cx: &mut Cx,
+    room: RoomId,
+    kind: &RoomKindId,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let Some(id) = g.state.chain.build.site_of_room(room) else {
+        return Err(Reject::new(RejectCode::UnknownRoom).arg("room", i64::from(room.0)));
+    };
+    let mut w = open_site(g, cx.firm, id)?;
+    let local = w.site.room_local(room).expect("room of the site");
+    let mut shell = w.shell();
+    shell
+        .set_room_kind(&w.kit, local, Some(kind.as_str()))
+        .map_err(|e| {
+            refuse(
+                e,
+                &[(Rc::RoomUnknownKind, RejectCode::BuildRoomKindUnknownKind)],
+                RejectCode::BuildRoomKindUnknownKind,
+            )
+        })?;
+    w.site.store(&shell, &mut g.state.chain.build.ids);
+    let area = shell.room(local).map_or(0, |r| r.area_half_m2 / 2) as u32;
+    cx.emit(Event::BuildRoomChanged {
+        site: id,
+        room,
+        kind: Some(kind.clone()),
+        area_m2: area,
+    });
+    commit(g, w);
+    Ok(())
 }
 
-/// `build.opening`.
+/// `build.opening`: `at_m` metres from the first point of the wall piece.
 pub(crate) fn cmd_build_opening(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _wall: WallId,
-    _at_m: u16,
-    _kind: &OpeningKindId,
+    g: &mut Game,
+    cx: &mut Cx,
+    wall: WallId,
+    at_m: u16,
+    kind: &OpeningKindId,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let Some(id) = g.state.chain.build.site_of_wall(wall) else {
+        return Err(Reject::new(RejectCode::UnknownWall).arg("wall", i64::from(wall.0)));
+    };
+    let mut w = open_site(g, cx.firm, id)?;
+    let key = w.site.wall(wall).expect("wall of the site");
+    let mut shell = w.shell();
+    let local = shell
+        .add_opening(&w.kit, key.floor, (key.a, key.b), u32::from(at_m), kind.as_str())
+        .map_err(|e| {
+            refuse(
+                e,
+                &[
+                    (Rc::OpeningUnknownKind, RejectCode::BuildOpeningUnknownKind),
+                    (Rc::ShellLocked, RejectCode::BuildOpeningRentedHull),
+                    (Rc::OpeningDoesNotFit, RejectCode::BuildOpeningOutsideWall),
+                    // TODO(spur0): .overlap, .on_diagonal, .not_ground_floor
+                ],
+                RejectCode::BuildOpeningOutsideWall,
+            )
+        })?;
+    w.site.store(&shell, &mut g.state.chain.build.ids);
+    let opening = w.site.opening_global(local).expect("opening stored");
+    // the wall keeps its id: an opening does not split it
+    cx.emit(Event::BuildOpeningBuilt {
+        site: id,
+        wall,
+        opening,
+        kind: kind.clone(),
+    });
+    commit(g, w);
+    Ok(())
 }
 
-/// `build.floor`.
-pub(crate) fn cmd_build_floor(_g: &mut Game, _cx: &mut Cx, _site: SiteId) -> Result<(), Reject> {
-    Err(not_implemented())
+/// `build.floor`: a new floor on top, at the default height.
+pub(crate) fn cmd_build_floor(g: &mut Game, cx: &mut Cx, site: SiteId) -> Result<(), Reject> {
+    let mut w = open_site(g, cx.firm, site)?;
+    let mut shell = w.shell();
+    let floor = shell.add_floor(&w.kit).map_err(|e| {
+        refuse(
+            e,
+            &[
+                (Rc::FloorLimit, RejectCode::BuildFloorTooManyFloors),
+                (Rc::ShellLocked, RejectCode::BuildFloorRentedHull),
+                (Rc::ShellTooTall, RejectCode::BuildFloorTooManyFloors),
+            ],
+            RejectCode::BuildFloorTooManyFloors,
+        )
+    })?;
+    w.site.store(&shell, &mut g.state.chain.build.ids);
+    cx.emit(Event::BuildFloorAdded {
+        site,
+        floor: FloorNo(floor),
+    });
+    commit(g, w);
+    Ok(())
 }
 
 /// `build.yard`.
@@ -89,18 +416,41 @@ pub(crate) fn cmd_build_yard(
     _rect: LotRect,
     _kind: &YardKindId,
 ) -> Result<(), Reject> {
+    // waits for the yard kinds in the data (track 0)
     Err(not_implemented())
 }
 
 /// `build.floor_height`.
 pub(crate) fn cmd_build_floor_height(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _floor: FloorNo,
-    _height_m: u8,
+    g: &mut Game,
+    cx: &mut Cx,
+    site: SiteId,
+    floor: FloorNo,
+    height_m: u8,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let mut w = open_site(g, cx.firm, site)?;
+    if !w.site.floor_ok(floor) {
+        return Err(Reject::new(RejectCode::BuildFloorHeightOutOfRange).arg("floor", i64::from(floor.0)));
+    }
+    let mut shell = w.shell();
+    shell
+        .set_floor_height(&w.kit, floor.0, u16::from(height_m) * 10)
+        .map_err(|e| {
+            // TODO(spur0): build.floor_height.rented_hull, .parts_too_high
+            refuse(e, &[], RejectCode::BuildFloorHeightOutOfRange)
+        })?;
+    if !w.site.parts_fit(&shell, &w.kit) {
+        // TODO(spur0): build.floor_height.parts_too_high
+        return Err(Reject::new(RejectCode::BuildFloorHeightOutOfRange).arg("reason", "parts_too_high"));
+    }
+    w.site.store(&shell, &mut g.state.chain.build.ids);
+    cx.emit(Event::BuildFloorHeightChanged {
+        site,
+        floor,
+        height_m,
+    });
+    commit(g, w);
+    Ok(())
 }
 
 /// `site.auto_fit`.
@@ -113,59 +463,144 @@ pub(crate) fn cmd_site_auto_fit(
     Err(not_implemented())
 }
 
-/// `grid.place`.
+/// A part of the catalog with its size on the board.
+fn grid_part(g: &Game, part: &GridPartId) -> Result<buildkit::PartSize, Reject> {
+    let Some(def) = g.content().grid_parts.get(part) else {
+        return Err(Reject::new(RejectCode::GridPlaceUnknownPart).arg("part", part.as_str()));
+    };
+    Ok(buildkit::PartSize {
+        w: def.size_cells.0.min(u32::from(u16::MAX)) as u16,
+        d: def.size_cells.1.min(u32::from(u16::MAX)) as u16,
+        levels: def.levels.clamp(1, u32::from(u8::MAX)) as u8,
+    })
+}
+
+fn cell(at: PartCell) -> buildkit::Cell {
+    buildkit::Cell { floor: at.floor.0, level: at.level, at: (at.x_m, at.y_m) }
+}
+
+/// A refusal of the board as a refusal of the command.
+fn refuse_part(e: buildkit::PartReject, part: PartNo) -> Reject {
+    use buildkit::PartReject as P;
+    let code = match e {
+        P::NotFound => RejectCode::UnknownPart,
+        // TODO(spur0): grid.place.outside, grid.place.level
+        P::Outside | P::Level | P::NoFloor | P::Overlap | P::BadSize | P::BadTurn => RejectCode::GridPlaceBlocked,
+    };
+    Reject::new(code).arg("reason", e.as_str()).arg("part", i64::from(part.0))
+}
+
+fn part_of(w: &Work, part: PartNo) -> Result<buildkit::PartId, Reject> {
+    let id = buildkit::PartId(part.0);
+    if w.site.parts.get(id).is_none() {
+        return Err(refuse_part(buildkit::PartReject::NotFound, part));
+    }
+    Ok(id)
+}
+
+/// `grid.place`: a part on the site's board. Paid at `build.confirm`.
 pub(crate) fn cmd_grid_place(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _part: &GridPartId,
-    _at: PartCell,
-    _quarter_turns: u8,
+    g: &mut Game,
+    cx: &mut Cx,
+    site: SiteId,
+    part: &GridPartId,
+    at: PartCell,
+    quarter_turns: u8,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let size = grid_part(g, part)?;
+    let mut w = open_site(g, cx.firm, site)?;
+    let shell = w.shell();
+    let next = PartNo(w.site.parts.next_id().0);
+    let id = w
+        .site
+        .parts
+        .place(&shell, &w.kit, part.as_str(), cell(at), quarter_turns, size)
+        .map_err(|e| refuse_part(e, next))?;
+    cx.emit(Event::GridPartPlaced { site, part: PartNo(id.0), kind: part.clone() });
+    commit(g, w);
+    Ok(())
 }
 
-/// `grid.remove`.
-pub(crate) fn cmd_grid_remove(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _part: PartNo,
-) -> Result<(), Reject> {
-    Err(not_implemented())
+/// `grid.remove`. A part bought before the session gives back a share of its price.
+pub(crate) fn cmd_grid_remove(g: &mut Game, cx: &mut Cx, site: SiteId, part: PartNo) -> Result<(), Reject> {
+    let mut w = open_site(g, cx.firm, site)?;
+    let id = part_of(&w, part)?;
+    w.site.parts.remove(id).map_err(|e| refuse_part(e, part))?;
+    cx.emit(Event::GridPartRemoved { site, part });
+    commit(g, w);
+    Ok(())
 }
 
-/// `grid.rotate`.
-pub(crate) fn cmd_grid_rotate(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _part: PartNo,
-) -> Result<(), Reject> {
-    Err(not_implemented())
+/// `grid.rotate`: a quarter turn counter-clockwise about the anchor cell.
+pub(crate) fn cmd_grid_rotate(g: &mut Game, cx: &mut Cx, site: SiteId, part: PartNo) -> Result<(), Reject> {
+    let mut w = open_site(g, cx.firm, site)?;
+    let id = part_of(&w, part)?;
+    let shell = w.shell();
+    w.site.parts.rotate(&shell, &w.kit, id).map_err(|e| refuse_part(e, part))?;
+    cx.emit(Event::GridPartRotated { site, part });
+    commit(g, w);
+    Ok(())
 }
 
 /// `grid.move`.
 pub(crate) fn cmd_grid_move(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _part: PartNo,
-    _to: PartCell,
+    g: &mut Game,
+    cx: &mut Cx,
+    site: SiteId,
+    part: PartNo,
+    to: PartCell,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let mut w = open_site(g, cx.firm, site)?;
+    let id = part_of(&w, part)?;
+    let shell = w.shell();
+    w.site.parts.move_to(&shell, &w.kit, id, cell(to)).map_err(|e| refuse_part(e, part))?;
+    cx.emit(Event::GridPartMoved { site, part });
+    commit(g, w);
+    Ok(())
 }
 
-/// `grid.draw_line`.
+/// `grid.draw_line`: parts one after another along a straight line (belts).
+/// All or nothing: one blocked cell refuses the whole line.
 pub(crate) fn cmd_grid_draw_line(
-    _g: &mut Game,
-    _cx: &mut Cx,
-    _site: SiteId,
-    _part: &GridPartId,
-    _from: PartCell,
-    _to: PartCell,
+    g: &mut Game,
+    cx: &mut Cx,
+    site: SiteId,
+    part: &GridPartId,
+    from: PartCell,
+    to: PartCell,
 ) -> Result<(), Reject> {
-    Err(not_implemented())
+    let size = grid_part(g, part)?;
+    if from.floor != to.floor || from.level != to.level || (from.x_m != to.x_m && from.y_m != to.y_m) {
+        // TODO(spur0): grid.draw_line.not_straight
+        return Err(Reject::new(RejectCode::GridPlaceBlocked).arg("reason", "not_straight"));
+    }
+    let mut w = open_site(g, cx.firm, site)?;
+    let shell = w.shell();
+    let (dx, dy) = ((to.x_m - from.x_m).signum(), (to.y_m - from.y_m).signum());
+    let n = (to.x_m - from.x_m).abs().max((to.y_m - from.y_m).abs());
+    // A belt runs along the line: turned a quarter when the line runs north-south,
+    // so its length (width before turning) lies along the line.
+    let turns = u8::from(dx == 0 && dy != 0);
+    let step = i32::from(size.w.max(1));
+    let mut placed = Vec::new();
+    let mut k = 0;
+    while k <= n {
+        let at = PartCell { x_m: from.x_m + dx * k, y_m: from.y_m + dy * k, ..from };
+        let next = PartNo(w.site.parts.next_id().0);
+        let id = w
+            .site
+            .parts
+            .place(&shell, &w.kit, part.as_str(), cell(at), turns, size)
+            .map_err(|e| refuse_part(e, next))?;
+        placed.push(id);
+        k += step;
+    }
+    for id in &placed {
+        cx.emit(Event::GridPartPlaced { site, part: PartNo(id.0), kind: part.clone() });
+    }
+    cx.emit(Event::GridLineDrawn { site, parts: placed.len() as u32 });
+    commit(g, w);
+    Ok(())
 }
 
 /// `grid.apply_blueprint`.
@@ -200,24 +635,117 @@ pub(crate) fn cmd_site_save_template(
     Err(not_implemented())
 }
 
-/// `build.confirm`: pay for the draft and build it.
-pub(crate) fn cmd_build_confirm(_g: &mut Game, _cx: &mut Cx, _on: BuildOn) -> Result<(), Reject> {
-    Err(not_implemented())
+/// `build.confirm`: pay for the draft and keep it. The money goes to the
+/// craftsmen outside the economy (`Upkeep`, decision 83).
+pub(crate) fn cmd_build_confirm(g: &mut Game, cx: &mut Cx, on: BuildOn) -> Result<(), Reject> {
+    let id = session_site(g, cx.firm, on)?;
+    let cost = draft_cost(g, id);
+    let from = Account::Firm(cx.firm);
+    if cost > Cents::ZERO && g.state.ledger.balance(&from) < cost {
+        return Err(Reject::new(RejectCode::BuildConfirmInsufficientFunds)
+            .arg("cost", cost.0)
+            .arg("balance", g.state.ledger.balance(&from).0));
+    }
+    if cost != Cents::ZERO {
+        book(g, cx, from, Account::Upkeep, cost);
+    }
+    g.state.chain.build.drafts.remove(&id);
+    cx.emit(Event::BuildConfirmed {
+        firm: cx.firm,
+        on,
+        cost,
+    });
+    Ok(())
 }
 
-/// `build.cancel`: throw the draft away.
-pub(crate) fn cmd_build_cancel(_g: &mut Game, _cx: &mut Cx, _on: BuildOn) -> Result<(), Reject> {
-    Err(not_implemented())
+/// Moves money and reports it. A negative amount flows back.
+// TODO(spur0): replace by the shared booking of the game once it exists.
+fn book(g: &mut Game, cx: &mut Cx, from: Account, to: Account, amount: Cents) {
+    let (from, to, amount) = if amount < Cents::ZERO { (to, from, Cents(-amount.0)) } else { (from, to, amount) };
+    let b = &mut g.state.ledger.balances;
+    *b.entry(from.clone()).or_insert(Cents::ZERO) += Cents(-amount.0);
+    *b.entry(to.clone()).or_insert(Cents::ZERO) += amount;
+    cx.emit(Event::MoneyTransferred {
+        from,
+        to,
+        amount,
+        reason: MoneyReason::Construction,
+    });
+}
+
+/// `build.cancel`: throw the draft away; the site is as before the session.
+pub(crate) fn cmd_build_cancel(g: &mut Game, cx: &mut Cx, on: BuildOn) -> Result<(), Reject> {
+    let id = session_site(g, cx.firm, on)?;
+    let st = &mut g.state.chain.build;
+    match st.drafts.remove(&id).flatten() {
+        Some(before) => {
+            st.sites.insert(id, before);
+        }
+        None => {
+            if let Some(s) = st.sites.remove(&id)
+                && let Some(lot) = s.lot
+            {
+                st.by_lot.remove(&lot);
+            }
+        }
+    }
+    cx.emit(Event::BuildCancelled { firm: cx.firm, on });
+    Ok(())
+}
+
+/// Findings of the building check of a site, in the codes of the chain.
+pub fn findings(g: &Game, site: &BuiltSite) -> Vec<FindingRow> {
+    use buildkit::ProblemCode as P;
+    let kit = g.content().build_kit();
+    let shell = site.shell(&kit);
+    let mut input = buildkit::CheckInput::default();
+    site.parts.add_to(&mut input);
+    shell
+        .check(&kit, &input)
+        .into_iter()
+        .filter_map(|p| {
+            let finding = match p.problem {
+                P::RoomWithoutDoor => BuildFinding::RoomNoDoor,
+                P::SpotUnreachable => BuildFinding::PostNoPath,
+                P::GateWithoutDock | P::GateWithoutAccess => BuildFinding::DockNoAccess,
+                P::PartInUnsuitableRoom => BuildFinding::PartWrongRoom,
+                _ => return None,
+            };
+            Some(FindingRow {
+                finding,
+                text_key: finding.text_key(),
+                room: p.room.and_then(|r| site.room_global(r)),
+                wall: p.wall.and_then(|(a, b)| {
+                    site.wall_global(&WallKey {
+                        floor: p.floor,
+                        a,
+                        b,
+                    })
+                }),
+                part: None,
+            })
+        })
+        .collect()
 }
 
 /// `query.site.check`.
-pub(crate) fn query_site_check(_g: &Game, args: &Value) -> Result<Value, QueryError> {
-    stub::<SiteCheckView>(args, &["site"])
+pub(crate) fn query_site_check(g: &Game, args: &Value) -> Result<Value, QueryError> {
+    let id = SiteId(crate::query::arg_u64(args, "site")? as u32);
+    let Some(site) = site(g, id) else {
+        return Err(QueryError::NotFound {
+            kind: "site",
+            id: u64::from(id.0),
+        });
+    };
+    let view = SiteCheckView {
+        implemented: true,
+        site: Some(id),
+        findings: findings(g, site),
+    };
+    Ok(serde_json::to_value(view).expect("views serialize"))
 }
 
 /// `query.build.preview`.
 pub(crate) fn query_build_preview(_g: &Game, args: &Value) -> Result<Value, QueryError> {
     stub::<BuildPreviewView>(args, &["floor"])
 }
-
-// Events of this track: `build.wall_built`, `build.wall_removed`, `build.room_changed`, `build.opening_built`, `build.floor_added`, `build.yard_built`, `build.floor_height_changed`, `site.fitted`, `grid.part_placed`, `grid.part_removed`, `grid.part_rotated`, `grid.part_moved`, `grid.line_drawn`, `grid.blueprint_applied`, `site.painted`, `site.template_saved`.

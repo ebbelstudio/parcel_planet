@@ -2079,6 +2079,7 @@ dependencies = [
 name = "blueprint"
 version = "0.1.0"
 dependencies = [
+ "buildkit",
  "grid",
  "ron",
  "serde",
@@ -5326,6 +5327,7 @@ name = "sim"
 version = "0.1.0"
 dependencies = [
  "blueprint",
+ "buildkit",
  "content",
  "det",
  "grid",

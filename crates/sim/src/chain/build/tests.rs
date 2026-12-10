@@ -1,0 +1,427 @@
+//! Tests of track K in the test world `chain_city` (criteria K-xx in
+//! `docs/specs/sendungskette-abnahme/spur-k.md`).
+
+use super::*;
+use crate::chain::testkit::{self, World, CITY_FREE_LOT};
+use protocol::{CityId, Command, CommandEnvelope, CommandOutcome, COMMAND_VERSION};
+use std::sync::{Arc, OnceLock};
+
+fn content() -> Arc<ContentSet> {
+    static C: OnceLock<Arc<ContentSet>> = OnceLock::new();
+    C.get_or_init(|| Arc::new(ContentSet::load_repo_default().expect("content loads").content))
+        .clone()
+}
+
+use content::ContentSet;
+
+/// T1: firm 1 with an empty lot, firm 2 without.
+fn t1() -> (Game, LotId) {
+    // Three firms, so that firm 2 exists but owns no ground.
+    let mut g = World::City.game(3, content()).expect("world");
+    let lot = testkit::with_lot(&mut g, FirmId(1), CityId(0), CITY_FREE_LOT).expect("lot");
+    (g, lot)
+}
+
+fn send(g: &mut Game, firm: u32, command: Command) -> Result<Vec<Event>, Reject> {
+    let env = CommandEnvelope {
+        version: COMMAND_VERSION,
+        tick: g.tick(),
+        firm: FirmId(firm),
+        seq: 0,
+        command,
+    };
+    match g.apply(&env) {
+        CommandOutcome::Accepted { events } => Ok(events.into_iter().map(|e| e.event).collect()),
+        CommandOutcome::Rejected { reject } => Err(reject),
+    }
+}
+
+fn wall(on: BuildOn, a: (i32, i32), b: (i32, i32)) -> Command {
+    Command::BuildWall {
+        on,
+        floor: FloorNo(0),
+        from: GridPoint { x_m: a.0, y_m: a.1 },
+        to: GridPoint { x_m: b.0, y_m: b.1 },
+        kind: WallKindId::new("exterior").unwrap(),
+    }
+}
+
+fn room_8x6(g: &mut Game, lot: LotId) -> SiteId {
+    let on = BuildOn::Lot(lot);
+    for (a, b) in [((2, 2), (10, 2)), ((10, 2), (10, 8)), ((10, 8), (2, 8)), ((2, 8), (2, 2))] {
+        send(g, 1, wall(on, a, b)).expect("wall");
+    }
+    g.state.chain.build.by_lot[&lot]
+}
+
+fn cash(g: &Game, firm: u32) -> Cents {
+    g.state.ledger.balance(&Account::Firm(FirmId(firm)))
+}
+
+/// Test-only money for long build sessions; moves it from the upkeep account so the sum stays.
+fn fund(g: &mut Game, firm: u32, amount: Cents) {
+    let b = &mut g.state.ledger.balances;
+    *b.entry(Account::Firm(FirmId(firm))).or_insert(Cents::ZERO) += amount;
+    *b.entry(Account::Upkeep).or_insert(Cents::ZERO) += Cents(-amount.0);
+}
+
+#[test]
+fn k01_k05_first_wall_makes_one_site() {
+    let (mut g, lot) = t1();
+    let ev = send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 0), (10, 0))).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::BuildWallBuilt { length_m: 10, .. })));
+    send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 5), (10, 5))).unwrap();
+    let st = &g.state.chain.build;
+    assert_eq!(st.sites.len(), 1);
+    assert_eq!(st.sites.values().next().unwrap().walls.len(), 2);
+}
+
+#[test]
+fn k02_k03_not_own_ground_and_not_owner() {
+    let (mut g, lot) = t1();
+    let before = cash(&g, 1);
+    let e = send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 0), (500, 0))).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildWallNotOwnGround);
+    let e = send(&mut g, 2, wall(BuildOn::Lot(lot), (0, 0), (5, 0))).unwrap_err();
+    assert_eq!(e.code, RejectCode::NotOwner);
+    let site = room_8x6(&mut g, lot);
+    let sum = g.checksum();
+    let room = *g.state.chain.build.sites[&site].rooms.keys().next().unwrap();
+    let w = *g.state.chain.build.sites[&site].walls.keys().next().unwrap();
+    for c in [
+        wall(BuildOn::Site(site), (0, 0), (5, 0)),
+        Command::BuildRemoveWall { wall: w },
+        Command::BuildRoomKind { room, kind: RoomKindId::new("office").unwrap() },
+        Command::BuildOpening { wall: w, at_m: 1, kind: OpeningKindId::new("door").unwrap() },
+        Command::BuildFloor { site },
+        Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: 6 },
+        Command::BuildConfirm { on: BuildOn::Site(site) },
+        Command::BuildCancel { on: BuildOn::Site(site) },
+    ] {
+        let e = send(&mut g, 2, c).unwrap_err();
+        assert_eq!(e.code, RejectCode::NotOwner);
+    }
+    assert_eq!(g.checksum(), sum);
+    assert_eq!(cash(&g, 1), before);
+}
+
+#[test]
+fn k07_bad_angle_and_zero_length() {
+    let (mut g, lot) = t1();
+    let e = send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 0), (5, 2))).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildWallBadAngle);
+    let e = send(&mut g, 1, wall(BuildOn::Lot(lot), (3, 3), (3, 3))).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildWallZeroLength);
+    assert!(g.state.chain.build.sites.is_empty());
+}
+
+#[test]
+fn k09_k36_wall_cost_is_face_times_price_booked_on_confirm() {
+    let (mut g, lot) = t1();
+    let before = cash(&g, 1);
+    send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 0), (10, 0))).unwrap();
+    let site = g.state.chain.build.by_lot[&lot];
+    let price = g.content().building.walls["exterior"].cost_cents_per_m2;
+    // 10 m long, 3 m high
+    assert_eq!(draft_cost(&g, site), Cents(30 * price));
+    assert_eq!(cash(&g, 1), before, "nothing paid before confirm (K-37)");
+    let ev = send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Lot(lot) }).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::MoneyTransferred { amount, reason: MoneyReason::Construction, .. } if *amount == Cents(30 * price))));
+    assert_eq!(cash(&g, 1), Cents(before.0 - 30 * price));
+    assert_eq!(draft_cost(&g, site), Cents::ZERO);
+}
+
+#[test]
+fn k09_diagonal_uses_real_length() {
+    let (mut g, lot) = t1();
+    send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 0), (10, 10))).unwrap();
+    let site = g.state.chain.build.by_lot[&lot];
+    let price = g.content().building.walls["exterior"].cost_cents_per_m2;
+    let face_cm2 = 10 * buildkit::DIAGONAL_STEP_MM as i64 * 30;
+    assert_eq!(draft_cost(&g, site), Cents(face_cm2 * price / 10_000));
+}
+
+#[test]
+fn k13_k16_room_appears_with_area_and_kind_cost() {
+    let (mut g, lot) = t1();
+    let on = BuildOn::Lot(lot);
+    for (a, b) in [((2, 2), (10, 2)), ((10, 2), (10, 8)), ((10, 8), (2, 8))] {
+        send(&mut g, 1, wall(on, a, b)).unwrap();
+    }
+    let site = g.state.chain.build.by_lot[&lot];
+    assert!(g.state.chain.build.sites[&site].rooms.is_empty());
+    send(&mut g, 1, wall(on, (2, 8), (2, 2))).unwrap();
+    let s = &g.state.chain.build.sites[&site];
+    assert_eq!(s.rooms.len(), 1);
+    let room = *s.rooms.keys().next().unwrap();
+    let walls_only = draft_cost(&g, site);
+    send(&mut g, 1, Command::BuildRoomKind { room, kind: RoomKindId::new("storage").unwrap() }).unwrap();
+    let price = g.content().building.rooms["storage"].cost_cents_per_m2;
+    assert_eq!(draft_cost(&g, site), Cents(walls_only.0 + 48 * price));
+}
+
+#[test]
+fn k14_every_room_kind_is_accepted() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let room = *g.state.chain.build.sites[&site].rooms.keys().next().unwrap();
+    let kinds: Vec<String> = g.content().building.rooms.keys().cloned().collect();
+    assert_eq!(kinds.len(), 9);
+    for k in kinds {
+        send(&mut g, 1, Command::BuildRoomKind { room, kind: RoomKindId::new(&k).unwrap() }).unwrap();
+    }
+    let e = send(&mut g, 1, Command::BuildRoomKind { room: RoomId(999), kind: RoomKindId::new("office").unwrap() }).unwrap_err();
+    assert_eq!(e.code, RejectCode::UnknownRoom);
+}
+
+#[test]
+fn k17_changing_room_kind_never_raises_cash() {
+    let (mut g, lot) = t1();
+    fund(&mut g, 1, Cents(10_000_000));
+    let site = room_8x6(&mut g, lot);
+    let room = *g.state.chain.build.sites[&site].rooms.keys().next().unwrap();
+    let kind = |k: &str| Command::BuildRoomKind { room, kind: RoomKindId::new(k).unwrap() };
+    send(&mut g, 1, kind("storage")).unwrap();
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    let start = cash(&g, 1);
+    send(&mut g, 1, kind("cold_room")).unwrap();
+    send(&mut g, 1, kind("storage")).unwrap();
+    assert_eq!(draft_cost(&g, site), Cents::ZERO, "back and forth in one session is free");
+    send(&mut g, 1, kind("cold_room")).unwrap();
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    send(&mut g, 1, kind("storage")).unwrap();
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    assert!(cash(&g, 1) < start);
+}
+
+#[test]
+fn k20_k22_floors_and_heights() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    for _ in 0..3 {
+        send(&mut g, 1, Command::BuildFloor { site }).unwrap();
+    }
+    let e = send(&mut g, 1, Command::BuildFloor { site }).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildFloorTooManyFloors);
+    let s = &g.state.chain.build.sites[&site];
+    assert_eq!(s.shell.floors[1].height_dm, 30, "K-21 default height");
+    for h in 3..=12 {
+        send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: h }).unwrap();
+    }
+    for h in [2, 13] {
+        let e = send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: h }).unwrap_err();
+        assert_eq!(e.code, RejectCode::BuildFloorHeightOutOfRange);
+    }
+}
+
+#[test]
+fn k25_higher_floor_pays_the_difference() {
+    let (mut g, lot) = t1();
+    send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 0), (10, 0))).unwrap();
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Lot(lot) }).unwrap();
+    let site = g.state.chain.build.by_lot[&lot];
+    send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: 6 }).unwrap();
+    let price = g.content().building.walls["exterior"].cost_cents_per_m2;
+    assert_eq!(draft_cost(&g, site), Cents(30 * price));
+}
+
+#[test]
+fn k27_k29_openings_cost_their_width() {
+    let (mut g, lot) = t1();
+    send(&mut g, 1, wall(BuildOn::Lot(lot), (0, 0), (20, 0))).unwrap();
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Lot(lot) }).unwrap();
+    let site = g.state.chain.build.by_lot[&lot];
+    let w = *g.state.chain.build.sites[&site].walls.keys().next().unwrap();
+    let door = &g.content().building.openings["door"];
+    let expect = i64::from(door.width_m) * door.cost_cents_per_m;
+    let ev = send(&mut g, 1, Command::BuildOpening { wall: w, at_m: 2, kind: OpeningKindId::new("door").unwrap() }).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::BuildOpeningBuilt { .. })));
+    assert_eq!(draft_cost(&g, site), Cents(expect));
+    let e = send(&mut g, 1, Command::BuildOpening { wall: w, at_m: 19, kind: OpeningKindId::new("roller_door").unwrap() }).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildOpeningOutsideWall);
+}
+
+#[test]
+fn k37_cancel_restores_and_pays_nothing() {
+    let (mut g, lot) = t1();
+    let before = cash(&g, 1);
+    let site = room_8x6(&mut g, lot);
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    let built = g.state.chain.build.sites[&site].clone();
+    let paid = cash(&g, 1);
+    assert!(paid < before);
+    send(&mut g, 1, wall(BuildOn::Site(site), (2, 5), (10, 5))).unwrap();
+    let ev = send(&mut g, 1, Command::BuildCancel { on: BuildOn::Site(site) }).unwrap();
+    assert!(!ev.iter().any(|e| matches!(e, Event::MoneyTransferred { .. })));
+    assert_eq!(g.state.chain.build.sites[&site], built);
+    assert_eq!(cash(&g, 1), paid);
+    // a session that created the site removes it again
+    let (mut g, lot) = t1();
+    room_8x6(&mut g, lot);
+    send(&mut g, 1, Command::BuildCancel { on: BuildOn::Lot(lot) }).unwrap();
+    assert!(g.state.chain.build.sites.is_empty());
+    assert!(g.state.chain.build.by_lot.is_empty());
+}
+
+#[test]
+fn k38_confirm_without_money_is_refused() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let acc = Account::Firm(FirmId(1));
+    let cash_now = g.state.ledger.balance(&acc);
+    // move the money away for the test
+    *g.state.ledger.balances.get_mut(&acc).unwrap() = Cents(1_000);
+    *g.state.ledger.balances.entry(Account::Upkeep).or_insert(Cents::ZERO) += Cents(cash_now.0 - 1_000);
+    let e = send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildConfirmInsufficientFunds);
+    assert_eq!(cash(&g, 1), Cents(1_000));
+    assert!(g.state.chain.build.drafts.contains_key(&site));
+}
+
+#[test]
+fn k10_remove_wall_opens_the_room() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let w = *g.state.chain.build.sites[&site].walls.keys().next().unwrap();
+    send(&mut g, 1, Command::BuildRemoveWall { wall: w }).unwrap();
+    let s = &g.state.chain.build.sites[&site];
+    assert!(!s.walls.contains_key(&w));
+    assert!(s.rooms.is_empty());
+    let e = send(&mut g, 1, Command::BuildRemoveWall { wall: w }).unwrap_err();
+    assert_eq!(e.code, RejectCode::UnknownWall);
+}
+
+#[test]
+fn k43_k44a_room_without_door_until_door() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let v = g.query("site.check", &serde_json::json!({"site": site.0})).unwrap();
+    let view: SiteCheckView = serde_json::from_value(v).unwrap();
+    assert!(view.implemented);
+    assert_eq!(view.findings.len(), 1);
+    assert_eq!(view.findings[0].finding, BuildFinding::RoomNoDoor);
+    let w = *g.state.chain.build.sites[&site].walls.keys().next().unwrap();
+    send(&mut g, 1, Command::BuildOpening { wall: w, at_m: 1, kind: OpeningKindId::new("door").unwrap() }).unwrap();
+    assert!(findings(&g, &g.state.chain.build.sites[&site]).is_empty());
+}
+
+#[test]
+fn k96_save_load_mid_session_keeps_everything() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let cost = draft_cost(&g, site);
+    let sum = g.checksum();
+    let g2 = Game::load(&g.save(), content()).expect("load");
+    assert_eq!(g2.checksum(), sum);
+    assert_eq!(draft_cost(&g2, site), cost);
+}
+
+// ----- parts on the building grid ------------------------------------------
+
+fn part_at(site: SiteId, part: &str, x: i32, y: i32, level: u8) -> Command {
+    Command::GridPlace {
+        site,
+        part: GridPartId::new(part).unwrap(),
+        at: PartCell { x_m: x, y_m: y, floor: FloorNo(0), level },
+        quarter_turns: 0,
+    }
+}
+
+fn set_kind(g: &mut Game, site: SiteId, kind: &str) {
+    let room = *g.state.chain.build.sites[&site].rooms.keys().next().unwrap();
+    send(g, 1, Command::BuildRoomKind { room, kind: RoomKindId::new(kind).unwrap() }).unwrap();
+}
+
+#[test]
+fn k19_part_in_unsuitable_room_is_a_finding() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    set_kind(&mut g, site, "office");
+    send(&mut g, 1, part_at(site, "scanner_basic", 4, 4, 0)).unwrap();
+    let rows = findings(&g, &g.state.chain.build.sites[&site]);
+    assert!(rows.iter().any(|r| r.finding == BuildFinding::PartWrongRoom));
+    set_kind(&mut g, site, "hall");
+    let rows = findings(&g, &g.state.chain.build.sites[&site]);
+    assert!(!rows.iter().any(|r| r.finding == BuildFinding::PartWrongRoom));
+}
+
+#[test]
+fn k23_levels_follow_floor_height() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let sum = g.checksum();
+    let e = send(&mut g, 1, part_at(site, "belt_straight", 4, 4, 1)).unwrap_err();
+    assert_eq!(e.code, RejectCode::GridPlaceBlocked);
+    assert_eq!(g.checksum(), sum, "a refusal changes nothing");
+    send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: 6 }).unwrap();
+    send(&mut g, 1, part_at(site, "belt_straight", 4, 4, 1)).unwrap();
+    // Back to 3 m would leave the belt hanging above the ceiling.
+    let e = send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: 3 }).unwrap_err();
+    assert_eq!(e.args.get("reason"), Some(&"parts_too_high".into()));
+}
+
+#[test]
+fn parts_overlap_rotate_move_remove() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    send(&mut g, 1, part_at(site, "telescopic_unloader", 3, 3, 0)).unwrap();
+    let e = send(&mut g, 1, part_at(site, "belt_straight", 3, 5, 0)).unwrap_err();
+    assert_eq!(e.code, RejectCode::GridPlaceBlocked);
+    let first = PartNo(0);
+    send(&mut g, 1, Command::GridRotate { site, part: first }).unwrap();
+    send(&mut g, 1, part_at(site, "belt_straight", 3, 5, 0)).unwrap();
+    let to = PartCell { x_m: 6, y_m: 6, floor: FloorNo(0), level: 0 };
+    send(&mut g, 1, Command::GridMove { site, part: first, to }).unwrap();
+    send(&mut g, 1, Command::GridRemove { site, part: first }).unwrap();
+    let e = send(&mut g, 1, Command::GridRemove { site, part: first }).unwrap_err();
+    assert_eq!(e.code, RejectCode::UnknownPart);
+    assert_eq!(g.state.chain.build.sites[&site].parts.len(), 1);
+}
+
+#[test]
+fn draw_line_places_one_belt_per_cell_or_nothing() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    let c = |x, y| PartCell { x_m: x, y_m: y, floor: FloorNo(0), level: 0 };
+    let belt = GridPartId::new("belt_straight").unwrap();
+    let ev = send(&mut g, 1, Command::GridDrawLine { site, part: belt.clone(), from: c(3, 3), to: c(3, 7) }).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::GridLineDrawn { parts: 5, .. })));
+    // Crosses the first line at (3, 5): refused as a whole.
+    let n = g.state.chain.build.sites[&site].parts.len();
+    assert!(send(&mut g, 1, Command::GridDrawLine { site, part: belt.clone(), from: c(2, 5), to: c(6, 5) }).is_err());
+    assert_eq!(g.state.chain.build.sites[&site].parts.len(), n);
+    assert!(send(&mut g, 1, Command::GridDrawLine { site, part: belt, from: c(4, 3), to: c(6, 5) }).is_err());
+}
+
+#[test]
+fn k_parts_cost_their_price_and_give_back_a_share() {
+    let (mut g, lot) = t1();
+    fund(&mut g, 1, Cents(100_000_000));
+    let site = room_8x6(&mut g, lot);
+    let walls = draft_cost(&g, site);
+    send(&mut g, 1, part_at(site, "scanner_basic", 4, 4, 0)).unwrap();
+    let price = g.content().grid_parts[&GridPartId::new("scanner_basic").unwrap()].price_cents;
+    assert_eq!(draft_cost(&g, site), Cents(walls.0 + price));
+    send(&mut g, 1, Command::GridRemove { site, part: PartNo(0) }).unwrap();
+    assert_eq!(draft_cost(&g, site), walls, "inside the session all money comes back");
+    send(&mut g, 1, part_at(site, "scanner_basic", 4, 4, 0)).unwrap();
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    let before = cash(&g, 1);
+    send(&mut g, 1, Command::GridRemove { site, part: PartNo(1) }).unwrap();
+    let share = i64::from(g.content().chain.build.balance.part_refund_permille);
+    assert_eq!(draft_cost(&g, site), Cents(-price * share / 1000));
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    assert_eq!(cash(&g, 1), Cents(before.0 + price * share / 1000));
+}
+
+#[test]
+fn k86_wall_of_a_room_with_parts_stays() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    send(&mut g, 1, part_at(site, "belt_straight", 4, 4, 0)).unwrap();
+    let w = *g.state.chain.build.sites[&site].walls.keys().next().unwrap();
+    let e = send(&mut g, 1, Command::BuildRemoveWall { wall: w }).unwrap_err();
+    assert_eq!(e.args.get("reason"), Some(&"room_in_use".into()));
+    send(&mut g, 1, Command::GridRemove { site, part: PartNo(0) }).unwrap();
+    send(&mut g, 1, Command::BuildRemoveWall { wall: w }).unwrap();
+}

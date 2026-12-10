@@ -1,0 +1,13 @@
+// Außenflächen des freien Bauens (docs/specs/sendungskette.md, „Freies Bauen“, Spur K).
+// Flächen kosten je m², Linien (Zaun, Schranke) je Meter entlang der langen Seite ihres Rechtecks.
+// Kosten in Hundertsteln Coins, Startwerte für das Balancing.
+[
+    YardKindDef(id: "yard", name_key: "chain-k-yard-yard", shape: area, purpose: yard, drivable: true, cost_cents_per_m2: 4_000),
+    YardKindDef(id: "parking", name_key: "chain-k-yard-parking", shape: area, purpose: parking, drivable: true, cost_cents_per_m2: 5_000),
+    YardKindDef(id: "access", name_key: "chain-k-yard-access", shape: area, purpose: access, drivable: true, cost_cents_per_m2: 6_000),
+    YardKindDef(id: "fence", name_key: "chain-k-yard-fence", shape: line, purpose: fence, drivable: false, cost_cents_per_m: 3_000),
+    YardKindDef(id: "barrier", name_key: "chain-k-yard-barrier", shape: line, purpose: barrier, drivable: true, cost_cents_per_m: 40_000),
+    YardKindDef(id: "gatehouse", name_key: "chain-k-yard-gatehouse", shape: area, purpose: gatehouse, drivable: false, cost_cents_per_m2: 60_000),
+    YardKindDef(id: "container_area", name_key: "chain-k-yard-container-area", shape: area, purpose: container_spot, drivable: true, cost_cents_per_m2: 8_000),
+    YardKindDef(id: "rail_siding", name_key: "chain-k-yard-rail-siding", shape: line, purpose: rail_siding, drivable: false, cost_cents_per_m: 90_000),
+]

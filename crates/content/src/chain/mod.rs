@@ -37,6 +37,7 @@ pub struct ChainContent {
     pub shipping: shipping::ShippingBalance,
     pub blueprints: blueprints::Blueprints,
     pub state_post: state_post::StatePostBalance,
+    pub build: blueprints::BuildContent,
 }
 
 impl ChainContent {
@@ -45,6 +46,7 @@ impl ChainContent {
         let mut keys = BTreeSet::new();
         keys.extend(self.units.values().map(|u| u.name_key.clone()));
         keys.extend(self.blueprints.values().map(|b| b.name_key.clone()));
+        keys.extend(self.build.text_keys());
         keys
     }
 }
@@ -59,6 +61,7 @@ pub(crate) fn load(ctx: &mut Ctx<'_>) -> ChainContent {
         shipping: shipping::load(ctx),
         blueprints: blueprints::load(ctx),
         state_post: state_post::load(ctx),
+        build: blueprints::load_build(ctx),
     }
 }
 
