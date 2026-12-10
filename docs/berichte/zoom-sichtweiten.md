@@ -31,3 +31,20 @@ Gezeichnete von allen markierten Netzen, Debug-Build, gleiche Stadt:
 | 20 km | 2.544 | 0 | 0 | 0 | 0 |
 
 Bäume bleiben bis 40 km, weil ihre zusammengefassten Fassungen noch fehlen; in 100 m zählen nur die Netze im Bild.
+
+## Nachtrag: Wellen des Meers (10.12.2026)
+
+`world.stats` meldete `sea.wave_update_ms` 27: Die Wellenfelder des Meers wurden in jedem Bild neu berechnet, auch in einer Stadt ohne Meer und bei weit herausgezoomter Kamera. Jetzt rechnet `sea::animate` nur, wenn das geladene Gebiet Meer hat und das Meeresgitter gezeigt wird.
+
+| Abstand | Bildzeit vorher | mit Sichtweiten | dazu ohne Wellen |
+| --- | --- | --- | --- |
+| 60 m | 42,5 ms | 44,8 ms | 43,4 ms |
+| 300 m | 43,2 ms | 44,9 ms | 45,2 ms |
+| 1 km | 43,6 ms | 46,2 ms | 43,0 ms |
+| 2,5 km | 41,2 ms | 40,4 ms | 38,0 ms |
+| 8 km | 44,8 ms | 38,3 ms | 32,3 ms |
+| 100 km | 48,3 ms | 31,6 ms | 25,6 ms |
+
+Der Arbeitsspeicher sinkt dabei von rund 1.535 auf 1.320 MB.
+
+Nah an der Stadt bleibt es bei rund 43 ms. Eine Stichprobe des Prozesses (`sample`, 5 s bei 300 m) zeigt: Die Fäden warten überwiegend; der Render-Faden steht ein knappes Viertel der Zeit in `nextDrawable` (Warten auf das nächste Bild des Bildschirms), die Systeme der Hauptwelt brauchen rund ein Drittel. Die leere Galerie läuft im selben Aufbau mit 66 Bildern je Sekunde, ein kleines Fenster (640 mal 360) bringt die Stadt nur von 43 auf 35 ms: Es liegt also weder an der Füllrate noch am Messaufbau allein. Offen bleibt, welche Systeme die Zeit kosten; dafür braucht es einen Lauf mit einem Profiler je System (Tracy über das Bevy-Feature `trace_tracy`).

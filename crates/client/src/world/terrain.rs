@@ -160,6 +160,11 @@ impl HeightGrid {
             .fold(f32::INFINITY, f32::min)
     }
 
+    /// Whether any sample is sea: water at or below sea level (rivers lie above).
+    pub fn has_sea(&self) -> bool {
+        self.ground.iter().zip(&self.height_m).any(|(&g, &h)| g == WATER && h <= 0.0)
+    }
+
     pub fn is_water(&self, x: f64, y: f64) -> bool {
         self.cell_of(x, y).is_some_and(|(i, j)| {
             [(i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1)]
@@ -440,6 +445,13 @@ mod tests {
         // Outside points clamp to the edge.
         assert_eq!(g.height_at(-50.0, 0.0), 0.0);
         assert!(g.is_water(1.0, 1.0));
+        // water at sea level is sea; lifted above it, it is a river
+        assert!(g.has_sea() == g.ground.iter().zip(&g.height_m).any(|(&k, &h)| k == WATER && h <= 0.0));
+        let mut river = grid();
+        for h in &mut river.height_m {
+            *h += 5.0;
+        }
+        assert!(!river.has_sea());
         assert!(g.min_height(6.0, 6.0, 1.0, 1.0) <= g.height_at(6.0, 6.0));
     }
 
