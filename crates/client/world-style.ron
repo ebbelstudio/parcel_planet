@@ -37,8 +37,6 @@ WorldStyle(
     shadow_map_px: 2048,
     clear_color: "glass",
     fog_color: "glass",
-    fog_start_m: 1400.0,
-    fog_end_m: 3200.0,
 
     // Terrain: one texture tile covers this many metres; samples every step_m metres.
     terrain_tile_m: 12.0,
@@ -298,7 +296,20 @@ WorldStyle(
         space: "shadow",
         space_from_m: 40000.0,
         space_full_m: 600000.0,
-        fog_scale: (1.5, 6.0),
+        // No mist over the land: the ground fades into the sky colour only
+        // on the last quarter of the way to the horizon. From space that is
+        // the bright edge of the planet; two thin shells give the rim of the
+        // atmosphere outside it, and the stars come up with the dark.
+        sky: (
+            horizon_fade_from: 0.75,
+            horizon_min_m: 2500.0,
+            beyond_horizon: 0.35,
+            rim_color: "sky_blue",
+            rim_shells: [(1.008, 0.45), (1.022, 0.2)],
+            star_color: "light",
+            star_count: 900,
+            star_size: 0.0016,
+        ),
         city_radius_m: 1500.0,
         city: "concrete",
     ),

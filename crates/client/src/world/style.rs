@@ -33,8 +33,6 @@ pub struct WorldStyle {
     pub shadow_map_px: usize,
     pub clear_color: String,
     pub fog_color: String,
-    pub fog_start_m: f32,
-    pub fog_end_m: f32,
     pub terrain_tile_m: f32,
     pub terrain_step_m: i64,
     pub chunk_cells: usize,
@@ -567,8 +565,7 @@ pub struct GlobeViewStyle {
     pub space: String,
     pub space_from_m: f32,
     pub space_full_m: f32,
-    /// Fog start and end grow by these shares of the camera distance.
-    pub fog_scale: (f32, f32),
+    pub sky: SkyStyle,
     /// Other cities seen from afar: a flat disc of this radius and colour.
     pub city_radius_m: f32,
     pub city: String,
@@ -604,6 +601,27 @@ impl WorldStyle {
         let hit = self.model_swap.iter().filter(|(k, v)| id.starts_with(k.as_str()) && !v.is_empty()).max_by_key(|(k, _)| k.len());
         hit.map_or_else(|| id.to_owned(), |(_, v)| v[(pick % v.len() as u64) as usize].clone())
     }
+}
+
+/// Haze before the horizon, the atmosphere's rim and the stars (`world::sky`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkyStyle {
+    /// The ground fades into the sky colour from this share of the way
+    /// between the ground below the camera and the horizon.
+    pub horizon_fade_from: f32,
+    /// The horizon counts as at least this far, metres.
+    pub horizon_min_m: f32,
+    /// The far plane lies this share of the planet's radius beyond the
+    /// horizon, so the rim behind the planet's edge is drawn.
+    pub beyond_horizon: f32,
+    pub rim_color: String,
+    /// Shells of the rim seen from space: (size in planet radii, opacity).
+    pub rim_shells: Vec<(f32, f32)>,
+    pub star_color: String,
+    pub star_count: usize,
+    /// Half side of a mean star, in radians of the sky.
+    pub star_size: f32,
 }
 
 /// The 24 palette colours by id.
@@ -728,6 +746,7 @@ mod tests {
         let m = &style.minimap;
         used.extend(m.biomes.values());
         used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere, &m.night]);
+        used.extend([&style.globe.sky.rim_color, &style.globe.sky.star_color]);
         for biome in m.letters.values() {
             assert!(m.biomes.contains_key(biome), "letter for unknown biome {biome}");
         }

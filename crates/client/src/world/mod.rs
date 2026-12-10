@@ -41,6 +41,7 @@ pub mod streets;
 pub mod style;
 pub mod terrain;
 pub mod signals;
+pub mod sky;
 pub mod trip;
 pub mod walk;
 
@@ -299,6 +300,7 @@ impl Plugin for WorldPlugin {
                     (sea::follow_weather, sea::animate, sea::follow_camera).chain().run_if(resource_exists::<sea::Sea>),
                     (build_grid::keys, build_grid::pointer, build_grid::update).chain().after(camera::place),
                     globe_view::follow_distance.after(camera::place).after(daylight::update),
+                    sky::update.after(globe_view::follow_distance),
                     planet_tiles::update.after(camera::place),
                 ),
             );
@@ -479,7 +481,7 @@ fn lens(
         Projection::Perspective(PerspectiveProjection {
             fov: style.camera.fov_deg.to_radians(),
             near: 0.5,
-            far: style.fog_end_m * 1.5,
+            far: style.globe.sky.horizon_min_m * 1.5,
             ..default()
         }),
         Msaa::Off,
@@ -488,8 +490,8 @@ fn lens(
         DistanceFog {
             color: palette.get(&style.fog_color),
             falloff: FogFalloff::Linear {
-                start: style.fog_start_m,
-                end: style.fog_end_m,
+                start: style.globe.sky.horizon_min_m * style.globe.sky.horizon_fade_from,
+                end: style.globe.sky.horizon_min_m,
             },
             ..default()
         },
