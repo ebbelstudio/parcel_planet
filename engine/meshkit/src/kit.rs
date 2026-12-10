@@ -58,25 +58,60 @@ struct PaletteEntry {
     hex: String,
 }
 
+/// Colour slots a game recolours at run time (an owner's colour, for
+/// example), named like materials: `slot_<i>` in a mesh is the index
+/// [`SLOT_BASE`] + i, never a palette colour. Until the game recolours them
+/// they show the palette colour of the role `slot.<name>` in `procgen.ron`.
+pub const SLOTS: [&str; 5] = ["firm_primary", "firm_secondary", "firm_band", "firm_wall", "firm_roof"];
+
+/// Index of the first slot; palette indices stay below it.
+pub const SLOT_BASE: u8 = 250;
+
 /// The fixed palette: ids in file order, sRGB and linear colours.
 #[derive(Clone, Debug)]
 pub struct Palette {
     pub ids: Vec<String>,
     pub srgb: Vec<[u8; 3]>,
+    /// Palette colour each slot shows until the game recolours it.
+    pub slot_preview: [u8; SLOTS.len()],
 }
 
 impl Palette {
     pub fn index(&self, id: &str) -> Option<u8> {
-        self.ids.iter().position(|i| i == id).map(|i| i as u8)
+        self.ids.iter().position(|i| i == id).map(|i| i as u8).or_else(|| Self::slot(id))
+    }
+
+    /// Mesh colour index of a slot by name (`firm_primary`, ...).
+    pub fn slot(name: &str) -> Option<u8> {
+        SLOTS.iter().position(|s| *s == name).map(|i| SLOT_BASE + i as u8)
+    }
+
+    /// Whether `index` is a slot, not a palette colour.
+    pub fn is_slot(index: u8) -> bool {
+        usize::from(index.wrapping_sub(SLOT_BASE)) < SLOTS.len() && index >= SLOT_BASE
+    }
+
+    /// Whether a mesh may use `index`: a palette colour or a slot.
+    pub fn knows(&self, index: u8) -> bool {
+        usize::from(index) < self.ids.len() || Self::is_slot(index)
+    }
+
+    /// The palette colour behind `index`: itself, or a slot's preview.
+    pub fn resolve(&self, index: u8) -> u8 {
+        if Self::is_slot(index) { self.slot_preview[usize::from(index - SLOT_BASE)] } else { index }
     }
 
     pub fn id(&self, index: u8) -> &str {
+        if Self::is_slot(index) {
+            return SLOTS[usize::from(index - SLOT_BASE)];
+        }
         &self.ids[usize::from(index)]
     }
 
-    /// Linear RGBA of a palette index (for engine vertex colours and glTF).
+    /// Linear RGBA of a palette index (for engine vertex colours and glTF);
+    /// a slot gives its preview colour.
     pub fn linear(&self, index: u8) -> [f32; 4] {
-        let [r, g, b] = self.srgb[usize::from(index)];
+        let [r, g, b] = self.srgb[usize::from(self.resolve(index))];
         let lin = |c: u8| {
             let c = f32::from(c) / 255.0;
             if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
@@ -122,7 +157,7 @@ impl Kit {
         let kpath = root.join("assets/pipeline/procgen.ron");
         let pfile: PaletteFile = serde_json::from_str(&read(&ppath)?)
             .map_err(|e| KitError::Parse { path: ppath.display().to_string(), message: e.to_string() })?;
-        let mut palette = Palette { ids: Vec::new(), srgb: Vec::new() };
+        let mut palette = Palette { ids: Vec::new(), srgb: Vec::new(), slot_preview: [0; SLOTS.len()] };
         for e in pfile.colors {
             let rgb = Palette::parse_hex(&e.hex)
                 .ok_or_else(|| KitError::Parse { path: ppath.display().to_string(), message: format!("bad hex {}", e.hex) })?;
@@ -138,10 +173,18 @@ impl Kit {
             .iter()
             .map(|(k, v)| Ok((k.clone(), v.iter().map(idx).collect::<Result<Vec<_>, _>>()?)))
             .collect::<Result<_, KitError>>()?;
+        let mut preview = [0u8; SLOTS.len()];
+        for (i, slot) in SLOTS.iter().enumerate() {
+            // a kit without slot roles (old data) previews slots in its first colour
+            if let Some(id) = kfile.colors.get(&format!("slot.{slot}")) {
+                preview[i] = palette.resolve(idx(id)?);
+            }
+        }
         let mut darker: Vec<u8> = (0..palette.ids.len() as u8).collect();
         for (from, to) in &kfile.darker {
             darker[usize::from(idx(from)?)] = idx(to)?;
         }
+        palette.slot_preview = preview;
         Ok(Self { palette, colors, color_sets, numbers: kfile.numbers, darker })
     }
 
@@ -165,6 +208,11 @@ impl Kit {
         *self.numbers.get(name).unwrap_or_else(|| panic!("procgen.ron: number '{name}' missing"))
     }
 
+    /// A shape value that may be left out.
+    pub fn try_num(&self, name: &str) -> Option<f32> {
+        self.numbers.get(name).copied()
+    }
+
     /// Whole grid cells (`kit.grid`, the cell of the planet grid) that
     /// `metres` cover, to the nearest cell and at least one.
     pub fn cells(&self, metres: f32) -> u16 {
@@ -177,8 +225,9 @@ impl Kit {
     }
 
     /// The palette colour `steps` decay steps darker (stays put at the end of a chain).
+    /// Slots stay slots: the game darkens the colour it puts in.
     pub fn darker(&self, color: u8, steps: u8) -> u8 {
-        (0..steps).fold(color, |c, _| self.darker[usize::from(c)])
+        (0..steps).fold(color, |c, _| self.darker.get(usize::from(c)).copied().unwrap_or(c))
     }
 
     /// Every darker mapping, for the engine to tint a Meshy model's materials.
@@ -187,6 +236,19 @@ impl Kit {
             .filter(|&i| self.darker[i] as usize != i)
             .map(|i| (self.palette.ids[i].clone(), self.palette.ids[usize::from(self.darker[i])].clone()))
             .collect()
+    }
+
+    /// Mesh colour index of a slot (`firm_primary`, ...); panics on an unknown name.
+    pub fn slot(&self, name: &str) -> u8 {
+        Palette::slot(name).unwrap_or_else(|| panic!("unknown colour slot '{name}'"))
+    }
+
+    /// The same kit with slot `name` previewed in palette colour `color`
+    /// (contact sheets in two firm colours).
+    pub fn with_slot_preview(mut self, name: &str, color: u8) -> Self {
+        let i = usize::from(self.slot(name) - SLOT_BASE);
+        self.palette.slot_preview[i] = color;
+        self
     }
 
     pub fn number_names(&self) -> impl Iterator<Item = &String> {

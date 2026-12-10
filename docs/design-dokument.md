@@ -138,6 +138,7 @@ Jede Ware durchläuft eine Kette, und jede Stufe ist eine echte Lieferung, die e
 - Lieferungen zwischen Firmen sind größere Mengen. Sie bestehen immer aus Paketen der fünf Stufen, die der Paketdienst für den Transport auf Paletten, in Rollbehältern oder Containern bündelt, und werden meist über Verträge vergeben.
 - Ein Händler kann nur verkaufen, was im Lager liegt. Kommt der Nachschub zu spät, ist die Ware ausverkauft, Haushalte bestellen woanders oder gar nicht, und das Paketaufkommen sinkt.
 - Wer die Belieferung der Händler gut macht, erhöht damit die Zahl der Pakete, die er später an Haushalte zustellen kann.
+- Entscheidungen zur Sendungskette (Keith, 10.12.2026, alle 126 Rückfragen wie empfohlen; Wortlaut in `docs/specs/sendungskette-abnahme/rueckfragen.md`): Eine Firma ist pleite, wenn ihr Konto 7 Tage in Folge negativ ist, das gilt für alle gleich; danach stellt die Staatspost noch 3 Tage zu, der Rest geht an die Absender zurück, und Standorte, Fahrzeuge und Mietverträge werden versteigert. Ohne Abkommen zählt nur die Staatspost als fremder Zustellweg. Jede Firma wählt je Verbindung den schnellsten oder den billigsten Weg. Express wird zuerst verladen und darf fliegen. Container sind überall 20 Fuß lang. Gebaut wird als Entwurf, bezahlt beim Bestätigen. Behälter kommen mit dem gebauten Stellplatz. In jeder Stadt gibt es kaufbare Baulücken an belebten Straßen.
 - Die Staatspost ist eine Firma wie jede andere (Keith, 10.12.2026): gleiche Bausteine, gleiche Kosten. Sie bedient zu Beginn jeden Ort ihres Staats, aber mit dünnem Fahrplan und zu hohen Preisen. Die ganze Kette vom Absender bis zur Haustür beschreibt `docs/specs/sendungskette.md`.
 
 ### Exklusivverträge
@@ -339,7 +340,7 @@ Pannen haben eine Ursache: Ihr Risiko je Kilometer steigt mit überzogener Wartu
 
 - Jeder Einwohner hat einen Treuewert pro Anbieter, der sich durch Erfahrung mit Zustellungen, Preise und Werbung verändert.
 - Werbung ist nur, was in der Welt sichtbar ist: Fahrzeuge mit Logo, Plakate, Billboards, Shops und Packstationen.
-- Jede Firma führt an Filialen, auf Fahrzeugen und auf der Kleidung ihrer Boten ihre Firmenfarbe oder zusätzlich ihr Logo (Keith, 10.12.2026). Logos sind Aufkleber auf den Modellen, nicht Teil der Textur.
+- Jede Firma führt an Filialen, auf Fahrzeugen und auf der Kleidung ihrer Boten ihre Firmenfarbe oder zusätzlich ihr Logo (Keith, 10.12.2026). Logos sind Aufkleber auf den Modellen, nicht Teil der Textur. Die Staatspost jedes Staats trägt ihren eigenen Gelbton; Gelb ist den Staatsposten vorbehalten.
 - Sie wirkt nur auf Einwohner, die wirklich daran vorbeikommen. Der Standort zählt.
 
 ### Neue Technik
@@ -525,7 +526,7 @@ Eigene Threads pro System: Simulation und Wirtschaft, Spieldesign und Balancing,
 
 Die Arbeitsaufträge für die Bau-Threads stehen in [Parcel Planet: Specs und Frameworks](https://claude.ai/artifact/NxVzdGeqsVDApCaPMjJXWz). Acht gemeinsame Frameworks halten das Spiel einheitlich:
 
-- **Art-Style und Modell-Pipeline:** feste Palette mit 29 Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026, Ziegel dunkel am 10.12.2026 ergänzt), 1 Einheit = 1 m, Pivot unten mittig, Polygonbudget je Kategorie, feste Prompt-Vorlage, automatische Prüfung jedes Modells. Die ersten 8 Modelle sind Stilanker.
+- **Art-Style und Modell-Pipeline:** feste Palette mit 34 Farben (Salbeigrün und Tannengrün am 07.12.2026, Flieder und Rosa am 08.12.2026, Ziegel dunkel, Glas dunkel, Sandstein, Terrakotta hell, Gehweg warm und Himmelsflieder am 10.12.2026 ergänzt), 1 Einheit = 1 m, Pivot unten mittig, Polygonbudget je Kategorie, feste Prompt-Vorlage, automatische Prüfung jedes Modells. Die ersten 8 Modelle sind Stilanker.
 - **UI-Designsystem:** eigenes UI-Kit auf Bevy UI mit Design-Tokens, festen IDs für jedes Bedienelement und Komponenten-Galerie.
 - **Kommandos und Events:** einziger Weg in die Simulation, Grundlage für Netzwerk, KI, Replays und Tests.
 - **Content-Daten:** Fahrzeuge, Waren, Gebäude, Bauteile und alle Balancing-Werte als RON-Dateien.

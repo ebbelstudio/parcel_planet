@@ -1,26 +1,28 @@
 {
   "id": "veh_van_a",
-  "version": 1,
-  "object": "European panel van (delivery van) with a short sloping bonnet, high roof and closed box-shaped cargo body without side windows, two rear doors, body painted in one solid white, windscreen and cab side windows are dark blue-grey glass, light grey headlights, dark grey bumpers, separate dark wheels with light grey hubcaps",
+  "version": 2,
+  "object": "European high-roof panel van after the Firefly vehicle sheet (referenzen/fahrzeuge/01-fahrzeugblatt, third row): short sloping bonnet, rounded high roof, closed cargo body, dark lower trim stripe, body in one solid colour",
   "size_m": [
-    2.3,
+    2.1,
     null,
-    5.6
+    5.4
   ],
   "fit_axis": "box",
-  "target_polycount": 5000,
-  "_doc": "Street view batch (Keith 10.12.2026): parked and passing vans of other firms and tradesmen. Budget up to 3,000: cutting the two cargo doors (cargo_l, cargo_r) adds about 450 triangles to the 2,500 of the body.",
+  "target_polycount": 8000,
+  "_doc": "Version 2 (Keith 10.12.2026: every model after a Firefly reference): made by Tripo image to model from the crop of the coral van, 12,000 faces ordered, 8,000 kept. Cutting the cargo doors adds about 450 triangles.",
   "firm_colors": {
-    "firm_primary": "snow",
+    "firm_primary": "coral",
     "firm_secondary": "conifer"
   },
   "palette_remap": {
-    "light": "snow",
-    "plaster_cream": "snow"
+    "brick_dark": "coral",
+    "roof_terracotta": "coral",
+    "brick": "coral",
+    "sage": "concrete"
   },
   "triangles": [
     800,
-    5200
+    9000
   ],
   "texture_size": 1024
 }
