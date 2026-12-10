@@ -93,8 +93,8 @@ pub struct SortingBalance {
     pub belt_items_per_cell: u32,
     /// Parcels waiting at the end of one chute before it backs up.
     pub chute_items: u32,
-    /// Minutes a parcel needs through one part at the least.
-    pub part_minutes: u32,
+    /// Seconds a shipment needs through one part at the least.
+    pub part_seconds: u32,
 }
 
 pub(crate) fn load(ctx: &mut Ctx<'_>) -> Units {
@@ -155,7 +155,7 @@ pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
     for (field, v) in [
         ("belt_items_per_cell", s.belt_items_per_cell),
         ("chute_items", s.chute_items),
-        ("part_minutes", s.part_minutes),
+        ("part_seconds", s.part_seconds),
     ] {
         if v == 0 {
             ctx.file_error(SORTING_FILE, field, "must be greater than 0");

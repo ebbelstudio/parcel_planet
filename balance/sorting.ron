@@ -13,6 +13,6 @@ SortingBalance(
     belt_items_per_cell: 2,
     // Pakete, die am Ende einer Rutsche warten können, bevor sie zurückstaut.
     chute_items: 8,
-    // Mindestzeit eines Stücks durch ein Bauteil.
-    part_minutes: 1,
+    // Mindestzeit eines Stücks durch ein Bauteil (ein Tick sind 10 Sekunden).
+    part_seconds: 10,
 )

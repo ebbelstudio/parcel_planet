@@ -74,6 +74,11 @@ const ROLL_CAGE: &str = "roll_cage";
 const LETTER_CRATE: &str = "letter_crate";
 const CONTAINER: &str = "container_20";
 
+/// Places of a queue that holds whatever comes: reject belts in front of
+/// manual checks and the wait in front of the chute sorter. Shipments
+/// there never block the line behind them.
+const QUEUE: u32 = u32::MAX / 2;
+
 /// State of track E. Part of the save game and the checksum.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SortingState {
@@ -324,7 +329,7 @@ impl Plant {
     ) -> Result<Plant, PlantError> {
         let s = &content.chain.units.sorting;
         let ticks_per_hour = (3600 / seconds_per_tick.max(1)) as u32;
-        let travel = (u64::from(s.part_minutes) * 60).div_ceil(seconds_per_tick.max(1)).max(1) as u32;
+        let travel = u64::from(s.part_seconds).div_ceil(seconds_per_tick.max(1)).max(1) as u32;
         let mut segs: Vec<Seg> = Vec::new();
         let mut params: Vec<SegmentParams> = Vec::new();
         let grid = |p: &PlantPart| {
@@ -335,8 +340,13 @@ impl Plant {
         };
         let add = |stage: Stage, part: PartNo, gp: &GridPart, capacity: u32, segs: &mut Vec<Seg>, params: &mut Vec<SegmentParams>| {
             segs.push(Seg { stage, part });
+            // a segment must hold what passes in one travel time, or its
+            // capacity and not its throughput would limit it
+            let flowing = (u64::from(gp.throughput_per_hour.max(1)) * u64::from(travel))
+                .div_ceil(u64::from(ticks_per_hour.max(1))) as u32
+                + 1;
             params.push(SegmentParams {
-                capacity: capacity.max(1),
+                capacity: capacity.max(flowing),
                 travel_steps: travel,
                 rate_num: gp.throughput_per_hour.max(1),
                 rate_den: ticks_per_hour.max(1),
@@ -397,11 +407,11 @@ impl Plant {
             edges.push((scn, div));
             edges.push((div, sor));
             if let Some((cp, cg)) = check {
-                let chk = add(Stage::Check, cp.no, cg, cap_of(cg), &mut segs, &mut params);
+                let chk = add(Stage::Check, cp.no, cg, QUEUE, &mut segs, &mut params);
                 edges.push((div, chk));
                 edges.push((chk, sor));
             } else {
-                let rej = add(Stage::Reject, dv.0.no, dv.1, cap_of(dv.1), &mut segs, &mut params);
+                let rej = add(Stage::Reject, dv.0.no, dv.1, QUEUE, &mut segs, &mut params);
                 edges.push((div, rej));
             }
             for n in 1..=so.1.chutes as u16 {
@@ -409,7 +419,7 @@ impl Plant {
                 edges.push((sor, c));
                 chutes.push(Chute::default());
             }
-            let hold = add(Stage::Hold, so.0.no, so.1, u32::MAX / 2, &mut segs, &mut params);
+            let hold = add(Stage::Hold, so.0.no, so.1, QUEUE, &mut segs, &mut params);
             edges.push((sor, hold));
         }
 
@@ -428,16 +438,16 @@ impl Plant {
                 comps.push(c);
                 compartments.push(Chute::default());
             }
-            let hold = add(Stage::LetterHold, ls.0.no, ls.1, u32::MAX / 2, &mut segs, &mut params);
+            let hold = add(Stage::LetterHold, ls.0.no, ls.1, QUEUE, &mut segs, &mut params);
             if let Some((cp, cg)) = lcheck {
-                let chk = add(Stage::LetterCheck, cp.no, cg, cap_of(cg), &mut segs, &mut params);
+                let chk = add(Stage::LetterCheck, cp.no, cg, QUEUE, &mut segs, &mut params);
                 edges.push((srt, chk));
                 for c in &comps {
                     edges.push((chk, *c));
                 }
                 edges.push((chk, hold));
             } else {
-                let rej = add(Stage::LetterReject, ls.0.no, ls.1, cap_of(ls.1), &mut segs, &mut params);
+                let rej = add(Stage::LetterReject, ls.0.no, ls.1, QUEUE, &mut segs, &mut params);
                 edges.push((srt, rej));
             }
             edges.push((srt, hold));
@@ -547,8 +557,9 @@ struct Route<'a> {
 }
 
 impl Route<'_> {
-    fn read(&self, seg: SegmentId, parcel: ParcelId) -> bool {
-        let part = self.segs[seg.0 as usize].part;
+    /// Read result of the reader `part` (the scanner in front of the
+    /// diverter, or the letter sorter itself).
+    fn read(&self, part: PartNo, parcel: ParcelId) -> bool {
         let item = self.items.get(&parcel);
         let fail = self
             .parts
@@ -587,7 +598,8 @@ impl flow::Router for Route<'_> {
         let find = |want: fn(Stage) -> bool| exits.iter().copied().find(|s| want(stage_of(s)));
         match stage {
             Stage::Diverter => {
-                if self.read(seg, parcel) {
+                let scanner = self.segs.iter().find(|s| s.stage == Stage::Scanner).map_or(PartNo(0), |s| s.part);
+                if self.read(scanner, parcel) {
                     find(|s| s == Stage::Sorter).unwrap_or(exits[0])
                 } else {
                     find(|s| matches!(s, Stage::Check | Stage::Reject)).unwrap_or(exits[0])
@@ -599,7 +611,7 @@ impl flow::Router for Route<'_> {
             }
             Stage::LetterSorter | Stage::LetterCheck => {
                 let hold = find(|s| s == Stage::LetterHold).unwrap_or(exits[0]);
-                if stage == Stage::LetterSorter && !self.read(seg, parcel) {
+                if stage == Stage::LetterSorter && !self.read(self.segs[seg.0 as usize].part, parcel) {
                     return find(|s| matches!(s, Stage::LetterCheck | Stage::LetterReject)).unwrap_or(hold);
                 }
                 // no missorting of letters: the letter sorter has no diverter
@@ -675,7 +687,7 @@ pub fn step_plant(
         events_of_move(plant, m, seed, content, overload, out);
     }
     fill_units(plant, units_state, content, tick, out);
-    cutoffs(plant, units_state, tick, out);
+    cutoffs(plant, units_state, content, tick, out);
 }
 
 /// Events of one move between segments.
@@ -955,7 +967,7 @@ fn fill_units(plant: &mut Plant, units_state: &mut units::UnitsState, content: &
 }
 
 /// Close everything for a destination whose cut-off has come.
-fn cutoffs(plant: &mut Plant, units_state: &mut units::UnitsState, tick: Tick, out: &mut Out) {
+fn cutoffs(plant: &mut Plant, units_state: &mut units::UnitsState, content: &ContentSet, tick: Tick, out: &mut Out) {
     let due: Vec<ChuteTarget> = plant.departures.iter().filter(|d| d.cutoff <= tick).map(|d| d.target).collect();
     if due.is_empty() {
         return;
@@ -974,7 +986,7 @@ fn cutoffs(plant: &mut Plant, units_state: &mut units::UnitsState, tick: Tick, o
                     continue;
                 }
                 list[i].unit = None;
-                close_unit_no_content(plant, units_state, u, rule("sorting.cutoff"), out);
+                close_unit(plant, units_state, content, u, rule("sorting.cutoff"), out);
             }
         }
     }
@@ -1167,3 +1179,7 @@ pub(crate) fn query_site_sortplan(g: &Game, args: &Value) -> Result<Value, Query
 }
 
 // Events of this track: `parcel.scanned`, `parcel.missorted`, `parcel.sorted`, `sortplan.changed`.
+
+#[cfg(test)]
+#[path = "sorting_tests.rs"]
+mod tests;
