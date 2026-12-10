@@ -73,6 +73,34 @@
           "open_deg": 110
         }
       ]
+    },
+    {
+      "prefix": "veh_van_b",
+      "doors": [
+        {
+          "node": "cargo_l",
+          "face": "rear",
+          "side": 1,
+          "front": 0.5,
+          "back": 0.0,
+          "bottom": 0.22,
+          "top": 0.9,
+          "depth": 0.12,
+          "open_deg": 110
+        },
+        {
+          "node": "cargo_r",
+          "face": "rear",
+          "side": -1,
+          "front": 0.0,
+          "back": -0.5,
+          "hinge": "back",
+          "bottom": 0.22,
+          "top": 0.9,
+          "depth": 0.12,
+          "open_deg": 110
+        }
+      ]
     }
   ]
 }

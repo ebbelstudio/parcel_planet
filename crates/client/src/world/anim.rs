@@ -754,6 +754,72 @@ pub fn pose_mesh(src: &Mesh, joints: &[Mat4]) -> Option<Mesh> {
     Some(mesh)
 }
 
+/// Hand bones of the shared skeleton, left and right.
+const HANDS: [&str; 2] = ["mixamorig:LeftHand", "mixamorig:RightHand"];
+/// Where a carried parcel sits on a figure drawn without its skeleton: in
+/// front of the chest (metres, figure space, the figure looks along +Z).
+const CARRY_REST: Vec3 = Vec3::new(0.0, 1.05, 0.3);
+
+/// A parcel a figure carries in both hands (clip [`WALK_CARRY_BOX`], walking
+/// or held at one time for standing). The entity with this component has no
+/// parent; every frame it is put between the two hand bones of the figure
+/// and turned with the figure, so hands and parcel touch in every pose. Far
+/// figures without skeleton hold it in front of the chest.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct Carried {
+    pub figure: Entity,
+    /// The hand bones, found once the figure's skeleton is there.
+    hands: Option<[Entity; 2]>,
+}
+
+impl Carried {
+    // the street view takes this up for its couriers
+    #[allow(dead_code)]
+    pub fn by(figure: Entity) -> Self {
+        Self { figure, hands: None }
+    }
+}
+
+/// Middle between the hands, turned like the figure; without hands the rest place.
+pub fn carry_place(figure: &GlobalTransform, hands: Option<[Vec3; 2]>) -> Transform {
+    let (_, rotation, _) = figure.to_scale_rotation_translation();
+    let translation = match hands {
+        Some([l, r]) => (l + r) * 0.5,
+        None => figure.transform_point(CARRY_REST),
+    };
+    Transform { translation, rotation, ..default() }
+}
+
+/// Puts every carried parcel into the hands of its figure; a parcel whose
+/// figure is gone is removed with it.
+pub fn carry_parcels(
+    mut commands: Commands,
+    mut parcels: Query<(Entity, &mut Carried, &mut Transform, &mut GlobalTransform)>,
+    figures: Query<(&GlobalTransform, Option<&FigureRig>), Without<Carried>>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    bones: Query<&GlobalTransform, Without<Carried>>,
+) {
+    for (entity, mut carried, mut transform, mut global) in &mut parcels {
+        let Ok((figure, rig)) = figures.get(carried.figure) else {
+            commands.entity(entity).try_despawn();
+            continue;
+        };
+        if carried.hands.is_some_and(|h| h.iter().any(|e| bones.get(*e).is_err())) {
+            carried.hands = None;
+        }
+        if carried.hands.is_none() && rig.is_some_and(|r| r.player.is_some()) {
+            let find = |bone: &str| children.iter_descendants(carried.figure).find(|e| names.get(*e).is_ok_and(|n| n.as_str() == bone));
+            if let (Some(l), Some(r)) = (find(HANDS[0]), find(HANDS[1])) {
+                carried.hands = Some([l, r]);
+            }
+        }
+        let hands = carried.hands.and_then(|[l, r]| Some([bones.get(l).ok()?.translation(), bones.get(r).ok()?.translation()]));
+        *transform = carry_place(figure, hands);
+        *global = GlobalTransform::from(*transform);
+    }
+}
+
 /// Systems of skinned figures, for any view that shows them.
 pub struct FigurePlugin {
     pub root: PathBuf,
@@ -765,6 +831,7 @@ impl Plugin for FigurePlugin {
         app.init_resource::<PoseBank>()
             .init_resource::<Unskinned>()
             .add_systems(PostUpdate, unskin_plain_parts)
+            .add_systems(PostUpdate, carry_parcels.after(TransformSystems::Propagate))
             .add_systems(PreStartup, move |mut commands: Commands, assets: Res<AssetServer>| {
             match FigureLibrary::new(&root, &assets) {
                 Ok(lib) => commands.insert_resource(lib),
@@ -786,6 +853,17 @@ mod tests {
 
     fn root() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn a_carried_parcel_sits_between_the_hands_and_turns_with_the_figure() {
+        let figure = GlobalTransform::from(Transform::from_xyz(10.0, 0.0, 5.0).with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)));
+        let held = carry_place(&figure, Some([Vec3::new(10.2, 1.1, 4.8), Vec3::new(10.4, 1.0, 5.2)]));
+        assert!((held.translation - Vec3::new(10.3, 1.05, 5.0)).length() < 1e-5);
+        assert!((held.rotation.angle_between(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))).abs() < 1e-3);
+        // without skeleton: in front of the chest, which is +X after the quarter turn
+        let rest = carry_place(&figure, None);
+        assert!((rest.translation - Vec3::new(10.0 + CARRY_REST.z, CARRY_REST.y, 5.0)).length() < 1e-4, "{:?}", rest.translation);
     }
 
     #[test]
