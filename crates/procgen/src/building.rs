@@ -201,6 +201,8 @@ pub struct Design {
     /// Balconies on the side to the yard, and their window column.
     pub rear_balconies: Balconies,
     pub rear_bay: usize,
+    /// The house for the far view: windows are flat panes ([`Design::simplified`]).
+    pub simple: bool,
 }
 
 fn wealth_key(w: u8) -> &'static str {
@@ -374,6 +376,7 @@ impl Design {
             skylights: weighted(&mut rng, &[3.0, 2.0, 1.0]),
             rear_balconies: Balconies::None,
             rear_bay: 0,
+            simple: false,
         };
         if upper > 0 {
             let pr = kit.num("house.p_rear_balcony");
@@ -385,6 +388,31 @@ impl Design {
     }
 
     /// Height of the walls up to the eaves.
+    /// The same house for the far view: same body, roof, colours and
+    /// window rhythm, without the dressing nobody sees from afar (frames,
+    /// sills, shutters, flower boxes, balconies, friezes, skylights). A
+    /// fraction of the triangles of the full house.
+    pub fn simplified(&self) -> Design {
+        Design {
+            simple: true,
+            windows: WindowStyle::Plain,
+            shutters: false,
+            flower_boxes: false,
+            muntins: false,
+            courses: false,
+            dentils: false,
+            quoins: false,
+            pilasters: false,
+            aprons: false,
+            balconies: Balconies::None,
+            rear_balconies: Balconies::None,
+            awning: false,
+            door_canopy: false,
+            skylights: 0,
+            ..self.clone()
+        }
+    }
+
     pub fn wall_height(&self) -> f32 {
         self.ground_h + f32::from(self.storeys - 1) * self.storey_h + 0.3
     }
@@ -585,6 +613,10 @@ struct WindowOpts {
 /// A window with its bottom edge at `y0`.
 fn window(f: &mut Facade, d: &Design, c: &Paint, x: f32, y0: f32, ww: f32, wh: f32, o: &WindowOpts) {
     let (x0, x1, y1) = (x - ww / 2.0, x + ww / 2.0, y0 + wh);
+    if d.simple {
+        f.panel(x0, y0, x1, y1, 0.03, c.glass);
+        return;
+    }
     if !o.dressed {
         f.panel(x0, y0, x1, y1, 0.03, c.glass);
         f.relief(x0 - 0.06, y0 - 0.1, x1 + 0.06, y0, 0.08, d.trim);
@@ -1093,7 +1125,26 @@ fn street_face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, d: &Design, c
 
     // ground floor
     let (door_x, door_w) = face.door_bay.map_or((0.0, 0.0), |b| face.bay(b));
-    if shop {
+    if d.simple {
+        // far view: one pane for a shop, else a door panel and panes
+        if shop {
+            f.panel(-hw + 0.4, 0.5, hw - 0.4, d.ground_h - 0.9, 0.03, c.glass);
+            f.panel(-hw, d.ground_h - 0.7, hw, d.ground_h - 0.15, 0.04, d.accent);
+        } else {
+            f.panel(-hw, 0.0, hw, plinth, 0.03, c.plinth);
+            for b in 0..face.bays {
+                let (x, bw) = face.bay(b);
+                if face.door_bay == Some(b) {
+                    f.panel(x - 0.5, 0.0, x + 0.5, 2.1, 0.03, d.door);
+                } else if face.passage_bay == Some(b) {
+                    passage(&mut f, d, c, x, bw);
+                } else {
+                    window(&mut f, d, c, x, plinth + 0.65, ww.min(bw - 0.5), wh, &plain_window());
+                }
+            }
+        }
+        f.m.socket("socket_door", [door_x, 0.0, 0.0], [0.0, 0.0, 1.0]);
+    } else if shop {
         // flats above get their own door at the end of the front
         let own_door = d.lot.usage == Use::HomeShop && face.bays >= 2 && face.door_bay.is_some();
         let (sx0, sx1) = if !own_door {
@@ -1135,7 +1186,7 @@ fn street_face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, d: &Design, c
         let top_floor = s + 1 == d.storeys;
         for b in 0..face.bays {
             let (x, bw) = face.bay(b);
-            let in_oriel = face.primary && d.oriel.is_some_and(|(ob, span)| ob == b && s <= span);
+            let in_oriel = !d.simple && face.primary && d.oriel.is_some_and(|(ob, span)| ob == b && s <= span);
             if in_oriel {
                 continue;
             }
@@ -1180,19 +1231,21 @@ fn street_face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, d: &Design, c
             if !(shop && s == 1) {
                 f.relief(-hw, fy - 0.08, hw, fy + 0.08, 0.07, d.trim);
             }
-        } else if d.wall == Wall::Brick {
+        } else if d.wall == Wall::Brick && !d.simple {
             // a soldier course in the darker brick
             f.relief(-hw, fy - 0.06, hw, fy + 0.06, 0.03, kit.darker(d.facade, 1));
         }
     }
-    if let Some((b, span)) = d.oriel.filter(|_| face.primary) {
+    if let Some((b, span)) = d.oriel.filter(|_| face.primary && !d.simple) {
         let (x, bw) = face.bay(b);
         oriel(&mut f, d, c, x, bw, d.floor(1), span.min(d.storeys - 1));
     }
 
     // cornice under the eaves
     let gable_front = !face.under_eaves;
-    if !gable_front {
+    if d.simple {
+        f.panel(-hw, h - 0.24, hw, h, 0.03, d.trim);
+    } else if !gable_front {
         f.relief(-hw, h - 0.24, hw, h, 0.12, d.trim);
         if d.dentils && !face.garden {
             let n = (face.w / 0.45).floor().max(2.0) as usize;
@@ -1230,7 +1283,7 @@ fn street_face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, d: &Design, c
         }
     }
     // downpipe from the eaves
-    if (face.primary || face.garden) && !gable_front && d.roof != Roof::Flat && face.w > 5.0 {
+    if !d.simple && (face.primary || face.garden) && !gable_front && d.roof != Roof::Flat && face.w > 5.0 {
         let x = if face.door_bay == Some(0) { hw - 0.12 } else { -hw + 0.12 };
         f.block(x - 0.05, 0.0, x + 0.05, h - 0.1, 0.0, 0.16, c.metal, false);
     }
@@ -1275,7 +1328,9 @@ fn roof(kit: &Kit, seed: u64, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: 
     match d.roof {
         Roof::Flat => {
             m.quad([-hw, h, -hd], [-hw, h, hd], [hw, h, hd], [hw, h, -hd], kit.color("house.flat_roof"));
-            m.extend_placed(&town::flat_roof(kit, seed, w, dp, d.facade, d.lot.key), &Place::at([0.0, h, 0.0]));
+            if !d.simple {
+                m.extend_placed(&town::flat_roof(kit, seed, w, dp, d.facade, d.lot.key), &Place::at([0.0, h, 0.0]));
+            }
         }
         Roof::Hip => {
             let (a, b) = (hw + over, hd + over);
@@ -1293,7 +1348,7 @@ fn roof(kit: &Kit, seed: u64, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: 
             for (p, q) in [([-a, b], [a, b]), ([a, b], [a, -b]), ([a, -b], [-a, -b]), ([-a, -b], [-a, b])] {
                 m.convex_quad([[p[0], y0 - thick, p[1]], [q[0], y0 - thick, q[1]], [q[0], y0, q[1]], [p[0], y0, p[1]]], center, col);
             }
-            if d.chimneys > 0 {
+            if d.chimneys > 0 && !d.simple {
                 let ch = town::chimney(kit, seed, chimney_kind(d), 1.3, d.lot.key);
                 m.extend_placed(&ch, &Place::at([rx * rng.range(-0.6, 0.6), y1 - 0.6, rz * rng.range(-0.6, 0.6)]));
             }
@@ -1323,7 +1378,7 @@ fn roof(kit: &Kit, seed: u64, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: 
             let za = hd - inset;
             let base = r.y(za);
             let len = (0..40).map(|i| i as f32 * 0.15).find(|l| r.y(za - l) >= base + dh).unwrap_or(za).max(0.4);
-            if base + dh < r.top() + 0.3 {
+            if base + dh < r.top() + 0.3 && !d.simple {
                 let mesh = dormer(d, c, dw.min(w / d.bays as f32 - 0.5), dh, len, gabled);
                 let picks: Vec<usize> = if d.dormers >= d.bays {
                     (0..d.bays).collect()
@@ -1348,7 +1403,7 @@ fn roof(kit: &Kit, seed: u64, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: 
                     m.quad([x - 0.4, y0, z0], [x - 0.4, y1, z1], [x + 0.4, y1, z1], [x + 0.4, y0, z0], c.glass);
                 }
             }
-            for i in 0..d.chimneys {
+            for i in 0..if d.simple { 0 } else { d.chimneys } {
                 let sgn = if i == 0 { 1.0 } else { -1.0 };
                 let x = sgn * (hw - rng.range(0.6, 1.2)).max(0.0);
                 let z = rng.range(0.5, 1.0) * if rng.chance(0.5) { 1.0 } else { -1.0 };
@@ -1393,7 +1448,7 @@ fn roof(kit: &Kit, seed: u64, m: &mut Mesh, d: &Design, c: &Paint, h: f32, rng: 
                 }
                 f.place(m, yaw, [0.0, 0.0, z]);
             }
-            for i in 0..d.chimneys {
+            for i in 0..if d.simple { 0 } else { d.chimneys } {
                 let sgn = if i == 0 { 1.0 } else { -1.0 };
                 let x = sgn * rng.range(0.6, 1.1).min(hw * 0.6);
                 let z = rng.range(-hd * 0.6, hd * 0.6);

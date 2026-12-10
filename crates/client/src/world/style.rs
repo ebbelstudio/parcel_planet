@@ -28,6 +28,7 @@ pub struct WorldStyle {
     pub model_swap: BTreeMap<String, Vec<String>>,
     /// Row and corner houses built by the procedural building kit.
     pub code_houses: CodeHouses,
+    pub house_detail: HouseDetail,
     pub sun_color: String,
     pub sun_illuminance: f32,
     pub sun_elevation_deg: f32,
@@ -720,6 +721,16 @@ mod tests {
         assert!(style.terrain_step_m > 0 && 40 % style.terrain_step_m == 0);
         assert!(super::super::streets::class_of(&style.road_class).is_some());
     }
+}
+
+/// Detail of the kit's houses by distance (`house_lod`): the full house
+/// within `near_m` of the camera, kept until `near_m * hold`; at most
+/// `chunks_per_frame` terrain chunks are built in one frame.
+#[derive(Clone, Debug, Deserialize)]
+pub struct HouseDetail {
+    pub near_m: f32,
+    pub hold: f32,
+    pub chunks_per_frame: usize,
 }
 
 /// Houses of the building kit.

@@ -27,6 +27,7 @@ pub mod code_models;
 pub mod cover;
 pub mod frame;
 pub mod house_doors;
+pub mod house_lod;
 pub mod lots;
 pub mod minimap;
 pub mod models;
@@ -144,6 +145,8 @@ pub struct CityView {
     pub parking: Value,
     /// Houses built by the procedural building kit.
     pub code_houses: usize,
+    /// Triangles of the halls and outbuildings, which are always drawn in full.
+    pub code_house_triangles: usize,
     /// Code houses whose footprint from the game was not whole grid cells.
     pub code_houses_off_cells: usize,
     /// Sheds and rear houses at the back of the yards.
@@ -273,6 +276,7 @@ impl Plugin for WorldPlugin {
                     agents::move_travellers.before(anim::choose_lod),
                     agents::move_walkers.before(anim::choose_lod),
                     house_doors::open_house_doors,
+                    house_lod::update,
                     signals::switch,
                     agents::drop_stale,
                 )
@@ -384,6 +388,7 @@ fn restart_world(world: &mut World) {
     world.remove_resource::<models::StaticInstances>();
     world.insert_resource(agents::Travellers::default());
     world.insert_resource(house_doors::HouseDoors::default());
+    world.remove_resource::<house_lod::HouseLod>();
     world.insert_resource(SimEvents::default());
     world.insert_resource(setup);
     build_world(world, running);
@@ -810,6 +815,7 @@ fn start_game(
         unpainted_stands: streets.unpainted_stands,
         parking: Value::Null,
         code_houses: 0,
+        code_house_triangles: 0,
         code_houses_off_cells: 0,
         outbuildings: 0,
         ground_trades: 0,
@@ -1009,6 +1015,7 @@ fn populate(
     // houses of the building kit, merged per terrain chunk, and the gateway
     // each one builds for its yard lane (by plot)
     let mut code_houses: HashMap<(usize, usize), procgen::Mesh> = HashMap::default();
+    let mut house_lod = house_lod::HouseLod::new(kit.clone(), seed);
     let mut gates: HashMap<u64, (f32, f32)> = HashMap::default();
     let mut hall_openings: HashMap<u64, estate::Openings> = HashMap::default();
     let mut code_count = 0usize;
@@ -1114,10 +1121,9 @@ fn populate(
             if let Some((i, j)) = grid.cell_of(x, y) {
                 let at = frame.to_scene(x, y, h);
                 let yaw = WorldFrame::facing(dx, dy).to_euler(EulerRot::YXZ).0;
-                // the main door is a part of its own, so citizens open it
-                let house = procgen::building::build_parts(&kit, seed, &design);
-                let chunk = code_houses.entry((i / style.chunk_cells, j / style.chunk_cells)).or_default();
-                house_doors::place_house(world, chunk, &kit, &house, Some(id), at, yaw);
+                // drawn by distance: simplified from afar, in full near the
+                // camera, where the main door is a part of its own
+                house_lod.add((i / style.chunk_cells, j / style.chunk_cells), house_lod::Placed { design, building: Some(id), at, yaw });
             }
             code_count += 1;
             spawned += 1;
@@ -1195,9 +1201,12 @@ fn populate(
     if !off_cells.is_empty() {
         warn!(system = "client", count = off_cells.len(), sizes = ?&off_cells[..off_cells.len().min(8)], "code houses not on whole grid cells");
     }
+    world.insert_resource(house_lod);
+    house_lod::spawn_simple(world);
     if !code_houses.is_empty() {
         let material = world.resource::<WorldMaterials>().road.clone();
         for (chunk, mesh) in code_houses {
+            view.code_house_triangles += mesh.triangle_count();
             let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&mesh, &kit));
             world.spawn((Mesh3d(mesh), MeshMaterial3d(material.clone()), Transform::IDENTITY, Name::new(format!("code houses {chunk:?}"))));
         }
@@ -1608,6 +1617,8 @@ pub fn stats(world: &mut World) -> Value {
         "plots_with_gateway": view.plot_access.1,
         "end_walls": view.end_walls,
         "code_houses": view.code_houses,
+        "hall_triangles": view.code_house_triangles,
+        "house_detail": world.get_resource::<house_lod::HouseLod>().map(house_lod::HouseLod::stats),
         "code_houses_off_cells": view.code_houses_off_cells,
         "outbuildings": view.outbuildings,
         "ground_trades": view.ground_trades,

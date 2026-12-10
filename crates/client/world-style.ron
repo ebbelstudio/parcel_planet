@@ -32,6 +32,10 @@ WorldStyle(
     // the residents of the type: living space per resident (poor, mid, rich)
     // over the footprint, at least 2, at most 5 storeys.
     code_houses: (m2_per_resident: (34.0, 50.0, 90.0), storeys: (2, 5)),
+    // Houses in full (frames, balconies, shop fronts, doors that open) only
+    // within near_m of the camera, simplified bodies beyond (zoom spec: full
+    // to 600 m); a chunk keeps its detail until near_m * hold.
+    house_detail: (near_m: 600.0, hold: 1.15, chunks_per_frame: 2),
     // Nature the game scatters by the ids of the old model set is drawn by
     // code-built stand-ins (ball trees, cone conifers, ball bushes).
     model_swap: {

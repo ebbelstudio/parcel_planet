@@ -685,6 +685,26 @@ fn code_house_lots_snap_to_whole_grid_cells() {
     }
 }
 
+/// The far view's house: same body and roof, a fraction of the triangles.
+#[test]
+fn a_simplified_house_keeps_its_shape_with_far_fewer_triangles() {
+    let (mut full, mut simple) = (0, 0);
+    for lot in lots() {
+        let d = Design::roll(kit(), 7, &lot);
+        let (a, b) = (building::build(kit(), 7, &d), building::build(kit(), 7, &d.simplified()));
+        let (ba, bb) = (a.bounds().unwrap(), b.bounds().unwrap());
+        // same footprint and height, give or take what sticks out of a wall (awning, balcony, chimney)
+        for k in 0..3 {
+            assert!((ba.size()[k] - bb.size()[k]).abs() < 2.5, "key {}: axis {k} {} against {}", lot.key, ba.size()[k], bb.size()[k]);
+        }
+        assert_eq!(d.simplified().wall_height(), d.wall_height());
+        full += a.triangle_count();
+        simple += b.triangle_count();
+    }
+    println!("full {full} simple {simple}");
+    assert!(simple * 3 < full, "{simple} of {full} triangles");
+}
+
 #[test]
 fn houses_differ_by_key_and_repeat_by_seed() {
     let designs: Vec<Design> = lots().iter().map(|l| Design::roll(kit(), 7, l)).collect();

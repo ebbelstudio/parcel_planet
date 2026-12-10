@@ -56,22 +56,20 @@ pub fn split(house: &House, building: Option<u64>) -> (procgen::Mesh, Vec<(u32, 
 }
 
 /// Puts a code-built house into the view: its body into `chunk` (merged with
-/// the other houses of the chunk), its main door as an entity of its own.
-pub fn place_house(world: &mut World, chunk: &mut procgen::Mesh, kit: &Kit, house: &House, building: Option<u64>, at: Vec3, yaw: f32) {
+/// the other houses of the chunk), its main door as an entity of its own,
+/// which is returned (door number 0 of `building`).
+pub fn place_house(world: &mut World, chunk: &mut procgen::Mesh, kit: &Kit, house: &House, building: Option<u64>, at: Vec3, yaw: f32) -> Option<Entity> {
     let (body, leaves) = split(house, building);
     chunk.extend_placed(&body, &Place::at([at.x, at.y, at.z]).yaw(yaw));
-    let Some(building) = building else { return };
-    if leaves.is_empty() {
-        return;
-    }
+    let building = building?;
+    let (door, leaf) = leaves.into_iter().next()?;
     let material = world.resource::<WorldMaterials>().road.clone();
     let house_at = Transform::from_translation(at).with_rotation(Quat::from_rotation_y(yaw));
-    for (door, leaf) in leaves {
-        let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&leaf.mesh, kit));
-        let part = HouseDoor { house: house_at, hinge: Vec3::from(leaf.hinge), yaw: leaf.yaw, open_yaw: leaf.open_yaw };
-        let entity = world.spawn((Mesh3d(mesh), MeshMaterial3d(material.clone()), part.transform(0.0), part, Name::new(format!("door {building}/{door}")))).id();
-        world.get_resource_or_init::<HouseDoors>().by_door.insert((building, door), entity);
-    }
+    let mesh = world.resource_mut::<Assets<Mesh>>().add(streets::to_bevy(&leaf.mesh, kit));
+    let part = HouseDoor { house: house_at, hinge: Vec3::from(leaf.hinge), yaw: leaf.yaw, open_yaw: leaf.open_yaw };
+    let entity = world.spawn((Mesh3d(mesh), MeshMaterial3d(material), part.transform(0.0), part, Name::new(format!("door {building}/{door}")))).id();
+    world.get_resource_or_init::<HouseDoors>().by_door.insert((building, door), entity);
+    Some(entity)
 }
 
 /// Swings the doors that citizens step through and shuts those they left.
