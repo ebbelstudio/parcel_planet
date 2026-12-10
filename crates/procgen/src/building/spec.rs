@@ -338,6 +338,9 @@ pub enum Feature {
         h: f32,
         #[serde(default)]
         t: Option<f32>,
+        /// A golden loaf standing out on both faces (bakery).
+        #[serde(default)]
+        emblem: bool,
     },
     /// A cross (pharmacy) hanging out from the wall on a bracket, `size`
     /// across, bottom at `y`, in the accent colour.

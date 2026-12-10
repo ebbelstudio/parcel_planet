@@ -225,6 +225,8 @@ pub(crate) struct Paint {
     pub fascia: Option<u8>,
     pub courses: Option<u8>,
     pub rail: u8,
+    /// Shelves in a shop window.
+    pub shelf: u8,
     /// Light glint across a pane.
     pub glint: u8,
     /// Width of the chamfer on sills and cornices.
@@ -285,6 +287,7 @@ impl Paint {
             courses: c.courses.as_deref().map(id),
             rail: id(&c.rail),
             glint: kit.color("house.glint"),
+            shelf: kit.color("house.shelf"),
             chamfer: kit.num("house.chamfer"),
             glass_pattern: pattern_of(kit, "house.pattern_glass").map(|p| (p, kit.num(&format!("pattern.{}.tile_m", p.key())))),
             flowers: if c.flowers.is_empty() { kit.colors("house.flowers").to_vec() } else { c.flowers.iter().map(|f| id(f)).collect() },
@@ -589,22 +592,26 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
             continue;
         }
         // goods on shelves: a bakery's display steps up from just behind
-        // the window to the back, other shops have one shelf at the back
-        let back = -c.shop_room;
+        // the window to the back on boards tilted to the street, other shops
+        // have two shelves high enough to be seen from the street above
         let top = head - 0.25;
-        let (shelves, step): (Vec<(f32, f32)>, f32) = if s.goods {
-            ((0..3).map(|k| (riser + 0.2 + 0.45 * k as f32, -0.1 - 0.3 * k as f32)).collect(), kit.num("house.loaf_step"))
+        let scale = kit.num("house.loaf_scale");
+        let (shelves, step, tilt): (Vec<(f32, f32)>, f32, f32) = if s.goods {
+            ((0..3).map(|k| (riser + 0.2 + 0.45 * k as f32, -0.1 - 0.3 * k as f32)).collect(), kit.num("house.loaf_step") * scale * 0.75, kit.num("house.shelf_tilt"))
         } else {
-            (vec![(riser + 0.8, back + 0.35)], 2.0 * kit.num("house.loaf_step"))
+            (vec![(riser + 0.5, -0.3), (riser + 1.1, -0.65)], 2.0 * kit.num("house.loaf_step"), 0.0)
         };
         for (k, &(sy, front)) in shelves.iter().enumerate() {
             if sy + 0.2 > top {
                 continue;
             }
-            // a board 0.35 deep: its front edge and its top
+            // a board 0.35 deep: its front edge and its top, the rear edge
+            // `tilt` higher
             let rear = front - 0.35;
-            f.panel(pa + 0.1, sy - 0.05, pb - 0.1, sy, front, c.wood);
-            f.m.quad([pa + 0.1, sy, front], [pb - 0.1, sy, front], [pb - 0.1, sy, rear], [pa + 0.1, sy, rear], c.wood);
+            // light boards for a bakery's bread, wood for other goods
+            let board = if s.goods { c.shelf } else { c.wood };
+            f.panel(pa + 0.1, sy - 0.05, pb - 0.1, sy, front, board);
+            f.m.quad([pa + 0.1, sy, front], [pb - 0.1, sy, front], [pb - 0.1, sy + tilt, rear], [pa + 0.1, sy + tilt, rear], board);
             let n = ((pb - pa) / step).floor().max(1.0) as usize;
             for i in 0..n {
                 let lx = pa + 0.18 + (pb - pa - 0.36) * (i as f32 + 0.5) / n as f32;
@@ -619,7 +626,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
                         2 => (0.07, 0.07, 0.07, c.emblem),
                         _ => (0.1, 0.04, 0.09, c.goods),
                     };
-                    loaf(f, lx, sy, z, rx, ry, rz, col);
+                    loaf(f, lx, sy + tilt * 0.5, z, rx * scale, ry * scale, rz * scale, col);
                 } else {
                     // packets and jars in the accent and the trim colour
                     let col = if (i + k) % 2 == 0 { c.accent } else { c.trim };
@@ -644,18 +651,23 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
 /// A faceted bun on a shelf at height `y`: a ring of four corners round
 /// (x, z) with radii rx, rz, a smaller ring higher up and a top point.
 fn loaf(f: &mut Facade, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, color: u8) {
+    const SIDES: usize = 8;
     let ring = |k: f32, h: f32| -> Vec<[f32; 3]> {
-        (0..4)
+        (0..SIDES)
             .map(|i| {
-                let a = std::f32::consts::TAU * (i as f32 + 0.5) / 4.0;
+                let a = std::f32::consts::TAU * (i as f32 + 0.5) / SIDES as f32;
                 [x + rx * k * a.cos(), y + h, z + rz * k * a.sin()]
             })
             .collect()
     };
-    let (lo, hi, top) = (ring(1.0, 0.0), ring(0.7, ry * 0.65), [x, y + ry, z]);
-    // the face towards the back wall (corners 2 and 3) is never seen
-    for i in [3, 0, 1] {
-        let j = (i + 1) % 4;
+    let (lo, hi, top) = (ring(1.0, 0.0), ring(0.75, ry * 0.6), [x, y + ry, z]);
+    // a rounded dome; the faces towards the back wall are never seen
+    for i in 0..SIDES {
+        let j = (i + 1) % SIDES;
+        let mid = std::f32::consts::TAU * (i as f32 + 1.0) / SIDES as f32;
+        if mid.sin() < -0.5 {
+            continue;
+        }
         f.m.quad(lo[j], lo[i], hi[i], hi[j], color);
         f.m.tri(hi[j], hi[i], top, color);
     }
@@ -671,7 +683,7 @@ fn glint(f: &mut Facade, c: &Paint, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) 
     if w < 0.4 || h < 0.6 {
         return;
     }
-    let s = w * 0.16;
+    let s = w * 0.08;
     let (a, b) = (x0 + w * 0.15, x0 + w * 0.55);
     f.m.quad([a, y0 + h * 0.1, z], [a + s, y0 + h * 0.1, z], [b + s, y0 + h * 0.75, z], [b, y0 + h * 0.75, z], c.glint);
 }
@@ -789,9 +801,29 @@ pub(crate) fn balcony(f: &mut Facade, c: &Paint, kind: Railing, x0: f32, x1: f32
 }
 
 /// Hanging sign: a bracket from the wall and a board across it.
-pub(crate) fn sign(f: &mut Facade, c: &Paint, x: f32, y: f32, w: f32, h: f32, t: f32) {
+pub(crate) fn sign(f: &mut Facade, c: &Paint, x: f32, y: f32, w: f32, h: f32, t: f32, emblem: bool) {
     f.block(x - 0.04, y + h + 0.02, x + 0.04, y + h + 0.1, 0.0, w + 0.25, c.rail, true);
     f.block(x - t / 2.0, y, x + t / 2.0, y + h, 0.2, 0.2 + w, c.accent, true);
+    if !emblem {
+        return;
+    }
+    // a golden loaf standing out on both faces: a flat eight-sided lens
+    let (cz, cy, r) = (0.2 + w / 2.0, y + h / 2.0, w.min(h) / 2.0);
+    let n = 8;
+    for side in [1.0_f32, -1.0] {
+        let lx = x + side * (t / 2.0 + 0.02);
+        let p = |k: usize| {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            [lx, cy + r * 0.32 * a.sin(), cz + r * 0.75 * a.cos()]
+        };
+        for k in 0..n {
+            if side > 0.0 {
+                f.m.tri([lx, cy, cz], p(k), p(k + 1), c.emblem);
+            } else {
+                f.m.tri([lx, cy, cz], p(k + 1), p(k), c.emblem);
+            }
+        }
+    }
 }
 
 /// Downpipe from `top` to the ground.

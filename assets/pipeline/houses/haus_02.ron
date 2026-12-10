@@ -13,12 +13,12 @@
         party_wall: Some("brick"),
         trim: "plaster_cream",
         stone: Some("sandstone"),
-        detail: Some("brick_dark"),
+        detail: Some("roof_terracotta"),
         roof: "roof_slate",
         frame: "light",
         bars: Some("light"),
         glass: "glass_dark",
-        shop_room: Some("plaster_cream"),
+        shop_room: Some("sandstone"),
         door: "asphalt",
         accent: "wood",
         fascia: Some("wood"),
@@ -27,7 +27,7 @@
     ),
     front: (
         axes: At([-2.6, 0.0, 2.6]),
-        ground: Shop((style: Classic, from: -2.85, to: 4.0, door: 3.2, house_door: Some(-3.4), surround: true, goods: true, emblem: true, transom: true, piers: [])),
+        ground: Shop((style: Classic, from: -3.1, to: 1.3, door: -2.6, house_door: Some(2.6), surround: true, goods: true, emblem: true, transom: true, piers: [])),
         window: Some((w: 1.2, h: 1.8, sill: 0.85, bars: Cross)),
         gable: [
             (x: -1.9, y: 0.6, window: (w: 0.75, h: 1.25, sill: 0.0, bars: Cross)),
@@ -40,7 +40,7 @@
             Band(storey: 4, h: 0.34, depth: 0.24),
             Lesenes(xs: [-3.8, -1.3, 1.3, 3.8], from: 1, arches: true),
             Anchors(xs: [-3.8, -1.3, 1.3, 3.8], storeys: [1, 2]),
-            Sign(x: -3.75, y: 2.9, w: 0.75, h: 0.75, t: Some(0.14)),
+            Sign(x: -3.85, y: 2.75, w: 0.7, h: 0.7, t: Some(0.12), emblem: true),
         ],
     ),
     rear: (

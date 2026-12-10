@@ -18,7 +18,7 @@
         frame: "asphalt",
         bars: Some("asphalt"),
         glass: "glass_dark",
-        shop_room: Some("light"),
+        shop_room: Some("glass_dark"),
         door: "asphalt",
         accent: "mustard",
         rail: "shadow",

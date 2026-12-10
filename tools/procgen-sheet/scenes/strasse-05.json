@@ -592,35 +592,35 @@
   {
    "model": "props:cafe_table_laid_1",
    "x": 17.6,
-   "z": 2.3
+   "z": 3.9
   },
   {
    "model": "props:cafe_chair",
    "x": 16.9,
-   "z": 2.3,
+   "z": 3.9,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
    "x": 18.3,
-   "z": 2.3,
+   "z": 3.9,
    "yaw": 270
   },
   {
    "model": "props:cafe_table_laid_0",
    "x": 21.3,
-   "z": 2.4
+   "z": 4.0
   },
   {
    "model": "props:cafe_chair",
    "x": 20.6,
-   "z": 2.4,
+   "z": 4.0,
    "yaw": 90
   },
   {
    "model": "props:cafe_chair",
    "x": 22.0,
-   "z": 2.4,
+   "z": 4.0,
    "yaw": 270
   },
   {
@@ -682,9 +682,10 @@
    "z": 2.34,
    "yaw": 300,
    "y": 0.72,
-   "scale": 1.05,
-   "_": "between the hands of the courier before it (clip walk_carry_box)",
-   "carry": true
+   "_": "rests on the forearms against the chest of the courier before it (clip walk_carry_box), largest side 0.42 m as in the reference",
+   "carry": {
+    "size": 0.42
+   }
   },
   {
    "model": "asset:chr/chr_mid_m_b_v01.glb",
@@ -703,9 +704,10 @@
    "z": 1.74,
    "yaw": 300,
    "y": 0.72,
-   "scale": 1.05,
-   "_": "between the hands of the courier before it (clip walk_carry_box)",
-   "carry": true
+   "_": "rests on the forearms against the chest of the courier before it (clip walk_carry_box), largest side 0.42 m as in the reference",
+   "carry": {
+    "size": 0.42
+   }
   },
   {
    "model": "asset:chr/chr_mid_f_a_v01.glb",
@@ -739,7 +741,7 @@
   {
    "model": "asset:chr/chr_mid_f_d_v01.glb",
    "x": 16.6,
-   "z": 3.9,
+   "z": 5.4,
    "yaw": 90,
    "_": "cyclist (stands beside the bike)",
    "pose": {
@@ -771,7 +773,7 @@
   {
    "model": "asset:chr/chr_mid_f_e_v01.glb",
    "x": 22.0,
-   "z": 2.4,
+   "z": 4.0,
    "yaw": 270,
    "_": "café guest on the chair at (22.0, 2.4), clip sit",
    "pose": {
@@ -779,7 +781,7 @@
     "t": 0.0,
     "seat": [
      22.0,
-     2.4
+     4.0
     ]
    }
   },
@@ -1176,6 +1178,81 @@
    "x": -77,
    "z": 59.2,
    "y": -0.147
+  },
+  {
+   "model": "asset:chr/chr_mid_f_f_v01.glb",
+   "x": 18.9,
+   "z": 0.3,
+   "yaw": 270,
+   "_": "café guest on the chair at (18.9, 0.3), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     18.9,
+     0.3
+    ]
+   }
+  },
+  {
+   "model": "asset:chr/chr_mid_m_e_v01.glb",
+   "x": 16.9,
+   "z": 3.9,
+   "yaw": 90,
+   "_": "café guest on the chair at (16.9, 2.3), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     16.9,
+     3.9
+    ]
+   }
+  },
+  {
+   "model": "asset:chr/chr_mid_f_g_v01.glb",
+   "x": 18.3,
+   "z": 3.9,
+   "yaw": 270,
+   "_": "café guest on the chair at (18.3, 2.3), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     18.3,
+     3.9
+    ]
+   }
+  },
+  {
+   "model": "asset:chr/chr_mid_m_f_v01.glb",
+   "x": 20.6,
+   "z": 4.0,
+   "yaw": 90,
+   "_": "café guest on the chair at (20.6, 2.4), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     20.6,
+     4.0
+    ]
+   }
+  },
+  {
+   "model": "asset:chr/chr_mid_f_h_v01.glb",
+   "x": 22.4,
+   "z": 0.4,
+   "yaw": 90,
+   "_": "café guest on the chair at (22.4, 0.4), clip sit",
+   "pose": {
+    "clip": "sit",
+    "t": 0.0,
+    "seat": [
+     22.4,
+     0.4
+    ]
+   }
   }
  ],
  "sun": [

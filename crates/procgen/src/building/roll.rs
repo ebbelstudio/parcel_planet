@@ -257,7 +257,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
         }
     if shop && rng.chance(kit.num("house.p_sign")) {
         let x = if door_bay == 0 { hw - 0.25 } else { -hw + 0.25 };
-        front.features.push(Feature::Sign { x, y: ground_h - 1.6, w: 0.6, h: 0.6, t: None });
+        front.features.push(Feature::Sign { x, y: ground_h - 1.6, w: 0.6, h: 0.6, t: None, emblem: false });
     }
     if manner == Manner::Brick && upper >= 1 && bays >= 2 && rng.chance(p("lesenes")) {
         let mut ls: Vec<f32> = vec![-hw + 0.2];

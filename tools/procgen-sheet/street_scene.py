@@ -206,17 +206,31 @@ for o in S.get("objects", []):
             root.location.x += sx - hip.x
             root.location.y += -sz - hip.y
             bpy.context.view_layer.update()
-    # `carry` puts a parcel between the hands of the figure posed just before
+    # `carry` rests a parcel on the forearms of the figure posed just before,
+    # against its chest, as the couriers of the reference hold theirs;
+    # `carry: {"size": m}` scales the parcel to that largest side first
     if o.get("carry") and posed and posed[-1][1] is not None:
-        c = hands(posed[-1][1])
+        arm = posed[-1][1]
+        c = hands(arm)
+        chest = arm.matrix_world @ arm.pose.bones["mixamorig:Spine2"].head
+        root_obj = meshes[0]
+        while root_obj.parent:
+            root_obj = root_obj.parent
+        size = o["carry"].get("size") if isinstance(o["carry"], dict) else None
+        if size:
+            lo, hi = bbox(meshes)
+            root_obj.scale *= size / max(hi - lo)
+            bpy.context.view_layer.update()
         lo, hi = bbox(meshes)
         mid = (lo + hi) / 2.0
-        for m in meshes:
-            r = m
-            while r.parent:
-                r = r.parent
-            r.location += Vector((c.x - mid.x, c.y - mid.y, c.z - mid.z))
-            break
+        half = (hi - lo) / 2.0
+        # towards the body until the parcel's back touches the chest
+        flat = Vector((c.x - chest.x, c.y - chest.y, 0.0))
+        reach = flat.length
+        d = flat.normalized() if reach > 1e-6 else Vector((0.0, 0.0, 0.0))
+        depth = abs(d.x) * half.x + abs(d.y) * half.y
+        target = Vector((chest.x, chest.y, 0.0)) + d * (depth + 0.08)
+        root_obj.location += Vector((target.x - mid.x, target.y - mid.y, (c.z - 0.06 + half.z) - mid.z))
         bpy.context.view_layer.update()
     # `doors: "open"` swings the doors of assets/pipeline/doors.json as the
     # game does: rotation about the node's up axis = -side x open_deg

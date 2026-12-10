@@ -551,7 +551,7 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                     f.m.quad([ax + t, p0[1], p0[2]], [ax - t, p0[1], p0[2]], [ax - t, p1[1], p1[2]], [ax + t, p1[1], p1[2]], c.rail);
                 }
             }
-            Feature::Sign { x, y, w: sw, h: sh, t } => sign(&mut f, c, x, y, sw, sh, t.unwrap_or(0.1)),
+            Feature::Sign { x, y, w: sw, h: sh, t, emblem } => sign(&mut f, c, x, y, sw, sh, t.unwrap_or(0.1), emblem),
             Feature::Cross { x, y, size } => {
                 // two bars standing out of the wall, seen from both sides
                 let (t, bar, z0) = (0.16, size / 3.0, 0.25);

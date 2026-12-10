@@ -740,7 +740,8 @@ fn the_reference_houses_build_from_their_descriptions() {
         let m = parts.merged();
         let b = m.bounds().expect("not empty");
         assert!((b.size()[0] - w).abs() < 1e-3, "{id}: {} wide, party walls flush", b.size()[0]);
-        assert!(b.min[2] >= -d / 2.0 - 1.5 && b.max[2] <= d / 2.0 + 2.6, "{id}: depth {:?}", b.size());
+        // in front: up to an awning of 3 m (referenzen/stadtbild/05, cafe)
+        assert!(b.min[2] >= -d / 2.0 - 1.5 && b.max[2] <= d / 2.0 + 3.2, "{id}: depth {:?}", b.size());
         assert!(m.triangle_count() <= 4000, "{id}: {} triangles", m.triangle_count());
         assert_eq!(parts.doors.iter().filter(|l| l.main).count(), 1, "{id}: one main door leaf");
         for socket in ["socket_door", "socket_mailbox", "socket_sign"] {

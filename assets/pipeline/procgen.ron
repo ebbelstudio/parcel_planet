@@ -286,7 +286,9 @@
         "house.step": "concrete",
         "house.dark": "shadow",
         // light glint slanting across window panes
-        "house.glint": "glass",
+        "house.glint": "sky_blue",
+        // shelves in shop windows, light wood
+        "house.shelf": "sandstone",
         "house.gutter": "metal",
         "house.flat_roof": "roof_slate",
         "house.goods": "soil",
@@ -295,7 +297,7 @@
         // the lit shop room seen through a display window: back wall, floor, ceiling
         "house.room_back": "plaster_cream",
         "house.room_floor": "sand",
-        "house.room_ceiling": "light",
+        "house.room_ceiling": "wood",
         "house.slate": "roof_slate",
         "house.stone_grey": "concrete",
         "hall.plinth": "rock",
@@ -566,13 +568,17 @@
         "house.awning_drop": 0.45,
         // valance of an awning (height; scallop width, 0 = straight edge as in referenzen/stadtbild/05) and its arms
         "house.awning_valance": 0.13,
-        "house.awning_arm": 0.04,
+        "house.awning_arm": 0.0,
         "house.awning_scallop": 0.0,
         // spacing of the blooms in a flower box (two rows, alternating; a
         // bloom is 0.7 of the spacing wide, many small ones as on the reference)
         "house.bloom_step": 0.22,
         // spacing of the loaves on the shelves of a bakery window
         "house.loaf_step": 0.42,
+        // bakery loaves this much larger than the base sizes, boards tilted
+        // up to the back by this much so the bread faces the street
+        "house.loaf_scale": 2.0,
+        "house.shelf_tilt": 0.1,
         // spacing of the small tables seen through a cafe window
         "house.cafe_table_step": 1.1,
         // depth of window reveals, and of house doors, shop doors and shop
