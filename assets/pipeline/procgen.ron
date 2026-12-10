@@ -591,6 +591,8 @@
         "house.shelf_tilt": 0.1,
         // spacing of the small tables seen through a cafe window
         "house.cafe_table_step": 1.1,
+        // how far a cafe front stands back in its opening (street reference 05)
+        "house.cafe_reveal": 0.9,
         // depth of window reveals, and of house doors, shop doors and shop
         // windows behind the wall. Measured on referenzen/stadtbild/05 (house 3,
         // street wall): the visible reveal is 0.28 of the window's width;
@@ -609,6 +611,8 @@
         "house.ao_foot_h": 0.8,
         "house.ao_corner": 0.2,
         "house.ao_corner_reach": 0.6,
+        // street faces under an awning: its shade on the shop front
+        "house.ao_canopy": 0.35,
         // bars of iron railings and balusters, slim as on the reference
         "house.rail_bar": 0.022,
         "house.rail_h": 0.9,

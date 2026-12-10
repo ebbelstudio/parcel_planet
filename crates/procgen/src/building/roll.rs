@@ -192,7 +192,7 @@ pub(super) fn roll(kit: &Kit, seed: u64, lot: &Lot) -> Spec {
             (-hw + 0.15, hw - dw - 0.3, Some(hw - 0.15 - dw / 2.0))
         };
         let door = (from + to) / 2.0 + rng.range(-0.3, 0.3) * (to - from);
-        Ground::Shop(Shop { style, from, to, door, house_door, surround: style != ShopStyle::Piers || rng.chance(0.5), goods: rng.chance(0.3), emblem: style == ShopStyle::Classic && rng.chance(0.4), transom: style != ShopStyle::Modern && rng.chance(0.6), piers: Vec::new(), cafe: false })
+        Ground::Shop(Shop { style, from, to, door, house_door, surround: style != ShopStyle::Piers || rng.chance(0.5), goods: rng.chance(0.3), emblem: style == ShopStyle::Classic && rng.chance(0.4), transom: style != ShopStyle::Modern && rng.chance(0.6), piers: Vec::new(), cafe: false, goods_spacing: None })
     } else {
         Ground::Windows { door: Some(door_bay), window: None }
     };

@@ -237,6 +237,8 @@ pub(crate) struct Ao {
     /// Inner corners where a bay or pier meets the wall, and how far out.
     pub corner: f32,
     pub corner_reach: f32,
+    /// Everything facing the street under a sloping canopy (an awning).
+    pub canopy: f32,
 }
 
 impl Ao {
@@ -251,6 +253,7 @@ impl Ao {
             foot_h: n("foot_h"),
             corner: n("corner"),
             corner_reach: n("corner_reach"),
+            canopy: n("canopy"),
         }
     }
 }
@@ -267,10 +270,15 @@ impl Facade {
         // bottom edge and reach), and sides of a bay (x, y range, reach)
         let mut over: Vec<[f32; 4]> = Vec::new();
         let mut sides: Vec<[f32; 4]> = Vec::new();
+        // sloping canopies facing up and out: x range, lowest y, reach
+        let mut canopies: Vec<[f32; 4]> = Vec::new();
         for t in (start..m.positions.len()).step_by(3) {
             let (p, n) = (&m.positions[t..t + 3], m.normals[t]);
             let lo = |k: usize| p.iter().map(|v| v[k]).fold(f32::MAX, f32::min);
             let hi = |k: usize| p.iter().map(|v| v[k]).fold(f32::MIN, f32::max);
+            if n[1] > 0.2 && n[1] < 0.95 && n[2] > 0.2 && lo(2) > 0.04 && hi(2) - lo(2) > 1.0 && hi(0) - lo(0) > 1.0 {
+                canopies.push([lo(0), hi(0), lo(1), hi(2)]);
+            }
             if n[2] > 0.9 && lo(2) > 0.04 {
                 over.push([lo(0), hi(0), lo(1), lo(2)]);
             } else if n[0].abs() > 0.9 && lo(2) > -1e-3 && hi(2) > 0.2 && hi(1) - lo(1) > 0.5 {
@@ -307,6 +315,11 @@ impl Facade {
             } else if n[0].abs() > 0.9 && p[2] < 0.05 && p[2] > -1e-3 {
                 // the side of something standing out, where it meets the wall
                 s = 1.0 - ao.corner * 0.5;
+            }
+            if n[2] > 0.9 {
+                if canopies.iter().any(|c| p[0] > c[0] - eps && p[0] < c[1] + eps && p[1] < c[2] - eps && p[2] < c[3] - 0.05) {
+                    s *= 1.0 - ao.canopy;
+                }
             }
             s
         });
@@ -660,7 +673,8 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
     let frame = if s.style == ShopStyle::Modern { c.rail } else { c.shop_frame };
     f.block(dx - dw / 2.0 - 0.1, 0.0, dx + dw / 2.0 + 0.1, 0.1, 0.0, 0.35, c.step, false);
     // door and display windows sit in openings, set back by the door reveal
-    let depth = c.door_reveal;
+    // a cafe's front stands further back, as an open terrace front
+    let depth = if s.cafe { kit.num("house.cafe_reveal") } else { c.door_reveal };
     let outer = f;
     let mut inner = Facade::new();
     let f = &mut inner;
@@ -722,7 +736,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
         let top = head - 0.25;
         let scale = kit.num("house.loaf_scale");
         let (shelves, step, tilt): (Vec<(f32, f32)>, f32, f32) = if s.goods {
-            ((0..3).map(|k| (riser + 0.2 + 0.45 * k as f32, -0.1 - 0.3 * k as f32)).collect(), kit.num("house.loaf_step") * kit.num("house.loaf_spacing") * 0.75, kit.num("house.shelf_tilt"))
+            ((0..3).map(|k| (riser + 0.2 + 0.45 * k as f32, -0.1 - 0.3 * k as f32)).collect(), kit.num("house.loaf_step") * s.goods_spacing.unwrap_or_else(|| kit.num("house.loaf_spacing")) * 0.75, kit.num("house.shelf_tilt"))
         } else {
             (vec![(riser + 0.5, -0.3), (riser + 1.1, -0.65)], 2.0 * kit.num("house.loaf_step"), 0.0)
         };

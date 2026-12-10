@@ -238,6 +238,10 @@ pub struct Shop {
     /// the panes instead of shelves.
     #[serde(default)]
     pub cafe: bool,
+    /// Spacing of the goods on the shelves as a factor of
+    /// `house.loaf_step`; none = `house.loaf_spacing` (rolled shops).
+    #[serde(default)]
+    pub goods_spacing: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

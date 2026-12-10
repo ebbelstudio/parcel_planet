@@ -26,7 +26,7 @@
     ),
     front: (
         axes: At([-2.7, 0.0, 2.7]),
-        ground: Shop((style: Classic, from: -4.0, to: 1.4, door: -0.55, house_door: Some(2.7), surround: true, piers: [])),
+        ground: Shop((style: Classic, from: -4.0, to: 1.4, door: -0.55, house_door: Some(2.7), surround: true, transom: true, piers: [])),
         window: Some((w: 1.0, h: 1.9, sill: 0.75, bars: Cross, surround: 0.12)),
         top: Some((w: 1.0, h: 1.75, sill: 0.75, bars: Cross, surround: 0.12)),
         features: [
