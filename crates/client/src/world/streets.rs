@@ -955,7 +955,10 @@ pub fn to_bevy_parts(mesh: &procgen::Mesh, kit: &Kit) -> Parts {
             let mut part = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD)
                 .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, pick.iter().map(|&i| mesh.positions[i]).collect::<Vec<_>>())
                 .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, pick.iter().map(|&i| mesh.normals[i]).collect::<Vec<_>>())
-                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, pick.iter().map(|&i| kit.palette.linear(mesh.colors[i])).collect::<Vec<_>>());
+                .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, {
+                    let all = mesh.linear_colors(&kit.palette);
+                    pick.iter().map(|&i| all[i]).collect::<Vec<_>>()
+                });
             if let Some(pattern) = Pattern::from_id(id) {
                 let size = kit.num(&format!("pattern.{}.tile_m", pattern.key()));
                 part.insert_attribute(Mesh::ATTRIBUTE_UV_0, pick.iter().map(|&i| [mesh.uvs[i][0] / size, mesh.uvs[i][1] / size]).collect::<Vec<_>>());

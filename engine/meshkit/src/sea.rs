@@ -632,6 +632,7 @@ impl SeaSurface {
             colors: vec![water; n],
             patterns: vec![0; n],
             uvs: vec![[0.0; 2]; n],
+            shades: Vec::new(),
             sockets: Vec::new(),
         };
         let moved = vec![[0.0; 3]; grid.len()];
