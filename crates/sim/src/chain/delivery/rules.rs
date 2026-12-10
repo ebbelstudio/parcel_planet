@@ -7,7 +7,7 @@ use content::chain::delivery::{LoyaltyBalance, RefundBalance, TheftBalance};
 use protocol::{CitizenId, ParcelId, Tick, units::Cents};
 
 /// Stream of the theft rolls, apart from every other stream.
-const THEFT_STREAM: u64 = 0x5448_4546_54; // "THEFT"
+const THEFT_STREAM: u64 = 0x0054_4845_4654; // "THEFT"
 
 /// A parcel on a doorstep and the people who never steal it (Keith
 /// 10.12.2026, question 31: residents of the house, sender, recipient,

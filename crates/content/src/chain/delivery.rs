@@ -247,10 +247,9 @@ pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
             "handed_over >= doorstep_taken_in >= damaged > stolen",
         );
     }
-    for (field, tier) in [("letter_crate_tier", &d.letter_crate_tier)] {
-        if !c.parcel_tiers.contains_key(tier) {
-            ctx.file_error(FILE, field, format!("unknown parcel tier {tier}"));
-        }
+    if !c.parcel_tiers.contains_key(&d.letter_crate_tier) {
+        let tier = &d.letter_crate_tier;
+        ctx.file_error(FILE, "letter_crate_tier", format!("unknown parcel tier {tier}"));
     }
     if !c.add_ons.contains_key(&d.valuable_add_on) {
         ctx.file_error(FILE, "valuable_add_on", format!("unknown add-on {}", d.valuable_add_on));
