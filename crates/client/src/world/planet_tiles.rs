@@ -476,6 +476,7 @@ pub fn update(
     cams: Query<(&Transform, &Projection), With<CityCamera>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut vis: Query<&mut Visibility, With<PlanetTile>>,
+    mut last_view: Local<Option<(Transform, f64)>>,
 ) {
     let (Some(link), Some(place), Some(mut tiles), Ok((cam, projection))) = (link, place, tiles, cams.single()) else {
         return;
@@ -487,9 +488,14 @@ pub fn update(
         Projection::Perspective(p) => f64::from((p.fov / 2.0).tan() * p.aspect_ratio.hypot(1.0)).atan(),
         _ => std::f64::consts::PI,
     };
+    // a camera at rest with every tile built and switched needs no new choice
+    let seen = Some((*cam, half_angle));
+    if *last_view == seen {
+        return;
+    }
     let view = ViewCone { eye: cam.translation.as_dvec3(), forward: cam.forward().as_vec3().as_dvec3(), half_angle };
     // build what is missing, coarse first, then choose again
-    let (_, want) = choose(&view, &place, g, |k| tiles.loaded.get(&k).map(|t| t.middle_m));
+    let (first_show, want) = choose(&view, &place, g, |k| tiles.loaded.get(&k).map(|t| t.middle_m));
     let start = Instant::now();
     let mut built = 0;
     for key in want.iter().copied() {
@@ -503,22 +509,27 @@ pub fn update(
     if built > 0 {
         tiles.build_ms = start.elapsed().as_secs_f32() * 1000.0 / built as f32;
     }
-    let (show, want) = choose(&view, &place, g, |k| tiles.loaded.get(&k).map(|t| t.middle_m));
+    // nothing built: the first choice still holds
+    let (show, want) = if built > 0 { choose(&view, &place, g, |k| tiles.loaded.get(&k).map(|t| t.middle_m)) } else { (first_show, want) };
     let show: HashSet<TileKey> = show.into_iter().collect();
     let frame = tiles.frame;
+    let mut settled = built == 0;
     for (key, t) in tiles.loaded.iter_mut() {
         let on = show.contains(key);
         if on {
             t.last_used = frame;
         }
         // a tile spawned this frame is switched on the next
-        if on != t.shown
-            && let Ok(mut v) = vis.get_mut(t.entity)
-        {
-            *v = if on { Visibility::Inherited } else { Visibility::Hidden };
-            t.shown = on;
+        if on != t.shown {
+            if let Ok(mut v) = vis.get_mut(t.entity) {
+                *v = if on { Visibility::Inherited } else { Visibility::Hidden };
+                t.shown = on;
+            } else {
+                settled = false;
+            }
         }
     }
+    *last_view = if settled && want.is_empty() { seen } else { None };
     tiles.shown = show.len();
     tiles.waiting = want.len();
     tiles.finest = show.iter().map(|k| k.level).max().unwrap_or(0);

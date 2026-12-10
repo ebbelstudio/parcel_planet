@@ -386,3 +386,60 @@ fn vehicles_fit_their_lanes() {
     }
     assert!(checked >= 3, "road vehicle models checked: {checked}");
 }
+
+/// Spec weltbild: the one description of how the world looks must not drift
+/// from the repo. Every path it names exists, every zoom band of the client
+/// has its row with the same far end, and it states the palette size.
+#[test]
+fn the_world_spec_matches_the_repo() {
+    let spec = read("docs/specs/weltbild.md");
+    for (i, chunk) in spec.split('`').enumerate() {
+        if i % 2 == 1 && chunk.contains('/') && !chunk.contains(' ') {
+            assert!(
+                root().join(chunk).exists(),
+                "weltbild.md: path `{chunk}` does not exist"
+            );
+        }
+    }
+
+    let style = read("crates/client/world-style.ron");
+    let bands = style
+        .lines()
+        .find(|l| l.trim_start().starts_with("bands:"))
+        .expect("globe.bands in world-style.ron");
+    let mut seen = 0;
+    for part in bands.split("(\"").skip(1) {
+        let (name, rest) = part.split_once('"').expect("band name");
+        let far: f64 = rest
+            .trim_start_matches([',', ' '])
+            .split(')')
+            .next()
+            .and_then(|n| n.trim().parse().ok())
+            .expect("band far end");
+        let row = spec
+            .lines()
+            .find(|l| l.contains(&format!("`{name}`")))
+            .unwrap_or_else(|| panic!("weltbild.md: no row for zoom band `{name}`"));
+        if far > 0.0 {
+            let text = if far < 1000.0 {
+                format!("{far} m")
+            } else {
+                format!("{} km", far / 1000.0).replace('.', ",")
+            };
+            let range = row.split('|').nth(2).unwrap_or_default();
+            assert!(
+                range.trim_end().ends_with(&format!("bis {text}")),
+                "weltbild.md: band `{name}` must end at {text}, row says `{}`",
+                range.trim()
+            );
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 5, "five zoom bands");
+
+    let colours = read("assets/pipeline/palette.json").matches("\"hex\"").count();
+    assert!(
+        spec.contains(&format!("Palette mit {colours} Farben")),
+        "weltbild.md must state the palette size of {colours} colours"
+    );
+}
