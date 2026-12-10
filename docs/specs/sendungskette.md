@@ -66,6 +66,7 @@ Eine Sendung in derselben Stadt überspringt die Stationen 5 bis 9. Eine Sendung
 - **Start** (Keith, 10.12.2026): Die Staatspost beginnt in ihrem Staat mit einem fertigen Netz und einem Startkapital. Das Netz entsteht bei der Weltgenerierung aus Blaupausen, die über dieselben Baukommandos gesetzt werden wie Bauten des Spielers. Danach zahlt sie Löhne, Kraftstoff, Wartung, Miete und Grundsteuer wie alle.
 - **Startnetz je Staat:** in jeder Stadt ab 8.000 Einwohnern ein Standort mit Sortierung am Stadtrand; in kleineren Städten und später in Dörfern ein kleiner Standort für die Zustellung; ein Postschalter je rund 1.500 Einwohner in gemieteten Flächen; ein Postamt am Markt ab 4.000 Einwohnern; Briefkästen an der Straße; ein Terminal an jedem Hafen des Staats mit Auslandsverkehr; ein Auslandspostamt an jedem Übergang, Hafen, Bahnhof mit Auslandsverkehr und Flughafen.
 - **Kennfarbe:** Fahrzeuge, Briefkästen, Markisen und Schilder tragen die Kennfarbe des Staats.
+- **Auftritt jeder Firma** (Keith, 10.12.2026): Jede Firma zeigt sich in der Welt in ihrer Firmenfarbe oder zusätzlich mit ihrem Logo, und zwar an Filialen und anderen Standorten (Markise, Schild, Farbband), auf Fahrzeugen und auf der Kleidung der Boten und des Personals. Die Firma wählt je Firma einmal: nur Farbe oder Farbe mit Logo. Farbe färbt benannte Farbmaterialien um; Logo und Schrift liegen als Aufkleber auf den Modellen und nie in der Textur, damit ein Modell für alle Firmen reicht. Die Firmenfarbe soll überall sichtbar sein (Keith, 10.12.2026): Bei großen Standorten wie Sortierzentren kann die Firma das ganze Gebäude oder nur das Dach in ihre Farbe setzen, statt nur das Farbband; an der Einfahrt steht auf Wunsch eine Fahne in Firmenfarbe mit Logo. Wand- und Dachflächen der Hülle sind dafür einfärbbar, die Fahne ist ein setzbares Bauteil.
 - **Staatshilfe:** Die Staatspost bekommt erst kurz vor der Pleite Geld vom Staat und senkt dann Preise (Design-Dokument, „Die Staatspost wehrt sich“). Vorher gibt es keinen Zuschuss.
 - **Ende:** Ist die Staatspost liquidiert, werden ihre Standorte, Fahrzeuge und Mietverträge versteigert, ihr Personal wird arbeitslos, und der Markt ist offen (Zulassung nach `license.rs`).
 - **Fahrplan der Staatspost** (Startwerte, alle in `balance/state_post.ron`):
@@ -485,6 +486,8 @@ Nach Spur 0 fasst keine Spur `game.rs`, `query.rs`, `command.rs`, `event.rs` ode
 | Q Tripo-Modelle | Liste aus „Neue Modelle“, Kosten an Keith | Assetliste-Thread | Kontaktblatt | M1 |
 | R Referenzbilder | die fehlenden Bilder aus „Welt, Kamera und Referenzbilder“ | referenzen/ | Abnahme durch Keith | R1 |
 | S Verprobung | Szenario-Skripte je Station, Variante und Störfall, Replays, Lasttest, Bilderfolge; meldet Lücken an die Spuren | `scripts/chain/`, `crates/sim/tests/chain_*.rs`, `docs/berichte/` | alle Testwelten | Verprobung |
+
+**Firmenauftritt je Spur:** M gibt Hülle (Wand- und Dachflächen einzeln einfärbbar), Schildern, Markisen, Briefkästen und Behältern ein Farbmaterial für die Firmenfarbe und Flächen für Logo-Aufkleber und baut die Fahne an der Einfahrt als Bauteil. N färbt Standorte, Fahrzeuge und Kleidung je Firma um und setzt die Aufkleber. Q und die Figuren-Nachbearbeitung im Asset-Thread liefern Fahrzeuge und Boten mit eigenem Farbmaterial für Kleidung und Lack und mit Aufkleberflächen.
 
 **Abhängigkeiten, die bleiben**
 
