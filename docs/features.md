@@ -430,6 +430,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Wände nur auf 1 m und in acht Richtungen; jeder geschlossene Wandzug ist ein Raum mit Fläche bis zur Wandachse (G1 24 m², G2 27 m², G3 22 m², G4 4,5 m², G6 74 und 6 m², G7 zweimal 12 m²); Raumkennungen bleiben beim Teilen und Vereinen beim Teil mit der ersten Ecke; abgelehnte Handlungen ändern nichts; obere Etagen nur über Räumen der Etage darunter; die Prüfung meldet Raum ohne Tür, Stelle ohne Weg, Ladetor ohne Andockfläche oder Zufahrt und Anlage im falschen Raum mit festen Codes; gleiche Handlungen ergeben denselben Hash; der Crate kennt keine Spielwerte.
 - Wächter: `j16_rectangle`, `j17_l_shape`, `j18_cut_corner`, `j19_triangle`, `j20_open_loop_closes`, `j21_room_in_room`, `j59_room_without_door`, `j66_gate_without_dock`, `j92_same_actions_same_shell`, `j75_codes_are_complete_and_tested`, `j77_sample_site_is_clean`, `buildkit_knows_no_game_values`, `j87_broken_building_data_is_refused`
 
+## Mustertextur per Code (Pflaster, Gehwegplatten)
+- Thread: Städte und Landschaft wie die Referenzbilder darstellen
+- Keith: Pflaster „vielleicht durch Texturen“, kleinteilig in nahen Grautönen, Gehweg aus großen hellen Platten (10.12.2026)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `engine/meshkit/src/pattern.rs` (Kacheln, PNG), `engine/meshkit/src/mesh.rs` (patterns, uvs, set_pattern), `engine/meshkit/src/glb.rs` (to_glb_patterned), `engine/meshkit/src/roads.rs` (sidewalk_paving), `engine/meshkit/src/paving.rs`, `crates/client/src/world/streets.rs` (to_bevy_parts, pattern_materials), `crates/client/src/world/plots.rs` (conform trägt Muster mit), `assets/pipeline/procgen.ron` (Schlüssel mit Vorsatz pattern)
+- Darf nicht kaputtgehen: jede Fläche eines Code-Modells kann neben ihrer Palettenfarbe ein Muster tragen; die Kachel wiederholt sich ohne Naht und multipliziert die Farbe; Gehwege tragen Platten, breite Gehwege einen Pflasterstreifen mit Reihen längs der Straße, Gassen Pflaster in Bögen; Pflaster kostet keine Dreiecke je Stein; GLB-Dateien betten die Kachel ein; neue Muster kommen ans Ende der Musterliste und werden nie umnummeriert
+- Wächter: `pattern_tiles_repeat_without_a_seam_and_keep_their_tone`, `glb_embeds_the_tile_of_a_patterned_face`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`, `paving_pieces_lie_flat_and_keep_their_size`
+
 ## Bauteile der Sendungskette per Code (Spur M, Teil 1)
 - Thread: Spur M Hülle und Bauteile per Code
 - Spec: `docs/specs/sendungskette.md`
