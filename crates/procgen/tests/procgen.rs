@@ -749,6 +749,10 @@ fn the_reference_houses_build_from_their_descriptions() {
         }
         let far = building::build(kit(), 7, &design.simplified());
         assert!(far.triangle_count() * 5 < m.triangle_count(), "{id}: far {} of {}", far.triangle_count(), m.triangle_count());
+        // soft shading in the near version only: reveals and the wall under
+        // sills darker, nothing lighter than its colour
+        assert!(m.has_shades() && !far.has_shades(), "{id}: near shaded, far not");
+        assert!((0..m.positions.len()).all(|i| (0.3..=1.0).contains(&m.shade(i))), "{id}: shade out of range");
     }
 }
 

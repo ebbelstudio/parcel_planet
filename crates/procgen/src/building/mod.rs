@@ -476,6 +476,7 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 // corbel below and a slab on top
                 let mut front = std::mem::replace(&mut bay, Facade::recessed());
                 front.wall(x0, y0, x1, y1, c.wall);
+                front.ambient_occlusion(0, &c.ao, c.reveal);
                 f.m.extend_placed(&front.m, &Place::at([0.0, 0.0, depth]));
                 f.m.quad([x0, y0, 0.0], [x0, y0, depth], [x0, y1, depth], [x0, y1, 0.0], c.wall);
                 f.m.quad([x1, y0, depth], [x1, y0, 0.0], [x1, y1, 0.0], [x1, y1, depth], c.wall);
@@ -640,6 +641,9 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
         // door, sign and partner sockets belong to the main front
         f.m.sockets.clear();
         f.leaves.iter_mut().for_each(|l| l.2 = false);
+    }
+    if !simple {
+        f.ambient_occlusion(0, &c.ao, c.reveal);
     }
     f.place_with_doors(m, yaw, at, doors);
 }

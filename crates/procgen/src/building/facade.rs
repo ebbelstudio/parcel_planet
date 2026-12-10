@@ -209,6 +209,98 @@ impl Facade {
     }
 }
 
+/// Strengths of the soft shading baked into the vertices of a near facade
+/// (`house.ao_*`): how much darker a corner gets, 0 = not at all.
+#[derive(Clone, Debug)]
+pub(crate) struct Ao {
+    /// Window and door reveals, at their back.
+    pub reveal: f32,
+    /// Undersides of cornices, sills, slabs and corbels.
+    pub soffit: f32,
+    /// The wall right under something standing out, and how far down.
+    pub under: f32,
+    pub under_reach: f32,
+    /// The foot of the wall, and how high up.
+    pub foot: f32,
+    pub foot_h: f32,
+    /// Inner corners where a bay or pier meets the wall, and how far out.
+    pub corner: f32,
+    pub corner_reach: f32,
+}
+
+impl Ao {
+    pub(crate) fn new(kit: &Kit) -> Self {
+        let n = |k: &str| kit.num(&format!("house.ao_{k}"));
+        Ao {
+            reveal: n("reveal"),
+            soffit: n("soffit"),
+            under: n("under"),
+            under_reach: n("under_reach"),
+            foot: n("foot"),
+            foot_h: n("foot_h"),
+            corner: n("corner"),
+            corner_reach: n("corner_reach"),
+        }
+    }
+}
+
+impl Facade {
+    /// Bakes soft shading into the vertices built since `start`: reveals
+    /// darker towards their back, undersides of everything standing out,
+    /// the wall right under it and at its foot, and the wall beside a bay's
+    /// sides. Works in the facade frame (wall at z = 0), so call it before
+    /// the facade is placed or set out.
+    pub(crate) fn ambient_occlusion(&mut self, start: usize, ao: &Ao, reveal: f32) {
+        let m = &mut self.m;
+        // what stands out: fronts more than 4 cm out of the wall (their
+        // bottom edge and reach), and sides of a bay (x, y range, reach)
+        let mut over: Vec<[f32; 4]> = Vec::new();
+        let mut sides: Vec<[f32; 4]> = Vec::new();
+        for t in (start..m.positions.len()).step_by(3) {
+            let (p, n) = (&m.positions[t..t + 3], m.normals[t]);
+            let lo = |k: usize| p.iter().map(|v| v[k]).fold(f32::MAX, f32::min);
+            let hi = |k: usize| p.iter().map(|v| v[k]).fold(f32::MIN, f32::max);
+            if n[2] > 0.9 && lo(2) > 0.04 {
+                over.push([lo(0), hi(0), lo(1), lo(2)]);
+            } else if n[0].abs() > 0.9 && lo(2) > -1e-3 && hi(2) > 0.2 && hi(1) - lo(1) > 0.5 {
+                sides.push([lo(0), lo(1), hi(1), hi(2)]);
+            }
+        }
+        let eps = 1e-3;
+        m.set_shade(start, |p, n| {
+            let mut s: f32 = 1.0;
+            if n[2] > 0.9 && p[2].abs() < 0.01 {
+                // the wall itself
+                if p[1] < ao.foot_h {
+                    s = s.min(1.0 - ao.foot * (1.0 - p[1] / ao.foot_h));
+                }
+                for c in &over {
+                    let below = c[2] - p[1];
+                    if p[0] > c[0] - eps && p[0] < c[1] + eps && below > -0.15 && below < ao.under_reach {
+                        let reach = (c[3] / 0.3).min(1.0);
+                        s = s.min(1.0 - ao.under * reach * (1.0 - below.max(0.0) / ao.under_reach));
+                    }
+                }
+                for c in &sides {
+                    let off = (p[0] - c[0]).abs();
+                    if off < ao.corner_reach && p[1] > c[1] - eps && p[1] < c[2] + eps {
+                        s = s.min(1.0 - ao.corner * (1.0 - off / ao.corner_reach));
+                    }
+                }
+            } else if n[2].abs() < 0.5 && p[2] < -1e-3 && reveal > 0.0 {
+                // a reveal: lighter at the wall, darker at its back
+                s = 1.0 - ao.reveal * (-p[2] / reveal).min(1.0);
+            } else if n[1] < -0.9 && p[2] > 0.01 {
+                s = 1.0 - ao.soffit;
+            } else if n[0].abs() > 0.9 && p[2] < 0.05 && p[2] > -1e-3 {
+                // the side of something standing out, where it meets the wall
+                s = 1.0 - ao.corner * 0.5;
+            }
+            s
+        });
+    }
+}
+
 /// The colours of one house as palette indices.
 #[derive(Clone, Debug)]
 pub(crate) struct Paint {
@@ -238,6 +330,8 @@ pub(crate) struct Paint {
     /// Pattern on the panes and its tile size, once the pattern module has one.
     pub glass_pattern: Option<(crate::pattern::Pattern, f32)>,
     pub flowers: Vec<u8>,
+    /// Soft shading of the near facades.
+    pub ao: Ao,
     pub dark: u8,
     pub wood: u8,
     pub leaf: u8,
@@ -313,7 +407,9 @@ impl Paint {
             bloom_step: kit.num("house.bloom_step"),
             reveal: kit.num("house.reveal"),
             door_reveal: kit.num("house.door_reveal"),
-            reveal_side: kit.darker(wall, 1),
+            // the reveals take their depth from the shading (`house.ao_reveal`)
+            reveal_side: wall,
+            ao: Ao::new(kit),
         }
     }
 }

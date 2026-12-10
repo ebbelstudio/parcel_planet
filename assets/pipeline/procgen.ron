@@ -585,6 +585,18 @@
         // windows behind the wall (measured on referenzen/stadtbild/05: the
         // reveal shows about a fifth of the window width)
         "house.reveal": 0.3,
+        // soft shading baked into the vertices of near facades (COLOR_0):
+        // how much darker a corner gets (0 = not at all) and over what
+        // distance; the reveals keep the wall colour and get their depth
+        // from this
+        "house.ao_reveal": 0.35,
+        "house.ao_soffit": 0.3,
+        "house.ao_under": 0.25,
+        "house.ao_under_reach": 0.6,
+        "house.ao_foot": 0.2,
+        "house.ao_foot_h": 0.8,
+        "house.ao_corner": 0.2,
+        "house.ao_corner_reach": 0.6,
         // bars of iron railings and balusters, slim as on the reference
         "house.rail_bar": 0.022,
         "house.rail_h": 0.9,

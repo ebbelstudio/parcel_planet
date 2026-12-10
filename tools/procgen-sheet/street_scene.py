@@ -59,6 +59,39 @@ def solid_z(meshes):
 cache = {}
 
 
+def vertex_shade(meshes):
+    """Multiply the base colour by the mesh's COLOR_0 (the soft shading baked
+    into procgen houses), as the client does; the importer leaves it unused."""
+    done = set()
+    for o in meshes:
+        attrs = getattr(o.data, "color_attributes", None)
+        if not attrs or len(attrs) == 0:
+            continue
+        name = attrs[0].name
+        for slot in o.material_slots:
+            mat = slot.material
+            if mat is None or mat.name in done or not mat.use_nodes:
+                continue
+            done.add(mat.name)
+            nt = mat.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is None:
+                continue
+            base = bsdf.inputs["Base Color"]
+            col = nt.nodes.new("ShaderNodeVertexColor")
+            col.layer_name = name
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Factor"].default_value = 1.0
+            if base.links:
+                nt.links.new(base.links[0].from_socket, mix.inputs["A"])
+            else:
+                mix.inputs["A"].default_value = base.default_value
+            nt.links.new(col.outputs["Color"], mix.inputs["B"])
+            nt.links.new(mix.outputs["Result"], base)
+
+
 def load(path):
     """Roots and meshes of a fresh copy of the glTF at `path`."""
     if path not in cache:
@@ -67,6 +100,7 @@ def load(path):
         objs = [o for o in bpy.data.objects if o not in before]
         # the pose as imported, for later copies (the first copy is moved)
         cache[path] = [(o, o.matrix_basis.copy()) for o in objs]
+        vertex_shade([o for o in objs if o.type == "MESH"])
         return [o for o in objs if o.parent is None], [o for o in objs if o.type == "MESH"]
     src = cache[path]
     copies = {}
