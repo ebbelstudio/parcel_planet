@@ -92,6 +92,11 @@ pub struct Mesh {
     pub normals: Vec<V3>,
     /// Palette index per vertex (the same for all three vertices of a face).
     pub colors: Vec<u8>,
+    /// Pattern per vertex (`pattern::Pattern::id`, the same for all three
+    /// vertices of a face), 0 = a plain face.
+    pub patterns: Vec<u8>,
+    /// Where each vertex lies on its pattern, in metres; [0, 0] on plain faces.
+    pub uvs: Vec<[f32; 2]>,
     pub sockets: Vec<Socket>,
 }
 
@@ -132,6 +137,34 @@ impl Mesh {
         self.positions.extend([a, b, c]);
         self.normals.extend([n, n, n]);
         self.colors.extend([color; 3]);
+        self.patterns.extend([0; 3]);
+        self.uvs.extend([[0.0; 2]; 3]);
+    }
+
+    /// One triangle that carries `pattern`, with each corner's place on it
+    /// in metres.
+    pub fn tri_patterned(&mut self, p: [V3; 3], color: u8, pattern: crate::pattern::Pattern, uv: [[f32; 2]; 3]) {
+        let start = self.positions.len();
+        self.tri(p[0], p[1], p[2], color);
+        if self.positions.len() > start {
+            self.patterns[start..].fill(pattern.id());
+            self.uvs[start..].copy_from_slice(&uv);
+        }
+    }
+
+    /// Gives every face added since `start` (a vertex count taken before
+    /// they were built) the pattern `pattern`; `uv` places a vertex on it
+    /// in metres from its position and normal.
+    pub fn set_pattern(&mut self, start: usize, pattern: crate::pattern::Pattern, uv: impl Fn(V3, V3) -> [f32; 2]) {
+        for i in start..self.positions.len() {
+            self.patterns[i] = pattern.id();
+            self.uvs[i] = uv(self.positions[i], self.normals[i]);
+        }
+    }
+
+    /// True when any face carries a pattern.
+    pub fn has_patterns(&self) -> bool {
+        self.patterns.iter().any(|&p| p != 0)
     }
 
     /// A quad a-b-c-d, counter-clockwise seen from outside.
@@ -393,6 +426,8 @@ impl Mesh {
         self.positions.extend_from_slice(&other.positions);
         self.normals.extend_from_slice(&other.normals);
         self.colors.extend_from_slice(&other.colors);
+        self.patterns.extend_from_slice(&other.patterns);
+        self.uvs.extend_from_slice(&other.uvs);
         self.sockets.extend(other.sockets.iter().cloned());
     }
 
@@ -405,6 +440,8 @@ impl Mesh {
             self.normals.push(norm(no_scale.apply(*n)));
         }
         self.colors.extend_from_slice(&other.colors);
+        self.patterns.extend_from_slice(&other.patterns);
+        self.uvs.extend_from_slice(&other.uvs);
         if at.scale != [1.0; 3] {
             let start = self.positions.len() - other.positions.len();
             self.refresh_normals_from(start);

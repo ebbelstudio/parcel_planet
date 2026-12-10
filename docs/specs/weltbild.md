@@ -256,10 +256,10 @@ Der Zoom ist stufenlos; die fünf Bereiche sind Namen für Abschnitte des Kamera
 | Code | Gelände, Felder, Wald und alle Bäume, Felsen, Schilf, Straßen, Gleise, Kai, Brücken, Hauskörper, Dächer, Fenster, Hallen, Scheunen, Heustadel, Hochsitz, Stege, Container, Pakete, Förderbänder, Zäune, Hecken, Laternen, Poller, Bänke, Marktstände, Brunnen, Wolken, Wasser |
 | Tripo | Fahrzeuge, Schiffe, Züge, Flugzeuge, Figuren, Wahrzeichen, Kräne, Geräte, Schmuckteile der Fassaden, geformte Straßenmöbel, Windmühle, Wassermühle, Leuchtturm, Almhütte |
 
-- Alle Farben kommen aus der festen Palette mit 29 Farben. Fahrzeuge haben ein Lackmaterial, das je Exemplar gefärbt wird.
+- Alle Farben kommen aus der festen Palette mit 34 Farben. Fahrzeuge haben ein Lackmaterial, das je Exemplar gefärbt wird.
 - Jedes Modell liegt als GLB vor, nachbearbeitete zusätzlich als Blender-Datei. Per Code gebaute Teile werden als GLB exportiert.
 - Jede Tripo-Charge braucht Keiths Freigabe mit Kosten. Bis ein Modell geliefert ist, steht an seiner Stelle ein Kasten in Zielgröße.
-- Die Farbklänge der Biome nennen Töne, die es in der Palette nicht gibt (Weizengelb, Blaugrün, Birkengelbgrün, Moosocker, Smaragd, Eisblau, rotbrauner Fels). Dafür gibt es eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen; Modelle bleiben bei den 29 Farben (Keith, 10.12.2026). Die Töne legt der Landschafts-Thread fest.
+- Die Farbklänge der Biome nennen Töne, die es in der Palette nicht gibt (Weizengelb, Blaugrün, Birkengelbgrün, Moosocker, Smaragd, Eisblau, rotbrauner Fels). Dafür gibt es eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen; Modelle bleiben bei den 34 Farben (Keith, 10.12.2026). Die Töne legt der Landschafts-Thread fest.
 
 ## Daten und Zuständigkeit
 
@@ -300,7 +300,7 @@ Keith hat alle acht Fragen wie empfohlen entschieden.
 | 4 | Bleibt die Ringstraße ab 6.000 Einwohnern? | Nein als Pflicht. Große Städte ab 15.000 Einwohnern dürfen einen unregelmäßigen Grünzug auf Teilen eines alten Walls haben. Entschieden wird am 2D-Plan der neuen Stadtgenerierung. |
 | 5 | Wie sieht die Nacht aus? | Tag und Nacht bleiben. Die Nacht ist ein tiefes Blau mit warmen Lichtern und bleibt lesbar; Abnahmebilder entstehen am Mittag. |
 | 6 | Was ist reine Kulisse? | Zusätzlich zu Seilbahn, Stausee und Windrädern auch Frachtkahn, Seilfähre, Fischkutter, Lawinengalerie und alle Tiere. Tunnel gibt es vorerst nicht. |
-| 7 | Woher kommen die Bodenfarben der Biome? | Eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen. Modelle bleiben bei den 29 Farben. |
+| 7 | Woher kommen die Bodenfarben der Biome? | Eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen. Modelle bleiben bei den 34 Farben. |
 | 8 | Was geschieht mit überholten Stellen in den Konzepten? | Konzepte bleiben als Verlauf erhalten und bekommen oben einen Hinweis, was überholt ist. In Specs und Design-Dokument wird wirklich gelöscht. |
 
 ## Bereinigt am 10.12.2026
