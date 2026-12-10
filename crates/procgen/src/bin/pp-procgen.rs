@@ -63,7 +63,7 @@ fn main() {
                 let design = procgen::building::Design::of_spec(spec, procgen::building::Use::HomeShop, 1);
                 let full = procgen::building::build(&kit, seed, &design);
                 let far = procgen::building::build(&kit, seed, &design.simplified());
-                std::fs::write(format!("{dir}/{id}.glb"), procgen::glb::to_glb(&full, &kit.palette, &id)).expect("write glb");
+                std::fs::write(format!("{dir}/{id}.glb"), procgen::glb::to_glb_patterned(&full, &kit, &id)).expect("write glb");
                 std::fs::write(format!("{dir}/{id}_far.glb"), procgen::glb::to_glb(&far, &kit.palette, &format!("{id}_far"))).expect("write glb");
                 let b = full.bounds().map(|b| b.size()).unwrap_or([0.0; 3]);
                 println!("{id}: {} triangles, far {} triangles, {:.2} x {:.2} x {:.2} m", full.triangle_count(), far.triangle_count(), b[0], b[1], b[2]);
@@ -99,10 +99,11 @@ fn main() {
             // paving pieces to tile streets with: cobbles and slabs 10 m and
             // 8 m square, rails, kerb corner, zebra crossing over 8 m
             // cobbles_<w>x<d in dm>_<k>, slabs_<w>x<d in dm> (top at 0.15), kerb_10
-            for (w, d) in [(10.0_f32, 10.8_f32), (10.0, 3.0)] {
-                for k in 0..4 {
-                    props.push((format!("cobbles_{w}x{}_{k}", (d * 10.0).round()), procgen::paving::cobbles(&kit, seed, w, d, k)));
-                }
+            // cobbles_<w>x<d in dm> (rows along x) and cobbles_arcs_<w>x<d in dm>:
+            // one patterned face each (pattern.cobble_rows / cobble_arcs)
+            for (w, d) in [(10.0_f32, 10.0_f32), (10.0, 3.0)] {
+                props.push((format!("cobbles_{w}x{}", (d * 10.0).round()), procgen::paving::cobbles(&kit, w, d, false)));
+                props.push((format!("cobbles_arcs_{w}x{}", (d * 10.0).round()), procgen::paving::cobbles(&kit, w, d, true)));
             }
             for (w, d) in [(10.0_f32, 6.2_f32), (10.0, 6.0)] {
                 let mut m = procgen::Mesh::new();
@@ -130,7 +131,7 @@ fn main() {
                 props.push((format!("tree_medium_{v}"), procgen::nature::tree(&kit, seed, Tree::Ball(1), v)));
             }
             for (id, m) in &props {
-                std::fs::write(format!("{dir}/{id}.glb"), procgen::glb::to_glb(m, &kit.palette, id)).expect("write glb");
+                std::fs::write(format!("{dir}/{id}.glb"), procgen::glb::to_glb_patterned(m, &kit, id)).expect("write glb");
             }
             println!("{} props in {dir}", props.len());
         }

@@ -72,39 +72,6 @@
    "color": "#8E8A85",
    "y": -0.16,
    "_": "road, smooth right of x 0, cobbled left of it"
-  },
-  {
-   "rect": [
-    -2,
-    4.2,
-    130,
-    7.2
-   ],
-   "color": "#4A4A52",
-   "y": 0.002,
-   "_": "joints of the lane"
-  },
-  {
-   "rect": [
-    28,
-    7.2,
-    38,
-    9.2
-   ],
-   "color": "#4A4A52",
-   "y": 0.002,
-   "_": "joints of the parking bay"
-  },
-  {
-   "rect": [
-    -80,
-    4.2,
-    -2,
-    60
-   ],
-   "color": "#4A4A52",
-   "y": -0.148,
-   "_": "joints of the side street"
   }
  ],
  "objects": [
@@ -830,6 +797,385 @@
      0.4
     ]
    }
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 3,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 13,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 23,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 33,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 43,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 53,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 63,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 73,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 83,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 93,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 103,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 113,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 123,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 133,
+   "z": 5.7,
+   "y": 0.003
+  },
+  {
+   "model": "props:cobbles_10x30",
+   "x": 33,
+   "z": 8.2,
+   "y": 0.004,
+   "_": "parking bay"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -7,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -7,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -7,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -7,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -7,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -7,
+   "z": 59.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -17,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -17,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -17,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -17,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -17,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -17,
+   "z": 59.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -27,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -27,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -27,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -27,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -27,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -27,
+   "z": 59.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -37,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -37,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -37,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -37,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -37,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -37,
+   "z": 59.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -47,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -47,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -47,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -47,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -47,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -47,
+   "z": 59.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -57,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -57,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -57,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -57,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -57,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -57,
+   "z": 59.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -67,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -67,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -67,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -67,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -67,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -67,
+   "z": 59.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -77,
+   "z": 9.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -77,
+   "z": 19.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -77,
+   "z": 29.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -77,
+   "z": 39.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -77,
+   "z": 49.2,
+   "y": -0.147
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -77,
+   "z": 59.2,
+   "y": -0.147
   }
  ],
  "sun": [
@@ -843,120 +1189,6 @@
  "exposure": -0.35,
  "sun_color": "#FFE2BC",
  "sky": "#B4AEF0",
- "cobble_probe": [
-  {
-   "length": 0.38,
-   "pitch": 0.24,
-   "joint": 0.025,
-   "chamfer": 0.012,
-   "height": 0.03,
-   "height_jitter": 0.008,
-   "colors": [
-    "#C9C3B8",
-    "#D8CEC6",
-    "#9C8F86"
-   ],
-   "weights": [
-    0.68,
-    0.27,
-    0.05
-   ],
-   "rect": [
-    -2,
-    4.2,
-    130,
-    7.2
-   ],
-   "y": 0.003,
-   "angle": 0,
-   "seed": 1,
-   "_": "lane in front of the strip, rows along the street"
-  },
-  {
-   "length": 0.38,
-   "pitch": 0.24,
-   "joint": 0.025,
-   "chamfer": 0.012,
-   "height": 0.03,
-   "height_jitter": 0.008,
-   "colors": [
-    "#C9C3B8",
-    "#D8CEC6",
-    "#9C8F86"
-   ],
-   "weights": [
-    0.68,
-    0.27,
-    0.05
-   ],
-   "rect": [
-    28,
-    7.2,
-    38,
-    9.2
-   ],
-   "y": 0.003,
-   "angle": 0,
-   "seed": 2,
-   "_": "parking bay of the two cars"
-  },
-  {
-   "length": 0.38,
-   "pitch": 0.24,
-   "joint": 0.025,
-   "chamfer": 0.012,
-   "height": 0.03,
-   "height_jitter": 0.008,
-   "colors": [
-    "#C9C3B8",
-    "#D8CEC6",
-    "#9C8F86"
-   ],
-   "weights": [
-    0.68,
-    0.27,
-    0.05
-   ],
-   "rect": [
-    -14,
-    4.2,
-    -2,
-    20
-   ],
-   "y": -0.147,
-   "seed": 3,
-   "_": "side street at the round kerb, rows along the kerb (72 degrees as measured)",
-   "angle": 72
-  },
-  {
-   "length": 0.38,
-   "pitch": 0.24,
-   "joint": 0.025,
-   "chamfer": 0.012,
-   "height": 0.03,
-   "height_jitter": 0.008,
-   "colors": [
-    "#C9C3B8",
-    "#D8CEC6",
-    "#9C8F86"
-   ],
-   "weights": [
-    0.68,
-    0.27,
-    0.05
-   ],
-   "rect": [
-    -80,
-    4.2,
-    -14,
-    60
-   ],
-   "y": -0.147,
-   "angle": 72,
-   "seed": 4,
-   "_": "side street, rows across"
-  }
- ],
- "_cobble_probe": "Variant b of the cobble probe (10.12.2026): stones as geometry, tools/procgen-sheet/cobble_probe.py; measured in the reference: stones about 0.3 to 0.4 x 0.2 to 0.3 m, joints 2 to 3 cm, dark joints along the rows, faint cross joints.",
- "ao_distance": 3.0
+ "ao_distance": 3.0,
+ "_cobbles": "Cobbles from pp-procgen props cobbles_* (pattern texture cobble_rows, engine/meshkit/src/pattern.rs); rows along x of each piece."
 }
