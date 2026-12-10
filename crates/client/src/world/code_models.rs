@@ -32,7 +32,7 @@ const KINDS: [(&str, u64); 14] = [
     ("bicycle", 5),
 ];
 /// Pieces without variants beside `KINDS`.
-const SINGLE: [&str; 7] = ["fountain", "tree_grate", "parcel_locker", "cafe_table", "cafe_chair", "a_board", "post_lantern"];
+const SINGLE: [&str; 8] = ["fountain", "tree_grate", "parcel_locker", "cafe_table", "cafe_chair", "a_board", "post_lantern", "bike_rack"];
 
 /// Every id of a code model.
 pub fn ids() -> Vec<String> {
@@ -72,6 +72,7 @@ pub fn mesh(kit: &Kit, seed: u64, id: &str) -> Option<procgen::Mesh> {
         "cafe_chair" => procgen::street::cafe_chair(kit),
         "a_board" => procgen::street::a_board(kit),
         "post_lantern" => procgen::street::post_lantern(kit),
+        "bike_rack" => procgen::street::bike_rack(kit, 4),
         _ => return None,
     })
 }
