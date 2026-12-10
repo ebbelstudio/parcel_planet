@@ -294,7 +294,10 @@
         "house.flat_roof": "roof_slate",
         "house.goods": "soil",
         // the golden loaf on a bakery's sign band
-        "house.emblem": "sand",
+        "house.emblem": "plaster_peach",
+        // board of a hanging shop sign inside its wooden rim (dark brown on
+        // the reference bakery, referenzen/stadtbild/05)
+        "house.sign_board": "brick_dark",
         // the lit shop room seen through a display window: back wall, floor, ceiling
         "house.room_back": "plaster_cream",
         "house.room_floor": "sand",

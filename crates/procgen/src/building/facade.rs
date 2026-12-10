@@ -317,6 +317,9 @@ pub(crate) struct Paint {
     pub glass: u8,
     pub door: u8,
     pub door_frame: u8,
+    /// Frame of a classic shop front: the door frame colour where a house
+    /// gives one, else the door's.
+    pub shop_frame: u8,
     pub accent: u8,
     pub fascia: Option<u8>,
     pub courses: Option<u8>,
@@ -339,6 +342,8 @@ pub(crate) struct Paint {
     pub coping: u8,
     pub goods: u8,
     pub emblem: u8,
+    /// Board of a hanging sign, inside its rim.
+    pub sign_board: u8,
     /// Width of the bars of iron railings and of balusters.
     pub bar: f32,
     pub baluster: f32,
@@ -381,6 +386,7 @@ impl Paint {
             glass: id(&c.glass),
             door: id(&c.door),
             door_frame: id(c.door_frame.as_ref().unwrap_or(&c.frame)),
+            shop_frame: id(c.door_frame.as_ref().unwrap_or(&c.door)),
             accent: id(&c.accent),
             fascia: c.fascia.as_deref().map(id),
             courses: c.courses.as_deref().map(id),
@@ -397,6 +403,7 @@ impl Paint {
             coping: kit.color("roof.coping"),
             goods: kit.color("house.goods"),
             emblem: kit.color("house.emblem"),
+            sign_board: kit.color("house.sign_board"),
             bar: kit.num("house.rail_bar"),
             baluster: kit.num("house.baluster"),
             bar_w: kit.num("house.glazing_bar") / 2.0,
@@ -619,7 +626,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
             // a golden loaf on the band: a flat lens with three slashes
             let ex = (a + b) / 2.0;
             let ey = (fascia0 + fascia1) / 2.0;
-            let (rx, ry) = (0.55, 0.17);
+            let (rx, ry) = (0.55, 0.22);
             let pts: Vec<[f32; 2]> = (0..10)
                 .map(|k| {
                     let t = std::f32::consts::TAU * k as f32 / 10.0;
@@ -636,7 +643,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
     }
     f.m.socket("socket_sign", [(a + b) / 2.0, (fascia0 + fascia1) / 2.0, 0.14], [0.0, 0.0, 1.0]);
     // the door: glass in a frame, a step in front
-    let frame = if s.style == ShopStyle::Modern { c.rail } else { c.door };
+    let frame = if s.style == ShopStyle::Modern { c.rail } else { c.shop_frame };
     f.block(dx - dw / 2.0 - 0.1, 0.0, dx + dw / 2.0 + 0.1, 0.1, 0.0, 0.35, c.step, false);
     // door and display windows sit in openings, set back by the door reveal
     let depth = c.door_reveal;
@@ -912,20 +919,32 @@ pub(crate) fn sign(f: &mut Facade, c: &Paint, x: f32, y: f32, w: f32, h: f32, t:
     if !emblem {
         return;
     }
-    // a golden loaf standing out on both faces: a flat eight-sided lens
+    // a dark board inside a light wooden rim on both faces, a golden loaf
+    // on it standing out: a flat eight-sided lens
     let (cz, cy, r) = (0.2 + w / 2.0, y + h / 2.0, w.min(h) / 2.0);
+    let rim = 0.06;
+    for side in [1.0_f32, -1.0] {
+        let bx = x + side * (t / 2.0 + 0.005);
+        let q = [[bx, y + rim, 0.2 + rim], [bx, y + rim, 0.2 + w - rim], [bx, y + h - rim, 0.2 + w - rim], [bx, y + h - rim, 0.2 + rim]];
+        if side > 0.0 {
+            f.m.quad(q[0], q[3], q[2], q[1], c.sign_board);
+        } else {
+            f.m.quad(q[0], q[1], q[2], q[3], c.sign_board);
+        }
+    }
     let n = 8;
     for side in [1.0_f32, -1.0] {
         let lx = x + side * (t / 2.0 + 0.02);
         let p = |k: usize| {
             let a = std::f32::consts::TAU * k as f32 / n as f32;
-            [lx, cy + r * 0.32 * a.sin(), cz + r * 0.75 * a.cos()]
+            [lx, cy + r * 0.42 * a.sin(), cz + r * 0.8 * a.cos()]
         };
         for k in 0..n {
+            // wound to face out of its side (+x on the +x face)
             if side > 0.0 {
-                f.m.tri([lx, cy, cz], p(k), p(k + 1), c.emblem);
-            } else {
                 f.m.tri([lx, cy, cz], p(k + 1), p(k), c.emblem);
+            } else {
+                f.m.tri([lx, cy, cz], p(k), p(k + 1), c.emblem);
             }
         }
     }
