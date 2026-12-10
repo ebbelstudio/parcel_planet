@@ -138,6 +138,33 @@ impl Facade {
         }
     }
 
+    /// As [`Facade::block`], with the top front edge chamfered by `b`: the
+    /// edge that catches the sun on sills and cornices.
+    pub(crate) fn bevel_block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, b: f32, color: u8, bottom: bool) {
+        let b = b.min((y1 - y0) * 0.5).min((z1 - z0) * 0.5);
+        if b <= 0.0 {
+            self.block(x0, y0, x1, y1, z0, z1, color, bottom);
+            return;
+        }
+        self.panel(x0, y0, x1, y1 - b, z1, color);
+        self.m.quad([x0, y1 - b, z1], [x1, y1 - b, z1], [x1, y1, z1 - b], [x0, y1, z1 - b], color);
+        self.m.quad([x0, y1, z1 - b], [x1, y1, z1 - b], [x1, y1, z0], [x0, y1, z0], color);
+        for (x, flip) in [(x0, false), (x1, true)] {
+            // the end: a pentagon fanned from its back bottom corner
+            let pts = [[x, y0, z0], [x, y0, z1], [x, y1 - b, z1], [x, y1, z1 - b], [x, y1, z0]];
+            for k in 1..4 {
+                if flip {
+                    self.m.tri(pts[0], pts[k], pts[k + 1], color);
+                } else {
+                    self.m.tri(pts[0], pts[k + 1], pts[k], color);
+                }
+            }
+        }
+        if bottom {
+            self.m.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], color);
+        }
+    }
+
     /// Thin ledge standing `depth` out of the wall: front and top, the
     /// underside on request; its ends are too small to see.
     pub(crate) fn ledge(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, bottom: bool, color: u8) {
@@ -198,6 +225,12 @@ pub(crate) struct Paint {
     pub fascia: Option<u8>,
     pub courses: Option<u8>,
     pub rail: u8,
+    /// Light glint across a pane.
+    pub glint: u8,
+    /// Width of the chamfer on sills and cornices.
+    pub chamfer: f32,
+    /// Pattern on the panes and its tile size, once the pattern module has one.
+    pub glass_pattern: Option<(crate::pattern::Pattern, f32)>,
     pub flowers: Vec<u8>,
     pub dark: u8,
     pub wood: u8,
@@ -251,6 +284,9 @@ impl Paint {
             fascia: c.fascia.as_deref().map(id),
             courses: c.courses.as_deref().map(id),
             rail: id(&c.rail),
+            glint: kit.color("house.glint"),
+            chamfer: kit.num("house.chamfer"),
+            glass_pattern: pattern_of(kit, "house.pattern_glass").map(|p| (p, kit.num(&format!("pattern.{}.tile_m", p.key())))),
             flowers: if c.flowers.is_empty() { kit.colors("house.flowers").to_vec() } else { c.flowers.iter().map(|f| id(f)).collect() },
             dark: kit.color("house.dark"),
             wood: kit.color("house.wood"),
@@ -292,7 +328,13 @@ pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, sim
         (0.0, 0.07)
     };
     let bz = back + 0.012;
+    let start = f.m.positions.len();
     f.panel(x0, y0, x1, y1, bz, c.glass);
+    if let Some((p, tile)) = c.glass_pattern {
+        // one tile over the whole pane, its top row at the top
+        f.m.set_pattern(start, p, |q, _| [(q[0] - x0) / w.w * tile, (y1 - q[1]) / w.h * tile]);
+    }
+    glint(f, c, x0, y0, x1, y1, bz + 0.004);
     if fr > 0.0 {
         // the frame inside the opening: a ring of four flat sides with the
         // edges into the glass
@@ -342,7 +384,8 @@ pub(crate) fn window(f: &mut Facade, c: &Paint, x: f32, y0: f32, w: &Window, sim
     if w.ledge {
         // a sill standing well out of the wall
         let (o, sy) = (w.surround.max(fr * 0.5) + 0.08, if f.recess { y0 } else { y0 - fr * 0.5 });
-        f.block(x0 - o, sy - c.sill.0, x1 + o, sy, 0.0, c.sill.1, c.trim, true);
+        // no underside: the camera looks down on the street
+        f.bevel_block(x0 - o, sy - c.sill.0, x1 + o, sy, 0.0, c.sill.1, c.chamfer, c.trim, false);
     }
     match w.head {
         Head::Plain => {}
@@ -621,6 +664,24 @@ fn loaf(f: &mut Facade, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, color
 /// A shop room behind a display opening from (x0, y0) to (x1, y1):
 /// back wall, floor and sides in warm light colours, open to the front
 /// (the ceiling is never seen from the street above). Drawn in the facade of the opening's inside.
+/// A light stripe slanting up across a pane from lower left to upper
+/// right, where the sky glints in the glass.
+fn glint(f: &mut Facade, c: &Paint, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
+    let (w, h) = (x1 - x0, y1 - y0);
+    if w < 0.4 || h < 0.6 {
+        return;
+    }
+    let s = w * 0.16;
+    let (a, b) = (x0 + w * 0.15, x0 + w * 0.55);
+    f.m.quad([a, y0 + h * 0.1, z], [a + s, y0 + h * 0.1, z], [b + s, y0 + h * 0.75, z], [b, y0 + h * 0.75, z], c.glint);
+}
+
+/// The pattern named by the number `key` in the kit (`Pattern::id`), if the
+/// pattern module has it; none until it does.
+pub(crate) fn pattern_of(kit: &Kit, key: &str) -> Option<crate::pattern::Pattern> {
+    kit.try_num(key).and_then(|n| crate::pattern::Pattern::from_id(n as u8))
+}
+
 /// The inside of a cafe behind a pane from `x0` to `x1`: small round tables
 /// with two cups each, and a lamp hanging over every table.
 fn cafe_room(f: &mut Facade, kit: &Kit, c: &Paint, x0: f32, y0: f32, x1: f32, y1: f32) {

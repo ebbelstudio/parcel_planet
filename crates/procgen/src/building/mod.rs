@@ -307,6 +307,9 @@ pub fn build_parts(kit: &Kit, seed: u64, d: &Design) -> House {
         }
     }
     roof::roof(kit, seed, d.lot.key, &mut m, s, &c, simple);
+    if !simple {
+        assign_patterns(kit, &mut m, &c);
+    }
     m.socket("socket_mailbox", [-hw + 0.45, 0.0, hd + 0.35], [0.0, 0.0, 1.0]);
     // nothing sticks out past a party wall
     let (lo, hi) = (if s.sides.open_right { f32::MIN } else { -hw }, if s.sides.open_left { f32::MAX } else { hw });
@@ -314,6 +317,34 @@ pub fn build_parts(kit: &Kit, seed: u64, d: &Design) -> House {
         p[0] = p[0].clamp(lo, hi);
     }
     House { body: m, doors }
+}
+
+/// The one place where wall and roof faces get their patterns: brick walls
+/// in the wall colour (not the darker strips and arches), sloped roof faces
+/// in the roof colour, slate or tiles. Patterns the module does not have yet
+/// are left out (`facade::pattern_of`).
+fn assign_patterns(kit: &Kit, m: &mut Mesh, c: &Paint) {
+    let wall = if kit.colors("house.brick").contains(&c.wall) { facade::pattern_of(kit, "house.pattern_brick") } else { None };
+    let roof = facade::pattern_of(kit, if c.roof == kit.color("house.slate") { "house.pattern_slate" } else { "house.pattern_roof_tiles" });
+    if wall.is_none() && roof.is_none() {
+        return;
+    }
+    for t in (0..m.positions.len()).step_by(3) {
+        let (n, col) = (m.normals[t], m.colors[t]);
+        let p = if col == c.wall && n[1].abs() < 0.1 && m.patterns[t] == 0 {
+            wall
+        } else if col == c.roof && n[1] > 0.1 && n[1] < 0.98 {
+            roof
+        } else {
+            None
+        };
+        if let Some(p) = p {
+            for i in t..t + 3 {
+                m.patterns[i] = p.id();
+                m.uvs[i] = crate::pattern::uv(m.positions[i], n);
+            }
+        }
+    }
 }
 
 /// Depth of the bay window in front of `axis` on `storey`, if there is one.
@@ -429,8 +460,8 @@ fn face(kit: &Kit, m: &mut Mesh, doors: &mut Vec<DoorLeaf>, s: &Spec, c: &Paint,
                 if simple {
                     f.panel(-hw, h - ch, hw, h, 0.02, c.trim);
                 } else {
-                    f.block(-hw, h - ch, hw, h - ch * 0.35, 0.0, depth * 0.6, c.trim, true);
-                    f.block(-hw, h - ch * 0.35, hw, h, 0.0, depth, c.trim, true);
+                    f.bevel_block(-hw, h - ch, hw, h - ch * 0.35, 0.0, depth * 0.6, c.chamfer, c.trim, true);
+                    f.bevel_block(-hw, h - ch * 0.35, hw, h, 0.0, depth, c.chamfer, c.trim, true);
                 }
             }
             _ if simple => {}
