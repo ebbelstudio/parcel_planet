@@ -17,5 +17,10 @@
   "palette_remap": {
     "roof_terracotta": "coral",
     "brick_dark": "coral"
-  }
+  },
+  "triangles": [
+    800,
+    3000
+  ],
+  "_doc": " Budget up to 3,000: cutting the two cargo doors (cargo_l, cargo_r) adds about 450 triangles to the 2,500 of the body."
 }

@@ -104,7 +104,15 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
       continue;
     }
     const mesh = body.getMesh();
-    const all = mesh.listPrimitives().flatMap((p) => triangles(p).map((t) => t.map((v) => v.POSITION)).flat());
+    // A rear door is cut like a side door in a frame turned a quarter about Y: there the
+    // rear looks to +X and the door box runs along the body's width.
+    const rear = door.face === 'rear';
+    const side = rear ? 1 : door.side;
+    const turn = rear ? (p) => [-p[2], p[1], p[0]] : (p) => p;
+    const turnBack = rear ? (p) => [p[2], p[1], -p[0]] : (p) => p;
+    const turned = (tris, f) => tris.map((t) => t.map((v) => ({ ...v, POSITION: f(v.POSITION), ...(v.NORMAL ? { NORMAL: f(v.NORMAL) } : {}) })));
+    const prims = mesh.listPrimitives().map((p) => ({ prim: p, tris: turned(triangles(p), turn) }));
+    const all = prims.flatMap((p) => p.tris.map((t) => t.map((v) => v.POSITION)).flat());
     const min = [0, 1, 2].map((j) => Math.min(...all.map((p) => p[j])));
     const max = [0, 1, 2].map((j) => Math.max(...all.map((p) => p[j])));
     const size = max.map((m, j) => m - min[j]);
@@ -112,7 +120,7 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
     const box = {
       z: [cz + door.back * size[2], cz + door.front * size[2]],
       y: [min[1] + door.bottom * size[1], min[1] + door.top * size[1]],
-      x: door.side > 0 ? [max[0] - door.depth * size[0], Infinity] : [-Infinity, min[0] + door.depth * size[0]],
+      x: side > 0 ? [max[0] - door.depth * size[0], Infinity] : [-Infinity, min[0] + door.depth * size[0]],
     };
     // side triangles facing out within the side band are clipped to the door box
     const onSide = (t) => {
@@ -121,11 +129,11 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
       const nx = e1[1] * e2[2] - e1[2] * e2[1];
       const len = Math.hypot(nx, e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) || 1;
       const cx = (a[0] + b[0] + d[0]) / 3;
-      return cx >= box.x[0] && cx <= box.x[1] && (nx / len) * door.side > 0.3;
+      return cx >= box.x[0] && cx <= box.x[1] && (nx / len) * side > 0.3;
     };
-    const split = mesh.listPrimitives().map((p) => {
+    const split = prims.map(({ prim: p, tris }) => {
       const keep = [], inDoor = [];
-      for (const t of triangles(p)) {
+      for (const t of tris) {
         if (!onSide(t)) {
           keep.push(t);
           continue;
@@ -138,28 +146,28 @@ export async function cutDoors(id, path, plan = loadDoorPlan()) {
     });
     const doorPts = split.flatMap((s) => s.door.flat().map((v) => v.POSITION));
     if (doorPts.length < 9) throw new Error(`${id}: ${door.node} box holds no side triangles`);
-    const outer = door.side > 0 ? Math.max(...doorPts.map((p) => p[0])) : Math.min(...doorPts.map((p) => p[0]));
+    const outer = side > 0 ? Math.max(...doorPts.map((p) => p[0])) : Math.min(...doorPts.map((p) => p[0]));
     const dy = [Math.min(...doorPts.map((p) => p[1])), Math.max(...doorPts.map((p) => p[1]))];
     const dz = [Math.min(...doorPts.map((p) => p[2])), Math.max(...doorPts.map((p) => p[2]))];
-    const hinge = [outer, (dy[0] + dy[1]) / 2, dz[1]];
+    const hinge = turnBack([outer, (dy[0] + dy[1]) / 2, door.hinge === 'back' ? dz[0] : dz[1]]);
     const bodyShift = body.getTranslation();
     const doorMesh = doc.createMesh(door.node);
     const newBody = doc.createMesh(mesh.getName());
     for (const s of split) {
-      if (s.keep.length) newBody.addPrimitive(writePrim(doc, s.prim, s.keep, [0, 0, 0]));
-      if (s.door.length) doorMesh.addPrimitive(writePrim(doc, s.prim, s.door, hinge));
+      if (s.keep.length) newBody.addPrimitive(writePrim(doc, s.prim, turned(s.keep, turnBack), [0, 0, 0]));
+      if (s.door.length) doorMesh.addPrimitive(writePrim(doc, s.prim, turned(s.door, turnBack), hinge));
     }
     // the opening behind the door: the door's shape again, a little inside and dark
     const palette = Palette.load();
     const [r, g, b] = palette.colors[palette.byId.get(plan.interior_color)].rgb;
     let interior = root.listMaterials().find((m) => m.getName() === 'interior');
     interior ??= doc.createMaterial('interior').setBaseColorFactor([srgbToLinear(r), srgbToLinear(g), srgbToLinear(b), 1]).setRoughnessFactor(loadStyle().post.roughness).setMetallicFactor(loadStyle().post.metallic);
-    const inset = plan.inset_m * door.side;
-    const back = split.flatMap((s) => s.door).map((t) => t.map((v) => [v.POSITION[0] - inset, v.POSITION[1], v.POSITION[2]]));
+    const inset = plan.inset_m * side;
+    const back = split.flatMap((s) => s.door).map((t) => t.map((v) => turnBack([v.POSITION[0] - inset, v.POSITION[1], v.POSITION[2]])));
     const buffer = root.listBuffers()[0];
     newBody.addPrimitive(doc.createPrimitive().setMaterial(interior)
       .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(back.flat(2))).setBuffer(buffer))
-      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(back.flatMap((t) => t.flatMap(() => [door.side, 0, 0])))).setBuffer(buffer)));
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(back.flatMap((t) => t.flatMap(() => turnBack([side, 0, 0]))))).setBuffer(buffer)));
     mesh.dispose();
     body.setMesh(newBody);
     model.addChild(doc.createNode(door.node).setMesh(doorMesh).setTranslation(hinge.map((v, j) => v + bodyShift[j])));

@@ -1,5 +1,5 @@
 {
-  "_doc": "Doors cut out of vehicle models (docs/specs/animation.md, Fahrzeuge). For every model whose id starts with a prefix, the triangles of the body inside a door box move into their own node, pivoted on the hinge, and a dark copy of the door, inset_m further in, closes the opening behind it. Box values are shares of the body: along (z, front +) from the centre in body lengths, up (y) from the bottom in body heights, depth (x) inward from the side in body widths. side: 1 = the driver's left (+X, right-hand traffic). open_deg: how far the door swings out; the game reads it from here.",
+  "_doc": "Doors cut out of vehicle models (docs/specs/animation.md, Fahrzeuge). For every model whose id starts with a prefix, the triangles of the body inside a door box move into their own node, pivoted on the hinge, and a dark copy of the door, inset_m further in, closes the opening behind it. Box values are shares of the body: along (z, front +) from the centre in body lengths, up (y) from the bottom in body heights, depth (x) inward from the side in body widths. side: 1 = the driver's left (+X, right-hand traffic). open_deg: how far the door swings out; the game reads it from here. face \"rear\": the door lies in the rear wall (cargo doors); then front and back are shares of the body width from the centre (+ = the driver's left) and depth runs inward from the rear. hinge \"back\" puts the hinge on the back edge of the box instead of the front edge. Cargo doors are named cargo_*; the client swings only door_* nodes with the driver.",
   "interior_color": "shadow",
   "inset_m": 0.04,
   "vehicles": [
@@ -15,6 +15,62 @@
           "top": 0.8,
           "depth": 0.2,
           "open_deg": 65
+        }
+      ]
+    },
+    {
+      "prefix": "veh_van_a",
+      "doors": [
+        {
+          "node": "cargo_l",
+          "face": "rear",
+          "side": 1,
+          "front": 0.5,
+          "back": 0.0,
+          "bottom": 0.22,
+          "top": 0.9,
+          "depth": 0.12,
+          "open_deg": 110
+        },
+        {
+          "node": "cargo_r",
+          "face": "rear",
+          "side": -1,
+          "front": 0.0,
+          "back": -0.5,
+          "hinge": "back",
+          "bottom": 0.22,
+          "top": 0.9,
+          "depth": 0.12,
+          "open_deg": 110
+        }
+      ]
+    },
+    {
+      "prefix": "veh_postvan_a",
+      "doors": [
+        {
+          "node": "cargo_l",
+          "face": "rear",
+          "side": 1,
+          "front": 0.5,
+          "back": 0.0,
+          "bottom": 0.22,
+          "top": 0.9,
+          "depth": 0.12,
+          "open_deg": 110
+        },
+        {
+          "node": "cargo_r",
+          "face": "rear",
+          "side": -1,
+          "front": 0.0,
+          "back": -0.5,
+          "hinge": "back",
+          "bottom": 0.22,
+          "top": 0.9,
+          "depth": 0.12,
+          "open_deg": 110
         }
       ]
     }
