@@ -1068,12 +1068,8 @@ fn populate(
                 continue;
             }
         }
-        // models the style hides are left out while others remain
-        let mut shown: Vec<&str> = ty.models.iter().map(|m| m.as_str()).filter(|m| !style.hidden_models.iter().any(|h| h == m)).collect();
-        if shown.is_empty() {
-            shown = ty.models.iter().map(|m| m.as_str()).collect();
-        }
-        let model = shown.get(id as usize % shown.len().max(1)).map(|m| m.to_string());
+        // only landmarks still stand as a model
+        let model = ty.models.get(id as usize % ty.models.len().max(1)).cloned();
         let (fw, fd) = (ty.footprint_m.0 as f32, ty.footprint_m.1 as f32);
         let plot = by_building.get(&id).copied();
         if plot.and_then(|p| p.house).is_some_and(|((x, y), _, _)| street.contains(x, y, 0.0)) {
@@ -1150,7 +1146,7 @@ fn populate(
         }
         let house = world.spawn((
             Transform::from_translation(frame.to_scene(x, y, h))
-                .with_rotation(rotation * Quat::from_rotation_y(f32::from(style.model_turn_deg.get(&model).copied().unwrap_or(0)).to_radians()))
+                .with_rotation(rotation)
                 .with_scale(Vec3::new(sx, 1.0, sz)),
             Visibility::default(),
             WantsModel { id: model.clone() },

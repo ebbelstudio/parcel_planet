@@ -132,12 +132,15 @@ pub fn update(world: &mut World) {
     // the city camera, not the minimap's globe camera
     let mut cameras = world.query_filtered::<&GlobalTransform, With<super::camera::CityCamera>>();
     let Some(eye) = cameras.iter(world).next().map(|t| t.translation()) else { return };
-    let detail = world.resource::<WorldStyle>().house_detail.clone();
+    let style = world.resource::<WorldStyle>();
+    let detail = style.house_detail.clone();
+    // the full house reaches as far as the first step of the buildings
+    let Some(&near_m) = style.view_ranges.classes.get("buildings").and_then(|c| c.first()) else { return };
     world.resource_scope(|world, mut lod: Mut<HouseLod>| {
         let Some(kit) = lod.kit.clone() else { return };
         let seed = lod.seed;
         let state: Vec<_> = lod.chunks.iter().filter(|(_, c)| c.simple.is_some()).map(|(k, c)| (*k, c.centre, !c.detail.is_empty())).collect();
-        let (build, drop) = plan(&state, eye, detail.near_m, detail.hold, detail.chunks_per_frame);
+        let (build, drop) = plan(&state, eye, near_m, detail.hold, detail.chunks_per_frame);
         for key in drop {
             let Some(chunk) = lod.chunks.get_mut(&key) else { continue };
             for e in chunk.detail.drain(..) {

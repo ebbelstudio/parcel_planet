@@ -9,19 +9,6 @@ use std::path::Path;
 #[derive(Resource, Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorldStyle {
-    /// Building models the view leaves out of a type's choice (a model with
-    /// a fault waiting for a replacement); the type's other models stand in.
-    #[serde(default)]
-    pub hidden_models: Vec<String>,
-    /// Building models whose front was checked to face +Z, the street;
-    /// read by the guard test only.
-    #[serde(default)]
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fronts_checked: Vec<String>,
-    /// Building models whose front faces another side: turned by these
-    /// degrees about the vertical axis so that the front meets the street.
-    #[serde(default)]
-    pub model_turn_deg: BTreeMap<String, u16>,
     /// Models drawn by a code-built stand-in (`code_models`): ids that start
     /// with the key are drawn as one of the listed models, picked per place.
     #[serde(default)]
@@ -736,21 +723,6 @@ mod tests {
         assert_eq!(style.swapped("nat_tree_a", 0), style.model_swap["nat_tree"][0]);
         assert_eq!(style.swapped("veh_car_a", 3), "veh_car_a");
         assert!(style.plots.front_prop < style.plots.garden_props.len());
-        // hidden building models are real building models
-        for id in &style.hidden_models {
-            assert!(root.join("assets/models/bld").read_dir().unwrap().any(|f| f.unwrap().file_name().to_string_lossy().starts_with(&format!("{id}_v"))), "{id}");
-        }
-        // every building model has a checked front, turned if it needs to
-        let catalog = std::fs::read_to_string(root.join("content/buildings/buildings.ron")).unwrap();
-        let models: std::collections::BTreeSet<&str> = catalog.split('"').filter(|t| t.starts_with("bld_")).collect();
-        assert!(!models.is_empty());
-        for id in &models {
-            let checked = style.fronts_checked.iter().any(|m| m == id);
-            assert!(checked != style.model_turn_deg.contains_key(*id), "{id}: front not checked, or both checked and turned");
-        }
-        for (id, deg) in &style.model_turn_deg {
-            assert!(models.contains(id.as_str()) && [90, 180, 270].contains(deg), "{id} {deg}");
-        }
         used.extend(style.car_colors.iter());
         used.extend(style.plots.end_wall_colors.iter());
         let m = &style.minimap;
@@ -779,11 +751,11 @@ mod tests {
 }
 
 /// Detail of the kit's houses by distance (`house_lod`): the full house
-/// within `near_m` of the camera, kept until `near_m * hold`; at most
+/// within the first step of the class `buildings` in `view_ranges`, kept
+/// until `hold` times that; at most
 /// `chunks_per_frame` terrain chunks are built in one frame.
 #[derive(Clone, Debug, Deserialize)]
 pub struct HouseDetail {
-    pub near_m: f32,
     pub hold: f32,
     pub chunks_per_frame: usize,
 }
