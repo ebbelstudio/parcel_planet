@@ -1580,3 +1580,43 @@ fn glb_embeds_the_tile_of_a_patterned_face() {
     let doc: serde_json::Value = serde_json::from_slice(&plain[20..20 + json_len]).unwrap();
     assert!(doc.get("images").is_none());
 }
+
+#[test]
+fn shaded_corners_darken_the_colour_and_reach_the_glb() {
+    let mut m = Mesh::new();
+    m.quad([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], 3);
+    assert!(!m.has_shades() && m.shade(0) == 1.0);
+    let plain = m.linear_colors(&kit().palette);
+    // darker towards the foot of the wall
+    m.set_shade(0, |p, _| 0.6 + 0.4 * p[1]);
+    let start = m.positions.len();
+    m.quad([0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [1.0, 1.0, 1.0], [0.0, 1.0, 1.0], 3);
+    assert_eq!(m.shades.len(), m.positions.len());
+    assert!(m.shades[start..].iter().all(|&s| s == 1.0), "faces added later stay unshaded");
+    let shaded = m.linear_colors(&kit().palette);
+    for i in 0..start {
+        let s = 0.6 + 0.4 * m.positions[i][1];
+        assert!((shaded[i][0] - plain[i][0] * s).abs() < 1e-6 && shaded[i][3] == plain[i][3]);
+    }
+    // shades survive being placed into another mesh, also an unshaded one
+    let mut scene = Mesh::new();
+    scene.quad([5.0, 0.0, 0.0], [6.0, 0.0, 0.0], [6.0, 1.0, 0.0], [5.0, 1.0, 0.0], 3);
+    scene.extend_placed(&m, &procgen::mesh::Place::at([0.0, 0.0, 3.0]));
+    assert_eq!(scene.shades.len(), scene.positions.len());
+    assert_eq!(scene.shade(0), 1.0);
+    assert_eq!(&scene.shades[6..], &m.shades[..]);
+    let bytes = procgen::glb::to_glb(&m, &kit().palette, "shaded");
+    let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
+    assert!(doc["meshes"][0]["primitives"][0]["attributes"]["COLOR_0"].is_number());
+    let plain_file = procgen::glb::to_glb(&scene_plain(), &kit().palette, "plain");
+    let json_len = u32::from_le_bytes(plain_file[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value = serde_json::from_slice(&plain_file[20..20 + json_len]).unwrap();
+    assert!(doc["meshes"][0]["primitives"][0]["attributes"].get("COLOR_0").is_none());
+}
+
+fn scene_plain() -> Mesh {
+    let mut m = Mesh::new();
+    m.quad([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], 3);
+    m
+}

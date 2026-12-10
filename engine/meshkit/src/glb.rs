@@ -119,6 +119,20 @@ fn write(mesh: &Mesh, palette: &Palette, name: &str, tile_of: &dyn Fn(u8) -> Opt
                 primitives.push(json!({"attributes": {"POSITION": a - 2, "NORMAL": a - 1, "TEXCOORD_0": accessors.len() - 1}, "material": mi}));
             }
         }
+        // shaded corners as a vertex colour that multiplies the material's
+        if idx.iter().any(|&i| mesh.shade(i) != 1.0) {
+            let off = bin.len();
+            for &i in &idx {
+                let s = mesh.shade(i);
+                for v in [s, s, s, 1.0] {
+                    bin.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+            views.push(json!({"buffer": 0, "byteOffset": off, "byteLength": idx.len() * 16, "target": 34962}));
+            accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5126, "count": idx.len(), "type": "VEC4"}));
+            let last = primitives.len() - 1;
+            primitives[last]["attributes"]["COLOR_0"] = json!(accessors.len() - 1);
+        }
     }
     let mut nodes: Vec<Value> = vec![json!({"name": name, "mesh": 0, "children": (1..=mesh.sockets.len()).collect::<Vec<_>>()})];
     for s in &mesh.sockets {
