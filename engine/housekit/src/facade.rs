@@ -7,34 +7,40 @@
 //! the house.
 
 use super::spec::{Bars, Head, Railing, Shop, ShopStyle, Window};
-use crate::kit::Kit;
-use crate::mesh::{Mesh, Place, V3};
+use meshkit::kit::Kit;
+use meshkit::mesh::{Mesh, Place, V3};
 use std::f32::consts::FRAC_PI_2;
 
 /// Parts of one wall in its own frame.
-pub(crate) struct Facade {
-    pub(crate) m: Mesh,
+pub struct Facade {
+    pub m: Mesh,
     /// Door leaves: mesh in the leaf frame, hinge on the wall, main door.
-    pub(crate) leaves: Vec<(Mesh, V3, bool)>,
+    pub leaves: Vec<(Mesh, V3, bool)>,
     /// Windows sit in openings of the wall (`x0, y0, x1, y1`) that
     /// [`Facade::wall`] leaves out; without, they lie on a wall drawn
     /// elsewhere.
-    pub(crate) recess: bool,
-    pub(crate) holes: Vec<[f32; 4]>,
+    pub recess: bool,
+    pub holes: Vec<[f32; 4]>,
     /// Mortar courses on the wall: colour and spacing.
-    pub(crate) courses: Option<(u8, f32)>,
+    pub courses: Option<(u8, f32)>,
     /// Courses start at this height (above a stone ground floor).
-    pub(crate) course_from: f32,
+    pub course_from: f32,
 }
 
 
+impl Default for Facade {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Facade {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self { m: Mesh::new(), leaves: Vec::new(), recess: false, holes: Vec::new(), courses: None, course_from: 0.0 }
     }
 
     /// A facade whose windows sit in openings of its own wall.
-    pub(crate) fn recessed() -> Self {
+    pub fn recessed() -> Self {
         Self { recess: true, ..Self::new() }
     }
 
@@ -42,12 +48,12 @@ impl Facade {
     /// leaving out the openings inside it: horizontal bands between the
     /// tops and bottoms of the openings, each split round the openings that
     /// cross it.
-    pub(crate) fn wall(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, color: u8) {
+    pub fn wall(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, color: u8) {
         self.wall_at(x0, y0, x1, y1, 0.0, color);
     }
 
     /// As [`Facade::wall`], at depth `z` (a cladding in front of the wall).
-    pub(crate) fn wall_at(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
+    pub fn wall_at(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
         let eps = 1e-4;
         let holes: Vec<[f32; 4]> = self.holes.iter().copied().filter(|h| h[0] > x0 - eps && h[2] < x1 + eps && h[1] > y0 - eps && h[3] < y1 + eps).collect();
         let mut ys: Vec<f32> = vec![y0, y1];
@@ -74,7 +80,7 @@ impl Facade {
 
     /// An opening `depth` deep: left out of the wall, its four sides drawn
     /// in `side` (the sill in `sill`). Without recess (far view) nothing.
-    pub(crate) fn opening(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, side: u8, sill: u8) {
+    pub fn opening(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, side: u8, sill: u8) {
         if !self.recess {
             return;
         }
@@ -90,7 +96,7 @@ impl Facade {
 
     /// Everything of `inner` set `depth` back into the wall (glass, frames
     /// and leaves behind an opening).
-    pub(crate) fn set_back(&mut self, inner: Facade, depth: f32) {
+    pub fn set_back(&mut self, inner: Facade, depth: f32) {
         self.m.extend_placed(&inner.m, &Place::at([0.0, 0.0, -depth]));
         for (mesh, hinge, main) in inner.leaves {
             self.leaves.push((mesh, [hinge[0], hinge[1], hinge[2] - depth], main));
@@ -99,7 +105,7 @@ impl Facade {
 
     /// Mortar courses over a stretch of wall, if the facade has them: thin
     /// dark lines at every multiple of the spacing, a hair in front.
-    pub(crate) fn course_lines(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
+    pub fn course_lines(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) {
         let Some((col, step)) = self.courses else { return };
         let y0 = y0.max(self.course_from);
         let t = 0.022;
@@ -115,14 +121,14 @@ impl Facade {
 
     /// A door leaf `w` by `h` hinged at (`x`, `y`): a thin slab in `color`
     /// with inset panels (`insets`: bottom and top, colour) on its face.
-    pub(crate) fn leaf(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool) {
+    pub fn leaf(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool) {
         self.leaf_with(x, y, w, h, color, insets, main, 0.12, None);
     }
 
     /// As [`Facade::leaf`], with the side rim of the insets `rim` wide and
     /// a bar handle (colour) on the side away from the hinge.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn leaf_with(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool, rim: f32, handle: Option<u8>) {
+    pub fn leaf_with(&mut self, x: f32, y: f32, w: f32, h: f32, color: u8, insets: &[(f32, f32, u8)], main: bool, rim: f32, handle: Option<u8>) {
         let mut m = Mesh::new();
         m.cuboid([0.0, 0.0, -0.02], [w, h, 0.03], color, false);
         for &(a, b, col) in insets {
@@ -136,13 +142,13 @@ impl Facade {
     }
 
     /// Flat panel at depth `z`.
-    pub(crate) fn panel(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
+    pub fn panel(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
         self.m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], color);
     }
 
     /// Box standing out of the wall from `z0` to `z1`: front, top and both
     /// sides, the underside only on request.
-    pub(crate) fn block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, color: u8, bottom: bool) {
+    pub fn block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, color: u8, bottom: bool) {
         self.panel(x0, y0, x1, y1, z1, color);
         self.m.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], color);
         self.m.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], color);
@@ -154,7 +160,7 @@ impl Facade {
 
     /// As [`Facade::block`], with the top front edge chamfered by `b`: the
     /// edge that catches the sun on sills and cornices.
-    pub(crate) fn bevel_block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, b: f32, color: u8, bottom: bool) {
+    pub fn bevel_block(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z0: f32, z1: f32, b: f32, color: u8, bottom: bool) {
         let b = b.min((y1 - y0) * 0.5).min((z1 - z0) * 0.5);
         if b <= 0.0 {
             self.block(x0, y0, x1, y1, z0, z1, color, bottom);
@@ -181,7 +187,7 @@ impl Facade {
 
     /// Thin ledge standing `depth` out of the wall: front and top, the
     /// underside on request; its ends are too small to see.
-    pub(crate) fn ledge(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, bottom: bool, color: u8) {
+    pub fn ledge(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, bottom: bool, color: u8) {
         self.panel(x0, y0, x1, y1, depth, color);
         self.m.quad([x0, y1, depth], [x1, y1, depth], [x1, y1, 0.0], [x0, y1, 0.0], color);
         if bottom {
@@ -190,28 +196,28 @@ impl Facade {
     }
 
     /// Back face of a free-standing block (seen from behind the wall).
-    pub(crate) fn back(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
+    pub fn back(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, z: f32, color: u8) {
         self.m.quad([x1, y0, z], [x0, y0, z], [x0, y1, z], [x1, y1, z], color);
     }
 
     /// Box standing `depth` out of the wall.
-    pub(crate) fn relief(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, color: u8) {
+    pub fn relief(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, depth: f32, color: u8) {
         self.block(x0, y0, x1, y1, 0.0, depth, color, false);
     }
 
     /// Flat polygon (convex, counter-clockwise seen from outside) at depth `z`.
-    pub(crate) fn poly(&mut self, pts: &[[f32; 2]], z: f32, color: u8) {
+    pub fn poly(&mut self, pts: &[[f32; 2]], z: f32, color: u8) {
         for i in 1..pts.len().saturating_sub(1) {
             self.m.tri([pts[0][0], pts[0][1], z], [pts[i][0], pts[i][1], z], [pts[i + 1][0], pts[i + 1][1], z], color);
         }
     }
 
-    pub(crate) fn place(self, into: &mut Mesh, yaw: f32, at: V3) {
+    pub fn place(self, into: &mut Mesh, yaw: f32, at: V3) {
         self.place_with_doors(into, yaw, at, &mut Vec::new());
     }
 
     /// As `place`; door leaves go to `doors` instead of into the mesh.
-    pub(crate) fn place_with_doors(self, into: &mut Mesh, yaw: f32, at: V3, doors: &mut Vec<super::DoorLeaf>) {
+    pub fn place_with_doors(self, into: &mut Mesh, yaw: f32, at: V3, doors: &mut Vec<super::DoorLeaf>) {
         let wall = Place::at(at).yaw(yaw);
         into.extend_placed(&self.m, &wall);
         for (mesh, hinge, main) in self.leaves {
@@ -355,7 +361,7 @@ pub(crate) struct Paint {
     /// Width of the chamfer on sills and cornices.
     pub chamfer: f32,
     /// Pattern on the panes and its tile size, once the pattern module has one.
-    pub glass_pattern: Option<(crate::pattern::Pattern, f32)>,
+    pub glass_pattern: Option<(meshkit::pattern::Pattern, f32)>,
     pub flowers: Vec<u8>,
     /// Soft shading of the near facades.
     pub ao: Ao,
@@ -844,8 +850,8 @@ fn glint(f: &mut Facade, c: &Paint, x0: f32, y0: f32, x1: f32, y1: f32, z: f32) 
 
 /// The pattern named by the number `key` in the kit (`Pattern::id`), if the
 /// pattern module has it; none until it does.
-pub(crate) fn pattern_of(kit: &Kit, key: &str) -> Option<crate::pattern::Pattern> {
-    kit.try_num(key).and_then(|n| crate::pattern::Pattern::from_id(n as u8))
+pub(crate) fn pattern_of(kit: &Kit, key: &str) -> Option<meshkit::pattern::Pattern> {
+    kit.try_num(key).and_then(|n| meshkit::pattern::Pattern::from_id(n as u8))
 }
 
 /// The inside of a cafe behind a pane from `x0` to `x1`: small round tables

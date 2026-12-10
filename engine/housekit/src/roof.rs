@@ -5,9 +5,9 @@
 
 use super::facade::{window, Facade, Paint};
 use super::spec::{Gable, Ridge, Spec, WallDormer, WallDormerShape};
-use crate::kit::Kit;
-use crate::mesh::{Mesh, Place, V3};
-use crate::town::{self, Chimney};
+use meshkit::kit::Kit;
+use meshkit::mesh::{Mesh, Place, V3};
+use meshkit::town::{self, Chimney};
 use std::f32::consts::PI;
 
 /// A roof with a ridge: the cross-section `profile` (a across, height)

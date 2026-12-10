@@ -17,18 +17,22 @@
 //! Sockets: `socket_door`, `socket_mailbox`, with a shop `socket_sign`,
 //! `socket_partner_1` and `socket_partner_2`.
 
+// Geometry builders take positions, sizes and colours as plain arguments;
+// bundling them into structs would only hide what a call draws.
+#![allow(clippy::too_many_arguments)]
+
 pub mod spec;
 
 mod facade;
 mod roll;
 mod roof;
 
-pub(crate) use facade::Facade;
+pub use facade::Facade;
 pub use spec::{Feature, Gable, Ridge, Spec};
 
-use crate::kit::Kit;
-use crate::mesh::{Mesh, Place, V3};
-use crate::rng::Rng;
+use meshkit::kit::Kit;
+use meshkit::mesh::{Mesh, Place, V3};
+use meshkit::rng::Rng;
 use facade::{band, door, downpipe, flower_box, shop, sign, window, Paint};
 use spec::{Ground, Window};
 use std::f32::consts::{FRAC_PI_2, PI};
@@ -221,7 +225,7 @@ pub fn templates(root: &std::path::Path) -> Vec<(String, Spec)> {
     files.into_iter().map(|p| (p.file_stem().unwrap_or_default().to_string_lossy().into_owned(), Spec::load(&p).unwrap_or_else(|e| panic!("{e}")))).collect()
 }
 
-pub(crate) fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
+pub fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
     let total: f32 = weights.iter().sum();
     let mut x = rng.unit() * total;
     for (i, w) in weights.iter().enumerate() {
@@ -234,7 +238,7 @@ pub(crate) fn weighted(rng: &mut Rng, weights: &[f32]) -> usize {
 }
 
 /// A colour of `set` other than `not`, if the set has one.
-pub(crate) fn pick_other(rng: &mut Rng, set: &[u8], not: &[u8]) -> u8 {
+pub fn pick_other(rng: &mut Rng, set: &[u8], not: &[u8]) -> u8 {
     let start = rng.below(set.len());
     (0..set.len()).map(|i| set[(start + i) % set.len()]).find(|c| !not.contains(c)).unwrap_or(set[start])
 }
@@ -341,7 +345,7 @@ fn assign_patterns(kit: &Kit, m: &mut Mesh, c: &Paint) {
         if let Some(p) = p {
             for i in t..t + 3 {
                 m.patterns[i] = p.id();
-                m.uvs[i] = crate::pattern::uv(m.positions[i], n);
+                m.uvs[i] = meshkit::pattern::uv(m.positions[i], n);
             }
         }
     }

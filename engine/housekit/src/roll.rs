@@ -8,8 +8,8 @@
 use super::facade::{Facade, Paint};
 use super::spec::*;
 use super::{pick_other, weighted, Lot, Use};
-use crate::kit::Kit;
-use crate::rng::Rng;
+use meshkit::kit::Kit;
+use meshkit::rng::Rng;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Manner {
