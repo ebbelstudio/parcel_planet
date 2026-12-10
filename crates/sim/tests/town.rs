@@ -2039,3 +2039,25 @@ fn plots_along_a_diagonal_street_face_it() {
     println!("{turned} plots turned to a diagonal street");
     assert!(turned >= 8, "{turned} plots along diagonal streets");
 }
+
+/// Five to seven storeys stand in the middle only from 15,000 citizens;
+/// a smaller town has rows of four storeys at most (Keith, 10.12.2026).
+#[test]
+fn only_large_towns_build_high_in_the_middle() {
+    let g = game(5, 4, 60_000);
+    let (small_below, small_max) = g.worldgen().streets.centre.small_town_storeys;
+    assert!(small_below > 0 && small_max > 0);
+    let (mut large, mut small) = (0, 0);
+    for (city, st) in g.state().cities.iter().zip(&g.state().streets) {
+        let rows = st.plots.iter().filter(|p| p.building.is_some() && p.attached && !p.landmark);
+        let highest = rows.map(|p| p.storeys).max().unwrap_or(0);
+        if city.population < small_below {
+            small += 1;
+            assert!(highest <= small_max, "town of {} citizens has {highest} storeys", city.population);
+        } else {
+            large += 1;
+            assert!((5..=7).contains(&highest), "town of {} citizens has {highest} storeys", city.population);
+        }
+    }
+    assert!(large > 0 && small > 0, "{large} large and {small} small towns");
+}

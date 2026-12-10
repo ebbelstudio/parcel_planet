@@ -258,6 +258,7 @@ fn assign_plots(
     layout: &mut CityStreets,
     first_building: u32,
     module_dm: u32,
+    population: u32,
 ) -> Option<(Vec<Planned>, Vec<u32>)> {
     let ty = |ti: u16| &content.buildings[type_ids[ti as usize]];
     let mut planned = planned.to_vec();
@@ -734,6 +735,14 @@ fn assign_plots(
         }
         let (dx, dy) = (i64::from(plot.x_dm - m.x_dm), i64::from(plot.y_dm - m.y_dm));
         let far = (dx * dx + dy * dy).isqrt() * 1000 / core;
+        // A small town stays low: no storeys on top, rows up to its limit.
+        let (small_below, small_max) = streets.centre.small_town_storeys;
+        if population < small_below {
+            if small_max > 0 {
+                plot.storeys = plot.storeys.min(small_max);
+            }
+            continue;
+        }
         let rings = &streets.centre.storey_rings;
         if let Some(&(_, extra)) = rings.iter().find(|&&(to, _)| far <= i64::from(to)) {
             plot.storeys += extra;
@@ -1226,6 +1235,7 @@ pub fn generate(
                     &mut layout,
                     first,
                     wg.build_grid.module_m.max(1) * 10,
+                    pop,
                 ) {
                     break 'attempts (layout, plan, placed);
                 }

@@ -296,6 +296,10 @@ pub struct CentreGen {
     /// per mille of the centre radius; nearest ring first.
     #[serde(default)]
     pub storey_rings: Vec<(u32, u8)>,
+    /// A town below this population gets no storeys from the rings, and
+    /// its rows are no higher than the second number (0: no limit).
+    #[serde(default)]
+    pub small_town_storeys: (u32, u8),
     /// The middle of a town is sealed: per mille of the gardens that are
     /// paved yards instead, up to a distance from the middle in per
     /// mille of the centre radius; nearest ring first.
