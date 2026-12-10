@@ -90,7 +90,7 @@ Daraus folgen etwa 2 bis 3 Tage in der Stadt, 3 bis 5 Tage im Inland und 8 bis 1
 | `tier` | Brief, XS, S, M, L, XL |
 | `add_ons` | Express, Zerbrechlich, Gekühlt, Wertsendung |
 | `sender`, `recipient` | je Einwohner, Betrieb oder Behörde mit Anschrift und Postleitzahl |
-| `cause` | Anlass mit Verweis: Bestellung, Retoure, Geschenk, Rechnung, Bescheid, Nachschub, Vertrag |
+| `cause` | Anlass mit Verweis: Bestellung, Retoure, Geschenk, privater Brief, Rechnung, Bescheid, Nachschub |
 | `label` | gedruckt, handschriftlich oder beschädigt |
 | `service` | die Firma, die angenommen hat |
 | `carrier` | die Firma, die sie gerade hat |
@@ -217,7 +217,7 @@ Der Weg durch einen Standort mit Sortierung nach den Anlagen aus `raster-editor.
 - Eine Sendung folgt dem Weg mit der frühesten Ankunft, Express zuerst. Der Spieler kann je Verbindung ein Verkehrsmittel vorgeben.
 - Postleitzahlen (Staat, Bezirk, Viertel) kommen aus den Postbezirken des Staatenkonzepts.
 - **Ins Ausland gibt es vier Wege** (Keith, 10.12.2026): Lkw über einen Grenzübergang, Bahn über einen Bahnübergang, Schiff zwischen Häfen, Flugzeug zwischen Flughäfen. Ein Staat ohne Landgrenze zum Absenderstaat ist nur per Schiff oder Flugzeug erreichbar. Welche Wege es zwischen zwei Staaten gibt, folgt aus dem Fernnetz der Welt.
-- Die Staatspost wählt je Staatenpaar den billigsten vorhandenen Weg und schickt nur Express per Flugzeug.
+- Jede Firma stellt je Verbindung oder Staatenpaar ein, ob der schnellste oder der billigste Weg gilt. Die KI der Staatspost stellt „billigster“ ein und schickt nur Express per Flugzeug.
 - Hat eine Firma zu einem Ziel keinen Weg und kein Abkommen, lehnt sie die Annahme ab (`parcel.accept.rejected`, Grund `no_route`).
 
 ## Transporte
@@ -571,6 +571,63 @@ Die drei Crates legt Spur 0 an.
 | Leere Behälter | plant der Disponent in die Rückfahrten ein |
 | Dörfer | Annahme und Zustellung erst mit dem Bauabschnitt Wirtschaft |
 | Engine | freies Bauen, Bandrechnung, Fahrpläne und Leitwege als Engine-Crates |
+
+## Entscheidungen zu den Abnahmekriterien (10.12.2026)
+
+Aus den Abnahmekriterien der Spuren (`docs/specs/sendungskette-abnahme/`) sind 126 Rückfragen entstanden. Keith hat am 10.12.2026 alle wie empfohlen entschieden. Der volle Wortlaut steht nummeriert in `docs/specs/sendungskette-abnahme/rueckfragen.md`; wo ein Abschnitt dieser Spec noch anders klingt, gilt die Entscheidung dort. Die Nummern in Klammern verweisen darauf. Die wichtigsten:
+
+**Sendung und Annahme**
+
+- Sieben Anlässe: Bestellung, Retoure, Geschenk, privater Brief, Rechnung, Bescheid, Nachschub; „Vertrag“ entfällt. Zuerst gebaut werden Geschenk, privater Brief, Bestellung beim Laden, Retoure und Behördenpost, Nachschub kommt mit der Wirtschaft (1, 2).
+- Bei einer Bestellung wählt der Händler den Dienst nach Preis und Ruf; das Porto der Retoure zahlt der Händler (3, 7). Niemand rutscht durch Porto ins Minus; ein Anlass ohne Zustellweg verfällt und wird als Marktlücke gezählt (6, 8).
+- Neues Event `parcel.lost`; ein gestohlenes Paket endet als verloren mit Ort „beim Dieb“. Zugestellte Sendungen bleiben 30 Spieltage abfragbar (9, 10).
+- Briefkästen und Packstationen stehen auf festen Standplätzen im Straßenraum (rund einer je 400 Einwohner), gemietet über `site.rent` mit Pacht an die Stadt (12). Ein Schalter je Kiosk, wer zuerst mietet, hat ihn (14). Öffnungszeiten über `site.set_hours` (13).
+- Wertsendungen nur am besetzten Schalter; Lagerfrist bei Abholung 7 Spieltage, dann zurück an den Absender (19, 20). Personal stellt man je Standort als Zahl ein, die Simulation wählt die Einwohner (22).
+- Läden: „vermietet“ heißt mit Betreiber (Schalter mietbar), „leer“ ohne Betreiber (ganzer Laden mietbar); rund 8 Prozent stehen leer, mindestens einer je Stadt (24, 25). Die Stadtgenerierung legt kaufbare Baulücken an belebten Straßen an (27). Je Hafen zwei Terminalflächen von mindestens 120 × 80 m (26).
+
+**Touren und Zustellung**
+
+- Touren zählen voll in Straßenzeit, Bezirke werden entsprechend klein; Spur C misst die Stopps je Schicht und legt Keith die Zahl vor, bevor der Faktor endgültig steht (29).
+- Es stehlen nie: Bewohner desselben Hauses, Absender, Empfänger, der Fahrer der Tour (31). Im Mehrfamilienhaus ist die Schwelle die Haustür des Gebäudes (32).
+- „Kein zweiter Versuch“ gilt nur für Wohnungen; Betriebe und Packstationen werden täglich neu eingeplant, nach 5 Tagen geht die Sendung zurück (33). Die Laufzeit endet beim Ablegen, „zugestellt“ und Treue folgen beim Hineinnehmen (34).
+- Der Zustellwagen parkt wie alle Autos, ohne Sonderrecht (35).
+
+**Sortierung und Behälter**
+
+- Behälter kommen mit dem Gebauten: Jeder Rollbehälterplatz und Containerstellplatz bringt beim Bau einen Behälter mit, der im Baupreis steckt (40).
+- Standorte rechnen immer dieselbe Rechnung je Stück, ob jemand hinsieht oder nicht (43). Jedes Stück zählt auf dem Band 1 (44).
+- Fehlsortierung entsteht vorerst nur aus Überlast einer Weiche (39). Die Nachkontrolle klebt ein neues gedrucktes Etikett (37). Briefe können am Briefsortierer scheitern und gehen dann an einen Handsortierplatz (41).
+
+**Linien, Leitwege, Fernverkehr**
+
+- Jede Firma stellt je Verbindung oder Staatenpaar ein, ob der schnellste oder der billigste Weg gilt; die KI der Staatspost stellt „billigster“ ein. Einen Sonderweg für die Staatspost gibt es nicht (53).
+- Express wird bei knappem Platz zuerst verladen und darf teurere Verkehrsmittel nutzen; einen späteren Schluss bekommt er nicht (48).
+- Linien fahren immer nach Fahrplan, auch leer; eine Strecke ist ein Umlauf hin und zurück mit einem Fahrzeug (50, 51). Der Schluss ist je Abfahrt einstellbar (45).
+- Container sind überall 20 Fuß lang: Schiff mit 16 Plätzen, Auflieger und Güterwagen mit zwei Plätzen (62). Ladegerät ist der Reachstacker (63).
+- Stellplätze werden je Abfahrt gebucht und bei Buchung bezahlt; leere Container zahlen den vollen Stellplatz (58, 60). Vorerst nur Stellplätze im öffentlichen Zug und die öffentliche Zollstelle (59, 61).
+- Schmuggelfunde gibt es im normalen Spiel erst mit dem Bauabschnitt Schmuggel; bis dahin kostet die Prüfung nur Zeit (57).
+
+**Zusammenarbeit und Staatspost**
+
+- Ohne Abkommen zählt nur die Staatspost als fremder Zustellweg, und der Spieler schaltet das je Zielgebiet ein (73).
+- Aufträge: drei Strafen (Nichtantritt oder Verspätung, je verlorene, je beschädigte Sendung), Laufzeit in Tagen, Obergrenze offener Aufträge wächst mit dem Vertrauen (Start: zwei), Weitervergabe erlaubt (65, 66, 68, 72). Vertrauen entsteht nur aus Aufträgen der Staatspost (69).
+- Öffentlich ist, was man in der Welt sieht; Fahrpläne, Lager, Personal, Sortierplan und Vertragsbeträge sind privat (74).
+- Pleite gilt für alle Firmen gleich: Konto 7 Tage in Folge negativ (77). Danach Abwicklung: keine Annahme mehr, die Staatspost stellt noch 3 Tage zu, der Rest geht an die Absender zurück, erstattet wird aus der Staatskasse (78). Versteigerung über 3 Spieltage, ein Los je Standort, Fahrzeug und Mietvertrag (79).
+- Staatshilfe: fester Betrag aus der Staatskasse, höchstens zweimal im Abstand von mindestens 30 Tagen, je Hilfe eine Preisstufe tiefer (76). Die Staatspost schreibt immer einen festen Anteil ihrer Strecken aus, mindestens eine in jeder Stadt mit dem Sitz einer anderen Firma (80).
+
+**Freies Bauen**
+
+- Gebaut wird in einer Bausitzung mit Entwurf: Kosten erst beim Bestätigen (`build.confirm`), Abbrechen verwirft alles (82). Wände kosten nach echter Länge und Höhe (84). Planierkosten einmal je Grundstück (87).
+- Räume messen bis zur Wandachse; obere Etagen nur innerhalb des Umrisses darunter; Öffnungen vorerst nur in geraden Wänden (92, 93, 94).
+- Passt eine Vorlage nicht ganz, zeigt der Editor die Konflikte und baut auf Knopfdruck den passenden Teil der Anlagen; bliebe ein Raum offen, wird abgelehnt (89). Eigene Vorlagen liegen im Spielstand und als Datei für jede Partie (90).
+- Der Baumodus bringt Werkzeuge für Türen, Tore und Höfe mit, zieht Wände Klick für Klick oder als Rechteck, und die Zeit läuft weiter (97, 98, 101).
+
+**Darstellung, Leistung, Referenzbilder**
+
+- Schnittansicht von selbst unter 250 m über einem eigenen Standort; fremde Dächer bleiben zu (102). Folgen einer Sendung mit 80 m beim Tragen, 600 m beim Fahren, 8 km auf See (103). Ein Bild im Bild zugleich (108).
+- Firmenfarbe am Gebäude über drei Schalter Farbband, Wand, Dach (111). Fahne: Mast 7 m, Tuch 2,4 × 1,5 m (112). Container in gemischten Palettentönen mit Farbband und Logo (105).
+- Grenzwerte im Lasttest mit 10.000 Sendungen je Tag: Tickdauer im 99. Perzentil höchstens 10 Prozent des Budgets von 27,8 ms, längster Tick höchstens das Budget, Speicher höchstens 300 MB mehr; je Spur höchstens 5 Prozent mehr mittlere Tickdauer (118).
+- 35 neue Referenzbilder; Logos als Zeichen ohne Buchstaben; in den Bildern Staatspost Senfgelb und Spieler Koralle (119, 120, 121).
 
 ## Bereinigt am 10.12.2026
 

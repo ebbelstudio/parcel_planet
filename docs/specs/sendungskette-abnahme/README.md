@@ -30,7 +30,7 @@ Zusammen 1.639 Kriterien.
 ## Regeln
 
 - Ein Wert oder Name mit dem Wort VORSCHLAG ist nicht entschieden. Er gilt, bis Keith die Rückfrage beantwortet hat oder Spur 0 den Namen im Vertrag festlegt; danach wird die Datei der Spur nachgezogen.
-- Die offenen Fragen aller Spuren stehen gesammelt in `rueckfragen.md`, mit Empfehlung. Die Datei der Spur nennt unter „Rückfragen an Keith“ die Optionen ausführlich.
+- Die Fragen aller Spuren stehen gesammelt in `rueckfragen.md`. Keith hat am 10.12.2026 alle 126 wie empfohlen entschieden; ein VORSCHLAG zu einer dieser Fragen gilt damit als entschieden. Die Datei der Spur nennt unter „Rückfragen an Keith“ die Optionen ausführlich.
 - Prüfen dieselbe Mechanik zwei Dateien (die Spur selbst und die Verprobung in `spur-s.md`), gilt bei Abweichung die Datei der liefernden Spur.
 - Welches Referenzbild zu welchem sichtbaren Ding gehört und welche Bilder noch fehlen, steht in `spur-r.md` (Bestandsaufnahme und Motive). Die Dateinamen dort gelten für alle Spuren; abweichende Vorschläge in anderen Dateien sind überholt.
 - Die Kriterien sind aus der Spec abgeleitet und noch nicht gegen Code geprüft, weil der Vertrag aus Spur 0 noch nicht gebaut ist.
