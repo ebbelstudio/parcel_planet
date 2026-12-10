@@ -228,6 +228,10 @@ pub struct Shop {
     /// Piers in the surround colour between the panes, at these x.
     #[serde(default)]
     pub piers: Vec<f32>,
+    /// A cafe: small round tables with cups and lamps above them behind
+    /// the panes instead of shelves.
+    #[serde(default)]
+    pub cafe: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

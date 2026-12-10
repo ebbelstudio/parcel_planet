@@ -541,6 +541,10 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
                 f.relief(mx - 0.025, ty, mx + 0.025, head, 0.04, frame);
             }
         }
+        if s.cafe {
+            cafe_room(f, kit, c, pa, riser, pb, head);
+            continue;
+        }
         // goods on shelves: a bakery's display steps up from just behind
         // the window to the back, other shops have one shelf at the back
         let back = -c.shop_room;
@@ -617,6 +621,39 @@ fn loaf(f: &mut Facade, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, color
 /// A shop room behind a display opening from (x0, y0) to (x1, y1):
 /// back wall, floor and sides in warm light colours, open to the front
 /// (the ceiling is never seen from the street above). Drawn in the facade of the opening's inside.
+/// The inside of a cafe behind a pane from `x0` to `x1`: small round tables
+/// with two cups each, and a lamp hanging over every table.
+fn cafe_room(f: &mut Facade, kit: &Kit, c: &Paint, x0: f32, y0: f32, x1: f32, y1: f32) {
+    let step = kit.num("house.cafe_table_step");
+    let n = ((x1 - x0) / step).floor().max(1.0) as usize;
+    let z = -0.4;
+    // a wooden floor over the room's own, so the light tables stand out
+    let fy = y0 + 0.01;
+    f.m.quad([x0, fy, 0.0], [x1, fy, 0.0], [x1, fy, -c.shop_room], [x0, fy, -c.shop_room], c.wood);
+    for i in 0..n {
+        let x = x0 + (x1 - x0) * (i as f32 + 0.5) / n as f32;
+        // an eight-sided top on a post, seen from the street
+        let (r, ty) = (0.3, y0 + 0.5);
+        let top: Vec<[f32; 3]> = (0..8)
+            .map(|k| {
+                let t = std::f32::consts::TAU * (k as f32 + 0.5) / 8.0;
+                [x + r * t.cos(), ty, z + r * t.sin()]
+            })
+            .collect();
+        for k in 1..7 {
+            f.m.tri(top[0], top[k + 1], top[k], c.emblem);
+        }
+        f.block(x - 0.03, 0.0f32.max(y0 - 0.1), x + 0.03, ty, z - 0.03, z + 0.03, c.rail, false);
+        for cx in [x - 0.12, x + 0.1] {
+            f.block(cx - 0.035, ty, cx + 0.035, ty + 0.08, z + 0.05, z + 0.12, c.trim, false);
+        }
+        // a lamp: a short cord and a small shade
+        let ly = (y1 - 0.45).max(ty + 0.9);
+        f.block(x - 0.01, ly, x + 0.01, y1, z - 0.01, z + 0.01, c.rail, false);
+        f.block(x - 0.14, ly - 0.14, x + 0.14, ly, z - 0.1, z + 0.1, c.accent, false);
+    }
+}
+
 fn shop_room(f: &mut Facade, c: &Paint, x0: f32, y0: f32, x1: f32, y1: f32) {
     let d = -c.shop_room;
     let [back, floor, ceiling] = c.room;

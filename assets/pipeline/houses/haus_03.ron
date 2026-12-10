@@ -19,7 +19,7 @@
         frame: "light",
         bars: Some("light"),
         glass: "glass_dark",
-        shop_room: Some("plaster_cream"),
+        shop_room: Some("sand"),
         door: "wood",
         accent: "mustard",
         rail: "shadow",
@@ -27,7 +27,7 @@
     ),
     front: (
         axes: At([-3.95, -1.35, 1.35, 3.95]),
-        ground: Shop((style: Piers, from: -4.95, to: 2.75, door: -1.2, house_door: Some(3.9), surround: true, piers: [-2.75, 0.2, 2.75])),
+        ground: Shop((style: Piers, from: -4.95, to: 2.75, door: -1.2, house_door: Some(3.9), surround: true, piers: [-2.75, 0.2, 2.75], cafe: true)),
         window: Some((w: 0.95, h: 1.75, sill: 0.9, head: Hood, bars: Tee, surround: 0.12)),
         top: Some((w: 0.95, h: 1.75, sill: 0.9, bars: Tee, surround: 0.12)),
         windows: [

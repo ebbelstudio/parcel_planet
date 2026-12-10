@@ -491,6 +491,8 @@
         "house.bloom_step": 0.22,
         // spacing of the loaves on the shelves of a bakery window
         "house.loaf_step": 0.42,
+        // spacing of the small tables seen through a cafe window
+        "house.cafe_table_step": 1.1,
         // depth of window reveals, and of house doors, shop doors and shop
         // windows behind the wall (measured on referenzen/stadtbild/05: the
         // reveal shows about a fifth of the window width)
