@@ -7,7 +7,7 @@
     4.7
   ],
   "fit_axis": "box",
-  "target_polycount": 2300,
+  "target_polycount": 5000,
   "firm_colors": {
     "firm_primary": "snow",
     "firm_secondary": "conifer"
@@ -25,5 +25,10 @@
   "palette_remap": {
     "light": "snow",
     "plaster_cream": "snow"
-  }
+  },
+  "triangles": [
+    800,
+    5000
+  ],
+  "texture_size": 1024
 }

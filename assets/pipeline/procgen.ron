@@ -33,7 +33,7 @@
         "streetkit.bike_tyre": "shadow",
         "streetkit.bike_metal": "metal",
         "streetkit.lantern_post": "shadow",
-        "streetkit.lantern_light": "light",
+        "streetkit.lantern_light": "sand",
         // roads
         "road.asphalt": "asphalt",
         // paving of an old street (engine/meshkit/src/paving.rs)
@@ -380,7 +380,7 @@
         "streetkit.rack_height": 0.8,
         "streetkit.rack_spacing": 0.7,
         "streetkit.lantern_height": 3.4,
-        "streetkit.lantern_post_radius": 0.045,
+        "streetkit.lantern_post_radius": 0.065,
         "streetkit.arc_height": 7.0,
         "streetkit.arc_reach": 2.2,
         // houses: storey heights, openings, roofs

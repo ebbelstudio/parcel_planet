@@ -467,7 +467,7 @@ pub fn build(
             for (n, side) in sides.iter().enumerate() {
                 let key = (key * 2 + n as u64).wrapping_mul(1000);
                 for (i, (at, yaw)) in procgen::linear::lamp_spots(kit, side, offset).into_iter().enumerate() {
-                    lamps.push(Lamp { road: road_at, offset, at, yaw, key: key.wrapping_add(i as u64) });
+                    lamps.push(Lamp { road: road_at, offset, at, yaw, key: key.wrapping_add(i as u64), lantern: s.class == RoadClass::Lane });
                 }
             }
         }
@@ -591,7 +591,8 @@ pub fn build(
             lamps_dropped.push(p);
             continue;
         }
-        let lamp = procgen::linear::lamp(kit, seed, l.key);
+        // lanterns on posts in the lanes of the old town, masts elsewhere
+        let lamp = if l.lantern { procgen::street::post_lantern(kit) } else { procgen::linear::lamp(kit, seed, l.key) };
         put(Vec2::new(p[0], p[1]), &lamp, Place::at(l.at).yaw(l.yaw));
     }
     let drape = |map: HashMap<(usize, usize), procgen::Mesh>| -> HashMap<(usize, usize), Mesh> {
@@ -750,6 +751,7 @@ struct Lamp {
     at: [f32; 3],
     yaw: f32,
     key: u64,
+    lantern: bool,
 }
 
 /// Where two streets lie in each other away from any junction plate: a
