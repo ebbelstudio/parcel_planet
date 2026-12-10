@@ -812,87 +812,87 @@
    "height": 1.7
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 3,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 13,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 23,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 33,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 43,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 53,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 63,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 73,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 83,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 93,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 103,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 113,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 123,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
-   "model": "props:cobbles_10x30",
+   "model": "props:cobbles_10x15",
    "x": 133,
-   "z": 5.7,
+   "z": 6.45,
    "y": 0.003
   },
   {
@@ -1269,6 +1269,132 @@
     ]
    },
    "height": 1.7
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -55,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -45,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -35,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -25,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -15,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": -5,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 5,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 15,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 25,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 35,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 45,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 55,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 65,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 75,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 85,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 95,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 105,
+   "z": 26.0,
+   "y": -0.147,
+   "_": "cobbled far side of the road beyond the tracks, as on the reference"
+  },
+  {
+   "model": "props:cobbles_10x100",
+   "x": 2,
+   "z": 18.2,
+   "y": -0.147,
+   "_": "cobbles round the kerb corner up to the crossing"
   }
  ],
  "sun": [
@@ -1283,5 +1409,5 @@
  "sun_color": "#FFE2BC",
  "sky": "#B4AEF0",
  "ao_distance": 3.0,
- "_cobbles": "Cobbles from pp-procgen props cobbles_* (pattern texture cobble_rows, engine/meshkit/src/pattern.rs); rows along x of each piece."
+ "_cobbles": "Cobbles from pp-procgen props cobbles_* (pattern texture cobble_rows, engine/meshkit/src/pattern.rs); rows along x of each piece. The band along the lane is 1.5 m wide (z 5.7 to 7.2), measured against the reference: the cyclist and the cafe tables stand on the smooth sidewalk, the bike rack and the parcel locker's front on the band."
 }

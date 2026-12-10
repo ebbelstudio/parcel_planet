@@ -101,7 +101,7 @@ fn main() {
             // cobbles_<w>x<d in dm>_<k>, slabs_<w>x<d in dm> (top at 0.15), kerb_10
             // cobbles_<w>x<d in dm> (rows along x) and cobbles_arcs_<w>x<d in dm>:
             // one patterned face each (pattern.cobble_rows / cobble_arcs)
-            for (w, d) in [(10.0_f32, 10.0_f32), (10.0, 3.0)] {
+            for (w, d) in [(10.0_f32, 10.0_f32), (10.0, 3.0), (10.0, 1.5)] {
                 props.push((format!("cobbles_{w}x{}", (d * 10.0).round()), procgen::paving::cobbles(&kit, w, d, false)));
                 props.push((format!("cobbles_arcs_{w}x{}", (d * 10.0).round()), procgen::paving::cobbles(&kit, w, d, true)));
             }
