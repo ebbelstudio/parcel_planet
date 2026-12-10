@@ -780,8 +780,9 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
             }
             _ => {}
         }
-        if b.models.is_empty() && b.hall.is_none() {
-            ctx.entry_error("building", id, "models", "needs at least one model");
+        // Only landmarks are models; houses, shops and halls are built by code.
+        if b.models.is_empty() && b.form == BuildingForm::Landmark {
+            ctx.entry_error("building", id, "models", "a landmark needs at least one model");
         }
         if b.hall.is_some() && (b.zone.is_none() || b.form != BuildingForm::Detached) {
             ctx.entry_error(
