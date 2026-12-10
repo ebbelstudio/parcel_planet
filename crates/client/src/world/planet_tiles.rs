@@ -21,7 +21,7 @@ use super::camera::CityCamera;
 use super::globe_view::{CityGround, Planet, PlanetPart, face_dir};
 use super::style::{GlobeViewStyle, Palette, WorldStyle};
 use bevy::asset::RenderAssetUsages;
-use bevy::light::{NotShadowCaster, NotShadowReceiver};
+use bevy::light::NotShadowCaster;
 use bevy::math::DVec3;
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
@@ -344,8 +344,8 @@ fn build(
             MeshMaterial3d(tiles.material.clone()),
             Transform::from_translation(anchor.as_vec3()),
             Visibility::Hidden,
+            // the land casts no shadow but takes those of the clouds
             NotShadowCaster,
-            NotShadowReceiver,
         ))
         .id();
     let side = ground.n as usize + 1;

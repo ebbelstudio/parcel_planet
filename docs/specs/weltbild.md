@@ -1,8 +1,8 @@
 # Weltbild: wie die Welt von Parcel Planet aussieht
 
-Stand 10.12.2026, Entwurf zur Abnahme durch Keith. Diese Spec ist die eine Stelle, die beschreibt, wie die ganze Welt aussieht: Planet, Naturräume, Wildnis, Land, Dörfer, Städte, Industrie, Logistik, Wasser und Zoomstufen. Sie fasst zusammen, was bis zum 10.12.2026 entschieden ist, und nennt je Thema die Spec, in der die Einzelheiten stehen.
+Stand 10.12.2026, von Keith am 10.12.2026 entschieden. Diese Spec ist die eine Stelle, die beschreibt, wie die ganze Welt aussieht: Planet, Naturräume, Wildnis, Land, Dörfer, Städte, Industrie, Logistik, Wasser und Zoomstufen. Sie fasst zusammen, was bis zum 10.12.2026 entschieden ist, und nennt je Thema die Spec, in der die Einzelheiten stehen.
 
-Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholten Stellen stehen am Ende unter „Überholte Aussagen“ und werden nach Keiths Freigabe entfernt. Was hier als Vorschlag markiert ist, hat Keith noch nicht entschieden; die Fragen dazu stehen unter „Offene Fragen“.
+Wo diese Spec einer älteren Stelle widerspricht, gilt diese Spec. Die überholten Stellen hat Keith am 10.12.2026 zum Entfernen freigegeben; was entfernt wurde, steht am Ende unter „Bereinigt am 10.12.2026“. Die acht offenen Fragen hat Keith am 10.12.2026 alle wie empfohlen entschieden; sie stehen unter „Entscheidungen vom 10.12.2026“.
 
 | Thema | Einzelheiten in |
 | --- | --- |
@@ -125,7 +125,7 @@ Von der Stadtmitte nach außen folgen die Räume in dieser Reihenfolge. Die Dich
 | Forst | Wald mit Schneisen, Schonung, Forsthaus, Hochsitz | landschaft/02 |
 | Wildnis | keine Wege, Zäune, Felder oder Häuser | landschaft/03 bis 10 |
 
-Vorschlag für die Breite des Kulturlands (Frage 2): um eine Stadt 4 bis 10 km je nach Einwohnerzahl, um ein Dorf 1,5 km, beidseits einer Fernstraße 500 m. Alles Übrige ist Wildnis; das sind etwa zwei Drittel des Landes.
+Breite des Kulturlands (Keith, 10.12.2026): um eine Stadt 4 bis 10 km je nach Einwohnerzahl, um ein Dorf 1,5 km, beidseits einer Fernstraße 500 m. Alles Übrige ist Wildnis; das sind etwa zwei Drittel des Landes.
 
 ## Wildnis
 
@@ -148,7 +148,7 @@ Vorschlag für die Breite des Kulturlands (Frage 2): um eine Stadt 4 bis 10 km j
 
 ### Kulisse
 
-Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: Seilbahn, Stausee und Windräder (Keith, 10.12.2026); als Vorschlag dazu Frachtkahn, Seilfähre, Fischkutter am Fischerhafen, Lawinengalerie und alle Tiere (Frage 6).
+Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: Seilbahn, Stausee und Windräder , dazu Frachtkahn, Seilfähre, Fischkutter am Fischerhafen, Lawinengalerie und alle Tiere (Keith, 10.12.2026). Tunnel gibt es vorerst nicht.
 
 ## Dörfer
 
@@ -156,7 +156,7 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 - **Was dazugehört:** Kirche oder Kapelle mit mintgrünem Turmhelm, Feuerwehr, Dorfladen, Höfe mit großen Grundstücken, Obstwiesen. Die Felder beginnen direkt hinter den Gärten.
 - **Häuser:** ein bis zwei Geschosse, Satteldach in Terrakotta, Wände in Weiß, Creme und Ziegel.
 - **Lage:** im Kulturland an Landstraße, Bach oder Kreuzung. Eingemeindete Orte liegen als kleine dichte Inseln mit eigenem Markt im Stadtteppich.
-- Vorschlag (Frage 3): Dörfer sind echte Orte mit Einwohnern, die Pakete bekommen, 6 bis 10 je Staat mit 80 bis 600 Einwohnern. Sie kommen mit dem Bauabschnitt Wirtschaft.
+- Dörfer sind echte Orte mit Einwohnern, die Pakete bekommen, 6 bis 10 je Staat mit 80 bis 600 Einwohnern. Sie kommen mit dem Bauabschnitt Wirtschaft (Keith, 10.12.2026).
 
 ## Städte
 
@@ -173,7 +173,7 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 - **Vorort** (stadtbild/04): Zeilen mit Balkonen, Reihenhäuser, Einzelhäuser mit Hecke, Schuppen, Trampolin und Pool, Supermarkt mit Parkplatz, Schule, Sportplatz, Spielplatz. Außenbezirke sind verästelt mit Stichstraßen und Wendekreisen.
 - **Wachstum und Verfall sind sichtbar:** Baustellen mit Gerüst am Rand, Verfall als dunklere Palettenstufe mit Brettern und Unkraut. Schmutz als Stilmittel gibt es nicht.
 - **Öffentlicher Verkehr:** Busse mit Haltestellen. Die Straßenbahn aus den Referenzbildern kommt später (Keith, 10.12.2026).
-- **Stadt je Biom:** Vorschlag (Frage 1): überall dieselben vier Wandfarben und zwei Dachfarben; das Biom ändert nur die Mischung, die Dachform und die Bäume an der Straße.
+- **Stadt je Biom** (Keith, 10.12.2026): überall dieselben vier Wandfarben und zwei Dachfarben; das Biom ändert nur die Mischung, die Dachform und die Bäume an der Straße.
 
 | Biom | Wände überwiegend | Dächer | Straßenbäume |
 | --- | --- | --- | --- |
@@ -229,7 +229,7 @@ Diese Dinge sind zu sehen, haben aber keine Spielwirkung und sind nicht baubar: 
 ## Himmel, Licht und Wetter
 
 - **Licht:** sonniger Mittag als Maßstab. Warmes Sonnenlicht von links oben, kühles Himmelslicht in den Schattenseiten, Schatten weich, kurz und warm violett-braun, nie schwarz.
-- **Tag und Nacht** laufen nach der Ortszeit des Blickpunkts. Nachts leuchten Laternen und Fenster, Städte sind aus der Ferne warme Lichtfelder. Vorschlag (Frage 5): Die Nacht ist ein tiefes Blau und bleibt lesbar, Abnahmebilder entstehen immer am Mittag.
+- **Tag und Nacht** laufen nach der Ortszeit des Blickpunkts. Nachts leuchten Laternen und Fenster, Städte sind aus der Ferne warme Lichtfelder. Die Nacht ist ein tiefes Blau mit warmen Lichtern und bleibt lesbar, Abnahmebilder entstehen immer am Mittag (Keith, 10.12.2026).
 - **Kein Dunst und kein Nebel.** Nur ein schmaler Verlauf ins Himmelblau im letzten Drittel vor dem Horizont und der Atmosphärensaum aus dem All.
 - **Wolken:** kantige weiße Klumpen auf 2.000 m, Unterseite kühl getönt, bei Sturm schiefergrau, nie lila. Sie werfen Schatten, lösen sich nahe der Kamera auf und bedecken höchstens 40 Prozent des Bildes.
 - **Wetter** kommt aus der Simulation: Wolken ziehen mit dem Wind, Rauch steigt aus Schloten, Regen fällt, Schaumkronen im Sturm.
@@ -260,7 +260,7 @@ Der Zoom ist stufenlos; die fünf Bereiche sind Namen für Abschnitte des Kamera
 - Alle Farben kommen aus der festen Palette mit 32 Farben. Fahrzeuge haben ein Lackmaterial, das je Exemplar gefärbt wird.
 - Jedes Modell liegt als GLB vor, nachbearbeitete zusätzlich als Blender-Datei. Per Code gebaute Teile werden als GLB exportiert.
 - Jede Tripo-Charge braucht Keiths Freigabe mit Kosten. Bis ein Modell geliefert ist, steht an seiner Stelle ein Kasten in Zielgröße.
-- Die Farbklänge der Biome nennen Töne, die es in der Palette nicht gibt (Weizengelb, Blaugrün, Birkengelbgrün, Moosocker, Smaragd, Eisblau, rotbrauner Fels). Vorschlag (Frage 7): eine eigene Landschaftspalette nur für Boden und Flächen.
+- Die Farbklänge der Biome nennen Töne, die es in der Palette nicht gibt (Weizengelb, Blaugrün, Birkengelbgrün, Moosocker, Smaragd, Eisblau, rotbrauner Fels). Dafür gibt es eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen; Modelle bleiben bei den 29 Farben (Keith, 10.12.2026). Die Töne legt der Landschafts-Thread fest.
 
 ## Daten und Zuständigkeit
 
@@ -289,9 +289,11 @@ Jede Fläche außerhalb von Gebäuden hat eine Art. Die Simulation liefert die F
 4. Kein Bild verstößt gegen die Verbotsliste des Styleguides.
 5. In jeder Stadt steht genau ein Sortierzentrum der Staatspost; kein Industrieblock grenzt an einen Wohnblock.
 
-## Offene Fragen an Keith
+## Entscheidungen vom 10.12.2026
 
-| Nr. | Frage | Empfehlung |
+Keith hat alle acht Fragen wie empfohlen entschieden.
+
+| Nr. | Frage | Entscheidung |
 | --- | --- | --- |
 | 1 | Sehen Städte in jedem Biom gleich aus? | Dieselben vier Wandfarben und zwei Dachfarben überall. Das Biom ändert nur Mischung, Dachform und Straßenbäume (Tabelle unter „Städte“). Bunte mediterrane Fassaden entfallen. |
 | 2 | Wie viel Land ist Kulturland? | 4 bis 10 km um Städte, 1,5 km um Dörfer, 500 m beidseits der Fernstraßen. Der Rest, etwa zwei Drittel des Landes, ist Wildnis. |
@@ -302,29 +304,20 @@ Jede Fläche außerhalb von Gebäuden hat eine Art. Die Simulation liefert die F
 | 7 | Woher kommen die Bodenfarben der Biome? | Eine eigene Landschaftspalette mit höchstens 12 Tönen, nur für Boden und Flächen. Modelle bleiben bei den 32 Farben. |
 | 8 | Was geschieht mit überholten Stellen in den Konzepten? | Konzepte bleiben als Verlauf erhalten und bekommen oben einen Hinweis, was überholt ist. In Specs und Design-Dokument wird wirklich gelöscht. |
 
-## Überholte Aussagen
+## Bereinigt am 10.12.2026
 
-Diese Stellen widersprechen dem Weltbild. Sie werden erst nach Keiths Freigabe entfernt oder ersetzt.
+Keith hat die Streichliste am 10.12.2026 freigegeben. Entfernt oder ersetzt wurden im Repo:
 
-| Nr. | Wo | Überholte Aussage | Es gilt |
-| --- | --- | --- | --- |
-| 1 | Design-Dokument, Spielwelt | „Meer, Küsten und Häfen (07.12.2026)“: Staaten als Landstreifen, 60 km auseinander | Kontinente der Weltkugel; die Sätze zu Hafen, Schelf und Sturm bleiben |
-| 2 | Design-Dokument, Spielwelt | „Bauraster (Keith, 08.12.2026)“: Raster folgt der Straße wie in Manor Lords, eigene Karte je Baufeld, Meshy-Gebäude | Kugelraster nach Dyson Sphere Program |
-| 3 | Design-Dokument, Spielwelt | „Zoom bis in den Orbit, erster Schritt“: Zoom bis 2.500 km, ab 2,5 km senkrecht | Zoomstufen und Kamera |
-| 4 | Design-Dokument, Spielwelt | „Stadtbild: europäisch gewachsen (07.12.2026)“: erster Generator mit Ringstraße, Wachstum in Ringen von 100 m, Park je 6.000 Einwohner | Stadtbild nach den Referenzbildern |
-| 5 | Design-Dokument, Spielwelt und Spec Stadtgenerierung | Straßen sind freie Kurven und schwingen, „kein Raster“ | Richtungen 0, 90 und 45 Grad im Kugelraster, Ecken als Bogen |
-| 6 | Design-Dokument, Spec und Konzept Stadtgenerierung | Fassadenfamilien Klinker, Putz und Mediterran, bunte Uferzeilen, Feld `facade` an Modellen | vier Wandfarben, zwei Dachfarben (Frage 1) |
-| 7 | Design-Dokument, Weltkugel | „Jede Stadt liegt auf einer eigenen flachen Karte“, „Es gilt eine Weltzeit für alle Städte“, „Bergwerke, Höfe und Dörfer bekommen eigene kleine Karten“ | ein Raum auf der Kugel, Ortszeit je Stadt |
-| 8 | Design-Dokument, Optik | „Erste Stadtansicht“: sechs überblendete Bodentexturen, Nebel; „warmes, tiefes Licht“ beim Hafen; Nebel bei Tag und Nacht | Palettenfarben ohne Textur, kein Nebel, Mittagslicht |
-| 9 | Design-Dokument, Optik | Reihenhaus-Modelle, Brandwände wegen zackiger Modelle, „Meshy liefert Gebäude nur im fertigen Zustand“, „Code-Teile folgen dem Stil der Meshy-Modelle“ mit Fase | Häuser und Hallen per Code, harte Kanten |
-| 10 | Design-Dokument, Spielwelt | Zollstation als Meshy-Modell `bld_customs_station_a`; Minimap mit „Pastellfläche“ bleibt, nur das Modell entfällt | Zollstation per Code oder Tripo |
-| 11 | Design-Dokument, erste Zeile der Spielwelt | „15 bis 25 Städte“ | 24 Städte in sechs Staaten |
-| 12 | Spec Weltkugel | Zeilen „Tageszeit“, „Ländliche Erzeuger und Dörfer“ (eigene Karten), „Koordinaten im Spiel“ (Nummer der Stadtkarte) | Ortszeit, ein Raum |
-| 13 | Spec System-Specs, Abschnitt 5 | Kugel mit 150 km Radius | 350 km |
-| 14 | Spec Art-Style | „Leicht überzeichnet, gedrungen und rundlich“; Fase an Code-Teilen; modularer Meshy-Baukasten mit Wandmodulen; „Code-Häuser und Meshy-Häuser gemischt“; Sonderbauten und Hallen als Meshy-Modelle; Abschnitt „Meshy-Pipeline“ mit Reihenhäusern, Terminals und Geräten als Meshy-Modellen; Stadtparzellen in Vielfachen von 4 m; Sprites für die Globusansicht; „Putz Pfirsich“ und „Erde: Äcker“ als Verwendung | Aufteilung Code und Tripo, neuer Stilblock, Budgets der Assetliste |
-| 15 | Spec Stadtgenerierung | Ziel „kein Raster“, Ring ab 6.000 Einwohnern, Kreisplätze, Fassaden je Biom, rund 10 fehlende Hausmodelle | neuer 2D-Plan des Threads Städte und Landschaft |
-| 16 | Konzept Weltkugel und Konzept Staaten | Tabellen der Zoomstufen nach Kamerahöhe (5 bis 30 km, 70 bis 350 km), Stadtabstände 30 bis 60 km, eigene Karte je Grenzübergang, Zollstation je Fassadenfamilie | Zoomstufen und Kamera, Spec Weltkugel |
-| 17 | Konzept Stadtgenerierung | Ring auf der Stadtmauer, Kreisplätze, Fassadenfamilien, Formenkanon mit Fase neben Meshy-Häusern | wie Nr. 15 |
-| 18 | Plan Hausbaukasten (online) | Wandmodule, Fenster und Türen über Meshy oder Tripo, 76 Module | Wände und Fenster per Code, Tripo nur für Schmuckteile |
-| 19 | Fehlende Spielelemente (online) | Prompt mit „many mint-green copper roofs“, „miniature diorama look“, mehreren großen Sortierzentren; Liste „nicht im Spiel“: Straßenbahn, Schule, Windräder | Mint nur auf Wahrzeichen, ein kleines Sortierzentrum, Straßenbahn später, Schule im Vorort, Windräder als Kulisse |
-| 20 | Styleguide (online) | „Die 28 festen Palettenfarben“; Kern pauschal mit 5 bis 7 Geschossen | 29 Farben; 5 bis 7 Geschosse erst ab 15.000 Einwohnern |
+| Wo | Was entfernt oder ersetzt wurde |
+| --- | --- |
+| Design-Dokument, Spielwelt | Staaten als Landstreifen; Bauraster nach Manor Lords mit eigener Karte je Baufeld; „Zoom bis in den Orbit, erster Schritt“; der Abschnitt „Stadtbild: europäisch gewachsen“ mit dem ersten Generator; eigene flache Karte je Stadt; eine Weltzeit für alle Städte; eigene Karten für Dörfer; Fassadenfamilien; „15 bis 25 Städte“ |
+| Design-Dokument, Optik | Bodentexturen, Nebel, „warmes, tiefes Licht“, Meshy als Quelle der Gebäude, Fase an Code-Teilen, zackige Reihenhaus-Modelle |
+| Spec Art-Style | „gedrungen und rundlich“, Fase, modularer Meshy-Baukasten mit Wandmodulen, Mischung aus Code- und Meshy-Häusern, Meshy-Schritte der Pipeline, Reihenhaus-Modelle, Parzellen in Vielfachen von 4 m, Sprites für die Globusansicht, Pfirsich als Wandfarbe, Erde für Äcker |
+| Spec Stadtgenerierung | Ziel „kein Raster“, Pflicht zur Ringstraße, Kreisplätze, Fassaden je Biom, fehlende Hausmodelle. Die Beschreibung des heutigen Generators bleibt, bis der neue 2D-Plan abgenommen ist. |
+| Spec Weltkugel, System-Specs, Übersicht | eine Weltzeit, Nummer der Stadtkarte als Koordinate, eigene Karten für Dörfer, 150 km Radius, „Meshy-Pipeline“ |
+| Konzepte Weltkugel, Staaten, Stadtgenerierung | bleiben als Verlauf stehen und tragen oben einen Hinweis, was überholt ist |
+
+Noch offen:
+
+- Der heutige Stadtgenerator baut weiter eine Ringstraße und kennt die Fassadenfamilien im Code; das ändert der Thread Städte und Landschaft mit dem neuen 2D-Plan.
+- Code-Teile haben in `crates/procgen` teils noch eine Fase; der Stil verlangt harte Kanten.

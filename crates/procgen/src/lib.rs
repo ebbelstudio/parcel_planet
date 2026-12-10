@@ -46,6 +46,7 @@ pub mod estate;
 pub mod conveyor;
 pub mod gallery;
 pub mod industry;
+pub mod street;
 
 // The generic kit lives in the engine crate meshkit; its modules keep their
 // old paths here, so `procgen::mesh` and `crate::kit` still work.

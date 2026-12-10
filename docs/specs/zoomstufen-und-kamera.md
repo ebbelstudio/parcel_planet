@@ -61,6 +61,14 @@ Einfache Gebäudefassungen, Blockkörper, Stadtfleck, Felder, Wald und Muster ba
 
 Kein Dunst über dem Land. Der Boden geht nur auf dem letzten Viertel des Wegs zum Horizont in die Himmelsfarbe über (`globe.sky.horizon_fade_from` 0,75); wie weit der Horizont liegt, ergibt sich aus der Höhe der Kamera über der Kugel, mindestens 2,5 km (`horizon_min_m`). Der Boden senkrecht unter der Kamera bleibt immer klar. Aus dem All ist derselbe Verlauf der helle Rand des Planeten; zwei dünne Schalen (`rim_shells`) zeichnen außen den Atmosphärensaum, die Sterne (`star_count`) kommen mit dem Dunkel des Alls zwischen 40 und 600 km. Code: `crates/client/src/world/sky.rs`; Zustand in `world.stats` unter `view.globe.sky` (`haze_from_m`, `horizon_m`, `space`, `rim_shells`, `stars`).
 
+## Wolken
+
+Kantige Wolken aus dem Mesh-Baukasten (`procgen::sky`) auf 2.000 m über der Kugel, in einem Quadrat von 40 km, das sich um den Kamerafokus wiederholt und mit dem Wind des Spiels zieht (`weather.at`). Trocken fliegen zwei Fünftel der Schicht, mit Regen mehr (`clouds.cover_by_rain`). Eine Wolke nahe der Kamera löst sich auf (`dissolve_m`, gemessen zur Wolkenmitte), ihr Schatten bleibt: Den wirft ein Zwilling, den nur die Sonne sieht. Das Gelände der Kugel nimmt Schatten an, wirft aber keine. Ab 2,5 km Kameraabstand reicht die Schattenkarte über das ganze Bild und wird grob; ab 50 bis 80 km blenden Wolken und Schatten aus. Taste C und `world.clouds {on?, cover?}` schalten die Schicht; Zustand in `world.stats` unter `clouds`. Code: `crates/client/src/world/clouds.rs`.
+
+## Namen und Grenzen
+
+Ab 15 km Kameraabstand tragen die Städte ihren Namen und die Staatsgrenzen liegen als helle Linien fester Bildbreite über dem Land; ab 60 km kommen die Ländernamen dazu, ab 150 km behalten nur Hauptstädte ihren Namen (`globe.marks`). Die Namen sind UI-Texte (`world.label.city_<id>`, `world.label.country_<id>` in `ui.tree`), die ihrem Ort auf der Kugel folgen; hinter dem Rand des Planeten sind sie ausgeblendet. Daten kommen aus dem Globus der Minimap (`world.globe`, `world.countries`, `world.borders`). Zustand in `world.stats` unter `view.globe.marks`. Im Bild der Fotokamera (`screenshot`) fehlen die Namen, mit `target=window` sind sie drin. Code: `crates/client/src/world/map_marks.rs`.
+
 ## Kamera
 
 Die Kamera schaut auf einen Blickpunkt auf der Kugel; „oben“ ist die Richtung vom Planetenmittelpunkt weg. Navigiert wird wie in Planetary Annihilation.
@@ -105,5 +113,5 @@ Die Kamera schaut auf einen Blickpunkt auf der Kugel; „oben“ ist die Richtun
 | 1 | Kamera: Umrundung, Tempogrenze, Gleiten, Zoom zum Zeiger, Greifen, Neigungskurve, `camera.state`, `camera.input` | in main (10.12.2026); offen: Kamera 2 m über dem Gelände, Leertaste, C |
 | 2 | Sichtweiten als Daten (`engine/viewrange`), `view.lod`, vorhandene Objekte nach Kameraabstand | in main (10.12.2026) für alle einzeln gesetzten Modelle; offen: zusammengefasste Netze (Markierungen, Zäune), Figuren, Gebäude |
 | 3 | Himmel: Horizontverlauf statt Nebel, Atmosphärensaum, Sterne, Tag- und Nachtseite | in main (10.12.2026): Verlauf, Saum, Sterne; offen: Tag- und Nachtseite der Kugel, Sterne nachts in der Stadt |
-| 4 | Wolkenschicht mit Schatten | offen |
-| 5 | Symbole, Ortsnamen, Grenzen (mit dem HUD) | offen |
+| 4 | Wolkenschicht mit Schatten | in main (10.12.2026); offen: Wolken aus dem Orbit (ab 50 bis 80 km blenden sie aus), Sturmwolken, kühle Unterseite |
+| 5 | Symbole, Ortsnamen, Grenzen (mit dem HUD) | in main (10.12.2026): Ortsnamen, Ländernamen, Grenzen; offen: Symbole für eigene Fahrzeuge und Gebäude, Häfen, Bahnhöfe, Flughäfen (kommen mit dem HUD, sobald es eigene Fahrzeuge gibt) |

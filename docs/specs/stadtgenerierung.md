@@ -4,7 +4,7 @@ Stand 07.12.2026. Freigegeben von Keith am 07.12.2026. Ausführliches Konzept mi
 
 ## Ziel
 
-Städte sehen europäisch gewachsen aus: Straßen mit Kurven, die dem Gelände, dem Ufer und den Wegen in die Nachbarorte folgen, kein Raster. Häuser stehen im Kern Wand an Wand um geschlossene Blöcke, am Rand in Zeilen mit kleinem Garten, in der Vorstadt frei auf Grundstücken mit Garten. Jedes Haus steht auf einem Grundstück.
+Städte sehen europäisch gewachsen aus, obwohl alles dem verdeckten Bauraster in den Richtungen 0, 90 und 45 Grad folgt: Jedes Viertel hat seine eigene Richtung, Ecken sind Bögen, der Umriss ist nicht rund. Wie die Stadt aussieht, legt `docs/specs/weltbild.md` fest; der neue Stadtplan entsteht zuerst als 2D-Plan zur Abnahme (Thread Städte und Landschaft), danach wird diese Spec nachgezogen. Häuser stehen im Kern Wand an Wand um geschlossene Blöcke, am Rand in Zeilen mit kleinem Garten, in der Vorstadt frei auf Grundstücken mit Garten. Jedes Haus steht auf einem Grundstück.
 
 ## Feste Regeln
 
@@ -26,7 +26,7 @@ Städte sehen europäisch gewachsen aus: Straßen mit Kurven, die dem Gelände, 
 | 5 Nebennetz | Stromlinien im Richtungsfeld in Blockabständen; Einmündungen statt Kreuzungen, Stummel entfernt, Knoten mindestens 24 m auseinander, Winkel mindestens 60 Grad |
 | 6 Blöcke | Flächen des Netzes, eingestuft als Wohnblock, Markt, Plätzchen, Park, Gewerbe, Sonder, Wasser; zu große Blöcke geteilt |
 | 7 Parzellen | Umlauf am Blockrand: Eckparzellen zuerst, dann Breiten 6, 8 und 10 m ohne Rest; in der Kurve auf der Sehne, Keile bis 1,5 m schließt die Füllwand |
-| 8 Belegung | Gebäudeform und Modell je Zone, Lagewert und Straße; Fassadenfamilie je Biom und Viertel |
+| 8 Belegung | Gebäudeform und Modell je Zone, Lagewert und Straße |
 | 9 Wachstum | Rang je Parzelle und Straße, Zustände geplant, Baustelle, gebaut, Verfall; Erweiterungsring bei 85 % Bebauung |
 
 Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer zählen kürzer), nicht Kreisen: Kern, Rand, Vorstadt. Geplante, unbebaute Blöcke erscheinen als Felder mit Feldwegen und bilden den Übergang ins Umland.
@@ -55,7 +55,7 @@ Zonen folgen dem Lagewert (Weg zum Markt über das Netz, Hauptstraßen und Ufer 
   - Stadthäuser: Ein Viertel der Reihengrundstücke im Kern ist nur so tief wie das Haus (`townhouse_permille`), ohne Hof. Das Land dahinter nehmen die Nachbarn von der anderen Straße.
   - Messung über zwölf Städte: 12 bis 17 m gebaute Straße je Gebäude, 2 bis 7 Prozent leere Grundstücke unter den inneren neun Zehnteln der Stadt (vorher bis 37 Prozent). (Test: `cities_get_streets_blocks_plots_and_houses`, Hilfsfunktion `density`)
   - Welterzeugung 100.000 Einwohner: 390 ms, weil 19 von 20 Städten jetzt im ersten Anlauf passen.
-  - Geplant: Häuserzeilen per Code in `crates/procgen` (durchgehende Fassaden entlang der Straße), Meshy-Modelle nur noch für Besonderes.
+  - Geplant: Häuserzeilen per Code in `crates/procgen` (durchgehende Fassaden entlang der Straße), Modelle nur noch für Wahrzeichen.
 - Offen aus dieser Stufe: Ring nur wo das Gelände ihn trägt, weniger offene Zeilenenden im Kern (heute 35 bis 70 je 100 Reihenhäuser).
 
 ### Markt, Hofzufahrt und bebaute Straßen (Keith, 07.12.2026 abends)
@@ -177,20 +177,20 @@ Welt mit 100.000 Einwohnern und 20 Städten: alle Stadtpläne zusammen mit der �
 | 2 | Straßen als Geraden und Bögen, Knotenregeln, Stummel entfernen | Kein Knoten näher als 24 m, Mindestradien eingehalten, höchstens 2 % Sackgassen |
 | 3 | Standortkarte, Anker, Gerüst per Wegsuche, Uferstraßen, Brücke | Hauptstraßen unter 8 % Steigung, Markt trocken und flach, ein Durchlauf |
 | 4 | Richtungsfeld und Stromlinien ersetzen das Straßenwachstum | Im Kern höchstens 25 % vierarmige Knoten, Blocktiefen im Sollbereich, Zeitlimits |
-| 5 | Stadttypen, Zonen nach Lagewert, Belegung, Fassadenfamilien | Jeder Typ aus Daten erzeugbar, kein Gewerbe am Markt, Nachbarn nie mit demselben Modell |
+| 5 | Stadttypen, Zonen nach Lagewert, Belegung | Jeder Typ aus Daten erzeugbar, kein Gewerbe am Markt, Nachbarn nie mit demselben Modell |
 | 6 | Wachstumsrang, Zustände, Baustellen, Verfall je Viertel, Erweiterungsring | Stadt wächst von 2.000 auf 10.000 Einwohner ohne Fehler der Selbstprüfungen, Replay stimmt |
-| 7 | Umland, Parks, Details, Hangzeilen mit Treppen, Ring und Kreisplätze, Dörfer | Referenzbilder je Stadttyp und Biom im nächtlichen Vergleich |
+| 7 | Umland, Parks, Details, Hangzeilen mit Treppen, Dörfer | Referenzbilder je Stadttyp und Biom im nächtlichen Vergleich |
 
 ## Entscheidungen zu den offenen Fragen
 
 Keith hat die neun Fragen des Konzepts nicht einzeln beantwortet. Mit der Freigabe gelten die Empfehlungen:
 
 1. Das Straßenwachstum wird durch Gerüst, Richtungsfeld und Blöcke ersetzt.
-2. Städte über 6.000 Einwohner bekommen eine Ringstraße, ohne sichtbare Mauer.
+2. Die Ringstraße ist keine Pflicht mehr; Städte ab 15.000 Einwohnern dürfen einen unregelmäßigen Grünzug auf Teilen eines alten Walls haben, die Lage wird am neuen 2D-Plan abgenommen (Keith, 10.12.2026, `docs/specs/weltbild.md`). Der heutige Generator baut den Ring noch.
 3. Treppenwege in Hangstädten gehören zum Stadtbild, zunächst ohne Spielwirkung. Jedes Grundstück bleibt befahrbar erreichbar.
-4. Ampeln nur an Kreuzungen zweier Hauptstraßen, außerhalb des Kerns Kreisplätze, im Kern einfache Einmündungen.
-5. Fassaden je Biom: nordisch überwiegend Klinker, gemäßigt Klinker und Putz, Gebirge Putz, trocken und tropisch bunt mediterran, Uferzeilen überall auch bunt.
-6. Rund 10 fehlende Hausmodelle und das Feld `facade` kommen über den 3D-Thread, vor Stufe 5.
+4. Ampeln nur an Kreuzungen zweier Hauptstraßen, sonst einfache Einmündungen.
+5. Fassaden: überall nur die vier Wandfarben Weiß, Creme, Ziegel und Ziegel dunkel und die Dachfarben Terrakotta und Schiefer (Keith, 10.12.2026); was das Biom daran ändert, steht in `docs/specs/weltbild.md`.
+6. Häuser, Läden und Büros baut der Code; Modelle gibt es nur für Wahrzeichen (Keith, 10.12.2026).
 7. Dörfer gibt es als Straßendorf, Angerdorf und Haufendorf, gewählt nach Gelände.
 8. Verdichtung ist eine zweite Ausbaustufe nach Stufe 7, jetzt werden nur die Daten vorgesehen.
 9. Die Stadtgröße bleibt, entschieden wird am Bild nach Stufe 5.

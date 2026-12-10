@@ -89,6 +89,7 @@ pub struct WorldStyle {
     /// Model id prefix to class of `view_ranges`, first match wins; a model
     /// without a match is drawn at every distance.
     pub view_models: Vec<(String, String)>,
+    pub clouds: CloudStyle,
 }
 
 /// Grid overlay and pointer of the build mode (world::build_grid).
@@ -566,6 +567,7 @@ pub struct GlobeViewStyle {
     pub space_from_m: f32,
     pub space_full_m: f32,
     pub sky: SkyStyle,
+    pub marks: MarkStyle,
     /// Other cities seen from afar: a flat disc of this radius and colour.
     pub city_radius_m: f32,
     pub city: String,
@@ -601,6 +603,60 @@ impl WorldStyle {
         let hit = self.model_swap.iter().filter(|(k, v)| id.starts_with(k.as_str()) && !v.is_empty()).max_by_key(|(k, _)| k.len());
         hit.map_or_else(|| id.to_owned(), |(_, v)| v[(pick % v.len() as u64) as usize].clone())
     }
+}
+
+/// Names and borders on the planet (`world::map_marks`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarkStyle {
+    /// City names show from this camera distance, metres.
+    pub names_from_m: f32,
+    /// From here on only capitals keep their name.
+    pub capitals_only_from_m: f32,
+    pub country_names_from_m: f32,
+    pub borders_from_m: f32,
+    /// Names sit this far over the ground of their place, metres.
+    pub label_lift_m: f32,
+    /// Names closer to the planet's edge than this share are hidden.
+    pub edge_margin: f32,
+    pub shadow_color: String,
+    pub shadow_alpha: f32,
+    pub shadow_px: f32,
+    pub border_color: String,
+    pub border_alpha: f32,
+    /// Width of the border lines on screen, pixels.
+    pub border_px: f32,
+    pub border_lift_m: f32,
+    /// How much nearer to the camera than the land the lines are drawn (0 to -1).
+    pub border_depth_bias: f32,
+}
+
+/// The cloud layer (`world::clouds`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CloudStyle {
+    /// Height of the layer over the sea level, metres.
+    pub height_m: f32,
+    /// Side of the square of clouds that repeats around the camera focus.
+    pub area_m: f32,
+    /// Clouds in the square when all fly.
+    pub count: usize,
+    /// Size of a cloud in units of the mesh kit's cloud.
+    pub size: f32,
+    /// Share of the clouds that fly by the game's precipitation (dry, light,
+    /// moderate, heavy).
+    pub cover_by_rain: Vec<f32>,
+    /// A cloud dissolves between these distances to the camera, metres
+    /// (measured to its middle); its shadow stays.
+    pub dissolve_m: (f32, f32),
+    /// Clouds fade out between these distances to the camera.
+    pub far_m: (f32, f32),
+    /// Drift in metres per second for each Beaufort of wind.
+    pub drift_per_bft: f32,
+    pub weather_every_s: f32,
+    /// From this camera distance on the sun's shadows reach over the whole
+    /// view, coarse: object shadows end, cloud shadows carry the picture.
+    pub shadows_from_m: f32,
 }
 
 /// Haze before the horizon, the atmosphere's rim and the stars (`world::sky`).
@@ -746,7 +802,7 @@ mod tests {
         let m = &style.minimap;
         used.extend(m.biomes.values());
         used.extend([&m.ocean, &m.land, &m.city, &m.city_here, &m.atmosphere, &m.night]);
-        used.extend([&style.globe.sky.rim_color, &style.globe.sky.star_color]);
+        used.extend([&style.globe.sky.rim_color, &style.globe.sky.star_color, &style.globe.marks.shadow_color, &style.globe.marks.border_color]);
         for biome in m.letters.values() {
             assert!(m.biomes.contains_key(biome), "letter for unknown biome {biome}");
         }

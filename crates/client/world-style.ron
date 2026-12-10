@@ -300,6 +300,24 @@ WorldStyle(
         // on the last quarter of the way to the horizon. From space that is
         // the bright edge of the planet; two thin shells give the rim of the
         // atmosphere outside it, and the stars come up with the dark.
+        // Names and borders: city names from the region band on, far out
+        // only capitals; borders with them, country names from 60 km.
+        marks: (
+            names_from_m: 15000.0,
+            capitals_only_from_m: 150000.0,
+            country_names_from_m: 60000.0,
+            borders_from_m: 15000.0,
+            label_lift_m: 200.0,
+            edge_margin: 0.08,
+            shadow_color: "shadow",
+            shadow_alpha: 0.85,
+            shadow_px: 1.5,
+            border_color: "light",
+            border_alpha: 0.8,
+            border_px: 2.0,
+            border_lift_m: 400.0,
+            border_depth_bias: -0.0002,
+        ),
         sky: (
             horizon_fade_from: 0.75,
             horizon_min_m: 2500.0,
@@ -500,4 +518,20 @@ WorldStyle(
         ("veh_plane", "heavy_vehicles"),
         ("veh_", "cars"),
     ],
+    // Cloud layer at 2,000 m: faceted clouds in a square of 40 km that
+    // repeats around the camera focus. Closer than about 1,500 m to the
+    // camera's side of a cloud it dissolves, its shadow stays. Dry weather
+    // flies two fifths of the layer at most; key C switches it off.
+    clouds: (
+        height_m: 2000.0,
+        area_m: 40000.0,
+        count: 220,
+        size: 13.0,
+        cover_by_rain: [0.4, 0.6, 0.8, 1.0],
+        dissolve_m: (2200.0, 3000.0),
+        far_m: (50000.0, 80000.0),
+        drift_per_bft: 3.0,
+        weather_every_s: 10.0,
+        shadows_from_m: 2500.0,
+    ),
 )

@@ -1,0 +1,49 @@
+// Street reference house 5 (referenzen/stadtbild/05-strasse-nah, right):
+// cream plaster with sandstone window surrounds, a pharmacy behind a tall
+// glass front with a green cross.
+// Keys of the house library: crates/procgen/src/building/spec.rs.
+(
+    w: 9.0,
+    d: 11.0,
+    storeys: 5,
+    ground_h: 4.2,
+    storey_h: 3.2,
+    knee: 0.5,
+    colors: (
+        wall: "plaster_cream",
+        party_wall: Some("plaster_cream"),
+        ground: Some("sandstone"),
+        trim: "sandstone",
+        stone: Some("sandstone"),
+        roof: "terracotta_light",
+        frame: "light",
+        glass: "glass_dark",
+        door: "asphalt",
+        accent: "foliage_dark",
+        rail: "shadow",
+    ),
+    front: (
+        axes: At([-3.2, -1.05, 1.05, 3.2]),
+        ground: Shop((style: Modern, from: -4.5, to: 4.5, door: 2.6, surround: true, piers: [])),
+        window: Some((w: 1.0, h: 1.9, sill: 0.75, bars: Cross)),
+        features: [
+            Band(storey: 1, h: 0.3, depth: 0.16),
+            Cornice(h: 0.5, depth: 0.3),
+            Sign(x: 4.1, y: 3.3, w: 0.7, h: 0.7, t: Some(0.18)),
+        ],
+    ),
+    rear: (
+        axes: At([-3.0, -1.0, 1.0, 3.0]),
+        ground: Plain(door: Some(3.0)),
+        window: Some((w: 1.0, h: 1.75, sill: 0.85, bars: Cross)),
+        features: [Cornice(h: 0.35, depth: 0.2)],
+    ),
+    roof: (
+        ridge: Along,
+        pitch: 1.0,
+        overhang: 0.3,
+        tiles: true,
+        fire_walls: true,
+        dormers: [(x: 0.0, w: 1.3, h: 1.3)],
+    ),
+)

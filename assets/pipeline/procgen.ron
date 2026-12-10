@@ -3,6 +3,21 @@
 // palette.json only. Lengths in metres, times in seconds.
 (
     colors: {
+        // street furniture of the shopping street (crates/procgen/src/street.rs)
+        "streetkit.locker": "mustard",
+        "streetkit.locker_frame": "roof_slate",
+        "streetkit.locker_console": "concrete",
+        "streetkit.locker_plinth": "rock",
+        "streetkit.screen": "shadow",
+        "streetkit.cafe_wood": "wood",
+        "streetkit.cafe_leg": "shadow",
+        "streetkit.board_frame": "wood",
+        "streetkit.board_face": "shadow",
+        "streetkit.pot": "roof_terracotta",
+        "streetkit.bike_tyre": "shadow",
+        "streetkit.bike_metal": "metal",
+        "streetkit.lantern_post": "shadow",
+        "streetkit.lantern_light": "light",
         // roads
         "road.asphalt": "asphalt",
         "road.sidewalk": "concrete",
@@ -246,6 +261,8 @@
         "estate.solar": "water_deep",
     },
     color_sets: {
+        "streetkit.pot_greens": ["meadow", "foliage_dark"],
+        "streetkit.bike_frames": ["coral", "sky_blue", "mustard", "mint", "light"],
         // houses: brick and coloured plaster fronts, trims, roofs and paint
         // facades only white, cream, brick and dark brick (style guide, Keith 10.12.2026)
         "house.plaster": ["plaster_cream", "snow", "plaster_cream", "light", "snow", "plaster_cream"],
@@ -299,6 +316,22 @@
         "flag.second": ["light", "plaster_cream"],
     },
     numbers: {
+        // street furniture of the shopping street, metres
+        "streetkit.locker_column": 0.6,
+        "streetkit.locker_height": 2.1,
+        "streetkit.locker_depth": 0.7,
+        "streetkit.table_radius": 0.4,
+        "streetkit.table_height": 0.74,
+        "streetkit.chair_size": 0.42,
+        "streetkit.chair_seat": 0.46,
+        "streetkit.board_width": 0.6,
+        "streetkit.board_height": 1.0,
+        "streetkit.pot_radius": 0.26,
+        "streetkit.pot_height": 0.42,
+        "streetkit.bike_wheel": 0.34,
+        "streetkit.bike_wheelbase": 1.05,
+        "streetkit.lantern_height": 3.6,
+        "streetkit.lantern_post_radius": 0.07,
         // houses: storey heights, openings, roofs
         "hall.small_area": 400.0,
         "hall.large_area": 2500.0,
