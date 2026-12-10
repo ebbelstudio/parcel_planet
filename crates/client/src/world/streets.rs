@@ -920,6 +920,8 @@ pub fn to_bevy_parts(mesh: &procgen::Mesh, kit: &Kit) -> Parts {
             if let Some(pattern) = Pattern::from_id(id) {
                 let size = kit.num(&format!("pattern.{}.tile_m", pattern.key()));
                 part.insert_attribute(Mesh::ATTRIBUTE_UV_0, pick.iter().map(|&i| [mesh.uvs[i][0] / size, mesh.uvs[i][1] / size]).collect::<Vec<_>>());
+                // normal maps need tangents; a face without area gets none
+                let _ = part.generate_tangents();
             }
             (id, part)
         })
@@ -934,24 +936,33 @@ pub fn pattern_materials(kit: &Kit, images: &mut Assets<Image>, materials: &mut 
         .map(|pattern| {
             let tile = procgen::pattern::tile(kit, pattern);
             let mips = tile.mips();
-            let mut image = Image::new_uninit(
-                Extent3d { width: tile.px as u32, height: tile.px as u32, depth_or_array_layers: 1 },
-                TextureDimension::D2,
-                TextureFormat::Rgba8UnormSrgb,
-                RenderAssetUsages::RENDER_WORLD,
-            );
-            image.texture_descriptor.mip_level_count = mips.len() as u32;
-            image.data = Some(mips.iter().flat_map(|m| m.srgb_bytes()).flat_map(|v| [v, v, v, 255]).collect());
-            image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-                address_mode_u: ImageAddressMode::Repeat,
-                address_mode_v: ImageAddressMode::Repeat,
-                mag_filter: ImageFilterMode::Linear,
-                min_filter: ImageFilterMode::Linear,
-                mipmap_filter: ImageFilterMode::Linear,
-                anisotropy_clamp: 8,
-                ..default()
+            let mut texture = |format: TextureFormat, data: Vec<u8>| {
+                let mut image = Image::new_uninit(
+                    Extent3d { width: tile.px as u32, height: tile.px as u32, depth_or_array_layers: 1 },
+                    TextureDimension::D2,
+                    format,
+                    RenderAssetUsages::RENDER_WORLD,
+                );
+                // Bevy makes no mip levels itself; without them the tile flickers
+                image.texture_descriptor.mip_level_count = mips.len() as u32;
+                image.data = Some(data);
+                image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                    address_mode_u: ImageAddressMode::Repeat,
+                    address_mode_v: ImageAddressMode::Repeat,
+                    mag_filter: ImageFilterMode::Linear,
+                    min_filter: ImageFilterMode::Linear,
+                    mipmap_filter: ImageFilterMode::Linear,
+                    anisotropy_clamp: 16,
+                    ..default()
+                });
+                images.add(image)
+            };
+            let colour = texture(TextureFormat::Rgba8UnormSrgb, mips.iter().flat_map(|m| m.srgb_bytes()).flat_map(|v| [v, v, v, 255]).collect());
+            // the relief flattens from level to level, so it fades with distance
+            let normal = (!tile.height.is_empty()).then(|| {
+                texture(TextureFormat::Rgba8Unorm, mips.iter().filter_map(|m| m.normal_bytes()).flat_map(|n| n.chunks(3).flat_map(|c| [c[0], c[1], c[2], 255]).collect::<Vec<_>>()).collect())
             });
-            let material = StandardMaterial { base_color_texture: Some(images.add(image)), perceptual_roughness: roughness, ..default() };
+            let material = StandardMaterial { base_color_texture: Some(colour), normal_map_texture: normal, perceptual_roughness: roughness, ..default() };
             (pattern.id(), materials.add(material))
         })
         .collect()

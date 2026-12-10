@@ -5,7 +5,8 @@
 //! place on the tile in metres ([`uv`] for faces that need no direction of
 //! their own).
 //!
-//! A tile holds one brightness per pixel, 1.0 = the face's own colour.
+//! A tile holds one brightness per pixel, 1.0 = the face's own colour, and
+//! for stones with a relief a height, from which a normal map follows.
 //! Far away a pattern fades into its mean ([`Tile::mean`]), which is also
 //! the tone a plain far version of a patterned face should have.
 
@@ -17,16 +18,24 @@ use crate::mesh::{cross, dot, norm, V3};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Pattern {
-    /// Small cobbles in straight rows, every other row shifted by half a stone.
+    /// Cobbles in offset rows, the stones of different lengths.
     CobbleRows = 1,
     /// Small cobbles laid in arcs.
     CobbleArcs = 2,
     /// Large paving slabs of a sidewalk, every other row shifted.
     Slabs = 3,
+    /// Brick wall in stretcher bond, the joints lighter than the bricks.
+    Brick = 4,
+    /// Rows of roof tiles, faint.
+    RoofTiles = 5,
+    /// Slate: small plates with round corners, fainter still.
+    Slate = 6,
+    /// Window glass: lighter at the top, one tile per pane.
+    Glass = 7,
 }
 
 impl Pattern {
-    pub const ALL: [Pattern; 3] = [Pattern::CobbleRows, Pattern::CobbleArcs, Pattern::Slabs];
+    pub const ALL: [Pattern; 7] = [Pattern::CobbleRows, Pattern::CobbleArcs, Pattern::Slabs, Pattern::Brick, Pattern::RoofTiles, Pattern::Slate, Pattern::Glass];
 
     pub fn id(self) -> u8 {
         self as u8
@@ -42,6 +51,10 @@ impl Pattern {
             Pattern::CobbleRows => "cobble_rows",
             Pattern::CobbleArcs => "cobble_arcs",
             Pattern::Slabs => "slabs",
+            Pattern::Brick => "brick",
+            Pattern::RoofTiles => "roof_tiles",
+            Pattern::Slate => "slate",
+            Pattern::Glass => "glass",
         }
     }
 }
@@ -53,17 +66,15 @@ pub struct Tile {
     pub size_m: f32,
     /// Brightness per pixel in linear light, row by row, 1.0 = unchanged.
     pub light: Vec<f32>,
+    /// Height per pixel in metres (0 = the face, joints lie below it);
+    /// empty when the pattern is flat.
+    pub height: Vec<f32>,
 }
 
 impl Tile {
     /// Mean brightness: what the pattern looks like from afar.
     pub fn mean(&self) -> f32 {
         self.light.iter().sum::<f32>() / self.light.len().max(1) as f32
-    }
-
-    /// The tile as bytes of linear brightness (255 = 1.0), one per pixel.
-    pub fn linear_bytes(&self) -> Vec<u8> {
-        self.light.iter().map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8).collect()
     }
 
     /// The tile as sRGB-encoded bytes, one per pixel (for picture files).
@@ -78,21 +89,48 @@ impl Tile {
             .collect()
     }
 
+    /// The tile's relief as a tangent-space normal map, three bytes per
+    /// pixel (x along u, y against v as glTF wants it, z out of the face);
+    /// `None` when the pattern is flat.
+    pub fn normal_bytes(&self) -> Option<Vec<u8>> {
+        if self.height.is_empty() {
+            return None;
+        }
+        let px = self.px;
+        let step = self.size_m / px as f32;
+        let h = |x: usize, y: usize| self.height[(y % px) * px + x % px];
+        let byte = |v: f32| ((v * 0.5 + 0.5) * 255.0).round() as u8;
+        let mut out = Vec::with_capacity(px * px * 3);
+        for y in 0..px {
+            for x in 0..px {
+                let du = (h(x + 1, y) - h(x + px - 1, y)) / (2.0 * step);
+                let dv = (h(x, y + 1) - h(x, y + px - 1)) / (2.0 * step);
+                let n = norm([-du, dv, 1.0]);
+                out.extend([byte(n[0]), byte(n[1]), byte(n[2])]);
+            }
+        }
+        Some(out)
+    }
+
     /// The tile halved again and again down to one pixel (each level the
-    /// mean of four pixels of the one before), the tile itself first.
+    /// mean of four pixels of the one before), the tile itself first. The
+    /// relief flattens with every level, so it fades with distance.
     pub fn mips(&self) -> Vec<Tile> {
         let mut out = vec![self.clone()];
         while out[out.len() - 1].px > 1 {
             let last = &out[out.len() - 1];
             let px = last.px / 2;
-            let at = |x: usize, y: usize| last.light[y * last.px + x];
-            let light = (0..px * px)
-                .map(|i| {
-                    let (x, y) = (i % px * 2, i / px * 2);
-                    (at(x, y) + at(x + 1, y) + at(x, y + 1) + at(x + 1, y + 1)) / 4.0
-                })
-                .collect();
-            out.push(Tile { px, size_m: last.size_m, light });
+            let halve = |of: &[f32]| -> Vec<f32> {
+                let at = |x: usize, y: usize| of[y * last.px + x];
+                (0..px * px)
+                    .map(|i| {
+                        let (x, y) = (i % px * 2, i / px * 2);
+                        (at(x, y) + at(x + 1, y) + at(x, y + 1) + at(x + 1, y + 1)) / 4.0
+                    })
+                    .collect()
+            };
+            let height = if last.height.is_empty() { Vec::new() } else { halve(&last.height) };
+            out.push(Tile { px, size_m: last.size_m, light: halve(&last.light), height });
         }
         out
     }
@@ -105,32 +143,91 @@ fn hash(a: i64, b: i64, salt: u64) -> u64 {
     h ^ (h >> 29)
 }
 
-/// The tile of `pattern`, drawn from the kit's values: `pattern.px` pixels
-/// a side; per pattern its size in metres (`tile_m`), how many stones it
-/// holds (`across` in a row, `rows`), the joint's width (`joint_px`) and brightness (`joint` between the rows,
-/// `cross_joint` between the stones of a row, the same if left out), how far the
-/// stones' corners are rounded (`round_px`), and
-/// the brightness of the stones (`pattern.<key>.shades`, picked per stone).
+/// A number in 0..1 that depends only on its arguments.
+fn rand(a: i64, b: i64, salt: u64) -> f32 {
+    (hash(a, b, salt) >> 40) as f32 / (1u64 << 24) as f32
+}
+
+/// The tile of `pattern`, drawn from the kit's values `pattern.<key>.*`.
+///
+/// Every pattern has `tile_m` (its size) and may set `px` (pixels a side,
+/// else `pattern.px`). A pattern with `gradient_top` is a plain gradient
+/// down to `gradient_bottom`. All others are stones in rows:
+///
+/// - `rows` rows (an even number) of `across` stones each; `len_jitter`
+///   makes the stones of a row differ in length by up to that share;
+///   each row is shifted against the one before by `shift_min` to
+///   `shift_max` of a stone (half a stone if left out);
+/// - `joint_m` wide joints between the rows with brightness `joint`, of
+///   which only `dash_min` to `dash_max` of each stone's length is that
+///   dark and the rest `joint_pale` (all of it if left out);
+///   `cross_joint_m` wide joints within a row with brightness
+///   `cross_joint` (both like the row joints if left out);
+/// - corners rounded by `round_m`; a `bevel_m` wide edge that darkens by
+///   `bevel_dark` towards the joint;
+/// - stones in the tones `shade_0`, `shade_1`, ... picked per stone, each
+///   varied by up to `shade_jitter`;
+/// - relief: joints lie `depth_m` below the face, the outer `edge_m` of a
+///   stone falls off towards them, and each stone tilts by up to `tilt`
+///   (rise per metre); flat when `depth_m` is left out;
+/// - `arc_rows`, `arcs`: the rows bow by that many rows, that many times
+///   across the tile.
 pub fn tile(kit: &Kit, pattern: Pattern) -> Tile {
     let key = pattern.key();
+    let opt = |name: &str| kit.try_num(&format!("pattern.{key}.{name}"));
     let num = |name: &str| kit.num(&format!("pattern.{key}.{name}"));
-    let px = kit.num("pattern.px") as usize;
+    let px = opt("px").unwrap_or_else(|| kit.num("pattern.px")) as usize;
     let size_m = num("tile_m");
-    // stones across a row and rows per tile: whole numbers, so it tiles
+    if let Some(top) = opt("gradient_top") {
+        let bottom = num("gradient_bottom");
+        let light = (0..px * px).map(|i| top + (bottom - top) * ((i / px) as f32 + 0.5) / px as f32).collect();
+        return Tile { px, size_m, light, height: Vec::new() };
+    }
+    let salt = u64::from(pattern.id());
+    let per_m = px as f32 / size_m;
     let (across, rows) = (num("across").max(1.0) as i64, num("rows").max(1.0) as i64);
-    let (joint_px, joint) = (num("joint_px"), num("joint"));
-    let shades: Vec<f32> = (0..).map_while(|i| kit.try_num(&format!("pattern.{key}.shade_{i}"))).collect();
-    let (sw, sl) = (px as f32 / across as f32, px as f32 / rows as f32);
-    let arc = if pattern == Pattern::CobbleArcs { num("arc_rows") * sl } else { 0.0 };
-    let arcs = num_or(kit, key, "arcs", 1.0).max(1.0);
-    let round = num_or(kit, key, "round_px", 0.0);
-    let cross_joint = num_or(kit, key, "cross_joint", joint);
+    let joint = num("joint");
+    let joint_w = num("joint_m") * per_m;
+    let cross_w = opt("cross_joint_m").map_or(joint_w, |m| m * per_m);
+    let cross_joint = opt("cross_joint").unwrap_or(joint);
+    let joint_pale = opt("joint_pale").unwrap_or(joint);
+    let (dash_min, dash_max) = (opt("dash_min").unwrap_or(1.0), opt("dash_max").unwrap_or(1.0));
+    let round = opt("round_m").unwrap_or(0.0) * per_m;
+    let (bevel, bevel_dark) = (opt("bevel_m").unwrap_or(0.0) * per_m, opt("bevel_dark").unwrap_or(0.0));
+    let shades: Vec<f32> = (0..).map_while(|i| opt(&format!("shade_{i}"))).collect();
+    let shade_jitter = opt("shade_jitter").unwrap_or(0.0);
+    let depth = opt("depth_m");
+    let (edge, tilt) = (opt("edge_m").unwrap_or(0.0) * per_m, opt("tilt").unwrap_or(0.0));
+    let (shift_min, shift_max) = (opt("shift_min").unwrap_or(0.5), opt("shift_max").unwrap_or(0.5));
+    let len_jitter = opt("len_jitter").unwrap_or(0.0);
+    let sl = px as f32 / rows as f32;
+    let mean_len = px as f32 / across as f32;
+    let arc = opt("arc_rows").unwrap_or(0.0) * sl;
+    let arcs = opt("arcs").unwrap_or(1.0).max(1.0);
+    // per row: where each stone starts (in pixels, rising, the first in 0..px)
+    let mut shift = 0.0;
+    let starts: Vec<Vec<f32>> = (0..rows)
+        .map(|r| {
+            let weights: Vec<f32> = (0..across).map(|i| 1.0 + len_jitter * (2.0 * rand(r, i, salt) - 1.0)).collect();
+            let total: f32 = weights.iter().sum();
+            shift = (shift + mean_len * (shift_min + (shift_max - shift_min) * rand(r, -1, salt))).rem_euclid(mean_len);
+            let mut at = shift;
+            weights
+                .iter()
+                .map(|w| {
+                    let start = at;
+                    at += w / total * px as f32;
+                    start
+                })
+                .collect()
+        })
+        .collect();
     let mut light = Vec::with_capacity(px * px);
+    let mut height = Vec::with_capacity(if depth.is_some() { px * px } else { 0 });
     for y in 0..px {
         for x in 0..px {
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-            // in arcs a row bows up and down across the tile, a whole
-            // number of times, by a whole number of rows
+            // in arcs a row bows up and down across the tile
             let bow = if arc > 0.0 {
                 let t = (fx / px as f32 * arcs).fract();
                 arc * (1.0 - (2.0 * t - 1.0).powi(2))
@@ -139,31 +236,43 @@ pub fn tile(kit: &Kit, pattern: Pattern) -> Tile {
             };
             let v = fy + bow;
             let row = (v / sl).floor() as i64;
-            // every other row is shifted by half a stone
-            let u = fx + if row.rem_euclid(2) == 1 { sw / 2.0 } else { 0.0 };
-            let col = (u / sw).floor() as i64;
-            let (du, dv) = (u - col as f32 * sw, v - row as f32 * sl);
+            let r = row.rem_euclid(rows);
+            let dv = v - row as f32 * sl;
+            // the stone of this row under the pixel (the row wraps round)
+            let row_starts = &starts[r as usize];
+            let u = if fx < row_starts[0] { fx + px as f32 } else { fx };
+            let i = row_starts.partition_point(|s| *s <= u) - 1;
+            let end = row_starts.get(i + 1).copied().unwrap_or(row_starts[0] + px as f32);
+            let (du, len) = (u - row_starts[i], end - row_starts[i]);
             // the stone's face inside its joints, with rounded corners
-            let (w, h) = (sw - joint_px, sl - joint_px);
-            let (ex, ey) = ((du - joint_px).min(w - (du - joint_px)), (dv - joint_px).min(h - (dv - joint_px)));
+            let (ex, ey) = ((du - cross_w).min(len - du), (dv - joint_w).min(sl - dv));
             let in_corner = ex < round && ey < round && (round - ex).hypot(round - ey) > round;
-            let value = if ey < 0.0 || in_corner {
-                joint
+            let stone = i as i64;
+            let (value, h) = if ey < 0.0 || in_corner {
+                // only part of the joint along a stone is dark
+                let dash = dash_min + (dash_max - dash_min) * rand(r, stone, salt + 1);
+                let from = (1.0 - dash) * rand(r, stone, salt + 2);
+                let t = du / len;
+                (if t >= from && t <= from + dash { joint } else { joint_pale }, 0.0)
             } else if ex < 0.0 {
-                cross_joint
-            } else if shades.is_empty() {
-                1.0
+                (cross_joint, 0.0)
             } else {
-                shades[(hash(col.rem_euclid(across), row.rem_euclid(rows), pattern.id().into()) % shades.len() as u64) as usize]
+                let e = if ex < round && ey < round { round - (round - ex).hypot(round - ey) } else { ex.min(ey) };
+                let tone = if shades.is_empty() { 1.0 } else { shades[(hash(r, stone, salt) % shades.len() as u64) as usize] };
+                let tone = (tone * (1.0 + shade_jitter * (2.0 * rand(r, stone, salt + 3) - 1.0))).min(1.0);
+                let tone = if e < bevel { tone + (joint - tone) * bevel_dark * (1.0 - e / bevel) } else { tone };
+                // the face: up from the joint over the rounded edge, then tilted
+                let rise = if edge > 0.0 && e < edge { 1.0 - (1.0 - e / edge).powi(2) } else { 1.0 };
+                let lean = tilt * ((2.0 * rand(r, stone, salt + 4) - 1.0) * (du - len / 2.0) + (2.0 * rand(r, stone, salt + 5) - 1.0) * (dv - sl / 2.0)) / per_m;
+                (tone, rise * (depth.unwrap_or(0.0) + lean))
             };
             light.push(value);
+            if let Some(depth) = depth {
+                height.push(h - depth);
+            }
         }
     }
-    Tile { px, size_m, light }
-}
-
-fn num_or(kit: &Kit, key: &str, name: &str, or: f32) -> f32 {
-    kit.try_num(&format!("pattern.{key}.{name}")).unwrap_or(or)
+    Tile { px, size_m, light, height }
 }
 
 /// Where a point of a face lies on its pattern, in metres: flat faces by
@@ -179,6 +288,17 @@ pub fn uv(p: V3, normal: V3) -> [f32; 2] {
 
 /// The tile as a PNG file (grey, 8 bit, sRGB), for models written to disk.
 pub fn png(tile: &Tile) -> Vec<u8> {
+    png_bytes(tile.px, &tile.srgb_bytes(), 1)
+}
+
+/// The tile's normal map as a PNG file (RGB, 8 bit); `None` when flat.
+pub fn normal_png(tile: &Tile) -> Option<Vec<u8>> {
+    tile.normal_bytes().map(|rgb| png_bytes(tile.px, &rgb, 3))
+}
+
+/// A square picture of `px` pixels a side with `channels` bytes per pixel
+/// (1 = grey, 3 = RGB) as an uncompressed PNG file.
+fn png_bytes(px: usize, pixels: &[u8], channels: usize) -> Vec<u8> {
     fn crc(bytes: &[u8]) -> u32 {
         let mut c = 0xffff_ffffu32;
         for &b in bytes {
@@ -196,11 +316,9 @@ pub fn png(tile: &Tile) -> Vec<u8> {
         out.extend_from_slice(&body);
         out.extend_from_slice(&crc(&body).to_be_bytes());
     }
-    let px = tile.px;
-    let grey = tile.srgb_bytes();
     // every row starts with its filter byte (0 = none)
-    let mut raw = Vec::with_capacity(px * (px + 1));
-    for row in grey.chunks(px) {
+    let mut raw = Vec::with_capacity(px * (px * channels + 1));
+    for row in pixels.chunks(px * channels) {
         raw.push(0);
         raw.extend_from_slice(row);
     }
@@ -223,7 +341,7 @@ pub fn png(tile: &Tile) -> Vec<u8> {
     let mut head = Vec::new();
     head.extend_from_slice(&(px as u32).to_be_bytes());
     head.extend_from_slice(&(px as u32).to_be_bytes());
-    head.extend_from_slice(&[8, 0, 0, 0, 0]);
+    head.extend_from_slice(&[8, if channels == 3 { 2 } else { 0 }, 0, 0, 0]);
     chunk(&mut out, b"IHDR", &head);
     chunk(&mut out, b"IDAT", &z);
     chunk(&mut out, b"IEND", &[]);
