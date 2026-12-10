@@ -1,0 +1,83 @@
+{
+  "name": "t2_doorstep",
+  "setup": "chain_city",
+  "seed": 1,
+  "stage": {
+    "buildings": {
+      "1": 0,
+      "2": 1,
+      "3": 2,
+      "4": 3,
+      "5": 4,
+      "6": 5
+    }
+  },
+  "parcels": {
+    "implemented": true,
+    "at": null,
+    "state": null,
+    "service": null,
+    "parcels": [
+      {
+        "parcel": 11,
+        "tier": "s",
+        "state": "delivered",
+        "at": {
+          "doorstep": 1
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 12,
+        "tier": "m",
+        "state": "delivered",
+        "at": {
+          "doorstep": 2
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 13,
+        "tier": "l",
+        "state": "delivered",
+        "at": {
+          "doorstep": 3
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 14,
+        "tier": "xs",
+        "state": "delivered",
+        "at": {
+          "doorstep": 4
+        },
+        "service": 2,
+        "carrier": 2
+      },
+      {
+        "parcel": 15,
+        "tier": "letter",
+        "state": "delivered",
+        "at": {
+          "house_mailbox": 5
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 16,
+        "tier": "letter",
+        "state": "delivered",
+        "at": {
+          "house_mailbox": 6
+        },
+        "service": 2,
+        "carrier": 2
+      }
+    ]
+  }
+}

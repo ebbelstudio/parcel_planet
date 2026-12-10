@@ -16,6 +16,7 @@ pub mod agents;
 pub mod anim;
 pub mod blocks;
 pub mod build_grid;
+pub mod chain;
 pub mod clouds;
 pub mod globe_view;
 pub mod planet_tiles;
