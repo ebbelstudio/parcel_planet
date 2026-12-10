@@ -1,6 +1,6 @@
 {
   "id": "veh_tram_a",
-  "version": 2,
+  "version": 3,
   "object": "short European city tram made of exactly two long body sections joined by one bellows joint in the middle, driver cab with a large slanted windscreen at both ends, body painted in one solid bright yellow with a dark grey skirt, a long row of large dark blue-grey windows and double doors along each side, flat light grey roof, on the roof one tall black diamond-shaped pantograph current collector with raised arms standing clearly above the roof, no track, no overhead wire",
   "size_m": [
     2.4,
@@ -8,12 +8,12 @@
     12.0
   ],
   "fit_axis": "box",
-  "target_polycount": 4000,
+  "target_polycount": 8000,
   "triangles": [
     800,
-    4000
+    8000
   ],
-  "_doc": "Street view batch (Keith 10.12.2026): tram of the city's public transport, runs on the code-built track. No wheel nodes: the bogies sit behind the skirt and do not turn visibly. Texture 1024 px and the full 4,000 triangles: at 12 m length the 512 px texture looked coarse in the street scene (Keith 10.12.2026).",
+  "_doc": "Street view batch (Keith 10.12.2026): tram of the city's public transport, runs on the code-built track. No wheel nodes: the bogies sit behind the skirt and do not turn visibly. Texture 1024 px and the full 4,000 triangles: at 12 m length the 512 px texture looked coarse in the street scene (Keith 10.12.2026). Version 3: reordered from Tripo with 12,000 faces after the reference tram (Keith's yes 10.12.2026), 8,000 triangles in the game.",
   "required_nodes": [],
   "firm_colors": {
     "firm_primary": "mustard",
@@ -24,7 +24,14 @@
     "sky_blue": "roof_slate",
     "water_deep": "roof_slate",
     "metal": "roof_slate",
-    "sand": "mustard"
+    "sand": "mustard",
+    "soil": "roof_slate",
+    "wood": "roof_slate",
+    "brick_dark": "roof_slate",
+    "foliage_dark": "roof_slate",
+    "sage": "roof_slate",
+    "conifer": "roof_slate",
+    "meadow": "roof_slate"
   },
   "texture_size": 1024
 }
