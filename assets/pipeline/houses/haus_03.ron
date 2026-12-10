@@ -23,17 +23,17 @@
         door: "wood",
         accent: "mustard",
         rail: "light",
-        flowers: ["coral", "rose", "mustard", "light"],
+        flowers: ["coral", "mustard", "roof_terracotta", "lilac"],
     ),
     front: (
         axes: At([-3.95, -1.35, 1.35, 3.95]),
         ground: Shop((style: Piers, from: -4.95, to: 2.75, door: -1.2, house_door: Some(3.9), surround: true, piers: [-2.75, 0.2, 2.75], cafe: true)),
-        window: Some((w: 0.95, h: 1.75, sill: 0.9, head: Hood, bars: Tee, surround: 0.12)),
-        top: Some((w: 0.95, h: 1.75, sill: 0.9, bars: Tee, surround: 0.12)),
+        window: Some((w: 0.95, h: 1.75, sill: 0.9, head: Hood, bars: High, surround: 0.12)),
+        top: Some((w: 0.95, h: 1.75, sill: 0.9, head: Hood, bars: High, surround: 0.12)),
         windows: [
-            (storey: 1, axes: [1, 2], window: Some((w: 1.3, h: 1.8, sill: 0.85, bars: Tee, surround: 0.12))),
-            (storey: 2, axes: [1, 2], window: Some((w: 1.3, h: 1.8, sill: 0.85, bars: Tee, surround: 0.12))),
-            (storey: 3, axes: [1, 2], window: Some((w: 1.3, h: 2.35, sill: 0.25, bars: Tee, ledge: false, surround: 0.12))),
+            (storey: 1, axes: [1, 2], window: Some((w: 1.3, h: 1.8, sill: 0.85, head: Hood, bars: High, surround: 0.12))),
+            (storey: 2, axes: [1, 2], window: Some((w: 1.3, h: 1.8, sill: 0.85, head: Hood, bars: High, surround: 0.12))),
+            (storey: 3, axes: [1, 2], window: Some((w: 1.3, h: 2.35, sill: 0.25, bars: High, ledge: false, surround: 0.12))),
         ],
         features: [
             Band(storey: 1, h: 0.34, depth: 0.22),

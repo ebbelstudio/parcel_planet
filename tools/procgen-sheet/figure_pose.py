@@ -75,10 +75,22 @@ def pose(arm, clips_path, clip, t):
     for b in arm.data.bones:
         if b.parent is None:
             walk(b)
+    # a skeleton of another size (e.g. raw figures normalised to 2 m in
+    # their own units): the clip's moves scaled by the ratio of hip heights
+    hips = "mixamorig:Hips"
+    k = 1.0
+    if hips in now and hips in arm.data.bones:
+        clip_h = c["rest"][hips].translation.length
+        own_h = arm.data.bones[hips].matrix_local.translation.length
+        if clip_h > 1e-6 and own_h > 1e-6:
+            k = own_h / clip_h
+    sc, inv = Matrix.Scale(k, 4), Matrix.Scale(1.0 / k, 4)
+    now = {n: sc @ m @ inv for n, m in now.items()}
+    rest = {n: sc @ m @ inv for n, m in c["rest"].items()}
     for b in order:
         if b.name not in now:
             continue
-        corr = c["rest"][b.name].inverted() @ b.matrix_local
+        corr = rest[b.name].inverted() @ b.matrix_local
         arm.pose.bones[b.name].matrix = now[b.name] @ corr
         bpy.context.view_layer.update()
     for o in c["nodes"].values():

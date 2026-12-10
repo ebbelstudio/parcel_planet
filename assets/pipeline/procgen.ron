@@ -286,7 +286,7 @@
         "house.step": "concrete",
         "house.dark": "shadow",
         // light glint slanting across window panes
-        "house.glint": "sky_blue",
+        "house.glint": "glass_dark",
         // shelves in shop windows, light wood
         "house.shelf": "sandstone",
         "house.gutter": "metal",
@@ -590,7 +590,7 @@
         "house.rail_h": 0.9,
         "house.baluster": 0.06,
         // glazing bars, slim as on the reference
-        "house.glazing_bar": 0.04,
+        "house.glazing_bar": 0.05,
         // window sills: thin slabs standing out of the wall
         // depth of the shop room behind a display window
         "house.shop_room": 1.1,

@@ -41,6 +41,21 @@ def bbox(meshes):
     return lo, hi
 
 
+def solid_z(meshes):
+    """Lowest and highest z of the evaluated meshes, ignoring stray
+    vertices (raw figures carry a few far outside the body)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    zs = []
+    for m in meshes:
+        e = m.evaluated_get(dg)
+        me = e.to_mesh()
+        zs.extend((m.matrix_world @ v.co).z for v in me.vertices)
+        e.to_mesh_clear()
+    zs.sort()
+    k = max(1, len(zs) // 500)
+    return zs[k], zs[-k - 1]
+
+
 cache = {}
 
 
@@ -87,7 +102,9 @@ def place(path, x, z, yaw=0.0, y=0.0, align_left=False, scale=1.0):
 
 def model_path(name):
     kind, ident = name.split(":", 1)
-    return {"props": f"{props_dir}/{ident}.glb", "asset": f"{models_dir}/{ident}", "house": f"{houses_dir}/{ident}.glb"}[kind]
+    # 'file:' an absolute path, e.g. raw figures under the main folder's
+    # assets/raw that are not in git yet
+    return {"props": f"{props_dir}/{ident}.glb", "asset": f"{models_dir}/{ident}", "house": f"{houses_dir}/{ident}.glb", "file": ident}[kind]
 
 
 def house(hid, x, z, yaw, y=0.0):
@@ -190,6 +207,31 @@ for o in S.get("objects", []):
         missing.append(o["model"])
         continue
     meshes = place(p, o["x"], o["z"], o.get("yaw", 0.0), o.get("y", 0.0), scale=o.get("scale", 1.0))
+    # `height` scales a model so its meshes stand this tall (raw figures
+    # come normalised to another height)
+    if o.get("height"):
+        # every root of the import, the armature of a skinned mesh included,
+        # under one empty that is scaled, so mesh and skeleton stay together
+        roots = set()
+        for m in meshes:
+            for x in [m] + [md.object for md in m.modifiers if md.type == "ARMATURE" and md.object]:
+                while x.parent:
+                    x = x.parent
+                roots.add(x)
+        pivot = bpy.data.objects.new("height_pivot", None)
+        bpy.context.scene.collection.objects.link(pivot)
+        pivot.location = Vector((o["x"], -o["z"], 0.0))
+        bpy.context.view_layer.update()
+        for r in roots:
+            mw = r.matrix_world.copy()
+            r.parent = pivot
+            r.matrix_world = mw
+        lo, hi = solid_z(meshes)
+        pivot.scale *= o["height"] / (hi - lo)
+        bpy.context.view_layer.update()
+        lo, _ = solid_z(meshes)
+        pivot.location.z += o.get("y", 0.0) - lo
+        bpy.context.view_layer.update()
     # `pose` shows a figure in a clip of the game, e.g. carrying a box
     if o.get("pose"):
         ident = os.path.basename(p).rsplit("_v", 1)[0]
