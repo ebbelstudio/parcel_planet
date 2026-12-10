@@ -1,12 +1,18 @@
 {
   "id": "bld_port_crane_a",
-  "object": "harbour container crane on four legs, tall boom over the water side, small operator cabin, chunky and simple",
+  "object": "ship-to-shore container gantry crane, four thick legs on rail bogies, long horizontal boom reaching out to one side with thick diagonal stays, small operator cabin under the boom, all in one solid red, chunky solid beams instead of thin lattice",
   "size_m": [
     16,
     null,
     20
   ],
   "fit_axis": "box",
-  "target_polycount": 1800,
-  "_doc": "Industry and port, Keith 07.12.2026."
+  "target_polycount": 4000,
+  "_doc": "Industry and port, Keith 07.12.2026.",
+  "suffix": "single free-standing harbour machine, no ground, no ship, no containers",
+  "triangles": [
+    500,
+    4000
+  ],
+  "version": 2
 }

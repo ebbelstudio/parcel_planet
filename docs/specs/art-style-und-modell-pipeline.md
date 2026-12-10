@@ -146,7 +146,7 @@ Der Prompt besteht aus dem Objektteil und einem festen Stilteil. Nur der Objektt
 ```
 OBJEKT: {objekt auf Englisch}, {2 bis 4 prägende Merkmale}, {Kategorie-Zusatz}
 
-STIL (fest): stylized low-poly 3D game asset, chunky simplified shapes with slightly rounded proportions, clean flat-colored faces, warm friendly color palette of cream, peach, terracotta, mustard yellow, sage green, mint and sky blue, no text, no letters, no logos, no fine detail, no noise or photo texture, no baked shadows, three-quarter view from 45 degrees above, single object centered, plain light background, soft even lighting
+STIL (fest, seit 10.12.2026): low-poly 3D game asset, flat shaded faces with hard edges, every face one solid colour, clean crisp geometry, realistic proportions made slightly compact like a neat toy model, saturated warm colours, dark blue-grey window glass, no outlines, no text, no letters, no logos, no dirt, no rust, no noise, no photo texture, no baked shadows, no reflections, single object centered, plain light grey background, soft even lighting, isometric view from 45 degrees above
 ```
 
 Kategorie-Zusätze:
@@ -174,4 +174,4 @@ Ein Modell wird nur übernommen, wenn alle Punkte erfüllt sind:
 - Pflicht-Knoten und Pflicht-Materialien der Kategorie vorhanden.
 - Name, Ablage und Metadatei korrekt.
 
-Die Pipeline rendert jedes Modell aus der Standardkamera neben die Stilanker auf ein Kontaktblatt. Die ersten 8 Modelle sind die **Stilanker** (Postwagen, Wohnhaus, Laden, Einwohnerin, Einwohner, Paket M, Förderband-Kachel, Baum). Keith gibt sie frei. Danach gibt der Asset-Thread neue Modelle selbst frei, solange sie die Prüfung bestehen, und legt Keith pro Woche ein Kontaktblatt vor.
+Die Pipeline rendert jedes Modell aus der Standardkamera neben die Stilanker auf ein Kontaktblatt. Die 8 Modelle der Stilprobe sind die **Stilanker** (Postwagen, Kleinwagen, Sattelzugmaschine, Kurier, Rathaus, Altbau-Fenstermodul, Hafenkran, Packstation; Keith 10.12.2026, vorher Postwagen, Wohnhaus, Laden, Einwohnerin, Einwohner, Paket M, Förderband-Kachel, Baum). Der alte Stilblock erzeugte den Pastell- und Knubbel-Look und wurde am 10.12.2026 ersetzt; Assetliste und Löschliste: https://claude.ai/artifact/Wm19zut1ykDXG8JXCwDJ7r. Keith gibt sie frei. Danach gibt der Asset-Thread neue Modelle selbst frei, solange sie die Prüfung bestehen, und legt Keith pro Woche ein Kontaktblatt vor.
