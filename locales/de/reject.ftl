@@ -79,3 +79,6 @@ reject-grid-place-blocked = Hier ist kein Platz für das Bauteil.
 reject-grid-place-wrong-room = Dieses Bauteil passt nicht in diese Raumart.
 reject-grid-place-insufficient-funds = Nicht genug Geld: { $needed } nötig, { $available } verfügbar.
 reject-grid-apply-blueprint-unknown-blueprint = Diese Vorlage gibt es nicht.
+reject-build-confirm-no-draft = Für diesen Standort gibt es keinen Entwurf.
+reject-build-confirm-insufficient-funds = Nicht genug Geld für den Entwurf: { $needed } nötig, { $available } verfügbar.
+reject-site-set-hours-bad-hours = Diese Öffnungszeiten passen nicht in den Tag.

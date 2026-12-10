@@ -72,3 +72,6 @@ reject-grid-place-blocked = There is no room for the part here.
 reject-grid-place-wrong-room = This part does not fit this room kind.
 reject-grid-place-insufficient-funds = Not enough money: { $needed } needed, { $available } available.
 reject-grid-apply-blueprint-unknown-blueprint = This template does not exist.
+reject-build-confirm-no-draft = There is no draft for this site.
+reject-build-confirm-insufficient-funds = Not enough money for the draft: { $needed } needed, { $available } available.
+reject-site-set-hours-bad-hours = These opening hours do not fit into the day.

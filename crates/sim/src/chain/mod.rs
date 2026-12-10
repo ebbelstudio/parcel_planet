@@ -244,6 +244,9 @@ pub(crate) fn apply(
         Command::SiteSaveTemplate { site, name } => {
             build::cmd_site_save_template(g, cx, *site, name)
         }
+        Command::BuildConfirm { on } => build::cmd_build_confirm(g, cx, *on),
+        Command::BuildCancel { on } => build::cmd_build_cancel(g, cx, *on),
+        Command::SiteSetHours { site, hours } => site::cmd_site_set_hours(g, cx, *site, hours),
         // the four commands of the game itself never come here
         _ => Err(not_implemented()),
     };

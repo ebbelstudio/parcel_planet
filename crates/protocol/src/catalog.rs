@@ -686,6 +686,29 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
             },
             "Save a site with hull and parts as a template for other lots.",
         ),
+        (
+            Command::BuildConfirm {
+                on: BuildOn::Site(SiteId(1)),
+            },
+            "Pay for the draft of the build session and build it.",
+        ),
+        (
+            Command::BuildCancel {
+                on: BuildOn::Site(SiteId(1)),
+            },
+            "Throw the draft of the build session away.",
+        ),
+        (
+            Command::SiteSetHours {
+                site: SiteId(1),
+                hours: vec![Shift {
+                    start_minute: 480,
+                    minutes: 600,
+                    weekdays: 63,
+                }],
+            },
+            "Open a counter Monday to Saturday from 8:00 to 18:00.",
+        ),
     ]
 }
 
@@ -1057,6 +1080,23 @@ pub fn event_examples() -> Vec<Event> {
             site: SiteId(1),
             template: TemplateId(0),
         },
+        Event::BuildConfirmed {
+            firm: FirmId(0),
+            on: BuildOn::Site(SiteId(1)),
+            cost: Cents(1_250_000),
+        },
+        Event::BuildCancelled {
+            firm: FirmId(0),
+            on: BuildOn::Site(SiteId(1)),
+        },
+        Event::SiteHoursSet {
+            site: SiteId(1),
+            hours: vec![Shift {
+                start_minute: 480,
+                minutes: 600,
+                weekdays: 63,
+            }],
+        },
     ]
 }
 
@@ -1107,7 +1147,10 @@ fn exhaustive(c: &Command, e: &Event) {
         | Command::GridApplyBlueprint { .. }
         | Command::FirmSetBrand { .. }
         | Command::SiteSetPaint { .. }
-        | Command::SiteSaveTemplate { .. } => {}
+        | Command::SiteSaveTemplate { .. }
+        | Command::BuildConfirm { .. }
+        | Command::BuildCancel { .. }
+        | Command::SiteSetHours { .. } => {}
     }
     match e {
         Event::GameStarted { .. }
@@ -1177,7 +1220,10 @@ fn exhaustive(c: &Command, e: &Event) {
         | Event::GridBlueprintApplied { .. }
         | Event::FirmBrandChanged { .. }
         | Event::SitePainted { .. }
-        | Event::SiteTemplateSaved { .. } => {}
+        | Event::SiteTemplateSaved { .. }
+        | Event::BuildConfirmed { .. }
+        | Event::BuildCancelled { .. }
+        | Event::SiteHoursSet { .. } => {}
     }
 }
 
@@ -1431,6 +1477,9 @@ mod tests {
             ("site.auto_fit", "site.fitted"),
             ("site.rent", "site.rented"),
             ("site.close", "site.closed"),
+            ("build.confirm", "build.confirmed"),
+            ("build.cancel", "build.cancelled"),
+            ("site.set_hours", "site.hours_set"),
             ("route.set", "route.changed"),
             ("line.set", "line.changed"),
             ("sortplan.set", "sortplan.changed"),

@@ -517,6 +517,53 @@ Save a site with hull and parts as a template for other lots.
 }
 ```
 
+### `build.confirm`
+
+Pay for the draft of the build session and build it.
+
+```json
+{
+  "build.confirm": {
+    "on": {
+      "site": 1
+    }
+  }
+}
+```
+
+### `build.cancel`
+
+Throw the draft of the build session away.
+
+```json
+{
+  "build.cancel": {
+    "on": {
+      "site": 1
+    }
+  }
+}
+```
+
+### `site.set_hours`
+
+Open a counter Monday to Saturday from 8:00 to 18:00.
+
+```json
+{
+  "site.set_hours": {
+    "site": 1,
+    "hours": [
+      {
+        "start_minute": 480,
+        "minutes": 600,
+        "weekdays": 63
+      }
+    ]
+  }
+}
+```
+
 ## Ablehnungen
 
 | Code | Text-Schlüssel |
@@ -593,6 +640,9 @@ Save a site with hull and parts as a template for other lots.
 | `grid.place.wrong_room` | `reject-grid-place-wrong-room` |
 | `grid.place.insufficient_funds` | `reject-grid-place-insufficient-funds` |
 | `grid.apply_blueprint.unknown_blueprint` | `reject-grid-apply-blueprint-unknown-blueprint` |
+| `build.confirm.no_draft` | `reject-build-confirm-no-draft` |
+| `build.confirm.insufficient_funds` | `reject-build-confirm-insufficient-funds` |
+| `site.set_hours.bad_hours` | `reject-site-set-hours-bad-hours` |
 
 ## Events
 
@@ -1509,6 +1559,50 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 }
 ```
 
+### `build.confirmed`
+
+```json
+{
+  "build.confirmed": {
+    "firm": 0,
+    "on": {
+      "site": 1
+    },
+    "cost": 1250000
+  }
+}
+```
+
+### `build.cancelled`
+
+```json
+{
+  "build.cancelled": {
+    "firm": 0,
+    "on": {
+      "site": 1
+    }
+  }
+}
+```
+
+### `site.hours_set`
+
+```json
+{
+  "site.hours_set": {
+    "site": 1,
+    "hours": [
+      {
+        "start_minute": 480,
+        "minutes": 600,
+        "weekdays": 63
+      }
+    ]
+  }
+}
+```
+
 ## Abfragen
 
 Aufruf über die Testschnittstelle als `query.<name>`; optional `viewer` (Firma).
@@ -2122,6 +2216,9 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 | `firm.set_brand` | Kommando | B | `site.rs` |  |
 | `site.set_paint` | Kommando | K | `build.rs` |  |
 | `site.save_template` | Kommando | K | `build.rs` |  |
+| `build.confirm` | Kommando | K | `build.rs` |  |
+| `build.cancel` | Kommando | K | `build.rs` |  |
+| `site.set_hours` | Kommando | B | `site.rs` |  |
 | `parcel.created` | Event | A | `parcel.rs` |  |
 | `parcel.accepted` | Event | B | `counter.rs` |  |
 | `parcel.accept.rejected` | Event | B | `counter.rs` |  |
@@ -2177,6 +2274,9 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 | `firm.brand_changed` | Event | B | `site.rs` |  |
 | `site.painted` | Event | K | `build.rs` |  |
 | `site.template_saved` | Event | K | `build.rs` |  |
+| `build.confirmed` | Event | K | `build.rs` |  |
+| `build.cancelled` | Event | K | `build.rs` |  |
+| `site.hours_set` | Event | B | `site.rs` |  |
 | `parcel.trace` | Abfrage | A | `parcel.rs` | öffentlich |
 | `parcel.list` | Abfrage | A | `parcel.rs` | öffentlich |
 | `citizen.parcels` | Abfrage | A | `parcel.rs` | öffentlich |
@@ -2198,7 +2298,6 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 Der Thread der Spur 0 legt sie an, sobald die Spur sie braucht.
 
 - Spur B: staff: dismiss, change shift
-- Spur B: site: opening hours
 - Spur C: delivery districts by hand
 - Spur I: contract: withdraw
 - Spur I: agreement: cancel

@@ -9,7 +9,7 @@ use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
 use protocol::FirmId;
-use protocol::chain::{BrandStyle, RentKind, SiteInfoView};
+use protocol::chain::{BrandStyle, RentKind, Shift, SiteInfoView};
 use protocol::{BuildingId, EventId, Reject, SiteId, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -54,6 +54,16 @@ pub(crate) fn cmd_site_rent(
 
 /// `site.close`.
 pub(crate) fn cmd_site_close(_g: &mut Game, _cx: &mut Cx, _site: SiteId) -> Result<(), Reject> {
+    Err(not_implemented())
+}
+
+/// `site.set_hours`.
+pub(crate) fn cmd_site_set_hours(
+    _g: &mut Game,
+    _cx: &mut Cx,
+    _site: SiteId,
+    _hours: &[Shift],
+) -> Result<(), Reject> {
     Err(not_implemented())
 }
 

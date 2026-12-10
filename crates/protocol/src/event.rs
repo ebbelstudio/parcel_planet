@@ -4,8 +4,8 @@
 //! to events only, never to internal state changes.
 
 use crate::chain::{
-    AcceptRefusal, BrandStyle, ChuteTarget, Condition, Conveyance, DeliveryKind, Label,
-    LoyaltyReason, Occasion, PaintScope, Party, Place, RentKind, TransportMode,
+    AcceptRefusal, BrandStyle, BuildOn, ChuteTarget, Condition, Conveyance, DeliveryKind, Label,
+    LoyaltyReason, Occasion, PaintScope, Party, Place, RentKind, Shift, TransportMode,
 };
 use crate::command::ServiceRef;
 use crate::ids::*;
@@ -536,6 +536,18 @@ pub enum Event {
     SitePainted { site: SiteId, scope: PaintScope },
     #[serde(rename = "site.template_saved")]
     SiteTemplateSaved { site: SiteId, template: TemplateId },
+    /// The draft of a build session was paid and built.
+    #[serde(rename = "build.confirmed")]
+    BuildConfirmed {
+        firm: FirmId,
+        on: BuildOn,
+        cost: Cents,
+    },
+    /// The draft of a build session was thrown away.
+    #[serde(rename = "build.cancelled")]
+    BuildCancelled { firm: FirmId, on: BuildOn },
+    #[serde(rename = "site.hours_set")]
+    SiteHoursSet { site: SiteId, hours: Vec<Shift> },
 }
 
 impl Event {
@@ -610,6 +622,9 @@ impl Event {
             Event::FirmBrandChanged { .. } => "firm.brand_changed",
             Event::SitePainted { .. } => "site.painted",
             Event::SiteTemplateSaved { .. } => "site.template_saved",
+            Event::BuildConfirmed { .. } => "build.confirmed",
+            Event::BuildCancelled { .. } => "build.cancelled",
+            Event::SiteHoursSet { .. } => "site.hours_set",
         }
     }
 }

@@ -200,6 +200,16 @@ pub(crate) fn cmd_site_save_template(
     Err(not_implemented())
 }
 
+/// `build.confirm`: pay for the draft and build it.
+pub(crate) fn cmd_build_confirm(_g: &mut Game, _cx: &mut Cx, _on: BuildOn) -> Result<(), Reject> {
+    Err(not_implemented())
+}
+
+/// `build.cancel`: throw the draft away.
+pub(crate) fn cmd_build_cancel(_g: &mut Game, _cx: &mut Cx, _on: BuildOn) -> Result<(), Reject> {
+    Err(not_implemented())
+}
+
 /// `query.site.check`.
 pub(crate) fn query_site_check(_g: &Game, args: &Value) -> Result<Value, QueryError> {
     stub::<SiteCheckView>(args, &["site"])

@@ -188,6 +188,15 @@ pub enum Command {
     SiteSetPaint { site: SiteId, scope: PaintScope },
     #[serde(rename = "site.save_template")]
     SiteSaveTemplate { site: SiteId, name: String },
+    /// Pay for the draft of the build session on a site or lot and build it.
+    #[serde(rename = "build.confirm")]
+    BuildConfirm { on: BuildOn },
+    /// Throw the draft of the build session away; nothing is paid.
+    #[serde(rename = "build.cancel")]
+    BuildCancel { on: BuildOn },
+    /// Opening hours of a counter, shop or locker.
+    #[serde(rename = "site.set_hours")]
+    SiteSetHours { site: SiteId, hours: Vec<Shift> },
 }
 
 impl Command {
@@ -225,6 +234,9 @@ impl Command {
             Command::FirmSetBrand { .. } => "firm.set_brand",
             Command::SiteSetPaint { .. } => "site.set_paint",
             Command::SiteSaveTemplate { .. } => "site.save_template",
+            Command::BuildConfirm { .. } => "build.confirm",
+            Command::BuildCancel { .. } => "build.cancel",
+            Command::SiteSetHours { .. } => "site.set_hours",
         }
     }
 

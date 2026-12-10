@@ -888,6 +888,9 @@ pub const OWNERS: &[Owner] = &[
     own(C, "firm.set_brand", 'B', "site.rs", true),
     own(C, "site.set_paint", 'K', "build.rs", true),
     own(C, "site.save_template", 'K', "build.rs", true),
+    own(C, "build.confirm", 'K', "build.rs", true),
+    own(C, "build.cancel", 'K', "build.rs", true),
+    own(C, "site.set_hours", 'B', "site.rs", true),
     // events: stations of the chain
     own(E, "parcel.created", 'A', "parcel.rs", true),
     own(E, "parcel.accepted", 'B', "counter.rs", true),
@@ -945,6 +948,9 @@ pub const OWNERS: &[Owner] = &[
     own(E, "firm.brand_changed", 'B', "site.rs", true),
     own(E, "site.painted", 'K', "build.rs", true),
     own(E, "site.template_saved", 'K', "build.rs", true),
+    own(E, "build.confirmed", 'K', "build.rs", true),
+    own(E, "build.cancelled", 'K', "build.rs", true),
+    own(E, "site.hours_set", 'B', "site.rs", true),
     // queries
     own(Q, "parcel.trace", 'A', "parcel.rs", true),
     own(Q, "parcel.list", 'A', "parcel.rs", true),
@@ -967,7 +973,6 @@ pub const OWNERS: &[Owner] = &[
 /// asks the thread of track 0 for the name when it needs it.
 pub const OPEN_NAMES: &[(&str, char)] = &[
     ("staff: dismiss, change shift", 'B'),
-    ("site: opening hours", 'B'),
     ("delivery districts by hand", 'C'),
     ("contract: withdraw", 'I'),
     ("agreement: cancel", 'I'),
