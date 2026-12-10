@@ -264,7 +264,7 @@
         "house.emblem": "sand",
         // the lit shop room seen through a display window: back wall, floor, ceiling
         "house.room_back": "plaster_cream",
-        "house.room_floor": "wood",
+        "house.room_floor": "sand",
         "house.room_ceiling": "sandstone",
         "house.slate": "roof_slate",
         "house.stone_grey": "concrete",
@@ -495,12 +495,13 @@
         "house.reveal": 0.3,
         // bars of iron railings and balusters, slim as on the reference
         "house.rail_bar": 0.022,
+        "house.rail_h": 0.9,
         "house.baluster": 0.06,
         // glazing bars, slim as on the reference
         "house.glazing_bar": 0.04,
         // window sills: thin slabs standing out of the wall
         // depth of the shop room behind a display window
-        "house.shop_room": 1.4,
+        "house.shop_room": 1.1,
         "house.sill_h": 0.08,
         "house.sill_reach": 0.14,
         "house.door_reveal": 0.4,

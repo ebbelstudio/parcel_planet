@@ -211,6 +211,8 @@ pub(crate) struct Paint {
     pub baluster: f32,
     /// Half the width of a window's glazing bars.
     pub bar_w: f32,
+    /// Height of balcony railings.
+    pub rail_h: f32,
     /// Height and reach of window sills.
     pub sill: (f32, f32),
     /// Depth of a shop room behind its display window and its back wall,
@@ -260,6 +262,7 @@ impl Paint {
             bar: kit.num("house.rail_bar"),
             baluster: kit.num("house.baluster"),
             bar_w: kit.num("house.glazing_bar") / 2.0,
+            rail_h: kit.num("house.rail_h"),
             sill: (kit.num("house.sill_h"), kit.num("house.sill_reach")),
             shop_room: kit.num("house.shop_room"),
             room: [c.shop_room.as_deref().map_or_else(|| kit.color("house.room_back"), id), kit.color("house.room_floor"), kit.color("house.room_ceiling")],
@@ -492,7 +495,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
     let outer = f;
     let mut inner = Facade::new();
     let f = &mut inner;
-    outer.opening(dx - dw / 2.0 - 0.06, 0.1, dx + dw / 2.0 + 0.06, head, depth, c.reveal_side, c.step);
+    outer.opening(dx - dw / 2.0 - 0.06, 0.1, dx + dw / 2.0 + 0.06, head, depth, surround, c.step);
     f.panel(dx - dw / 2.0, 0.1, dx + dw / 2.0, head, 0.008, c.dark);
     f.leaf(dx - dw / 2.0, 0.1, dw, (head - 0.1).min(2.4), frame, &[(0.2, (head - 0.3).min(2.2), c.glass)], s.house_door.is_none());
     if head - 0.1 > 2.5 {
@@ -515,7 +518,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
             continue;
         }
         outer.relief(pa, 0.0, pb, riser, 0.06, if s.style == ShopStyle::Modern { c.rail } else { surround });
-        outer.opening(pa, riser, pb, head, depth, c.reveal_side, surround);
+        outer.opening(pa, riser, pb, head, depth, surround, surround);
         // no pane: a lit shop room behind the frame, so one sees in
         shop_room(f, c, pa, riser, pb, head);
         f.relief(pa, riser, pa + 0.07, head, 0.05, frame);
@@ -538,26 +541,27 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
                 f.relief(mx - 0.025, ty, mx + 0.025, head, 0.04, frame);
             }
         }
-        // goods on shelves along the back wall of the room
+        // goods on shelves: a bakery's display steps up from just behind
+        // the window to the back, other shops have one shelf at the back
         let back = -c.shop_room;
         let top = head - 0.25;
-        // a full display for shops with goods, one sparse shelf for others
-        let (shelves, step): (&[f32], f32) = if s.goods {
-            (&[riser + 0.25, riser + 0.8, riser + 1.35], kit.num("house.loaf_step"))
+        let (shelves, step): (Vec<(f32, f32)>, f32) = if s.goods {
+            ((0..3).map(|k| (riser + 0.2 + 0.45 * k as f32, -0.1 - 0.3 * k as f32)).collect(), kit.num("house.loaf_step"))
         } else {
-            (&[riser + 0.8], 2.0 * kit.num("house.loaf_step"))
+            (vec![(riser + 0.8, back + 0.35)], 2.0 * kit.num("house.loaf_step"))
         };
-        for (k, &sy) in shelves.iter().enumerate() {
+        for (k, &(sy, front)) in shelves.iter().enumerate() {
             if sy + 0.2 > top {
                 continue;
             }
-            // a board: its front edge and its top
-            f.panel(pa + 0.1, sy - 0.05, pb - 0.1, sy, back + 0.35, c.wood);
-            f.m.quad([pa + 0.1, sy, back + 0.35], [pb - 0.1, sy, back + 0.35], [pb - 0.1, sy, back], [pa + 0.1, sy, back], c.wood);
+            // a board 0.35 deep: its front edge and its top
+            let rear = front - 0.35;
+            f.panel(pa + 0.1, sy - 0.05, pb - 0.1, sy, front, c.wood);
+            f.m.quad([pa + 0.1, sy, front], [pb - 0.1, sy, front], [pb - 0.1, sy, rear], [pa + 0.1, sy, rear], c.wood);
             let n = ((pb - pa) / step).floor().max(1.0) as usize;
             for i in 0..n {
                 let lx = pa + 0.18 + (pb - pa - 0.36) * (i as f32 + 0.5) / n as f32;
-                let z = back + 0.17;
+                let z = front - 0.17;
                 if s.goods {
                     // bakery: round loaves, long loaves, rolls and pretzels
                     // in turn, with a hash of the place for variety
@@ -572,7 +576,7 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
                 } else {
                     // packets and jars in the accent and the trim colour
                     let col = if (i + k) % 2 == 0 { c.accent } else { c.trim };
-                    f.block(lx - 0.08, sy, lx + 0.08, sy + 0.2, back + 0.05, back + 0.25, col, false);
+                    f.block(lx - 0.08, sy, lx + 0.08, sy + 0.2, rear + 0.05, rear + 0.25, col, false);
                 }
             }
         }
@@ -630,7 +634,7 @@ pub(crate) fn band(f: &mut Facade, x0: f32, x1: f32, y: f32, h: f32, depth: f32,
 /// Railing on three sides of a floor from x0 to x1 reaching `reach`,
 /// floor at `y`.
 pub(crate) fn railing(f: &mut Facade, c: &Paint, kind: Railing, x0: f32, x1: f32, y: f32, z0: f32, reach: f32) {
-    let h = 1.0;
+    let h = c.rail_h;
     let (ri, ro) = (reach - 0.07, reach);
     match kind {
         Railing::Solid => {
@@ -656,8 +660,8 @@ pub(crate) fn railing(f: &mut Facade, c: &Paint, kind: Railing, x0: f32, x1: f32
             for sx in [x0 + 0.025, x1 - 0.025] {
                 for i in 1..k {
                     let z = z0 + (reach - z0) * i as f32 / k as f32;
-                    f.m.quad([sx, y, z - 0.015], [sx, y, z + 0.015], [sx, y + h, z + 0.015], [sx, y + h, z - 0.015], c.rail);
-                    f.m.quad([sx, y, z + 0.015], [sx, y, z - 0.015], [sx, y + h, z - 0.015], [sx, y + h, z + 0.015], c.rail);
+                    f.m.quad([sx, y, z - c.bar / 2.0], [sx, y, z + c.bar / 2.0], [sx, y + h, z + c.bar / 2.0], [sx, y + h, z - c.bar / 2.0], c.rail);
+                    f.m.quad([sx, y, z + c.bar / 2.0], [sx, y, z - c.bar / 2.0], [sx, y + h, z - c.bar / 2.0], [sx, y + h, z + c.bar / 2.0], c.rail);
                 }
             }
         }
