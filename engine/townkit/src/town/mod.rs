@@ -382,6 +382,13 @@ pub struct Block {
     pub outline: Vec<(i32, i32)>,
 }
 
+/// A canal or a railway line of the town plan: its middle line and width.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MadeWay {
+    pub pts: Vec<(i32, i32)>,
+    pub width_dm: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CityStreets {
     pub city: u16,
@@ -394,6 +401,12 @@ pub struct CityStreets {
     pub segments: Vec<RoadSegment>,
     pub blocks: Vec<Block>,
     pub plots: Vec<Plot>,
+    /// Canals and railway lines through the town; streets cross them on
+    /// bridges, no plot lies on them.
+    #[serde(default)]
+    pub canals: Vec<MadeWay>,
+    #[serde(default)]
+    pub rails: Vec<MadeWay>,
 }
 
 impl CityStreets {
@@ -469,6 +482,12 @@ pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Si
     let centre_radius = i64::from(site.core_radius_m) * 10;
     let half = radius * 3 / 2 + 1000;
     let mut map = site::SiteMap::new(ground, p, site.face, m, half);
+    let made = made_ways(p, rng, site, m, radius, half);
+    for (way, _) in made.iter().flatten() {
+        let pts = way.pts.iter().map(|&(x, y)| (i64::from(x), i64::from(y))).collect();
+        map.lay(pts, i64::from(way.width_dm) / 2, site::RIVER);
+    }
+    let [canal, rail] = made.map(|w| w.map(|(way, _)| way));
     let net = net::Net::new(&mut map, m, radius, centre_radius);
     let (lines, square, estate_seat) = net.build(rng, site);
     // Outside the core a street may end blind: suburbs branch out, they
@@ -711,6 +730,7 @@ pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Si
         }
     }
     let mut plots = lots::layout(p, site, (m.0 as i32, m.1 as i32), &blocks, &first_seg, rng);
+    drop_plots_on_made_ways(&mut plots, &map, i64::from(site.module_m.max(1)) * 20);
     lots::assign_segments(&mut plots, &nodes, &segments);
     // A plot at a footpath belongs to the nearest street cars drive on:
     // there it is reached and parked at.
@@ -750,6 +770,8 @@ pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Si
         segments,
         blocks,
         plots,
+        canals: canal.into_iter().collect(),
+        rails: rail.into_iter().collect(),
     }
 }
 
@@ -758,6 +780,66 @@ pub fn generate(ground: &dyn SiteGround, p: &StreetGen, rng: &mut Rng, site: &Si
 /// a block on a main road at two thirds of the town radius, block by
 /// block: industry first, trade around it, so that industry never borders
 /// housing.
+/// Canal and railway line of a town large enough for them, each with the
+/// side of town it lies on (index of the compass heading east, north, west,
+/// south). Each passes the centre at its offset, straight along the grid
+/// across the whole site, with one stretch at 45 degrees that shifts it
+/// outwards. The railway takes another side than the canal.
+fn made_ways(p: &StreetGen, rng: &mut Rng, site: &Site<'_>, m: P, radius: i64, half: i64) -> [Option<(MadeWay, usize)>; 2] {
+    let grid = i64::from(site.module_m.max(1)) * 20;
+    let snap = |v: i64| v.div_euclid(grid) * grid;
+    let mut taken: Option<usize> = None;
+    let mut range = |rng: &mut Rng, lo: i64, hi: i64| lo + rng.below((hi.max(lo) - lo + 1) as u64) as i64;
+    [&p.made.canal, &p.made.rail].map(|g| {
+        if g.min_population == 0 || site.population < g.min_population {
+            return None;
+        }
+        let sides: Vec<usize> = (0..4).filter(|&k| Some(k) != taken).collect();
+        let side = sides[rng.below(sides.len() as u64) as usize];
+        taken = Some(side);
+        let (lo, hi) = g.offset_permille;
+        let offset = snap(radius * range(rng, i64::from(lo), i64::from(hi)) / 1000);
+        // out: away from the centre, along: the way the line runs
+        let out = [(1, 0), (0, 1), (-1, 0), (0, -1)][side];
+        let along = (-out.1, out.0);
+        let at = |a: i64, o: i64| (m.0 + along.0 * a + out.0 * o, m.1 + along.1 * a + out.1 * o);
+        // where the slanted stretch begins and how far it shifts the line
+        let kink = snap(range(rng, -radius / 3, radius / 3));
+        let shift = snap(radius * range(rng, 80, 200) / 1000);
+        let pts = [at(-half, offset), at(kink, offset), at(kink + shift, offset + shift), at(half, offset + shift)];
+        let way = MadeWay { pts: pts.iter().map(|q| (q.0 as i32, q.1 as i32)).collect(), width_dm: g.width_m * 10 };
+        Some((way, side))
+    })
+}
+
+/// No plot lies on a canal or a railway line: the land of a block that a
+/// made way crosses stays free there. Neighbours in a row keep their links.
+fn drop_plots_on_made_ways(plots: &mut Vec<Plot>, map: &site::SiteMap<'_, '_>, step: i64) {
+    let keep: Vec<bool> = plots.iter().map(|p| !map.on_made_way(p.corners().map(|(x, y)| (i64::from(x), i64::from(y))), step)).collect();
+    if keep.iter().all(|&k| k) {
+        return;
+    }
+    let mut now = 0u32;
+    let moved: Vec<Option<u32>> = keep
+        .iter()
+        .map(|&k| {
+            k.then(|| {
+                now += 1;
+                now - 1
+            })
+        })
+        .collect();
+    let mut at = 0;
+    plots.retain(|_| {
+        at += 1;
+        keep[at - 1]
+    });
+    for p in plots {
+        p.left = p.left.and_then(|l| moved[l as usize]);
+        p.right = p.right.and_then(|r| moved[r as usize]);
+    }
+}
+
 fn zone_blocks(
     blocks: &mut [Block],
     nodes: &[(i32, i32)],

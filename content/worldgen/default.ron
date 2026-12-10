@@ -210,6 +210,12 @@ WorldGen(
         // Hoffläche je Stellplatz samt Anteil an der Fahrgasse; mehr Stellplätze, als der Hof fasst, gibt es nicht.
         stall_m2: 25,
         bridge_max_m: 80,
+        // Kanal und Bahntrasse im Stadtplan (Keith 10.12.2026, vorerst ohne Spielfunktion): ab min_population Einwohnern,
+        // gerade am Bauraster entlang mit einem Stück unter 45 Grad, Abstand zur Mitte in Promille des Stadtradius.
+        made: (
+            canal: (min_population: 8000, width_m: 16, offset_permille: (220, 380)),
+            rail: (min_population: 12000, width_m: 14, offset_permille: (560, 760)),
+        ),
         width_m: (10, 16, 18),
         max_slope_permille: 160,
         // Eine Hauptstraße darf ab dieser Länge blind aus der Stadt führen; andere Straßen enden nicht blind.

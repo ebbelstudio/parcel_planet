@@ -83,6 +83,12 @@ fn svg(st: &CityStreets, widths: [u32; 3]) -> String {
             .collect();
         out += &format!("<polygon points='{}' fill='{fill}'/>\n", pts.join(" "));
     }
+    for (ways, colour) in [(&st.canals, "#7fb3d5"), (&st.rails, "#6b6b6b")] {
+        for w in ways {
+            let pts: Vec<String> = w.pts.iter().map(|q| format!("{},{}", q.0, q.1)).collect();
+            out += &format!("<polyline points='{}' fill='none' stroke='{colour}' stroke-width='{}'/>\n", pts.join(" "), w.width_dm);
+        }
+    }
     for p in &st.plots {
         let rect = |w: f64, d: f64, cx: f64, cy: f64| {
             let f = (f64::from(p.front_deg)).to_radians();

@@ -53,6 +53,25 @@ pub enum HallYard {
     Right,
 }
 
+/// A canal and a railway line through a town: each runs straight along the
+/// building grid past the centre, with one stretch at 45 degrees. A town
+/// has one from `min_population` on (0: never); it lies `offset_permille`
+/// (least, most) of the town radius from the centre.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeGen {
+    pub canal: MadeWayGen,
+    pub rail: MadeWayGen,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MadeWayGen {
+    pub min_population: u32,
+    pub width_m: u32,
+    pub offset_permille: (u32, u32),
+}
+
 /// Streets, blocks and plots of a city: the streets run along the rows
 /// and columns of the building grid, the faces of the network are the
 /// blocks and plots line their edges. Width-like triples are (lane, street, main road).
@@ -124,6 +143,9 @@ pub struct StreetGen {
     pub stall_m2: u32,
     /// Widest river a bridge crosses.
     pub bridge_max_m: u32,
+    /// Canal and railway line that are part of the plan of larger towns.
+    #[serde(default)]
+    pub made: MadeGen,
     /// Road width including pavements.
     pub width_m: (u32, u32, u32),
     /// Land steeper than this from one side of a block to the other
