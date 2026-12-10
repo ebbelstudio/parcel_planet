@@ -98,6 +98,12 @@ pub struct WorldStyle {
     pub furniture: FurnitureStyle,
     pub signals: SignalStyle,
     pub build_grid: BuildGridStyle,
+    /// How far each class of object is drawn, metres from the camera
+    /// (`docs/specs/zoomstufen-und-kamera.md`).
+    pub view_ranges: viewrange::ViewRanges,
+    /// Model id prefix to class of `view_ranges`, first match wins; a model
+    /// without a match is drawn at every distance.
+    pub view_models: Vec<(String, String)>,
 }
 
 /// Grid overlay and pointer of the build mode (world::build_grid).
@@ -585,7 +591,24 @@ impl WorldStyle {
     pub const SOURCE: &'static str = include_str!("../../world-style.ron");
 
     pub fn builtin() -> Result<Self, String> {
-        ron::from_str(Self::SOURCE).map_err(|e| format!("world-style.ron: {e}"))
+        let style: Self = ron::from_str(Self::SOURCE).map_err(|e| format!("world-style.ron: {e}"))?;
+        style.view_ranges.check().map_err(|e| format!("world-style.ron: {e}"))?;
+        if let Some((prefix, class)) = style.view_models.iter().find(|(_, c)| !style.view_ranges.classes.contains_key(c)) {
+            return Err(format!("world-style.ron: view_models: {prefix} names the unknown class {class}"));
+        }
+        Ok(style)
+    }
+
+    /// Class of `view_ranges` a model is drawn by.
+    pub fn view_class(&self, model: &str) -> Option<&str> {
+        self.view_models.iter().find(|(prefix, _)| model.starts_with(prefix.as_str())).map(|(_, c)| c.as_str())
+    }
+
+    /// Components that draw the meshes of `model` by its class's distances.
+    /// No class has a simpler stand-in yet, so the full model stays up to
+    /// the class's last distance.
+    pub fn view_tag(&self, model: &str) -> Option<viewrange::Tag> {
+        self.view_ranges.tag(self.view_class(model)?, viewrange::Step::Whole)
     }
 
     /// The model drawn for `id`: its stand-in from `model_swap` (the longest
@@ -642,6 +665,30 @@ impl Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn models_are_drawn_by_the_distances_of_their_class() {
+        let style = WorldStyle::builtin().unwrap();
+        // the first matching prefix decides
+        assert_eq!(style.view_class("nat_tree_c"), Some("trees"));
+        assert_eq!(style.view_class("nat_flowers_a"), Some("small_props"));
+        assert_eq!(style.view_class("nat_flower_daisy_a"), Some("ground_cover"));
+        assert_eq!(style.view_class("nat_rock_b"), Some("bushes_rocks"));
+        assert_eq!(style.view_class("prop_bench_a"), Some("street_furniture"));
+        assert_eq!(style.view_class("veh_truck_tractor_a"), Some("heavy_vehicles"));
+        assert_eq!(style.view_class("veh_car_compact_a"), Some("cars"));
+        // buildings wait for their stand-ins
+        assert_eq!(style.view_class("bld_house_a"), None);
+        assert!(style.view_tag("bld_house_a").is_none());
+        // without a stand-in the model stays to its class's last distance
+        // and fades out over the next 15 percent
+        let (_, range) = style.view_tag("veh_car_compact_a").unwrap();
+        assert_eq!(range.end_margin, 3000.0..3450.0);
+        let (_, range) = style.view_tag("prop_bench_a").unwrap();
+        assert_eq!(range.end_margin, 600.0..690.0);
+        // the distances of the spec the other threads build on
+        assert_eq!(style.view_ranges.classes["buildings"], [600.0, 2000.0, 8000.0, 40000.0]);
+    }
 
     #[test]
     fn style_parses_and_uses_only_palette_colours() {

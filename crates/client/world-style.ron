@@ -472,4 +472,46 @@ WorldStyle(
         radius_m: 350000.0,
         land_deg: 22.0,
     ),
+    // How far each class of object is drawn, metres from the camera to the
+    // object (docs/specs/zoomstufen-und-kamera.md): up to the first distance
+    // the full object, then one simpler stand-in per further distance, then
+    // nothing. Every change fades over fade_share of its distance. Where a
+    // stand-in is not built yet the full object stays to the last distance.
+    view_ranges: (
+        fade_share: 0.15,
+        classes: {
+            "figures": [300.0, 400.0],
+            "small_props": [250.0],
+            "ground_cover": [150.0],
+            "street_furniture": [600.0],
+            "markings": [600.0, 1500.0],
+            "fences": [400.0, 1500.0],
+            "bushes_rocks": [400.0, 1500.0],
+            "cars": [800.0, 3000.0],
+            "heavy_vehicles": [3000.0, 15000.0],
+            "trees": [300.0, 3000.0, 40000.0],
+            // full, half the triangles, body with roof, block body
+            "buildings": [600.0, 2000.0, 8000.0, 40000.0],
+            "landmarks": [2000.0, 25000.0, 150000.0],
+            "city_streets": [2000.0, 15000.0, 40000.0],
+            "trunk_routes": [2000.0, 40000.0, 400000.0],
+            "fields": [250.0, 150000.0],
+            "water": [2500.0, 8000.0],
+        },
+    ),
+    // Model id prefix to class, first match wins. Buildings have no entry
+    // yet: they stay at every distance until their stand-ins are built.
+    view_models: [
+        ("nat_tree", "trees"),
+        ("nat_grass", "small_props"), ("nat_flowers", "small_props"), ("nat_fern", "small_props"),
+        ("nat_mushroom", "small_props"), ("nat_stones", "small_props"), ("nat_log", "small_props"),
+        ("nat_stump", "small_props"), ("nat_flower_", "ground_cover"),
+        ("nat_", "bushes_rocks"),
+        ("prop_flowerbed", "small_props"), ("prop_garden_set", "small_props"), ("prop_planter", "small_props"),
+        ("prop_doghouse", "small_props"), ("prop_trash_bin", "small_props"), ("prop_log_pile", "small_props"),
+        ("prop_", "street_furniture"),
+        ("veh_truck", "heavy_vehicles"), ("veh_ship", "heavy_vehicles"), ("veh_train", "heavy_vehicles"),
+        ("veh_plane", "heavy_vehicles"),
+        ("veh_", "cars"),
+    ],
 )

@@ -112,7 +112,7 @@ pub struct SignalStats {
 
 /// Matches the drawn lights to the game's signals and puts a hidden glowing
 /// lamp on each lens.
-pub fn spawn(world: &mut World, link: &GameLink, heads: Vec<SignalHead>, frame: super::frame::WorldFrame, style: &SignalStyle) {
+pub fn spawn(world: &mut World, link: &GameLink, heads: Vec<SignalHead>, frame: super::frame::WorldFrame, style: &SignalStyle, tag: Option<viewrange::Tag>) {
     let signals = link.query("junction.signals", &json!({"city": link.city})).map(|v| read(&v)).unwrap_or_default();
     let materials: Vec<Handle<StandardMaterial>> = {
         let colors: Vec<Color> = style.colors.iter().map(|c| world.resource::<Palette>().get(c)).collect();
@@ -137,7 +137,11 @@ pub fn spawn(world: &mut World, link: &GameLink, heads: Vec<SignalHead>, frame: 
             stats.junctions.push(j);
         }
         let lamps = [0, 1, 2].map(|i| {
-            world.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(materials[i].clone()), Transform::from_translation(h.lamps[i]), Visibility::Hidden)).id()
+            let mut lamp = world.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(materials[i].clone()), Transform::from_translation(h.lamps[i]), Visibility::Hidden));
+            if let Some(tag) = &tag {
+                lamp.insert(tag.clone());
+            }
+            lamp.id()
         });
         world.spawn(Light { plan, lamps, lit: None });
     }

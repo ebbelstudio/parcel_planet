@@ -271,6 +271,7 @@ pub fn spawn_waiting(
     waiting: Query<(Entity, &WantsModel, Option<&Tint>), Without<ModelSpawned>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut tints: Local<TintCache>,
+    style: Res<super::style::WorldStyle>,
 ) {
     for (entity, want, tint) in &waiting {
         library.request(&want.id, &assets);
@@ -309,6 +310,9 @@ pub fn spawn_waiting(
                 ((Mesh3d(part.mesh.clone()), MeshMaterial3d(material), part.transform), wheel, door)
             })
             .collect();
+        // drawn by the distances of the model's class; the range sits on
+        // every mesh, it does not pass down from the parent
+        let tag = style.view_tag(&want.id);
         // travellers may be despawned by commands of the same frame: then
         // there is nothing to attach the parts to
         commands.entity(entity).queue_silenced(move |mut e: EntityWorldMut| {
@@ -316,6 +320,9 @@ pub fn spawn_waiting(
             e.with_children(|c| {
                 for (bundle, wheel, door) in parts {
                     let mut child = c.spawn(bundle);
+                    if let Some(t) = &tag {
+                        child.insert(t.clone());
+                    }
                     if let Some(w) = wheel {
                         child.insert(w);
                     }
@@ -348,6 +355,14 @@ impl StaticInstances {
 /// Material name of the tintable part of flower models (asset pipeline).
 pub const PETAL: &str = "petal";
 
+/// Spawns a batch of mesh entities, drawn by `tag`'s distances if given.
+fn spawn_tagged<B: Bundle<Effect: bevy::ecs::bundle::NoBundleEffect>>(commands: &mut Commands, batch: Vec<B>, tag: Option<viewrange::Tag>) {
+    match tag {
+        Some(tag) => commands.spawn_batch(batch.into_iter().map(move |b| (b, tag.clone())).collect::<Vec<_>>()),
+        None => commands.spawn_batch(batch),
+    }
+}
+
 pub fn spawn_static(
     mut commands: Commands,
     mut library: ResMut<ModelLibrary>,
@@ -355,6 +370,7 @@ pub fn spawn_static(
     mut pending: ResMut<StaticInstances>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut petals: Local<HashMap<[u8; 4], Handle<StandardMaterial>>>,
+    style: Res<super::style::WorldStyle>,
 ) {
     if pending.by_model.is_empty() && pending.tinted.is_empty() {
         return;
@@ -369,6 +385,7 @@ pub fn spawn_static(
         let Some(model) = library.get(id) else {
             continue;
         };
+        let tag = style.view_tag(id);
         let mut batch = Vec::with_capacity(list.len() * model.parts.len());
         for (t, color) in list {
             let petal = petals
@@ -397,7 +414,7 @@ pub fn spawn_static(
                 ));
             }
         }
-        commands.spawn_batch(batch);
+        spawn_tagged(&mut commands, batch, tag);
     }
     for id in done_tinted {
         if let Some(list) = pending.tinted.remove(&id) {
@@ -426,7 +443,7 @@ pub fn spawn_static(
                 })
             })
             .collect();
-        commands.spawn_batch(batch);
+        spawn_tagged(&mut commands, batch, style.view_tag(id));
     }
     for id in done {
         if let Some(list) = pending.by_model.remove(&id) {

@@ -1,0 +1,15 @@
+[package]
+name = "viewrange"
+description = "How far each class of object is drawn for Bevy games: distances to the camera as data, cross-faded visibility ranges, a tally per class for tests. No game knowledge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy.workspace = true
+serde.workspace = true
+serde_json.workspace = true

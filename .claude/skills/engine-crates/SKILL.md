@@ -25,6 +25,7 @@ Ein Schritt je Merge, nur wenn kein Thread gerade im betroffenen Bereich arbeite
 4. `engine/planet`, `engine/grid`, `engine/blueprint` (erledigt 09.12.; nur die Ordner verschoben, Crate-Namen geblieben)
 5. `engine/townkit` (erledigt 09.12.): Stadtanlage (Straßennetz, Blöcke, Grundstücke, Straßennamen), Straßengraph, Gehwege, Parken, Verkehr, Busse und Fußgänger; die Parameter (`StreetGen`, `TrafficBalance` usw.) liegen in `engine/townkit/src/params.rs`, `content` reicht sie weiter. Den Boden gibt das Spiel über das Trait `SiteGround` (in Parcel Planet `TownGround` in `crates/sim/src/terrain.rs`). `sim` reicht die Module unter den alten Pfaden weiter. Ortszeit bleibt in `sim`, sie hängt an Uhr und Weltkugel.
 7. `engine/orbitcam` (erledigt 09.12.): Orbit-Kamera vom Straßenzoom bis Orbit, Eingabe, Grenzen; das Spiel gibt die Pan-Funktion (Kugel) und die Platzierung über dem Gelände. Offen: Minimap-Kugel als Bevy-Teil (hängt an Spielabfragen und UI-Kit).
+8. `engine/viewrange` (10.12.): Sichtweiten je Objektklasse als Daten, Bevys `VisibilityRange` daraus, Zählung je Klasse; das Spiel gibt die Tabelle und die Zuordnung der Modelle.
 6. `engine/ui_kit` (erledigt; das Spiel gibt seine Tokens aus `crates/client/tokens.ron` herein, Firmen- und Staatsfarben heißen im Kit Team und Region)
 
 Eigenes Repo erst, wenn ein zweites Spiel startet (`git subtree split --prefix=engine`).
