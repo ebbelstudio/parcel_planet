@@ -5,6 +5,7 @@
 //! (`protocol::chain::OWNERS`, `docs/katalog.md`).
 
 mod autofit;
+pub mod contents;
 mod cost;
 mod model;
 pub mod plan;
