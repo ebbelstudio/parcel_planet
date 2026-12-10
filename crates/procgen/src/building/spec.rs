@@ -242,6 +242,9 @@ pub struct Shop {
     /// `house.loaf_step`; none = `house.loaf_spacing` (rolled shops).
     #[serde(default)]
     pub goods_spacing: Option<f32>,
+    /// Dark glass over the display windows instead of a view into the shop.
+    #[serde(default)]
+    pub glazed: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

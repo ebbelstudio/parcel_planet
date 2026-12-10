@@ -702,8 +702,19 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
         }
         outer.relief(pa, 0.0, pb, riser, 0.06, if s.style == ShopStyle::Modern { c.rail } else { surround });
         outer.opening(pa, riser, pb, head, depth, surround, surround);
-        // no pane: a lit shop room behind the frame, so one sees in
-        shop_room(f, c, pa, riser, pb, head);
+        if s.glazed {
+            // dark glass with a light top over the whole window: a shop one
+            // does not see into (street reference 05, house 1)
+            let start = f.m.positions.len();
+            f.panel(pa, riser, pb, head, 0.012, c.glass);
+            if let Some((p, tile)) = c.glass_pattern {
+                f.m.set_pattern(start, p, |q, _| [(q[0] - pa) / (pb - pa) * tile, (head - q[1]) / (head - riser) * tile]);
+            }
+            glint(f, c, pa, riser, pb, head, 0.016);
+        } else {
+            // no pane: a lit shop room behind the frame, so one sees in
+            shop_room(f, c, pa, riser, pb, head);
+        }
         f.relief(pa, riser, pa + 0.07, head, 0.05, frame);
         f.relief(pb - 0.07, riser, pb, head, 0.05, frame);
         f.relief(pa, head - 0.07, pb, head, 0.05, frame);
@@ -726,6 +737,9 @@ pub(crate) fn shop(f: &mut Facade, kit: &Kit, c: &Paint, s: &Shop, g: f32, w: f3
         }
         if s.cafe {
             cafe_room(f, kit, c, pa, riser, pb, head);
+            continue;
+        }
+        if s.glazed {
             continue;
         }
         // goods on shelves: a bakery's display steps up from just behind

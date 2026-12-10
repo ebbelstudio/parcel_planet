@@ -5,8 +5,8 @@
  "opposite": [
   {
    "id": "haus_01",
-   "x": -1.5,
-   "y": -10.6
+   "x": -2.5,
+   "y": -6.7
   }
  ],
  "camera": {
@@ -476,7 +476,8 @@
   {
    "model": "props:tree_medium_0",
    "x": 7.3,
-   "z": 10.6
+   "z": 10.6,
+   "scale": 0.72
   },
   {
    "model": "props:tree_grate",
@@ -486,7 +487,8 @@
   {
    "model": "props:tree_medium_2",
    "x": 15.1,
-   "z": 10.5
+   "z": 10.5,
+   "scale": 0.72
   },
   {
    "model": "props:tree_grate",
@@ -496,7 +498,8 @@
   {
    "model": "props:tree_medium_0",
    "x": 23.9,
-   "z": 10.3
+   "z": 10.3,
+   "scale": 0.72
   },
   {
    "model": "props:parcel_locker",
@@ -1521,6 +1524,126 @@
    "yaw": 90,
    "y": -0.13,
    "_": "light edge round the parking bay, 2 cm proud of the paving"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 3.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 13.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 23.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 33.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 43.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 53.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 63.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 73.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 83.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 93.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 103.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 113.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 123.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 133.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
+  },
+  {
+   "model": "props:paving_strip_10",
+   "x": 143.0,
+   "z": 13.9,
+   "y": -0.147,
+   "yaw": 90,
+   "_": "cobbled strip along the kerb beside the tram track, as on the reference"
   }
  ],
  "sun": [

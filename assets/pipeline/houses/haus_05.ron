@@ -27,7 +27,7 @@
     ),
     front: (
         axes: At([-3.2, -1.05, 1.05, 3.2]),
-        ground: Shop((style: Modern, from: -4.5, to: 4.5, door: 2.6, surround: true, piers: [])),
+        ground: Shop((style: Modern, from: -4.5, to: 4.5, door: 2.6, surround: true, piers: [], glazed: true)),
         window: Some((w: 1.0, h: 1.9, sill: 0.75, bars: Cross, surround: 0.12)),
         features: [
             Band(storey: 1, h: 0.34, depth: 0.24),

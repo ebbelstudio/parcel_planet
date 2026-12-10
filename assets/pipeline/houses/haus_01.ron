@@ -3,9 +3,9 @@
 // ground floor, steep tiled roof with dormers.
 // Keys of the house library: crates/procgen/src/building/spec.rs.
 (
-    w: 8.0,
+    w: 7.25,
     d: 11.0,
-    storeys: 5,
+    storeys: 4,
     ground_h: 3.6,
     storey_h: 3.0,
     knee: 0.5,
@@ -26,7 +26,7 @@
     ),
     front: (
         axes: At([-2.7, 0.0, 2.7]),
-        ground: Shop((style: Classic, from: -4.0, to: 1.4, door: -0.55, house_door: Some(2.7), surround: true, transom: true, piers: [])),
+        ground: Shop((style: Classic, from: -4.0, to: 1.4, door: -0.55, house_door: Some(2.7), surround: true, transom: true, piers: [], glazed: true)),
         window: Some((w: 1.0, h: 1.9, sill: 0.75, bars: Cross, surround: 0.12)),
         top: Some((w: 1.0, h: 1.75, sill: 0.75, bars: Cross, surround: 0.12)),
         features: [

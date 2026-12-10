@@ -2,7 +2,7 @@
 // brick, stepped gable to the street, bakery on the ground floor, slate roof.
 // Keys of the house library: crates/procgen/src/building/spec.rs.
 (
-    w: 8.0,
+    w: 8.75,
     d: 12.4,
     storeys: 4,
     ground_h: 4.4,
