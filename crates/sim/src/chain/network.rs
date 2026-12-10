@@ -168,6 +168,12 @@ pub fn key(p: PostCode) -> Key {
     Key((u64::from(p.country.0) << 32) | (u64::from(p.district) << 16) | u64::from(p.quarter))
 }
 
+/// The postal district of a code: routing works on districts, the street
+/// (`quarter`) only matters for the delivery tour.
+pub fn district(p: PostCode) -> PostCode {
+    PostCode { quarter: 0, ..p }
+}
+
 /// Postal code of a destination key.
 pub fn post_code(k: Key) -> PostCode {
     PostCode {
@@ -190,7 +196,7 @@ pub fn build(period: u64, sites: &[SiteNode], links: &[LinkSpec]) -> Result<time
     let mut keys: BTreeMap<Key, SiteId> = BTreeMap::new();
     for s in &sites {
         for &p in &s.serves {
-            keys.entry(key(p)).or_insert(s.site);
+            keys.entry(key(district(p))).or_insert(s.site);
         }
     }
     for (k, s) in keys {
@@ -253,7 +259,7 @@ pub fn next_on(
     objective: Objective,
 ) -> Next {
     let class = if express { CLASS_EXPRESS } else { CLASS_STANDARD };
-    let Ok(answer) = net.next_hop(node(site), key(code), ready.0, class, objective) else {
+    let Ok(answer) = net.next_hop(node(site), key(district(code)), ready.0, class, objective) else {
         return Next::Unreachable;
     };
     match answer.value.step {
@@ -511,6 +517,8 @@ mod tests {
         let at = |code| next_on(&net, SiteId(1), code, Tick(0), false, Objective::Earliest);
         assert_eq!(at(pc(10)), Next::Here);
         assert_eq!(at(pc(99)), Next::Unreachable);
+        // A street in a served district routes like its district.
+        assert_eq!(at(PostCode { quarter: 12, ..pc(10) }), Next::Here);
         // Without lines SB is not reachable but still has its key.
         let bare = build(WEEK, &[site(1, 10), site(2, 20)], &[]).unwrap();
         let row = next_on(&bare, SiteId(1), pc(20), Tick(0), false, Objective::Earliest);
@@ -620,6 +628,7 @@ mod tests {
         assert_eq!(post_code(key(p)), p);
         assert_eq!(line_of(link(LineId(41), true)), (LineId(41), true));
         assert!(key(pc(1)) < key(pc(2)));
+        assert_eq!(district(p), PostCode { quarter: 0, ..p });
     }
 
     #[test]
