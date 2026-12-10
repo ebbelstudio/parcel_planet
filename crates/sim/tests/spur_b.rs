@@ -394,3 +394,369 @@ fn b75_every_firm_rents_and_hires_by_the_same_rules() {
     assert_eq!(run(F1), run(F2));
     let _ = CityId(0);
 }
+
+// ----- stage 2: counter, queue, store, mailbox, locker, pickups -----
+
+use protocol::chain::{AcceptRefusal, ParcelStatus, Place};
+use protocol::{CitizenId, ParcelId};
+use sim::chain::counter::testkit as ck;
+use sim::chain::counter::{Arrival, NoRoom, Why};
+
+/// Citizens with money for postage, by id.
+fn payers(g: &Game, n: usize) -> Vec<CitizenId> {
+    let w = &g.state().citizens.wealth_cents;
+    (0..w.len() as u32)
+        .filter(|&i| w[i as usize] >= 100_000)
+        .filter(|&i| !g.state().chain.staff.jobs.contains_key(&CitizenId(i)))
+        .map(CitizenId)
+        .take(n)
+        .collect()
+}
+
+/// Step until `f` holds, at most two days.
+fn until(g: &mut Game, f: impl Fn(&Game) -> bool) -> Vec<EventEnvelope> {
+    let mut events = Vec::new();
+    for _ in 0..2 * g.clock().ticks_per_day {
+        if f(g) {
+            return events;
+        }
+        events.extend(g.step());
+    }
+    panic!("condition not reached in two days");
+}
+
+fn staffed(g: &Game, site: SiteId) -> bool {
+    info(g, site)["staffed_now"].as_u64().unwrap() > 0
+}
+
+/// A2 with one counter, staffed and open now.
+fn open_counter(g: &mut Game, cells: u32) -> SiteId {
+    let (site, _) = post_shop(g, F1);
+    tk::with_contents(g, site, tk::post_shop(1, cells));
+    accepted(hire(g, F1, site, 0));
+    until(g, |g| staffed(g, site));
+    site
+}
+
+fn accepted_parcels(events: &[EventEnvelope]) -> Vec<ParcelId> {
+    events
+        .iter()
+        .filter_map(|e| match e.event {
+            Event::ParcelAccepted { parcel, .. } => Some(parcel),
+            _ => None,
+        })
+        .collect()
+}
+
+fn state(g: &Game, p: ParcelId) -> ParcelStatus {
+    g.state().chain.parcel.get(p).unwrap().state
+}
+
+fn turned_away(g: &Game, c: CitizenId) -> Option<Why> {
+    g.state().chain.counter.turned_away.iter().rev().find(|t| t.citizen == c).map(|t| t.why)
+}
+
+#[test]
+fn b27_b29_b31_b33_the_counter_serves_in_order_of_arrival() {
+    let mut g = tb();
+    let site = open_counter(&mut g, 40);
+    let c = payers(&g, 3);
+    let p0 = ck::parcel(&mut g, c[0], F1, "s", &[]);
+    let p1 = ck::parcel(&mut g, c[1], F1, "m", &[]);
+    let p2 = ck::parcel(&mut g, c[1], F1, "xs", &[]);
+    let p3 = ck::parcel(&mut g, c[2], F1, "letter", &[]);
+    for (who, ps) in [(c[0], vec![p0]), (c[1], vec![p1, p2]), (c[2], vec![p3])] {
+        assert_eq!(ck::arrive(&mut g, who, site, &ps), Arrival::Queued);
+    }
+    // one visit each; the second arrival does not queue again
+    assert_eq!(ck::arrive(&mut g, c[0], site, &[p0]), Arrival::Nothing);
+    g.step();
+    assert_eq!(info(&g, site)["queue"], json!([c[1], c[2]]));
+    assert_eq!(info(&g, site)["serving"], json!([c[0]]));
+    let events = until(&mut g, |g| state(g, p3) == ParcelStatus::Accepted);
+    assert_eq!(accepted_parcels(&events), vec![p0, p1, p2, p3]);
+    assert_eq!(info(&g, site)["backlog"], 0);
+    for p in [p0, p1, p2, p3] {
+        assert_eq!(g.state().chain.parcel.get(p).unwrap().at, Place::Store(site));
+    }
+    // S 1 + M 2 + XS 1 + one cell of letters
+    assert_eq!(info(&g, site)["store_used"], 5);
+    let postage = events
+        .iter()
+        .filter(|e| matches!(e.event, Event::MoneyTransferred { reason: MoneyReason::Postage, .. }))
+        .count();
+    assert_eq!(postage, 4);
+    // no commission at an own counter
+    assert!(!events.iter().any(|e| matches!(e.event, Event::MoneyTransferred { reason: MoneyReason::Commission, .. })));
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
+}
+
+#[test]
+fn b28_service_time_is_tier_plus_add_ons() {
+    let mut g = tb();
+    let c = payers(&g, 1)[0];
+    let plain = ck::parcel(&mut g, c, F1, "m", &[]);
+    let fragile = ck::parcel(&mut g, c, F1, "m", &["fragile"]);
+    let r = sim::chain::site::rules();
+    let secs = |t: &str| r.service_seconds_by_tier.iter().find(|x| x.tier.as_str() == t).unwrap().seconds as u64;
+    let add = r.service_seconds_by_add_on.iter().find(|x| x.add_on.as_str() == "fragile").unwrap().seconds as u64;
+    let spt = 10;
+    assert_eq!(sim::chain::counter::service_ticks(&g, &[plain]), secs("m").div_ceil(spt));
+    assert_eq!(sim::chain::counter::service_ticks(&g, &[plain, fragile]), (2 * secs("m") + add).div_ceil(spt));
+}
+
+#[test]
+fn b12_b13_a_kiosk_counter_earns_the_operator_a_commission() {
+    let mut g = tb();
+    let k = kiosk(&g);
+    let site = rent(&mut g, F1, k, RentKind::Counter);
+    tk::with_contents(&mut g, site, tk::post_shop(1, 40));
+    until(&mut g, |g| staffed(g, site));
+    let c = payers(&g, 1)[0];
+    let p = ck::parcel(&mut g, c, F1, "s", &[]);
+    assert_eq!(ck::arrive(&mut g, c, site, &[p]), Arrival::Queued);
+    let events = until(&mut g, |g| state(g, p) == ParcelStatus::Accepted);
+    let fee = events
+        .iter()
+        .find_map(|e| match &e.event {
+            Event::MoneyTransferred { reason: MoneyReason::Commission, amount, from, .. } => Some((from.clone(), amount.0)),
+            _ => None,
+        })
+        .expect("commission");
+    assert_eq!(fee, (Account::Firm(F1), sim::chain::site::rules().counter_commission_cents));
+}
+
+#[test]
+fn b35_without_money_nothing_is_accepted() {
+    let mut g = tb();
+    let site = open_counter(&mut g, 40);
+    let c = payers(&g, 1)[0];
+    let p = ck::parcel(&mut g, c, F1, "xl", &[]);
+    ck::with_wealth(&mut g, c, 0);
+    ck::arrive(&mut g, c, site, &[p]);
+    until(&mut g, |g| turned_away(g, c).is_some());
+    assert_eq!(turned_away(&g, c), Some(Why::CannotPay));
+    assert_eq!(state(&g, p), ParcelStatus::Created);
+    assert_eq!(g.state().citizens.wealth_cents[c.index()], 0);
+}
+
+#[test]
+fn b39_b40_a_full_store_refuses_per_shipment() {
+    let mut g = tb();
+    let site = open_counter(&mut g, 1);
+    let c = payers(&g, 1)[0];
+    let m = ck::parcel(&mut g, c, F1, "m", &[]);
+    let letter = ck::parcel(&mut g, c, F1, "letter", &[]);
+    ck::arrive(&mut g, c, site, &[m, letter]);
+    let events = until(&mut g, |g| turned_away(g, c).is_some());
+    assert_eq!(turned_away(&g, c), Some(Why::Refused(AcceptRefusal::StoreFull)));
+    assert_eq!(state(&g, m), ParcelStatus::Created);
+    assert_eq!(state(&g, letter), ParcelStatus::Accepted);
+    assert!(events.iter().any(|e| matches!(e.event, Event::ParcelAcceptRejected { reason: AcceptRefusal::StoreFull, parcel, .. } if parcel == m)));
+}
+
+#[test]
+fn b45_b68_nobody_at_the_counter_means_closed() {
+    let mut g = tb();
+    let (site, _) = post_shop(&mut g, F1);
+    let c = payers(&g, 1)[0];
+    let p = ck::parcel(&mut g, c, F1, "s", &[]);
+    // nobody hired: closed even in opening hours
+    assert_eq!(ck::arrive(&mut g, c, site, &[p]), Arrival::Away(Why::Closed));
+    assert_eq!(state(&g, p), ParcelStatus::Created);
+}
+
+#[test]
+fn b32_who_waits_too_long_leaves() {
+    let mut g = tb();
+    let site = open_counter(&mut g, 400);
+    let c = payers(&g, 40);
+    for &who in &c {
+        let p = ck::parcel(&mut g, who, F1, "xl", &["valuable"]);
+        ck::arrive(&mut g, who, site, &[p]);
+    }
+    let patience = g.clock().minutes_to_ticks(u64::from(sim::chain::site::rules().queue_patience_minutes));
+    for _ in 0..=patience + 1 {
+        g.step();
+    }
+    let left = g.state().chain.counter.turned_away.iter().filter(|t| t.why == Why::Patience).count();
+    assert!(left > 0, "nobody left the queue");
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
+}
+
+#[test]
+fn b48_b49_b60_mailbox_takes_letters_only_at_any_hour() {
+    let mut g = tb();
+    let (site, _) = post_shop(&mut g, F1);
+    tk::with_contents(&mut g, site, sim::chain::site::Contents { mailboxes: 1, ..Default::default() });
+    let c = payers(&g, 1)[0];
+    let letter = ck::parcel(&mut g, c, F1, "letter", &[]);
+    let (r, events) = ck::drop_in(&mut g, c, site, letter);
+    assert_eq!(r, Ok(()));
+    assert!(events.iter().any(|e| matches!(e, Event::ParcelAccepted { .. })));
+    assert_eq!(g.state().chain.parcel.get(letter).unwrap().at, Place::Part { site, part: sim::chain::counter::MAILBOX });
+    let parcel = ck::parcel(&mut g, c, F1, "s", &[]);
+    assert_eq!(ck::drop_in(&mut g, c, site, parcel).0, Err(Why::Refused(AcceptRefusal::LettersOnly)));
+    let valuable = ck::parcel(&mut g, c, F1, "letter", &["valuable"]);
+    assert_eq!(ck::drop_in(&mut g, c, site, valuable).0, Err(Why::CounterOnly));
+    // F2's letter does not go into F1's mailbox
+    let other = ck::parcel(&mut g, c, F2, "letter", &[]);
+    assert!(ck::drop_in(&mut g, c, site, other).0.is_err());
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
+}
+
+#[test]
+fn b50_a_full_mailbox_refuses() {
+    let mut g = tb();
+    let (site, _) = post_shop(&mut g, F1);
+    tk::with_contents(&mut g, site, sim::chain::site::Contents { mailboxes: 1, ..Default::default() });
+    let c = payers(&g, 1)[0];
+    let room = sim::chain::site::rules().mailbox_letters;
+    for _ in 0..room {
+        let l = ck::parcel(&mut g, c, F1, "letter", &[]);
+        ck::with_wealth(&mut g, c, 1_000_000);
+        assert_eq!(ck::drop_in(&mut g, c, site, l).0, Ok(()));
+    }
+    let l = ck::parcel(&mut g, c, F1, "letter", &[]);
+    assert_eq!(ck::drop_in(&mut g, c, site, l).0, Err(Why::Refused(AcceptRefusal::MailboxFull)));
+}
+
+#[test]
+fn b55_b57_the_locker_takes_the_smallest_fitting_compartment() {
+    let mut g = tb();
+    let (site, _) = post_shop(&mut g, F1);
+    tk::with_contents(&mut g, site, sim::chain::site::Contents { lockers: 1, ..Default::default() });
+    let c = payers(&g, 1)[0];
+    let r = sim::chain::site::rules();
+    let count = |t: &str| r.locker_compartments.iter().find(|x| x.tier.as_str() == t).unwrap().count;
+    // all M, then all L, then XL compartments take M parcels
+    let fit = count("m") + count("l") + count("xl");
+    for _ in 0..fit {
+        let p = ck::parcel(&mut g, c, F1, "m", &[]);
+        ck::with_wealth(&mut g, c, 1_000_000);
+        assert_eq!(ck::drop_in(&mut g, c, site, p).0, Ok(()));
+    }
+    let p = ck::parcel(&mut g, c, F1, "m", &[]);
+    assert_eq!(ck::drop_in(&mut g, c, site, p).0, Err(Why::Refused(AcceptRefusal::LockerFull)));
+    // a smaller one still fits
+    let xs = ck::parcel(&mut g, c, F1, "xs", &[]);
+    assert_eq!(ck::drop_in(&mut g, c, site, xs).0, Ok(()));
+    assert_eq!(info(&g, site)["locker"], fit + 1);
+}
+
+#[test]
+fn b58_b59_pickups_wait_in_the_locker_and_go_back_after_days() {
+    let mut g = tb();
+    let (site, _) = post_shop(&mut g, F1);
+    tk::with_contents(&mut g, site, sim::chain::site::Contents { lockers: 1, ..Default::default() });
+    let c = payers(&g, 3);
+    let p = ck::parcel_to(&mut g, c[2], c[0], F1, "s", &[]);
+    ck::out_for_delivery(&mut g, p, c[1]);
+    assert!(matches!(ck::put_for_pickup(&mut g, p, site, c[0]), Ok(Place::Part { .. })));
+    assert_eq!(info(&g, site)["pickups"], 1);
+    assert_eq!(ck::collect(&mut g, c[1], site), vec![]);
+    assert_eq!(ck::collect(&mut g, c[0], site), vec![p]);
+    assert_eq!(state(&g, p), ParcelStatus::Delivered);
+    assert_eq!(info(&g, site)["locker"], 0);
+
+    // not picked up: back after the pickup days
+    let q = ck::parcel_to(&mut g, c[2], c[0], F1, "s", &[]);
+    ck::out_for_delivery(&mut g, q, c[1]);
+    ck::put_for_pickup(&mut g, q, site, c[0]).unwrap();
+    let events = ck::expire_pickups_now(&mut g);
+    assert!(events.iter().any(|e| matches!(e, Event::ParcelReturned { parcel, .. } if *parcel == q)));
+    assert_eq!(state(&g, q), ParcelStatus::Returned);
+    assert_eq!(info(&g, site)["pickups"], 0);
+    // a tour takes it back out
+    assert_eq!(ck::take(&mut g, site, &[q, q], c[1]), vec![q]);
+    assert_eq!(info(&g, site)["locker"], 0);
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
+}
+
+#[test]
+fn b61_b62_valuables_wait_at_the_counter() {
+    let mut g = tb();
+    let site = open_counter(&mut g, 40);
+    tk::with_contents(&mut g, site, sim::chain::site::Contents { lockers: 1, ..tk::post_shop(1, 40) });
+    let c = payers(&g, 3);
+    let p = ck::parcel_to(&mut g, c[2], c[0], F1, "s", &["valuable"]);
+    ck::out_for_delivery(&mut g, p, c[1]);
+    assert_eq!(ck::put_for_pickup(&mut g, p, site, c[0]), Ok(Place::Store(site)));
+    until(&mut g, |g| staffed(g, site));
+    assert_eq!(ck::arrive(&mut g, c[0], site, &[]), Arrival::Queued);
+    let events = until(&mut g, |g| state(g, p) == ParcelStatus::Delivered);
+    // no postage and no commission for a pickup
+    assert!(!events.iter().any(|e| matches!(e.event, Event::MoneyTransferred { reason: MoneyReason::Postage | MoneyReason::Commission, .. })));
+    assert_eq!(info(&g, site)["store_used"], 0);
+}
+
+#[test]
+fn b63_no_room_leaves_the_shipment_with_the_carrier() {
+    let mut g = tb();
+    let (site, _) = post_shop(&mut g, F1);
+    tk::with_contents(&mut g, site, tk::post_shop(1, 0));
+    let c = payers(&g, 2);
+    let p = ck::parcel(&mut g, c[0], F1, "s", &[]);
+    ck::out_for_delivery(&mut g, p, c[1]);
+    assert_eq!(ck::put_for_pickup(&mut g, p, site, c[0]), Err(NoRoom::Full));
+    assert_eq!(g.state().chain.parcel.get(p).unwrap().at, Place::Citizen(c[1]));
+}
+
+#[test]
+fn b42_b43_take_never_more_than_is_there_and_the_store_is_checked() {
+    let mut g = tb();
+    let site = open_counter(&mut g, 40);
+    let c = payers(&g, 2);
+    let p = ck::parcel(&mut g, c[0], F1, "s", &[]);
+    ck::arrive(&mut g, c[0], site, &[p]);
+    until(&mut g, |g| state(g, p) == ParcelStatus::Accepted);
+    let stranger = ck::parcel(&mut g, c[0], F1, "s", &[]);
+    assert_eq!(ck::take(&mut g, site, &[p, p, stranger], c[1]), vec![p]);
+    assert_eq!(info(&g, site)["store_used"], 0);
+    assert!(g.check_invariants().is_empty());
+    // back from the tour into the store
+    assert_eq!(ck::put_back(&mut g, p, site), Ok(()));
+    assert_eq!(sim::chain::counter::store(&g, site), &[p]);
+    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
+    assert_eq!(ck::take(&mut g, site, &[p], c[1]), vec![p]);
+    ck::break_store(&mut g, site, stranger);
+    assert!(g.check_invariants().iter().any(|v| v.code == "E-SIM-0012"));
+}
+
+#[test]
+fn b87_an_accepted_shipment_is_not_taken_twice() {
+    let mut g = tb();
+    let site = open_counter(&mut g, 40);
+    let c = payers(&g, 1)[0];
+    let p = ck::parcel(&mut g, c, F1, "s", &[]);
+    ck::arrive(&mut g, c, site, &[p]);
+    until(&mut g, |g| state(g, p) == ParcelStatus::Accepted);
+    assert_eq!(ck::arrive(&mut g, c, site, &[p]), Arrival::Nothing);
+}
+
+#[test]
+fn c18_delivery_vehicles_give_driver_posts() {
+    let mut g = tb();
+    let (site, _) = post_shop(&mut g, F1);
+    let n = |g: &Game| info(g, site)["posts"].as_array().unwrap().len();
+    let counters = n(&g);
+    tk::with_vehicles(&mut g, site, 2);
+    assert_eq!(n(&g), 3 * counters);
+    use sim::chain::staff::{PostKind, post_kind};
+    assert_eq!(post_kind(&g, site, PostId(0)), PostKind::Counter);
+    assert_eq!(post_kind(&g, site, PostId(counters as u32)), PostKind::Driver);
+    let events = accepted(hire(&mut g, F1, site, counters as u32));
+    let driver = events
+        .iter()
+        .find_map(|e| match e.event {
+            Event::StaffHired { citizen, .. } => Some(citizen),
+            _ => None,
+        })
+        .unwrap();
+    until(&mut g, |g| !sim::chain::staff::drivers_on_shift(g, site, g.tick()).is_empty());
+    assert_eq!(sim::chain::staff::drivers_on_shift(&g, site, g.tick()), vec![driver]);
+    let end = sim::chain::staff::shift_end(&g, site, driver, g.tick()).unwrap();
+    assert!(end > g.tick());
+    // the counter is not staffed by a driver
+    assert_eq!(info(&g, site)["staffed_now"], 0);
+}

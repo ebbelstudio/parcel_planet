@@ -69,6 +69,13 @@ pub struct SitesBalance {
     pub queue_patience_minutes: u32,
     pub queue_left_loyalty: u32,
     pub pickup_days: u32,
+    /// Store cells per parcel tier; letters by `letters_per_cell`.
+    pub store_cells_by_tier: Vec<TierCells>,
+    pub letters_per_cell: u32,
+    /// Compartments of one locker module per tier.
+    pub locker_compartments: Vec<TierCount>,
+    /// Letters a mailbox holds.
+    pub mailbox_letters: u32,
     /// What a site needs for each role (table "Rollen aus dem Inhalt").
     pub roles: RoleNeeds,
 }
@@ -99,6 +106,20 @@ pub struct AddOnSeconds {
     pub seconds: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TierCells {
+    pub tier: protocol::ParcelTierId,
+    pub cells: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TierCount {
+    pub tier: protocol::ParcelTierId,
+    pub count: u32,
+}
+
 const SITES_RON: &str = include_str!("../../../../balance/sites.ron");
 
 impl SitesBalance {
@@ -125,6 +146,12 @@ impl SitesBalance {
         }
         if self.kiosk_store_cells == 0 {
             out.push("kiosk_store_cells must be at least 1".into());
+        }
+        if self.letters_per_cell == 0 || self.mailbox_letters == 0 {
+            out.push("letters_per_cell and mailbox_letters must be at least 1".into());
+        }
+        if self.store_cells_by_tier.iter().any(|t| t.cells == 0) {
+            out.push("store_cells_by_tier must be at least 1".into());
         }
         if self.pickup_days == 0 {
             out.push("pickup_days must be at least 1".into());
@@ -390,6 +417,7 @@ pub(crate) fn set_contents(g: &mut Game, id: SiteId, contents: Contents) {
 }
 
 /// The fleet (track C) reports how many delivery vehicles a site has.
+#[allow(dead_code)] // called by track K
 pub(crate) fn set_delivery_vehicles(g: &mut Game, id: SiteId, vehicles: u16) {
     if let Some(s) = g.state.chain.site.sites.get_mut(&id) {
         s.contents.delivery_vehicles = vehicles;
@@ -398,6 +426,7 @@ pub(crate) fn set_delivery_vehicles(g: &mut Game, id: SiteId, vehicles: u16) {
 
 /// Track K: the first build session on a lot was cancelled (K-37). A site
 /// on an own lot with nothing in it and nobody hired disappears again.
+#[allow(dead_code)] // called by track K
 pub(crate) fn discard_unbuilt(g: &mut Game, id: SiteId) -> bool {
     let unbuilt = site(g, id).is_some_and(|s| {
         matches!(s.ground, Ground::OwnLot { .. }) && s.contents == Contents::default()
@@ -758,10 +787,9 @@ fn own_site(g: &Game, firm: FirmId, id: SiteId) -> Result<&Site, Reject> {
     }
 }
 
-/// True if no shipment and no customer is in the site. Shipments come with
-/// the acceptance at the counter (next stage of track B).
-fn is_empty(_g: &Game, _id: SiteId) -> bool {
-    true
+/// True if no shipment and no customer is in the site.
+fn is_empty(g: &Game, id: SiteId) -> bool {
+    super::counter::is_empty(g, id)
 }
 
 fn finish_close(g: &mut Game, id: SiteId, cause: Cause, out: &mut Out) {
@@ -795,8 +823,11 @@ pub(crate) fn query_site_info(g: &Game, args: &Value) -> Result<Value, QueryErro
         ..SiteInfoView::default()
     };
     if own {
+        use super::counter;
         view.store_capacity = s.contents.store_cells;
+        view.store_used = counter::store_used(g, id);
         view.posts = super::staff::post_rows(g, id);
+        view.backlog = counter::queue(g, id).len() as u32;
     }
     let mut v = serde_json::to_value(view).expect("views serialize");
     // fields of the view that the contract amendment of track 0 adds to
@@ -809,6 +840,17 @@ pub(crate) fn query_site_info(g: &Game, args: &Value) -> Result<Value, QueryErro
     v["closing"] = serde_json::json!(s.closing);
     if let Ground::RentedShop { area_m2, .. } = s.ground {
         v["area_m2"] = serde_json::json!(area_m2);
+    }
+    if own {
+        use super::counter;
+        v["queue"] = serde_json::json!(counter::queue(g, id));
+        v["staffed_now"] = serde_json::json!(super::staff::staffed_now(g, id, g.state.tick));
+        v["serving"] = serde_json::json!(counter::serving(g, id));
+        v["mailbox"] = serde_json::json!(counter::mailbox(g, id).len());
+        v["locker"] = serde_json::json!(counter::locker(g, id).len());
+        v["pickups"] = serde_json::json!(
+            g.state.chain.counter.pickups.values().filter(|w| w.site == id).count()
+        );
     }
     Ok(v)
 }
@@ -906,6 +948,11 @@ pub mod testkit {
     /// Put what track K would build into a site (until `grid.place` works).
     pub fn with_contents(g: &mut Game, site: SiteId, contents: Contents) {
         set_contents(g, site, contents);
+    }
+
+    /// Delivery vehicles of a site, as track K sets them.
+    pub fn with_vehicles(g: &mut Game, site: SiteId, vehicles: u16) {
+        set_delivery_vehicles(g, site, vehicles);
     }
 
     /// A post shop: `counters` counters with a customer door and `cells`
