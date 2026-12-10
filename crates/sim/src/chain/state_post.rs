@@ -111,10 +111,10 @@ pub fn aid_due(
     if cash >= rules.below_cents || record.grants >= rules.max_grants {
         return None;
     }
-    if let Some(last) = record.last_day {
-        if today < last.saturating_add(u32::from(rules.min_days_between)) {
-            return None;
-        }
+    if let Some(last) = record.last_day
+        && today < last.saturating_add(u32::from(rules.min_days_between))
+    {
+        return None;
     }
     let amount = rules.amount_cents.min(treasury);
     (amount > 0).then_some(amount)
