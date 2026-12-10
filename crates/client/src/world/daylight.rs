@@ -203,4 +203,30 @@ mod tests {
         let dusk = night_at(&s, 0.0);
         assert!(dusk > 0.4 && dusk < 0.6);
     }
+
+    /// The fill light is what sunlit ground throws back: it shines against the
+    /// sun and upwards, so walls in the shade get it and the ground gets none
+    /// (the shadow on the pavement is calibrated without it).
+    #[test]
+    fn the_fill_light_shines_against_the_sun_and_never_on_the_ground() {
+        let style = WorldStyle::builtin().unwrap();
+        assert!(style.fill_rise_deg > 0.0);
+        for azimuth in [0.0_f32, 75.0, 220.0, 310.0] {
+            let sun = Quat::from_euler(
+                EulerRot::YXZ,
+                azimuth.to_radians(),
+                -style.sun_elevation_deg.to_radians(),
+                0.0,
+            ) * Vec3::NEG_Z;
+            let fill = fill_rotation(azimuth, style.fill_rise_deg) * Vec3::NEG_Z;
+            assert!(sun.y < 0.0, "the sun shines down");
+            assert!(fill.y > 0.0, "the fill light rises: {fill}");
+            // level ground (normal up) faces away from it
+            assert!(Vec3::Y.dot(-fill) < 0.0);
+            // a wall turned away from the sun faces it
+            let shaded_wall = Vec3::new(sun.x, 0.0, sun.z).normalize();
+            assert!(shaded_wall.dot(-sun) < 0.0);
+            assert!(shaded_wall.dot(-fill) > 0.9);
+        }
+    }
 }
