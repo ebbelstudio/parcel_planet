@@ -395,45 +395,45 @@
    "y": -0.15
   },
   {
-   "model": "asset:../../../assets-tripo/assets/models/veh/veh_tram_a_v04.glb",
+   "model": "asset:veh/veh_tram_a_v04.glb",
    "x": 20.4,
    "z": 15.4,
    "yaw": 270,
    "firm": "#F2C230",
-   "_": "tram v04, read from the asset worktree until it is in main"
+   "_": "tram v04"
   },
   {
-   "model": "asset:../../../assets-tripo/assets/models/veh/veh_van_a_v02.glb",
+   "model": "asset:veh/veh_van_a_v02.glb",
    "x": 5.5,
    "z": 5.7,
    "yaw": 90,
    "firm": "#EE6C4D",
-   "_": "van v02, read from the asset worktree until it is in main; cargo doors from doors.json",
+   "_": "van v02; cargo doors from doors.json",
    "doors": "open"
   },
   {
-   "model": "asset:../../../assets-tripo/assets/models/veh/veh_van_b_v01.glb",
-   "x": 31.0,
-   "z": 7.2,
+   "model": "asset:veh/veh_van_b_v01.glb",
+   "x": 30.8,
+   "z": 8.8,
    "yaw": 290,
    "firm": "#5C86B8",
-   "_": "blue van in the parking bay (van_b v01, asset worktree until in main)"
+   "_": "blue van in the parking bay (van_b v01)"
   },
   {
-   "model": "asset:../../../assets-tripo/assets/models/veh/veh_car_poor_a_v03.glb",
-   "x": 34.6,
-   "z": 7.0,
+   "model": "asset:veh/veh_car_poor_a_v03.glb",
+   "x": 35.2,
+   "z": 8.8,
    "yaw": 290,
    "firm": "#F4F1EA",
-   "_": "light small car beside it (car_poor_a v03, asset worktree)"
+   "_": "light small car beside it (car_poor_a v03)"
   },
   {
-   "model": "asset:../../../assets-tripo/assets/models/veh/veh_car_mid_b_v03.glb",
+   "model": "asset:veh/veh_car_mid_b_v03.glb",
    "x": 9.5,
    "z": 21.5,
    "yaw": 270,
    "firm": "#5C86B8",
-   "_": "blue estate car on the far side (car_mid_b v03, asset worktree)"
+   "_": "blue estate car on the far side (car_mid_b v03)"
   },
   {
    "model": "props:tree_grate",
@@ -514,7 +514,7 @@
   },
   {
    "model": "props:post_lantern",
-   "x": 30.4,
+   "x": 27.3,
    "z": 9.0
   },
   {
@@ -885,9 +885,9 @@
   {
    "model": "props:cobbles_10x30",
    "x": 33,
-   "z": 8.2,
+   "z": 8.8,
    "y": 0.004,
-   "_": "parking bay"
+   "_": "parking bay, 3 m deep for cars parked at 20 degrees"
   },
   {
    "model": "props:cobbles_10x100",
