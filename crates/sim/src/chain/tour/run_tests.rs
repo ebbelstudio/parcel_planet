@@ -393,7 +393,7 @@ fn self_checks_find_broken_tours() {
 #[test]
 fn shift_end_sends_the_tour_home() {
     let mut t = town(true);
-    let r = t.residents(40);
+    let r = t.residents(80);
     for c in &r[1..] {
         t.parcel(r[0], *c, "s", false);
     }

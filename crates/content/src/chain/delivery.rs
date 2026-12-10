@@ -19,6 +19,9 @@ pub struct DeliveryBalance {
     /// Local minute after midnight when the dispatcher closes the day's
     /// tours; what arrives later goes with the next day's tour.
     pub tour_cutoff_minute: u16,
+    /// Factor from street time to game time for the work at a stop, smaller
+    /// than `street_slowdown` (Keith 10.12.2026, question 29).
+    pub stop_slowdown: u32,
     /// Times of the steps of a stop and of loading.
     pub times: StopTimes,
     /// What a driver carries in one walk from the vehicle to the door.
@@ -51,6 +54,7 @@ impl Default for DeliveryBalance {
     fn default() -> Self {
         Self {
             tour_cutoff_minute: 0,
+            stop_slowdown: 0,
             times: StopTimes::default(),
             carry: CarryLimit::default(),
             letters_per_crate: 0,
@@ -193,6 +197,7 @@ pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
         ("times.search_unsorted_ms", t.search_unsorted_ms),
         ("times.load_ms_per_parcel", t.load_ms_per_parcel),
         ("times.ring_ms", t.ring_ms),
+        ("stop_slowdown", d.stop_slowdown),
         ("times.door_wait_ms", t.door_wait_ms),
         ("times.hand_over_ms", t.hand_over_ms),
         ("times.drop_ms", t.drop_ms),

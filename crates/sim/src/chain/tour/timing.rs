@@ -3,8 +3,9 @@
 //! (C-17, C-27, C-29 to C-31, C-33, C-83).
 //!
 //! All times here are milliseconds of street time. The tour turns them
-//! into ticks with `to_ticks`, which applies `street_slowdown` (Keith,
-//! 10.12.2026, question 29: tours count fully in street time).
+//! into ticks with `to_ticks`, which applies `stop_slowdown` of
+//! `balance/delivery.ron` (Keith, 10.12.2026, question 29: an own, smaller
+//! factor for the work at a stop).
 
 use content::chain::delivery::{CarryLimit, StopTimes};
 use serde::{Deserialize, Serialize};

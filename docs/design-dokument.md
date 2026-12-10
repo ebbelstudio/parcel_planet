@@ -291,7 +291,7 @@ Zustelltour, wie sie die Simulation fährt (Spur C, 10.12.2026):
 - Ein Paket vor der Tür nimmt der Empfänger hinein, sobald er heimkommt. Regen schadet nach der Liegezeit (`rain` in `balance/delivery.ron`); dafür zahlt der Dienst eine Teilerstattung.
 - Der Fahrer kehrt vor Schichtende um; ausgefallene Stopps kommen zurück ins Lager und fahren am nächsten Tag.
 - Jede Zustellung ändert die Treue von Empfänger und Absender nach Laufzeit gegen Erwartung und Art der Zustellung; der Ruf eines Dienstes in einem Staat ist die mittlere Treue dort.
-- Alle Zeiten auf der Straße zählen in Straßenzeit (Faktor `street_slowdown`). Mit Faktor 30 dauert ein Stopp mit Übergabe etwa 30 Spielminuten, ein Fahrer schafft rund 12 Stopps je Schicht (Zahl zur Entscheidung bei Keith, Rückfrage 29).
+- Die Arbeit am Stopp zählt mit eigenem Faktor `stop_slowdown` (10) aus `balance/delivery.ron`, die Fahrt zwischen den Stopps mit `street_slowdown` aus `balance/traffic.ron`. Ein Stopp mit Übergabe dauert so etwa 10 Spielminuten, ein Fahrer schafft rund 32 Stopps in 7 Stunden (Keith, 10.12.2026, Rückfrage 29: vorerst der Vorschlag mit eigenem Tourfaktor).
 
 ### Fernverkehr
 

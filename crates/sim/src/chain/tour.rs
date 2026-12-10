@@ -562,7 +562,8 @@ fn quiet_move(
 // ----- driving and stops -----
 
 fn ticks(g: &Game, street_ms: u64) -> u64 {
-    timing::to_ticks(street_ms, g.rules.slow, g.rules.tick_ms)
+    let slow = u64::from(g.content.chain.delivery.stop_slowdown);
+    timing::to_ticks(street_ms, slow, g.rules.tick_ms)
 }
 
 fn drive_ticks(g: &Game, from: Option<WorldPos>, to: Option<WorldPos>) -> u64 {

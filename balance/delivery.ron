@@ -1,11 +1,15 @@
 // Spur C der Sendungskette: Touren und Zustellung an der Tür (docs/specs/sendungskette.md,
 // Abnahme docs/specs/sendungskette-abnahme/spur-c.md). Startwerte für das Balancing.
-// Zeiten in Millisekunden Straßenzeit: Auf der Uhr dauern sie street_slowdown-mal länger
-// (balance/traffic.ron), wie alles auf der Straße (Keith, 10.12.2026, Rückfrage 29).
+// Zeiten in Millisekunden Straßenzeit: Auf der Uhr dauern sie stop_slowdown-mal länger.
 DeliveryBalance(
     // Schluss am Morgen (Ortszeit, Minute nach Mitternacht): Was später ins Lager kommt,
     // fährt mit der Tour des nächsten Tages.
     tour_cutoff_minute: 360,
+    // Straßenzeit mal diesen Faktor ergibt die Spielzeit der Arbeit an einem Stopp: Ein Stopp
+    // mit Übergabe (rund 60 s Straßenzeit) dauert damit 10 Spielminuten, rund 32 Stopps in 7 Stunden
+    // Schicht (Keith, 10.12.2026, Rückfrage 29: „nimm erstmal deinen Vorschlag“).
+    // Die Fahrt zwischen den Stopps zählt weiter mit street_slowdown aus balance/traffic.ron.
+    stop_slowdown: 10,
     times: StopTimes(
         cargo_door_ms: 3000,
         search_ms: 5000,
