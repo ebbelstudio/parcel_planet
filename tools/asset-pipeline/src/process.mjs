@@ -153,7 +153,8 @@ export async function processModel(id, { rotateY: rotateOverride } = {}) {
   // --- texture: resize to 512 px and snap to palette ---------------------------
   const srcMat = tris.find((t) => textures.get(t.material))?.material;
   const srcImg = srcMat ? textures.get(srcMat) : null;
-  const size = style.post.texture_size;
+  // long models spread the texture over many metres and may ask for a larger one
+  const size = model.texture_size ?? style.post.texture_size;
   let snapped = null, png = null;
   if (srcImg) {
     const { data, info } = await sharp(srcImg.data, { raw: { width: srcImg.width, height: srcImg.height, channels: srcImg.channels } })
