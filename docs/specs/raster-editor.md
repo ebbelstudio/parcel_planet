@@ -70,14 +70,14 @@ In `content/grid_parts/fleet.ron`, baubar im Sortierzentrum und auf dem Fuhrpark
 ## Vorlagen
 
 - Jeder Aufbau oder Ausschnitt lässt sich als Vorlage speichern, benennen und auf ein anderes Grundstück oder Fahrzeug gleichen Typs anwenden. Das erfüllt die Regel aus dem Design: Was der Spieler zum dritten Mal tut, wird zur Vorlage.
-- Passt eine Vorlage nicht vollständig, zeigt der Editor die Konflikte und baut den passenden Teil.
+- Passt eine Vorlage nicht vollständig, zeigt der Editor die Konflikte und baut auf Knopfdruck den passenden Teil der Anlagen; nur er wird bezahlt.
 - Vorlagen sind Datendateien und lassen sich in Tests direkt laden.
 - Format (09.12.2026): Vorlagen und `grid.apply_blueprint` nutzen das gemeinsame Blaupausen-Format aus `engine/blueprint` (Bereiche in Zellen des Kugelrasters mit Ankerzeile und Spaltenzahl, Bauteile in 1-m-Schritten mit Drehung und Spiegelung, Text mit Prüfsumme). Prüfen vor dem Einfügen: Abfrage `blueprint.check`; eine Vorlage aus einem Grundstück: `blueprint.lots`; Standardparzellen: `blueprint.parcels` aus `content/standard_plots/`. Einfügen und Rückgängig als Kommandos kommen mit dem Editor-Thread.
 
 ## Simulation der Bänder
 
 - Förderbänder werden wie in Factorio als Abschnitte mit Warteschlangen berechnet, nicht pro Paket mit Physik.
-- Sichtbare Pakete auf Bändern sind reine Darstellung und folgen den Abschnitten. Unsichtbare Zentren rechnen nur Durchsatz.
+- Sichtbare Pakete auf Bändern sind reine Darstellung und folgen den Abschnitten. Zentren, die niemand ansieht, rechnen dieselbe Rechnung je Stück (Keith, 10.12.2026).
 - Fehlsortierung, Beschädigung und Diebstahl entstehen aus Bauqualität und Personal, nie zufällig ohne Ursache.
 
 ## Abnahme
