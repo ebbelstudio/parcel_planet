@@ -114,6 +114,7 @@ idle() {
 }
 
 ARCHIVE="$root/.worktree-archive"
+INTEGRATION="$root/.worktrees/integration"
 
 # Copies what git ignores in worktree $1 (except build output) out of it.
 # Fails when a copy fails, so that the worktree is kept.
@@ -265,9 +266,11 @@ for w in "$root"/.worktrees/*; do
 done
 git -C "$root" worktree prune
 
-# 2. Build folders of places nobody worked in for a while.
+# 2. Build folders of places nobody worked in for a while. The merge gate's
+# integration worktree keeps its target/: every batch builds on it.
 for w in "$root" "$root"/.worktrees/*; do
     [ -d "$w/target" ] || continue
+    [ "$w" = "$INTEGRATION" ] && continue
     in_use "$w" "$builds" && continue
     idle "$w" "$IDLE_TARGET_MINUTES" && remove "$w/target"
 done
@@ -277,6 +280,7 @@ if [ "$(free_gb)" -lt "$MIN_FREE_GB" ]; then
     log "below $MIN_FREE_GB GB, removing build folders"
     for w in "$root" "$root"/.worktrees/*; do
         [ -d "$w/target" ] || continue
+        [ "$w" = "$INTEGRATION" ] && continue
         in_use "$w" "$builds" && continue
         if idle "$w" "$LOW_SPACE_IDLE_MINUTES"; then
             remove "$w/target"

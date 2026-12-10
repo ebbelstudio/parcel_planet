@@ -101,3 +101,5 @@ grep -qx "holder in" "$state" || die "$branch did not pass (see above); fix it a
 git merge -q --ff-only "$landed"
 # Clean up behind the merge: old build units and incremental of this worktree.
 "$wt/scripts/clean-targets.sh" --after-merge "$wt" || true
+[ -d "$main_dir/.worktrees/integration" ] &&
+    "$wt/scripts/clean-targets.sh" --after-merge "$main_dir/.worktrees/integration" || true
