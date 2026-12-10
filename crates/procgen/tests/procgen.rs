@@ -1511,35 +1511,51 @@ fn wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled() {
 
 #[test]
 fn pattern_tiles_repeat_without_a_seam_and_keep_their_tone() {
-    use procgen::pattern::{png, tile};
+    use procgen::pattern::{normal_png, png, tile};
     for p in Pattern::ALL {
         let t = tile(kit(), p);
         assert_eq!(t.light.len(), t.px * t.px);
         assert_eq!(Pattern::from_id(p.id()), Some(p));
-        // stones and joints: at least two tones, most of the tile stone
-        let joint = kit().num(&format!("pattern.{}.joint", p.key()));
-        let cross = kit().try_num(&format!("pattern.{}.cross_joint", p.key())).unwrap_or(joint);
-        let joints = t.light.iter().filter(|&&v| v == joint || v == cross).count() as f32 / t.light.len() as f32;
-        assert!(joints > 0.02 && joints < 0.4, "{p:?}: {joints}");
-        assert!(t.mean() > joint && t.mean() < 1.0, "{p:?}: {}", t.mean());
-        // no seam: the first and last row and column each end in a joint or
-        // run on, so every row has as many joint runs as the tile has stones
-        let across = kit().num(&format!("pattern.{}.across", p.key())) as usize;
-        let mid = t.px / (2 * kit().num(&format!("pattern.{}.rows", p.key())) as usize);
-        let row = &t.light[mid * t.px..(mid + 1) * t.px];
-        let runs = (0..t.px).filter(|&x| row[x] == cross && row[(x + 1) % t.px] != cross).count();
-        if p != Pattern::CobbleArcs {
-            assert_eq!(runs, across, "{p:?}");
-        }
+        // a pattern keeps the tone of its face: mostly light, and no
+        // pixel above the gain its pictures are scaled by
+        assert!(t.mean() > 0.7 && t.mean() <= 1.03 && t.gain >= 1.0 && t.light.iter().all(|v| (0.0..=t.gain).contains(v)), "{p:?}: {}", t.mean());
+        assert_eq!(t, tile(kit(), p), "{p:?} is the same every time");
         // mips halve down to one pixel that holds the mean
         let mips = t.mips();
         assert_eq!(mips.last().unwrap().px, 1);
         assert!((mips.last().unwrap().light[0] - t.mean()).abs() < 1e-3);
-        // a valid PNG header and size
         let file = png(&t);
         assert_eq!(&file[1..4], b"PNG");
         assert!(file.len() > t.px * t.px);
+        // a relief gives a normal map; its mean points straight out, as
+        // a tile that repeats has no slope overall
+        assert_eq!(t.height.is_empty(), normal_png(&t).is_none(), "{p:?}");
+        if let Some(n) = t.normal_bytes() {
+            assert_eq!(n.len(), t.px * t.px * 3);
+            let mean = |k: usize| n.iter().skip(k).step_by(3).map(|&v| f32::from(v)).sum::<f32>() / (t.px * t.px) as f32;
+            assert!((mean(0) - 127.5).abs() < 1.5 && (mean(1) - 127.5).abs() < 1.5 && mean(2) > 200.0, "{p:?}: {} {} {}", mean(0), mean(1), mean(2));
+        }
     }
+    // stones in rows: every row of the tile holds its number of stones,
+    // counted by the joints within the row, also across the tile's edge
+    for p in [Pattern::CobbleRows, Pattern::Slabs, Pattern::Brick] {
+        let t = tile(kit(), p);
+        let num = |name: &str| kit().try_num(&format!("pattern.{}.{name}", p.key()));
+        let cross = num("cross_joint").or(num("joint")).unwrap();
+        let (across, rows) = (num("across").unwrap() as usize, num("rows").unwrap() as usize);
+        for r in 0..rows {
+            let y = (r * 2 + 1) * t.px / (2 * rows);
+            let row = &t.light[y * t.px..(y + 1) * t.px];
+            let runs = (0..t.px).filter(|&x| row[x] == cross && row[(x + 1) % t.px] != cross).count();
+            assert_eq!(runs, across, "{p:?} row {r}");
+        }
+    }
+    // cobbles differ in length, and the joint along a row is dark only in parts
+    let t = tile(kit(), Pattern::CobbleRows);
+    let (dark, pale) = (kit().num("pattern.cobble_rows.joint"), kit().num("pattern.cobble_rows.joint_pale"));
+    let joint_row = &t.light[..t.px];
+    let share = joint_row.iter().filter(|&&v| v == dark).count() as f32 / t.px as f32;
+    assert!(joint_row.iter().all(|&v| v == dark || v == pale) && share > 0.35 && share < 0.75, "{share}");
 }
 
 #[test]
@@ -1551,6 +1567,13 @@ fn glb_embeds_the_tile_of_a_patterned_face() {
     assert_eq!(doc["images"][0]["mimeType"], "image/png");
     assert_eq!(doc["materials"][0]["name"], "pavement_warm+slabs");
     assert!(doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"].is_number());
+    assert!(doc["materials"][0].get("normalTexture").is_none(), "slabs are flat");
+    // cobbles have a relief: a second picture as the normal map
+    let bytes = procgen::glb::to_glb_patterned(&procgen::paving::cobbles(kit(), 4.0, 4.0, false), kit(), "pg_cobbles");
+    let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let doc: serde_json::Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
+    assert_eq!(doc["images"].as_array().unwrap().len(), 2);
+    assert_eq!(doc["materials"][0]["normalTexture"]["index"], 1);
     // plain meshes stay as they were
     let plain = procgen::glb::to_glb_patterned(&procgen::town::bollard(kit()), kit(), "x");
     let json_len = u32::from_le_bytes(plain[12..16].try_into().unwrap()) as usize;
