@@ -186,7 +186,7 @@ Welt mit 100.000 Einwohnern und 20 Städten: alle Stadtpläne zusammen mit der �
 Keith hat die neun Fragen des Konzepts nicht einzeln beantwortet. Mit der Freigabe gelten die Empfehlungen:
 
 1. Das Straßenwachstum wird durch Gerüst, Richtungsfeld und Blöcke ersetzt.
-2. Die Ringstraße ist keine Pflicht mehr; ob große Städte einen unregelmäßigen Grünzug bekommen, entscheidet Keith am neuen 2D-Plan (`docs/specs/weltbild.md`, Frage 4). Der heutige Generator baut den Ring noch.
+2. Die Ringstraße ist keine Pflicht mehr; Städte ab 15.000 Einwohnern dürfen einen unregelmäßigen Grünzug auf Teilen eines alten Walls haben, die Lage wird am neuen 2D-Plan abgenommen (Keith, 10.12.2026, `docs/specs/weltbild.md`). Der heutige Generator baut den Ring noch.
 3. Treppenwege in Hangstädten gehören zum Stadtbild, zunächst ohne Spielwirkung. Jedes Grundstück bleibt befahrbar erreichbar.
 4. Ampeln nur an Kreuzungen zweier Hauptstraßen, sonst einfache Einmündungen.
 5. Fassaden: überall nur die vier Wandfarben Weiß, Creme, Ziegel und Ziegel dunkel und die Dachfarben Terrakotta und Schiefer (Keith, 10.12.2026); was das Biom daran ändert, steht in `docs/specs/weltbild.md`.
