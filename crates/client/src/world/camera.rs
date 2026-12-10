@@ -63,7 +63,8 @@ pub fn harbour(h: &super::sea::Harbour, frame: WorldFrame) -> CityCamera {
     }
 }
 
-/// Mouse and keyboard control.
+/// Mouse and keyboard control: keys and wheel glide, the wheel zooms
+/// towards the pointer, a drag holds the ground.
 #[allow(clippy::too_many_arguments)]
 pub fn control(
     time: Res<Time>,
@@ -73,20 +74,35 @@ pub fn control(
     scroll: Res<AccumulatedMouseScroll>,
     style: Res<WorldStyle>,
     planet: Option<Res<super::globe_view::Planet>>,
-    mut cams: Query<&mut CityCamera>,
+    windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
+    mut cams: Query<(&mut CityCamera, &mut orbitcam::OrbitGlide)>,
 ) {
-    let Ok(mut cam) = cams.single_mut() else {
+    let Ok((mut cam, mut glide)) = cams.single_mut() else {
         return;
     };
-    let input = orbitcam::OrbitInput::read(&keys, &buttons, &motion, &scroll);
-    // on the planet the focus moves along great circles, under the pole lock
-    let next = cam.step(&input, &style.camera, time.delta_secs(), max_distance(&style, planet.is_some()), |f, d| match &planet {
-        Some(p) => p.pan(f, d),
-        None => f + d,
-    });
+    let (pointer, size) = windows.single().map_or((None, Vec2::ZERO), |w| (w.cursor_position(), w.size()));
+    let input = orbitcam::OrbitInput::read(&keys, &buttons, &motion, &scroll).in_view(pointer, size);
+    let next = advance(&cam, &mut glide, &input, &style, planet.as_deref(), time.delta_secs());
     if next != *cam {
         *cam = next;
     }
+}
+
+/// The camera after `dt` seconds of `input`: on the planet the focus moves
+/// along parallels and meridians, under the pole lock.
+pub fn advance(
+    cam: &CityCamera,
+    glide: &mut orbitcam::OrbitGlide,
+    input: &orbitcam::OrbitInput,
+    style: &WorldStyle,
+    planet: Option<&super::globe_view::Planet>,
+    dt: f32,
+) -> CityCamera {
+    let eased = glide.ease(input, &style.camera, dt);
+    cam.step(&eased, &style.camera, dt, max_distance(style, planet.is_some()), |f, d| match planet {
+        Some(p) => p.pan(f, d),
+        None => f + d,
+    })
 }
 
 /// Farthest camera distance: the orbit when the planet is shown.
@@ -111,7 +127,7 @@ pub fn place(
         for (cam, mut transform) in &mut cams {
             let (fx, fy) = frame.to_face(Vec3::new(cam.focus.x, 0.0, cam.focus.y));
             let h = grid.height_at(fx, fy).max(0.0);
-            *transform = super::globe_view::camera_transform(&planet, &ground, &city, &cam, h, &style.globe);
+            *transform = super::globe_view::camera_transform(&planet, &ground, &city, &cam, h, &style);
         }
         return;
     }
@@ -132,7 +148,7 @@ pub fn place(
             cam.bypass_change_detection().focus = Vec2::new(p.x, p.z);
         }
         let (fx, fy) = frame.to_face(Vec3::new(cam.focus.x, 0.0, cam.focus.y));
-        *transform = cam.transform(grid.height_at(fx, fy).max(0.0));
+        *transform = cam.transform(grid.height_at(fx, fy).max(0.0), &style.camera);
     }
 }
 
@@ -202,6 +218,9 @@ pub struct Adjust {
     pub yaw_deg: Option<f32>,
     pub pitch_deg: Option<f32>,
     pub distance_m: Option<f32>,
+    /// Focus by latitude and longitude on the planet (both, or neither).
+    pub lat_deg: Option<f32>,
+    pub lon_deg: Option<f32>,
 }
 
 pub fn set_preset(world: &mut World, name: &str, adjust: Adjust) -> Option<Value> {
@@ -214,21 +233,96 @@ pub fn set_preset(world: &mut World, name: &str, adjust: Adjust) -> Option<Value
         preset(name, &style, view.extent_m)?
     };
     let c = &style.camera;
-    let preset = CityCamera {
-        focus: Vec2::new(adjust.focus_x.unwrap_or(preset.focus.x), adjust.focus_z.unwrap_or(preset.focus.y)),
-        yaw_deg: adjust.yaw_deg.unwrap_or(preset.yaw_deg),
-        pitch_deg: adjust.pitch_deg.map_or(preset.pitch_deg, |p| p.clamp(5.0, 89.0)),
-        distance_m: adjust
-            .distance_m
-            .map_or(preset.distance_m, |d| d.clamp(c.min_distance_m, max_distance(&style, world.contains_resource::<super::globe_view::Planet>()))),
+    let planet = world.get_resource::<super::globe_view::Planet>().copied();
+    // a place on the planet by latitude and longitude
+    let focus = match (planet, adjust.lat_deg, adjust.lon_deg) {
+        (Some(p), Some(lat), Some(lon)) => p.focus_of_dir(p.dir_of(f64::from(lat).to_radians(), f64::from(lon).to_radians())),
+        _ => Vec2::new(adjust.focus_x.unwrap_or(preset.focus.x), adjust.focus_z.unwrap_or(preset.focus.y)),
     };
-    let mut q = world.query::<(Entity, &mut CityCamera)>();
-    let (entity, mut cam) = q.single_mut(world).ok()?;
+    let mut preset = CityCamera {
+        focus,
+        yaw_deg: adjust.yaw_deg.unwrap_or(preset.yaw_deg),
+        pitch_deg: preset.pitch_deg,
+        distance_m: adjust.distance_m.map_or(preset.distance_m, |d| d.clamp(c.min_distance_m, max_distance(&style, planet.is_some()))),
+    };
+    if let Some(p) = adjust.pitch_deg {
+        // the pitch asked for is the pitch seen, whatever the distance
+        preset.pitch_deg = preset.pitch_for_view(p.clamp(5.0, 89.0), c);
+    }
+    let mut q = world.query::<(Entity, &mut CityCamera, &mut orbitcam::OrbitGlide)>();
+    let (entity, mut cam, mut glide) = q.single_mut(world).ok()?;
     *cam = preset;
-    let out = cam.to_json();
+    *glide = orbitcam::OrbitGlide::default();
     // a set camera stops following whoever it followed
     world.entity_mut(entity).remove::<Following>();
+    state(world)
+}
+
+/// Where the camera is (test interface `camera.state`): focus, yaw, pitch
+/// as stored and as seen, distance, zoom band and, on the planet, the
+/// focus as latitude and longitude.
+pub fn state(world: &mut World) -> Option<Value> {
+    let style = world.get_resource::<WorldStyle>()?.clone();
+    let planet = world.get_resource::<super::globe_view::Planet>().copied();
+    let mut q = world.query::<(&CityCamera, &orbitcam::OrbitGlide)>();
+    let (cam, glide) = q.single(world).ok()?;
+    let mut out = cam.to_json();
+    out["view_pitch_deg"] = json!(cam.view_pitch(&style.camera));
+    out["band"] = json!(super::globe_view::band(&style.globe, cam.distance_m));
+    out["gliding"] = json!(!glide.at_rest());
+    if let Some(p) = planet {
+        let n = p.dir_of_focus(cam.focus);
+        out["lat_deg"] = json!(p.latitude(n).to_degrees());
+        out["lon_deg"] = json!(p.longitude(n).to_degrees());
+    }
     Some(out)
+}
+
+/// Input for the camera as if from keys, wheel and pointer (test
+/// interface `camera.input`), run for `seconds` in steps of 1/60 s and
+/// then until the camera rests.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Drive {
+    /// Pan keys in screen axes: x right (D), y down (S).
+    pub pan: Vec2,
+    pub fast: bool,
+    pub turn: f32,
+    pub tilt: f32,
+    pub wheel_lines: f32,
+    /// Pointer in the view, x right and y down from -1 to 1.
+    pub pointer: Option<Vec2>,
+    pub seconds: f32,
+}
+
+pub fn drive(world: &mut World, d: Drive) -> Option<Value> {
+    const DT: f32 = 1.0 / 60.0;
+    let style = world.get_resource::<WorldStyle>()?.clone();
+    let planet = world.get_resource::<super::globe_view::Planet>().copied();
+    let view_px = {
+        let mut windows = world.query_filtered::<&Window, With<bevy::window::PrimaryWindow>>();
+        windows.single(world).map_or(Vec2::new(1600.0, 900.0), |w| w.size())
+    };
+    let mut q = world.query::<(Entity, &mut CityCamera, &mut orbitcam::OrbitGlide)>();
+    let (entity, mut cam, mut glide) = q.single_mut(world).ok()?;
+    let released = orbitcam::OrbitInput { pointer: d.pointer, view_px, ..default() };
+    let held = orbitcam::OrbitInput { keys_pan: d.pan, fast: d.fast, keys_turn: d.turn, keys_tilt: d.tilt, ..released.clone() };
+    let mut next = cam.clone();
+    let frames = (d.seconds.clamp(0.0, 600.0) / DT).round() as u32;
+    for frame in 0..frames.max(1) {
+        // keys are held for the whole time, the wheel turns once at the start
+        let keys = if frames > 0 { &held } else { &released };
+        let input = orbitcam::OrbitInput { wheel_lines: if frame == 0 { d.wheel_lines } else { 0.0 }, ..keys.clone() };
+        next = advance(&next, &mut glide, &input, &style, planet.as_ref(), DT);
+    }
+    for _ in 0..600 {
+        if glide.at_rest() {
+            break;
+        }
+        next = advance(&next, &mut glide, &released, &style, planet.as_ref(), DT);
+    }
+    *cam = next;
+    world.entity_mut(entity).remove::<Following>();
+    state(world)
 }
 
 
@@ -240,7 +334,7 @@ mod tests {
     fn camera_looks_down_at_the_focus() {
         let style = WorldStyle::builtin().unwrap();
         let cam = start(&style);
-        let t = cam.transform(5.0);
+        let t = cam.transform(5.0, &style.camera);
         let focus = Vec3::new(cam.focus.x, 5.0, cam.focus.y);
         assert!((t.translation.distance(focus) - cam.distance_m).abs() < 0.01);
         assert!(t.translation.y > focus.y);
@@ -253,7 +347,7 @@ mod tests {
         let h = crate::world::sea::Harbour { port: 0, shore: (0.0, -1000.0), sea_dir_deg: 180.0 };
         let frame = WorldFrame { face: 0, cx: 0, cy: 0 };
         let cam = harbour(&h, frame);
-        let t = cam.transform(0.0);
+        let t = cam.transform(0.0, &style.camera);
         // sea to the south (scene +Z): the camera stands north of the focus
         assert!(t.translation.z < cam.focus.y, "{t:?}");
         assert!(preset("globe", &style, 800.0).is_none());

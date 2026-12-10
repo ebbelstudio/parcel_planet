@@ -22,8 +22,13 @@ pub struct WorldStyle {
     /// degrees about the vertical axis so that the front meets the street.
     #[serde(default)]
     pub model_turn_deg: BTreeMap<String, u16>,
+    /// Models drawn by a code-built stand-in (`code_models`): ids that start
+    /// with the key are drawn as one of the listed models, picked per place.
+    #[serde(default)]
+    pub model_swap: BTreeMap<String, Vec<String>>,
     /// Row and corner houses built by the procedural building kit.
     pub code_houses: CodeHouses,
+    pub house_detail: HouseDetail,
     pub sun_color: String,
     pub sun_illuminance: f32,
     pub sun_elevation_deg: f32,
@@ -159,6 +164,17 @@ pub struct FurnitureStyle {
     pub cabinet_percent: u8,
     pub cabinet_sidewalk_m: f32,
     pub cabinet_back_m: f32,
+    /// Trees along the streets: an avenue on both sides of a main road
+    /// (`avenue_trees` every `avenue_spacing_m`), single trees on changing
+    /// sides of other streets; only on a sidewalk at least
+    /// `tree_sidewalk_m` wide, a tree grate (`tree_grate`) under each.
+    pub avenue_trees: Vec<String>,
+    pub avenue_spacing_m: f32,
+    pub street_trees: Vec<String>,
+    pub street_tree_spacing_m: f32,
+    pub tree_sidewalk_m: f32,
+    pub tree_clear_m: f32,
+    pub tree_grate: String,
 }
 
 /// Day and night (`world::daylight`): hours of the game clock, angles in
@@ -403,6 +419,12 @@ pub struct PlotStyle {
     pub end_wall_colors: Vec<String>,
     pub park_trees: Vec<String>,
     pub park_props: Vec<String>,
+    /// Market square: stalls and umbrellas (model ids) in rows this far
+    /// apart, clear of the fountain in the middle, on a share of the places.
+    pub market_stalls: Vec<String>,
+    pub market_stall_spacing_m: (f32, f32),
+    pub market_stall_clear_m: f32,
+    pub market_stall_percent: u8,
     pub garden_lift_m: f32,
     /// Garage: width, depth, height (metres).
     pub garage_m: [f32; 3],
@@ -517,11 +539,9 @@ pub struct GlobeViewStyle {
     pub grid_n: usize,
     /// Farthest camera distance, metres (the orbit).
     pub max_distance_m: f32,
-    /// From this distance on the camera tilts towards looking straight
-    /// down, fully at `top_down_full_m`.
-    pub top_down_from_m: f32,
-    pub top_down_full_m: f32,
-    pub top_down_pitch_deg: f32,
+    /// Zoom bands by camera distance, nearest first: name and far end in
+    /// metres (the last band has no end).
+    pub bands: Vec<(String, f32)>,
     /// Pole lock: the camera focus stays within this latitude.
     pub max_lat_deg: f32,
     /// Planet water lies this far below its surface, under the city's
@@ -566,6 +586,13 @@ impl WorldStyle {
 
     pub fn builtin() -> Result<Self, String> {
         ron::from_str(Self::SOURCE).map_err(|e| format!("world-style.ron: {e}"))
+    }
+
+    /// The model drawn for `id`: its stand-in from `model_swap` (the longest
+    /// key that `id` starts with, the entry picked by `pick`), else `id`.
+    pub fn swapped(&self, id: &str, pick: u64) -> String {
+        let hit = self.model_swap.iter().filter(|(k, v)| id.starts_with(k.as_str()) && !v.is_empty()).max_by_key(|(k, _)| k.len());
+        hit.map_or_else(|| id.to_owned(), |(_, v)| v[(pick % v.len() as u64) as usize].clone())
     }
 }
 
@@ -648,9 +675,19 @@ mod tests {
                 root.join("assets/models").join(dir).read_dir().unwrap().any(|f| f.unwrap().file_name().to_string_lossy().starts_with(&format!("{id}_v")))
             })
         };
-        for id in style.furniture.pieces.iter().map(|p| &p.0).chain(&style.plots.garden_props) {
-            assert!(id == "bike_rack" || id == "ad_column" || exists(id), "{id}");
+        // ... or is built by code
+        let kit = procgen::Kit::load(&root).unwrap();
+        let known = |id: &str| if id.starts_with(super::super::code_models::PREFIX) { super::super::code_models::mesh(&kit, 1, id).is_some() } else { exists(id) };
+        let f = &style.furniture;
+        let p = &style.plots;
+        let named = f.pieces.iter().map(|p| &p.0).chain(&p.garden_props).chain(&p.park_trees).chain(&p.park_props).chain(&p.market_stalls);
+        let named = named.chain(&f.avenue_trees).chain(&f.street_trees).chain([&f.tree_grate, &p.bin_model, &p.logs_model, &p.courtyard_bed_model]).chain(style.model_swap.values().flatten());
+        for id in named {
+            assert!(id == "bike_rack" || id == "ad_column" || known(id), "{id}");
         }
+        assert!(!f.avenue_trees.is_empty() && !f.street_trees.is_empty() && !p.park_trees.is_empty());
+        assert_eq!(style.swapped("nat_tree_a", 0), style.model_swap["nat_tree"][0]);
+        assert_eq!(style.swapped("veh_car_a", 3), "veh_car_a");
         assert!(style.plots.front_prop < style.plots.garden_props.len());
         // hidden building models are real building models
         for id in &style.hidden_models {
@@ -679,17 +716,34 @@ mod tests {
             assert!(ids.contains(&c.as_str()), "{c} is not a palette colour");
         }
         assert!(style.camera.min_distance_m < style.camera.max_distance_m);
+        // the pitch curve starts at the start pitch and runs outwards
+        let curve = &style.camera.pitch_curve;
+        assert_eq!(curve.first().map(|k| k.pitch_deg), Some(style.camera.pitch_deg));
+        assert!(curve.windows(2).all(|w| w[0].distance_m < w[1].distance_m && w[0].pitch_deg <= w[1].pitch_deg));
+        assert!(curve.iter().all(|k| k.min_pitch_deg <= k.pitch_deg && k.pitch_deg <= style.camera.max_pitch_deg));
+        // zoom bands: growing far ends, the last one open, reaching the orbit
+        let bands = &style.globe.bands;
+        assert!(bands.len() >= 2 && bands.last().is_some_and(|b| b.1 == 0.0));
+        assert!(bands[..bands.len() - 1].windows(2).all(|w| w[0].1 < w[1].1));
+        assert!(bands[bands.len() - 2].1 < style.globe.max_distance_m);
         assert!(style.terrain_step_m > 0 && 40 % style.terrain_step_m == 0);
         assert!(super::super::streets::class_of(&style.road_class).is_some());
     }
 }
 
-/// Row and corner houses of the building kit mixed with the Meshy models.
+/// Detail of the kit's houses by distance (`house_lod`): the full house
+/// within `near_m` of the camera, kept until `near_m * hold`; at most
+/// `chunks_per_frame` terrain chunks are built in one frame.
+#[derive(Clone, Debug, Deserialize)]
+pub struct HouseDetail {
+    pub near_m: f32,
+    pub hold: f32,
+    pub chunks_per_frame: usize,
+}
+
+/// Houses of the building kit.
 #[derive(Clone, Debug, Deserialize)]
 pub struct CodeHouses {
-    /// Share (percent) built by the kit instead of a Meshy model, picked
-    /// per building.
-    pub percent: u32,
     /// Living space per resident (m²) for poor, middle and rich homes; the
     /// storeys follow from the type's residents over the footprint.
     pub m2_per_resident: [f32; 3],

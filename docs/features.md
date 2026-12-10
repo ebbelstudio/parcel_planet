@@ -305,8 +305,16 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Spielwelt darstellen
 - Spec: `docs/konzepte/alles-auf-der-kugel.md` (Stufe 2, erster Schritt)
 - Dateien: `crates/client/src/world/globe_view.rs`, `crates/client/src/world/camera.rs`
-- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe (Kamerahöhe aus `world.globe`, Boden aus `world.tile`), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 2.500 km; ab 2,5 km neigt sich die Kamera, ab 40 km blickt sie senkrecht nach unten. Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
+- Darf nicht kaputtgehen: Unter der Stadt liegt der ganze Planet in echter Größe (Kamerahöhe aus `world.globe`, Boden aus `world.tile`), die Stadt an ihrem Platz und mit Norden nach -Z (Richtungen aus `world.locate`). Das Mausrad zoomt ohne Schnitt bis 1.100 km; ab 2,5 km neigt sich die Kamera, ab 400 km blickt sie senkrecht nach unten (Kurve siehe „Kamera gleitet um den Planeten“). Verschieben läuft auf der Kugel entlang Breitenkreis und Meridian, die Pol-Sperre hält den Fokus unter 85° Breite. Nebel, Fernebene und Hintergrund folgen der Kameraentfernung. In der Stadt ist die Kamera die bisherige Stadtkamera. Testschnittstelle `camera.set` distance_m, `world.stats` view.globe.
 - Wächter: `the_city_sits_on_top_of_the_planet_north_up_the_screen`, `a_focus_maps_to_the_sphere_and_back`, `panning_keeps_the_distance_and_stops_at_the_pole_lock`, `the_camera_turns_to_look_straight_down_on_the_way_out`, `cells_are_found_for_directions`, `globes_read_the_query_and_fall_back_to_the_cities`
+
+## Kamera gleitet um den Planeten
+
+- Thread: Zoomstufen und Kamera
+- Spec: `docs/specs/zoomstufen-und-kamera.md`
+- Dateien: `engine/orbitcam/src/lib.rs`, `crates/client/src/world/camera.rs`, `crates/client/src/world/globe_view.rs`, `crates/client/world-style.ron` (camera, globe.bands)
+- Darf nicht kaputtgehen: WASD führt einmal um den ganzen Planeten, auch über den Punkt gegenüber der Stadt; das Tempo wächst mit dem Abstand bis höchstens 45 Grad der Kugel je Sekunde, Umschalt dreifach. Tasten und Mausrad gleiten an und aus. Das Mausrad zoomt zum Zeiger, ein Zug mit der linken Taste hält den Boden unter dem Zeiger. Die Neigung folgt der Kurve 45 Grad bis 2,5 km, 75 Grad bei 40 km, 89 Grad ab 400 km; das Kippen des Spielers bleibt beim Zoomen erhalten. Abstand 15 m bis 1.100 km. Fünf Zoombereiche (street, city, region, continent, orbit) nach Abstand; `camera.state` und `camera.input` über den Steuerport.
+- Wächter: `pan_has_a_top_speed_and_a_fast_key`, `the_pitch_follows_its_curve_and_keeps_the_players_tilt`, `the_wheel_zooms_towards_the_pointer`, `dragging_keeps_the_grabbed_ground_under_the_pointer`, `keys_and_wheel_glide_in_and_out` (orbitcam), `panning_east_goes_once_round_the_planet_and_comes_back`, `places_have_latitude_longitude_and_a_zoom_band` (client)
 
 ## Gelände der Kugel in Kacheln, je näher desto feiner
 - Thread: Spielwelt darstellen
@@ -358,3 +366,11 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `engine/townkit/src/buses.rs`, `engine/townkit/src/traffic.rs` (plan_long, add_long), `engine/townkit/src/parking.rs` (Haltestellen, cars_overlap), `crates/sim/src/game.rs` (bus_step, bus_walk, way_mode), `crates/client/src/world/agents.rs` (sync_buses, Fahrgäste), `crates/client/src/world/parked.rs` (read_now)
 - Darf nicht kaputtgehen: Busse fahren nur auf Linien im Takt, kein Bus je Fahrgast; Fahrgäste gehen zur Haltestelle, warten, fahren mit und gehen vom Halt zum Ziel; ohne Linie gehen sie zu Fuß; Parkstände überlappen nicht; Wege zu Fuß und per Bus sind immer geplant, Autofahrten ohne Plan unter einem Fünftel.
 - Wächter: `buses_run_on_lines_to_a_timetable`, `passengers_ride_the_buses`, `every_way_is_planned`, `stands_never_overlap`, `moving_cars_never_overlap`, `buses_never_share_a_bay`
+
+## Stadtbild nach den Referenzbildern (Schritt 1: Darstellung)
+- Thread: Städte und Landschaft wie die Referenzbilder darstellen
+- Keith: „alles wie empfohlen“ (vier Entscheidungen zum Stadtbild), 10.12.2026
+- Spec: `docs/design-dokument.md`
+- Dateien: `crates/client/src/world/code_models.rs`, `crates/client/src/world/house_lod.rs`, `crates/client/src/world/furniture.rs`, `crates/client/src/world/blocks.rs` (market_stalls), `crates/client/src/world/mod.rs` (code_lot), `crates/client/world-style.ron` (code_houses, house_detail, model_swap, furniture), `crates/procgen/src/building.rs` (Design::simplified), `engine/meshkit/src/nature.rs` (tree), `engine/meshkit/src/town.rs` (market_stall, fountain, tree_grate), `assets/pipeline/procgen.ron` (house.plaster, house.brick, house.roof, hall.wall, hall.roof, tree.*, market.*)
+- Darf nicht kaputtgehen: alle Häuser, Läden und Büros baut der Code, nur Wahrzeichen behalten ein Modell; Fassaden nur in Weiß, Creme, Ziegel und Ziegel dunkel; Bäume, Büsche und Straßenmöbel sind Code-Modelle mit Ids `code_*`, alte Natur-Ids werden ersetzt; Hauptstraßen sind Alleen mit Baumscheiben, auch kurze Straßen bekommen ihren Baum; der Markt hat Stände um den Brunnen; fern stehen vereinfachte Häuser, volle Häuser mit Tür nur nahe der Stadtkamera.
+- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `a_simplified_house_keeps_its_shape_with_far_fewer_triangles`, `every_code_model_builds_and_stands_on_the_ground`, `near_chunks_get_detail_nearest_first_and_far_ones_lose_it`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`
