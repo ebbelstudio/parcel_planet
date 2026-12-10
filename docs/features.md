@@ -445,6 +445,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: jede Fläche eines Code-Modells kann neben ihrer Palettenfarbe ein Muster tragen; die Kachel wiederholt sich ohne Naht und multipliziert die Farbe; Gehwege tragen Platten, breite Gehwege einen Pflasterstreifen mit Reihen längs der Straße, Gassen Pflaster in Bögen; Pflaster kostet keine Dreiecke je Stein; Pflastersteine sind verschieden lang, ihre Längsfuge ist nur auf einem Teil der Steinlänge dunkel, und ein Muster mit Höhe liefert eine Normal Map; die Muster Backstein, Dachziegel, Schiefer und Glas stehen für die Häuser bereit; ein Muster darf seine Fläche auch aufhellen (helle Backsteinfuge); jede Ecke eines Meshs kann eine Helligkeit tragen, die Client und GLB (COLOR_0) einrechnen; GLB-Dateien betten Kachel und Normal Map ein; neue Muster kommen ans Ende der Musterliste und werden nie umnummeriert
 - Wächter: `pattern_tiles_repeat_without_a_seam_and_keep_their_tone`, `glb_embeds_the_tile_of_a_patterned_face`, `wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled`, `paving_pieces_lie_flat_and_keep_their_size`
 
+## Sendung und Anlass (Spur A der Sendungskette)
+- Thread: Spur A der Sendungskette bauen
+- Keith: „leg los“, 10.12.2026
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-a.md`
+- Dateien: `crates/sim/src/chain/parcel.rs`, `crates/sim/src/chain/demand.rs`, `crates/content/src/chain/demand.rs`, `balance/demand.ron`, `locales/de/chain_a.ftl`, `locales/en/chain_a.ftl`, `crates/sim/tests/chain_a.rs`
+- Darf nicht kaputtgehen: Sendungen entstehen nur aus Anlässen und nur in demand.rs; Ort, Träger, Zustand, Verlauf und Event ändern sich nur zusammen über parcel.rs; erlaubte Zustandswechsel; Porto wird bei der Annahme genau einmal gebucht, niemand rutscht durchs Porto ins Minus; jeder Einwohner hat drei bis sechs eigene Kontakte; die Dienstwahl folgt Preis, Ruf, Treue und Umweg.
+- Wächter: `contacts_three_to_six_and_fixed_by_seed`, `state_machine`, `shipments_arise_from_occasions`, `acceptance_books_postage_once`, `choice_follows_each_input`, `move_several_all_or_nothing`, `save_and_load_keep_shipments`
+
 ## Bauteile der Sendungskette per Code (Spur M, Teil 1)
 - Thread: Spur M Hülle und Bauteile per Code
 - Spec: `docs/specs/sendungskette.md`

@@ -158,6 +158,7 @@ pub fn next_event_id(g: &Game, out: &Out) -> EventId {
 /// `cause`, and `event` (the event of the station, named by its owner) in
 /// `out`. Checks the state change (`allowed`) and that `event` leads into
 /// a new state (`protocol::chain::STATE_EVENTS`); on error nothing changes.
+#[allow(clippy::too_many_arguments)] // the shape the other tracks agreed on
 pub fn move_parcel(
     g: &mut Game,
     out: &mut Out,
@@ -168,25 +169,67 @@ pub fn move_parcel(
     state: ParcelStatus,
     event: Event,
 ) -> Result<(), ParcelError> {
+    move_parcels(g, out, cause, &[parcel], to, carrier, state, event)
+}
+
+/// Move several shipments together (a tour starts, a container is loaded):
+/// one station each with `cause`, and `event` once in `out`. All or
+/// nothing: if one shipment cannot move, none moves and no event is
+/// reported.
+#[allow(clippy::too_many_arguments)] // the shape the other tracks agreed on
+pub fn move_parcels(
+    g: &mut Game,
+    out: &mut Out,
+    cause: Cause,
+    parcels: &[ParcelId],
+    to: Place,
+    carrier: FirmId,
+    state: ParcelStatus,
+    event: Event,
+) -> Result<(), ParcelError> {
+    let s = &mut g.state.chain.parcel;
+    for id in parcels {
+        let p = s.parcels.get(id).ok_or(ParcelError::Unknown(*id))?;
+        check_change(p.state, state, &event)?;
+    }
     let tick = g.state.tick;
+    for id in parcels {
+        let p = s.parcels.get_mut(id).expect("checked above");
+        p.at = to;
+        p.carrier = carrier;
+        p.state = state;
+        p.trace.push(Station {
+            tick,
+            at: to,
+            carrier,
+            cause: cause.clone(),
+        });
+    }
+    out.push((cause, event));
+    Ok(())
+}
+
+/// Change the condition of the goods (rain, rough handling): place,
+/// carrier and state stay, one new station with `cause` and `event` (for
+/// example `parcel.damaged`) in `out`. Not in an end state.
+pub fn set_condition(
+    g: &mut Game,
+    out: &mut Out,
+    cause: Cause,
+    parcel: ParcelId,
+    condition: protocol::chain::Condition,
+    event: Event,
+) -> Result<(), ParcelError> {
     let p = g
         .state
         .chain
         .parcel
-        .parcels
-        .get_mut(&parcel)
+        .get(parcel)
         .ok_or(ParcelError::Unknown(parcel))?;
-    check_change(p.state, state, &event)?;
-    p.at = to;
-    p.carrier = carrier;
-    p.state = state;
-    p.trace.push(Station {
-        tick,
-        at: to,
-        carrier,
-        cause: cause.clone(),
-    });
-    out.push((cause, event));
+    let (at, carrier, state) = (p.at, p.carrier, p.state);
+    move_parcel(g, out, cause, parcel, at, carrier, state, event)?;
+    let p = g.state.chain.parcel.parcels.get_mut(&parcel).expect("moved above");
+    p.condition = condition;
     Ok(())
 }
 
@@ -684,3 +727,4 @@ pub(crate) fn query_chain_stats(g: &Game, _args: &Value) -> Result<Value, QueryE
 }
 
 // Events of this track: `parcel.created`, `parcel.lost`.
+

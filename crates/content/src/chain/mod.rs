@@ -43,6 +43,7 @@ impl ChainContent {
     /// Text keys the chain data refers to.
     pub fn text_keys(&self) -> BTreeSet<String> {
         let mut keys = BTreeSet::new();
+        keys.extend(demand::TEXT_KEYS.iter().map(|k| (*k).to_string()));
         keys.extend(self.units.values().map(|u| u.name_key.clone()));
         keys.extend(self.blueprints.values().map(|b| b.name_key.clone()));
         keys
