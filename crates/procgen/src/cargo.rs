@@ -12,7 +12,7 @@
 //! the owning firm's colour.
 
 use crate::kit::Kit;
-use crate::mesh::Mesh;
+use crate::mesh::{Mesh, Place};
 use crate::rng::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -157,6 +157,16 @@ impl ContainerSize {
 /// A container on the ground, doors at +Z (front). `paint` overrides the
 /// colour picked from `container.paint` (for firm colours).
 pub fn container(kit: &Kit, seed: u64, size: ContainerSize, paint: Option<u8>, key: u64) -> Mesh {
+    container_with_doors(kit, seed, size, paint, key, 0.0)
+}
+
+/// The container of [`container`] with both doors swung out by `open`
+/// (0 shut, 1 fully open) and the dark hold with its wooden floor behind them.
+pub fn container_open(kit: &Kit, seed: u64, size: ContainerSize, paint: Option<u8>, key: u64, open: f32) -> Mesh {
+    container_with_doors(kit, seed, size, paint, key, open.clamp(0.0, 1.0))
+}
+
+fn container_with_doors(kit: &Kit, seed: u64, size: ContainerSize, paint: Option<u8>, key: u64, open: f32) -> Mesh {
     let mut m = Mesh::new();
     let mut rng = Rng::for_object(seed, "container", &[size as u64, key]);
     let [w, h, l] = size.size(kit);
@@ -199,17 +209,38 @@ pub fn container(kit: &Kit, seed: u64, size: ContainerSize, paint: Option<u8>, k
     // a handle each, turned towards the seam like on a real door
     let bar = kit.color("container.bar");
     let face = hl - inset;
-    m.cuboid([-0.01, c, face], [0.01, h - c, face + 0.02], frame, false);
     let handle_y = h * kit.num("container.handle_y");
     let handle_l = kit.num("container.handle_length");
-    for x in [-hw * 0.75, -hw * 0.25, hw * 0.25, hw * 0.75] {
-        m.cuboid([x - 0.02, c, face], [x + 0.02, h - c, face + 0.04], bar, false);
-        for y in [c + 0.05, h - c - 0.05] {
-            m.cuboid([x - 0.05, y - 0.04, face], [x + 0.05, y + 0.04, face + 0.05], bar, false);
+    if open <= 0.0 {
+        m.cuboid([-0.01, c, face], [0.01, h - c, face + 0.02], frame, false);
+        for x in [-hw * 0.75, -hw * 0.25, hw * 0.25, hw * 0.75] {
+            m.cuboid([x - 0.02, c, face], [x + 0.02, h - c, face + 0.04], bar, false);
+            for y in [c + 0.05, h - c - 0.05] {
+                m.cuboid([x - 0.05, y - 0.04, face], [x + 0.05, y + 0.04, face + 0.05], bar, false);
+            }
+            let toward = if x.abs() > hw * 0.5 { -x.signum() } else { x.signum() };
+            let end = x + toward * handle_l;
+            m.cuboid([x.min(end), handle_y - 0.025, face + 0.04], [x.max(end), handle_y + 0.025, face + 0.08], bar, false);
         }
-        let toward = if x.abs() > hw * 0.5 { -x.signum() } else { x.signum() };
-        let end = x + toward * handle_l;
-        m.cuboid([x.min(end), handle_y - 0.025, face + 0.04], [x.max(end), handle_y + 0.025, face + 0.08], bar, false);
+    } else {
+        // the hold: a dark panel in the door frame and the floor boards at its foot
+        m.cuboid([-hw + c, c, face], [hw - c, h - c, face + 0.01], kit.color("container.inside"), false);
+        m.cuboid([-hw + c, c, face + 0.01], [hw - c, c + 0.03, face + 0.03], kit.color("container.floor"), false);
+        // each leaf hangs on its corner post and swings out to its own side
+        let leaf_w = hw - c;
+        let turn = open * kit.num("container.door_open_deg").to_radians();
+        for side in [-1.0f32, 1.0] {
+            let mut leaf = Mesh::new();
+            let (a, b) = (-side * leaf_w, 0.0);
+            leaf.cuboid([a.min(b), c, 0.0], [a.max(b), h - c, 0.04], paint, true);
+            for share in [0.3f32, 0.75] {
+                let x = -side * leaf_w * share;
+                leaf.cuboid([x - 0.02, c, 0.04], [x + 0.02, h - c, 0.07], bar, false);
+                let end = x + side * handle_l * if share < 0.5 { 1.0 } else { -1.0 };
+                leaf.cuboid([x.min(end), handle_y - 0.025, 0.07], [x.max(end), handle_y + 0.025, 0.1], bar, false);
+            }
+            m.extend_placed(&leaf, &Place::at([side * leaf_w, 0.0, face]).yaw(side * turn));
+        }
     }
     m.socket("socket_logo_left", [-hw - 0.03, h * 0.55, 0.0], [-1.0, 0.0, 0.0]);
     m.socket("socket_logo_right", [hw + 0.03, h * 0.55, 0.0], [1.0, 0.0, 0.0]);

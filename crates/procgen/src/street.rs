@@ -14,35 +14,56 @@ pub fn parcel_locker(kit: &Kit, columns: usize) -> Mesh {
     let mut m = Mesh::new();
     let n = columns.max(2);
     let (cw, h, d) = (kit.num("streetkit.locker_column"), kit.num("streetkit.locker_height"), kit.num("streetkit.locker_depth"));
-    let (door, frame, plinth) = (kit.color("streetkit.locker"), kit.color("streetkit.locker_frame"), kit.color("streetkit.locker_plinth"));
+    let (frame, plinth) = (kit.color("streetkit.locker_frame"), kit.color("streetkit.locker_plinth"));
     let (w, gap, foot, roof) = (cw * n as f32, 0.03, 0.12, 0.1);
     let (x0, zf) = (-w / 2.0, d / 2.0);
     m.cuboid([x0 - 0.04, 0.0, -zf - 0.04], [x0 + w + 0.04, foot, zf + 0.04], plinth, false);
     m.cuboid([x0, foot, -zf], [x0 + w, h - roof, zf], frame, false);
     m.cuboid([x0 - 0.06, h - roof, -zf - 0.04], [x0 + w + 0.06, h, zf + 0.12], kit.color("streetkit.locker_roof"), false);
     // door rows per column: a few layouts so the grid of doors reads at a glance
-    let layouts: [&[f32]; 3] = [&[2.0, 1.0, 1.0, 1.0, 2.0], &[1.0, 1.0, 2.0, 1.0, 1.0, 1.0], &[3.0, 2.0, 2.0]];
     let (bottom, top) = (foot + gap, h - roof - gap);
     for c in 0..n {
         let (a, b) = (x0 + cw * c as f32 + gap / 2.0, x0 + cw * (c + 1) as f32 - gap / 2.0);
-        if c == n / 2 {
-            // console: plain panel with screen, keypad and the pick-up slot
-            let (panel, screen) = (kit.color("streetkit.locker_console"), kit.color("streetkit.screen"));
-            m.cuboid([a, bottom, zf], [b, top, zf + 0.02], panel, false);
-            let (sx, sy) = ((b - a) * 0.16, bottom + (top - bottom) * 0.58);
-            m.cuboid([a + sx, sy, zf + 0.02], [b - sx, sy + (b - a) * 0.5, zf + 0.035], screen, false);
-            m.cuboid([a + sx * 1.6, sy - 0.22, zf + 0.02], [b - sx * 1.6, sy - 0.08, zf + 0.035], frame, false);
-            continue;
-        }
-        let rows = layouts[c % layouts.len()];
-        let unit = (top - bottom) / rows.iter().sum::<f32>();
-        let mut y = bottom;
-        for r in rows {
-            m.cuboid([a, y + gap / 2.0, zf], [b, y + r * unit - gap / 2.0, zf + 0.02], door, false);
-            y += r * unit;
-        }
+        locker_column(&mut m, kit, [a, b], [bottom, top], zf, c == n / 2, c);
     }
     m
+}
+
+/// One locker column as a part of its own for the grid editor: `console`
+/// makes it the column with screen and pick-up slot, `layout` picks the
+/// door sizes. Modules side by side read as one parcel locker.
+pub fn locker_module(kit: &Kit, console: bool, layout: usize) -> Mesh {
+    let mut m = Mesh::new();
+    let (cw, h, d) = (kit.num("streetkit.locker_column"), kit.num("streetkit.locker_height"), kit.num("streetkit.locker_depth"));
+    let (gap, foot, roof, zf) = (0.03, 0.12, 0.1, d / 2.0);
+    m.cuboid([-cw / 2.0, 0.0, -zf - 0.04], [cw / 2.0, foot, zf + 0.04], kit.color("streetkit.locker_plinth"), false);
+    m.cuboid([-cw / 2.0, foot, -zf], [cw / 2.0, h - roof, zf], kit.color("streetkit.locker_frame"), false);
+    m.cuboid([-cw / 2.0, h - roof, -zf - 0.04], [cw / 2.0, h, zf + 0.12], kit.color("streetkit.locker_roof"), false);
+    locker_column(&mut m, kit, [-cw / 2.0 + gap / 2.0, cw / 2.0 - gap / 2.0], [foot + gap, h - roof - gap], zf, console, layout);
+    m
+}
+
+/// The front of one locker column between x `a..b` and y `bottom..top` on the plane z = `zf`.
+fn locker_column(m: &mut Mesh, kit: &Kit, [a, b]: [f32; 2], [bottom, top]: [f32; 2], zf: f32, console: bool, layout: usize) {
+    let gap = 0.03;
+    if console {
+        // plain panel with screen, keypad and the pick-up slot
+        let (panel, screen) = (kit.color("streetkit.locker_console"), kit.color("streetkit.screen"));
+        m.cuboid([a, bottom, zf], [b, top, zf + 0.02], panel, false);
+        let (sx, sy) = ((b - a) * 0.16, bottom + (top - bottom) * 0.58);
+        m.cuboid([a + sx, sy, zf + 0.02], [b - sx, sy + (b - a) * 0.5, zf + 0.035], screen, false);
+        m.cuboid([a + sx * 1.6, sy - 0.22, zf + 0.02], [b - sx * 1.6, sy - 0.08, zf + 0.035], kit.color("streetkit.locker_frame"), false);
+        return;
+    }
+    // door rows: a few layouts so the grid of doors reads at a glance
+    let layouts: [&[f32]; 3] = [&[2.0, 1.0, 1.0, 1.0, 2.0], &[1.0, 1.0, 2.0, 1.0, 1.0, 1.0], &[3.0, 2.0, 2.0]];
+    let rows = layouts[layout % layouts.len()];
+    let unit = (top - bottom) / rows.iter().sum::<f32>();
+    let mut y = bottom;
+    for r in rows {
+        m.cuboid([a, y + gap / 2.0, zf], [b, y + r * unit - gap / 2.0, zf + 0.02], kit.color("streetkit.locker"), false);
+        y += r * unit;
+    }
 }
 
 /// Bicycle stand: a row of steel hoops across the pavement, the bikes lean along Z.
@@ -192,6 +213,9 @@ mod tests {
         assert!(size(&cafe_chair(&kit))[1] > kit.num("streetkit.chair_seat") * 1.5);
         assert!((size(&a_board(&kit))[1] - kit.num("streetkit.board_height")).abs() < 1e-3);
         assert!(size(&post_lantern(&kit))[1] > kit.num("streetkit.lantern_height"));
+        let module = size(&locker_module(&kit, false, 0));
+        assert!((module[0] - kit.num("streetkit.locker_column")).abs() < 1e-3 && (module[1] - locker[1]).abs() < 1e-3);
+        assert!(locker_module(&kit, true, 0).positions != locker_module(&kit, false, 0).positions);
         let rack = size(&bike_rack(&kit, 4));
         assert!((rack[1] - kit.num("streetkit.rack_height")).abs() < 1e-3 && rack[0] > kit.num("streetkit.rack_spacing") * 3.0);
         assert!(bike_rack(&kit, 4).triangle_count() <= 160);
