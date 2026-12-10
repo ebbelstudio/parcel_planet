@@ -737,6 +737,8 @@
         "paving.rail_groove": 0.04,
         "paving.corner_segments": 8.0,
         "road.lane.cobbled": 1.0,
+        // parking strips beside the carriageway are cobbled (0 = asphalt)
+        "road.parking_cobbled": 1.0,
         "road.surface_height": 0.03,
         "road.curb_height": 0.15,
         "road.paint_lift": 0.006,

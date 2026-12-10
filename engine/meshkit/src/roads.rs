@@ -674,6 +674,14 @@ fn build_along(kit: &Kit, seed: u64, class: RoadClass, sec: Section, state: Road
                 let y = kit.num("road.surface_height") + kit.num("road.paint_lift") / 2.0;
                 paint_patterned(&mut mesh, path, -half, half, y, kit.color("paving.cobble"), Pattern::CobbleArcs);
             }
+            // parking strips are cobbled, the rows along the kerb
+            if sec.parking > 0.0 && kit.num("road.parking_cobbled") > 0.0 {
+                let (cw, kc) = (sec.carriageway / 2.0, sec.curb());
+                let y = kit.num("road.surface_height") + kit.num("road.paint_lift") / 2.0;
+                for side in [-1.0f32, 1.0] {
+                    paint_patterned(&mut mesh, path, side * kc, side * cw, y, kit.color("paving.cobble"), Pattern::CobbleRowsLarge);
+                }
+            }
             // a dark gutter along the foot of both kerbs
             let (gutter, kc) = (kit.num("road.gutter_width"), sec.curb());
             if gutter > 0.0 {

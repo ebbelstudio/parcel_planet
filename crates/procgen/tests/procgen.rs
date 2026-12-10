@@ -1504,9 +1504,11 @@ fn wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled() {
     assert!(count(&main, Pattern::Slabs) > 0 && count(&lane, Pattern::Slabs) > 0);
     // the rows of stones run along the street: along by distance, across from the kerb
     let (w, len) = main.uvs.iter().zip(&main.patterns).filter(|(_, p)| **p == Pattern::CobbleRowsLarge.id()).fold((0.0f32, 0.0f32), |(w, l), (uv, _)| (w.max(uv[1]), l.max(uv[0])));
-    assert!((w - kit().num("paving.strip_width")).abs() < 1e-3 && (len - 100.0).abs() < 1e-2, "{w} {len}");
+    // (the widest band of them is the cobbled parking strip)
+    let widest = kit().num("paving.strip_width").max(kit().num("road.main.parking"));
+    assert!((w - widest).abs() < 1e-3 && (len - 100.0).abs() < 1e-2, "{w} {len}");
     // paving stays cheap: triangles per 100 m of street
-    assert!(main.triangle_count() < 1200 && lane.triangle_count() < 1200, "main {} lane {}", main.triangle_count(), lane.triangle_count());
+    assert!(main.triangle_count() < 1300 && lane.triangle_count() < 1200, "main {} lane {}", main.triangle_count(), lane.triangle_count());
 }
 
 #[test]
