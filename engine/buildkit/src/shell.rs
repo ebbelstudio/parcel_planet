@@ -570,6 +570,13 @@ impl Shell {
             .map_or(Place::Outside, |f| f.place(10, (p.0 as i64, p.1 as i64)))
     }
 
+    /// Where a room seed (1/64 m, as in [`crate::RoomData`]) lies on a floor.
+    pub fn place_at_seed(&self, floor: u8, seed: (i64, i64)) -> Place {
+        self.floors
+            .get(floor as usize)
+            .map_or(Place::Outside, |f| f.place(crate::geom::SEED_SCALE, seed))
+    }
+
     /// The outer outlines of the floor (for roof and facade): one polygon
     /// per free-standing group of rooms, counter-clockwise.
     pub fn outline(&self, floor: u8) -> Vec<Vec<Pt>> {

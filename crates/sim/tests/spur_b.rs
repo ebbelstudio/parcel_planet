@@ -422,7 +422,7 @@ fn staffed(g: &Game, site: SiteId) -> bool {
 fn open_counter(g: &mut Game, cells: u32) -> SiteId {
     let (site, _) = post_shop(g, F1);
     tk::with_contents(g, site, tk::post_shop(1, cells));
-    accepted(hire(g, F1, site, 0));
+    accepted(hire(g, F1, site, 1));
     until(g, |g| staffed(g, site));
     site
 }

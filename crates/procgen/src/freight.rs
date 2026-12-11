@@ -11,7 +11,7 @@ use crate::mesh::{Mesh, Place, V3};
 use std::f32::consts::PI;
 
 /// Wheel disc with its axle along X, centred at `c`.
-fn wheel(m: &mut Mesh, c: V3, r: f32, width: f32, color: u8) {
+pub(crate) fn wheel(m: &mut Mesh, c: V3, r: f32, width: f32, color: u8) {
     let mut w = Mesh::new();
     w.cylinder([0.0, -width / 2.0, 0.0], r, r, width, 10, color, true);
     w.cylinder([0.0, width / 2.0, 0.0], r, r, -width, 10, color, true);
@@ -226,5 +226,58 @@ pub fn straddle_carrier(kit: &Kit, lift: f32) -> Mesh {
             m.beam([x, y + 0.5, z], [x, top + leg * 0.15, z.signum() * l * 0.55], 0.05, kit.color("rail.frame"));
         }
     }
+    m
+}
+
+/// Inland barge, pivot at the waterline amidships: a long low hull with a
+/// tapered bow, hatch covers over the hold and the wheelhouse at the stern.
+/// `paint` replaces the hull colour.
+pub fn barge(kit: &Kit, paint: Option<u8>) -> Mesh {
+    let mut m = Mesh::new();
+    let (l, w) = (kit.num("barge.length") / 2.0, kit.num("barge.beam") / 2.0);
+    let (deck, keel) = (kit.num("barge.freeboard"), -kit.num("barge.draught"));
+    let (hull, bottom, plank) = (paint.unwrap_or(kit.color("barge.hull")), kit.color("barge.bottom"), kit.color("barge.deck"));
+    // (z, half width, sheer): square stern, parallel body, pointed bow that rises a little
+    let stations = [(-l, w * 0.8, 0.0), (-l + 1.5, w, 0.0), (l - 7.0, w, 0.0), (l - 2.5, w * 0.6, 0.3), (l, w * 0.08, 0.6)];
+    let band = 0.25;
+    for pair in stations.windows(2) {
+        let ((za, wa, sa), (zb, wb, sb)) = (pair[0], pair[1]);
+        let center = [0.0, 0.0, (za + zb) / 2.0];
+        for side in [-1.0f32, 1.0] {
+            let p = |z: f32, x: f32, y: f32| [side * x, y, z];
+            m.convex_quad([p(za, wa * 0.85, keel), p(zb, wb * 0.85, keel), p(zb, wb, band), p(za, wa, band)], center, bottom);
+            m.convex_quad([p(za, wa, band), p(zb, wb, band), p(zb, wb, deck + sb), p(za, wa, deck + sa)], center, hull);
+        }
+        m.convex_quad([[-wa, deck + sa, za], [wa, deck + sa, za], [wb, deck + sb, zb], [-wb, deck + sb, zb]], [0.0, -1.0, (za + zb) / 2.0], plank);
+        m.convex_quad([[-wa * 0.85, keel, za], [wa * 0.85, keel, za], [wb * 0.85, keel, zb], [-wb * 0.85, keel, zb]], [0.0, 1.0, (za + zb) / 2.0], bottom);
+    }
+    let (ws, wt) = (stations[0].1, stations[4].1);
+    m.convex_quad([[-ws * 0.85, keel, -l], [ws * 0.85, keel, -l], [ws, deck, -l], [-ws, deck, -l]], [0.0; 3], hull);
+    m.convex_quad([[-wt * 0.85, keel, l], [wt * 0.85, keel, l], [wt, deck + 0.6, l], [-wt, deck + 0.6, l]], [0.0; 3], hull);
+    // hold: coaming with hatch covers in alternating tones
+    let (h0, h1, cw) = (-l + 9.0, l - 8.0, w - 0.9);
+    m.cuboid([-cw, deck, h0], [cw, deck + 0.7, h1], kit.darker(plank, 1), false);
+    let hatch = kit.color("barge.hatch");
+    let covers = 8;
+    let step = (h1 - h0) / covers as f32;
+    for i in 0..covers {
+        let tone = if i % 2 == 0 { hatch } else { kit.darker(hatch, 1) };
+        let z = h0 + step * i as f32;
+        m.convex_quad([[-cw, deck + 0.7, z], [cw, deck + 0.7, z], [cw * 0.5, deck + 1.0, z], [-cw * 0.5, deck + 1.0, z]], [0.0, 0.0, z + 1.0], tone);
+        for side in [-1.0f32, 1.0] {
+            m.convex_quad([[side * cw, deck + 0.7, z], [side * cw, deck + 0.7, z + step], [side * cw * 0.5, deck + 1.0, z + step], [side * cw * 0.5, deck + 1.0, z]], [0.0, 0.0, z + step / 2.0], tone);
+        }
+        m.quad([-cw * 0.5, deck + 1.0, z + step], [cw * 0.5, deck + 1.0, z + step], [cw * 0.5, deck + 1.0, z], [-cw * 0.5, deck + 1.0, z], tone);
+    }
+    m.convex_quad([[-cw, deck + 0.7, h1], [cw, deck + 0.7, h1], [cw * 0.5, deck + 1.0, h1], [-cw * 0.5, deck + 1.0, h1]], [0.0, 0.0, h1 - 1.0], hatch);
+    // wheelhouse on the stern with a glazed band, a funnel and the mast
+    let (house, glass) = (kit.color("barge.house"), kit.color("barge.glass"));
+    let (a, b, hw) = (-l + 2.0, -l + 7.0, w - 1.2);
+    m.bevel_box([-hw, deck, a], [hw, deck + 2.3, b], 0.08, house, false);
+    m.cuboid([-hw * 0.7, deck + 2.3, a + 1.6], [hw * 0.7, deck + 4.3, b - 0.2], house, false);
+    m.cuboid([-hw * 0.7 - 0.01, deck + 3.2, a + 1.7], [hw * 0.7 + 0.01, deck + 4.0, b - 0.19], glass, false);
+    m.cuboid([-hw * 0.78, deck + 4.3, a + 1.4], [hw * 0.78, deck + 4.42, b], kit.darker(house, 1), false);
+    m.cuboid([-0.4, deck + 2.3, a + 0.3], [0.4, deck + 3.6, a + 1.2], hull, false);
+    m.beam([0.0, deck + 0.6, l - 1.5], [0.0, deck + 3.4, l - 1.5], 0.1, kit.color("rail.frame"));
     m
 }

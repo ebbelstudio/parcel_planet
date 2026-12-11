@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 det = { path = "engine/det" }
 meshkit = { path = "engine/meshkit" }
+housekit = { path = "engine/housekit" }
 orbitcam = { path = "engine/orbitcam" }
 viewrange = { path = "engine/viewrange" }
 townkit = { path = "engine/townkit" }

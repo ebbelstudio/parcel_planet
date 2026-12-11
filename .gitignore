@@ -1,5 +1,5 @@
 # Build output
-/target/
+/target
 **/target/
 # Local worktrees of parallel threads
 /.worktrees/

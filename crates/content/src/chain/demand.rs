@@ -8,6 +8,37 @@ use serde::{Deserialize, Serialize};
 
 pub const FILE: &str = "balance/demand.ron";
 
+/// Text keys of this track (`locales/*/chain_a.ftl`): occasions, states,
+/// labels, conditions of the goods, and why an occasion lapsed. Queries
+/// return names; the client shows them with these keys.
+pub const TEXT_KEYS: &[&str] = &[
+    "chain-a-occasion-order",
+    "chain-a-occasion-return",
+    "chain-a-occasion-gift",
+    "chain-a-occasion-private_mail",
+    "chain-a-occasion-invoice",
+    "chain-a-occasion-notice",
+    "chain-a-occasion-restock",
+    "chain-a-state-created",
+    "chain-a-state-accepted",
+    "chain-a-state-in_transit",
+    "chain-a-state-at_customs",
+    "chain-a-state-out_for_delivery",
+    "chain-a-state-delivered",
+    "chain-a-state-returned",
+    "chain-a-state-lost",
+    "chain-a-state-seized",
+    "chain-a-label-printed",
+    "chain-a-label-handwritten",
+    "chain-a-label-damaged",
+    "chain-a-condition-intact",
+    "chain-a-condition-damaged",
+    "chain-a-condition-spoiled",
+    "chain-a-lapsed-no_route",
+    "chain-a-lapsed-no_money",
+];
+
+
 /// Keith, 10.12.2026: every citizen has three to six contacts.
 pub const CONTACTS_MIN: u8 = 3;
 pub const CONTACTS_MAX: u8 = 6;

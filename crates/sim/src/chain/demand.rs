@@ -133,6 +133,7 @@ pub(crate) fn world_generated(g: &mut Game, _out: &mut Out) {
     s.contact_start.push(s.contacts.len() as u32);
 }
 
+#[allow(clippy::needless_range_loop)] // columns of `Citizens` by index
 fn make_contacts(g: &Game) -> Vec<Vec<u32>> {
     let d = &g.content.chain.demand;
     let cz = &g.state.citizens;
@@ -260,18 +261,14 @@ fn citizen_party(g: &Game, c: CitizenId) -> Party {
 }
 
 /// Account that pays for a business (shop, online trader) at `building`.
-///
-/// Stand-in until the contract has an account per business (asked of track
-/// 0): `Account::Mint`, the source of money outside the simulated economy,
-/// so the money supply stays conserved.
-pub(crate) fn business_account(_g: &Game, _building: BuildingId) -> Account {
-    Account::Mint
+pub(crate) fn business_account(_g: &Game, building: BuildingId) -> Account {
+    Account::Business(building)
 }
 
 /// Account that pays for an authority at `building`: like a business until
 /// authorities pay from the treasury of their country.
-pub(crate) fn authority_account(_g: &Game, _building: BuildingId) -> Account {
-    Account::Mint
+pub(crate) fn authority_account(_g: &Game, building: BuildingId) -> Account {
+    Account::Business(building)
 }
 
 // ----- choice of the service -----
@@ -370,6 +367,7 @@ pub(crate) fn step(g: &mut Game, tick: Tick, out: &mut Out) {
 /// At the start of each day: roll the occasions of the day, returns of
 /// orders delivered yesterday, and drop finished shipments past their
 /// keeping time.
+#[allow(clippy::needless_range_loop)] // columns of `Citizens` by index
 pub(crate) fn start_day(g: &mut Game, tick: Tick, _day_event: EventId, _out: &mut Out) {
     let tpd = g.rules.clock.ticks_per_day;
     let day = tick.0 / tpd.max(1);

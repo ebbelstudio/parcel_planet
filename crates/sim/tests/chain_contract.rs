@@ -28,12 +28,6 @@ fn content() -> Arc<ContentSet> {
 
 /// Commands and queries whose bodies are filled; their tracks test them.
 const IMPLEMENTED: &[&str] = &[
-    // track A
-    "parcel.trace",
-    "parcel.list",
-    "citizen.parcels",
-    "chain.stats",
-    "citizen.contacts",
     // track B
     "site.rent",
     "site.close",
@@ -41,6 +35,34 @@ const IMPLEMENTED: &[&str] = &[
     "staff.hire",
     "firm.set_brand",
     "site.info",
+    // track K
+    "build.wall",
+    "build.remove_wall",
+    "build.room_kind",
+    "build.opening",
+    "build.floor",
+    "build.yard",
+    "build.floor_height",
+    "site.auto_fit",
+    "grid.place",
+    "grid.remove",
+    "grid.rotate",
+    "grid.move",
+    "grid.draw_line",
+    "grid.apply_blueprint",
+    "site.save_template",
+    "build.confirm",
+    "build.cancel",
+    "build.remove_opening",
+    "build.remove_yard",
+    "build.remove_floor",
+    "template.delete",
+    "template.apply",
+    "site.check",
+    "build.preview",
+    "build.plan",
+    "template.list",
+    "blueprint.site",
 ];
 
 fn new_game() -> Game {
@@ -55,10 +77,13 @@ fn every_chain_command_is_turned_down_and_changes_nothing() {
     let before = g.checksum();
     let mut seen = 0;
     for (seq, (command, _)) in command_examples().into_iter().enumerate() {
-        if !command.is_chain() || IMPLEMENTED.contains(&command.name()) {
+        if !command.is_chain() {
             continue;
         }
         seen += 1;
+        if IMPLEMENTED.contains(&command.name()) {
+            continue;
+        }
         let name = command.name();
         let env = CommandEnvelope {
             version: COMMAND_VERSION,
@@ -84,14 +109,19 @@ fn args(example: &str) -> Value {
 }
 
 #[test]
-fn every_chain_query_answers_empty() {
+fn every_unfilled_chain_query_answers_empty() {
     let g = new_game();
     let chain: Vec<_> = QUERIES
         .iter()
         .filter(|q| is_chain_query(q.name) && !IMPLEMENTED.contains(&q.name))
         .collect();
     assert!(chain.len() >= 15);
+    // tracks that filled their bodies answer for real (their own tests)
+    let filled = ['A', 'B'];
     for q in chain {
+        if filled.contains(&owner(q.name).expect("owner").track) {
+            continue;
+        }
         let answer = g
             .query(q.name, &args(q.example_args))
             .unwrap_or_else(|e| panic!("{}: {e:?}", q.name));
@@ -111,7 +141,7 @@ fn every_chain_query_answers_empty() {
     }
 }
 
-/// No chain event in three days of the reference world (0-74).
+/// No chain event of an unfilled track in three days of the reference world (0-74).
 #[test]
 fn no_chain_event_happens() {
     let mut g = new_game();
@@ -146,6 +176,10 @@ fn no_chain_event_happens() {
     for _ in 0..days {
         for e in g.step() {
             let name = e.event.name();
+            // track A creates shipments from occasions (parcel.created)
+            if owner(name).is_some_and(|o| o.track == 'A') {
+                continue;
+            }
             assert!(
                 !prefixes.iter().any(|p| name.starts_with(p)),
                 "chain event {name} at tick {}",
