@@ -22,6 +22,15 @@ my $sccache = '/opt/homebrew/bin/sccache';
 # for every worktree (seen 10.12.2026). Without it the server uses all cores.
 delete @ENV{qw(CARGO_MAKEFLAGS MAKEFLAGS MFLAGS)} if -x $sccache;
 my @cmd = -x $sccache ? ($sccache, @ARGV) : @ARGV;
+# The sccache cache lives on the build volume when its disk is mounted (not
+# in Time Machine, so no local snapshot holds it). Only a sccache server that
+# starts takes this up; a running one keeps its folder until it idles out.
+my $volume = $ENV{PP_BUILD_VOLUME} // '/Volumes/Ebbel Studio/software/parcel planet/build';
+my ($disk) = $volume =~ m{^(/Volumes/[^/]+)};
+if (!$ENV{SCCACHE_DIR} && (!$disk || -d $disk)) {
+    $ENV{SCCACHE_DIR} = "$volume/sccache";
+    $ENV{SCCACHE_CACHE_SIZE} //= '40G';
+}
 
 if (!$ENV{PP_BUILD_PRIORITY} && grep { $_ eq '--crate-name' } @ARGV) {
     my $slots = $ENV{PP_BUILD_SLOTS} || 4;

@@ -68,8 +68,8 @@ use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
 use protocol::chain::{
-    AuctionListView, BlueprintSiteView, BuildPlanView, CitizenContactsView, ContractInfoView,
-    FirmTrustView, LineInfoView, TemplateListView,
+    AuctionListView, CitizenContactsView, ContractInfoView,
+    FirmTrustView, LineInfoView,
 };
 use protocol::{
     BuildingId, Cause, Cents, CitizenId, Command, Event, EventId, FirmId, Reject, RejectCode, Tick,
@@ -324,10 +324,21 @@ pub(crate) fn apply(
         Command::BuildConfirm { on } => build::cmd_build_confirm(g, cx, *on),
         Command::BuildCancel { on } => build::cmd_build_cancel(g, cx, *on),
         Command::SiteSetHours { site, hours } => site::cmd_site_set_hours(g, cx, *site, hours),
+        Command::BuildRemoveOpening { site, opening } => {
+            build::cmd_build_remove_opening(g, cx, *site, *opening)
+        }
+        Command::BuildRemoveYard { site, yard } => build::cmd_build_remove_yard(g, cx, *site, *yard),
+        Command::BuildRemoveFloor { site } => build::cmd_build_remove_floor(g, cx, *site),
+        Command::TemplateDelete { template } => build::cmd_template_delete(g, cx, *template),
+        Command::TemplateApply {
+            on,
+            template,
+            at,
+            quarter_turns,
+            mirror,
+        } => build::cmd_template_apply(g, cx, *on, *template, *at, *quarter_turns, *mirror),
         // addendum 1 without a body yet (contract.withdraw, handover.cancel,
-        // handover.allow_postage, line.remove, build.remove_opening,
-        // build.remove_yard, build.remove_floor, template.delete,
-        // template.apply, auction.bid); the four commands of the game itself
+        // handover.allow_postage, line.remove, auction.bid); the four commands of the game itself
         // never come here
         _ => Err(not_implemented()),
     };
@@ -441,9 +452,9 @@ pub(crate) fn query(
         "citizen.contacts" => stub::<CitizenContactsView>(args, &["citizen"]),
         "contract.info" => stub::<ContractInfoView>(args, &["contract"]),
         "firm.trust" => stub::<FirmTrustView>(args, &["firm"]),
-        "build.plan" => stub::<BuildPlanView>(args, &["firm"]),
-        "template.list" => stub::<TemplateListView>(args, &["firm"]),
-        "blueprint.site" => stub::<BlueprintSiteView>(args, &["firm", "site"]),
+        "build.plan" => build::query_build_plan(g, args),
+        "template.list" => build::query_template_list(g, args),
+        "blueprint.site" => build::query_blueprint_site(g, args),
         "auction.list" => stub::<AuctionListView>(args, &[]),
         other => Err(QueryError::Unknown(other.to_string())),
     }

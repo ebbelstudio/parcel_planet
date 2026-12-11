@@ -28,6 +28,7 @@ mod check;
 mod codes;
 mod data;
 mod geom;
+mod parts;
 mod shell;
 mod topo;
 
@@ -35,6 +36,7 @@ pub use check::{CheckInput, Link, PartPlacement, Spot, Yard};
 pub use codes::{Level, Problem, ProblemCode, RejectCode};
 pub use data::{FloorData, OpeningData, RoomData, ShellData, VERSION, WallData};
 pub use geom::{DIAGONAL_STEP_MM, Rect, snap_end};
+pub use parts::{Cell, Part, PartId, PartReject, PartSize, Parts, PartsData};
 pub use shell::{
     Change, Connection, Opening, OpeningTally, Place, Quantities, Room, RoomTally, Shell, Wall,
     WallTally,

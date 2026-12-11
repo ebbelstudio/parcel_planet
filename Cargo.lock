@@ -2079,6 +2079,7 @@ dependencies = [
 name = "blueprint"
 version = "0.1.0"
 dependencies = [
+ "buildkit",
  "grid",
  "ron",
  "serde",
@@ -2375,6 +2376,7 @@ dependencies = [
 name = "content"
 version = "0.1.0"
 dependencies = [
+ "blueprint",
  "buildkit",
  "grid",
  "l10n",
@@ -3338,6 +3340,15 @@ dependencies = [
  "constgebra",
  "glam",
  "tinyvec",
+]
+
+[[package]]
+name = "housekit"
+version = "0.1.0"
+dependencies = [
+ "meshkit",
+ "ron",
+ "serde",
 ]
 
 [[package]]
@@ -4922,6 +4933,7 @@ dependencies = [
  "content",
  "det",
  "grid",
+ "housekit",
  "meshkit",
  "ron",
  "serde",
@@ -5333,6 +5345,7 @@ version = "0.1.0"
 dependencies = [
  "blueprint",
  "bots",
+ "buildkit",
  "content",
  "det",
  "grid",
@@ -5340,6 +5353,7 @@ dependencies = [
  "planet",
  "postcard",
  "protocol",
+ "ron",
  "serde",
  "serde_json",
  "sim",

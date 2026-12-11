@@ -27,7 +27,38 @@ fn content() -> Arc<ContentSet> {
 }
 
 /// Commands and queries whose bodies are filled; their tracks test them.
-const IMPLEMENTED: &[&str] = &["firm.profile"];
+const IMPLEMENTED: &[&str] = &[
+    // track O
+    "firm.profile",
+    // track K
+    "build.wall",
+    "build.remove_wall",
+    "build.room_kind",
+    "build.opening",
+    "build.floor",
+    "build.yard",
+    "build.floor_height",
+    "site.auto_fit",
+    "grid.place",
+    "grid.remove",
+    "grid.rotate",
+    "grid.move",
+    "grid.draw_line",
+    "grid.apply_blueprint",
+    "site.save_template",
+    "build.confirm",
+    "build.cancel",
+    "build.remove_opening",
+    "build.remove_yard",
+    "build.remove_floor",
+    "template.delete",
+    "template.apply",
+    "site.check",
+    "build.preview",
+    "build.plan",
+    "template.list",
+    "blueprint.site",
+];
 
 fn new_game() -> Game {
     let mut s = GameSettings::new(11, SetupId::new("small_test").unwrap());
@@ -41,10 +72,13 @@ fn every_chain_command_is_turned_down_and_changes_nothing() {
     let before = g.checksum();
     let mut seen = 0;
     for (seq, (command, _)) in command_examples().into_iter().enumerate() {
-        if !command.is_chain() || IMPLEMENTED.contains(&command.name()) {
+        if !command.is_chain() {
             continue;
         }
         seen += 1;
+        if IMPLEMENTED.contains(&command.name()) {
+            continue;
+        }
         let name = command.name();
         let env = CommandEnvelope {
             version: COMMAND_VERSION,
