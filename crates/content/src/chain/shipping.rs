@@ -230,7 +230,7 @@ mod tests {
 
     fn names_field(errors: &[crate::ContentError], field: &str) -> bool {
         errors.iter().any(|e| {
-            e.file == PathBuf::from(super::FILE) && e.field.as_deref() == Some(field)
+            e.file.as_path() == std::path::Path::new(super::FILE) && e.field.as_deref() == Some(field)
         })
     }
 

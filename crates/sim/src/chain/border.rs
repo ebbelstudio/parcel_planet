@@ -288,7 +288,7 @@ fn clear_unit(g: &mut Game, p: usize, w: Waiting, tick: Tick, now: u64, out: &mu
     let mut kept = Vec::new();
     for s in std::mem::take(&mut u.shipments) {
         let due = s.dest == country && s.origin != country;
-        if due && s.contraband && inspected(seed, b.inspect_permille, u64::from(s.parcel.0)) {
+        if due && s.contraband && inspected(seed, b.inspect_permille, s.parcel.0) {
             seized.push(s);
             continue;
         }
