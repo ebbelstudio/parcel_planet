@@ -29,6 +29,7 @@ planet.workspace = true
 grid.workspace = true
 blueprint.workspace = true
 bots.workspace = true
+buildkit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
