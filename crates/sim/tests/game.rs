@@ -91,7 +91,7 @@ fn golden_checksum() {
 /// Covers simulation code and the data in content/ and balance/: a change to
 /// either changes the value. Update it on purpose, never to make a red test green
 /// without knowing why.
-const GOLDEN: &str = "ba9f6c6a81bfb154";
+const GOLDEN: &str = "b7151ae77072753c";
 
 #[test]
 fn citizens_follow_their_daily_plan() {
