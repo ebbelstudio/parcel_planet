@@ -26,14 +26,30 @@ pub struct Blueprint {
     /// Roles the finished site has.
     pub roles: Vec<SiteRole>,
     /// The building itself: hull, parts and yards as an `engine/blueprint`
-    /// (version 2, cells of 1 m, anchor at the south-west corner of the lot).
-    #[serde(default)]
+    /// (version 2, cells of 1 m, anchor at the south-west corner of the lot),
+    /// read from `content/blueprints/plans/<id>.ron` when that file exists.
+    #[serde(default, skip)]
     pub plan: Option<blueprint::Blueprint>,
 }
 
+/// Folder of the plans, one blueprint text per standard blueprint.
+pub const PLANS_DIR: &str = "content/blueprints/plans";
+
+/// Cells of a plan: 1 m, as the building grid of a site.
+pub const PLAN_CELL_M: i32 = 1;
+
 pub(crate) fn load(ctx: &mut Ctx<'_>) -> Blueprints {
     let entries = ctx.read_entries::<Blueprint>(DIR);
-    ctx.index(KIND, entries, |b| b.id.clone())
+    let mut all = ctx.index(KIND, entries, |b| b.id.clone());
+    for b in all.values_mut() {
+        let file = format!("{PLANS_DIR}/{}.ron", b.id.as_str());
+        let Some(text) = ctx.read_optional_text(&file) else { continue };
+        match blueprint::Blueprint::from_text(&text, PLAN_CELL_M) {
+            Ok(plan) => b.plan = Some(plan),
+            Err(e) => ctx.entry_error(KIND, b.id.as_str(), "plan", format!("{file}: {e:?}")),
+        }
+    }
+    all
 }
 
 pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {

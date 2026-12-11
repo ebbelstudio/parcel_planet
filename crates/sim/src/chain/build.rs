@@ -9,6 +9,7 @@ pub mod contents;
 mod cost;
 mod model;
 pub mod plan;
+pub mod standard;
 #[cfg(test)]
 mod tests;
 

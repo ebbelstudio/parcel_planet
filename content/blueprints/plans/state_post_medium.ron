@@ -1,0 +1,97 @@
+Blueprint(
+    version: 2,
+    name: "state_post_medium",
+    anchor_row: None,
+    areas: [
+        Area(
+            id: 0,
+            parent: None,
+            band_cols: 1,
+            at: (0, 0),
+            size: (48, 32),
+        ),
+    ],
+    items: [
+        Item(
+            area: 0,
+            kind: "telescopic_unloader",
+            at_m: (3, 10),
+            size_m: (1, 4),
+            rot: 0,
+            mirror: false,
+            path: [],
+        ),
+        Item(
+            area: 0,
+            kind: "belt_straight",
+            at_m: (3, 14),
+            size_m: (1, 1),
+            rot: 0,
+            mirror: false,
+            path: [],
+        ),
+        Item(
+            area: 0,
+            kind: "scanner_basic",
+            at_m: (3, 15),
+            size_m: (2, 2),
+            rot: 0,
+            mirror: false,
+            path: [],
+        ),
+        Item(
+            area: 0,
+            kind: "chute_sorter",
+            at_m: (12, 12),
+            size_m: (4, 16),
+            rot: 0,
+            mirror: false,
+            path: [],
+        ),
+        Item(
+            area: 0,
+            kind: "shelf",
+            at_m: (40, 29),
+            size_m: (2, 1),
+            rot: 0,
+            mirror: false,
+            path: [],
+        ),
+        Item(
+            area: 0,
+            kind: "shelf",
+            at_m: (43, 29),
+            size_m: (2, 1),
+            rot: 0,
+            mirror: false,
+            path: [],
+        ),
+    ],
+    shell: Some(ShellData(
+        version: 1,
+        site: [
+            Rect(x: 0, y: 0, w: 48, h: 32),
+        ],
+        locked: false,
+        max_floors: 4,
+        floors: [
+            FloorData(height_dm: 60, walls: [WallData(a: (0, 8), b: (0, 32), kind: "exterior"), WallData(a: (0, 8), b: (48, 8), kind: "exterior"), WallData(a: (0, 32), b: (48, 32), kind: "exterior"), WallData(a: (48, 8), b: (48, 32), kind: "exterior")]),
+        ],
+        openings: [
+            OpeningData(id: 0, kind: "roller_door", floor: 0, a: (2, 8), b: (6, 8)),
+            OpeningData(id: 1, kind: "roller_door", floor: 0, a: (40, 8), b: (44, 8)),
+        ],
+        rooms: [
+            RoomData(id: 0, floor: 0, kind: Some("hall"), seed: (8, 513)),
+        ],
+        next_room: 1,
+        next_opening: 2,
+    )),
+    yards: [
+        YardItem(
+            kind: "parking",
+            rect: RectM(x: 0, y: 0, w: 48, h: 8),
+        ),
+    ],
+    check: 907568665,
+)

@@ -748,3 +748,61 @@ fn k78_k81_k84_auto_fit_a_rented_shop() {
     let shelf = g.state.chain.build.sites[&site].parts.iter().find(|p| p.kind == "shelf").unwrap().id;
     send(&mut g, 1, Command::GridRemove { site, part: PartNo(shelf.0) }).unwrap();
 }
+
+// ----- standard blueprints -----------------------------------------------------
+
+#[test]
+fn standard_plans_match_their_files() {
+    let c = content();
+    let kit = c.build_kit();
+    let write = std::env::var_os("PP_WRITE_PLANS").is_some();
+    let root = content::repo_root();
+    for (id, b) in &c.chain.blueprints {
+        let site = standard::build(&c, &kit, id.as_str()).unwrap_or_else(|| panic!("no plan for {id}"));
+        let text = plan::site_blueprint(&site, id.as_str()).to_text();
+        let file = root.join(content::chain::blueprints::PLANS_DIR).join(format!("{}.ron", id.as_str()));
+        if write {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, &text).unwrap();
+            continue;
+        }
+        let stored = b.plan.as_ref().unwrap_or_else(|| panic!("{id}: no file {}, run with PP_WRITE_PLANS=1", file.display()));
+        assert_eq!(stored.to_text(), text, "{id}: plan file is out of date, run with PP_WRITE_PLANS=1");
+    }
+}
+
+#[test]
+fn standard_plans_give_their_roles_without_findings() {
+    let (g, _) = t1();
+    let c = g.content();
+    let kit = c.build_kit();
+    for (id, b) in &c.chain.blueprints {
+        let site = standard::build(c, &kit, id.as_str()).unwrap();
+        let rows = findings(&g, &site);
+        // Gates have no road access until the lot knows its access points.
+        let real: Vec<_> = rows.iter().filter(|r| r.finding != BuildFinding::DockNoAccess).collect();
+        assert!(real.is_empty(), "{id}: {real:?}");
+        let mut contents = contents::tally(c, &kit, &site).into_contents();
+        contents.delivery_vehicles = 1; // the fleet brings the vans
+        let roles = crate::chain::site::roles_of(&g, &contents);
+        for r in &b.roles {
+            assert!(roles.contains(r), "{id}: {r:?} missing in {roles:?}");
+        }
+    }
+}
+
+#[test]
+fn k93_post_shop_from_blueprint_and_by_hand_alike() {
+    let (mut g, lot) = t1();
+    fund(&mut g, 1, Cents(100_000_000));
+    let on = BuildOn::Lot(lot);
+    // `grid.apply_blueprint` names a site; on a bare lot the body is called
+    // directly until the command takes a lot (wish to track 0).
+    let bp = g.content().chain.blueprints[&BlueprintId::new("post_shop").unwrap()].plan.clone().unwrap();
+    let mut c = cx(&g, 1);
+    let (site, applied) = apply_plan(&mut g, &mut c, on, &bp, (0, 0), 0, false).unwrap();
+    assert!(applied.parts >= 2);
+    send(&mut g, 1, Command::BuildConfirm { on }).unwrap();
+    assert!(findings(&g, &g.state.chain.build.sites[&site]).is_empty());
+    assert!(crate::chain::site::has_role(&g, site, protocol::chain::SiteRole::Acceptance));
+}

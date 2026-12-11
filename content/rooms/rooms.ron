@@ -5,10 +5,12 @@
 // Coins: Startwerte für das Balancing. min_area_m2 0 = keine Mindestgröße (Rückfrage J 5 offen).
 [
     RoomKindDef(id: "hall", name_key: "build-room-hall", style: "industrial", cost_cents_per_m2: 25_000,
-        allowed_roles: [Unload, Belt, Scanner, Diverter, ChuteSorter, Spiral, ManualCheck]),
+        allowed_roles: [Unload, Belt, Scanner, Diverter, ChuteSorter, Spiral, ManualCheck,
+            Shelf, LetterLine, LetterSorter, CageSpot]),
     RoomKindDef(id: "storage", name_key: "build-room-storage", style: "industrial", cost_cents_per_m2: 20_000,
-        allowed_roles: [Belt, Spiral]),
-    RoomKindDef(id: "counter_room", name_key: "build-room-counter-room", style: "shop", cost_cents_per_m2: 45_000),
+        allowed_roles: [Belt, Spiral, Shelf, CageSpot]),
+    RoomKindDef(id: "counter_room", name_key: "build-room-counter-room", style: "shop",
+        allowed_roles: [Counter, Shelf, LockerModule, Mailbox], cost_cents_per_m2: 45_000),
     RoomKindDef(id: "office", name_key: "build-room-office", style: "office", cost_cents_per_m2: 40_000),
     RoomKindDef(id: "break_room", name_key: "build-room-break-room", style: "office", cost_cents_per_m2: 35_000),
     RoomKindDef(id: "workshop", name_key: "build-room-workshop", style: "workshop", cost_cents_per_m2: 30_000,
