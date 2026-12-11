@@ -22,7 +22,7 @@
     // Clip je Lage der Figur (Namen aus assets/anim/chr/clips.json). Ein
     // stehender Träger hält das Paket in der ersten Pose des Trageclips, bis der
     // Animations-Thread einen Clip zum Halten liefert.
-    clips: (carry_walk: "walk_carry_box", carry_stand: "walk_carry_box", empty_walk: "walk", empty_stand: "idle"),
+    clips: (carry_walk: "walk_carry_box", carry_stand: "hold_box", letter_stand: "hold_letter", empty_walk: "walk", empty_stand: "wait"),
     // Folgeabstände der Kamera je Ortsart (Keith, 10.12.2026, Rückfrage 103).
     follow_distance_m: (carry: 80.0, drive: 600.0, sea: 8000.0),
     // Bild im Bild (Rückfrage 108): eines zugleich, unten rechts, 30 Bilder je Sekunde.

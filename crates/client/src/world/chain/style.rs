@@ -56,6 +56,8 @@ pub struct Letter {
 pub struct Clips {
     pub carry_walk: String,
     pub carry_stand: String,
+    /// A letter held in one hand while standing.
+    pub letter_stand: String,
     pub empty_walk: String,
     pub empty_stand: String,
 }
@@ -99,7 +101,7 @@ impl ChainStyle {
                 return Err(format!("chain-style.ron: unknown view class {class}"));
             }
         }
-        for clip in [&self.clips.carry_walk, &self.clips.carry_stand, &self.clips.empty_walk, &self.clips.empty_stand] {
+        for clip in [&self.clips.carry_walk, &self.clips.carry_stand, &self.clips.letter_stand, &self.clips.empty_walk, &self.clips.empty_stand] {
             if super::clip(clip).is_none() {
                 return Err(format!("chain-style.ron: unknown clip {clip}"));
             }

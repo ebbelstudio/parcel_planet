@@ -336,6 +336,7 @@ fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
         }
     };
     let carry = clip(&chain.style.clips.carry_stand).unwrap_or(anim::IDLE);
+    let letter = clip(&chain.style.clips.letter_stand).unwrap_or(carry);
     for want in &next {
         let (row, look) = match want {
             Want::InHand { row, look, .. } | Want::Doorstep { row, look, .. } => (row, *look),
@@ -374,13 +375,21 @@ fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
                     Holder::Traveller(e) => *e,
                     Holder::Stage { citizen, at } => {
                         let f = world
-                            .spawn((Figure { model: citizen_model(*citizen, 1) }, Motion { clip: carry, time: 0.0 }, *at, Visibility::default(), ChainPiece { parcel }))
+                            .spawn((
+                                Figure { model: citizen_model(*citizen, 1) },
+                                Motion { clip: if look == Look::Letter { letter } else { carry }, time: 0.0 },
+                                *at,
+                                Visibility::default(),
+                                ChainPiece { parcel },
+                            ))
                             .id();
                         figure = Some(f);
                         f
                     }
                 };
-                world.entity_mut(mesh_entity).insert((Transform::default(), Carried::by(holder_entity)));
+                // a letter in one hand, XL and every parcel with both (Keith, 10.12.2026)
+                let carried = if look == Look::Letter { Carried::in_right_hand(holder_entity) } else { Carried::by(holder_entity) };
+                world.entity_mut(mesh_entity).insert((Transform::default(), carried));
             }
             Want::Undrawn { .. } => {}
         }
@@ -423,7 +432,9 @@ pub fn report(world: &mut World) -> Option<Value> {
                     Holder::Stage { citizen, .. } => (true, Some(*citizen)),
                     Holder::Traveller(_) => (false, match row.at { Place::Citizen(c) => Some(u64::from(c.0)), _ => None }),
                 };
-                merge(&mut v, json!({"citizen": citizen, "stage_figure": stage, "clip": chain.style.clips.carry_stand}));
+                let letter = Look::of(row.tier.as_str()) == Some(Look::Letter);
+                let clip = if letter { &chain.style.clips.letter_stand } else { &chain.style.clips.carry_stand };
+                merge(&mut v, json!({"citizen": citizen, "stage_figure": stage, "clip": clip, "one_hand": letter}));
                 in_hand.push(v);
             }
             Want::Doorstep { row, building, .. } => {
