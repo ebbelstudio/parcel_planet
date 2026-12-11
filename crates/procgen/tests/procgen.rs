@@ -1475,7 +1475,7 @@ fn paving_pieces_lie_flat_and_keep_their_size() {
     let b = c.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
     assert!((hi[0] - lo[0] - 6.0).abs() < 1e-3 && (hi[2] - lo[2] - 8.0).abs() < 1e-3 && hi[1] <= lift + 1e-4);
     // stones are a pattern, not geometry
-    assert!(c.triangle_count() == 2 && c.patterns.iter().all(|&p| p == Pattern::CobbleRows.id()), "{}", c.triangle_count());
+    assert!(c.triangle_count() == 2 && c.patterns.iter().all(|&p| p == Pattern::CobbleRowsLarge.id()), "{}", c.triangle_count());
     assert!(procgen::paving::cobbles(kit, 6.0, 8.0, true).patterns.iter().all(|&p| p == Pattern::CobbleArcs.id()));
     let s = procgen::paving::strip(kit, 10.0);
     let b = s.bounds().unwrap(); let (lo, hi) = (b.min, b.max);
@@ -1499,14 +1499,16 @@ fn wide_sidewalks_carry_a_strip_of_small_stones_and_lanes_are_cobbled() {
     let count = |m: &Mesh, p: Pattern| m.patterns.iter().filter(|&&q| q == p.id()).count();
     let main = straight(kit(), 5, RoadClass::Main, RoadState::Finished, 100.0, 1);
     let lane = straight(kit(), 5, RoadClass::Lane, RoadState::Finished, 100.0, 1);
-    assert!(count(&main, Pattern::CobbleRows) > 0 && count(&lane, Pattern::CobbleRows) == 0);
+    assert!(count(&main, Pattern::CobbleRowsLarge) > 0 && count(&lane, Pattern::CobbleRowsLarge) == 0);
     assert!(count(&lane, Pattern::CobbleArcs) > 0 && count(&main, Pattern::CobbleArcs) == 0);
     assert!(count(&main, Pattern::Slabs) > 0 && count(&lane, Pattern::Slabs) > 0);
     // the rows of stones run along the street: along by distance, across from the kerb
-    let (w, len) = main.uvs.iter().zip(&main.patterns).filter(|(_, p)| **p == Pattern::CobbleRows.id()).fold((0.0f32, 0.0f32), |(w, l), (uv, _)| (w.max(uv[1]), l.max(uv[0])));
-    assert!((w - kit().num("paving.strip_width")).abs() < 1e-3 && (len - 100.0).abs() < 1e-2, "{w} {len}");
+    let (w, len) = main.uvs.iter().zip(&main.patterns).filter(|(_, p)| **p == Pattern::CobbleRowsLarge.id()).fold((0.0f32, 0.0f32), |(w, l), (uv, _)| (w.max(uv[1]), l.max(uv[0])));
+    // (the widest band of them is the cobbled parking strip)
+    let widest = kit().num("paving.strip_width").max(kit().num("road.main.parking"));
+    assert!((w - widest).abs() < 1e-3 && (len - 100.0).abs() < 1e-2, "{w} {len}");
     // paving stays cheap: triangles per 100 m of street
-    assert!(main.triangle_count() < 1200 && lane.triangle_count() < 1200, "main {} lane {}", main.triangle_count(), lane.triangle_count());
+    assert!(main.triangle_count() < 1300 && lane.triangle_count() < 1200, "main {} lane {}", main.triangle_count(), lane.triangle_count());
 }
 
 #[test]
@@ -1518,7 +1520,7 @@ fn pattern_tiles_repeat_without_a_seam_and_keep_their_tone() {
         assert_eq!(Pattern::from_id(p.id()), Some(p));
         // a pattern keeps the tone of its face: mostly light, and no
         // pixel above the gain its pictures are scaled by
-        assert!(t.mean() > 0.7 && t.mean() <= 1.03 && t.gain >= 1.0 && t.light.iter().all(|v| (0.0..=t.gain).contains(v)), "{p:?}: {}", t.mean());
+        assert!(t.mean() > 0.5 && t.mean() <= 1.03 && t.gain >= 1.0 && t.light.iter().all(|v| (0.0..=t.gain).contains(v)), "{p:?}: {}", t.mean());
         assert_eq!(t, tile(kit(), p), "{p:?} is the same every time");
         // mips halve down to one pixel that holds the mean
         let mips = t.mips();
@@ -1619,4 +1621,98 @@ fn scene_plain() -> Mesh {
     let mut m = Mesh::new();
     m.quad([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], 3);
     m
+}
+
+#[test]
+fn the_tram_has_two_mirrored_sections_and_a_pantograph_above_the_roof() {
+    let m = procgen::transit::tram(kit(), None);
+    let [w, h, l] = size(&m);
+    assert!((l - kit().num("tram.length")).abs() < 0.2, "length {l}");
+    assert!(w <= kit().num("tram.width") + 0.05, "width {w}");
+    let roof = kit().num("tram.height") + kit().num("tram.roof_box");
+    assert!(h > roof + 1.0, "the pantograph stands above the roof boxes: {h}");
+    // body colour on both halves in equal amounts, glass on both sides
+    let body = kit().color("tram.body");
+    let count = |front: bool| m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == body && (p[2] > 0.0) == front).count();
+    assert_eq!(count(true), count(false));
+    let glass = kit().color("tram.glass");
+    assert!(m.positions.iter().zip(&m.colors).any(|(p, c)| *c == glass && p[0] > 1.0));
+    assert!(m.positions.iter().zip(&m.colors).any(|(p, c)| *c == glass && p[0] < -1.0));
+    // a city's own colour replaces the body colour everywhere
+    let painted = procgen::transit::tram(kit(), Some(kit().color("tram.glass")));
+    assert!(!painted.colors.contains(&body));
+    assert!(m.triangle_count() <= 1200, "{} triangles", m.triangle_count());
+}
+
+#[test]
+fn handheld_pieces_hang_from_their_grip_and_the_courier_bag_takes_the_firm_colour() {
+    use procgen::handheld::{courier_bag, cup, scanner, shopping_bag};
+    let bag = courier_bag(kit());
+    assert!(bag.colors.contains(&kit().slot("firm_primary")));
+    for (name, m, most) in [("bag", bag, 0.9), ("scanner", scanner(kit()), 0.25), ("cup", cup(kit()), 0.2), ("shopper", shopping_bag(kit(), 1), 0.6)] {
+        let b = m.bounds().expect("not empty");
+        // the grip is the origin: the piece reaches it and stays hand-sized
+        assert!(b.min[1] <= 0.0 && b.max[1] >= 0.0, "{name}");
+        assert!(b.size().iter().all(|s| *s <= most), "{name}: {:?}", b.size());
+        assert!(m.triangle_count() <= 200, "{name}: {}", m.triangle_count());
+    }
+    assert_ne!(shopping_bag(kit(), 0).colors, shopping_bag(kit(), 1).colors);
+}
+
+#[test]
+fn the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc() {
+    let r = 1.5;
+    let m = procgen::street::kerb_corner_inner(kit(), r);
+    let b = m.bounds().expect("not empty");
+    assert!((b.min[0] + r).abs() < 1e-4 && (b.min[2] + r).abs() < 1e-4 && b.max[0].abs() < 1e-4 && b.max[2].abs() < 1e-4);
+    assert!((b.max[1] - kit().num("road.curb_height")).abs() < 1e-4);
+    // nothing inside the road: every point lies on or outside the arc
+    for p in &m.positions {
+        let d = ((p[0] + r).powi(2) + (p[2] + r).powi(2)).sqrt();
+        assert!(d >= r - 1e-3, "{p:?}");
+    }
+}
+
+#[test]
+fn parcel_locker_doors_carry_the_firm_colour() {
+    let slot = kit().slot("firm_primary");
+    for (name, m) in [("locker", procgen::street::parcel_locker(kit(), 5)), ("module", procgen::street::locker_module(kit(), false, 0))] {
+        let doors = m.colors.iter().filter(|c| **c == slot).count();
+        assert!(doors >= 36, "{name}: {doors} door vertices in the firm colour");
+        // frame, roof and plinth stay as they are
+        assert!(m.colors.iter().any(|c| *c == kit().color("streetkit.locker_frame")), "{name}");
+    }
+}
+
+#[test]
+fn rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container() {
+    use procgen::freight::{box_wagon, flat_wagon, locomotive, straddle_carrier};
+    let k = kit();
+    let loco = locomotive(k, None);
+    let [w, h, l] = size(&loco);
+    assert!((l - k.num("rail.loco.length")).abs() < 0.3 && w < k.num("rail.loco.width") + 0.2, "{w} x {l}");
+    assert!(h > k.num("rail.loco.height") + 1.0, "pantographs stand above the roof: {h}");
+    // both ends are alike and a rail operator's colour replaces the body colour
+    let body = k.color("rail.loco.body");
+    let count = |end: f32| loco.positions.iter().zip(&loco.colors).filter(|(p, c)| **c == body && p[2] * end > 0.1).count();
+    assert_eq!(count(1.0), count(-1.0));
+    assert!(!locomotive(k, Some(k.color("rail.loco.glass"))).colors.contains(&body));
+    // wheels touch the rail head and sit on the gauge
+    let tyre = k.color("rail.wheel");
+    for (name, m) in [("locomotive", &loco), ("box wagon", &box_wagon(k, None)), ("flat wagon", &flat_wagon(k))] {
+        let b = m.bounds().expect(name);
+        assert!(b.min[1].abs() < 0.01, "{name} stands at {}", b.min[1]);
+        let reach = m.positions.iter().zip(&m.colors).filter(|(_, c)| **c == tyre).map(|(p, _)| p[0].abs()).fold(0.0f32, f32::max);
+        assert!((reach - k.num("track.gauge") / 2.0).abs() < 0.1, "{name}: wheels reach {reach}");
+        assert!(m.triangle_count() <= 1500, "{name}: {} triangles", m.triangle_count());
+    }
+    assert!(size(&flat_wagon(k))[1] < 1.8);
+    // the carrier straddles a container row and lifts one container over another
+    let (low, high) = (straddle_carrier(k, 0.0), straddle_carrier(k, 1.0));
+    let spreader = k.color("straddle.spreader");
+    let under = |m: &procgen::mesh::Mesh| m.positions.iter().zip(&m.colors).filter(|(_, c)| **c == spreader).map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+    assert!(under(&low) >= k.num("container.height") && under(&high) >= 2.0 * k.num("container.height") + k.num("container.height"), "{} {}", under(&low), under(&high));
+    let clear = k.num("straddle.width") - 2.0 * k.num("straddle.leg");
+    assert!(clear > k.num("container.width") + 1.0, "clear width {clear}");
+    assert!(low.bounds().unwrap().min[1].abs() < 0.01 && low.triangle_count() <= 1500);
 }

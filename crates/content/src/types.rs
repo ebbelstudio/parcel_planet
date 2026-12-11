@@ -750,6 +750,30 @@ pub enum GridRole {
     Charger,
     /// Workshop bay where mechanics service and repair vehicles.
     ServiceBay,
+    // Shipment chain (docs/specs/sendungskette.md, section "Daten"); the
+    // tracks named in brackets give them their behaviour.
+    /// Counter where citizens hand in and collect shipments (B).
+    Counter,
+    /// Shelf of a store (B).
+    Shelf,
+    /// One module of a parcel locker (B).
+    LockerModule,
+    /// Street or wall mailbox for letters (B).
+    Mailbox,
+    /// Line where letter crates are emptied (E).
+    LetterLine,
+    /// Letter sorter with a compartment per destination (E).
+    LetterSorter,
+    /// Floor space for one roll cage (E).
+    CageSpot,
+    /// Floor space for one container (H).
+    ContainerSpot,
+    /// Quay crane between ship and quay (H).
+    QuayCrane,
+    /// Gantry crane over the container yard (H).
+    GantryCrane,
+    /// Machine that loads containers onto trucks (H).
+    ContainerLoader,
 }
 
 impl GridRole {
@@ -899,6 +923,11 @@ pub struct Setup {
     /// gone: a scenario and test setting.
     #[serde(default)]
     pub open_markets: bool,
+    /// Only the towns of the first that many countries of the planet take
+    /// part (test worlds with several towns in one country). Without it the
+    /// capitals of all countries come first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub countries: Option<u16>,
 }
 
 /// `balance/time.ron`.

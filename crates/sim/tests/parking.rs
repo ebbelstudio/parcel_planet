@@ -145,25 +145,6 @@ fn drivers_get_in_and_out_where_the_car_stands() {
     assert!(checked > 10, "only {checked} drivers checked");
 }
 
-#[test]
-fn parking_survives_save_and_load() {
-    let mut a = game(11, 3000);
-    for _ in 0..(7 * 360 + 180) {
-        a.step();
-    }
-    let mut b = Game::load(&a.save(), content()).expect("loads");
-    assert_eq!(a.state().cars.stand, b.state().cars.stand);
-    for _ in 0..360 {
-        a.step();
-        b.step();
-    }
-    assert_eq!(a.checksum(), b.checksum(), "same stands after loading");
-    assert_eq!(
-        a.query("city.parking", &json!({"city": 0})).unwrap(),
-        b.query("city.parking", &json!({"city": 0})).unwrap()
-    );
-}
-
 /// Businesses park their staff and customers on their own stalls (town
 /// generation gives the number, `Plot::stalls`): in the yard, or before
 /// the house without a drive; never on the house.

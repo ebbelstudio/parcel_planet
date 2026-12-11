@@ -170,6 +170,8 @@ pub fn biome_name(b: Biome) -> &'static str {
 impl Land {
     /// The planet of a seed and the ground of its first `cities` towns:
     /// the capitals of all countries first, then the other towns in turn.
+    /// With `countries` only the towns of the first that many countries
+    /// count (test worlds with several towns in one country).
     /// A save game names the `attempt` that gave its planet, so loading
     /// builds that one attempt instead of searching again.
     pub fn build(
@@ -178,6 +180,7 @@ impl Land {
         worldgen: &str,
         planet: &str,
         cities: u16,
+        countries: Option<u16>,
         attempt: Option<u32>,
     ) -> Result<Land, WorldError> {
         let wg = &content.worldgen[worldgen];
@@ -203,7 +206,9 @@ impl Land {
         };
         // Towns are sorted by country, capital first: take them rank by rank.
         let per = (gen_params.cities_per_country as usize).max(1);
-        let mut order: Vec<usize> = (0..world.cities.len()).collect();
+        let mut order: Vec<usize> = (0..world.cities.len())
+            .filter(|&i| countries.is_none_or(|n| u16::from(world.cities[i].country) < n))
+            .collect();
         order.sort_by_key(|&i| {
             let rank = world.cities[..i]
                 .iter()

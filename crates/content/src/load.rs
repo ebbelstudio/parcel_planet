@@ -61,7 +61,7 @@ struct Source {
     text: String,
 }
 
-struct Ctx<'a> {
+pub(crate) struct Ctx<'a> {
     root: &'a Path,
     options: &'a LoadOptions,
     sources: Vec<Source>,
@@ -97,7 +97,7 @@ impl Ctx<'_> {
     }
 
     /// Report an error for an entry of `kind`.
-    fn entry_error(
+    pub(crate) fn entry_error(
         &mut self,
         kind: &'static str,
         id: &str,
@@ -147,7 +147,7 @@ impl Ctx<'_> {
     }
 
     /// Parse every `.ron` file in `dir` as a list of entries or a single entry.
-    fn read_entries<T: DeserializeOwned>(&mut self, dir: &str) -> Vec<(T, usize)> {
+    pub(crate) fn read_entries<T: DeserializeOwned>(&mut self, dir: &str) -> Vec<(T, usize)> {
         let mut out = Vec::new();
         let full = self.root.join(dir);
         let Ok(read) = std::fs::read_dir(&full) else {
@@ -198,7 +198,17 @@ impl Ctx<'_> {
         out
     }
 
-    fn read_single<T: DeserializeOwned>(&mut self, file: &str) -> Option<(T, usize)> {
+    /// Report an error for a field of a single-file balance (`file` as
+    /// given to `read_single`).
+    pub(crate) fn file_error(&mut self, file: &str, field: &str, message: impl Into<String>) {
+        let src = self
+            .sources
+            .iter()
+            .position(|s| s.rel == std::path::Path::new(file));
+        self.issue(Severity::Error, src, None, Some(field), message.into());
+    }
+
+    pub(crate) fn read_single<T: DeserializeOwned>(&mut self, file: &str) -> Option<(T, usize)> {
         let src = self.add_source(&self.root.join(file))?;
         match ron::from_str::<T>(&self.sources[src].text) {
             Ok(v) => Some((v, src)),
@@ -218,7 +228,7 @@ impl Ctx<'_> {
     }
 
     /// Build a map by id, checking the id rule and uniqueness.
-    fn index<K: Ord + Clone + fmt::Display, T>(
+    pub(crate) fn index<K: Ord + Clone + fmt::Display, T>(
         &mut self,
         kind: &'static str,
         entries: Vec<(T, usize)>,
@@ -344,6 +354,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
     let traffic = ctx.read_single::<TrafficBalance>("balance/traffic.ron");
     let land = ctx.read_single::<LandBalance>("balance/land.ron");
 
+    let chain = crate::chain::load(&mut ctx);
     let (
         Some((time, time_src)),
         Some((citizens, cit_src)),
@@ -377,6 +388,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         industries,
         grid_parts,
         standard_plots,
+        chain,
         building,
         balance: Balance {
             time,
@@ -392,6 +404,7 @@ pub(crate) fn load(root: &Path, options: &LoadOptions) -> Result<Loaded, Vec<Con
         },
     };
     validate(&mut ctx, &content, [time_src, cit_src, price_src]);
+    crate::chain::validate(&mut ctx, &content);
 
     let (errors, warnings): (Vec<_>, Vec<_>) = ctx
         .issues
@@ -983,7 +996,18 @@ fn validate(ctx: &mut Ctx<'_>, c: &ContentSet, balance_src: [usize; 3]) {
                     format!("unknown planet {}", s.planet),
                 );
             }
-            Some(Some(pl)) if u32::from(s.cities) > pl.countries * pl.cities_per_country => {
+            Some(Some(pl)) if s.countries.is_some_and(|n| n == 0 || u32::from(n) > pl.countries) => {
+                ctx.entry_error(
+                    "setup",
+                    id,
+                    "countries",
+                    format!("planet {} has {} countries", s.planet, pl.countries),
+                );
+            }
+            Some(Some(pl))
+                if u32::from(s.cities)
+                    > s.countries.map_or(pl.countries, u32::from) * pl.cities_per_country =>
+            {
                 ctx.entry_error(
                     "setup",
                     id,

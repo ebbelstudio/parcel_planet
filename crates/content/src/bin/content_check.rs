@@ -34,6 +34,7 @@ fn main() -> ExitCode {
         .map(|c| c.message_key())
         .collect();
     required.extend(l10n::code_keys());
+    required.extend(protocol::chain::text_keys());
 
     let mut checksum = None;
     match ContentSet::load(&root, &options) {

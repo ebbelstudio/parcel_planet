@@ -1,0 +1,12 @@
+// Spur K der Sendungskette: Blaupausen ganzer Standorte. Bis die Logik des freien Bauens
+// (Spur J, engine/buildkit) steht, nennt eine Blaupause nur Fläche, Etagen und Rollen;
+// Spur K ergänzt Wände, Räume und Anlagen. Maße sind Platzhalter.
+[
+    Blueprint(id: "state_post_small", name_key: "chain-k-blueprint-state-post-small-name", footprint_m: (24, 16), floors: 1, roles: [delivery]),
+    Blueprint(id: "state_post_medium", name_key: "chain-k-blueprint-state-post-medium-name", footprint_m: (48, 32), floors: 1, roles: [sorting, delivery]),
+    Blueprint(id: "state_post_large", name_key: "chain-k-blueprint-state-post-large-name", footprint_m: (96, 64), floors: 1, roles: [sorting, delivery]),
+    Blueprint(id: "post_shop", name_key: "chain-k-blueprint-post-shop-name", footprint_m: (8, 6), floors: 1, roles: [acceptance]),
+    Blueprint(id: "post_office", name_key: "chain-k-blueprint-post-office-name", footprint_m: (16, 12), floors: 1, roles: [acceptance]),
+    Blueprint(id: "terminal", name_key: "chain-k-blueprint-terminal-name", footprint_m: (96, 64), floors: 1, roles: [transshipment]),
+    Blueprint(id: "foreign_post_office", name_key: "chain-k-blueprint-foreign-post-office-name", footprint_m: (32, 24), floors: 1, roles: [acceptance, transshipment]),
+]

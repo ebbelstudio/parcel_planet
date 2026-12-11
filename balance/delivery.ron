@@ -1,0 +1,15 @@
+// Spur C der Sendungskette: Bedien- und Tragezeiten, Diebstahl vor der Tür, Regenschaden,
+// Erwartung der Einwohner an die Laufzeit je Paketstufe. Platzhalterwerte bis Spur C sie einstellt.
+DeliveryBalance(
+    serve_seconds_per_parcel: 60,
+    carry_seconds_per_10m: 8,
+    door_wait_seconds: 45,
+    doorstep_theft_permille_per_day: 20,
+    rain_damage_permille: 100,
+    expected_minutes: [
+        (tier: "letter", minutes: 2880),
+        (tier: "s", minutes: 4320),
+        (tier: "m", minutes: 4320),
+        (tier: "l", minutes: 5760),
+    ],
+)

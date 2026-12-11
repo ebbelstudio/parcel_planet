@@ -1,0 +1,4 @@
+// Fahrzeuge der Sendungskette (Spec sendungskette.md, Abschnitt Daten): Kastenwagen,
+// Zugmaschine, Kofferauflieger, Containerauflieger. Der Laderaum steht im vorhandenen Feld
+// interior_grid (0,5-m-Raster). Die Einträge legen die Spuren C, G und H an.
+[]

@@ -9,6 +9,7 @@
 #![deny(clippy::float_arithmetic)]
 
 pub mod assets;
+pub mod chain;
 pub mod building;
 mod load;
 pub mod types;
@@ -40,6 +41,8 @@ pub struct ContentSet {
     pub grid_parts: BTreeMap<GridPartId, GridPart>,
     /// Standard plots for blueprints, by id.
     pub standard_plots: BTreeMap<String, StandardPlot>,
+    /// Data of the shipment chain, one module per track.
+    pub chain: chain::ChainContent,
     /// Free building: room, wall and opening kinds, limits.
     pub building: building::BuildData,
     pub balance: Balance,
@@ -99,6 +102,7 @@ impl ContentSet {
             keys.insert(p.name_key.clone());
             keys.insert(p.desc_key.clone());
         }
+        keys.extend(self.chain.text_keys());
         keys
     }
 

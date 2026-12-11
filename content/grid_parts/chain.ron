@@ -1,0 +1,5 @@
+// Bauteile der Sendungskette (Spec sendungskette.md, Abschnitt Daten): Schalter, Regal,
+// Packstationsmodul, Briefkasten, Brieflinie, Briefsortierer, Rollbehälterplatz,
+// Containerstellplatz, Kai-Kran, Portalkran, Ladegerät für Container.
+// Die Rollen dafür stehen im Schema (GridRole); die Einträge legen die Spuren B, E und H an.
+[]
