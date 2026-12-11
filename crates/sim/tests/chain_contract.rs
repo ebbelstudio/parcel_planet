@@ -27,7 +27,7 @@ fn content() -> Arc<ContentSet> {
 }
 
 /// Commands and queries whose bodies are filled; their tracks test them.
-const IMPLEMENTED: &[&str] = &[];
+const IMPLEMENTED: &[&str] = &["firm.profile"];
 
 fn new_game() -> Game {
     let mut s = GameSettings::new(11, SetupId::new("small_test").unwrap());

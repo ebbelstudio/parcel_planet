@@ -9,7 +9,10 @@ use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use protocol::{CountryId, FirmId};
 use protocol::{EventId, Tick};
+use crate::query::QueryError;
+use protocol::chain::{FirmProfileView, FirmStatus};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 /// Save format of this track's state. Raise it by one whenever
@@ -39,6 +42,33 @@ pub fn country_of_state_post(g: &Game, firm: FirmId) -> Option<CountryId> {
         .state_posts
         .iter()
         .find_map(|(c, f)| (*f == firm).then_some(*c))
+}
+
+/// `firm.profile`: how a firm appears and whether it is still in business.
+/// The same answer for every firm; the state post differs only in
+/// `state_post_of` (O-01).
+pub(crate) fn query_firm_profile(g: &Game, args: &Value) -> Result<Value, QueryError> {
+    let id = crate::query::arg_u64(args, "firm")?;
+    let firm = u32::try_from(id)
+        .ok()
+        .map(FirmId)
+        .filter(|f| g.state.firms.iter().any(|x| x.id == *f))
+        .ok_or(QueryError::NotFound { kind: "firm", id })?;
+    let brand = g.state.chain.site.brands.get(&firm);
+    let status = if super::insolvency::is_liquidated(g, firm) {
+        FirmStatus::Liquidated
+    } else {
+        FirmStatus::Active
+    };
+    let view = FirmProfileView {
+        implemented: true,
+        firm: Some(firm),
+        brand: brand.map(|b| b.style),
+        color_rgb: brand.map(|b| b.color_rgb),
+        status: Some(status),
+        state_post_of: country_of_state_post(g, firm),
+    };
+    Ok(serde_json::to_value(view).expect("views serialize"))
 }
 
 /// Every tick.
@@ -204,6 +234,26 @@ mod tests {
         assert_eq!(aid_due(0, 10_000, 40, &once, &r), Some(1000));
         let twice = AidRecord { grants: 2, last_day: Some(40) };
         assert_eq!(aid_due(0, 10_000, 400, &twice, &r), None, "max grants");
+    }
+
+    #[test]
+    fn firm_profile_is_the_same_for_every_firm() {
+        let mut s = protocol::GameSettings::new(11, protocol::SetupId::new("small_test").unwrap());
+        s.firms = 2;
+        let content = std::sync::Arc::new(content::ContentSet::load_repo_default().expect("content").content);
+        let mut g = Game::new(s, content).expect("game starts").0;
+        let f = g.state.firms[0].id;
+        g.state.chain.state_post.state_posts.insert(CountryId(0), f);
+        let v: FirmProfileView =
+            serde_json::from_value(query_firm_profile(&g, &serde_json::json!({ "firm": f.0 })).unwrap()).unwrap();
+        assert!(v.implemented);
+        assert_eq!(v.status, Some(FirmStatus::Active));
+        assert_eq!(v.state_post_of, Some(CountryId(0)));
+        let other = g.state.firms[1].id;
+        let w: FirmProfileView =
+            serde_json::from_value(query_firm_profile(&g, &serde_json::json!({ "firm": other.0 })).unwrap()).unwrap();
+        assert_eq!(w.state_post_of, None);
+        assert!(query_firm_profile(&g, &serde_json::json!({ "firm": 999 })).is_err());
     }
 
     #[test]
