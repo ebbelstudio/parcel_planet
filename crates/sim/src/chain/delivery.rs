@@ -104,7 +104,6 @@ pub(crate) fn reputation_permille(g: &Game, firm: FirmId, country: CountryId) ->
 /// Change the loyalty of a citizen to a service, kept in its range, with
 /// the event `loyalty.changed` and its cause. Track B uses it for
 /// `QueueLeft`. A change that does not move the value still reports it.
-#[allow(dead_code)] // interface for tracks A and B, called once they are merged
 pub(crate) fn change_loyalty(
     g: &mut Game,
     out: &mut Out,
@@ -129,9 +128,11 @@ pub(crate) fn change_loyalty(
     out.push((
         cause,
         Event::LoyaltyChanged {
-            citizen,
+            holder: protocol::chain::LoyaltyHolder::Citizen(citizen),
             firm,
             change: new - old,
+            old,
+            new,
             reason,
         },
     ));
@@ -226,7 +227,7 @@ fn refund(g: &mut Game, out: &mut Out, cause: Cause, p: &protocol::chain::Parcel
         return;
     }
     let to = parcel::payer(g, p);
-    parcel::book(g, out, cause, Account::Firm(p.service), to, amount, MoneyReason::Refund);
+    g.book(Account::Firm(p.service), to, amount, MoneyReason::Refund, cause, out);
 }
 
 /// A parcel was put on a doorstep (`parcel.dropped`): watch it.

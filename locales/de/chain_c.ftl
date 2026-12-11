@@ -32,25 +32,3 @@ chain-c-tour-outcome-served = Zugestellt
 chain-c-tour-outcome-closed = Geschlossen
 chain-c-tour-outcome-outside-window = Außerhalb des Zeitfensters
 chain-c-tour-outcome-shift-end = Schicht zu Ende
-
-# Touren (tour.info: kind, leg, ended)
-chain-c-tour-leg-driving = Fährt zum nächsten Stopp
-chain-c-tour-leg-at-stop = Am Stopp
-chain-c-tour-leg-returning = Fährt zurück zum Standort
-chain-c-tour-leg-ended = Beendet
-chain-c-tour-no-driver = Keine Tour: kein Fahrer in Schicht.
-chain-c-tour-left-behind = { $count } Sendungen passten nicht in den Laderaum und bleiben im Lager.
-
-# Schritte eines Stopps (tour.info: rows.steps)
-chain-c-step-cargo-door-open = Hecktür öffnen
-chain-c-step-search = Sendungen suchen
-chain-c-step-load = Einladen
-chain-c-step-walk-there = Zur Tür gehen
-chain-c-step-door-wait = An der Tür warten
-chain-c-step-ramp = An der Rampe abgeben
-chain-c-step-roll-cage = Rollbehälter bewegen
-chain-c-step-locker = Ins Fach legen
-chain-c-step-counter = Am Schalter abgeben
-chain-c-step-postbox-empty = Briefkasten leeren
-chain-c-step-walk-back = Zurück zum Wagen
-chain-c-step-cargo-door-close = Hecktür schließen

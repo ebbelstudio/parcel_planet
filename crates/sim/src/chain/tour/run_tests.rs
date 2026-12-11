@@ -8,7 +8,7 @@ use crate::chain::testkit::World;
 use crate::chain::{demand, delivery};
 use protocol::chain::{Label, Occasion, Party, RentKind, Shift};
 use protocol::{
-    COMMAND_VERSION, Command, CommandEnvelope, CommandOutcome, EventEnvelope, PostId, RejectCode,
+    COMMAND_VERSION, Command, CommandEnvelope, CommandOutcome, EventEnvelope, RejectCode,
 };
 
 const FIRM: FirmId = FirmId(0);
@@ -54,7 +54,8 @@ fn town(driver: bool) -> Town {
         &mut g,
         site,
         Contents {
-            counters: 1,
+            // no counter: the two jobs of the shop go to the driver posts
+            counters: 0,
             customer_door: true,
             store_cells: 2000,
             loading: true,
@@ -78,20 +79,9 @@ fn town(driver: bool) -> Town {
     .expect("van");
     g.step(); // the van gets its home site and the site its driver posts
     if driver {
-        let post = (0..8)
-            .map(PostId)
-            .find(|p| crate::chain::staff::post_kind(&g, site, *p) == crate::chain::staff::PostKind::Driver)
-            .expect("a driver post");
-        send(
-            &mut g,
-            FIRM,
-            Command::StaffHire {
-                site,
-                post,
-                shift: hours[0],
-            },
-        )
-        .expect("hire");
+        // every post, so the driver posts of the van are taken too
+        let count = crate::chain::staff::post_rows(&g, site).len() as u16;
+        send(&mut g, FIRM, Command::StaffHire { site, count }).expect("hire");
     }
     Town { g, site }
 }
@@ -144,14 +134,13 @@ impl Town {
             at: Place::Citizen(from),
         };
         let id = parcel::create(&mut self.g, &mut out, cause.clone(), n);
-        parcel::book(
-            &mut self.g,
-            &mut out,
-            cause.clone(),
+        self.g.book(
             protocol::Account::Mint,
             protocol::Account::Citizen(from),
             protocol::Cents(1_000_000),
             protocol::MoneyReason::Postage,
+            cause.clone(),
+            &mut out,
         );
         parcel::accept(&mut self.g, &mut out, cause.clone(), id, self.site, Place::Citizen(from)).expect("accepted");
         let event = Event::ParcelReturned { parcel: id, at: Place::Store(self.site), carrier: FIRM };
@@ -312,7 +301,7 @@ fn doorstep_parcel_is_taken_in_and_soaked_one_refunded() {
         .count();
     assert_eq!(refunds, 1, "C-69: damage refund once");
     let damaged = events.iter().any(|e| {
-        matches!(e.event, Event::LoyaltyChanged { reason: protocol::chain::LoyaltyReason::Damaged, citizen, .. } if citizen == r[1])
+        matches!(e.event, Event::LoyaltyChanged { reason: protocol::chain::LoyaltyReason::Damaged, holder: protocol::chain::LoyaltyHolder::Citizen(c), .. } if c == r[1])
     });
     assert!(damaged, "C-72: the soaked one counts as damaged");
     assert!(t.g.check_invariants().is_empty(), "{:?}", t.g.check_invariants());
@@ -411,7 +400,7 @@ fn shift_end_sends_the_tour_home() {
     let events = t.run_until(|g| g.state.chain.tour.iter().next().is_some_and(|t| t.ended.is_some()));
     let tour = t.tour().clone();
     let (ended, why) = tour.ended.unwrap();
-    assert_eq!(why, EndReason::ShiftEnd);
+    assert_eq!(why, protocol::chain::TourEndReason::ShiftEnd);
     assert!(ended <= tour.shift_end, "home {ended:?} after the shift {:?}", tour.shift_end);
     assert!(tour.missed > 0);
     let left: u32 = events
@@ -426,3 +415,4 @@ fn shift_end_sends_the_tour_home() {
     assert_eq!(t.g.state.chain.parcel.at(Place::Vehicle(tour.vehicle)).count(), 0, "C-39: van empty");
     assert!(t.g.check_invariants().is_empty(), "{:?}", t.g.check_invariants());
 }
+

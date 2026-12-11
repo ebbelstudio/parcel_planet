@@ -41,7 +41,8 @@ use crate::query::{QueryError, arg_u64};
 use crate::world::WorldPos;
 use content::ShipmentKind;
 use protocol::chain::{
-    DeliveryKind, ParcelStatus, PartyKind, Place, SiteRole, TourInfoView, TourStop,
+    DeliveryKind, ParcelStatus, PartyKind, Place, SiteRole, StepRow, StopStep, TourEndReason, TourInfoView,
+    TourKind, TourStop, TourStopRow,
 };
 use protocol::{
     BuildingId, Cause, CitizenId, Event, EventId, FirmId, ParcelId, Reject, RejectCode, SiteId,
@@ -76,14 +77,6 @@ pub struct TourState {
     fleet_seen: u32,
 }
 
-/// What a tour does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum TourKind {
-    Delivery,
-    Pickup,
-}
-
 /// Where a tour is in its course.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -95,14 +88,6 @@ pub enum Leg {
     /// Driving back to the site.
     Returning,
     Ended,
-}
-
-/// Why a tour ended early or a stop was left out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EndReason {
-    Done,
-    ShiftEnd,
 }
 
 /// One tour.
@@ -127,7 +112,7 @@ pub struct Tour {
     pub left_behind: Vec<ParcelId>,
     /// Stops left out at the end of the shift (C-20).
     pub missed: u16,
-    pub ended: Option<(Tick, EndReason)>,
+    pub ended: Option<(Tick, TourEndReason)>,
 }
 
 /// A stop of a tour.
@@ -156,6 +141,18 @@ pub struct StopCounts {
 impl StopCounts {
     pub fn total(&self) -> u32 {
         self.handed_over + self.mailbox + self.ramp + self.dropped + self.back
+    }
+
+    /// The counts as the contract reports them (`tour.stop_done`).
+    pub fn report(&self) -> protocol::chain::StopCounts {
+        let n = |v: u32| u16::try_from(v).unwrap_or(u16::MAX);
+        protocol::chain::StopCounts {
+            handed_over: n(self.handed_over + self.ramp),
+            mailbox: n(self.mailbox),
+            doorstep: n(self.dropped),
+            returned_to_store: n(self.back),
+            ..Default::default()
+        }
     }
 }
 
@@ -193,8 +190,11 @@ pub(crate) fn step(g: &mut Game, tick: Tick, out: &mut Out) {
     let fleet = g.state.vehicles.len() as u32;
     if fleet != g.state.chain.tour.fleet_seen {
         g.state.chain.tour.fleet_seen = fleet;
+        let cause = Cause::Rule {
+            rule: "tour.fleet".into(),
+        };
         for f in 0..g.state.firms.len() as u32 {
-            assign_vehicles(g, FirmId(f));
+            assign_vehicles(g, FirmId(f), &cause, out);
         }
     }
     while let Some(&(at, site)) = g.state.chain.tour.cutoffs.first() {
@@ -307,7 +307,7 @@ fn vehicles(g: &Game, site_id: SiteId) -> Vec<VehicleId> {
 /// point that has the fewest vehicles, the lowest id first; then every
 /// site of the firm learns its number (`site::set_delivery_vehicles`).
 /// Interim until the fleet thread has a command for it.
-fn assign_vehicles(g: &mut Game, firm: FirmId) {
+fn assign_vehicles(g: &mut Game, firm: FirmId, cause: &Cause, out: &mut Out) {
     let docks: Vec<SiteId> = site::sites_of(g, firm)
         .filter(|s| s.contents.loading && !s.closing)
         .map(|s| s.id)
@@ -335,8 +335,7 @@ fn assign_vehicles(g: &mut Game, firm: FirmId) {
         let n = u16::try_from(n).unwrap_or(u16::MAX);
         let before = site::site(g, s).map_or(0, |x| x.contents.delivery_vehicles);
         if n != before {
-            site::set_delivery_vehicles(g, s, n);
-            super::staff::fit_posts(g, s);
+            site::set_delivery_vehicles(g, s, n, cause, out);
         }
     }
 }
@@ -382,7 +381,10 @@ fn to_deliver(g: &Game, site_id: SiteId) -> Vec<ParcelId> {
 /// The cutoff of a site: build and start its delivery tours.
 fn dispatch(g: &mut Game, out: &mut Out, site_id: SiteId, tick: Tick) {
     let firm = site::site(g, site_id).expect("open").firm;
-    assign_vehicles(g, firm);
+    let cause = Cause::Rule {
+        rule: RULE_CUTOFF.into(),
+    };
+    assign_vehicles(g, firm, &cause, out);
     if !site::has_role(g, site_id, SiteRole::Delivery) {
         return;
     }
@@ -392,9 +394,6 @@ fn dispatch(g: &mut Game, out: &mut Out, site_id: SiteId, tick: Tick) {
     for v in vehicles(g, site_id) {
         let left: Vec<ParcelId> = g.state.chain.parcel.at(Place::Vehicle(v)).map(|p| p.id).collect();
         if !left.is_empty() {
-            let cause = Cause::Rule {
-                rule: RULE_CUTOFF.into(),
-            };
             put_away(g, site_id, firm, &left, &[], &cause);
         }
     }
@@ -406,7 +405,21 @@ fn dispatch(g: &mut Game, out: &mut Out, site_id: SiteId, tick: Tick) {
     let crew = drivers(g, site_id, tick);
     let n = vans.len().min(crew.len());
     if n == 0 {
-        return; // C-19: the shipments stay in the store
+        // C-19: the shipments stay in the store
+        let reason = if vans.is_empty() {
+            protocol::chain::TourHoldReason::NoVehicle
+        } else {
+            protocol::chain::TourHoldReason::NoDriver
+        };
+        out.push((
+            cause,
+            Event::TourHeld {
+                site: site_id,
+                district: 0,
+                reason,
+            },
+        ));
+        return;
     }
     // addresses of the shipments, one per building
     let mut by_building: BTreeMap<BuildingId, Vec<ParcelId>> = BTreeMap::new();
@@ -638,7 +651,7 @@ fn handling(g: &Game, p: &protocol::chain::Parcel, now: Tick) -> Handling {
         }
         PartyKind::Business | PartyKind::Authority => {
             let city = g.state.buildings[p.recipient.address.index()].city;
-            if site::hours_cover(g, city, &site::rules().operator_hours, now) {
+            if site::hours_cover(g, city, &site::rules(g).operator_hours, now) {
                 Handling::Ramp
             } else {
                 Handling::CarryBack
@@ -801,6 +814,8 @@ fn finish_stop(g: &mut Game, out: &mut Out, t: &mut Tour, now: Tick) {
             tour: t.id,
             stop: t.next_stop,
             parcels: counts.total() - counts.back,
+            outcome: protocol::chain::StopOutcome::Served,
+            counts: counts.report(),
         },
     ));
     t.next_stop += 1;
@@ -817,6 +832,11 @@ fn end_tour(g: &mut Game, out: &mut Out, t: &mut Tour, now: Tick) {
         .map(|p| p.id)
         .collect();
     let left_over = (back.len() + t.left_behind.len()) as u32;
+    let reason = if t.missed > 0 {
+        TourEndReason::ShiftEnd
+    } else {
+        TourEndReason::Done
+    };
     let cause = Cause::Rule {
         rule: format!("tour.{}.home", t.id.0),
     };
@@ -825,6 +845,8 @@ fn end_tour(g: &mut Game, out: &mut Out, t: &mut Tour, now: Tick) {
         Event::TourEnded {
             tour: t.id,
             left_over,
+            reason,
+            missed_stops: t.missed,
         },
     ));
     // C-46: a valuable whose stop was worked waits for its recipient
@@ -839,14 +861,7 @@ fn end_tour(g: &mut Game, out: &mut Out, t: &mut Tour, now: Tick) {
         .collect();
     put_away(g, t.site, t.firm, &back, &waiting, &cause);
     t.leg = Leg::Ended;
-    t.ended = Some((
-        now,
-        if t.missed > 0 {
-            EndReason::ShiftEnd
-        } else {
-            EndReason::Done
-        },
-    ));
+    t.ended = Some((now, reason));
 }
 
 /// Shipments in a vehicle back at its site go into the store (track B's
@@ -983,8 +998,8 @@ pub(crate) fn cmd_route_set(
 
 /// `query.tour.info` (C-93: another firm sees the vehicle and the stop it
 /// is at, not the list and not the shipments). Fields beyond
-/// `TourInfoView` (`site`, `district`, `kind`, `leg`, `left_behind`,
-/// `missed`, `rows`) wait for the view of track 0.
+/// `TourInfoView` for the owner: `leg`, `started`, `shift_end`, `missed`,
+/// `ended`.
 pub(crate) fn query_tour_info(g: &Game, args: &Value) -> Result<Value, QueryError> {
     let Ok(id) = u32::try_from(arg_u64(args, "tour")?).map(TourId) else {
         return Err(QueryError::InvalidArgument {
@@ -1001,60 +1016,95 @@ pub(crate) fn query_tour_info(g: &Game, args: &Value) -> Result<Value, QueryErro
     };
     let viewer = args.get("viewer").and_then(Value::as_u64);
     let own = viewer.is_none_or(|v| v == u64::from(t.firm.0));
-    let in_vehicle = g.state.chain.parcel.at(Place::Vehicle(t.vehicle)).count() as u32;
+    let rows = stop_rows(g, t);
+    let now = g.state.tick;
+    let step = (t.leg == Leg::AtStop)
+        .then(|| rows.get(usize::from(t.next_stop)))
+        .flatten()
+        .and_then(|r| r.steps.iter().find(|s| s.begin <= now && now < s.end).map(|s| s.step));
     if !own {
-        return Ok(json!({
-            "implemented": true,
-            "tour": t.id,
-            "vehicle": t.vehicle,
-            "driver": t.driver,
-            "stops": [],
-            "next_stop": t.next_stop,
-            "parcels": 0,
-            "leg": t.leg,
-            "at": t.stops.get(usize::from(t.next_stop)).filter(|_| t.leg == Leg::AtStop).map(|s| s.at),
-        }));
+        // another firm sees the vehicle, where it is and what the driver does (C-93)
+        return Ok(serde_json::to_value(TourInfoView {
+            implemented: true,
+            tour: Some(t.id),
+            vehicle: Some(t.vehicle),
+            next_stop: t.next_stop,
+            step,
+            ..TourInfoView::default()
+        })
+        .expect("views serialize"));
     }
     let view = TourInfoView {
         implemented: true,
         tour: Some(t.id),
+        site: Some(t.site),
+        district: Some(t.district),
+        kind: Some(t.kind),
         vehicle: Some(t.vehicle),
         driver: Some(t.driver),
         stops: t.stops.iter().map(|s| s.at).collect(),
         next_stop: t.next_stop,
-        parcels: in_vehicle,
+        step,
+        parcels: g.state.chain.parcel.at(Place::Vehicle(t.vehicle)).count() as u32,
+        left_behind: t.left_behind.clone(),
+        rows,
     };
     let mut v = serde_json::to_value(view).expect("views serialize");
-    let rows: Vec<Value> = t
-        .stops
-        .iter()
-        .map(|s| {
-            json!({
-                "at": s.at,
-                "parcels": s.parcels,
-                "arrive": s.arrive,
-                "done": s.done,
-                "steps": s.steps,
-                "counts": s.counts,
-            })
-        })
-        .collect();
     let extra = json!({
-        "site": t.site,
-        "district": t.district,
-        "kind": t.kind,
         "leg": t.leg,
         "started": t.started,
         "shift_end": t.shift_end,
-        "left_behind": t.left_behind,
         "missed": t.missed,
         "ended": t.ended,
-        "rows": rows,
     });
     if let (Some(o), Value::Object(e)) = (v.as_object_mut(), extra) {
         o.extend(e);
     }
     Ok(v)
+}
+
+/// The contract's step for one of the finer steps of the stop plan.
+fn contract_step(s: Step) -> StopStep {
+    match s {
+        Step::Alight => StopStep::Alight,
+        Step::CargoDoorOpen | Step::Search | Step::Load => StopStep::DoorOpen,
+        Step::WalkThere | Step::WalkBack => StopStep::Walk,
+        Step::Ring => StopStep::Ring,
+        Step::DoorWait => StopStep::Wait,
+        Step::HandOver | Step::Ramp | Step::RollCage | Step::Locker | Step::Counter => StopStep::HandOver,
+        Step::Drop => StopStep::Drop,
+        Step::Mailbox | Step::PostboxEmpty => StopStep::Mailbox,
+        Step::CargoDoorClose => StopStep::DoorClose,
+        Step::Board => StopStep::Board,
+    }
+}
+
+/// Stops reached so far with their steps on the clock; neighbouring
+/// steps that the contract names alike are one row.
+fn stop_rows(g: &Game, t: &Tour) -> Vec<TourStopRow> {
+    let mut rows = Vec::new();
+    for (i, s) in t.stops.iter().enumerate() {
+        let Some(begin) = s.arrive else { continue };
+        let mut at = begin;
+        let mut steps: Vec<StepRow> = Vec::new();
+        for (step, ms) in &s.steps {
+            let end = Tick(at.0 + ticks(g, *ms));
+            let step = contract_step(*step);
+            match steps.last_mut() {
+                Some(last) if last.step == step => last.end = end,
+                _ => steps.push(StepRow { step, begin: at, end }),
+            }
+            at = end;
+        }
+        rows.push(TourStopRow {
+            stop: i as u16,
+            parcels: s.parcels.clone(),
+            begin,
+            end: s.done.unwrap_or(at),
+            steps,
+        });
+    }
+    rows
 }
 
 // Events of this track: `parcel.collected`, `tour.started`, `tour.stop_done`, `tour.ended`, `route.changed`.

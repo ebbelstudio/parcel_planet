@@ -30,25 +30,3 @@ chain-c-tour-outcome-served = Served
 chain-c-tour-outcome-closed = Closed
 chain-c-tour-outcome-outside-window = Outside the time window
 chain-c-tour-outcome-shift-end = Shift over
-
-# Tours (tour.info: kind, leg, ended)
-chain-c-tour-leg-driving = Driving to the next stop
-chain-c-tour-leg-at-stop = At a stop
-chain-c-tour-leg-returning = Driving back to the site
-chain-c-tour-leg-ended = Ended
-chain-c-tour-no-driver = No tour: no driver on shift.
-chain-c-tour-left-behind = { $count } shipments did not fit into the cargo space and stay in the store.
-
-# Steps of a stop (tour.info: rows.steps)
-chain-c-step-cargo-door-open = Open the rear door
-chain-c-step-search = Find the shipments
-chain-c-step-load = Load
-chain-c-step-walk-there = Walk to the door
-chain-c-step-door-wait = Wait at the door
-chain-c-step-ramp = Hand over at the ramp
-chain-c-step-roll-cage = Move the roll cage
-chain-c-step-locker = Put into the locker
-chain-c-step-counter = Hand over at the counter
-chain-c-step-postbox-empty = Empty the postbox
-chain-c-step-walk-back = Walk back to the van
-chain-c-step-cargo-door-close = Close the rear door
