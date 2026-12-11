@@ -240,6 +240,8 @@ Die Kernkette ist Annahme, Abholung, Sortierung, Fernverkehr und Zustellung. Jed
 - **Nachkontrolle:** An einem Arbeitsplatz liest Personal das Ziel von Hand und legt das Paket zurück aufs Band. Der Platz hat Personal, Durchsatz je Person und Kosten. Ist er zu klein oder fehlt er, stauen sich nicht erkannte Pakete, verpassen ihren Linien-LKW und kommen zu spät. Billige Scanner sparen also Geld bei der Anlage und kosten es beim Personal.
 - **Hochband mit Zielrutschen:** Ein erhöhtes Band wirft jedes Paket in die Rutsche seines Ziels, etwa eines Zustellbezirks oder eines Linien-LKW. Unten sammeln Rollbehälter oder Ladebänder die Pakete. Zerbrechliches gehört nicht auf Rutschen.
 - **Wendelförderer:** Er verbindet Ebenen auf wenig Fläche.
+- **Brieflinie:** Briefkisten werden an einer Brieflinie geleert. Ein Briefsortierer liest wie ein Scanner, mit niedrigeren Fehlerquoten, und legt jeden Brief in das Fach seines Ziels; nicht gelesene Briefe gehen an einen Handsortierplatz. Volle Briefkisten fahren im Rollbehälter ihres Ziels mit (Spur E, 10.12.2026).
+- **Abweisband:** Vor der Nachkontrolle sammelt ein Band die nicht gelesenen Pakete; sie halten die gelesenen nie auf. Ein Engpass an der Nachkontrolle verspätet also nur die nicht gelesenen Pakete (Spur E, 10.12.2026).
 - Werte und Kosten stehen je Anlage in `content/grid_parts/`.
 
 ### Schmuggelware

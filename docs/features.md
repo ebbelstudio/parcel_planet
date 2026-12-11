@@ -446,6 +446,15 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Flächen in Firmenfarbe hängen am Slot `firm_primary` und heißen im GLB so, eine zweite Firmenfarbe ändert nur sie; Aufkleberflächen sind eben und einfarbig; Öffnungen haben ihre Datenmaße, ein offenes Rolltor gibt Breite und 90 Prozent der Höhe frei, Ladetore liegen auf Lkw-Höhe mit Andockpunkten; Galerie-IDs sind eindeutig; jede Staatspost hat einen eigenen Gelbton.
 - Wächter: `firm_faces_use_the_slot_and_the_glb_names_it_firm_primary`, `a_second_firm_colour_changes_only_the_firm_faces`, `decal_places_are_flat_single_coloured_and_large_enough`, `openings_have_their_data_sizes_and_places_for_people_and_trucks`, `gallery_ids_are_unique_and_the_chain_pieces_are_there`, `every_state_post_gets_its_own_yellow`
 
+## Sendungskette: Vertrag
+- Thread: Spur 0 der Sendungskette
+- Keith: „starte spur 0“, 10.12.2026
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `crates/protocol/src/chain.rs`, `crates/sim/src/chain/mod.rs`, `crates/sim/src/chain/testkit.rs`, `crates/content/src/chain/mod.rs`, `content/setups/chain.ron`
+- Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
+- Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
+
+
 ## Fahrpläne und Leitwege (engine/timetable)
 - Thread: Spur F Fahrpläne und Leitwege
 - Spec: `docs/specs/sendungskette.md`
@@ -453,12 +462,20 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: früheste Ankunft über Schluss und Umsteigezeit (verpasster Schluss kostet genau eine Periode), billigster Weg, Klassen mit erlaubten Verkehrsarten und Vorgaben je Knotenpaar ohne stilles Ausweichen, Gleichstand nach Ankunft, Zahl der Strecken, kleinerer ID der ersten Strecke und hängt nie von der Reihenfolge des Anlegens ab, Leitwegtabellen stimmen mit der Direktsuche überein und führen nie im Kreis, Neuberechnung nach einer Änderung gleich Neuaufbau, Prüfsumme der Tabellen fest.
 - Wächter: `f10_f11_missed_cutoff_costs_one_period`, `f23_f24_f41_search_and_tables_match_brute_force`, `f28_building_order_does_not_matter`, `f46_changes_equal_a_fresh_build`, `f29_f58_checksum_is_fixed`, `f53_no_game_words`
 
+## Sortierung und Behälter (Spur E, erster Stand)
+- Thread: Spur E Sortierung und Behälter
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-e.md`
+- Dateien: `crates/sim/src/chain/sorting.rs`, `crates/sim/src/chain/sorting/tests.rs`, `crates/sim/src/chain/units.rs`, `crates/content/src/chain/units.rs`, `content/units/units.ron`, `balance/sorting.ron`, Spur-E-Teile in `content/grid_parts/chain.ron`
+- Darf nicht kaputtgehen: jede Sendung wird am Scanner genau einmal gelesen, das Ergebnis folgt nur aus Sendung, Bauteil, Startwert und Etikett; nicht gelesene laufen über die Nachkontrolle und halten gelesene nicht auf; jede Sendung landet in genau einem Behälter ihres Ziels; Behälter entstehen und verschwinden nicht im Lauf; Entladen folgt Durchsatz und Personal; fehlende Behälter, fehlende Rutsche oder fehlendes Personal stauen, verlieren aber nichts; ein Standort ohne Arbeit rechnet nichts.
+- Wächter: `e14_e15_e18_every_parcel_is_scanned_once_by_the_pure_roll`, `e13_e32_e59_all_shipments_reach_their_own_chute`, `e07_e33_e38_e73_every_shipment_ends_in_one_container_of_its_destination`, `e10_e42_unloading_follows_throughput_and_staff`, `e19_e43_unstaffed_manual_check_holds_only_the_unread`, `e39_missing_cages_back_up_the_chutes`, `e04_room_is_counted_in_cells`, `e08_self_check_finds_broken_containers`
+
 ## Straßenbahn, Handrequisiten und Innenecke per Code
 - Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
 - Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `crates/procgen/src/transit.rs`, `crates/procgen/src/handheld.rs`, `crates/procgen/src/street.rs`
 - Darf nicht kaputtgehen: die Straßenbahn hat zwei gleiche Wagenteile, Glas auf beiden Seiten und den Stromabnehmer über den Dachkästen; Requisiten hängen am Griff im Ursprung, die Botentasche trägt die Firmenfarbe; die Innenecke ragt nicht in die Fahrbahn.
 - Wächter: `the_tram_has_two_mirrored_sections_and_a_pantograph_above_the_roof`, `handheld_pieces_hang_from_their_grip_and_the_courier_bag_takes_the_firm_colour`, `the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc`
+
 
 ## Sendungskette: Vertrag
 - Thread: Spur 0 der Sendungskette

@@ -2,4 +2,22 @@
 // Packstationsmodul, Briefkasten, Brieflinie, Briefsortierer, Rollbehälterplatz,
 // Containerstellplatz, Kai-Kran, Portalkran, Ladegerät für Container.
 // Die Rollen dafür stehen im Schema (GridRole); die Einträge legen die Spuren B, E und H an.
-[]
+[
+    // Spur E: Brieflinie, Briefsortierer, Handsortierplatz für Briefe, Rollbehälterplatz.
+    // Der Briefsortierer liest wie ein Scanner (Fehlerquoten je Etikettart, niedriger als beim
+    // Paketscanner, Rückfrage 41) und wirft in Fächer (chutes) wie ein Hochband.
+    GridPart(id: "letter_line", name_key: "grid-letter-line-name", desc_key: "grid-letter-line-desc",
+        role: LetterLine, sites: [SortCentre, Branch], size_cells: (2, 6), levels: 1,
+        throughput_per_hour: 3000, staff: 1, price_cents: 1_500_000, upkeep_cents_per_day: 2_000),
+    GridPart(id: "letter_sorter", name_key: "grid-letter-sorter-name", desc_key: "grid-letter-sorter-desc",
+        role: LetterSorter, sites: [SortCentre, Branch], size_cells: (3, 8), levels: 1,
+        throughput_per_hour: 18000, staff: 0, chutes: 32,
+        scanner: Some(ScannerSpec(fail_printed_permille: 10, fail_handwritten_permille: 120, fail_damaged_permille: 300)),
+        price_cents: 15_000_000, upkeep_cents_per_day: 15_000),
+    GridPart(id: "letter_manual_sort", name_key: "grid-letter-manual-sort-name", desc_key: "grid-letter-manual-sort-desc",
+        role: ManualCheck, sites: [SortCentre, Branch], size_cells: (2, 2), levels: 1,
+        throughput_per_hour: 600, staff: 1, price_cents: 200_000, upkeep_cents_per_day: 300),
+    GridPart(id: "cage_spot", name_key: "grid-cage-spot-name", desc_key: "grid-cage-spot-desc",
+        role: CageSpot, sites: [SortCentre, Branch, FreightTerminal], size_cells: (1, 1), levels: 1,
+        throughput_per_hour: 6000, staff: 0, price_cents: 60_000, upkeep_cents_per_day: 50),
+]
