@@ -15,6 +15,8 @@ pub struct ChainStyle {
     pub pip: Pip,
     pub hop: Hop,
     pub roughness: f32,
+    /// Radius of the ring at a selected shipment, metres.
+    pub ring_m: f32,
 }
 
 /// Classes of the view-range table (`world-style.ron`) per kind of picture.

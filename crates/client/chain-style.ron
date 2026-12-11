@@ -31,4 +31,6 @@
     hop: (seconds: 0.25, height_m: 0.05),
     // Rauheit der per Code gebauten Teile (Wert des Art-Styles).
     roughness: 0.85,
+    // Ring um eine ausgewählte Sendung (Farbe AccentPrimary aus den Tokens).
+    ring_m: 0.6,
 )

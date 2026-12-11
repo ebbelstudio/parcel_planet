@@ -12,6 +12,7 @@
 //! table of `world-style.ron`.
 
 pub mod fixture;
+pub mod follow;
 pub mod place;
 pub mod style;
 
@@ -66,7 +67,9 @@ impl Plugin for ChainPlugin {
             }
             world.insert_resource(chain);
         })
-        .add_systems(Update, refresh.run_if(resource_exists::<ChainView>).run_if(resource_exists::<CityView>));
+        .init_resource::<follow::ParcelSelection>()
+        .add_systems(Update, refresh.run_if(resource_exists::<ChainView>).run_if(resource_exists::<CityView>))
+        .add_systems(Update, (follow::keep.before(super::camera::keep_following), follow::draw).after(refresh));
     }
 }
 
@@ -388,6 +391,7 @@ fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
 
 /// `world.chain`: what the chain view draws now.
 pub fn report(world: &mut World) -> Option<Value> {
+    let selection = follow::report(world);
     let chain = world.get_resource::<ChainView>()?;
     let eye = world
         .iter_entities()
@@ -447,6 +451,7 @@ pub fn report(world: &mut World) -> Option<Value> {
         "in_hand": in_hand,
         "on_threshold": on_threshold,
         "undrawn": undrawn,
+        "selection": selection,
     }));
     Some(out)
 }
