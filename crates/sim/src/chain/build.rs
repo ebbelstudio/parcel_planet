@@ -1103,7 +1103,13 @@ pub fn findings(g: &Game, site: &BuiltSite) -> Vec<FindingRow> {
                         b,
                     })
                 }),
-                part: None,
+                floor: Some(FloorNo(p.floor)),
+                // decimetres to whole metres, rounded down
+                at: p.at.map(|(x, y)| GridPoint { x_m: x.div_euclid(10), y_m: y.div_euclid(10) }),
+                // the index counts the parts in the order `add_to` gave them
+                part: (p.problem == P::PartInUnsuitableRoom)
+                    .then(|| p.index.and_then(|i| site.parts.iter().nth(i as usize)).map(|x| PartNo(x.id.0)))
+                    .flatten(),
             })
         })
         .collect()

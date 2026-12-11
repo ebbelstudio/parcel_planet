@@ -31,19 +31,6 @@ pub enum FitError {
     NoParts,
 }
 
-impl FitError {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            FitError::NoRoom => "no_room",
-            FitError::RoomKind => "room_kind",
-            FitError::NoDoor => "no_door",
-            FitError::NotEmpty => "not_empty",
-            FitError::TooSmall => "too_small",
-            FitError::NoParts => "no_parts",
-        }
-    }
-}
-
 /// How many counters and shelves a room of this area gets: one per begun
 /// `m2_per_counter` and `m2_per_shelf`, at least one of each.
 pub fn counts(cfg: &AutoFit, area_m2: u32) -> (u32, u32) {

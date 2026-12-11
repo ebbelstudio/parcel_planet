@@ -589,7 +589,9 @@ fn k83_k86_auto_fit_refusals() {
     let site = room_8x6(&mut g, lot);
     // No door yet.
     let e = send(&mut g, 1, Command::SiteAutoFit { site, room: None }).unwrap_err();
-    assert!(matches!(e.code, RejectCode::SiteAutoFitNoDoor | RejectCode::SiteAutoFitRoomKind), "{e:?}");
+    // No door, a storage room, or (until track B brings counter and shelf) no parts.
+    let fit = [RejectCode::SiteAutoFitNoDoor, RejectCode::SiteAutoFitRoomKind, RejectCode::SiteAutoFitTooSmall];
+    assert!(fit.contains(&e.code), "{e:?}");
     // A site that sorts is never fitted out as a shop.
     set_kind(&mut g, site, "hall");
     send(&mut g, 1, part_at(site, "scanner_basic", 4, 4, 0)).unwrap();

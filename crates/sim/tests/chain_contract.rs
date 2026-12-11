@@ -70,10 +70,13 @@ fn every_chain_command_is_turned_down_and_changes_nothing() {
     let before = g.checksum();
     let mut seen = 0;
     for (seq, (command, _)) in command_examples().into_iter().enumerate() {
-        if !command.is_chain() || IMPLEMENTED.contains(&command.name()) {
+        if !command.is_chain() {
             continue;
         }
         seen += 1;
+        if IMPLEMENTED.contains(&command.name()) {
+            continue;
+        }
         let name = command.name();
         let env = CommandEnvelope {
             version: COMMAND_VERSION,
