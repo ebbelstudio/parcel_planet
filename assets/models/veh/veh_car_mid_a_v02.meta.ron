@@ -6,11 +6,11 @@
     meshy_tasks: [(stage: "concept", task_id: "01a25208-db47-728d-8d75-dd61e1ebeca9", credits: 0), (stage: "model", task_id: "01a25209-490a-725c-afe1-db0072c883d4", credits: 0)],
     meshy_model: "unknown",
     created: "2026-12-10",
-    post: (rotate_y_deg: 90, scale: (3.2373, 3.6874, 4.2)),
+    post: (rotate_y_deg: 90, scale: (2.8555, 3.2504, 3.7)),
     check: (
         ok: true,
         triangles: 4900,
-        size_m: (1.95, 1.8489, 4.2),
+        size_m: (1.72, 1.6298, 3.7),
         palette_share: 1,
         failures: [],
     ),

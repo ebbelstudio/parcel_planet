@@ -15,3 +15,4 @@ workspace = true
 grid.workspace = true
 content.workspace = true
 l10n.workspace = true
+protocol.workspace = true

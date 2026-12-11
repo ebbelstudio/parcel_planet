@@ -1,0 +1,26 @@
+// Spur O der Sendungskette: Staatspost je Staat (Spec sendungskette.md, Abschnitt Staatspost).
+// Startnetz: Sortierung ab 8000 Einwohnern, Postamt ab 4000, ein Schalter je rund 1500.
+// Fahrplan nach den sechs Zeilen der Spec; Minuten nach Mitternacht Ortszeit,
+// Wochentage als Bits mit Montag = Bit 0 (63 = Montag bis Samstag).
+// Startkapital, Briefkastendichte und Schwelle der Staatshilfe sind Platzhalter bis Spur O sie einstellt.
+StatePostBalance(
+    start_capital_cents: 50_000_000,
+    citizens_per_counter: 1500,
+    citizens_per_mailbox: 500,
+    aid_below_cents: 500_000,
+    start_network: (
+        sorting_from_citizens: 8000,
+        post_office_from_citizens: 4000,
+        delivery_site_below_citizens: 8000,
+    ),
+    timetable: (
+        collect_minute: 960,
+        ramp_pickup_minute: 1020,
+        sorting_shift_start_minute: 1320,
+        sorting_shift_minutes: 480,
+        line_departure_minute: 120,
+        delivery_start_minute: 480,
+        delivery_weekdays: 63,
+        price_tier: "expensive",
+    ),
+)

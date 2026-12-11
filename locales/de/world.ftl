@@ -33,6 +33,9 @@ setup-standard-name = Standard
 setup-small-test-name = Kleine Testwelt
 setup-markets-test-name = Testwelt mit offenen Märkten
 setup-load-test-name = Lasttest
+setup-chain-city-name = Testwelt Kette: eine Stadt
+setup-chain-two-cities-name = Testwelt Kette: zwei Städte
+setup-chain-two-states-name = Testwelt Kette: zwei Staaten
 # Anlagentypen im Kaufdialog des Grundstücks (Eignung), höchstens 24 Zeichen.
 site-depot = Zustellbasis
 site-parcel-centre = Paketzentrum

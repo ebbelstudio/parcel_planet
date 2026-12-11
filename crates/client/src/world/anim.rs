@@ -40,7 +40,10 @@ pub const SIT: &str = "sit";
 pub const TALK: &str = "talk";
 pub const SIT_DOWN: &str = "sit_down";
 pub const STAND_UP: &str = "stand_up";
-pub const CLIPS: [&str; 10] = [IDLE, WALK, WAIT, DOOR_OPEN, WALK_CARRY_BAG, WALK_CARRY_BOX, SIT, TALK, SIT_DOWN, STAND_UP];
+/// Standing with a parcel in both hands, and with a letter in the right hand.
+pub const HOLD_BOX: &str = "hold_box";
+pub const HOLD_LETTER: &str = "hold_letter";
+pub const CLIPS: [&str; 12] = [IDLE, WALK, WAIT, DOOR_OPEN, WALK_CARRY_BAG, WALK_CARRY_BOX, SIT, TALK, SIT_DOWN, STAND_UP, HOLD_BOX, HOLD_LETTER];
 
 /// Root node of every rigged figure; clip targets are named from here.
 const ARMATURE: &str = "Armature";

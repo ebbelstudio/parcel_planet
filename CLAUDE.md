@@ -71,6 +71,7 @@ Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele 
 | --- | --- |
 | `crates/protocol/` | IDs, Kommandos, Events mit Ursache, Ablehnungen, Replays; Katalog in `docs/katalog.md` |
 | `crates/sim/` | deterministische Simulation (Tick, Zufall, Einwohner, Selbstprüfungen); Lasttest `pp-loadtest` |
+| `crates/sim/src/chain/` | Sendungskette: eine Datei je Spur des Parallelplans, Schnittstellen in `crates/sim/src/chain/mod.rs`, Testwelten in `crates/sim/src/chain/testkit.rs`; Namen und Besitz in `crates/protocol/src/chain.rs` |
 | `crates/server/` | `Session`: Kommando-Reihenfolge, Replay-Aufzeichnung, `replay_run`, Spielstände |
 | `crates/content/` | Laden und Prüfen von `content/` und `balance/`; Programm `content-check` |
 | `engine/l10n/` | Fluent-Texte aus `locales/`, Zahlen- und Geldformate, Schlüsselprüfung, Pseudo-Sprache `qps` |
