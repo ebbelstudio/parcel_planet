@@ -53,7 +53,8 @@
 # --dry-run: only print what would be removed (works with both modes).
 set -eu
 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-root=${CLEAN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+# The main checkout, also when this script runs from a worktree's copy.
+root=${CLEAN_ROOT:-$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")}
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
 MIN_FREE_GB=${MIN_FREE_GB:-60}
@@ -164,18 +165,30 @@ remove() {
     if [ -L "$1" ]; then
         d=$(cd "$1" && pwd -P) || return 0
         rm -rf "$d" 2>/dev/null || log "could not remove all of $d (in use)"
-        mkdir -p "$d"
+        mkdir -p "$d" 2>/dev/null || true
         return 0
     fi
     # A build that starts meanwhile may write into it: never abort the run.
     rm -rf "$1" 2>/dev/null || log "could not remove all of $1 (in use)"
 }
 
-volume_mounted() {
+# Whether the disk of the build volume is attached at all.
+disk_present() {
     case "$BUILD_VOLUME" in
-        /Volumes/*) v=$(echo "$BUILD_VOLUME" | cut -d/ -f1-3); [ -d "$v" ] && mkdir -p "$BUILD_VOLUME" 2>/dev/null ;;
-        *) mkdir -p "$BUILD_VOLUME" 2>/dev/null ;;
+        /Volumes/*) [ -d "$(echo "$BUILD_VOLUME" | cut -d/ -f1-3)" ] ;;
+        *) return 0 ;;
     esac
+}
+
+# Whether this process may write there. launchd jobs may lack the macOS
+# permission for external disks (seen 11.12.2026): they then leave all
+# links alone instead of half-moving a target/.
+volume_mounted() {
+    disk_present || return 1
+    mkdir -p "$BUILD_VOLUME" 2>/dev/null || return 1
+    probe="$BUILD_VOLUME/.write-probe-$$"
+    { : > "$probe"; } 2>/dev/null || return 1
+    rm -f "$probe"
 }
 
 # Folder on the build volume for checkout $1.
@@ -188,25 +201,28 @@ volume_dir() {
 link_target() {
     w=$1
     t="$w/target"
-    if ! volume_mounted; then
-        if [ -L "$t" ] && [ ! -d "$t" ]; then
+    if ! disk_present; then
+        if [ -L "$t" ]; then
             if [ -n "$dry" ]; then log "would drop dangling link $t"; else rm -f "$t" && log "build volume missing: dropped link $t"; fi
         fi
         return 0
     fi
-    [ -L "$t" ] && [ -d "$t" ] && return 0
+    volume_mounted || return 0
     d="$(volume_dir "$w")/target"
+    [ -L "$t" ] && [ "$(readlink "$t")" = "$d" ] && return 0
     if [ -n "$dry" ]; then
         log "would link $t to $d"
         return 0
     fi
+    mkdir -p "$d" 2>/dev/null || { log "keeping $t: cannot create $d"; return 0; }
     if [ -L "$t" ]; then
         rm -f "$t"
     elif [ -e "$t" ]; then
         remove "$t"
         [ -e "$t" ] && { log "keeping $t on the internal disk: could not remove it"; return 0; }
     fi
-    mkdir -p "$d" && ln -s "$d" "$t" && log "linked $t to $d"
+    ln -s "$d" "$t" && log "linked $t to $d" || log "could not link $t"
+    return 0
 }
 
 # Links every checkout without a running build; drops folders on the build
