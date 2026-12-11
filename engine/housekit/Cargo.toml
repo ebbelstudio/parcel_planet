@@ -1,0 +1,15 @@
+[package]
+name = "housekit"
+description = "Procedural low-poly town houses for games: houses, houses with a shop below and shops, detached or wall to wall, from declarative descriptions or rolled from a seed; facades with reveals, sills, oriels, balconies, flower boxes, shop fronts with a room behind, awnings and signs, baked shading, near and far versions. Engine-free, deterministic, no game knowledge; values and colours come in through meshkit::Kit."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+meshkit.workspace = true
+serde.workspace = true
+ron.workspace = true

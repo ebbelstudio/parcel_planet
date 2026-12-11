@@ -39,6 +39,7 @@
 // bundling them into structs would only hide what a call draws.
 #![allow(clippy::too_many_arguments)]
 
+pub mod apron;
 pub mod border;
 pub mod building;
 pub mod cargo;
@@ -49,8 +50,9 @@ pub mod freight;
 pub mod gallery;
 pub mod handheld;
 pub mod industry;
-pub mod modkit;
 pub mod post;
+pub mod paving_ring;
+pub mod railyard;
 pub mod street;
 pub mod transit;
 
