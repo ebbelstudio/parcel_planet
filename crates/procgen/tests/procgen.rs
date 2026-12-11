@@ -1369,3 +1369,25 @@ fn goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline(
     assert!(house && barge.triangle_count() <= 600);
     assert!(!procgen::freight::barge(k, Some(glass)).colors.contains(&k.color("barge.hull")));
 }
+
+#[test]
+fn the_van_load_fills_the_side_walls_and_leaves_the_aisle_free() {
+    let k = kit();
+    let space = [1.7f32, 1.75, 2.9];
+    let m = procgen::cargo::van_load(k, 7, space);
+    let b = m.bounds().unwrap();
+    for axis in 0..3 {
+        let half = if axis == 1 { space[1] } else { space[axis] / 2.0 };
+        assert!(b.max[axis] <= half + 0.01 && b.min[axis] >= if axis == 1 { 0.0 } else { -half - 0.01 }, "axis {axis}: {:?}", b);
+    }
+    // nothing but the floor mat and the parcels at the bulkhead stands in the aisle
+    let aisle = k.num("van_load.aisle") / 2.0 - 0.05;
+    let blocked = m.positions.iter().filter(|p| p[0].abs() < aisle && p[1] > 0.05 && p[2] < space[2] / 2.0 - 0.7).count();
+    assert_eq!(blocked, 0);
+    let card = k.colors("parcel.card")[0];
+    for side in [-1.0f32, 1.0] {
+        assert!(m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == card && p[0] * side > aisle).count() > 100);
+    }
+    assert_eq!(m.positions, procgen::cargo::van_load(k, 7, space).positions);
+    assert!(m.triangle_count() <= 3000, "{} triangles", m.triangle_count());
+}
