@@ -1,0 +1,18 @@
+// Spur E der Sendungskette: Werte der Sortierung (Spec sendungskette.md, Abschnitte Sortierung
+// und Behälter; Rückfragen 39, 44). Startwerte für das Balancing.
+SortingBalance(
+    // Kantenlänge einer Platzzelle in Behältern und Laderäumen; die Paketstufen liegen auf 125 mm.
+    cell_mm: 125,
+    // Anteil fehlsortierter Pakete, solange die Weiche mehr bekommt, als sie schafft (Rückfrage 39).
+    missort_permille_overload: 50,
+    // Grundquote ohne Überlast, für spätere Bauqualität vorbereitet; startet mit 0 (Rückfrage 39).
+    missort_base_permille: 0,
+    // Meldung, wenn leere Behälter einer Art an einem Standort unter diese Zahl fallen.
+    shortage_threshold: 2,
+    // Stück je Bandzelle; jedes Stück zählt 1 (Rückfrage 44).
+    belt_items_per_cell: 2,
+    // Pakete, die am Ende einer Rutsche warten können, bevor sie zurückstaut.
+    chute_items: 8,
+    // Mindestzeit eines Stücks durch ein Bauteil (ein Tick sind 10 Sekunden).
+    part_seconds: 10,
+)

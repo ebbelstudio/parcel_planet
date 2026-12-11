@@ -2088,6 +2088,11 @@ dependencies = [
 [[package]]
 name = "bots"
 version = "0.1.0"
+dependencies = [
+ "content",
+ "protocol",
+ "serde_json",
+]
 
 [[package]]
 name = "buildkit"
@@ -5343,6 +5348,7 @@ dependencies = [
  "buildkit",
  "content",
  "det",
+ "flow",
  "grid",
  "memory-stats",
  "planet",
@@ -5353,6 +5359,7 @@ dependencies = [
  "serde_json",
  "sim",
  "thiserror 2.0.21",
+ "timetable",
  "townkit",
  "tracing",
 ]

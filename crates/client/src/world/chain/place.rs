@@ -56,8 +56,6 @@ pub fn doorstep_stack(sizes: &[[f32; 3]], out_m: f32, gap_m: f32, per_row: usize
 /// `spacing_m` further out; past `max_straight` places the line turns along
 /// the front to the right, so a long queue stays on the sidewalk and never
 /// runs into the house.
-// drawn once site.info names the queue (asked of track 0)
-#[allow(dead_code)]
 pub fn queue_line(count: usize, first_m: f32, spacing_m: f32, max_straight: usize) -> Vec<Vec3> {
     let straight = max_straight.max(1);
     (0..count)

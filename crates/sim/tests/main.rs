@@ -7,6 +7,7 @@
 mod blueprints;
 mod chain_a;
 mod chain_contract;
+mod chain_g;
 mod chain_manifest;
 mod chain_worlds;
 mod game;

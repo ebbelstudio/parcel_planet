@@ -1117,15 +1117,19 @@ fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "unloading, manual checks and service bays need staff",
             );
         }
-        if (p.role == GridRole::ChuteSorter) != (p.chutes > 0) {
+        // A letter sorter reads like a scanner and drops into compartments
+        // like a chute sorter (track E, open question 41).
+        let sorts = matches!(p.role, GridRole::ChuteSorter | GridRole::LetterSorter);
+        let reads = matches!(p.role, GridRole::Scanner | GridRole::LetterSorter);
+        if sorts != (p.chutes > 0) {
             ctx.entry_error(
                 "grid_part",
                 id,
                 "chutes",
-                "only chute sorters have chutes, and at least one",
+                "only chute and letter sorters have chutes, and at least one",
             );
         }
-        match (&p.scanner, p.role == GridRole::Scanner) {
+        match (&p.scanner, reads) {
             (None, true) => ctx.entry_error(
                 "grid_part",
                 id,
@@ -1133,7 +1137,7 @@ fn validate_grid_parts(ctx: &mut Ctx<'_>, c: &ContentSet) {
                 "a scanner needs its read values",
             ),
             (Some(_), false) => {
-                ctx.entry_error("grid_part", id, "scanner", "only scanners have read values")
+                ctx.entry_error("grid_part", id, "scanner", "only scanners and letter sorters have read values")
             }
             (Some(s), true) => {
                 let all = [

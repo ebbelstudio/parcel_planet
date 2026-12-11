@@ -26,3 +26,13 @@ grid-charger-fast-name = Schnellladesäule
 grid-charger-fast-desc = Lädt Elektrofahrzeuge in kurzer Zeit, auch zwischen zwei Touren.
 grid-service-bay-name = Werkstattplatz
 grid-service-bay-desc = Mechaniker warten und reparieren eigene Fahrzeuge, schneller und billiger als die öffentliche Werkstatt.
+
+# Spur E: Bauteile der Sortierung
+grid-letter-line-name = Brieflinie
+grid-letter-line-desc = Hier werden Briefkisten geleert und die Briefe auf den Briefsortierer gegeben.
+grid-letter-sorter-name = Briefsortierer
+grid-letter-sorter-desc = Liest die Anschrift jedes Briefs und legt ihn in das Fach seines Ziels. Nicht gelesene Briefe gehen an den Handsortierplatz.
+grid-letter-manual-sort-name = Handsortierplatz für Briefe
+grid-letter-manual-sort-desc = Hier liest eine Person die Briefe, die der Briefsortierer nicht lesen konnte, und legt sie ins richtige Fach.
+grid-cage-spot-name = Rollbehälterplatz
+grid-cage-spot-desc = Stellfläche für einen Rollbehälter unter einer Rutsche oder am Tor. Ein Rollbehälter ist im Preis enthalten.
