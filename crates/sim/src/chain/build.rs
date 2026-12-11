@@ -9,6 +9,7 @@ pub mod contents;
 mod cost;
 mod model;
 pub mod plan;
+pub mod standard;
 #[cfg(test)]
 mod tests;
 
@@ -106,6 +107,9 @@ struct Work {
     site: BuiltSite,
     /// The site is new: the command creates it.
     created: bool,
+    /// A rented shop built on for the first time: its fixed hull is the
+    /// state before the session (nothing of it is paid).
+    shop: Option<BuiltSite>,
     kit: Kit,
 }
 
@@ -145,7 +149,8 @@ fn open(g: &Game, firm: FirmId, on: BuildOn) -> Result<Work, Reject> {
             }
             let (origin, rects) = lot_frame(&l.rects);
             let shell = Shell::new(&kit, rects);
-            let id = SiteId(st.ids.site);
+            // The register of track B gives the id when the command is kept (`commit`).
+            let id = SiteId(g.state.chain.site.next_site);
             Ok(Work {
                 id,
                 site: BuiltSite {
@@ -161,6 +166,7 @@ fn open(g: &Game, firm: FirmId, on: BuildOn) -> Result<Work, Reject> {
                     yards: BTreeMap::new(),
                 },
                 created: true,
+                shop: None,
                 kit,
             })
         }
@@ -169,7 +175,7 @@ fn open(g: &Game, firm: FirmId, on: BuildOn) -> Result<Work, Reject> {
 
 fn open_site(g: &Game, firm: FirmId, id: SiteId) -> Result<Work, Reject> {
     let Some(s) = g.state.chain.build.sites.get(&id) else {
-        return Err(Reject::new(RejectCode::UnknownSite).arg("site", i64::from(id.0)));
+        return open_rented(g, firm, id);
     };
     if s.firm != firm {
         return Err(Reject::new(RejectCode::NotOwner).arg("site", i64::from(id.0)));
@@ -178,20 +184,83 @@ fn open_site(g: &Game, firm: FirmId, id: SiteId) -> Result<Work, Reject> {
         id,
         site: s.clone(),
         created: false,
+        shop: None,
         kit: g.content().build_kit(),
     })
 }
 
-/// Writes a changed site back and opens its draft if there is none.
-fn commit(g: &mut Game, w: Work) {
-    let st = &mut g.state.chain.build;
-    if w.created {
-        st.ids.site += 1;
-        if let Some(lot) = w.site.lot {
-            st.by_lot.insert(lot, w.id);
+/// A site of the register of track B that track K has not built on yet: a
+/// rented shop gets its fixed hull (four walls, one door, ground floor only,
+/// locked); a rented counter has nothing to build.
+fn open_rented(g: &Game, firm: FirmId, id: SiteId) -> Result<Work, Reject> {
+    use super::site::Ground;
+    let Some(s) = super::site::site(g, id) else {
+        return Err(Reject::new(RejectCode::UnknownSite).arg("site", i64::from(id.0)));
+    };
+    if s.firm != firm {
+        return Err(Reject::new(RejectCode::NotOwner).arg("site", i64::from(id.0)));
+    }
+    let building = match s.ground {
+        Ground::RentedShop { building, .. } => building,
+        Ground::RentedCounter { .. } => {
+            return Err(Reject::new(RejectCode::BuildWallRentedHull).arg("site", i64::from(id.0)));
         }
+        // An own lot that track K does not know is an error of the register.
+        Ground::OwnLot { .. } => {
+            return Err(Reject::new(RejectCode::UnknownSite).arg("site", i64::from(id.0)));
+        }
+    };
+    let kit = g.content().build_kit();
+    let b = g.state.buildings.get(building.index()).expect("rented building exists");
+    let ty = g.content().buildings.values().nth(usize::from(b.type_index)).expect("type index");
+    let (w, d) = (ty.footprint_m.0 as i32, ty.footprint_m.1 as i32);
+    let hull = &g.content().chain.build.balance.rented_shop;
+    let mut shell = Shell::new(&kit, vec![Rect::new(0, 0, w, d)]);
+    for (a, c) in [((0, 0), (w, 0)), ((w, 0), (w, d)), ((w, d), (0, d)), ((0, d), (0, 0))] {
+        shell.add_wall(&kit, 0, a, c, &hull.wall_kind).expect("shop walls fit their footprint");
+    }
+    let door_w = i32::from(kit.opening(&hull.door_kind).map_or(1, |k| k.width_m));
+    let at = ((w - door_w) / 2).max(0) as u32;
+    shell.add_opening(&kit, 0, ((0, 0), (w, 0)), at, &hull.door_kind).expect("shop door fits the front");
+    shell.set_locked(true);
+    let mut site = BuiltSite {
+        firm,
+        city: s.city,
+        lot: None,
+        origin: (0, 0),
+        shell: shell.to_data(),
+        walls: BTreeMap::new(),
+        rooms: BTreeMap::new(),
+        openings: BTreeMap::new(),
+        parts: buildkit::Parts::new(),
+        yards: BTreeMap::new(),
+    };
+    let mut ids = g.state.chain.build.ids.clone();
+    site.store(&shell, &mut ids);
+    // The ids are taken for real in `commit`, which stores the same site.
+    Ok(Work { id, site: site.clone(), created: false, shop: Some(site), kit })
+}
+
+/// Writes a changed site back and opens its draft if there is none.
+fn commit(g: &mut Game, mut w: Work) {
+    if w.created {
+        let lot = w.site.lot.expect("a new site stands on a lot");
+        let id = super::site::open_on_lot(g, w.site.firm, lot).expect("the firm owns the lot");
+        debug_assert_eq!(id, w.id, "site id given by the register");
+        let st = &mut g.state.chain.build;
+        st.by_lot.insert(lot, w.id);
         st.drafts.insert(w.id, None);
-    } else if !st.drafts.contains_key(&w.id) {
+    }
+    let st = &mut g.state.chain.build;
+    if let Some(shop) = w.shop.take() {
+        // The hull's ids were given from a copy of the counters: take them for real.
+        let next = |m: Option<u32>| m.map_or(0, |v| v + 1);
+        st.ids.wall = st.ids.wall.max(next(shop.walls.keys().map(|k| k.0).max()));
+        st.ids.room = st.ids.room.max(next(shop.rooms.keys().map(|k| k.0).max()));
+        st.ids.opening = st.ids.opening.max(next(shop.openings.keys().map(|k| k.0).max()));
+        // The empty shop is the base of the session: its hull is not paid.
+        st.drafts.insert(w.id, Some(shop));
+    } else if !w.created && !st.drafts.contains_key(&w.id) {
         let before = st.sites.get(&w.id).cloned();
         st.drafts.insert(w.id, before);
     }
@@ -860,7 +929,18 @@ pub(crate) fn cmd_build_confirm(g: &mut Game, cx: &mut Cx, on: BuildOn) -> Resul
         on,
         cost,
     });
+    report_contents(g, cx, id);
     Ok(())
+}
+
+/// Tells the register of track B what stands in the site now; it derives
+/// the roles and posts from it. Only built states count, never a draft.
+fn report_contents(g: &mut Game, cx: &mut Cx, id: SiteId) {
+    let Some(site) = g.state.chain.build.sites.get(&id) else { return };
+    let kit = g.content().build_kit();
+    let c = contents::tally(g.content(), &kit, site).into_contents();
+    let cause = cx.cause.clone();
+    super::site::set_contents(g, id, c, &cause, &mut cx.out);
 }
 
 /// Moves money through the shared booking of the game. A negative amount flows back.
@@ -883,6 +963,8 @@ pub(crate) fn cmd_build_cancel(g: &mut Game, cx: &mut Cx, on: BuildOn) -> Result
             {
                 st.by_lot.remove(&lot);
             }
+            // The first session on a lot made the site: it goes again (K-37).
+            super::site::discard_unbuilt(g, id);
         }
     }
     cx.emit(Event::BuildCancelled { firm: cx.firm, on });
@@ -1031,7 +1113,10 @@ pub(crate) fn query_build_plan(g: &Game, args: &Value) -> Result<Value, QueryErr
             })
         })
         .collect();
-    view.roles = contents::roles(&contents::tally(content, &kit, site));
+    // Roles of what stands now, draft included, with the fleet's vehicles.
+    let mut c = contents::tally(content, &kit, site).into_contents();
+    c.delivery_vehicles = super::site::site(g, id).map_or(0, |s| s.contents.delivery_vehicles);
+    view.roles = super::site::roles_of(g, &c);
     if st.drafts.contains_key(&id) {
         view.draft_cost = cost::draft_cost(content, base, site);
     }
