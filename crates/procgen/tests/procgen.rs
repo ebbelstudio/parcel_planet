@@ -1389,5 +1389,11 @@ fn the_van_load_fills_the_side_walls_and_leaves_the_aisle_free() {
         assert!(m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == card && p[0] * side > aisle).count() > 100);
     }
     assert_eq!(m.positions, procgen::cargo::van_load(k, 7, space).positions);
+    // parcels alone for a van whose model has its own shelves: on the boards and at the bulkhead only
+    let only = procgen::cargo::hold_parcels(k, 7, [1.36, 1.86, 2.86], 0.32, &[0.58, 1.17]);
+    let ob = only.bounds().unwrap();
+    assert!(ob.min[1] >= 0.0 && ob.max[1] < 1.86 && ob.max[0] <= 0.68 && ob.min[0] >= -0.68, "{ob:?}");
+    assert!(only.positions.iter().all(|p| p[0].abs() > 0.36 || p[2] > 2.86 / 2.0 - 0.7), "the aisle of the model's hold stays free");
+    assert!(only.triangle_count() > 100);
     assert!(m.triangle_count() <= 3000, "{} triangles", m.triangle_count());
 }

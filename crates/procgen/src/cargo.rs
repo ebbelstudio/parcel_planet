@@ -265,10 +265,10 @@ fn rib(m: &mut Mesh, x: f32, out: f32, z: f32, a: f32, b: f32, y0: f32, y1: f32,
 /// length), pivot on the floor in the middle, the van's front at +Z: a
 /// floor mat, a shelf rack along each side wall with parcels on every board
 /// and large parcels against the bulkhead. The aisle between the racks
-/// stays free, so a courier can walk in from the rear doors.
+/// stays free, so a courier can walk in from the rear doors. For a van
+/// whose model already has shelves use [`hold_parcels`].
 pub fn van_load(kit: &Kit, seed: u64, space: [f32; 3]) -> Mesh {
     let mut m = Mesh::new();
-    let mut rng = Rng::for_object(seed, "van_load", &[]);
     let [w, h, l] = space;
     let (hw, hl) = (w / 2.0, l / 2.0);
     let (frame, board) = (kit.color("van_load.frame"), kit.color("van_load.board"));
@@ -276,33 +276,52 @@ pub fn van_load(kit: &Kit, seed: u64, space: [f32; 3]) -> Mesh {
     m.quad([-hw, 0.01, hl], [hw, 0.01, hl], [hw, 0.01, -hl], [-hw, 0.01, -hl], kit.color("van_load.floor"));
     let levels = ((h - 0.3) / kit.num("van_load.shelf_pitch")).floor().max(1.0) as usize;
     let pitch = (h - 0.3) / levels as f32;
-    let small = [ParcelTier::Xs, ParcelTier::S, ParcelTier::S, ParcelTier::M];
+    let boards: Vec<f32> = (0..levels).map(|level| 0.12 + pitch * level as f32).collect();
     for side in [-1.0f32, 1.0] {
         let (wall, edge) = (side * hw, side * (hw - depth));
         for z in [-hl + 0.05, 0.0, hl - 0.05] {
             m.beam([edge, 0.0, z], [edge, h - 0.1, z], 0.04, frame);
         }
-        for level in 0..levels {
-            let y = 0.12 + pitch * level as f32;
-            m.cuboid([wall.min(edge), y - 0.03, -hl + 0.03], [wall.max(edge), y, hl - 0.03], board, true);
+        for y in &boards {
+            m.cuboid([wall.min(edge), y - 0.03, -hl + 0.03], [wall.max(edge), *y, hl - 0.03], board, true);
             m.beam([edge, y + 0.07, -hl + 0.05], [edge, y + 0.07, hl - 0.05], 0.025, frame);
+        }
+    }
+    m.extend(&hold_parcels(kit, seed, space, depth, &boards));
+    m
+}
+
+/// Parcels only, for a cargo space that already has its shelves (the hold
+/// cut into the van models, placed at their `socket_hold`): a row of small
+/// parcels on every board of both side walls and large parcels against the
+/// bulkhead. `boards` are the heights of the board tops above the floor,
+/// `depth` is how far the shelves reach in from the walls; pivot and frame
+/// as for [`van_load`].
+pub fn hold_parcels(kit: &Kit, seed: u64, space: [f32; 3], depth: f32, boards: &[f32]) -> Mesh {
+    let mut m = Mesh::new();
+    let mut rng = Rng::for_object(seed, "van_load", &[]);
+    let [w, h, l] = space;
+    let (hw, hl) = (w / 2.0, l / 2.0);
+    let small = [ParcelTier::Xs, ParcelTier::S, ParcelTier::S, ParcelTier::M];
+    for side in [-1.0f32, 1.0] {
+        for (level, y) in boards.iter().enumerate() {
+            let clear = boards.get(level + 1).copied().unwrap_or(h) - y - 0.06;
             // parcels in a row, a gap now and then where one was delivered
-            let mut z = -hl + 0.08;
+            let mut z = -hl + 0.12;
             loop {
                 let tier = *rng.pick(&small);
                 let [pw, ph, pd] = tier.size(kit);
-                if z + pd > hl - 0.08 {
+                if z + pd > hl - 0.1 {
                     break;
                 }
-                if ph < pitch - 0.05 && pw <= depth && rng.pick(&[true, true, true, false]) == &true {
+                if ph < clear && pw <= depth && *rng.pick(&[true, true, true, false]) {
                     let x = side * (hw - depth / 2.0);
-                    m.extend_placed(&parcel(kit, seed, tier, (z * 100.0) as u64), &Place::at([x, y, z + pd / 2.0]));
+                    m.extend_placed(&parcel(kit, seed, tier, (z * 100.0) as u64), &Place::at([x, *y, z + pd / 2.0]));
                 }
                 z += pd + 0.03;
             }
         }
     }
-    // large parcels stacked against the bulkhead, inside the aisle
     let [lw, lh, ld] = ParcelTier::L.size(kit);
     if lw <= w - 2.0 * depth {
         for i in 0..2 {
