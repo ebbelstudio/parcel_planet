@@ -1299,3 +1299,31 @@ fn rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container(
     assert!(clear > k.num("container.width") + 1.0, "clear width {clear}");
     assert!(low.bounds().unwrap().min[1].abs() < 0.01 && low.triangle_count() <= 1500);
 }
+
+#[test]
+fn apron_equipment_carries_the_firm_colour_and_the_turboprop_stands_on_its_wheels() {
+    use procgen::apron::{air_container, baggage_train, cargo_loader, dolly, tug, turboprop};
+    let k = kit();
+    let firm = k.slot("firm_primary");
+    for (name, m) in [("tug", tug(k)), ("dolly", dolly(k)), ("container", air_container(k)), ("loader", cargo_loader(k, 0.5)), ("turboprop", turboprop(k))] {
+        assert!(m.colors.contains(&firm), "{name} carries the firm colour");
+        assert!(m.bounds().expect(name).min[1].abs() < 0.01, "{name} stands on the ground");
+        assert!(m.triangle_count() <= 1200, "{name}: {} triangles", m.triangle_count());
+    }
+    // the container fits the dolly and the train is the tug plus loaded dollies
+    assert!(size(&air_container(k))[0] <= k.num("apron.dolly.width") && size(&air_container(k))[2] <= k.num("apron.dolly.length"));
+    let train = baggage_train(k, 3);
+    assert_eq!(train.triangle_count(), tug(k).triangle_count() + 3 * (dolly(k).triangle_count() + air_container(k).triangle_count()));
+    assert!(size(&train)[2] > 3.0 * k.num("apron.dolly.length"));
+    // the platform rises with the lift
+    let (low, high) = (size(&cargo_loader(k, 0.0))[1], size(&cargo_loader(k, 1.0))[1]);
+    // lowered, the railing of the stand is the highest point; raised, the platform rails are
+    assert!(low < 3.0 && (high - k.num("apron.loader.lift") - 0.25).abs() < 0.01, "{low} {high}");
+    // wing span and length from the data, windscreen behind the nose, fin above the wing
+    let plane = turboprop(k);
+    let [w, h, l] = size(&plane);
+    assert!((w - k.num("plane.turboprop.span")).abs() < 0.1 && (l - k.num("plane.turboprop.length")).abs() < 1.0, "{w} x {l}");
+    assert!(h > 2.0 * k.num("plane.turboprop.radius") + k.num("plane.turboprop.fin"));
+    let glass = k.color("plane.glass");
+    assert!(plane.positions.iter().zip(&plane.colors).any(|(p, c)| *c == glass && p[2] > l / 2.0 - 3.0));
+}

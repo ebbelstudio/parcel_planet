@@ -11,7 +11,7 @@ use crate::mesh::{Mesh, Place, V3};
 use std::f32::consts::PI;
 
 /// Wheel disc with its axle along X, centred at `c`.
-fn wheel(m: &mut Mesh, c: V3, r: f32, width: f32, color: u8) {
+pub(crate) fn wheel(m: &mut Mesh, c: V3, r: f32, width: f32, color: u8) {
     let mut w = Mesh::new();
     w.cylinder([0.0, -width / 2.0, 0.0], r, r, width, 10, color, true);
     w.cylinder([0.0, width / 2.0, 0.0], r, r, -width, 10, color, true);

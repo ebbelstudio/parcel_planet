@@ -482,3 +482,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/freight.rs`
 - Darf nicht kaputtgehen: Lokomotive mit zwei gleichen Führerständen und Stromabnehmern über dem Dach, Räder aller Schienenfahrzeuge auf der Spurweite und auf Schienenoberkante; der Portalhubwagen fährt über eine Containerreihe und hebt einen Container über zwei gestapelte.
 - Wächter: `rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container`
+
+## Vorfeldgeräte und Propellerflugzeug per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/apron.rs`
+- Darf nicht kaputtgehen: Schlepper, Wagen, Luftfrachtbehälter, Hubbühne und Leitwerk tragen die Firmenfarbe; der Behälter passt auf den Wagen; die Hubbühne hebt bis zur Ladeluke; das Flugzeug steht auf seinen Rädern.
+- Wächter: `apron_equipment_carries_the_firm_colour_and_the_turboprop_stands_on_its_wheels`
