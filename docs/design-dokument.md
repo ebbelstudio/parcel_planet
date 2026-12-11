@@ -285,6 +285,16 @@ Pannen haben eine Ursache: Ihr Risiko je Kilometer steigt mit überzogener Wartu
 - Später stellt er Disponenten ein, die Zustellgebiete automatisch planen. Die Qualität hängt von deren Erfahrung ab.
 - Zustellzeiten zählen, weil Einwohner tagsüber bei der Arbeit sind.
 
+Zustelltour, wie sie die Simulation fährt (Spur C, 10.12.2026):
+
+- Zum Schluss am Morgen (`tour_cutoff_minute` in `balance/delivery.ron`, Ortszeit) teilt jeder Zustellstandort die Anschriften der Sendungen in seinem Lager in einen Bezirk je Fahrzeug mit Fahrer, ordnet die Stopps nach dem nächsten Nachbarn und belädt den Laderaum im 125-mm-Raster, letzter Stopp zuerst. Was nicht passt, bleibt im Lager.
+- Briefe und Pakete fahren in derselben Tour, Briefe in Briefkisten. Ein Stopp je Anschrift.
+- An der Tür: Brief ohne Klingeln in den Hausbriefkasten; Paket an den Empfänger, wenn er zur Ankunft zu Hause ist, sonst vor die Tür; Wertsendung nie vor die Tür, sie wartet im Lager auf Abholung; Betriebe nehmen an der Rampe in der Betriebszeit an. Kein zweiter Zustellversuch.
+- Ein Paket vor der Tür nimmt der Empfänger hinein, sobald er heimkommt. Regen schadet nach der Liegezeit (`rain` in `balance/delivery.ron`); dafür zahlt der Dienst eine Teilerstattung.
+- Der Fahrer kehrt vor Schichtende um; ausgefallene Stopps kommen zurück ins Lager und fahren am nächsten Tag.
+- Jede Zustellung ändert die Treue von Empfänger und Absender nach Laufzeit gegen Erwartung und Art der Zustellung; der Ruf eines Dienstes in einem Staat ist die mittlere Treue dort.
+- Die Arbeit am Stopp zählt mit eigenem Faktor `stop_slowdown` (10) aus `balance/delivery.ron`, die Fahrt zwischen den Stopps mit `street_slowdown` aus `balance/traffic.ron`. Ein Stopp mit Übergabe dauert so etwa 10 Spielminuten, ein Fahrer schafft rund 32 Stopps in 7 Stunden (Keith, 10.12.2026, Rückfrage 29: vorerst der Vorschlag mit eigenem Tourfaktor).
+
 ### Fernverkehr
 
 - Zwischen Sortierzentren fahren Linien-LKW. Zwischen Kontinenten gehen Sendungen gebündelt in Containern per Schiff (günstig, langsam) oder Flugzeug (teuer, schnell). Der Container ist dabei nur Behälter für Pakete und Briefe des Spielers.
