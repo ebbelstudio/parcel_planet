@@ -142,6 +142,16 @@ pub struct BuildBalance {
     /// permille of its price (decision 85). Walls and rooms give nothing.
     pub part_refund_permille: u32,
     pub auto_fit: AutoFit,
+    pub rented_shop: RentedShopHull,
+}
+
+/// The fixed hull of a rented empty shop: its outline from the building's
+/// footprint, walls of this kind and one door of this kind in the front.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RentedShopHull {
+    pub wall_kind: String,
+    pub door_kind: String,
 }
 
 pub(crate) fn load_build(ctx: &mut Ctx<'_>) -> BuildContent {
@@ -164,6 +174,13 @@ fn validate_build(ctx: &mut Ctx<'_>, c: &ContentSet) {
         if cost <= 0 {
             ctx.entry_error(YARD_KIND, y.id.as_str(), field, "cost must be > 0");
         }
+    }
+    let hull = &b.balance.rented_shop;
+    if !c.building.walls.contains_key(&hull.wall_kind) {
+        ctx.entry_error("build", BUILD_FILE, "rented_shop.wall_kind", "unknown wall kind");
+    }
+    if !c.building.openings.contains_key(&hull.door_kind) {
+        ctx.entry_error("build", BUILD_FILE, "rented_shop.door_kind", "unknown opening kind");
     }
     if b.balance.part_refund_permille > 1000 {
         ctx.entry_error("build", BUILD_FILE, "part_refund_permille", "at most 1000");

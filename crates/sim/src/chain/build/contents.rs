@@ -88,26 +88,24 @@ pub fn tally(content: &ContentSet, kit: &Kit, site: &BuiltSite) -> Tally {
     t
 }
 
-/// Roles the built contents give, for `build.plan`. The rules of track B
-/// (`site::roles_with`, thresholds in `balance/sites.ron`) replace this once
-/// its sites are in; delivery needs vehicles from the fleet and is left out.
-pub fn roles(t: &Tally) -> Vec<protocol::chain::SiteRole> {
-    use protocol::chain::SiteRole as R;
-    let mut out = Vec::new();
-    if (t.counters > 0 && t.customer_door) || t.lockers > 0 || t.mailboxes > 0 {
-        out.push(R::Acceptance);
+impl Tally {
+    /// As the contents of track B's register; the delivery vehicles come
+    /// from the fleet and are left at zero here.
+    pub fn into_contents(self) -> crate::chain::site::Contents {
+        crate::chain::site::Contents {
+            counters: self.counters,
+            customer_door: self.customer_door,
+            store_cells: self.store_cells,
+            lockers: self.lockers,
+            mailboxes: self.mailboxes,
+            unload: self.unload,
+            scanner: self.scanner,
+            targets: self.targets,
+            loading: self.loading,
+            delivery_vehicles: 0,
+            transshipment: self.transshipment,
+            fleet: self.fleet,
+            letter_line: self.letter_line,
+        }
     }
-    if t.unload && t.scanner && t.targets > 0 {
-        out.push(R::Sorting);
-    }
-    if t.transshipment {
-        out.push(R::Transshipment);
-    }
-    if t.fleet {
-        out.push(R::Fleet);
-    }
-    if t.letter_line {
-        out.push(R::Letters);
-    }
-    out
 }
