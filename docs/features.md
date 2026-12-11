@@ -173,7 +173,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `assets/models/`, `crates/content/src/assets.rs`, `crates/client/src/world/models.rs`, `tools/asset-pipeline/`
 - Darf nicht kaputtgehen: die höchste Modellversion gewinnt; Modellnamen folgen dem Schema; fehlende Modelle sind im strengen Modus Fehler.
-- Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_follow_the_naming_scheme`
+- Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_fit_sex_and_role`
 
 ## Datendateien und Inhaltsprüfung
 - Thread: Fundament
