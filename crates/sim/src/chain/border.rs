@@ -39,7 +39,7 @@ pub const FORMAT: u16 = 1;
 
 const RULE_CUSTOMS: &str = "customs.clearance";
 /// Stream of the inspection roll.
-const INSPECT_STREAM: u64 = 0x48_49_4e_53;
+const INSPECT_STREAM: u64 = u64::from_le_bytes(*b"inspect\0");
 
 /// A unit at a customs post.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

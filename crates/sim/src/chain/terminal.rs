@@ -440,6 +440,14 @@ fn finish(g: &mut Game, y: usize, lift: Lift, tick: Tick, out: &mut Out) {
             if still && voyage::board(g, voyage, firm, unit) {
                 let yu = g.state.chain.terminal.yards[y].units.remove(i);
                 g.state.chain.terminal.aboard_push(voyage, yu);
+                // the yard at the far end unloads it
+                let to = g.state.chain.voyage.get(voyage).map(|v| {
+                    g.state.chain.voyage.connections[usize::from(v.connection)].to
+                });
+                if let Some(to) = to {
+                    let mode = g.state.chain.terminal.yards[y].mode;
+                    yard_index(g, to, mode);
+                }
                 out.push((
                     cause,
                     Event::UnitLoaded {

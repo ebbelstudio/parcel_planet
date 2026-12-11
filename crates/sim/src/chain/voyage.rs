@@ -388,14 +388,17 @@ fn move_trips(g: &mut Game, tick: Tick, out: &mut Out) {
                         speed_permille: speed,
                         next_reading: tick.plus(every),
                     };
-                    out.push((
-                        cause(),
-                        Event::VoyageDeparted {
-                            voyage: v.id,
-                            mode: conn.mode,
-                            units: v.aboard.len() as u32,
-                        },
-                    ));
+                    // a trip nobody booked leaves without an event
+                    if !v.bookings.is_empty() || !v.aboard.is_empty() {
+                        out.push((
+                            cause(),
+                            Event::VoyageDeparted {
+                                voyage: v.id,
+                                mode: conn.mode,
+                                units: v.aboard.len() as u32,
+                            },
+                        ));
+                    }
                     let mut missed = Vec::new();
                     for b in &mut v.bookings {
                         let open = b.places - b.used;
@@ -424,7 +427,11 @@ fn move_trips(g: &mut Game, tick: Tick, out: &mut Out) {
                 if done >= need {
                     let delay = tick.0.saturating_sub(v.arrives.0) as u32;
                     let (id, mode) = (v.id, conn.mode);
+                    let booked = !v.bookings.is_empty() || !v.aboard.is_empty();
                     g.state.chain.voyage.voyages[i].phase = Phase::Arrived { left, at: tick };
+                    if !booked {
+                        continue;
+                    }
                     out.push((
                         cause(),
                         Event::VoyageArrived {
@@ -437,7 +444,7 @@ fn move_trips(g: &mut Game, tick: Tick, out: &mut Out) {
                 }
                 let (speed, next_reading) = if conn.mode == TransportMode::Sea && tick >= next_reading {
                     // first half near the port it left, then near its goal
-                    let city = if done * 2 < need { conn.from } else { conn.to };
+                    let city = if done < need - done { conn.from } else { conn.to };
                     let wind = wind_off_port(g, city, s.sea_probe_m, second);
                     (speed_permille(s, conn.mode, wind), tick.plus(every))
                 } else {
