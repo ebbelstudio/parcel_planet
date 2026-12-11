@@ -27,7 +27,36 @@ fn content() -> Arc<ContentSet> {
 }
 
 /// Commands and queries whose bodies are filled; their tracks test them.
-const IMPLEMENTED: &[&str] = &[];
+const IMPLEMENTED: &[&str] = &[
+    // track K
+    "build.wall",
+    "build.remove_wall",
+    "build.room_kind",
+    "build.opening",
+    "build.floor",
+    "build.yard",
+    "build.floor_height",
+    "site.auto_fit",
+    "grid.place",
+    "grid.remove",
+    "grid.rotate",
+    "grid.move",
+    "grid.draw_line",
+    "grid.apply_blueprint",
+    "site.save_template",
+    "build.confirm",
+    "build.cancel",
+    "build.remove_opening",
+    "build.remove_yard",
+    "build.remove_floor",
+    "template.delete",
+    "template.apply",
+    "site.check",
+    "build.preview",
+    "build.plan",
+    "template.list",
+    "blueprint.site",
+];
 
 fn new_game() -> Game {
     let mut s = GameSettings::new(11, SetupId::new("small_test").unwrap());
@@ -46,10 +75,6 @@ fn every_chain_command_is_turned_down_and_changes_nothing() {
         }
         seen += 1;
         let name = command.name();
-        // tracks that filled their bodies answer for real (their own tests)
-        if FILLED.contains(&owner(name).expect("owner").track) {
-            continue;
-        }
         let env = CommandEnvelope {
             version: COMMAND_VERSION,
             tick: g.tick(),
@@ -73,11 +98,8 @@ fn args(example: &str) -> Value {
     serde_json::from_str(example).expect("example args are JSON")
 }
 
-/// Tracks that filled their bodies; they answer for real (their own tests).
-const FILLED: [char; 1] = ['K'];
-
 #[test]
-fn every_unfilled_chain_query_answers_empty() {
+fn every_chain_query_answers_empty() {
     let g = new_game();
     let chain: Vec<_> = QUERIES
         .iter()
@@ -85,9 +107,6 @@ fn every_unfilled_chain_query_answers_empty() {
         .collect();
     assert!(chain.len() >= 15);
     for q in chain {
-        if FILLED.contains(&owner(q.name).expect("owner").track) {
-            continue;
-        }
         let answer = g
             .query(q.name, &args(q.example_args))
             .unwrap_or_else(|e| panic!("{}: {e:?}", q.name));

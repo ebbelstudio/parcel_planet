@@ -351,13 +351,13 @@ fn k23_levels_follow_floor_height() {
     let site = room_8x6(&mut g, lot);
     let sum = g.checksum();
     let e = send(&mut g, 1, part_at(site, "belt_straight", 4, 4, 1)).unwrap_err();
-    assert_eq!(e.code, RejectCode::GridPlaceBlocked);
+    assert_eq!(e.code, RejectCode::GridPlaceLevel);
     assert_eq!(g.checksum(), sum, "a refusal changes nothing");
     send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: 6 }).unwrap();
     send(&mut g, 1, part_at(site, "belt_straight", 4, 4, 1)).unwrap();
     // Back to 3 m would leave the belt hanging above the ceiling.
     let e = send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: 3 }).unwrap_err();
-    assert_eq!(e.args.get("reason"), Some(&"parts_too_high".into()));
+    assert_eq!(e.code, RejectCode::BuildFloorHeightPartsTooHigh);
 }
 
 #[test]
@@ -421,7 +421,7 @@ fn k86_wall_of_a_room_with_parts_stays() {
     send(&mut g, 1, part_at(site, "belt_straight", 4, 4, 0)).unwrap();
     let w = *g.state.chain.build.sites[&site].walls.keys().next().unwrap();
     let e = send(&mut g, 1, Command::BuildRemoveWall { wall: w }).unwrap_err();
-    assert_eq!(e.args.get("reason"), Some(&"room_in_use".into()));
+    assert_eq!(e.code, RejectCode::BuildRemoveWallRoomInUse);
     send(&mut g, 1, Command::GridRemove { site, part: PartNo(0) }).unwrap();
     send(&mut g, 1, Command::BuildRemoveWall { wall: w }).unwrap();
 }
@@ -439,10 +439,10 @@ fn yards_lie_beside_the_building_and_cost_area_or_length() {
     let on = BuildOn::Site(site);
     let walls = draft_cost(&g, site);
     let e = send(&mut g, 1, yard(on, "yard", 4, 4, 2, 2)).unwrap_err();
-    assert_eq!(e.args.get("reason"), Some(&"occupied".into()), "not inside the building");
+    assert_eq!(e.code, RejectCode::BuildYardOccupied, "not inside the building");
     send(&mut g, 1, yard(on, "yard", 12, 2, 5, 4)).unwrap();
     let e = send(&mut g, 1, yard(on, "parking", 14, 3, 5, 4)).unwrap_err();
-    assert_eq!(e.args.get("reason"), Some(&"occupied".into()));
+    assert_eq!(e.code, RejectCode::BuildYardOccupied);
     // A fence may run over the yard's edge.
     send(&mut g, 1, yard(on, "fence", 12, 2, 5, 1)).unwrap();
     let e = send(&mut g, 1, yard(on, "yard", 0, 0, 500, 1)).unwrap_err();
@@ -589,11 +589,74 @@ fn k83_k86_auto_fit_refusals() {
     let site = room_8x6(&mut g, lot);
     // No door yet.
     let e = send(&mut g, 1, Command::SiteAutoFit { site, room: None }).unwrap_err();
-    assert!(e.args.contains_key("reason"));
+    assert!(matches!(e.code, RejectCode::SiteAutoFitNoDoor | RejectCode::SiteAutoFitRoomKind), "{e:?}");
     // A site that sorts is never fitted out as a shop.
     set_kind(&mut g, site, "hall");
     send(&mut g, 1, part_at(site, "scanner_basic", 4, 4, 0)).unwrap();
     let e = send(&mut g, 1, Command::SiteAutoFit { site, room: None }).unwrap_err();
     assert_eq!(e.code, RejectCode::SiteAutoFitHasSorting);
-    assert!(!e.args.contains_key("reason"));
+}
+
+// ----- addendum 1: removing, templates as commands, plan queries ---------------
+
+#[test]
+fn remove_opening_yard_and_top_floor() {
+    let (mut g, lot) = t1();
+    let site = small_depot(&mut g, lot);
+    let (opening, yard) = {
+        let s = &g.state.chain.build.sites[&site];
+        (*s.openings.keys().next().unwrap(), *s.yards.keys().next().unwrap())
+    };
+    send(&mut g, 1, Command::BuildRemoveOpening { site, opening }).unwrap();
+    let e = send(&mut g, 1, Command::BuildRemoveOpening { site, opening }).unwrap_err();
+    assert_eq!(e.code, RejectCode::CommandUnknownOpening);
+    send(&mut g, 1, Command::BuildRemoveYard { site, yard }).unwrap();
+    let e = send(&mut g, 1, Command::BuildRemoveYard { site, yard }).unwrap_err();
+    assert_eq!(e.code, RejectCode::CommandUnknownYard);
+    // The ground floor stays.
+    assert!(send(&mut g, 1, Command::BuildRemoveFloor { site }).is_err());
+    send(&mut g, 1, Command::BuildFloor { site }).unwrap();
+    assert_eq!(g.state.chain.build.sites[&site].floor_count(), 2);
+    send(&mut g, 1, Command::BuildRemoveFloor { site }).unwrap();
+    assert_eq!(g.state.chain.build.sites[&site].floor_count(), 1);
+}
+
+#[test]
+fn k67_k68_template_commands_and_queries() {
+    let (mut g, lot) = t1();
+    fund(&mut g, 1, Cents(100_000_000));
+    let site = small_depot(&mut g, lot);
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    send(&mut g, 1, Command::SiteSaveTemplate { site, name: "Depot".into() }).unwrap();
+    let list: TemplateListView =
+        serde_json::from_value(query_template_list(&g, &serde_json::json!({"firm": 1})).unwrap()).unwrap();
+    assert_eq!(list.templates.len(), 1);
+    assert_eq!((list.templates[0].name.as_str(), list.templates[0].parts), ("Depot", 1));
+    let other: TemplateListView =
+        serde_json::from_value(query_template_list(&g, &serde_json::json!({"firm": 2})).unwrap()).unwrap();
+    assert!(other.templates.is_empty());
+    let template = list.templates[0].template;
+
+    let lot2 = testkit::with_lot(&mut g, FirmId(1), CityId(0), SECOND_LOT).expect("second lot");
+    let at = PartCell { x_m: 0, y_m: 0, floor: FloorNo(0), level: 0 };
+    let ev = send(&mut g, 1, Command::TemplateApply { on: BuildOn::Lot(lot2), template, at, quarter_turns: 0, mirror: false }).unwrap();
+    assert!(ev.iter().any(|e| matches!(e, Event::TemplateApplied { parts: 1, .. })));
+    // Firm 2 cannot use or delete it.
+    let e = send(&mut g, 2, Command::TemplateDelete { template }).unwrap_err();
+    assert_eq!(e.code, RejectCode::CommandUnknownTemplate);
+    send(&mut g, 1, Command::TemplateDelete { template }).unwrap();
+    assert!(templates_of(&g, FirmId(1)).is_empty());
+
+    let plan: BuildPlanView =
+        serde_json::from_value(query_build_plan(&g, &serde_json::json!({"firm": 1, "on": {"lot": lot2.0}})).unwrap()).unwrap();
+    assert_eq!((plan.walls.len(), plan.rooms.len(), plan.openings.len(), plan.yards.len(), plan.parts.len()), (4, 1, 1, 1, 1));
+    assert!(plan.walls.iter().all(|w| w.draft), "everything is new in the session");
+    assert!(plan.draft_cost > Cents::ZERO);
+    let old: BuildPlanView =
+        serde_json::from_value(query_build_plan(&g, &serde_json::json!({"firm": 1, "on": {"site": site.0}})).unwrap()).unwrap();
+    assert!(old.walls.iter().all(|w| !w.draft) && old.draft_cost == Cents::ZERO);
+
+    let bp: BlueprintSiteView =
+        serde_json::from_value(query_blueprint_site(&g, &serde_json::json!({"firm": 1, "site": site.0})).unwrap()).unwrap();
+    assert!(bp.blueprint.is_some_and(|t| blueprint::Blueprint::from_text(&t, plan::CELL_M).is_ok()));
 }
