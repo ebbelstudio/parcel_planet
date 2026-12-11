@@ -51,7 +51,7 @@ pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &
 pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
 /// Once at world generation: state posts and their start networks.
-pub(crate) fn world_generated(_g: &mut Game) {}
+pub(crate) fn world_generated(_g: &mut Game, _out: &mut Out) {}
 
 /// What the start network puts into one town (spec "Startnetz je Staat").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1,0 +1,34 @@
+// Darstellung der Sendungskette (Spur N, crates/client/src/world/chain/).
+// Spec docs/specs/sendungskette.md, Abnahme docs/specs/sendungskette-abnahme/spur-n.md.
+// Nur Spur N schreibt in diese Datei. Paketmaße kommen aus assets/pipeline/procgen.ron
+// (parcel.<stufe>.w/h/d), Sichtweiten aus view_ranges in world-style.ron.
+(
+    // Klassen der Sichtweiten-Tabelle (world-style.ron, Zoom-Thread) für die
+    // Bilder der Kette: Pakete und Briefe 250 m.
+    classes: (
+        parcels: "parcels",
+        letters: "parcels",
+    ),
+    // Wie oft die Darstellung die Abfragen der Kette liest, Sekunden Echtzeit.
+    refresh_s: 0.5,
+    // Pakete auf der Türschwelle: Abstand der Vorderkante zur Tür, Lücke zwischen
+    // zwei Paketen nebeneinander (größtes unten, dann daneben, dann obendrauf).
+    doorstep: (out_m: 0.35, gap_m: 0.04, per_row: 2),
+    // Figuren der Testdaten: Abstand vor der Tür, an der sie stehen.
+    figure: (out_m: 2.2),
+    // Brief in der Hand: kleiner Umschlag, Maße aus content/parcels/tiers (letter),
+    // Dicke hier; Farbe aus der Palette (Schlüssel aus procgen.ron).
+    letter: (thickness_m: 0.006, color: "parcel.label"),
+    // Clip je Lage der Figur (Namen aus assets/anim/chr/clips.json). Ein
+    // stehender Träger hält das Paket in der ersten Pose des Trageclips, bis der
+    // Animations-Thread einen Clip zum Halten liefert.
+    clips: (carry_walk: "walk_carry_box", carry_stand: "walk_carry_box", empty_walk: "walk", empty_stand: "idle"),
+    // Folgeabstände der Kamera je Ortsart (Keith, 10.12.2026, Rückfrage 103).
+    follow_distance_m: (carry: 80.0, drive: 600.0, sea: 8000.0),
+    // Bild im Bild (Rückfrage 108): eines zugleich, unten rechts, 30 Bilder je Sekunde.
+    pip: (width_px: 320, height_px: 180, fps: 30),
+    // Hüpfer beim Abstellen auf der Schwelle (animation.md).
+    hop: (seconds: 0.25, height_m: 0.05),
+    // Rauheit der per Code gebauten Teile (Wert des Art-Styles).
+    roughness: 0.85,
+)

@@ -1,5 +1,5 @@
 {
-  "_doc": "Figure animation plan (docs/specs/animation.md). Every figure is rigged on the same skeleton template, library clips are applied once to the reference figure and carried over to all figures by bone name. The game plays a clip by its 'name'. \"key\" is the clip name Meshy gives the library action in its files. Walking clips come with their travel; the pipeline measures it (cycle_m) and then removes it (in_place).",
+  "_doc": "Figure animation plan (docs/specs/animation.md). Every figure is rigged on the same skeleton template, library clips are applied once to the reference figure and carried over to all figures by bone name. The game plays a clip by its 'name'. \"key\" is the clip name Meshy gives the library action in its files. Walking clips come with their travel; the pipeline measures it (cycle_m) and then removes it (in_place). A clip with source \"derived\" needs no library action: every bone moves as in clip 'base', the bones in 'hold' freeze in the first pose of clip 'hold_from', 'turn' turns single bones about their own axes in degrees (X bends the elbow forward).",
   "rig": {
     "skeleton_template": "mixamo",
     "height_m": 1.7
@@ -98,6 +98,57 @@
       "key": "Sit_to_Stand_Transition_M",
       "loop": false,
       "pose_frames": 2
+    },
+    {
+      "name": "hold_box",
+      "source": "derived",
+      "base": "wait",
+      "hold_from": "idle",
+      "hold": [
+        "LeftShoulder",
+        "LeftArm",
+        "LeftForeArm",
+        "LeftHand",
+        "RightShoulder",
+        "RightArm",
+        "RightForeArm",
+        "RightHand"
+      ],
+      "turn": {
+        "RightForeArm": [
+          80,
+          0,
+          0
+        ],
+        "LeftForeArm": [
+          80,
+          0,
+          0
+        ]
+      },
+      "loop": true,
+      "pose_frames": 1
+    },
+    {
+      "name": "hold_letter",
+      "source": "derived",
+      "base": "wait",
+      "hold_from": "idle",
+      "hold": [
+        "RightShoulder",
+        "RightArm",
+        "RightForeArm",
+        "RightHand"
+      ],
+      "turn": {
+        "RightForeArm": [
+          85,
+          0,
+          0
+        ]
+      },
+      "loop": true,
+      "pose_frames": 1
     }
   ]
 }

@@ -13,7 +13,7 @@
 // Landmark (Rathaus, Kirche am Marktplatz). Reihen- und Eckhäuser setzt die Welterzeugung selbst auf die
 // Grundstücke der Innenstadt, passend zu Breite und Wohlstand; sie stehen nicht in worldgen.homes.
 [
-    Building(id: "home_house_poor", name_key: "building-home-house-poor-name", kind: Home, residents: 4, jobs: 0, footprint_m: (6, 7), wealth: Some(Poor), models: [], storeys: (1, 2)),
+    Building(id: "home_house_poor", name_key: "building-home-house-poor-name", kind: Home, residents: 4, jobs: 0, footprint_m: (6, 8), wealth: Some(Poor), models: [], storeys: (1, 2)),
     Building(id: "home_apartment", name_key: "building-home-apartment-name", kind: Home, residents: 24, jobs: 0, footprint_m: (12, 12), wealth: Some(Poor), models: [], storeys: (3, 5)),
     Building(id: "home_house_mid", name_key: "building-home-house-mid-name", kind: Home, residents: 4, jobs: 0, footprint_m: (10, 8), wealth: Some(Mid), models: [], storeys: (1, 2)),
     Building(id: "home_house_rich", name_key: "building-home-house-rich-name", kind: Home, residents: 3, jobs: 0, footprint_m: (14, 12), wealth: Some(Rich), models: [], storeys: (2, 2)),
