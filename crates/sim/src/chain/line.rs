@@ -43,6 +43,8 @@ pub struct LineState {
     pub lines: BTreeMap<LineId, Line>,
     /// The trip of each line under way.
     pub trips: BTreeMap<LineId, Trip>,
+    /// Lines whose vehicle stands at the far site, waiting for the return.
+    pub at_far: std::collections::BTreeSet<LineId>,
 }
 
 /// A line vehicle under way with its load.
@@ -476,6 +478,17 @@ fn depart(g: &mut Game, id: LineId, back: bool, tick: Tick, out: &mut Out) {
     let Some(l) = g.state.chain.line.lines.get(&id).cloned() else {
         return;
     };
+    // The round alternates: out from the start, back once the vehicle
+    // stands at the far site. A return with the vehicle at home is no
+    // departure at all.
+    if back != g.state.chain.line.at_far.contains(&id) {
+        if back {
+            return;
+        }
+        let reason = LineCancelReason::NoVehicle;
+        out.push((rule("line.timetable"), protocol::Event::LineCancelled { line: id, reason }));
+        return;
+    }
     let (from, to) = if back { (l.to, l.from) } else { (l.from, l.to) };
     let open = |s| super::site::site(g, s).is_some_and(|s| !s.closing);
     let own_vehicle = l
@@ -483,9 +496,17 @@ fn depart(g: &mut Game, id: LineId, back: bool, tick: Tick, out: &mut Out) {
         .filter(|v| g.state.vehicles.iter().any(|r| r.id == *v && r.owner == l.firm));
     let reason = if !open(from) || !open(to) {
         Some(LineCancelReason::SiteClosed)
-    } else if own_vehicle.is_none() || g.state.chain.line.trips.contains_key(&id) {
+    } else if own_vehicle.is_none()
+        || g.state.chain.line.trips.contains_key(&id)
+        || g.state.chain.tour.running().any(|t| Some(t.vehicle) == own_vehicle)
+    {
         Some(LineCancelReason::NoVehicle)
-    } else if l.driver.is_none() {
+    } else if !l.driver.is_some_and(|d| {
+        // The round starts with the driver's shift at the start site; the
+        // return belongs to the same round.
+        (back || super::staff::drivers_on_shift(g, from, tick).contains(&d))
+            && !super::tour::driver_busy(g, d)
+    }) {
         Some(LineCancelReason::NoDriver)
     } else {
         None
@@ -524,6 +545,7 @@ fn depart(g: &mut Game, id: LineId, back: bool, tick: Tick, out: &mut Out) {
             left_behind: plan.left_behind.clone(),
         },
     ));
+    g.state.chain.line.at_far.remove(&id);
     g.state.chain.line.trips.insert(
         id,
         Trip { vehicle, driver, back, to, departed: tick, arrives, units: plan.load },
@@ -545,13 +567,10 @@ fn candidates(g: &Game, l: &Line, id: LineId, back: bool, from: SiteId, tick: Ti
             let empty = u.state == UnitStatus::Empty;
             let takes = match (u.state, u.target) {
                 (UnitStatus::Empty, _) => true,
-                (UnitStatus::Closed, Some(ChuteTarget::Site(x))) => {
-                    let code = network::site_post_code(g, x)?;
-                    matches!(
-                        network::next(g, l.firm, from, code, tick, false),
-                        network::Next::Hop(h) if h.line == id && h.back == back
-                    )
-                }
+                (UnitStatus::Closed, Some(ChuteTarget::Site(x))) => matches!(
+                    network::next_to_site(g, l.firm, from, x, tick, false),
+                    network::Next::Hop(h) if h.line == id && h.back == back
+                ),
                 _ => false,
             };
             takes.then_some(Candidate { unit: u.id, express: false, empty, ready: tick })
@@ -566,6 +585,9 @@ fn arrive(g: &mut Game, id: LineId, out: &mut Out) {
         return;
     };
     let site = trip.to;
+    if !trip.back {
+        g.state.chain.line.at_far.insert(id);
+    }
     let cause = rule("line.timetable");
     for &unit in &trip.units {
         if let Some(u) = g.state.chain.units.units.get_mut(&unit) {
@@ -626,8 +648,7 @@ pub(crate) fn cmd_line_set(
     };
     let mut new = validate(&request, week, rules(g).turn_ticks(week.seconds_per_tick))
         .map_err(LineError::reject)?;
-    // Checks of vehicle and driver (line.set.unknown_vehicle, vehicle_unsuited,
-    // vehicle_busy, shift_too_short) follow with the fleet of track C.
+    crew_check(g, cx.firm, line, &new, vehicle, driver, week)?;
     new.vehicle = vehicle;
     new.driver = driver;
     let lines = &mut g.state.chain.line;
@@ -642,6 +663,49 @@ pub(crate) fn cmd_line_set(
     Ok(())
 }
 
+/// Vehicle and driver of a line (G-15 to G-18): the firm's own vehicle of
+/// a class that suits the mode, used by no other line, and a round trip
+/// that fits into one shift of the driver.
+fn crew_check(
+    g: &Game,
+    firm: FirmId,
+    line: Option<LineId>,
+    new: &Line,
+    vehicle: Option<VehicleId>,
+    driver: Option<CitizenId>,
+    week: Week,
+) -> Result<(), Reject> {
+    use content::VehicleClass as C;
+    if let Some(v) = vehicle {
+        let Some(rec) = g.state.vehicles.iter().find(|r| r.id == v && r.owner == firm) else {
+            return Err(Reject::new(RejectCode::LineSetUnknownVehicle));
+        };
+        let class = g.content().vehicles.get(&rec.model).map(|m| m.class);
+        let suits = match new.mode {
+            TransportMode::Road => matches!(class, Some(C::Van | C::Transporter | C::Truck)),
+            TransportMode::Rail => class == Some(C::Wagon),
+            TransportMode::Sea => class == Some(C::Ship),
+            TransportMode::Air => class == Some(C::Plane),
+        };
+        if !suits {
+            return Err(Reject::new(RejectCode::LineSetVehicleUnsuited));
+        }
+        let other = g.state.chain.line.lines.iter().any(|(&id, l)| Some(id) != line && l.vehicle == Some(v));
+        if other {
+            return Err(Reject::new(RejectCode::LineSetVehicleBusy));
+        }
+    }
+    if driver.is_some() {
+        let turn = rules(g).turn_ticks(week.seconds_per_tick);
+        let round_minutes = (2 * new.drive_ticks + turn) * week.seconds_per_tick / 60;
+        let shift = u64::from(g.content().balance.citizens.shift_minutes);
+        if round_minutes > shift {
+            return Err(Reject::new(RejectCode::LineSetShiftTooShort));
+        }
+    }
+    Ok(())
+}
+
 /// `line.remove`: the line ends at once; shipments waiting for it are
 /// routed anew with the next lookup.
 pub(crate) fn cmd_line_remove(g: &mut Game, cx: &mut Cx, line: LineId) -> Result<(), Reject> {
@@ -653,6 +717,7 @@ pub(crate) fn cmd_line_remove(g: &mut Game, cx: &mut Cx, line: LineId) -> Result
     // A trip under way still drives to its end and unloads there: its
     // containers never stay in the vehicle.
     g.state.chain.line.lines.remove(&line);
+    g.state.chain.line.at_far.remove(&line);
     network::invalidate(g);
     cx.emit(protocol::Event::LineRemoved { line });
     Ok(())

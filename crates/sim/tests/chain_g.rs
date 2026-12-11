@@ -200,7 +200,7 @@ fn lines_need_own_open_sites_with_a_gate_and_a_road() {
 
 // ----- the line run -----
 
-use sim::chain::line::testkit::with_roll_cage;
+use sim::chain::line::testkit as lk;
 
 fn buy_van(g: &mut Game, firm: u32) -> VehicleId {
     let model = VehicleModelId::new("postvan_a").unwrap();
@@ -230,29 +230,57 @@ fn unit_at(g: &Game, unit: UnitId) -> Value {
     g.query("unit.info", &json!({"unit": unit.0})).expect("unit.info")
 }
 
+/// A depot that runs a line: no counter (the shop's jobs go to the driver
+/// posts), opening 05:00 to 21:00, a van and every post hired (as track C's
+/// test town). Returns the site, the van and its driver.
+fn line_depot(g: &mut Game, city: u32) -> (SiteId, VehicleId, CitizenId) {
+    let site = depot(g, F1, city, true);
+    tk::with_contents(g, site, Contents { loading: true, customer_door: true, store_cells: 2000, ..Contents::default() });
+    tk::with_vehicles(g, site, 1);
+    let hours = vec![protocol::chain::Shift { start_minute: 300, minutes: 960, weekdays: 0x7f }];
+    accepted(apply(g, F1, Command::SiteSetHours { site, hours }));
+    let van = buy_van(g, F1);
+    g.step(); // the van gets its home site and the site its driver posts
+    let count = sim::chain::staff::post_rows(g, site).len() as u16;
+    accepted(apply(g, F1, Command::StaffHire { site, count }));
+    let driver = sim::chain::staff::post_rows(g, site)
+        .into_iter()
+        .find(|r| sim::chain::staff::post_kind(r.post) == sim::chain::staff::PostKind::Driver)
+        .and_then(|r| r.citizen)
+        .expect("a hired driver");
+    (site, van, driver)
+}
+
+fn crewed(from: SiteId, to: SiteId, van: VehicleId, driver: CitizenId, minute: u16) -> Command {
+    Command::LineSet {
+        line: None,
+        from,
+        to,
+        mode: TransportMode::Road,
+        departures: vec![Departure { minute, weekdays: 0, cutoff_minutes: None }],
+        cutoff_minutes: 30,
+        vehicle: Some(van),
+        driver: Some(driver),
+    }
+}
+
 #[test]
 fn a_line_runs_on_its_timetable_and_carries_what_is_bound_for_the_far_site() {
     let mut g = World::TwoCities.game(2, content()).expect("chain_two_cities");
-    let a = depot(&mut g, F1, 0, true);
+    let (a, van, driver) = line_depot(&mut g, 0);
     let b = depot(&mut g, F1, 1, true);
-    let van = buy_van(&mut g, F1);
-    let mut set = line_set(a, b);
-    if let Command::LineSet { vehicle, driver, .. } = &mut set {
-        *vehicle = Some(van);
-        *driver = Some(CitizenId(0));
-    }
-    accepted(apply(&mut g, F1, set));
-    let bound = with_roll_cage(&mut g, FirmId(F1), a, Some(b));
-    let elsewhere = with_roll_cage(&mut g, FirmId(F1), a, Some(a));
+    accepted(apply(&mut g, F1, crewed(a, b, van, driver, 12 * 60)));
+    let bound = lk::with_roll_cage(&mut g, FirmId(F1), a, Some(b));
+    let elsewhere = lk::with_roll_cage(&mut g, FirmId(F1), a, Some(a));
     let day = g.clock().ticks_per_day;
 
-    let events = run_until(&mut g, day + 1, |e| matches!(e, Event::LineDeparted { .. }));
+    let events = run_until(&mut g, day + 1, |e| matches!(e, Event::LineDeparted { .. } | Event::LineCancelled { .. }));
     let departed = events.iter().find_map(|e| match &e.event {
-        Event::LineDeparted { vehicle, units, .. } => Some((*vehicle, *units, e.tick)),
+        Event::LineDeparted { vehicle, driver: d, units, .. } => Some((*vehicle, *d, *units, e.tick)),
         _ => None,
     });
-    let (vehicle, units, at) = departed.expect("line.departed within a day");
-    assert_eq!((vehicle, units), (van, 1));
+    let (vehicle, by, units, at) = departed.unwrap_or_else(|| panic!("no departure: {:?}", events.iter().filter(|e| matches!(e.event, Event::LineCancelled { .. })).collect::<Vec<_>>()));
+    assert_eq!((vehicle, by, units), (van, driver, 1));
     assert_eq!(unit_at(&g, bound)["state"], json!("loaded"));
     assert_eq!(unit_at(&g, elsewhere)["state"], json!("closed"));
     let info = g.query("line.info", &json!({"line": 0})).unwrap();
@@ -272,12 +300,30 @@ fn a_line_runs_on_its_timetable_and_carries_what_is_bound_for_the_far_site() {
 }
 
 #[test]
+fn a_line_needs_an_own_suitable_free_vehicle_and_a_round_within_one_shift() {
+    let mut g = World::TwoCities.game(2, content()).expect("chain_two_cities");
+    let (a, van, driver) = line_depot(&mut g, 0);
+    let b = depot(&mut g, F1, 1, true);
+    let other = buy_van(&mut g, F2);
+    assert_eq!(rejected(apply(&mut g, F1, crewed(a, b, other, driver, 720))), RejectCode::LineSetUnknownVehicle);
+    let mut rail = crewed(a, b, van, driver, 720);
+    if let Command::LineSet { mode, .. } = &mut rail {
+        *mode = TransportMode::Rail;
+    }
+    // Rail is refused before the vehicle is looked at (no rail yet); the
+    // class check is covered by `crew_check` for every mode.
+    assert_eq!(rejected(apply(&mut g, F1, rail)), RejectCode::LineSetModeUnavailable);
+    accepted(apply(&mut g, F1, crewed(a, b, van, driver, 720)));
+    assert_eq!(rejected(apply(&mut g, F1, crewed(b, a, van, driver, 900))), RejectCode::LineSetVehicleBusy);
+}
+
+#[test]
 fn without_a_vehicle_the_departure_falls_out_and_nothing_moves() {
     let mut g = World::TwoCities.game(2, content()).expect("chain_two_cities");
     let a = depot(&mut g, F1, 0, true);
     let b = depot(&mut g, F1, 1, true);
     accepted(apply(&mut g, F1, line_set(a, b)));
-    let bound = with_roll_cage(&mut g, FirmId(F1), a, Some(b));
+    let bound = lk::with_roll_cage(&mut g, FirmId(F1), a, Some(b));
     let day = g.clock().ticks_per_day;
     let events = run_until(&mut g, day + 1, |e| matches!(e, Event::LineCancelled { .. }));
     assert!(events.iter().any(|e| matches!(

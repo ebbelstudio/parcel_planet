@@ -194,6 +194,13 @@ pub fn district(p: PostCode) -> PostCode {
     PostCode { quarter: 0, ..p }
 }
 
+/// Destination key of a site itself: containers bound for a site (track E's
+/// `ChuteTarget::Site`) route to it whether or not it delivers. Kept apart
+/// from postal keys by the top bit.
+pub fn site_key(site: SiteId) -> Key {
+    Key((1 << 63) | u64::from(site.0))
+}
+
 /// Postal code of a destination key.
 pub fn post_code(k: Key) -> PostCode {
     PostCode {
@@ -221,6 +228,9 @@ pub fn build(period: u64, sites: &[SiteNode], links: &[LinkSpec]) -> Result<time
     }
     for (k, s) in keys {
         net.set_key(k, node(s))?;
+    }
+    for s in &sites {
+        net.set_key(site_key(s.site), node(s.site))?;
     }
     let mut links: Vec<&LinkSpec> = links.iter().collect();
     links.sort_by_key(|l| link(l.line, l.back));
@@ -279,10 +289,14 @@ pub fn next_on(
     objective: Objective,
 ) -> Next {
     let class = if express { CLASS_EXPRESS } else { CLASS_STANDARD };
-    let Ok(answer) = net.next_hop(node(site), key(district(code)), ready.0, class, objective) else {
-        return Next::Unreachable;
-    };
-    match answer.value.step {
+    match net.next_hop(node(site), key(district(code)), ready.0, class, objective) {
+        Ok(answer) => hop(answer.value.step),
+        Err(_) => Next::Unreachable,
+    }
+}
+
+fn hop(step: Step) -> Next {
+    match step {
         Step::Here => Next::Here,
         Step::Unreachable => Next::Unreachable,
         Step::Next(h) => {
@@ -339,7 +353,7 @@ pub fn site_post_code(g: &Game, site: SiteId) -> Option<PostCode> {
     super::site::building_of(g, site).map(|b| super::demand::post_code(g, b))
 }
 
-fn site_key(g: &Game, s: &super::site::Site) -> SiteKey {
+fn seen_key(g: &Game, s: &super::site::Site) -> SiteKey {
     let delivers = super::site::roles_of(g, &s.contents).contains(&SiteRole::Delivery);
     SiteKey {
         site: s.id,
@@ -357,7 +371,7 @@ pub fn site_nodes(g: &Game, firm: FirmId) -> Vec<SiteNode> {
     let handling_ticks = week.minutes(super::line::rules(g).site_handling_minutes);
     super::site::sites_of(g, firm)
         .map(|s| {
-            let key = site_key(g, s);
+            let key = seen_key(g, s);
             let own = key.post_code.map(district);
             SiteNode {
                 site: s.id,
@@ -374,7 +388,7 @@ pub fn site_nodes(g: &Game, firm: FirmId) -> Vec<SiteNode> {
 /// Drop the networks when the sites changed since they were built. Runs
 /// after every chain command and every tick, so lookups never see old sites.
 pub(crate) fn refresh(g: &mut Game) {
-    let now: Vec<SiteKey> = g.state.chain.site.sites.values().map(|s| site_key(g, s)).collect();
+    let now: Vec<SiteKey> = g.state.chain.site.sites.values().map(|s| seen_key(g, s)).collect();
     let tables = &mut g.state.chain.network.tables;
     if tables.seen != now {
         tables.seen = now;
@@ -394,6 +408,18 @@ pub fn next(g: &Game, firm: FirmId, site: SiteId, code: PostCode, ready: Tick, e
     match nets(g).get(&firm) {
         Some(f) => next_on(&f.net, site, code, ready, express, Objective::Earliest),
         None => Next::Unreachable,
+    }
+}
+
+/// The next step from `site` towards another site of the firm.
+pub fn next_to_site(g: &Game, firm: FirmId, site: SiteId, to: SiteId, ready: Tick, express: bool) -> Next {
+    let Some(f) = nets(g).get(&firm) else {
+        return Next::Unreachable;
+    };
+    let class = if express { CLASS_EXPRESS } else { CLASS_STANDARD };
+    match f.net.next_hop(node(site), site_key(to), ready.0, class, Objective::Earliest) {
+        Ok(answer) => hop(answer.value.step),
+        Err(_) => Next::Unreachable,
     }
 }
 
@@ -489,7 +515,8 @@ pub(crate) fn query_route_table(g: &Game, args: &Value) -> Result<Value, QueryEr
                 name: "site".into(),
                 message: format!("{e:?}"),
             })?;
-        for row in table.value {
+        // Site keys are internal; the table lists postal districts.
+        for row in table.value.into_iter().filter(|r| r.key.0 >> 63 == 0) {
             let r = match row.step {
                 Step::Here => RouteRow {
                     post_code: post_code(row.key),
@@ -610,7 +637,9 @@ mod tests {
         let bare = build(WEEK, &[site(1, 10), site(2, 20)], &[]).unwrap();
         let row = next_on(&bare, SiteId(1), pc(20), Tick(0), false, Objective::Earliest);
         assert_eq!(row, Next::Unreachable);
-        assert_eq!(bare.keys().count(), 2);
+        // Two postal districts and the two sites themselves.
+        assert_eq!(bare.keys().count(), 4);
+        assert_eq!(bare.keys().filter(|(k, _)| k.0 >> 63 == 0).count(), 2);
     }
 
     #[test]
