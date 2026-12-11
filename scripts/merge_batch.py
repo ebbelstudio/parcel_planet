@@ -169,6 +169,8 @@ def main():
         run("git", "worktree", "prune", check=False)
         git("worktree", "add", "-q", "--detach", integ, "main")
     os.chdir(integ)
+    # Build volume if its disk is mounted, else the internal disk.
+    run(os.path.join(WT, "scripts", "clean-targets.sh"), "--link", integ, check=False)
     run("git", "reset", "-q", "--hard", check=False)
     run("git", "clean", "-qfd", check=False)
     log = os.path.join(common, "pp-merge-gate-test.log")

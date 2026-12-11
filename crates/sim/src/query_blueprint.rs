@@ -103,6 +103,8 @@ impl Game {
             anchor_row: None,
             areas,
             items: Vec::new(),
+            shell: None,
+            yards: Vec::new(),
             check: 0,
         };
         if !b.one_band() {

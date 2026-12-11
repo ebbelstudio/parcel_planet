@@ -43,6 +43,11 @@ impl Rect {
         p.0 >= x0 && p.0 <= x1 && p.1 >= y0 && p.1 <= y1
     }
 
+    /// Is the unit cell with this south-west corner inside?
+    pub(crate) fn cells_contain(&self, c: Pt) -> bool {
+        c.0 >= self.x && c.0 < self.x + self.w && c.1 >= self.y && c.1 < self.y + self.h
+    }
+
     /// The unit cells (south-west corners) inside.
     pub(crate) fn cells(&self) -> impl Iterator<Item = Pt> + '_ {
         (self.y..self.y + self.h.max(0)).flat_map(move |y| (self.x..self.x + self.w.max(0)).map(move |x| (x, y)))

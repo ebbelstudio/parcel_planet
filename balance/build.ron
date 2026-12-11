@@ -1,0 +1,14 @@
+// Werte für das Bauen im Spiel (Spur K der Sendungskette, docs/specs/sendungskette.md).
+// part_refund_permille: Rückgabe beim Abriss eines Bauteils aus einer früheren Bausitzung
+// (Entscheidung 85: Bauteile ein Anteil, Wände und Räume nichts, Abriss kostenlos).
+// auto_fit: „Filiale automatisch ausstatten“, Mengen je angefangener Fläche.
+BuildBalance(
+    part_refund_permille: 500,
+    auto_fit: AutoFit(
+        counter_part: "counter",
+        shelf_part: "shelf",
+        m2_per_counter: 24,
+        m2_per_shelf: 12,
+        waiting_permille: 300,
+    ),
+)
