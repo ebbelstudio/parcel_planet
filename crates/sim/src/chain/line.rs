@@ -18,7 +18,10 @@ use super::network::{self, LinkSpec};
 use super::{Cx, Out};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
-use protocol::chain::{Departure, LineInfoView, LineRow, LineState as RunState, TransportMode};
+use protocol::chain::{
+    ChuteTarget, Conveyance, Departure, Dock, LineCancelReason, LineInfoView, LineRow,
+    LineState as RunState, LineTrip, Place, TransportMode, UnitStatus,
+};
 use protocol::{
     CitizenId, CityId, EventId, FirmId, LineId, Reject, RejectCode, SiteId, Tick, UnitId,
     VehicleId,
@@ -30,7 +33,7 @@ use std::collections::BTreeMap;
 
 /// Save format of this track's state. Raise it by one whenever
 /// `LineState` changes shape; the save format of the game follows.
-pub const FORMAT: u16 = 1;
+pub const FORMAT: u16 = 2;
 
 /// State of track G. Part of the save game and the checksum.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +41,22 @@ pub struct LineState {
     /// Id of the next new line.
     pub next_id: u32,
     pub lines: BTreeMap<LineId, Line>,
+    /// The trip of each line under way.
+    pub trips: BTreeMap<LineId, Trip>,
+}
+
+/// A line vehicle under way with its load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Trip {
+    pub vehicle: VehicleId,
+    pub driver: CitizenId,
+    /// The return trip of the round.
+    pub back: bool,
+    /// Where the trip goes.
+    pub to: SiteId,
+    pub departed: Tick,
+    pub arrives: Tick,
+    pub units: Vec<UnitId>,
 }
 
 /// A line of a firm between two of its sites.
@@ -414,8 +433,162 @@ pub fn load_ticks(rules: &LineRules, units: u64, seconds_per_tick: u64) -> u64 {
 
 // ----- hooks -----
 
-/// Every tick.
-pub(crate) fn step(_g: &mut Game, _tick: Tick, _out: &mut Out) {}
+/// Every tick: trips that are due arrive, then departures that are due
+/// leave (decisions 50, 51).
+pub(crate) fn step(g: &mut Game, tick: Tick, out: &mut Out) {
+    let due: Vec<LineId> = g
+        .state
+        .chain
+        .line
+        .trips
+        .iter()
+        .filter(|(_, t)| t.arrives <= tick)
+        .map(|(&id, _)| id)
+        .collect();
+    for id in due {
+        arrive(g, id, out);
+    }
+    let week = Week::of(g);
+    let now = tick.0 % week.period();
+    let turn = rules(g).turn_ticks(week.seconds_per_tick);
+    let mut leaving = Vec::new();
+    for (&id, l) in &g.state.chain.line.lines {
+        let offset = g.local.offset_minutes(l.from_city.index());
+        for spec in specs(id, l, week, offset, turn) {
+            if spec.departures.contains(&now) {
+                leaving.push((id, spec.back));
+            }
+        }
+    }
+    for (id, back) in leaving {
+        depart(g, id, back, tick, out);
+    }
+}
+
+fn rule(name: &str) -> protocol::Cause {
+    protocol::Cause::Rule { rule: name.to_string() }
+}
+
+/// A departure of a line from its start (`back` false) or far site. Falls
+/// out with `line.cancelled` without vehicle, driver or an open site, or
+/// while the vehicle is still under way (G-29, G-55, G-05).
+fn depart(g: &mut Game, id: LineId, back: bool, tick: Tick, out: &mut Out) {
+    let Some(l) = g.state.chain.line.lines.get(&id).cloned() else {
+        return;
+    };
+    let (from, to) = if back { (l.to, l.from) } else { (l.from, l.to) };
+    let open = |s| super::site::site(g, s).is_some_and(|s| !s.closing);
+    let own_vehicle = l
+        .vehicle
+        .filter(|v| g.state.vehicles.iter().any(|r| r.id == *v && r.owner == l.firm));
+    let reason = if !open(from) || !open(to) {
+        Some(LineCancelReason::SiteClosed)
+    } else if own_vehicle.is_none() || g.state.chain.line.trips.contains_key(&id) {
+        Some(LineCancelReason::NoVehicle)
+    } else if l.driver.is_none() {
+        Some(LineCancelReason::NoDriver)
+    } else {
+        None
+    };
+    let (Some(vehicle), Some(driver), None) = (own_vehicle, l.driver, reason) else {
+        let reason = reason.unwrap_or(LineCancelReason::NoVehicle);
+        out.push((rule("line.timetable"), protocol::Event::LineCancelled { line: id, reason }));
+        return;
+    };
+    let cands = candidates(g, &l, id, back, from, tick);
+    let r = rules(g);
+    let keep = usize::from(g.content().chain.lines.units_low_threshold);
+    let plan = plan_load(&cands, r.vehicle_slots as usize, tick, keep);
+    let cause = rule("line.timetable");
+    for &unit in &plan.load {
+        if let Some(u) = g.state.chain.units.units.get_mut(&unit) {
+            u.state = UnitStatus::Loaded;
+            u.at = Place::Vehicle(vehicle);
+        }
+        out.push((
+            cause.clone(),
+            protocol::Event::UnitLoaded { unit, at: Dock::Site(from), into: Conveyance::Vehicle(vehicle) },
+        ));
+    }
+    let week = Week::of(g);
+    let handling = load_ticks(&r, 2 * plan.load.len() as u64, week.seconds_per_tick);
+    let arrives = Tick(tick.0 + l.drive_ticks.max(1) + handling);
+    out.push((
+        cause,
+        protocol::Event::LineDeparted {
+            line: id,
+            vehicle,
+            driver,
+            units: plan.load.len() as u32,
+            late_ticks: 0,
+            left_behind: plan.left_behind.clone(),
+        },
+    ));
+    g.state.chain.line.trips.insert(
+        id,
+        Trip { vehicle, driver, back, to, departed: tick, arrives, units: plan.load },
+    );
+}
+
+/// The containers at `from` this departure may take: closed ones whose
+/// next hop is this line in this direction, and empties for the far site
+/// (G-37). Readiness is the tick of the departure until track E records
+/// when a container was closed (G-20).
+fn candidates(g: &Game, l: &Line, id: LineId, back: bool, from: SiteId, tick: Tick) -> Vec<Candidate> {
+    g.state
+        .chain
+        .units
+        .units
+        .values()
+        .filter(|u| u.firm == l.firm && u.site == from && u.at == Place::Store(from))
+        .filter_map(|u| {
+            let empty = u.state == UnitStatus::Empty;
+            let takes = match (u.state, u.target) {
+                (UnitStatus::Empty, _) => true,
+                (UnitStatus::Closed, Some(ChuteTarget::Site(x))) => {
+                    let code = network::site_post_code(g, x)?;
+                    matches!(
+                        network::next(g, l.firm, from, code, tick, false),
+                        network::Next::Hop(h) if h.line == id && h.back == back
+                    )
+                }
+                _ => false,
+            };
+            takes.then_some(Candidate { unit: u.id, express: false, empty, ready: tick })
+        })
+        .collect()
+}
+
+/// A trip reaches its far site: the containers are unloaded into its store
+/// and belong to its stock (G-33).
+fn arrive(g: &mut Game, id: LineId, out: &mut Out) {
+    let Some(trip) = g.state.chain.line.trips.remove(&id) else {
+        return;
+    };
+    let site = trip.to;
+    let cause = rule("line.timetable");
+    for &unit in &trip.units {
+        if let Some(u) = g.state.chain.units.units.get_mut(&unit) {
+            u.state = if u.is_empty() { UnitStatus::Empty } else { UnitStatus::Closed };
+            u.at = Place::Store(site);
+            u.site = site;
+        }
+        out.push((
+            cause.clone(),
+            protocol::Event::UnitUnloaded { unit, at: Dock::Site(site), from: Conveyance::Vehicle(trip.vehicle) },
+        ));
+    }
+    out.push((
+        cause,
+        protocol::Event::LineArrived {
+            line: id,
+            vehicle: trip.vehicle,
+            site,
+            units: trip.units.len() as u32,
+            late_ticks: 0,
+        },
+    ));
+}
 
 /// At the start of each day, after `day.started` (`day_event`).
 pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &mut Out) {}
@@ -477,6 +650,8 @@ pub(crate) fn cmd_line_remove(g: &mut Game, cx: &mut Cx, line: LineId) -> Result
         Some(l) if l.firm != cx.firm => return Err(LineError::NotOwnLine.reject()),
         Some(_) => {}
     }
+    // A trip under way still drives to its end and unloads there: its
+    // containers never stay in the vehicle.
     g.state.chain.line.lines.remove(&line);
     network::invalidate(g);
     cx.emit(protocol::Event::LineRemoved { line });
@@ -516,19 +691,53 @@ pub(crate) fn row(g: &Game, id: LineId, l: &Line) -> LineRow {
     }
 }
 
-/// `query.line.info`: one line; `line: null` when there is no such line.
-/// The trip under way follows with the line run in `step`.
+/// `query.line.info`: one line with its trip under way; `line: null` when
+/// there is no such line.
 pub(crate) fn query_line_info(g: &Game, args: &Value) -> Result<Value, QueryError> {
     let id = LineId(crate::query::arg_u64(args, "line")? as u32);
+    let trip = g.state.chain.line.trips.get(&id).map(|t| {
+        let total = t.arrives.0.saturating_sub(t.departed.0).max(1);
+        let done = g.state.tick.0.saturating_sub(t.departed.0).min(total);
+        LineTrip {
+            vehicle: t.vehicle,
+            driver: Some(t.driver),
+            departed: t.departed,
+            arrives: t.arrives,
+            progress_permille: (done * 1000 / total) as u16,
+        }
+    });
     let view = LineInfoView {
         implemented: true,
         line: g.state.chain.line.lines.get(&id).map(|l| row(g, id, l)),
-        trip: None,
+        trip,
     };
     Ok(serde_json::to_value(view).expect("views serialize"))
 }
 
 // Events of this track: `line.departed`, `line.arrived`, `line.changed`, `line.removed`.
+
+#[cfg(feature = "testkit")]
+pub mod testkit {
+    use super::*;
+    use protocol::UnitKindId;
+
+    /// A roll cage of `firm` in the store of `site`: closed for `target`
+    /// (stands in for track E's closing at the gate), or empty.
+    pub fn with_roll_cage(g: &mut Game, firm: FirmId, site: SiteId, target: Option<SiteId>) -> UnitId {
+        let units = &mut g.state.chain.units;
+        let id = units.create(UnitKindId("roll_cage".into()), firm, site);
+        let u = units.units.get_mut(&id).expect("just made");
+        u.at = Place::Store(site);
+        match target {
+            Some(t) => {
+                u.state = UnitStatus::Closed;
+                u.target = Some(ChuteTarget::Site(t));
+            }
+            None => u.state = UnitStatus::Empty,
+        }
+        id
+    }
+}
 
 #[cfg(test)]
 mod tests {

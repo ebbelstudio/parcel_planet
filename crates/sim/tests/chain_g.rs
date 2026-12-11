@@ -197,3 +197,93 @@ fn lines_need_own_open_sites_with_a_gate_and_a_road() {
     accepted(apply(&mut g, F1, line_set(a, b)));
     assert_eq!(rejected(apply(&mut g, F2, Command::LineRemove { line: LineId(0) })), RejectCode::NotOwner);
 }
+
+// ----- the line run -----
+
+use sim::chain::line::testkit::with_roll_cage;
+
+fn buy_van(g: &mut Game, firm: u32) -> VehicleId {
+    let model = VehicleModelId::new("postvan_a").unwrap();
+    accepted(apply(g, firm, Command::VehicleBuy { model }))
+        .iter()
+        .find_map(|e| match e.event {
+            Event::VehiclePurchased { vehicle, .. } => Some(vehicle),
+            _ => None,
+        })
+        .expect("vehicle.purchased")
+}
+
+fn run_until(g: &mut Game, ticks: u64, mut stop: impl FnMut(&Event) -> bool) -> Vec<EventEnvelope> {
+    let mut seen = Vec::new();
+    for _ in 0..ticks {
+        let events = g.step();
+        let done = events.iter().any(|e| stop(&e.event));
+        seen.extend(events);
+        if done {
+            break;
+        }
+    }
+    seen
+}
+
+fn unit_at(g: &Game, unit: UnitId) -> Value {
+    g.query("unit.info", &json!({"unit": unit.0})).expect("unit.info")
+}
+
+#[test]
+fn a_line_runs_on_its_timetable_and_carries_what_is_bound_for_the_far_site() {
+    let mut g = World::TwoCities.game(2, content()).expect("chain_two_cities");
+    let a = depot(&mut g, F1, 0, true);
+    let b = depot(&mut g, F1, 1, true);
+    let van = buy_van(&mut g, F1);
+    let mut set = line_set(a, b);
+    if let Command::LineSet { vehicle, driver, .. } = &mut set {
+        *vehicle = Some(van);
+        *driver = Some(CitizenId(0));
+    }
+    accepted(apply(&mut g, F1, set));
+    let bound = with_roll_cage(&mut g, FirmId(F1), a, Some(b));
+    let elsewhere = with_roll_cage(&mut g, FirmId(F1), a, Some(a));
+    let day = g.clock().ticks_per_day;
+
+    let events = run_until(&mut g, day + 1, |e| matches!(e, Event::LineDeparted { .. }));
+    let departed = events.iter().find_map(|e| match &e.event {
+        Event::LineDeparted { vehicle, units, .. } => Some((*vehicle, *units, e.tick)),
+        _ => None,
+    });
+    let (vehicle, units, at) = departed.expect("line.departed within a day");
+    assert_eq!((vehicle, units), (van, 1));
+    assert_eq!(unit_at(&g, bound)["state"], json!("loaded"));
+    assert_eq!(unit_at(&g, elsewhere)["state"], json!("closed"));
+    let info = g.query("line.info", &json!({"line": 0})).unwrap();
+    assert!(info["trip"].is_object(), "{info}");
+
+    let events = run_until(&mut g, day, |e| matches!(e, Event::LineArrived { .. }));
+    let arrived = events.iter().find_map(|e| match &e.event {
+        Event::LineArrived { site, units, .. } => Some((*site, *units, e.tick)),
+        _ => None,
+    });
+    let (site, units, when) = arrived.expect("line.arrived");
+    assert_eq!((site, units), (b, 1));
+    assert!(when > at);
+    let u = unit_at(&g, bound);
+    assert_eq!(u["at"], serde_json::to_value(protocol::chain::Place::Store(b)).unwrap(), "{u}");
+    assert!(g.check_invariants().is_empty());
+}
+
+#[test]
+fn without_a_vehicle_the_departure_falls_out_and_nothing_moves() {
+    let mut g = World::TwoCities.game(2, content()).expect("chain_two_cities");
+    let a = depot(&mut g, F1, 0, true);
+    let b = depot(&mut g, F1, 1, true);
+    accepted(apply(&mut g, F1, line_set(a, b)));
+    let bound = with_roll_cage(&mut g, FirmId(F1), a, Some(b));
+    let day = g.clock().ticks_per_day;
+    let events = run_until(&mut g, day + 1, |e| matches!(e, Event::LineCancelled { .. }));
+    assert!(events.iter().any(|e| matches!(
+        e.event,
+        Event::LineCancelled { reason: protocol::chain::LineCancelReason::NoVehicle, .. }
+    )));
+    assert!(!events.iter().any(|e| matches!(e.event, Event::LineDeparted { .. })));
+    assert_eq!(unit_at(&g, bound)["state"], json!("closed"));
+}
