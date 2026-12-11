@@ -1,6 +1,6 @@
 //! Public transport built by code, front +Z, pivot bottom centre: the city
 //! tram after `referenzen/fahrzeuge/01-fahrzeugblatt` (two body sections
-//! with a driver's cab each, a bellows joint between them, dark roof boxes
+//! with a driver's cab each, single light windows, a bellows joint, roof boxes
 //! and a single-arm pantograph). Sizes and colours are data (`tram.*` in
 //! `procgen.ron`); the tram runs on [`crate::paving::tram_track`].
 
@@ -129,9 +129,13 @@ fn tram_section(kit: &Kit, body: u8, z0: f32, z1: f32) -> Mesh {
     shell.side_panel(&mut m, [mid - door / 2.0, mid - gap / 4.0], [shell.skirt + 0.08, head], glass);
     shell.side_panel(&mut m, [mid + gap / 4.0, mid + door / 2.0], [shell.skirt + 0.08, head], glass);
     for (a, b) in [(from, mid - door / 2.0 - gap), (mid + door / 2.0 + gap, to)] {
-        let half = (a + b) / 2.0;
-        shell.side_panel(&mut m, [a, half - gap / 4.0], [sill, head], glass);
-        shell.side_panel(&mut m, [half + gap / 4.0, b], [sill, head], glass);
+        // single windows with body-coloured posts between them
+        let count = (((b - a) / kit.num("tram.window")).round() as usize).max(1);
+        let (pitch, post) = ((b - a) / count as f32, kit.num("tram.window_post") / 2.0);
+        for i in 0..count {
+            let z = a + pitch * i as f32;
+            shell.side_panel(&mut m, [z + post, z + pitch - post], [sill, head], glass);
+        }
     }
     // roof box with a darker lip towards the cab
     let (bx, by) = (w - edge - 0.22, kit.num("tram.roof_box"));

@@ -30,6 +30,7 @@ grid.workspace = true
 blueprint.workspace = true
 timetable.workspace = true
 bots.workspace = true
+buildkit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 postcard.workspace = true
@@ -44,3 +45,5 @@ testkit = []
 
 [dev-dependencies]
 sim = { path = ".", features = ["testkit"] }
+# Scenario list of the shipment chain checks (`scripts/chain/scenarios.ron`).
+ron.workspace = true

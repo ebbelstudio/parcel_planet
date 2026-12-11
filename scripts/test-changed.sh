@@ -9,6 +9,9 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:/opt/homebrew/bin:$PATH"
+# Builds go to the build volume when its disk is mounted, else to the
+# internal disk (a link left from an unplugged disk is dropped first).
+"$(dirname "$0")/clean-targets.sh" --link "$PWD" || true
 
 list=0
 base=main

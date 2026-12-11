@@ -143,9 +143,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Gebäudebaukasten
 - Thread: Gebäudebaukasten
 - Spec: `docs/specs/art-style-und-modell-pipeline.md`
-- Dateien: `crates/procgen/src/building.rs`, `tools/procgen-sheet/street.mjs`
-- Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild.
-- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`, `the_side_to_the_yard_is_dressed_too`, `houses_work_at_the_sizes_measured_in_real_towns`, `sheds_fill_their_footprint_and_stay_small`
+- Keith: „pbernimm von dem aktuellen hauscode code so viel wie du nötig hälst, alles andere wird gelöscht“, 10.12.2026; der Meshy/Tripo-Modulbaukasten (`modkit`) ist damit entfallen
+- Dateien: `engine/housekit/`, `crates/procgen/src/building.rs`, `assets/pipeline/houses/`, `tools/procgen-sheet/house_views.py`, `tools/procgen-sheet/house_compare.sh`, `tools/procgen-sheet/street.mjs`
+- Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild. Jedes Haus ist eine Beschreibung (`Spec`), die drei Referenzhäuser liegen als RON-Dateien vor und bauen sich zu ganzen Häusern; Grundflächen rasten auf ganze Zellen des Kugelrasters ein.
+- Wächter: `the_reference_houses_build_from_their_descriptions`, `code_house_lots_snap_to_whole_grid_cells`, `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`, `the_side_to_the_yard_is_dressed_too`, `houses_work_at_the_sizes_measured_in_real_towns`, `sheds_fill_their_footprint_and_stay_small`
 
 ## Hallen für Gewerbe und Industrie
 - Thread: Gebäudebaukasten
@@ -160,13 +161,6 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/estate.rs`, `crates/procgen/src/industry.rs`, `crates/client/src/world/estate.rs`, `engine/townkit/src/town/lots.rs`, `assets/pipeline/procgen.ron`
 - Darf nicht kaputtgehen: Hallengrundstücke sind Rechtecke rechtwinklig zur Straße und reichen bis zur Blockmitte, keine Keile; jedes Hallengrundstück (außer Supermarkt) hat einen Stabgitterzaun mit Tor oder Schranke an der Zufahrt, große Werke ein Pförtnerhaus, alle ein Firmenschild; Höfe mit Rampen haben mindestens einen Lkw, Höfe mit Toren oft einen Lieferwagen; Lkw, Auflieger, Container und Gitterboxen bleiben im Hof, aus der Zufahrt und von der Halle weg; vor der Halle ein Grünstreifen mit Baumreihe, unbebaute Reste im Gebiet sind Rasen mit Bäumen (`world.stats` → `view.estate`).
 - Wächter: `hall_plots_are_rectangles_square_to_the_street`, `estate_yards_hold_trucks_and_stock_inside_and_off_the_drive`, `estate_pieces_stay_small`, `estate_plots_are_fenced_with_a_gate_and_their_yards_are_in_use`, `leftover_estate_land_is_green_with_trees`, `halls_fill_their_footprint_and_stay_inside_the_budget`
-
-## Modularer Hausbaukasten: Zusammenbau und Platzhalter
-- Thread: Gebäudebaukasten
-- Spec: `docs/specs/art-style-und-modell-pipeline.md`
-- Dateien: `crates/procgen/src/modkit.rs`, `assets/pipeline/kit.json`, `tools/asset-pipeline/blender/kit_fit.py`, `assets/pipeline/models/bld_kit_window_plain.json` und elf weitere Vorlagen dieser Art
-- Darf nicht kaputtgehen: Ein Haus ist eine Liste von Modulen auf dem Raster (2 m breit, 3 m je Geschoss, 4 m im Erdgeschoss mit Gewerbe). Jede Zelle der Fassade ist genau einmal belegt, jedes Haus hat eine Tür, Laden, Kiosk und Werkstatt bekommen ihre Module und ein Schild. Platzhalter und Vorlagen haben dieselben Maße wie das Raster. Seit dem Kugelraster (09.12.2026): Grundflächen sind Rechtecke ganzer 2-m-Zellen (`KitLot` in Zellen, Code-Häuser rasten mit `Lot::on_grid` ein), `kit.grid` ist die Zelle jedes Planeten, und ein Haus wird mit der Ost-West-Breite seiner Rasterzeile als Ganzes gedehnt, ohne dass sich sein Plan ändert.
-- Wächter: `kit_modules_fill_their_grid_cell_and_stay_inside_the_budget`, `kit_houses_cover_every_cell_of_the_front_exactly_once`, `kit_ground_floors_hold_a_door_and_their_trade`, `kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget`, `kit_templates_match_the_grid`, `kit_plans_name_every_delivered_module_and_every_colour_role`, `kit_houses_stand_on_whole_cells_and_stretch_with_the_grid_row`, `code_house_lots_snap_to_whole_grid_cells`
 
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets
@@ -410,7 +404,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Städte und Landschaft wie die Referenzbilder darstellen
 - Keith: „alles wie empfohlen“ (vier Entscheidungen zum Stadtbild), 10.12.2026
 - Spec: `docs/design-dokument.md`
-- Dateien: `crates/client/src/world/code_models.rs`, `crates/client/src/world/house_lod.rs`, `crates/client/src/world/furniture.rs`, `crates/client/src/world/blocks.rs` (market_stalls), `crates/client/src/world/mod.rs` (code_lot), `crates/client/world-style.ron` (code_houses, house_detail, model_swap, furniture), `crates/procgen/src/building.rs` (Design::simplified), `engine/meshkit/src/nature.rs` (tree), `engine/meshkit/src/town.rs` (market_stall, fountain, tree_grate), `assets/pipeline/procgen.ron` (house.plaster, house.brick, house.roof, hall.wall, hall.roof, tree.*, market.*)
+- Dateien: `crates/client/src/world/code_models.rs`, `crates/client/src/world/house_lod.rs`, `crates/client/src/world/furniture.rs`, `crates/client/src/world/blocks.rs` (market_stalls), `crates/client/src/world/mod.rs` (code_lot), `crates/client/world-style.ron` (code_houses, house_detail, model_swap, furniture), `engine/housekit/src/lib.rs` (Design::simplified), `engine/meshkit/src/nature.rs` (tree), `engine/meshkit/src/town.rs` (market_stall, fountain, tree_grate), `assets/pipeline/procgen.ron` (house.plaster, house.brick, house.roof, hall.wall, hall.roof, tree.*, market.*)
 - Darf nicht kaputtgehen: alle Häuser, Läden und Büros baut der Code, nur Wahrzeichen behalten ein Modell; Fassaden nur in Weiß, Creme, Ziegel und Ziegel dunkel; Bäume, Büsche und Straßenmöbel sind Code-Modelle mit Ids `code_*`, alte Natur-Ids werden ersetzt; Hauptstraßen sind Alleen mit Baumscheiben, auch kurze Straßen bekommen ihren Baum; der Markt hat Stände um den Brunnen; fern stehen vereinfachte Häuser, volle Häuser mit Tür nur nahe der Stadtkamera.
 - Wächter: `houses_differ_by_key_and_repeat_by_seed`, `a_simplified_house_keeps_its_shape_with_far_fewer_triangles`, `every_code_model_builds_and_stands_on_the_ground`, `near_chunks_get_detail_nearest_first_and_far_ones_lose_it`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`
 
@@ -488,3 +482,17 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/freight.rs`
 - Darf nicht kaputtgehen: Lokomotive mit zwei gleichen Führerständen und Stromabnehmern über dem Dach, Räder aller Schienenfahrzeuge auf der Spurweite und auf Schienenoberkante; der Portalhubwagen fährt über eine Containerreihe und hebt einen Container über zwei gestapelte.
 - Wächter: `rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container`
+
+## Vorfeldgeräte und Propellerflugzeug per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/apron.rs`
+- Darf nicht kaputtgehen: Schlepper, Wagen, Luftfrachtbehälter, Hubbühne und Leitwerk tragen die Firmenfarbe; der Behälter passt auf den Wagen; die Hubbühne hebt bis zur Ladeluke; das Flugzeug steht auf seinen Rädern.
+- Wächter: `apron_equipment_carries_the_firm_colour_and_the_turboprop_stands_on_its_wheels`
+
+## Bauten des Güterbahnhofs und Binnenschiff per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/railyard.rs`, `crates/procgen/src/freight.rs`
+- Darf nicht kaputtgehen: der Lokschuppen hat je Gleis ein Tor, durch das die Lokomotive passt; das Stellwerk ist rundum verglast; die Signalbrücke hat je Gleis ein Signal über der Lokomotive; das Binnenschiff liegt mit dem Drehpunkt auf der Wasserlinie.
+- Wächter: `goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline`

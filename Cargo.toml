@@ -12,6 +12,7 @@ publish = false
 det = { path = "engine/det" }
 timetable = { path = "engine/timetable" }
 meshkit = { path = "engine/meshkit" }
+housekit = { path = "engine/housekit" }
 orbitcam = { path = "engine/orbitcam" }
 viewrange = { path = "engine/viewrange" }
 townkit = { path = "engine/townkit" }
