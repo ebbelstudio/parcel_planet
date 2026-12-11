@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use protocol::chain::ParcelListView;
+use protocol::chain::{ParcelListView, SiteInfoView};
 use serde::Deserialize;
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -27,6 +27,9 @@ pub struct Fixture {
     pub stage: Stage,
     /// Answer of `parcel.list` without filters.
     pub parcels: ParcelListView,
+    /// Answers of `site.info` for the sites on the stage; `building` is an alias.
+    #[serde(default)]
+    pub sites: Vec<SiteInfoView>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -70,6 +73,11 @@ impl Fixture {
                 return Err(format!("{}: citizen {c} stands at unknown building {}", self.name, spot.building));
             }
         }
+        for site in &self.sites {
+            if site.building.is_none_or(|b| !self.stage.buildings.contains_key(&b.0)) {
+                return Err(format!("{}: site {:?} is not in a building on the stage", self.name, site.site));
+            }
+        }
         for row in &self.parcels.parcels {
             let ok = match row.at {
                 Place::Doorstep(b) | Place::HouseMailbox(b) => self.stage.buildings.contains_key(&b.0),
@@ -101,6 +109,15 @@ mod tests {
                 n += 1;
             }
         }
-        assert!(n >= 2, "found {n} fixtures");
+        assert!(n >= 3, "found {n} fixtures");
+    }
+
+    /// A site of a fixture must stand in a building of the stage.
+    #[test]
+    fn a_site_outside_the_stage_is_refused() {
+        let mut f = Fixture::read(&dir().join("t3_counter.json")).expect("t3");
+        assert!(!f.sites.is_empty() && f.sites[0].queue.len() >= 10, "t3 has a line of ten");
+        f.sites[0].building = Some(protocol::ids::BuildingId(99));
+        assert!(f.check().is_err());
     }
 }

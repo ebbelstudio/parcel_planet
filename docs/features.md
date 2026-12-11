@@ -468,13 +468,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
 - Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
 
-## Darstellung der Sendungskette (Spur N, Schritt 1)
+## Darstellung der Sendungskette (Spur N)
 - Thread: Spur N der Sendungskette
 - Keith: Umsetzung der Masterplan-Spuren freigegeben, 10.12.2026
 - Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-n.md`
 - Dateien: `crates/client/src/world/chain/`, `crates/client/chain-style.ron`, `crates/client/tests/fixtures/chain/`
-- Darf nicht kaputtgehen: die Darstellung liest das Spiel nur und sendet kein Kommando; keine Farbwerte im Code; Paketmaße aus procgen.ron; Pakete auf einer Schwelle überlappen nicht und das größere steht unten; jede Testdatei ist lesbar und stimmig.
-- Wächter: `chain_view_sends_no_commands`, `chain_view_has_no_colour_values`, `parcels_on_a_doorstep_stack_without_overlap`, `tier_sizes_come_from_the_kit_and_grow`, `every_fixture_reads_and_checks`
+- Darf nicht kaputtgehen: die Darstellung liest das Spiel nur und sendet kein Kommando; keine Farbwerte im Code; Paketmaße aus procgen.ron; Pakete auf einer Schwelle überlappen nicht und das größere steht unten; jede Testdatei ist lesbar und stimmig; die Schlange am Schalter hält ihre Abstände und bleibt vor der Tür; beim Folgen richtet sich der Kameraabstand nach der Ortsart (80 m, 600 m, 8 km).
+- Wächter: `chain_view_sends_no_commands`, `chain_view_has_no_colour_values`, `parcels_on_a_doorstep_stack_without_overlap`, `tier_sizes_come_from_the_kit_and_grow`, `every_fixture_reads_and_checks`, `a_queue_keeps_its_spacing_and_stays_in_front_of_the_door`, `a_site_outside_the_stage_is_refused`, `the_follow_distance_comes_from_the_kind_of_place`
 
 ## Güterzug und Portalhubwagen per Code
 - Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
