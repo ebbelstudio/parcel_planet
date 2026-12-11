@@ -2,8 +2,8 @@
 //!
 //! - `gallery <dir> [--seed=N] [--filter=text]` writes every gallery piece as
 //!   `<id>.glb` plus `report.json` (triangles, size, generation time).
-//! - `kit-plans <dir> [--seed=N]` writes sample rows of the modular house kit:
-//!   per row the code-built parts as glb and a plan (module, place, colours).
+//! - `houses <dir> [--seed=N]` writes the reference houses of
+//!   `assets/pipeline/houses/` as `<id>.glb` and `<id>_far.glb` (far view).
 //! - `bench [--seed=N]` prints generation times of all pieces, slowest first.
 //! - `ships [--seed=N]` prints heave, pitch and roll ranges of three hulls in
 //!   calm, rough and storm seas (one simulated minute each).
@@ -51,39 +51,140 @@ fn main() {
             std::fs::write(format!("{dir}/report.json"), serde_json::to_string_pretty(&out).unwrap_or_default()).expect("write report");
             println!("{} pieces in {dir} ({gen_ms:.1} ms)", list.len());
         }
-        Some("kit-plans") => {
-            // sample rows of the modular house kit for tools/procgen-sheet/kit-house.mjs
-            use procgen::mesh::{Mesh, Place};
-            use procgen::modkit::{code_parts, plan, plan_json, GroundUse, KitLot};
+        Some("houses") => {
             let Some(dir) = args.get(1).filter(|a| !a.starts_with("--")) else {
-                eprintln!("usage: pp-procgen kit-plans <dir> [--seed=N]");
+                eprintln!("usage: pp-procgen houses <dir> [--seed=N]");
                 std::process::exit(2);
             };
             std::fs::create_dir_all(dir).expect("create output folder");
-            let uses = [GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop];
-            // four rows of three houses, then one house per ground-floor use
-            for row in 0..8u64 {
-                let lots: Vec<KitLot> = if row < 4 {
-                    (0..3u64).map(|i| KitLot::new(3 + ((row + i) % 3) as u16, 5, 2 + ((row + 2 * i) % 3) as u8, uses[((row + i) % 4) as usize], 900 + row * 10 + i)).collect()
-                } else {
-                    vec![KitLot::new(4, 5, 2 + (row % 2) as u8, uses[(row - 4) as usize], 950 + row)]
-                };
-                let total: f32 = lots.iter().map(|l| l.w(&kit)).sum();
-                let (mut x, mut houses, mut code) = (total / 2.0, Vec::new(), Mesh::new());
-                for (i, lot) in lots.iter().enumerate() {
-                    let h = plan(&kit, seed, &lot.open(i == 0, i + 1 == lots.len()));
-                    let at = [x - lot.w(&kit) / 2.0, 0.0, 0.0];
-                    code.extend_placed(&code_parts(&kit, &h), &Place::at(at));
-                    let mut j = plan_json(&kit, &h);
-                    j["offset"] = json!(at);
-                    houses.push(j);
-                    x -= lot.w(&kit);
-                }
-                let id = if row < 4 { format!("kitrow_{row}") } else { format!("kithouse_{}", ["home", "shop", "kiosk", "workshop"][(row - 4) as usize]) };
-                std::fs::write(format!("{dir}/{id}.code.glb"), procgen::glb::to_glb(&code, &kit.palette, &id)).expect("write glb");
-                std::fs::write(format!("{dir}/{id}.plan.json"), serde_json::to_string_pretty(&json!({"id": id, "code": format!("{id}.code.glb"), "houses": houses})).unwrap_or_default()).expect("write plan");
+            for (id, spec) in procgen::building::templates(&content::repo_root()) {
+                // the footprint, for scenes that stand houses wall to wall
+                std::fs::write(format!("{dir}/{id}.json"), format!("{{\"w\": {}, \"d\": {}}}", spec.w, spec.d)).expect("write footprint");
+                let design = procgen::building::Design::of_spec(spec, procgen::building::Use::HomeShop, 1);
+                let full = procgen::building::build(&kit, seed, &design);
+                let far = procgen::building::build(&kit, seed, &design.simplified());
+                std::fs::write(format!("{dir}/{id}.glb"), procgen::glb::to_glb_patterned(&full, &kit, &id)).expect("write glb");
+                std::fs::write(format!("{dir}/{id}_far.glb"), procgen::glb::to_glb(&far, &kit.palette, &format!("{id}_far"))).expect("write glb");
+                let b = full.bounds().map(|b| b.size()).unwrap_or([0.0; 3]);
+                println!("{id}: {} triangles, far {} triangles, {:.2} x {:.2} x {:.2} m", full.triangle_count(), far.triangle_count(), b[0], b[1], b[2]);
             }
-            println!("4 rows and 4 houses in {dir}");
+        }
+        Some("house-hashes") => {
+            // triangle count and a hash of the glb of the reference houses and
+            // of 240 rolled houses: a move or refactor of the building kit must
+            // leave this listing unchanged (diff before and after)
+            fn fnv(bytes: &[u8]) -> u64 {
+                bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+            }
+            use procgen::building::{build, build_parts, row, Design, Lot, Use};
+            let line = |name: &str, m: &procgen::Mesh| println!("{name} {} {:016x}", m.triangle_count(), fnv(&procgen::glb::to_glb_patterned(m, &kit, name)));
+            for (id, spec) in procgen::building::templates(&content::repo_root()) {
+                let design = Design::of_spec(spec, Use::HomeShop, 1);
+                line(&id, &build(&kit, seed, &design));
+                line(&format!("{id}_far"), &build(&kit, seed, &design.simplified()));
+            }
+            let widths = [5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0, 14.0];
+            let mut lots = Vec::new();
+            for i in 0..240u64 {
+                let usage = [Use::Home, Use::HomeShop, Use::Shop][(i % 3) as usize];
+                let lot = Lot::new(widths[(i / 9 % 8) as usize], 12.0, usage, (i / 3 % 3) as u8, i);
+                let lot = match i / 72 % 4 {
+                    0 => lot.attached(),
+                    1 => lot.corner(i % 2 == 0),
+                    2 => Lot { passage: true, ..lot.attached() },
+                    _ => lot,
+                };
+                let parts = build_parts(&kit, seed, &Design::roll(&kit, seed, &lot));
+                line(&format!("rolled_{i}"), &parts.merged());
+                line(&format!("rolled_{i}_far"), &build(&kit, seed, &Design::roll(&kit, seed, &lot).simplified()));
+                lots.push(lot.attached());
+            }
+            line("row", &row(&kit, seed, &lots[..12]));
+        }
+        Some("props") => {
+            // street props as the client builds them (crates/client/src/world/code_models.rs),
+            // for scenes rendered outside the game (tools/procgen-sheet/street_scene.py)
+            let Some(dir) = args.get(1).filter(|a| !a.starts_with("--")) else {
+                eprintln!("usage: pp-procgen props <dir> [--seed=N]");
+                std::process::exit(2);
+            };
+            std::fs::create_dir_all(dir).expect("create output folder");
+            use procgen::nature::Tree;
+            let mut props: Vec<(String, procgen::Mesh)> = vec![
+                ("bench".into(), procgen::town::park_bench(&kit)),
+                ("litter_bin".into(), procgen::town::litter_bin(&kit)),
+                ("bollard".into(), procgen::town::bollard(&kit)),
+                ("postbox".into(), procgen::town::postbox(&kit)),
+                ("tree_grate".into(), procgen::town::tree_grate(&kit)),
+                ("parcel_locker".into(), procgen::street::parcel_locker(&kit, 5)),
+                ("cafe_table".into(), procgen::street::cafe_table(&kit)),
+                ("cafe_table_laid_0".into(), procgen::street::cafe_table_laid(&kit, seed, 0)),
+                ("cafe_table_laid_1".into(), procgen::street::cafe_table_laid(&kit, seed, 1)),
+                ("bike_rack".into(), procgen::street::bike_rack(&kit, 3)),
+                ("cafe_chair".into(), procgen::street::cafe_chair(&kit)),
+                ("a_board".into(), procgen::street::a_board(&kit)),
+                ("post_lantern".into(), procgen::street::post_lantern(&kit)),
+                ("arc_lamp".into(), procgen::street::arc_lamp(&kit)),
+                ("lamp".into(), procgen::linear::lamp(&kit, seed, 1)),
+                ("track".into(), procgen::linear::track(&kit, seed, &[[-40.0, 0.0], [40.0, 0.0]], 0, 1)),
+            ];
+            // paving pieces to tile streets with: cobbles and slabs 10 m and
+            // 8 m square, rails, kerb corner, zebra crossing over 8 m
+            // cobbles_<w>x<d in dm>_<k>, slabs_<w>x<d in dm> (top at 0.15), kerb_10
+            // cobbles_<w>x<d in dm> (rows along x) and cobbles_arcs_<w>x<d in dm>:
+            // one patterned face each (pattern.cobble_rows / cobble_arcs)
+            for (w, d) in [(10.0_f32, 10.0_f32), (10.0, 3.0), (10.0, 1.5)] {
+                props.push((format!("cobbles_{w}x{}", (d * 10.0).round()), procgen::paving::cobbles(&kit, w, d, false)));
+                props.push((format!("cobbles_arcs_{w}x{}", (d * 10.0).round()), procgen::paving::cobbles(&kit, w, d, true)));
+            }
+            for (w, d) in [(10.0_f32, 6.2_f32), (10.0, 6.0)] {
+                let mut m = procgen::Mesh::new();
+                m.cuboid([-w / 2.0, 0.0, -d / 2.0], [w / 2.0, 0.15, d / 2.0], kit.color("road.sidewalk"), false);
+                m.extend_placed(&procgen::town::paving_joints(&kit, w, d, 0.15 + kit.num("road.paint_lift")), &procgen::mesh::Place::at([0.0, 0.0, 0.0]));
+                props.push((format!("slabs_{w}x{}", (d * 10.0).round()), m));
+            }
+            props.push(("kerb_10".into(), {
+                let mut m = procgen::Mesh::new();
+                let cw = kit.num("road.curb_width") / 2.0;
+                m.cuboid([-5.0, 0.0, -cw], [5.0, kit.num("road.curb_height"), cw], kit.color("road.curb"), false);
+                m
+            }));
+            props.push(("paving_strip_10".into(), procgen::paving::strip(&kit, 10.0)));
+            props.push(("tram_track_10".into(), procgen::paving::tram_track(&kit, 10.0)));
+            props.push(("kerb_corner".into(), procgen::paving::kerb_corner(&kit, 3.0, 6.0)));
+            // the wide kerb arc of an old junction (referenzen/stadtbild/05: about
+            // 8 m) and cobbles in rings round it out to 18 m
+            props.push(("kerb_corner_8".into(), procgen::paving::kerb_corner(&kit, 8.0, 9.0)));
+            props.push(("cobble_ring_8".into(), procgen::paving_ring::cobble_ring(&kit, 8.0, 18.0, procgen::pattern::Pattern::CobbleRowsLarge, kit.color("paving.cobble"))));
+            // a short kerb for the ends of a parking bay
+            props.push(("kerb_3".into(), {
+                let mut m = procgen::Mesh::new();
+                let cw = kit.num("road.curb_width") / 2.0;
+                m.cuboid([-1.5, 0.0, -cw], [1.5, kit.num("road.curb_height"), cw], kit.color("road.curb"), false);
+                m
+            }));
+            // the dark gutter at the foot of the kerb, straight and round the arc
+            props.push(("gutter_ring_8".into(), procgen::paving_ring::gutter_ring(&kit, 8.0)));
+            props.push(("gutter_10".into(), {
+                let mut m = procgen::Mesh::new();
+                let w = kit.num("road.gutter_width");
+                m.quad([-5.0, 0.0, 0.0], [-5.0, 0.0, w], [5.0, 0.0, w], [5.0, 0.0, 0.0], kit.color("road.gutter"));
+                m
+            }));
+            props.push(("crosswalk_8".into(), procgen::town::crosswalk(&kit, 8.0, kit.num("road.paint_lift"))));
+            for v in 0..5 {
+                props.push((format!("bicycle_{v}"), procgen::street::bicycle(&kit, seed, v)));
+            }
+            for v in 0..3 {
+                props.push((format!("pot_plant_{v}"), procgen::street::pot_plant(&kit, seed, v)));
+                props.push((format!("planter_{v}"), procgen::town::planter(&kit, seed, v)));
+                props.push((format!("tree_small_{v}"), procgen::nature::tree(&kit, seed, Tree::Ball(0), v)));
+                props.push((format!("tree_medium_{v}"), procgen::nature::tree(&kit, seed, Tree::Ball(1), v)));
+            }
+            for (id, m) in &props {
+                std::fs::write(format!("{dir}/{id}.glb"), procgen::glb::to_glb_patterned(m, &kit, id)).expect("write glb");
+            }
+            println!("{} props in {dir}", props.len());
         }
         Some("bench") => {
             let mut times: Vec<(String, f64, usize)> = Vec::new();

@@ -49,8 +49,8 @@ pub mod freight;
 pub mod gallery;
 pub mod handheld;
 pub mod industry;
-pub mod modkit;
 pub mod post;
+pub mod paving_ring;
 pub mod street;
 pub mod transit;
 

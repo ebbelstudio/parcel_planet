@@ -82,11 +82,12 @@ Crates unter `engine/` kennen kein Parcel Planet und sind für künftige Spiele 
 | `crates/tools/` | `pp-cli`: Methoden aufrufen, Skripte, Fehlercodes erklären |
 | `engine/ui_kit/` | UI-Kit: Tokens, UiId, Komponenten auf Bevy UI, UI-Baum; die Tokens des Spiels liegen in `crates/client/tokens.ron` |
 | `crates/client/` | `pp-client`: Bevy-Client mit Komponenten-Galerie, Skript-Steuerung, Screenshots |
-| `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Häuser und Läden, modularer Hausbaukasten, Hallen für Gewerbe und Industrie, Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
+| `crates/procgen/` | prozedurale Welt-Elemente ohne Engine (Häuser und Läden über `engine/housekit`, Hallen für Gewerbe und Industrie, Straßen, Zäune, Gleise, Felder, Brücken, Baustellen, Verfall, Pakete, Terminals, Förderbänder, Wetter-Optik, Seegang); `pp-procgen`, Daten `assets/pipeline/procgen.ron` |
 | `engine/det/` | Hashes, Zufallsströme, Kompass-Tabelle |
 | `engine/townkit/` | Stadtanlage und Straßenverkehr: Straßennetz, Grundstücke, Straßennamen, Gehwege, Parken, Autos, Busse, Fußgänger; Boden über das Trait `SiteGround` |
 | `engine/orbitcam/` | Orbit-Kamera für Bevy vom Straßenzoom bis Orbit; `crates/client/src/world/camera.rs` setzt sie mit Presets und Kugel-Pan ein |
 | `engine/viewrange/` | Sichtweiten je Objektklasse als Daten (Abstand zur Kamera, Überblenden), Zählung für `view.lod`; die Tabelle des Spiels steht in `crates/client/world-style.ron` (`view_ranges`) |
+| `engine/housekit/` | Häuser, Häuser mit Laden und Läden aus Beschreibungen (RON) oder gewürfelt, Fassaden, Dächer, Nah- und Fernfassung; Werte und Farben über `meshkit::Kit` |
 | `engine/meshkit/` | allgemeiner Mesh-Baukasten (Mesh, GLB, Palette-Kit, Straßen, Stadtdetails, Natur, Wasser, Seegang, Himmel, Baustellen); `crates/procgen` baut darauf auf |
 | `engine/planet/` | Weltkugel: Würfelkugel, Platten, Klima, Flüsse, Staaten, Grenzen, Städte, Fernnetz |
 | `engine/grid/` | Bauraster auf der Kugel nach Dyson Sphere Program |
