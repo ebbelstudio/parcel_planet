@@ -99,7 +99,13 @@ impl Game {
             );
         }
         for (account, amount) in &self.state.ledger.balances {
-            if amount.0 < 0 && !matches!(account, Account::Mint | Account::Firm(_)) {
+            // a business may go negative until the economy is simulated
+            if amount.0 < 0
+                && !matches!(
+                    account,
+                    Account::Mint | Account::Firm(_) | Account::Business(_)
+                )
+            {
                 self.violation(
                     out,
                     "E-SIM-0001",

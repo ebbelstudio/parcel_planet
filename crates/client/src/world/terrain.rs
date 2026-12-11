@@ -295,9 +295,13 @@ impl MeshBuilder {
 /// Blends the six ground textures by the per-vertex weights.
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
 pub struct TerrainExtension {
-    /// x = metres per texture tile.
+    /// x = metres per texture tile; y, z = distance from the camera between
+    /// which the ground turns flat (colours of `far`, normal straight up).
     #[uniform(100)]
     pub params: Vec4,
+    /// The planet tiles' colours of grass, soil, sand, rock, snow and water.
+    #[uniform(113)]
+    pub far: [Vec4; 6],
     #[texture(101)]
     #[sampler(102)]
     pub grass: Handle<Image>,

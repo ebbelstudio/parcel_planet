@@ -8,7 +8,7 @@ use super::{Cx, Out, not_implemented};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use protocol::chain::{Departure, TransportMode};
-use protocol::{EventId, LineId, Reject, SiteId, Tick};
+use protocol::{CitizenId, EventId, LineId, Reject, SiteId, Tick, VehicleId};
 use serde::{Deserialize, Serialize};
 
 /// Save format of this track's state. Raise it by one whenever
@@ -40,6 +40,8 @@ pub(crate) fn cmd_line_set(
     _mode: TransportMode,
     _departures: &[Departure],
     _cutoff_minutes: u16,
+    _vehicle: Option<VehicleId>,
+    _driver: Option<CitizenId>,
 ) -> Result<(), Reject> {
     Err(not_implemented())
 }

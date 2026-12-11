@@ -1532,6 +1532,8 @@ impl Game {
         let mut upkeep = Cents::ZERO;
         let mut mint = Cents::ZERO;
         let mut countries = Cents::ZERO;
+        let mut landlords = Cents::ZERO;
+        let mut businesses = Cents::ZERO;
         for (account, amount) in &self.state.ledger.balances {
             match account {
                 Account::Firm(_) => firms += *amount,
@@ -1539,6 +1541,8 @@ impl Game {
                 Account::Upkeep => upkeep += *amount,
                 Account::Mint => mint += *amount,
                 Account::Country(_) => countries += *amount,
+                Account::Landlord(_) => landlords += *amount,
+                Account::Business(_) => businesses += *amount,
                 Account::Citizen(_) => {}
             }
         }
@@ -1549,8 +1553,11 @@ impl Game {
             "manufacturers_cents": manufacturers,
             "upkeep_cents": upkeep,
             "countries_cents": countries,
+            "landlords_cents": landlords,
+            "businesses_cents": businesses,
             "citizens_cents": citizens,
-            "balance_cents": firms.0 + manufacturers.0 + upkeep.0 + countries.0 + citizens + mint.0,
+            "balance_cents": firms.0 + manufacturers.0 + upkeep.0 + countries.0 + landlords.0
+                + businesses.0 + citizens + mint.0,
         })
     }
 }
