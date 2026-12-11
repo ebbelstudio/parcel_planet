@@ -482,6 +482,14 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
 - Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
 
+## Sendungskette: Annahme und Standorte
+- Thread: Spur B der Sendungskette
+- Keith: „mach endlich“, 10.12.2026
+- Spec: `docs/specs/sendungskette-abnahme/spur-b.md`
+- Dateien: `crates/sim/src/chain/site.rs`, `crates/sim/src/chain/counter.rs`, `crates/sim/src/chain/staff.rs`, `balance/sites.ron`, `locales/de/chain_b.ftl`, `locales/en/chain_b.ftl`
+- Darf nicht kaputtgehen: Schalter im Kiosk ohne Miete mit Zeiten und Personal des Betreibers und Provision je Annahme; leerer Laden mit Tagesmiete; Rollen folgen dem Inhalt; Stellen je Schalter, Fahrzeug und Schicht mit arbeitslosen Einwohnern und Tageslohn; Schlange in Ankunftsreihenfolge mit Bedienzeit aus den Daten; Ablehnung bei vollem Lager je Sendung, ohne Geld oder bei geschlossenem Schalter; Briefkasten nur Briefe, Packstation kleinstes passendes Fach, beide rund um die Uhr, Wertsendungen nur am Schalter; Abholung nach 7 Tagen zurück; jede Sendung im Lager steht genau einmal in der Lagerliste.
+- Wächter: `b12_a_counter_in_a_kiosk_costs_nothing_and_accepts`, `b19_b20_b21_an_empty_shop_pays_rent_every_day`, `b65_b67_b70_staff_are_citizens_out_of_work_and_get_a_wage`, `b27_b29_b31_b33_the_counter_serves_in_order_of_arrival`, `b39_b40_a_full_store_refuses_per_shipment`, `b48_b49_b60_mailbox_takes_letters_only_at_any_hour`, `b55_b57_the_locker_takes_the_smallest_fitting_compartment`, `b58_b59_pickups_wait_in_the_locker_and_go_back_after_days`, `b42_b43_take_never_more_than_is_there_and_the_store_is_checked`, `c18_delivery_vehicles_give_driver_posts`
+
 ## Laderaum im Raster (engine/packing)
 - Thread: Spur C Touren und Zustellung
 - Keith: engine/packing als Engine-Crate freigegeben, 10.12.2026
