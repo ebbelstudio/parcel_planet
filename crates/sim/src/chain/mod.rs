@@ -344,6 +344,10 @@ pub(crate) fn apply(
         // never come here
         _ => Err(not_implemented()),
     };
+    if done.is_ok() {
+        // Sites may have changed: the line networks of track G follow.
+        network::refresh(g);
+    }
     done.map(|()| std::mem::take(&mut cx.out))
 }
 

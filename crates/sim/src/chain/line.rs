@@ -332,16 +332,34 @@ pub fn validate(r: &LineRequest, week: Week, turn: u64) -> Result<Line, LineErro
     })
 }
 
-/// A site of the world as `line.set` reads it. Provided by track B; `None`
-/// until track B provides its sites.
-pub(crate) fn site_ref(_g: &Game, _site: SiteId) -> Option<SiteRef> {
-    None
+/// A site of the world as `line.set` reads it (track B). A site that is
+/// closing takes no new line.
+pub(crate) fn site_ref(g: &Game, site: SiteId) -> Option<SiteRef> {
+    let s = super::site::site(g, site).filter(|s| !s.closing)?;
+    Some(SiteRef {
+        firm: s.firm,
+        city: s.city,
+        docks: u16::from(s.contents.loading),
+    })
 }
 
-/// Free-road travel time between two sites in ticks (G-30). Needs the
-/// access roads of the sites from track B; `None` until then.
-pub(crate) fn drive_ticks(_g: &Game, _from: SiteId, _to: SiteId) -> Option<u64> {
-    None
+/// Free-road travel time between two sites in ticks (G-30). Within a city
+/// the street distance between the sites (their city centre while one has
+/// no position); between cities the planet's road network. `None` when no
+/// road joins them.
+pub(crate) fn drive_ticks(g: &Game, from: SiteId, to: SiteId) -> Option<u64> {
+    use super::site::{city_of, position};
+    let (a, b) = (city_of(g, from)?, city_of(g, to)?);
+    if a == b {
+        let centre = g.state.cities[a.index()].center;
+        let pa = position(g, from).unwrap_or(centre);
+        let pb = position(g, to).unwrap_or(centre);
+        return Some(g.rules.travel_ticks(pa.manhattan_m(pb), protocol::TravelMode::Car));
+    }
+    let (ta, tb) = (*g.land.towns.get(a.index())?, *g.land.towns.get(b.index())?);
+    let route = g.land.network().route(&g.land.world, ta, tb, Some(planet::network::Mode::Road))?;
+    let seconds = u64::try_from(route.minutes).ok()? * 60;
+    Some(seconds.div_ceil(g.rules.clock.seconds_per_tick.max(1)).max(1))
 }
 
 // ----- loading -----

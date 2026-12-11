@@ -65,3 +65,135 @@ fn line_and_network_queries_answer() {
     assert_eq!(table["implemented"], true);
     assert_eq!(table["rows"], json!([]));
 }
+
+// ----- with sites (track B) and post codes (track A) -----
+
+use protocol::chain::{LineState, RentKind};
+use protocol::{BuildingId, Event, FirmId};
+use serde_json::Value;
+use sim::chain::site::Contents;
+use sim::chain::site::testkit as tk;
+use sim::chain::testkit::World;
+
+const F1: u32 = 0;
+const F2: u32 = 1;
+
+fn accepted(outcome: CommandOutcome) -> Vec<EventEnvelope> {
+    match outcome {
+        CommandOutcome::Accepted { events } => events,
+        CommandOutcome::Rejected { reject } => panic!("rejected: {reject:?}"),
+    }
+}
+
+/// A shop (not a kiosk) of a city that no site uses yet.
+fn shop(g: &Game, city: u32) -> BuildingId {
+    let v = g.query("city.buildings", &json!({ "city": city })).unwrap();
+    v["buildings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|b| {
+            let t = b["type"].as_str().unwrap();
+            t.starts_with("shop_") && t != "shop_kiosk"
+        })
+        .map(|b| BuildingId(b["building"].as_u64().unwrap() as u32))
+        .find(|&b| {
+            (0..2).flat_map(|f| sim::chain::site::sites_of(g, FirmId(f)))
+                .all(|s| sim::chain::site::building_of(g, s.id) != Some(b))
+        })
+        .expect("a free shop")
+}
+
+/// A depot: a rented shop with a loading gate and delivery vans, so it
+/// takes lines and delivers its district (`loading: false` leaves the gate out).
+fn depot(g: &mut Game, firm: u32, city: u32, loading: bool) -> SiteId {
+    let b = shop(g, city);
+    tk::with_vacant_shop(g, b);
+    let site = accepted(apply(g, firm, Command::SiteRent { building: b, kind: RentKind::Shop }))
+        .iter()
+        .find_map(|e| match e.event {
+            Event::SiteRented { site, .. } => Some(site),
+            _ => None,
+        })
+        .expect("site.rented");
+    tk::with_contents(g, site, Contents { loading, ..Contents::default() });
+    tk::with_vehicles(g, site, 2);
+    site
+}
+
+fn line_set(from: SiteId, to: SiteId) -> Command {
+    Command::LineSet {
+        line: None,
+        from,
+        to,
+        mode: TransportMode::Road,
+        departures: vec![Departure { minute: 22 * 60, weekdays: 0, cutoff_minutes: None }],
+        cutoff_minutes: 30,
+        vehicle: None,
+        driver: None,
+    }
+}
+
+fn table(g: &Game, site: SiteId) -> Vec<Value> {
+    let v = g.query("route.table", &json!({ "site": site.0 })).expect("route.table");
+    v["rows"].as_array().unwrap().clone()
+}
+
+#[test]
+fn a_line_between_two_depots_routes_the_far_district_and_removing_it_ends_that() {
+    let mut g = World::TwoCities.game(2, content()).expect("chain_two_cities");
+    let a = depot(&mut g, F1, 0, true);
+    let b = depot(&mut g, F1, 1, true);
+    // Without a line each depot only reaches its own district.
+    let own = table(&g, a);
+    assert_eq!(own.len(), 2, "{own:?}");
+    let here: Vec<_> = own.iter().filter(|r| r["next_site"] == json!(a.0)).collect();
+    assert_eq!(here.len(), 1, "{own:?}");
+    assert!(own.iter().any(|r| r["reachable"] == json!(false)), "{own:?}");
+
+    let events = accepted(apply(&mut g, F1, line_set(a, b)));
+    let line = events
+        .iter()
+        .find_map(|e| match e.event {
+            Event::LineChanged { line, .. } => Some(line),
+            _ => None,
+        })
+        .expect("line.changed");
+    let rows = table(&g, a);
+    let far = rows.iter().find(|r| r["next_site"] == json!(b.0)).expect("far district");
+    assert_eq!(far["line"], json!(line.0));
+    assert_eq!(far["reachable"], json!(true));
+    assert!(far["next_cutoff"].as_u64().unwrap() < far["next_departure"].as_u64().unwrap());
+    // The return trip routes the other way.
+    assert!(table(&g, b).iter().any(|r| r["next_site"] == json!(a.0) && r["reachable"] == json!(true)));
+
+    let net = g.query("firm.network", &json!({"firm": F1})).unwrap();
+    assert_eq!(net["sites"].as_array().unwrap().len(), 2, "{net}");
+    let row = &net["lines"][0];
+    assert_eq!(row["arrivals"].as_array().unwrap().len(), 1, "{row}");
+    // No vehicle yet: the line is set up but does not run.
+    assert_eq!(row["state"], serde_json::to_value(LineState::Inactive).unwrap());
+    let info = g.query("line.info", &json!({"line": line.0})).unwrap();
+    assert_eq!(info["line"], *row);
+
+    accepted(apply(&mut g, F1, Command::LineRemove { line }));
+    assert!(table(&g, a).iter().all(|r| r["next_site"] != json!(b.0)));
+    assert_eq!(g.query("line.info", &json!({"line": line.0})).unwrap()["line"], json!(null));
+    assert!(g.check_invariants().is_empty());
+}
+
+#[test]
+fn lines_need_own_open_sites_with_a_gate_and_a_road() {
+    let mut g = World::TwoCities.game(2, content()).expect("chain_two_cities");
+    let a = depot(&mut g, F1, 0, true);
+    let b = depot(&mut g, F1, 1, false);
+    let before = g.checksum();
+    assert_eq!(rejected(apply(&mut g, F1, line_set(a, b))), RejectCode::LineSetNoDock);
+    assert_eq!(rejected(apply(&mut g, F1, line_set(a, a))), RejectCode::LineSetSameSite);
+    assert_eq!(rejected(apply(&mut g, F2, line_set(a, b))), RejectCode::LineSetNotOwnSite);
+    assert_eq!(g.checksum(), before);
+    // With a gate the line is set; another firm cannot remove it.
+    tk::with_contents(&mut g, b, Contents { loading: true, ..Contents::default() });
+    accepted(apply(&mut g, F1, line_set(a, b)));
+    assert_eq!(rejected(apply(&mut g, F2, Command::LineRemove { line: LineId(0) })), RejectCode::NotOwner);
+}

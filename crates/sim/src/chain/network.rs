@@ -21,7 +21,8 @@ use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
 use protocol::chain::{
-    FirmNetworkView, LineRow, NetworkSiteRow, PostCode, RouteRow, RouteTableView, TransportMode,
+    FirmNetworkView, LineRow, NetworkSiteRow, PostCode, RouteRow, RouteTableView, SiteRole,
+    TransportMode,
 };
 use protocol::{CityId, EventId, FirmId, LineId, SiteId, Tick};
 use serde::{Deserialize, Serialize};
@@ -56,6 +57,19 @@ pub(crate) struct Tables {
     /// How often the networks were built since the game was made or
     /// loaded (`perf.counts`, G-72). Not saved.
     rebuilds: AtomicU64,
+    /// The sites as the networks last saw them; a difference drops the
+    /// networks (`refresh`).
+    seen: Vec<SiteKey>,
+}
+
+/// What of a site the networks depend on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SiteKey {
+    site: SiteId,
+    firm: FirmId,
+    closing: bool,
+    delivers: bool,
+    post_code: Option<PostCode>,
 }
 
 impl Tables {
@@ -104,8 +118,10 @@ pub struct SiteNode {
     pub city: CityId,
     /// Planned handling time after an arrival in ticks (decision 56).
     pub handling_ticks: u64,
-    /// Postal codes this site delivers to itself; the first is its own.
+    /// Postal districts this site delivers to itself.
     pub serves: Vec<PostCode>,
+    /// The site's own postal district, if it has an address.
+    pub own: Option<PostCode>,
     /// Roles of the site (track B, derived from its contents).
     pub roles: Vec<protocol::chain::SiteRole>,
 }
@@ -317,10 +333,53 @@ fn build_all(g: &Game) -> BTreeMap<FirmId, FirmNet> {
     out
 }
 
-/// The sites of a firm as nodes. Read from track B (`site.rs`); empty until
-/// track B provides its sites.
-pub fn site_nodes(_g: &Game, _firm: FirmId) -> Vec<SiteNode> {
-    Vec::new()
+/// The postal code of a site: that of the building it stands in (track A).
+/// Sites on own lots get theirs with track K's first build.
+pub fn site_post_code(g: &Game, site: SiteId) -> Option<PostCode> {
+    super::site::building_of(g, site).map(|b| super::demand::post_code(g, b))
+}
+
+fn site_key(g: &Game, s: &super::site::Site) -> SiteKey {
+    let delivers = super::site::roles_of(g, &s.contents).contains(&SiteRole::Delivery);
+    SiteKey {
+        site: s.id,
+        firm: s.firm,
+        closing: s.closing,
+        delivers,
+        post_code: site_post_code(g, s.id),
+    }
+}
+
+/// The sites of a firm as nodes (track B). A site that delivers and is not
+/// closing serves its own postal district (decision 56 for the handling).
+pub fn site_nodes(g: &Game, firm: FirmId) -> Vec<SiteNode> {
+    let week = super::line::Week::of(g);
+    let handling_ticks = week.minutes(super::line::rules(g).site_handling_minutes);
+    super::site::sites_of(g, firm)
+        .map(|s| {
+            let key = site_key(g, s);
+            let own = key.post_code.map(district);
+            SiteNode {
+                site: s.id,
+                city: s.city,
+                handling_ticks,
+                serves: own.into_iter().filter(|_| key.delivers && !key.closing).collect(),
+                own,
+                roles: super::site::roles_of(g, &s.contents),
+            }
+        })
+        .collect()
+}
+
+/// Drop the networks when the sites changed since they were built. Runs
+/// after every chain command and every tick, so lookups never see old sites.
+pub(crate) fn refresh(g: &mut Game) {
+    let now: Vec<SiteKey> = g.state.chain.site.sites.values().map(|s| site_key(g, s)).collect();
+    let tables = &mut g.state.chain.network.tables;
+    if tables.seen != now {
+        tables.seen = now;
+        tables.invalidate();
+    }
 }
 
 /// Drop the networks after a change of lines or sites; the next lookup
@@ -355,7 +414,9 @@ pub fn firm_reaches(g: &Game, firm: FirmId, code: PostCode) -> bool {
 // ----- hooks -----
 
 /// Every tick.
-pub(crate) fn step(_g: &mut Game, _tick: Tick, _out: &mut Out) {}
+pub(crate) fn step(g: &mut Game, _tick: Tick, _out: &mut Out) {
+    refresh(g);
+}
 
 /// At the start of each day, after `day.started` (`day_event`).
 pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &mut Out) {}
@@ -370,15 +431,15 @@ pub(crate) fn query_firm_network(g: &Game, args: &Value) -> Result<Value, QueryE
     if firm.index() >= g.state.firms.len() {
         return Err(QueryError::NotFound { kind: "firm", id: u64::from(firm.0) });
     }
-    // A site row needs the site's own postal code; sites without one
-    // (none until track A gives addresses) are left out.
+    // A site row needs the site's own postal code; sites on own lots
+    // without a first build have none yet and are left out.
     let sites: Vec<NetworkSiteRow> = site_nodes(g, firm)
         .into_iter()
         .filter_map(|n| {
             Some(NetworkSiteRow {
                 site: n.site,
                 city: n.city,
-                post_code: *n.serves.first()?,
+                post_code: n.own?,
                 roles: n.roles,
             })
         })
@@ -489,6 +550,7 @@ mod tests {
             city: CityId(id as u16),
             handling_ticks: HOUR,
             serves: vec![pc(district)],
+            own: Some(pc(district)),
             roles: Vec::new(),
         }
     }
