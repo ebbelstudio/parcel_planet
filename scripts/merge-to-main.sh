@@ -23,6 +23,9 @@
 # update of main.
 set -eu
 PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+# The gate builds past the shared limit of compiler runs (scripts/rustc-wrapper.pl):
+# every thread waits for it, so it must not queue behind their builds.
+export PP_BUILD_PRIORITY=1
 
 die() { echo "merge gate: $*" >&2; exit 1; }
 
@@ -98,3 +101,5 @@ grep -qx "holder in" "$state" || die "$branch did not pass (see above); fix it a
 git merge -q --ff-only "$landed"
 # Clean up behind the merge: old build units and incremental of this worktree.
 "$wt/scripts/clean-targets.sh" --after-merge "$wt" || true
+[ -d "$main_dir/.worktrees/integration" ] &&
+    "$wt/scripts/clean-targets.sh" --after-merge "$main_dir/.worktrees/integration" || true

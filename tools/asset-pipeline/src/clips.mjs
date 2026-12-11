@@ -169,6 +169,18 @@ function rigid(q, t) {
   ];
 }
 
+/** Quaternion of the shortest turn that takes direction a to direction b. */
+function shortestArc(a, b) {
+  const la = Math.hypot(...a), lb = Math.hypot(...b);
+  if (la < 1e-9 || lb < 1e-9) return [0, 0, 0, 1];
+  const u = a.map((x) => x / la), v = b.map((x) => x / lb);
+  const d = u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  if (d < -0.999999) return [0, 0, 0, 1];
+  const q = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0], 1 + d];
+  const n = Math.hypot(...q);
+  return q.map((x) => x / n);
+}
+
 const rigidInverse = (q, t) => {
   const qi = qinv(q);
   const ti = qrot(qi, t).map((v) => -v);
@@ -181,12 +193,40 @@ const rigidInverse = (q, t) => {
  * clips hold absolute bone rotations, so without this a figure whose hips lean in its
  * rest pose would be stretched. The bind pose (and so the mesh) does not change: the
  * inverse bind matrices follow the new bone frames.
+ *
+ * `follow` is for figures bound in another pose than the reference (Tripo rigs stand
+ * with hanging arms, the reference in an A-pose): each bone frame is the reference
+ * frame turned by the shortest arc from the reference bone's direction to the figure's,
+ * so a clip that lets the arms hang leaves the mesh as it was bound.
  */
-export function normalizeRest(doc, reference) {
-  const refRot = new Map(reference.getRoot().listNodes().map((n) => [n.getName(), matToQuat(n.getWorldMatrix())]));
+export function normalizeRest(doc, reference, { follow = false } = {}) {
+  const refNodes = new Map(reference.getRoot().listNodes().map((n) => [n.getName(), n]));
+  const refRot = new Map([...refNodes].map(([name, n]) => [name, matToQuat(n.getWorldMatrix())]));
   const skin = doc.getRoot().listSkins()[0];
   const joints = skin.listJoints();
-  const world = new Map(joints.map((j) => [j, { q: refRot.get(j.getName()) ?? matToQuat(j.getWorldMatrix()), p: j.getWorldTranslation() }]));
+  const byName = new Map(joints.map((j) => [j.getName(), j]));
+  const arcs = new Map();
+  const arcOf = (j) => {
+    if (!follow) return [0, 0, 0, 1];
+    if (arcs.has(j)) return arcs.get(j);
+    const ref = refNodes.get(j.getName());
+    // the bone points at the child both skeletons have
+    const child = ref?.listChildren().find((c) => byName.get(c.getName())?.getParentNode() === j);
+    let arc;
+    if (child) {
+      const dir = (a, b) => { const p = a.getWorldTranslation(), q = b.getWorldTranslation(); return [q[0] - p[0], q[1] - p[1], q[2] - p[2]]; };
+      arc = shortestArc(dir(ref, child), dir(j, byName.get(child.getName())));
+    } else {
+      const parent = j.getParentNode();
+      arc = parent && byName.has(parent.getName()) ? arcOf(parent) : [0, 0, 0, 1];
+    }
+    arcs.set(j, arc);
+    return arc;
+  };
+  const world = new Map(joints.map((j) => {
+    const ref = refRot.get(j.getName());
+    return [j, { q: ref ? qmul(arcOf(j), ref) : matToQuat(j.getWorldMatrix()), p: j.getWorldTranslation() }];
+  }));
   // the armature is still unscaled here, so world = armature space
   for (const j of joints) {
     const { q, p } = world.get(j);
@@ -219,7 +259,7 @@ async function installFigure(id, standing, reference) {
   if (!existsSync(unrigged) && existsSync(out)) copyFileSync(out, unrigged);
   const doc = await io().read(rigged);
   for (const a of doc.getRoot().listAnimations()) a.dispose();
-  normalizeRest(doc, reference);
+  normalizeRest(doc, reference, { follow: model.rig_source === 'tripo' });
   for (const m of doc.getRoot().listMaterials()) m.setRoughnessFactor(style.post.roughness).setMetallicFactor(style.post.metallic);
   const { tris } = await collectTriangles(doc);
   const height = bbox(trisPoints(tris)).size[1];
