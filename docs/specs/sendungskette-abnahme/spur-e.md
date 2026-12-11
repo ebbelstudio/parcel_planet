@@ -229,3 +229,14 @@ Die Spur ist fertig, wenn alle Kriterien E-01 bis E-80 erfüllt sind. Die folgen
 ## Fehlende Referenzbilder
 
 Keine. Spur E ist reine Simulation und Daten; ihre Kriterien brauchen keinen Bildvergleich. Das Aussehen von Rollbehälter, Briefkiste, Brieflinie und offenem Container prüft Spur M (Kontaktblatt), die Schnittansicht des Standorts Spur N gegen `referenzen/logistik/02-sortierzentrum-innen.jpg` und `referenzen/logistik/01-bauteile.jpg`.
+
+## Umsetzung, erster Stand (10.12.2026)
+
+Entscheidungen beim Bau, ohne neue Spielregel:
+
+- Platz zählt in Zellen von 125 mm (`balance/sorting.ron`, `cell_mm`); Paketstufen und Behälter belegen ihr Außenmaß aufgerundet, Behälter bieten ihr Innenmaß abgerundet. Das ist Zählen, kein Packen. Sobald `engine/packing` (Spur C, von Keith freigegeben) in main ist, prüft `Unit::fits` darüber.
+- Behälterarten in `content/units/units.ron` in mm mit Außenmaß; was ein Behälter fassen darf, steht im Feld `holds`, die Briefe einer Briefkiste in `letters` (300).
+- Bauteile der Spur E in `content/grid_parts/chain.ron`: `letter_line`, `letter_sorter` (liest wie ein Scanner, Quoten 10/120/300 Promille, 32 Fächer), `letter_manual_sort`, `cage_spot` (ein Rollbehälter im Preis). Dafür darf ein Briefsortierer in `crates/content/src/load.rs` Fächer und Lesewerte haben.
+- Vor jeder Nachkontrolle liegt ein Abweisband, das alles aufnimmt: Nicht gelesene Pakete halten gelesene nie auf (E-21, E-43).
+- Jedes Bauteil braucht mindestens 10 Sekunden (`part_seconds`); ein Bandabschnitt fasst mindestens, was in dieser Zeit durchläuft, sonst begrenzte sein Platz statt seines Durchsatzes.
+- Feinsortierung (E-52, E-53), Rücklauf im Szenario (E-62), Andocken und Laden über Spur C und G, Abfragen mit den Feldern aus „Namen, die es noch nicht gibt“ folgen, sobald Spur 0 die Namen und die Spuren A, B, G ihre Schnittstellen haben.

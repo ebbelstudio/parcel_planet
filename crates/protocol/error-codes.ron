@@ -279,6 +279,12 @@
         details: "Die Zahl der Sendungen in der Schlange einer Zollstelle weicht von der Summe ab, die ihre wartenden Behälter noch haben. Verteilung der freigegebenen Sendungen in border::step prüfen.",
     ),
     (
+        code: "E-SIM-0160",
+        system: "sim",
+        summary: "Bandrechnung eines Sortierstandorts inkonsistent (sorting.network_consistent).",
+        details: "Die Abschnitte der Sortieranlage (engine/flow) halten nicht mehr alle angenommenen Sendungen oder führen eine Sendung doppelt. Aufbau und Einspeisen in crates/sim/src/chain/sorting.rs (Plant::build, feed, refeed) prüfen.",
+    ),
+    (
         code: "E-UI-0001",
         system: "ui",
         summary: "Bedienelement ohne feste UI-ID.",

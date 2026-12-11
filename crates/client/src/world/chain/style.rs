@@ -8,6 +8,7 @@ pub struct ChainStyle {
     pub classes: Classes,
     pub refresh_s: f32,
     pub doorstep: Doorstep,
+    pub queue: Queue,
     pub figure: FigureSpot,
     pub letter: Letter,
     pub clips: Clips,
@@ -15,6 +16,8 @@ pub struct ChainStyle {
     pub pip: Pip,
     pub hop: Hop,
     pub roughness: f32,
+    /// Radius of the ring at a selected shipment, metres.
+    pub ring_m: f32,
 }
 
 /// Classes of the view-range table (`world-style.ron`) per kind of picture.
@@ -23,6 +26,18 @@ pub struct ChainStyle {
 pub struct Classes {
     pub parcels: String,
     pub letters: String,
+}
+
+/// The line of citizens waiting at a counter, in front of the site's door.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Queue {
+    /// First place in front of the door, metres.
+    pub first_m: f32,
+    /// Distance between two places, metres.
+    pub spacing_m: f32,
+    /// Places straight out before the line turns along the front.
+    pub max_straight: usize,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -54,6 +69,8 @@ pub struct Letter {
 pub struct Clips {
     pub carry_walk: String,
     pub carry_stand: String,
+    /// A letter held in one hand while standing.
+    pub letter_stand: String,
     pub empty_walk: String,
     pub empty_stand: String,
 }
@@ -97,13 +114,13 @@ impl ChainStyle {
                 return Err(format!("chain-style.ron: unknown view class {class}"));
             }
         }
-        for clip in [&self.clips.carry_walk, &self.clips.carry_stand, &self.clips.empty_walk, &self.clips.empty_stand] {
+        for clip in [&self.clips.carry_walk, &self.clips.carry_stand, &self.clips.letter_stand, &self.clips.empty_walk, &self.clips.empty_stand] {
             if super::clip(clip).is_none() {
                 return Err(format!("chain-style.ron: unknown clip {clip}"));
             }
         }
-        if self.doorstep.per_row == 0 || self.refresh_s <= 0.0 {
-            return Err("chain-style.ron: per_row and refresh_s must be above 0".into());
+        if self.doorstep.per_row == 0 || self.refresh_s <= 0.0 || self.queue.spacing_m <= 0.0 || self.queue.max_straight == 0 {
+            return Err("chain-style.ron: per_row, refresh_s, queue spacing and max_straight must be above 0".into());
         }
         Ok(())
     }

@@ -6,6 +6,7 @@
 
 mod blueprints;
 mod chain_contract;
+mod chain_g;
 mod chain_h;
 mod chain_manifest;
 mod chain_worlds;
