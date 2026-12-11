@@ -45,6 +45,7 @@ pub mod cargo;
 pub mod chainkit;
 pub mod estate;
 pub mod conveyor;
+pub mod freight;
 pub mod gallery;
 pub mod handheld;
 pub mod industry;

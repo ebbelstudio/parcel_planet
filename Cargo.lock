@@ -4944,6 +4944,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 name = "protocol"
 version = "0.1.0"
 dependencies = [
+ "buildkit",
  "postcard",
  "serde",
  "serde_json",
@@ -5336,6 +5337,7 @@ name = "sim"
 version = "0.1.0"
 dependencies = [
  "blueprint",
+ "bots",
  "content",
  "det",
  "grid",

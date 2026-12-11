@@ -1,0 +1,8 @@
+// Spur G der Sendungskette: Linien und Linien-Lkw.
+// Platzhalter, bis Spur G sie einstellt.
+LinesBalance(
+    line_cutoff_minutes: 30,
+    rollcage_load_seconds: 60,
+    units_low_threshold: 4,
+    site_handling_minutes: 20,
+)

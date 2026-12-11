@@ -36,6 +36,9 @@ pub(crate) fn cmd_handover_agree(
     _cx: &mut Cx,
     _partner: FirmId,
     _rate: Cents,
+    _penalty_lost: Cents,
+    _penalty_late: Cents,
+    _notice_days: u16,
 ) -> Result<(), Reject> {
     Err(not_implemented())
 }

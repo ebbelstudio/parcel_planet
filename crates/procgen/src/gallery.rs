@@ -140,6 +140,10 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_locker_console".into(), &|| crate::street::locker_module(kit, true, 0));
     add("pg_kerb_corner_inner".into(), &|| crate::street::kerb_corner_inner(kit, 1.5));
     add("pg_tram".into(), &|| crate::transit::tram(kit, None));
+    add("pg_locomotive".into(), &|| crate::freight::locomotive(kit, None));
+    add("pg_box_wagon".into(), &|| crate::freight::box_wagon(kit, None));
+    add("pg_flat_wagon".into(), &|| crate::freight::flat_wagon(kit));
+    add("pg_straddle_carrier".into(), &|| crate::freight::straddle_carrier(kit, 0.6));
     add("pg_courier_bag".into(), &|| crate::handheld::courier_bag(kit));
     add("pg_scanner".into(), &|| crate::handheld::scanner(kit));
     add("pg_cup".into(), &|| crate::handheld::cup(kit));

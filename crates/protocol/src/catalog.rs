@@ -369,7 +369,7 @@ pub const QUERIES: &[QueryInfo] = &[
     },
     QueryInfo {
         name: "firm.agreements",
-        description: "Shipment chain: standing agreements of a firm with fixed rates (FirmAgreementsView). Private to the firm.",
+        description: "Shipment chain: standing agreements of a firm; rates and penalties only for its two firms (FirmAgreementsView). Public.",
         example_args: r#"{"firm": 0}"#,
     },
     QueryInfo {
@@ -381,6 +381,51 @@ pub const QUERIES: &[QueryInfo] = &[
         name: "build.preview",
         description: "Shipment chain: length, closed room area, cost and findings of a wall before build.wall (BuildPreviewView). Private to the firm.",
         example_args: r#"{"firm": 0, "on": {"lot": 0}, "floor": 0, "from": {"x_m": 0, "y_m": 0}, "to": {"x_m": 24, "y_m": 0}, "kind": "brick"}"#,
+    },
+    QueryInfo {
+        name: "line.info",
+        description: "Shipment chain: one line with its timetable and the trip under way (LineInfoView). Private to the firm.",
+        example_args: r#"{"line": 0}"#,
+    },
+    QueryInfo {
+        name: "citizen.contacts",
+        description: "Shipment chain: the people a citizen writes to and sends gifts to (CitizenContactsView). Public.",
+        example_args: r#"{"citizen": 9}"#,
+    },
+    QueryInfo {
+        name: "contract.info",
+        description: "Shipment chain: one contract with its fulfilled and broken days; amounts only for its two firms (ContractInfoView). Public.",
+        example_args: r#"{"contract": 0}"#,
+    },
+    QueryInfo {
+        name: "firm.trust",
+        description: "Shipment chain: trust of a firm per country with its level and limit of open contracts (FirmTrustView). Public.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "build.plan",
+        description: "Shipment chain: shell, draft and ids of walls, rooms, openings, yards and parts of a site or lot (BuildPlanView). Private to the firm.",
+        example_args: r#"{"firm": 0, "on": {"lot": 0}}"#,
+    },
+    QueryInfo {
+        name: "template.list",
+        description: "Shipment chain: the saved templates of a firm (TemplateListView). Private to the firm.",
+        example_args: r#"{"firm": 0}"#,
+    },
+    QueryInfo {
+        name: "blueprint.site",
+        description: "Shipment chain: a site written as a blueprint text (BlueprintSiteView). Private to the firm.",
+        example_args: r#"{"firm": 0, "site": 1}"#,
+    },
+    QueryInfo {
+        name: "auction.list",
+        description: "Shipment chain: lots for sale after a liquidation (AuctionListView). Public.",
+        example_args: r#"{}"#,
+    },
+    QueryInfo {
+        name: "firm.profile",
+        description: "Shipment chain: colour, brand, status and state post of a firm (FirmProfileView). Public.",
+        example_args: r#"{"firm": 0}"#,
     },
 ];
 
@@ -518,10 +563,13 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
                 departures: vec![Departure {
                     minute: 1320,
                     weekdays: 0b0111_1111,
+                    cutoff_minutes: None,
                 }],
                 cutoff_minutes: 30,
+                vehicle: Some(VehicleId(8)),
+                driver: Some(CitizenId(12)),
             },
-            "Create a line (line: null) or change one: sites at both ends, mode of transport, departures and cut-off before each departure.",
+            "Create a line (line: null) or change one: sites at both ends, mode of transport, departures with an own cut-off or the line's, vehicle and driver.",
         ),
         (
             Command::SortplanSet {
@@ -559,12 +607,16 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
                     last_day: 30,
                     start_minute: 360,
                     end_minute: 600,
+                    latest_pickup_minute: Some(540),
                 },
+                unit: ContractUnit::RollCage,
                 parcels: 400,
                 payment: Cents(120_000),
-                penalty: Cents(40_000),
+                penalty_late: Cents(10_000),
+                penalty_lost: Cents(2_000),
+                penalty_damaged: Cents(1_000),
             },
-            "Offer one leg of the chain as a contract to other firms: leg, time window, quantity, payment and penalty.",
+            "Offer one leg of the chain as a contract to other firms: leg, time window, unit, quantity, payment and the three penalties.",
         ),
         (
             Command::ContractAccept {
@@ -576,20 +628,18 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
             Command::HandoverAgree {
                 partner: FirmId(1),
                 rate: Cents(350),
+                penalty_lost: Cents(2_000),
+                penalty_late: Cents(100),
+                notice_days: 7,
             },
-            "Agree a fixed rate per shipment handed over to another firm.",
+            "Agree a fixed rate per shipment this firm hands over to another firm, with penalties and notice days.",
         ),
         (
             Command::StaffHire {
                 site: SiteId(1),
-                post: PostId(3),
-                shift: Shift {
-                    start_minute: 1320,
-                    minutes: 480,
-                    weekdays: 0b0011_1111,
-                },
+                count: 3,
             },
-            "Fill a post of a site for a shift; a citizen of the town takes the job.",
+            "Hire staff for a site; citizens of the town take the jobs and the shift plan places them.",
         ),
         (
             Command::GridPlace {
@@ -709,6 +759,75 @@ pub fn command_examples() -> Vec<(Command, &'static str)> {
             },
             "Open a counter Monday to Saturday from 8:00 to 18:00.",
         ),
+        (
+            Command::ContractWithdraw {
+                contract: ContractId(0),
+            },
+            "Withdraw an own contract offer nobody has accepted yet.",
+        ),
+        (
+            Command::HandoverCancel {
+                agreement: AgreementId(0),
+            },
+            "Give notice on a standing agreement; it ends after its notice days.",
+        ),
+        (
+            Command::HandoverAllowPostage {
+                city: CityId(3),
+                enabled: true,
+            },
+            "Hand shipments for a city to the state post at postage when no other way exists.",
+        ),
+        (
+            Command::LineRemove { line: LineId(0) },
+            "Remove a line; trips under way still arrive.",
+        ),
+        (
+            Command::BuildRemoveOpening {
+                site: SiteId(1),
+                opening: OpeningId(2),
+            },
+            "Remove a door, gate or window from a wall.",
+        ),
+        (
+            Command::BuildRemoveYard {
+                site: SiteId(1),
+                yard: YardId(0),
+            },
+            "Remove a yard of a site.",
+        ),
+        (
+            Command::BuildRemoveFloor { site: SiteId(1) },
+            "Remove the top floor of a site.",
+        ),
+        (
+            Command::TemplateDelete {
+                template: TemplateId(0),
+            },
+            "Delete an own template.",
+        ),
+        (
+            Command::TemplateApply {
+                on: BuildOn::Lot(LotId(0)),
+                template: TemplateId(0),
+                at: PartCell {
+                    x_m: 0,
+                    y_m: 0,
+                    floor: FloorNo(0),
+                    level: 0,
+                },
+                quarter_turns: 1,
+                mirror: false,
+            },
+            "Put an own template on a site or lot, turned and mirrored; it goes into the draft.",
+        ),
+        (
+            Command::AuctionBid {
+                lot: AuctionLotId(0),
+                amount: Cents(5_000_000),
+            },
+            "Bid on a lot of the auction after a liquidation.",
+        ),
     ]
 }
 
@@ -826,6 +945,7 @@ pub fn event_examples() -> Vec<Event> {
             at: Place::Part {
                 site: SiteId(1),
                 part: PartNo(12),
+                offset_dm: 35,
             },
             carrier: FirmId(0),
             read: false,
@@ -855,9 +975,10 @@ pub fn event_examples() -> Vec<Event> {
         },
         Event::ParcelStolen {
             parcel: ParcelId(77),
-            at: Place::Citizen(CitizenId(14)),
+            at: Place::Thief,
             carrier: FirmId(0),
             thief: CitizenId(14),
+            service: FirmId(0),
         },
         Event::ParcelDamaged {
             parcel: ParcelId(77),
@@ -883,12 +1004,15 @@ pub fn event_examples() -> Vec<Event> {
         },
         Event::UnitLoaded {
             unit: UnitId(31),
-            site: SiteId(1),
+            at: Dock::Site(SiteId(1)),
             into: Conveyance::Vehicle(VehicleId(8)),
         },
         Event::UnitUnloaded {
             unit: UnitId(31),
-            site: SiteId(4),
+            at: Dock::Terminal {
+                city: CityId(3),
+                mode: TransportMode::Sea,
+            },
             from: Conveyance::Vehicle(VehicleId(8)),
         },
         Event::TourStarted {
@@ -900,19 +1024,33 @@ pub fn event_examples() -> Vec<Event> {
             tour: TourId(1),
             stop: 4,
             parcels: 3,
+            outcome: StopOutcome::Served,
+            counts: StopCounts {
+                handed_over: 2,
+                doorstep: 1,
+                ..StopCounts::default()
+            },
         },
         Event::TourEnded {
             tour: TourId(1),
             left_over: 0,
+            reason: TourEndReason::Done,
+            missed_stops: 0,
         },
         Event::LineDeparted {
             line: LineId(0),
             vehicle: VehicleId(8),
+            driver: CitizenId(12),
             units: 6,
+            late_ticks: 0,
+            left_behind: vec![UnitId(40)],
         },
         Event::LineArrived {
             line: LineId(0),
             vehicle: VehicleId(8),
+            site: SiteId(4),
+            units: 6,
+            late_ticks: 3,
         },
         Event::VoyageDeparted {
             voyage: VoyageId(7),
@@ -948,9 +1086,11 @@ pub fn event_examples() -> Vec<Event> {
             to: FirmId(2),
         },
         Event::LoyaltyChanged {
-            citizen: CitizenId(9),
+            holder: LoyaltyHolder::Citizen(CitizenId(9)),
             firm: FirmId(0),
             change: -3,
+            old: 10,
+            new: 7,
             reason: LoyaltyReason::Late,
         },
         Event::BuildWallBuilt {
@@ -1097,6 +1237,198 @@ pub fn event_examples() -> Vec<Event> {
                 weekdays: 63,
             }],
         },
+        Event::StaffReleased {
+            site: SiteId(1),
+            citizen: CitizenId(12),
+        },
+        Event::SiteClosing {
+            site: SiteId(1),
+            closes: Tick(864_000),
+        },
+        Event::SiteRolesChanged {
+            site: SiteId(1),
+            old: vec![SiteRole::Acceptance],
+            new: vec![SiteRole::Acceptance, SiteRole::Sorting],
+        },
+        Event::CounterQueueLeft {
+            site: SiteId(1),
+            citizen: CitizenId(9),
+        },
+        Event::TourHeld {
+            site: SiteId(1),
+            district: 2,
+            reason: TourHoldReason::NoDriver,
+        },
+        Event::ParcelReadyForPickup {
+            parcel: ParcelId(77),
+            at: Place::Store(SiteId(2)),
+            carrier: FirmId(0),
+            until: Tick(1_296_000),
+        },
+        Event::ParcelBackInStore {
+            parcel: ParcelId(77),
+            at: Place::Store(SiteId(1)),
+            carrier: FirmId(0),
+            reason: BackReason::ShiftEnd,
+        },
+        Event::UnitOpened {
+            unit: UnitId(31),
+            site: SiteId(1),
+        },
+        Event::LineCancelled {
+            line: LineId(0),
+            reason: LineCancelReason::NoDriver,
+        },
+        Event::LineReliefSent {
+            line: LineId(0),
+            vehicle: VehicleId(9),
+            broken_vehicle: VehicleId(8),
+        },
+        Event::LineRemoved { line: LineId(0) },
+        Event::UnitShortage {
+            site: SiteId(1),
+            kind: UnitKindId("roll_cage".into()),
+            empty: 2,
+        },
+        Event::RouteUnreachable {
+            site: SiteId(1),
+            parcels: 14,
+        },
+        Event::TerminalCraneStopped {
+            city: CityId(3),
+            mode: TransportMode::Sea,
+            wind_bft: 9,
+        },
+        Event::TerminalCraneResumed {
+            city: CityId(3),
+            mode: TransportMode::Sea,
+            wind_bft: 7,
+        },
+        Event::UnitLeftBehind {
+            unit: UnitId(40),
+            voyage: VoyageId(7),
+            reason: LeftBehindReason::Cutoff,
+        },
+        Event::ContractWithdrawn {
+            contract: ContractId(0),
+        },
+        Event::ContractExpired {
+            contract: ContractId(0),
+        },
+        Event::ContractFulfilled {
+            contract: ContractId(0),
+            day: 5,
+        },
+        Event::ContractBreached {
+            contract: ContractId(0),
+            day: 6,
+            reason: BreachReason::Late,
+        },
+        Event::ContractCancelled {
+            contract: ContractId(0),
+            reason: ContractEndReason::TooManyBreaches,
+        },
+        Event::HandoverProposed {
+            agreement: AgreementId(0),
+            firm: FirmId(0),
+            partner: FirmId(1),
+        },
+        Event::HandoverCancelled {
+            agreement: AgreementId(0),
+            ends_day: 40,
+        },
+        Event::HandoverEnded {
+            agreement: AgreementId(0),
+        },
+        Event::HandoverRejected {
+            parcel: ParcelId(77),
+            from: FirmId(0),
+            to: FirmId(1),
+            at: Place::Store(SiteId(1)),
+            reason: HandoverRefusal::StoreFull,
+        },
+        Event::HandoverPostageSet {
+            firm: FirmId(0),
+            city: CityId(3),
+            enabled: true,
+        },
+        Event::TrustChanged {
+            firm: FirmId(1),
+            country: CountryId(0),
+            change: 2,
+            reason: TrustReason::Fulfilled,
+        },
+        Event::DebtOpened {
+            debt: DebtId(0),
+            debtor: Account::Firm(FirmId(1)),
+            creditor: Account::Firm(FirmId(0)),
+            amount: Cents(40_000),
+            reason: MoneyReason::Penalty,
+        },
+        Event::DebtSettled {
+            debt: DebtId(0),
+            debtor: Account::Firm(FirmId(1)),
+            creditor: Account::Firm(FirmId(0)),
+            amount: Cents(40_000),
+            reason: MoneyReason::Penalty,
+        },
+        Event::BuildOpeningRemoved {
+            site: SiteId(1),
+            opening: OpeningId(2),
+        },
+        Event::BuildYardRemoved {
+            site: SiteId(1),
+            yard: YardId(0),
+        },
+        Event::BuildFloorRemoved {
+            site: SiteId(1),
+            floor: FloorNo(1),
+        },
+        Event::TemplateDeleted {
+            template: TemplateId(0),
+        },
+        Event::TemplateApplied {
+            on: BuildOn::Lot(LotId(0)),
+            template: TemplateId(0),
+            parts: 24,
+        },
+        Event::StateAidGranted {
+            country: CountryId(0),
+            firm: FirmId(2),
+            amount: Cents(50_000_000),
+            cash_before: Cents(-1_200_000),
+        },
+        Event::FirmLiquidated {
+            firm: FirmId(2),
+            country: CountryId(0),
+        },
+        Event::MarketOpened {
+            country: CountryId(0),
+        },
+        Event::AuctionOpened {
+            lot: AuctionLotId(0),
+            asset: AuctionAsset::Site(SiteId(5)),
+            min_bid: Cents(2_000_000),
+            closes: Tick(2_592_000),
+        },
+        Event::AuctionBidPlaced {
+            lot: AuctionLotId(0),
+            firm: FirmId(0),
+            amount: Cents(2_500_000),
+        },
+        Event::AuctionSold {
+            lot: AuctionLotId(0),
+            buyer: FirmId(0),
+            amount: Cents(2_500_000),
+        },
+        Event::AuctionUnsold {
+            lot: AuctionLotId(1),
+        },
+        Event::StaffDismissed {
+            citizen: CitizenId(12),
+            firm: FirmId(2),
+            reason: DismissReason::Liquidation,
+        },
     ]
 }
 
@@ -1150,7 +1482,17 @@ fn exhaustive(c: &Command, e: &Event) {
         | Command::SiteSaveTemplate { .. }
         | Command::BuildConfirm { .. }
         | Command::BuildCancel { .. }
-        | Command::SiteSetHours { .. } => {}
+        | Command::SiteSetHours { .. }
+        | Command::ContractWithdraw { .. }
+        | Command::HandoverCancel { .. }
+        | Command::HandoverAllowPostage { .. }
+        | Command::LineRemove { .. }
+        | Command::BuildRemoveOpening { .. }
+        | Command::BuildRemoveYard { .. }
+        | Command::BuildRemoveFloor { .. }
+        | Command::TemplateDelete { .. }
+        | Command::TemplateApply { .. }
+        | Command::AuctionBid { .. } => {}
     }
     match e {
         Event::GameStarted { .. }
@@ -1223,7 +1565,49 @@ fn exhaustive(c: &Command, e: &Event) {
         | Event::SiteTemplateSaved { .. }
         | Event::BuildConfirmed { .. }
         | Event::BuildCancelled { .. }
-        | Event::SiteHoursSet { .. } => {}
+        | Event::SiteHoursSet { .. }
+        | Event::StaffReleased { .. }
+        | Event::SiteClosing { .. }
+        | Event::SiteRolesChanged { .. }
+        | Event::CounterQueueLeft { .. }
+        | Event::TourHeld { .. }
+        | Event::ParcelReadyForPickup { .. }
+        | Event::ParcelBackInStore { .. }
+        | Event::UnitOpened { .. }
+        | Event::LineCancelled { .. }
+        | Event::LineReliefSent { .. }
+        | Event::LineRemoved { .. }
+        | Event::UnitShortage { .. }
+        | Event::RouteUnreachable { .. }
+        | Event::TerminalCraneStopped { .. }
+        | Event::TerminalCraneResumed { .. }
+        | Event::UnitLeftBehind { .. }
+        | Event::ContractWithdrawn { .. }
+        | Event::ContractExpired { .. }
+        | Event::ContractFulfilled { .. }
+        | Event::ContractBreached { .. }
+        | Event::ContractCancelled { .. }
+        | Event::HandoverProposed { .. }
+        | Event::HandoverCancelled { .. }
+        | Event::HandoverEnded { .. }
+        | Event::HandoverRejected { .. }
+        | Event::HandoverPostageSet { .. }
+        | Event::TrustChanged { .. }
+        | Event::DebtOpened { .. }
+        | Event::DebtSettled { .. }
+        | Event::BuildOpeningRemoved { .. }
+        | Event::BuildYardRemoved { .. }
+        | Event::BuildFloorRemoved { .. }
+        | Event::TemplateDeleted { .. }
+        | Event::TemplateApplied { .. }
+        | Event::StateAidGranted { .. }
+        | Event::FirmLiquidated { .. }
+        | Event::MarketOpened { .. }
+        | Event::AuctionOpened { .. }
+        | Event::AuctionBidPlaced { .. }
+        | Event::AuctionSold { .. }
+        | Event::AuctionUnsold { .. }
+        | Event::StaffDismissed { .. } => {}
     }
 }
 
@@ -1497,6 +1881,16 @@ mod tests {
             ("firm.set_brand", "firm.brand_changed"),
             ("site.set_paint", "site.painted"),
             ("site.save_template", "site.template_saved"),
+            ("contract.withdraw", "contract.withdrawn"),
+            ("handover.cancel", "handover.cancelled"),
+            ("handover.allow_postage", "handover.postage_set"),
+            ("line.remove", "line.removed"),
+            ("build.remove_opening", "build.opening_removed"),
+            ("build.remove_yard", "build.yard_removed"),
+            ("build.remove_floor", "build.floor_removed"),
+            ("template.delete", "template.deleted"),
+            ("template.apply", "template.applied"),
+            ("auction.bid", "auction.bid_placed"),
         ];
         let cmds = OWNERS
             .iter()

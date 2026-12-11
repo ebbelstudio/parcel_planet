@@ -224,11 +224,90 @@ fn lot_candidates() -> impl Iterator<Item = [i64; 4]> {
     })
 }
 
+/// Towns with a port.
+fn port_towns(g: &Game) -> Vec<usize> {
+    let v = q(g, "port.list", json!({}));
+    list(&v, "ports")
+        .iter()
+        .map(|p| p["city"].as_u64().unwrap() as usize)
+        .collect()
+}
+
+/// What `chain_island` must hold: two states, no road between them, a
+/// port in each, a sea way with customs and a flight between them.
+fn island_problems(g: &Game) -> Vec<String> {
+    let mut out = Vec::new();
+    let c = countries(g);
+    let mut states = c.clone();
+    states.sort();
+    states.dedup();
+    if states.len() != 2 {
+        out.push(format!("countries of the towns: {c:?}"));
+        return out;
+    }
+    for a in 0..c.len() {
+        for b in 0..c.len() {
+            if c[a] != c[b] && route(g, a, b, "road")["found"] != false {
+                out.push(format!("road from town {a} to town {b}"));
+            }
+        }
+    }
+    let ports = port_towns(g);
+    for s in &states {
+        if !ports.iter().any(|&t| c[t] == *s) {
+            out.push(format!("no port in country {s}"));
+        }
+    }
+    if !foreign_modes(g).contains(&"air") {
+        out.push("no flight between the states".into());
+    }
+    let sea = ports.iter().any(|&a| {
+        ports.iter().any(|&b| {
+            c[a] != c[b] && {
+                let r = route(g, a, b, "sea");
+                r["found"] != false && r["customs"].is_object()
+            }
+        })
+    });
+    if !sea {
+        out.push("no sea way with customs between the states".into());
+    }
+    out
+}
+
+/// What `chain_three_states` must hold: three states, and a road from one
+/// to another that crosses two borders (through the third).
+fn three_states_problems(g: &Game) -> Vec<String> {
+    let mut out = Vec::new();
+    let c = countries(g);
+    let mut states = c.clone();
+    states.sort();
+    states.dedup();
+    if states.len() != 3 {
+        out.push(format!("countries of the towns: {c:?}"));
+        return out;
+    }
+    let transit = (0..c.len()).any(|a| {
+        (0..c.len()).any(|b| {
+            c[a] != c[b] && {
+                let r = route(g, a, b, "road");
+                r["found"] != false && list(&r, "borders").len() >= 2
+            }
+        })
+    });
+    if !transit {
+        out.push("no road through a third state".into());
+    }
+    out
+}
+
 fn problems(world: World, g: &Game) -> Vec<String> {
     match world {
         World::City => city_problems(g, Some(testkit::CITY_FREE_LOT)),
         World::TwoCities => two_cities_problems(g),
         World::TwoStates => two_states_problems(g),
+        World::Island => island_problems(g),
+        World::ThreeStates => three_states_problems(g),
     }
 }
 
