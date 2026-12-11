@@ -916,8 +916,7 @@ fn fill_units(plant: &mut Plant, units_state: &mut units::UnitsState, content: &
         for i in 0..n {
             let stage = if letters { Stage::Compartment(i as u16 + 1) } else { Stage::Chute(i as u16 + 1) };
             let Some(seg) = plant.seg_of(stage) else { continue };
-            loop {
-                let Some(front) = plant.net.items_in(SegmentId(seg)).ok().and_then(|mut it| it.next()) else { break };
+            while let Some(front) = plant.net.items_in(SegmentId(seg)).ok().and_then(|mut it| it.next()) {
                 let list = if letters { &plant.compartments } else { &plant.chutes };
                 let Some(target) = list[i].target else { break };
                 let uid = match list[i].unit {
