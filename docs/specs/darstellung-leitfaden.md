@@ -47,6 +47,7 @@ Die Werte stehen in `crates/client/world-style.ron`, eingebaut von `crates/clien
 | `fill_rise_deg` | 15.0 | Fülllicht steigt um 15° an |
 | `tonemapping` | `"none"` | keine Tonkurve: sie machte Backstein und Putz grau und dunkel |
 | `contact_shadows` | `Some((0.6, 16, 0.25))` | Kontaktschatten der Kamera |
+| `contact_shadows_until_m` | 600.0 | Kontaktschatten nur bis 600 m Kameraabstand, etwa 6 ms je Bild [main, 1cc3ab3] |
 
 **Fülllicht.** `daylight::fill_rotation(sun_azimuth_deg, rise_deg)` stellt es gegenüber der Sonne auf (Azimut + 180°), von unten schräg nach oben und ohne Schatten. Das ist Absicht, kein Vorzeichenfehler: Es bildet das Licht nach, das das besonnte Pflaster zurückwirft. So hebt es Wände im Schatten und nimmt das Lila aus weißem Putz. Der Boden selbst bekommt davon nichts.
 
@@ -346,7 +347,6 @@ In zsh werden Variablen nicht in Wörter zerlegt. Mehrere Felder für `measure_p
 - Pflaster B (`CobbleRowsLarge`, `paving.cobble` auf `pavement_warm`) liegt auf Branch P; in main ist `paving.cobble` noch `concrete`.
 - Pflaster im Spiel hat doppelt so viele dunkle Fugenpixel wie die Vorlage (12 % gegen 7 %), die dunkelsten Töne sind heller (105 gegen 84).
 - Weiße Wand im Schatten: Der Client trifft die Vorlage (Messung des Zoom-Threads: 155 142 161 gegen 155 143 155, Ansicht focus 20/-10, yaw 20, 12 Uhr). Die Abweichung in der Blender-Vergleichsszene (140 134 168) liegt an deren Eichung (`street_compare.sh`), nicht am Client-Licht; die Szene ist an diesem Feld nachzueichen.
-- Vorgemerkt: `contact_shadows_until_m: 600.0` (Kontaktschatten nur bis 600 m Kameraabstand, etwa 6 ms je Bild) kommt in die Lichttabelle in Abschnitt 2, sobald der Zoom-Thread meldet, dass der Wert in main ist (am 11.12. steht er noch nicht in `crates/client/world-style.ron` auf main).
 - Abgerundete Gehwegecken an Parkbuchten fehlen als Bodenteil (Asset-Thread).
 - Baumkronen sind ein fremdes Modell. In Szene 05 stehen sie mit `scale` 0.72, das Modell selbst ist für die Vorlage zu groß.
 - Weiche Schattenkanten und die Auflösung der Schattenkarte im Straßenzoom sind offen (Zoom-Thread).
