@@ -121,7 +121,7 @@ impl DemandState {
 // ----- contacts -----
 
 /// Once at world generation, after the citizens exist: contacts.
-pub(crate) fn world_generated(g: &mut Game) {
+pub(crate) fn world_generated(g: &mut Game, _out: &mut Out) {
     let lists = make_contacts(g);
     let s = &mut g.state.chain.demand;
     s.contact_start.clear();

@@ -74,13 +74,21 @@ pub fn posts(g: &Game, id: SiteId) -> Vec<(PostId, Shift)> {
         return Vec::new();
     };
     let shifts = shifts_for(&s.hours, shift_minutes(g));
-    let seats = u32::from(s.contents.counters) + u32::from(s.contents.delivery_vehicles);
-    (0..seats)
-        .flat_map(|_| shifts.iter().copied())
-        .enumerate()
-        .map(|(i, sh)| (PostId(i as u32), sh))
-        .collect()
+    let numbered = |seats: u16, base: u32| {
+        (0..u32::from(seats))
+            .flat_map(|_| shifts.iter().copied())
+            .enumerate()
+            .map(move |(i, sh)| (PostId(base + i as u32), sh))
+            .collect::<Vec<_>>()
+    };
+    let mut out = numbered(s.contents.counters, 0);
+    out.extend(numbered(s.contents.delivery_vehicles, DRIVER_POSTS));
+    out
 }
+
+/// Driver posts are numbered from here, so that a change in the number of
+/// counters never turns a counter post into a driver post or back.
+pub const DRIVER_POSTS: u32 = 1 << 20;
 
 /// What a post is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,16 +97,9 @@ pub enum PostKind {
     Driver,
 }
 
-/// Number of counter posts of a site; the driver posts follow them.
-fn counter_posts(g: &Game, id: SiteId) -> u32 {
-    site::site(g, id).map_or(0, |s| {
-        u32::from(s.contents.counters) * shifts_for(&s.hours, shift_minutes(g)).len() as u32
-    })
-}
-
-/// Whether a post of a site is a counter or a driver post.
-pub fn post_kind(g: &Game, id: SiteId, post: PostId) -> PostKind {
-    if post.0 < counter_posts(g, id) {
+/// Whether a post is a counter or a driver post.
+pub fn post_kind(post: PostId) -> PostKind {
+    if post.0 < DRIVER_POSTS {
         PostKind::Counter
     } else {
         PostKind::Driver
@@ -112,10 +113,9 @@ pub fn drivers_on_shift(g: &Game, id: SiteId, tick: Tick) -> Vec<CitizenId> {
     let Some(city) = site::city_of(g, id) else {
         return Vec::new();
     };
-    let first = counter_posts(g, id);
     post_rows(g, id)
         .into_iter()
-        .filter(|r| r.post.0 >= first && site::hours_cover(g, city, &[r.shift], tick))
+        .filter(|r| post_kind(r.post) == PostKind::Driver && site::hours_cover(g, city, &[r.shift], tick))
         .filter_map(|r| r.citizen)
         .collect()
 }
@@ -148,7 +148,6 @@ pub fn post_rows(g: &Game, id: SiteId) -> Vec<PostRow> {
         _ => Vec::new(),
     };
     let st = &g.state.chain.staff;
-    let first = counter_posts(g, id);
     posts(g, id)
         .into_iter()
         .enumerate()
@@ -156,7 +155,7 @@ pub fn post_rows(g: &Game, id: SiteId) -> Vec<PostRow> {
             post,
             part: None,
             shift,
-            citizen: if operator_staff.is_empty() || post.0 >= first {
+            citizen: if operator_staff.is_empty() || post_kind(post) == PostKind::Driver {
                 st.posts.get(&post_key(id, post)).copied()
             } else {
                 Some(operator_staff[i % operator_staff.len()])
@@ -187,10 +186,9 @@ pub fn staffed_now(g: &Game, id: SiteId, tick: Tick) -> u16 {
     };
     let building = site::building_of(g, id).map(|b| b.0);
     let c = &g.state.citizens;
-    let first = counter_posts(g, id);
     let served = post_rows(g, id)
         .into_iter()
-        .filter(|row| row.post.0 < first)
+        .filter(|row| post_kind(row.post) == PostKind::Counter)
         .filter(|row| site::hours_cover(g, s.city, &[row.shift], tick))
         .filter(|row| {
             row.citizen.is_some_and(|who| {
@@ -212,23 +210,24 @@ pub fn staffed_now(g: &Game, id: SiteId, tick: Tick) -> u16 {
 
 /// After the posts of a site changed (hours, counters): whoever holds a
 /// post that is gone is out of work again.
-pub(crate) fn fit_posts(g: &mut Game, id: SiteId) {
-    let count = posts(g, id).len() as u32;
+pub(crate) fn fit_posts(g: &mut Game, id: SiteId, cause: &Cause, out: &mut Out) {
+    let now: std::collections::BTreeSet<PostId> = posts(g, id).into_iter().map(|(p, _)| p).collect();
     let gone: Vec<(PostId, CitizenId)> = g
         .state
         .chain
         .staff
         .jobs
         .iter()
-        .filter(|(_, (s, p))| *s == id && p.0 >= count)
+        .filter(|(_, (s, p))| *s == id && !now.contains(p))
         .map(|(&c, &(_, p))| (p, c))
         .collect();
     for (post, citizen) in gone {
-        release(g, id, post, citizen);
+        release(g, id, post, citizen, cause, out);
     }
 }
 
-fn release(g: &mut Game, site: SiteId, post: PostId, citizen: CitizenId) {
+fn release(g: &mut Game, site: SiteId, post: PostId, citizen: CitizenId, cause: &Cause, out: &mut Out) {
+    out.push((cause.clone(), Event::StaffReleased { site, citizen }));
     let st = &mut g.state.chain.staff;
     st.posts.remove(&post_key(site, post));
     st.jobs.remove(&citizen);
@@ -268,7 +267,7 @@ fn free_jobs(g: &Game, building: u32) -> u32 {
 }
 
 /// A site closes: all its staff are out of work.
-pub(crate) fn release_site(g: &mut Game, id: SiteId, _cause: &Cause, _out: &mut Out) {
+pub(crate) fn release_site(g: &mut Game, id: SiteId, cause: &Cause, out: &mut Out) {
     let held: Vec<(PostId, CitizenId)> = g
         .state
         .chain
@@ -279,7 +278,7 @@ pub(crate) fn release_site(g: &mut Game, id: SiteId, _cause: &Cause, _out: &mut 
         .map(|(&c, &(_, p))| (p, c))
         .collect();
     for (post, citizen) in held {
-        release(g, id, post, citizen);
+        release(g, id, post, citizen, cause, out);
     }
 }
 
@@ -289,7 +288,7 @@ pub(crate) fn step(_g: &mut Game, _tick: Tick, _out: &mut Out) {}
 /// At the start of each day, after `day.started` (`day_event`): one wage
 /// per hired citizen from the firm (B-70).
 pub(crate) fn start_day(g: &mut Game, _tick: Tick, day_event: EventId, out: &mut Out) {
-    let wage = Cents(rules().counter_wage_cents_per_day);
+    let wage = Cents(rules(g).counter_wage_cents_per_day);
     let due: Vec<(CitizenId, SiteId)> = g
         .state
         .chain
@@ -302,14 +301,14 @@ pub(crate) fn start_day(g: &mut Game, _tick: Tick, day_event: EventId, out: &mut
         let Some(firm) = site::site(g, id).map(|s| s.firm) else {
             continue;
         };
-        let ev = site::book(
-            g,
+        g.book(
             Account::Firm(firm),
             Account::Citizen(citizen),
             wage,
             MoneyReason::Wage,
+            Cause::Event { id: day_event },
+            out,
         );
-        out.push((Cause::Event { id: day_event }, ev));
     }
 }
 
@@ -343,75 +342,73 @@ pub(crate) fn check(g: &Game, out: &mut Vec<InvariantViolation>) {
     }
 }
 
-/// `staff.hire`: the simulation fills the post with the citizen of the
-/// site's city with the lowest id who has no work (question B 12; the
-/// command will name a count with the contract amendment of track 0).
+/// `staff.hire {site, count}`: the simulation fills the next `count` free
+/// posts of the site in post order (counters first, then drivers), each
+/// with the citizen of the site's city with the lowest id who has no work
+/// (question B 12). All or nothing: if fewer free posts, workplaces or
+/// applicants exist than asked for, nobody is hired.
 pub(crate) fn cmd_staff_hire(
     g: &mut Game,
     cx: &mut Cx,
     id: SiteId,
-    post: PostId,
-    _shift: Shift,
+    count: u16,
 ) -> Result<(), Reject> {
+    let site_arg = |code| Reject::new(code).arg("site", i64::from(id.0));
     let s = match site::site(g, id) {
         Some(s) if s.firm == cx.firm => s,
-        Some(_) => {
-            return Err(Reject::new(RejectCode::UnknownSite)
-                .arg("site", i64::from(id.0))
-                .arg("why", "not_your_site"));
-        }
-        None => return Err(Reject::new(RejectCode::UnknownSite).arg("site", i64::from(id.0))),
+        Some(_) => return Err(site_arg(RejectCode::StaffHireNotYourSite)),
+        None => return Err(site_arg(RejectCode::UnknownSite)),
     };
     if matches!(s.ground, Ground::RentedCounter { .. }) {
-        return Err(Reject::new(RejectCode::StaffHirePostTaken)
-            .arg("site", i64::from(id.0))
-            .arg("why", "operator_post"));
+        return Err(site_arg(RejectCode::StaffHireOperatorPost));
     }
     let city = s.city;
-    if !posts(g, id).iter().any(|(p, _)| *p == post) {
-        return Err(Reject::new(RejectCode::StaffHirePostTaken)
-            .arg("post", i64::from(post.0))
-            .arg("why", "unknown_post"));
-    }
-    if g.state.chain.staff.posts.contains_key(&post_key(id, post)) {
-        return Err(Reject::new(RejectCode::StaffHirePostTaken).arg("post", i64::from(post.0)));
+    let free: Vec<PostId> = posts(g, id)
+        .into_iter()
+        .map(|(p, _)| p)
+        .filter(|p| !g.state.chain.staff.posts.contains_key(&post_key(id, *p)))
+        .take(usize::from(count))
+        .collect();
+    if count == 0 || free.len() < usize::from(count) {
+        return Err(site_arg(RejectCode::StaffHirePostTaken).arg("free", free.len() as i64));
     }
     if let Some(b) = site::building_of(g, id)
-        && free_jobs(g, b.0) == 0
+        && free_jobs(g, b.0) < u32::from(count)
     {
-        return Err(Reject::new(RejectCode::StaffHirePostTaken)
-            .arg("site", i64::from(id.0))
-            .arg("why", "no_workplace"));
+        return Err(site_arg(RejectCode::StaffHirePostTaken).arg("free", i64::from(free_jobs(g, b.0))));
     }
-    let Some(citizen) = applicant(g, city) else {
-        return Err(Reject::new(RejectCode::StaffHirePostTaken)
-            .arg("site", i64::from(id.0))
-            .arg("why", "no_applicant"));
-    };
-    let st = &mut g.state.chain.staff;
-    st.posts.insert(post_key(id, post), citizen);
-    st.jobs.insert(citizen, (id, post));
-    if let Some(b) = site::building_of(g, id) {
-        set_job(g, citizen, Some(b.0));
+    let hires = applicants(g, city, usize::from(count));
+    if hires.len() < usize::from(count) {
+        return Err(site_arg(RejectCode::StaffHireNoApplicant));
     }
-    cx.emit(Event::StaffHired {
-        site: id,
-        post,
-        citizen,
-    });
+    for (post, citizen) in free.into_iter().zip(hires) {
+        let st = &mut g.state.chain.staff;
+        st.posts.insert(post_key(id, post), citizen);
+        st.jobs.insert(citizen, (id, post));
+        if let Some(b) = site::building_of(g, id) {
+            set_job(g, citizen, Some(b.0));
+        }
+        cx.emit(Event::StaffHired {
+            site: id,
+            post,
+            citizen,
+        });
+    }
     Ok(())
 }
 
-/// The citizen of `city` with the lowest id who has no work.
-fn applicant(g: &Game, city: protocol::CityId) -> Option<CitizenId> {
+/// Up to `n` citizens of `city` without work, lowest ids first.
+fn applicants(g: &Game, city: protocol::CityId, n: usize) -> Vec<CitizenId> {
     let c = &g.state.citizens;
     let jobs = &g.state.chain.staff.jobs;
     (0..c.len() as u32)
         .map(CitizenId)
-        .find(|who| {
+        .filter(|who| {
             let i = who.index();
             c.city[i] == city.0 && c.work[i] == NO_BUILDING && !jobs.contains_key(who)
         })
+        .take(n)
+        .collect()
 }
 
 // Events of this track: `staff.hired`.

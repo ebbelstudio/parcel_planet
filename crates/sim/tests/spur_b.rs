@@ -120,20 +120,8 @@ fn run_days(g: &mut Game, days: u64) -> Vec<EventEnvelope> {
     (0..ticks).flat_map(|_| g.step()).collect()
 }
 
-fn hire(g: &mut Game, firm: FirmId, site: SiteId, post: u32) -> CommandOutcome {
-    send(
-        g,
-        firm,
-        Command::StaffHire {
-            site,
-            post: PostId(post),
-            shift: Shift {
-                start_minute: 0,
-                minutes: 1,
-                weekdays: 1,
-            },
-        },
-    )
+fn hire(g: &mut Game, firm: FirmId, site: SiteId, count: u16) -> CommandOutcome {
+    send(g, firm, Command::StaffHire { site, count })
 }
 
 /// A rented empty shop with one counter fitted, as A2 of SB1.
@@ -154,8 +142,8 @@ fn b12_a_counter_in_a_kiosk_costs_nothing_and_accepts() {
     let v = info(&g, site);
     assert_eq!(v["kind"], "rented_counter");
     assert_eq!(v["roles"], json!(["acceptance"]));
-    assert_eq!(v["store_capacity"], json!(sim::chain::site::rules().kiosk_store_cells));
-    assert_eq!(v["hours"], json!(sim::chain::site::rules().operator_hours));
+    assert_eq!(v["store_capacity"], json!(sim::chain::site::rules(&g).kiosk_store_cells));
+    assert_eq!(v["hours"], json!(sim::chain::site::rules(&g).operator_hours));
     assert_eq!(v["building"], json!(k));
     assert_eq!(cash(&g, F1), before);
 }
@@ -171,9 +159,8 @@ fn b14_b15_operator_staff_serve_and_the_firm_cannot_hire() {
         let who = p["citizen"].as_u64().expect("operator staff");
         assert_eq!(g.state().citizens.work[who as usize], k.0);
     }
-    let (code, v) = rejected(hire(&mut g, F1, site, 0));
-    assert_eq!(code, RejectCode::StaffHirePostTaken);
-    assert_eq!(v["args"]["why"], "operator_post", "{v}");
+    let (code, _) = rejected(hire(&mut g, F1, site, 1));
+    assert_eq!(code, RejectCode::StaffHireOperatorPost);
     // no wage, no rent for a rented counter
     let before = cash(&g, F1);
     let events = run_days(&mut g, 1);
@@ -189,12 +176,12 @@ fn b16_b17_one_counter_per_kiosk_and_only_shops() {
     rent(&mut g, F1, k, RentKind::Counter);
     let sum = g.checksum();
     let (code, v) = rejected(send(&mut g, F2, Command::SiteRent { building: k, kind: RentKind::Counter }));
-    assert_eq!((code, &v["args"]["why"]), (RejectCode::SiteRentNotForRent, &json!("taken")));
+    assert_eq!(code, RejectCode::SiteRentTaken, "{v}");
     let home = of_type(&g, "home_house_poor")[0];
-    let (_, v) = rejected(send(&mut g, F2, Command::SiteRent { building: home, kind: RentKind::Counter }));
-    assert_eq!(v["args"]["why"], "not_rentable");
-    let (_, v) = rejected(send(&mut g, F2, Command::SiteRent { building: BuildingId(999_999), kind: RentKind::Counter }));
-    assert_eq!(v["args"]["why"], "unknown_building");
+    let (code, _) = rejected(send(&mut g, F2, Command::SiteRent { building: home, kind: RentKind::Counter }));
+    assert_eq!(code, RejectCode::SiteRentNotForRent);
+    let (code, _) = rejected(send(&mut g, F2, Command::SiteRent { building: BuildingId(999_999), kind: RentKind::Counter }));
+    assert_eq!(code, RejectCode::SiteRentUnknownBuilding);
     assert_eq!(g.checksum(), sum);
 }
 
@@ -202,8 +189,8 @@ fn b16_b17_one_counter_per_kiosk_and_only_shops() {
 fn b19_b20_b21_an_empty_shop_pays_rent_every_day() {
     let mut g = tb();
     let busy = shop(&g, 0);
-    let (_, v) = rejected(send(&mut g, F1, Command::SiteRent { building: busy, kind: RentKind::Shop }));
-    assert_eq!(v["args"]["why"], "occupied");
+    let (code, _) = rejected(send(&mut g, F1, Command::SiteRent { building: busy, kind: RentKind::Shop }));
+    assert_eq!(code, RejectCode::SiteRentOccupied);
 
     tk::with_vacant_shop(&mut g, busy);
     let site = rent(&mut g, F1, busy, RentKind::Shop);
@@ -211,7 +198,7 @@ fn b19_b20_b21_an_empty_shop_pays_rent_every_day() {
     assert_eq!(v["kind"], "rented_shop");
     assert_eq!(v["roles"], json!([]));
     let area = v["area_m2"].as_i64().unwrap();
-    let day_rent = sim::chain::site::rules().shop_rent_cents_per_m2_day * area;
+    let day_rent = sim::chain::site::rules(&g).shop_rent_cents_per_m2_day * area;
 
     let events = run_days(&mut g, 2);
     let rents: Vec<i64> = events
@@ -247,7 +234,7 @@ fn b65_b67_b70_staff_are_citizens_out_of_work_and_get_a_wage() {
     let jobless = |g: &Game| g.state().citizens.work.iter().filter(|&&w| w == u32::MAX).count();
     let before = jobless(&g);
 
-    let events = accepted(hire(&mut g, F1, site, 0));
+    let events = accepted(hire(&mut g, F1, site, 1));
     let who = events
         .iter()
         .find_map(|e| match e.event {
@@ -259,16 +246,18 @@ fn b65_b67_b70_staff_are_citizens_out_of_work_and_get_a_wage() {
     assert_eq!(jobless(&g), before - 1);
     assert_eq!(info(&g, site)["posts"][0]["citizen"], json!(who));
 
+    // all or nothing: one post more than is free
+    let free = info(&g, site)["posts"].as_array().unwrap().iter().filter(|p| p["citizen"].is_null()).count();
+    let (code, _) = rejected(hire(&mut g, F1, site, free as u16 + 1));
+    assert_eq!(code, RejectCode::StaffHirePostTaken);
     let (code, _) = rejected(hire(&mut g, F1, site, 0));
     assert_eq!(code, RejectCode::StaffHirePostTaken);
-    let (_, v) = rejected(hire(&mut g, F1, site, 99));
-    assert_eq!(v["args"]["why"], "unknown_post");
-    let (_, v) = rejected(hire(&mut g, F2, site, 1));
-    assert_eq!(v["args"]["why"], "not_your_site");
+    let (code, _) = rejected(hire(&mut g, F2, site, 1));
+    assert_eq!(code, RejectCode::StaffHireNotYourSite);
 
     let wealth = g.state().citizens.wealth_cents[who.index()];
     let events = run_days(&mut g, 1);
-    let wage = sim::chain::site::rules().counter_wage_cents_per_day;
+    let wage = sim::chain::site::rules(&g).counter_wage_cents_per_day;
     let wages = events
         .iter()
         .filter(|e| matches!(&e.event, Event::MoneyTransferred { reason: MoneyReason::Wage, to: Account::Citizen(c), .. } if *c == who))
@@ -300,7 +289,7 @@ fn b44_the_operator_keeps_his_hours() {
     let site = rent(&mut g, F1, k, RentKind::Counter);
     let hours = vec![Shift { start_minute: 0, minutes: 1440, weekdays: 0x7f }];
     let (code, v) = rejected(send(&mut g, F1, Command::SiteSetHours { site, hours: hours.clone() }));
-    assert_eq!((code, &v["args"]["why"]), (RejectCode::SiteSetHoursBadHours, &json!("operator_hours")));
+    assert_eq!(code, RejectCode::SiteSetHoursOperatorHours, "{v}");
     let (shop_site, _) = post_shop(&mut g, F1);
     accepted(send(&mut g, F1, Command::SiteSetHours { site: shop_site, hours: hours.clone() }));
     assert_eq!(info(&g, shop_site)["hours"], json!(hours));
@@ -313,7 +302,7 @@ fn b44_the_operator_keeps_his_hours() {
 fn b72_b74_closing_frees_staff_shop_and_costs() {
     let mut g = tb();
     let (site, b) = post_shop(&mut g, F1);
-    let who = accepted(hire(&mut g, F1, site, 0))
+    let who = accepted(hire(&mut g, F1, site, 1))
         .iter()
         .find_map(|e| match e.event {
             Event::StaffHired { citizen, .. } => Some(citizen),
@@ -321,7 +310,7 @@ fn b72_b74_closing_frees_staff_shop_and_costs() {
         })
         .unwrap();
     let (code, v) = rejected(send(&mut g, F2, Command::SiteClose { site }));
-    assert_eq!((code, &v["args"]["why"]), (RejectCode::UnknownSite, &json!("not_your_site")));
+    assert_eq!(code, RejectCode::SiteCloseNotYourSite, "{v}");
     let (code, _) = rejected(send(&mut g, F1, Command::SiteClose { site: SiteId(9999) }));
     assert_eq!(code, RejectCode::UnknownSite);
 
@@ -341,7 +330,7 @@ fn b72_b74_closing_frees_staff_shop_and_costs() {
 fn b04_b05_others_see_roles_and_hours_only() {
     let mut g = tb();
     let (site, _) = post_shop(&mut g, F1);
-    accepted(hire(&mut g, F1, site, 0));
+    accepted(hire(&mut g, F1, site, 1));
     let own = g.query("site.info", &json!({"site": site, "viewer": 0})).unwrap();
     let other = g.query("site.info", &json!({"site": site, "viewer": 1})).unwrap();
     assert_eq!(own["roles"], other["roles"]);
@@ -365,7 +354,7 @@ fn b66_a_broken_staff_register_is_found() {
 fn b11_roles_and_sites_survive_save_and_load() {
     let mut g = tb();
     let (site, _) = post_shop(&mut g, F1);
-    accepted(hire(&mut g, F1, site, 0));
+    accepted(hire(&mut g, F1, site, 1));
     let k = kiosk(&g);
     rent(&mut g, F1, k, RentKind::Counter);
     let loaded = Game::load(&g.save(), content()).expect("load");
@@ -385,7 +374,7 @@ fn b75_every_firm_rents_and_hires_by_the_same_rules() {
         let k = kiosk(&g);
         let a = rent(&mut g, firm, k, RentKind::Counter);
         let (b, _) = post_shop(&mut g, firm);
-        accepted(hire(&mut g, firm, b, 0));
+        accepted(hire(&mut g, firm, b, 1));
         let mut v = (info(&g, a), info(&g, b));
         v.0["firm"] = json!(null);
         v.1["firm"] = json!(null);
@@ -497,7 +486,7 @@ fn b28_service_time_is_tier_plus_add_ons() {
     let c = payers(&g, 1)[0];
     let plain = ck::parcel(&mut g, c, F1, "m", &[]);
     let fragile = ck::parcel(&mut g, c, F1, "m", &["fragile"]);
-    let r = sim::chain::site::rules();
+    let r = sim::chain::site::rules(&g);
     let secs = |t: &str| r.service_seconds_by_tier.iter().find(|x| x.tier.as_str() == t).unwrap().seconds as u64;
     let add = r.service_seconds_by_add_on.iter().find(|x| x.add_on.as_str() == "fragile").unwrap().seconds as u64;
     let spt = 10;
@@ -523,7 +512,7 @@ fn b12_b13_a_kiosk_counter_earns_the_operator_a_commission() {
             _ => None,
         })
         .expect("commission");
-    assert_eq!(fee, (Account::Firm(F1), sim::chain::site::rules().counter_commission_cents));
+    assert_eq!(fee, (Account::Firm(F1), sim::chain::site::rules(&g).counter_commission_cents));
 }
 
 #[test]
@@ -575,7 +564,7 @@ fn b32_who_waits_too_long_leaves() {
         let p = ck::parcel(&mut g, who, F1, "xl", &["valuable"]);
         ck::arrive(&mut g, who, site, &[p]);
     }
-    let patience = g.clock().minutes_to_ticks(u64::from(sim::chain::site::rules().queue_patience_minutes));
+    let patience = g.clock().minutes_to_ticks(u64::from(sim::chain::site::rules(&g).queue_patience_minutes));
     for _ in 0..=patience + 1 {
         g.step();
     }
@@ -594,7 +583,7 @@ fn b48_b49_b60_mailbox_takes_letters_only_at_any_hour() {
     let (r, events) = ck::drop_in(&mut g, c, site, letter);
     assert_eq!(r, Ok(()));
     assert!(events.iter().any(|e| matches!(e, Event::ParcelAccepted { .. })));
-    assert_eq!(g.state().chain.parcel.get(letter).unwrap().at, Place::Part { site, part: sim::chain::counter::MAILBOX });
+    assert_eq!(g.state().chain.parcel.get(letter).unwrap().at, sim::chain::counter::mailbox_place(site));
     let parcel = ck::parcel(&mut g, c, F1, "s", &[]);
     assert_eq!(ck::drop_in(&mut g, c, site, parcel).0, Err(Why::Refused(AcceptRefusal::LettersOnly)));
     let valuable = ck::parcel(&mut g, c, F1, "letter", &["valuable"]);
@@ -611,7 +600,7 @@ fn b50_a_full_mailbox_refuses() {
     let (site, _) = post_shop(&mut g, F1);
     tk::with_contents(&mut g, site, sim::chain::site::Contents { mailboxes: 1, ..Default::default() });
     let c = payers(&g, 1)[0];
-    let room = sim::chain::site::rules().mailbox_letters;
+    let room = sim::chain::site::rules(&g).mailbox_letters;
     for _ in 0..room {
         let l = ck::parcel(&mut g, c, F1, "letter", &[]);
         ck::with_wealth(&mut g, c, 1_000_000);
@@ -627,7 +616,7 @@ fn b55_b57_the_locker_takes_the_smallest_fitting_compartment() {
     let (site, _) = post_shop(&mut g, F1);
     tk::with_contents(&mut g, site, sim::chain::site::Contents { lockers: 1, ..Default::default() });
     let c = payers(&g, 1)[0];
-    let r = sim::chain::site::rules();
+    let r = sim::chain::site::rules(&g);
     let count = |t: &str| r.locker_compartments.iter().find(|x| x.tier.as_str() == t).unwrap().count;
     // all M, then all L, then XL compartments take M parcels
     let fit = count("m") + count("l") + count("xl");
@@ -742,21 +731,28 @@ fn c18_delivery_vehicles_give_driver_posts() {
     let counters = n(&g);
     tk::with_vehicles(&mut g, site, 2);
     assert_eq!(n(&g), 3 * counters);
-    use sim::chain::staff::{PostKind, post_kind};
-    assert_eq!(post_kind(&g, site, PostId(0)), PostKind::Counter);
-    assert_eq!(post_kind(&g, site, PostId(counters as u32)), PostKind::Driver);
-    let events = accepted(hire(&mut g, F1, site, counters as u32));
-    let driver = events
+    use sim::chain::staff::{DRIVER_POSTS, PostKind, post_kind};
+    assert_eq!(post_kind(PostId(0)), PostKind::Counter);
+    assert_eq!(post_kind(PostId(DRIVER_POSTS)), PostKind::Driver);
+    // the counter posts fill first, then the driver posts
+    let events = accepted(hire(&mut g, F1, site, counters as u16 + 1));
+    let hired: Vec<(PostId, CitizenId)> = events
         .iter()
-        .find_map(|e| match e.event {
-            Event::StaffHired { citizen, .. } => Some(citizen),
+        .filter_map(|e| match e.event {
+            Event::StaffHired { post, citizen, .. } => Some((post, citizen)),
             _ => None,
         })
-        .unwrap();
+        .collect();
+    assert_eq!(hired.len(), counters + 1);
+    let (post, driver) = *hired.last().unwrap();
+    assert_eq!(post, PostId(DRIVER_POSTS));
+    // fewer counters leave the driver where he is
+    tk::with_contents(&mut g, site, tk::post_shop(0, 40));
+    assert_eq!(g.state().chain.staff.jobs.get(&driver), Some(&(site, post)));
     until(&mut g, |g| !sim::chain::staff::drivers_on_shift(g, site, g.tick()).is_empty());
     assert_eq!(sim::chain::staff::drivers_on_shift(&g, site, g.tick()), vec![driver]);
     let end = sim::chain::staff::shift_end(&g, site, driver, g.tick()).unwrap();
     assert!(end > g.tick());
-    // the counter is not staffed by a driver
+    // a driver does not staff a counter
     assert_eq!(info(&g, site)["staffed_now"], 0);
 }
