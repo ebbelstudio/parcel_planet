@@ -2079,6 +2079,7 @@ dependencies = [
 name = "blueprint"
 version = "0.1.0"
 dependencies = [
+ "buildkit",
  "grid",
  "ron",
  "serde",
@@ -2370,6 +2371,7 @@ dependencies = [
 name = "content"
 version = "0.1.0"
 dependencies = [
+ "blueprint",
  "buildkit",
  "grid",
  "l10n",
@@ -5338,6 +5340,7 @@ version = "0.1.0"
 dependencies = [
  "blueprint",
  "bots",
+ "buildkit",
  "content",
  "det",
  "grid",
@@ -5345,6 +5348,7 @@ dependencies = [
  "planet",
  "postcard",
  "protocol",
+ "ron",
  "serde",
  "serde_json",
  "sim",

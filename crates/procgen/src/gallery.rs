@@ -144,6 +144,18 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_box_wagon".into(), &|| crate::freight::box_wagon(kit, None));
     add("pg_flat_wagon".into(), &|| crate::freight::flat_wagon(kit));
     add("pg_straddle_carrier".into(), &|| crate::freight::straddle_carrier(kit, 0.6));
+    add("pg_apron_tug".into(), &|| crate::apron::tug(kit));
+    add("pg_apron_dolly".into(), &|| crate::apron::dolly(kit));
+    add("pg_air_container".into(), &|| crate::apron::air_container(kit));
+    add("pg_baggage_train".into(), &|| crate::apron::baggage_train(kit, 3));
+    add("pg_cargo_loader".into(), &|| crate::apron::cargo_loader(kit, 0.8));
+    add("pg_turboprop".into(), &|| crate::apron::turboprop(kit));
+    add("pg_signal_box".into(), &|| crate::railyard::signal_box(kit));
+    add("pg_engine_shed".into(), &|| crate::railyard::engine_shed(kit, 3));
+    add("pg_signal_gantry".into(), &|| crate::railyard::signal_gantry(kit, 4));
+    add("pg_barge".into(), &|| crate::freight::barge(kit, None));
+    add("pg_van_load".into(), &|| crate::cargo::van_load(kit, seed, [1.7, 1.75, 2.9]));
+    add("pg_hold_parcels".into(), &|| crate::cargo::hold_parcels(kit, seed, [1.36, 1.86, 2.86], 0.32, &[0.58, 1.17]));
     add("pg_courier_bag".into(), &|| crate::handheld::courier_bag(kit));
     add("pg_scanner".into(), &|| crate::handheld::scanner(kit));
     add("pg_cup".into(), &|| crate::handheld::cup(kit));

@@ -28,6 +28,8 @@ fn hall() -> Blueprint {
             rot: 0,
             mirror: false,
             path: vec![],
+            floor: 0,
+            level: 0,
         },
         Item {
             area: 0,
@@ -37,6 +39,8 @@ fn hall() -> Blueprint {
             rot: 1,
             mirror: false,
             path: vec![],
+            floor: 0,
+            level: 0,
         },
         Item {
             area: 0,
@@ -46,6 +50,8 @@ fn hall() -> Blueprint {
             rot: 0,
             mirror: false,
             path: (2..8).map(|y| (5, y)).collect(),
+            floor: 0,
+            level: 0,
         },
     ];
     b.check = b.checksum();
@@ -83,6 +89,8 @@ fn problems_are_found() {
         rot: 0,
         mirror: false,
         path: vec![],
+        floor: 0,
+        level: 0,
     });
     b.items.push(Item {
         area: 0,
@@ -92,6 +100,8 @@ fn problems_are_found() {
         rot: 0,
         mirror: false,
         path: vec![],
+        floor: 0,
+        level: 0,
     });
     b.items.push(Item {
         area: 9,
@@ -101,6 +111,8 @@ fn problems_are_found() {
         rot: 5,
         mirror: false,
         path: vec![],
+        floor: 0,
+        level: 0,
     });
     b.areas.push(Area {
         id: 1,
@@ -214,4 +226,66 @@ fn blueprints_over_a_seam_paste_only_at_their_row() {
         "turning would mix the bands"
     );
     assert!(b.turned(0, true, 2).is_some());
+}
+
+fn hull_kit() -> buildkit::Kit {
+    buildkit::Kit {
+        rules: buildkit::Rules {
+            max_floors: 4,
+            min_floor_height_m: 3,
+            max_floor_height_m: 12,
+            floor_height_step_m: 1,
+            default_floor_height_m: 3,
+            level_height_dm: 25,
+            max_total_height_m: 0,
+        },
+        wall_kinds: vec!["w".into()],
+        openings: vec![],
+        rooms: vec![],
+    }
+}
+
+#[test]
+fn version_1_text_reads_and_keeps_its_checksum() {
+    let mut b = hall();
+    b.version = 1;
+    b.check = b.checksum();
+    let text = b.to_text();
+    assert!(!text.contains("shell") && !text.contains("yards") && !text.contains("level"));
+    let back = Blueprint::from_text(&text, 2).expect("version 1 still reads");
+    assert_eq!(back, b);
+}
+
+#[test]
+fn version_2_carries_hull_and_yards_through_turns() {
+    let kit = hull_kit();
+    let mut shell = buildkit::Shell::new(&kit, vec![buildkit::Rect::new(0, 0, 64, 32)]);
+    for (a, c) in [((2, 2), (10, 2)), ((10, 2), (10, 8)), ((10, 8), (2, 8)), ((2, 8), (2, 2))] {
+        shell.add_wall(&kit, 0, a, c, "w").unwrap();
+    }
+    let mut b = hall();
+    b.shell = Some(shell.to_data());
+    b.yards.push(YardItem {
+        kind: "parking".into(),
+        rect: RectM { x: 20, y: 2, w: 10, h: 5 },
+    });
+    b.items[0].level = 1;
+    b.check = b.checksum();
+    let back = Blueprint::from_text(&b.to_text(), 2).expect("reads");
+    assert_eq!(back, b);
+    for rot in 0..4 {
+        for mirror in [false, true] {
+            let t = b.turned(rot, mirror, 2).unwrap();
+            let s = buildkit::Shell::from_data(&kit, t.shell.as_ref().unwrap()).expect("turned hull reads");
+            let rooms: Vec<u64> = s.rooms().map(|r| r.area_half_m2).collect();
+            assert_eq!(rooms, vec![96], "8 × 6 m room keeps its area");
+            let y = t.yards[0].rect;
+            assert_eq!(y.w * y.h, 50);
+            assert!(y.x >= 0 && y.y >= 0, "inside the turned anchor");
+        }
+    }
+    // a version 1 blueprint may not carry a hull
+    let mut old = b.clone();
+    old.version = 1;
+    assert!(old.problems(2).iter().any(|p| matches!(p, Problem::Version { .. })));
 }

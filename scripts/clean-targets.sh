@@ -39,27 +39,42 @@
 # that cargo creates anew gets it on the next run. Local APFS snapshots
 # still hold the whole disk; only the copy on the backup drive gets smaller.
 #
+# Build volume: when the external disk with BUILD_VOLUME is mounted, every
+# target/ is a link to BUILD_VOLUME/<worktree>/target (main checkout: main).
+# That disk is not backed up by Time Machine, so no local snapshot holds
+# deleted builds and freed space comes back at once (Keith, 11.12.2026).
+# Every mode first turns a real target/ without a running build into such a
+# link (its old content is dropped), --link <worktree> does it for one
+# worktree (git hook post-checkout, so a new worktree builds there from the
+# start). Without the disk a dangling link is removed again, and cargo builds
+# on the internal disk as before. Removing a linked target/ empties the
+# folder on the build volume; folders of worktrees that are gone go too.
+#
 # --dry-run: only print what would be removed (works with both modes).
 set -eu
 PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
-root=${CLEAN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+# The main checkout, also when this script runs from a worktree's copy.
+root=${CLEAN_ROOT:-$(dirname "$(git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)")}
 export ROOT="$root"
 IDLE_HOURS=${IDLE_HOURS:-6}
 MIN_FREE_GB=${MIN_FREE_GB:-60}
 IDLE_TARGET_MINUTES=${IDLE_TARGET_MINUTES:-30}
 LOW_SPACE_IDLE_MINUTES=${LOW_SPACE_IDLE_MINUTES:-15}
 KEEP_UNITS=${KEEP_UNITS:-10}
+BUILD_VOLUME=${PP_BUILD_VOLUME:-"/Volumes/Ebbel Studio/software/parcel planet/build"}
 
 auto=""
 dry=""
 after_merge=""
 waiting=""
+link_only=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --auto) auto=1 ;;
         --dry-run) dry=1 ;;
         --after-merge) after_merge=$(cd "$2" && pwd); shift ;;
         --waiting) waiting=$(cd "$2" && pwd); shift ;;
+        --link) link_only=$(cd "$2" && pwd); shift ;;
         *) echo "unknown option $1" >&2; exit 2 ;;
     esac
     shift
@@ -121,7 +136,7 @@ INTEGRATION="$root/.worktrees/integration"
 save_ignored() {
     w=$1
     list=$(git -C "$w" status --porcelain --ignored=matching | sed -n 's/^!! //p' \
-        | grep -Ev '(^|/)target/$|(^|/)node_modules/$|(^|/)\.DS_Store$' || true)
+        | grep -Ev '(^|/)target/?$|(^|/)node_modules/$|(^|/)\.DS_Store$' || true)
     [ -n "$list" ] || return 0
     dest="$ARCHIVE/$(basename "$w")-$(date '+%Y%m%d-%H%M%S')"
     if [ -n "$dry" ]; then
@@ -142,12 +157,91 @@ save_ignored() {
 
 remove() {
     if [ -n "$dry" ]; then
-        log "would remove $1 ($(du -sh "$1" | cut -f1))"
-    else
-        log "removing $1 ($(du -sh "$1" | cut -f1))"
-        # A build that starts meanwhile may write into it: never abort the run.
-        rm -rf "$1" 2>/dev/null || log "could not remove all of $1 (in use)"
+        log "would remove $1 ($(du -sh "$1/" | cut -f1))"
+        return 0
     fi
+    log "removing $1 ($(du -sh "$1/" | cut -f1))"
+    # A target/ on the build volume: empty its folder there, keep the link.
+    if [ -L "$1" ]; then
+        d=$(cd "$1" && pwd -P) || return 0
+        rm -rf "$d" 2>/dev/null || log "could not remove all of $d (in use)"
+        mkdir -p "$d" 2>/dev/null || true
+        return 0
+    fi
+    # A build that starts meanwhile may write into it: never abort the run.
+    rm -rf "$1" 2>/dev/null || log "could not remove all of $1 (in use)"
+}
+
+# Whether the disk of the build volume is attached at all.
+disk_present() {
+    case "$BUILD_VOLUME" in
+        /Volumes/*) [ -d "$(echo "$BUILD_VOLUME" | cut -d/ -f1-3)" ] ;;
+        *) return 0 ;;
+    esac
+}
+
+# Whether this process may write there. launchd jobs may lack the macOS
+# permission for external disks (seen 11.12.2026): they then leave all
+# links alone instead of half-moving a target/.
+volume_mounted() {
+    disk_present || return 1
+    mkdir -p "$BUILD_VOLUME" 2>/dev/null || return 1
+    probe="$BUILD_VOLUME/.write-probe-$$"
+    { : > "$probe"; } 2>/dev/null || return 1
+    rm -f "$probe"
+}
+
+# Folder on the build volume for checkout $1.
+volume_dir() {
+    if [ "$1" = "$root" ]; then echo "$BUILD_VOLUME/main"; else echo "$BUILD_VOLUME/$(basename "$1")"; fi
+}
+
+# Turns target/ of checkout $1 into a link to the build volume, or drops a
+# dangling link when the disk is missing.
+link_target() {
+    w=$1
+    t="$w/target"
+    if ! disk_present; then
+        if [ -L "$t" ]; then
+            if [ -n "$dry" ]; then log "would drop dangling link $t"; else rm -f "$t" && log "build volume missing: dropped link $t"; fi
+        fi
+        return 0
+    fi
+    volume_mounted || return 0
+    d="$(volume_dir "$w")/target"
+    [ -L "$t" ] && [ "$(readlink "$t")" = "$d" ] && return 0
+    if [ -n "$dry" ]; then
+        log "would link $t to $d"
+        return 0
+    fi
+    mkdir -p "$d" 2>/dev/null || { log "keeping $t: cannot create $d"; return 0; }
+    if [ -L "$t" ]; then
+        rm -f "$t"
+    elif [ -e "$t" ]; then
+        remove "$t"
+        [ -e "$t" ] && { log "keeping $t on the internal disk: could not remove it"; return 0; }
+    fi
+    ln -s "$d" "$t" && log "linked $t to $d" || log "could not link $t"
+    return 0
+}
+
+# Links every checkout without a running build; drops folders on the build
+# volume whose worktree is gone.
+link_all() {
+    for w in "$root" "$root"/.worktrees/*; do
+        [ -d "$w/.git" ] || [ -f "$w/.git" ] || continue
+        in_use "$w" "$builds" && continue
+        link_target "$w"
+    done
+    volume_mounted || return 0
+    for d in "$BUILD_VOLUME"/*; do
+        [ -d "$d" ] || continue
+        n=$(basename "$d")
+        [ "$n" = main ] && continue
+        [ "$n" = sccache ] && continue
+        [ -d "$root/.worktrees/$n" ] && continue
+        if [ -n "$dry" ]; then log "would remove $d (worktree gone)"; else log "removing $d (worktree gone)"; rm -rf "$d"; fi
+    done
 }
 
 # Keeps build folders out of Time Machine backups.
@@ -155,6 +249,7 @@ exclude_from_backup() {
     command -v tmutil >/dev/null 2>&1 || return 0
     for w in "$root" "$root"/.worktrees/*; do
         [ -d "$w/target" ] || continue
+        [ -L "$w/target" ] && continue
         tmutil isexcluded "$w/target" 2>/dev/null | grep -q '^\[Excluded\]' && continue
         if [ -n "$dry" ]; then
             log "would exclude $w/target from Time Machine"
@@ -202,6 +297,11 @@ prune_all_units() {
     done
 }
 
+if [ -n "$link_only" ]; then
+    in_use "$link_only" "$(build_dirs)" || link_target "$link_only"
+    exit 0
+fi
+
 if [ -n "$after_merge" ]; then
     count=$(prune_units "$after_merge" | wc -l | tr -d ' ')
     log "after merge: pruned $count old build units in $after_merge"
@@ -222,6 +322,7 @@ fi
 
 busy=$(busy_dirs)
 builds=$(build_dirs)
+link_all
 prune_all_units
 
 if [ -z "$auto" ]; then

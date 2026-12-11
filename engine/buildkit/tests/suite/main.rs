@@ -7,6 +7,7 @@ mod data;
 mod duplicates;
 mod floors;
 mod openings;
+mod parts;
 mod perf;
 mod props;
 mod rooms;
