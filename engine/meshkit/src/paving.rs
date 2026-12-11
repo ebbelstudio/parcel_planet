@@ -12,11 +12,11 @@ fn rect(m: &mut Mesh, x0: f32, z0: f32, x1: f32, z1: f32, y: f32, color: u8) {
 }
 
 /// Cobbled surface `w` wide and `d` long: one face that carries the
-/// cobble pattern (`pattern::Pattern::CobbleRows`, or the arcs with `arcs`).
+/// cobble pattern (`pattern::Pattern::CobbleRowsLarge`, or the arcs with `arcs`).
 pub fn cobbles(kit: &Kit, w: f32, d: f32, arcs: bool) -> Mesh {
     let mut m = Mesh::new();
     rect(&mut m, -w / 2.0, -d / 2.0, w / 2.0, d / 2.0, 0.0, kit.color("paving.cobble"));
-    m.set_pattern(0, if arcs { Pattern::CobbleArcs } else { Pattern::CobbleRows }, pattern::uv);
+    m.set_pattern(0, if arcs { Pattern::CobbleArcs } else { Pattern::CobbleRowsLarge }, pattern::uv);
     m
 }
 
@@ -26,7 +26,7 @@ pub fn strip(kit: &Kit, len: f32) -> Mesh {
     let mut m = Mesh::new();
     let w = kit.num("paving.strip_width") / 2.0;
     rect(&mut m, -w, -len / 2.0, w, len / 2.0, 0.0, kit.color("paving.strip"));
-    m.set_pattern(0, Pattern::CobbleRows, pattern::uv);
+    m.set_pattern(0, Pattern::CobbleRowsLarge, pattern::uv);
     m
 }
 

@@ -72,6 +72,7 @@ fn game_logic_crates_deny_float_arithmetic() {
         "engine/buildkit/src/lib.rs",
         "engine/townkit/src/lib.rs",
         "engine/flow/src/lib.rs",
+        "engine/timetable/src/lib.rs",
     ] {
         assert!(
             read(lib).contains("#![deny(clippy::float_arithmetic)]"),
@@ -447,4 +448,22 @@ fn the_world_spec_matches_the_repo() {
         spec.contains(&format!("Palette mit {colours} Farben")),
         "weltbild.md must state the palette size of {colours} colours"
     );
+}
+
+/// The simulation builds all files of crates/sim/tests as one test program
+/// (`autotests = false`, tests/main.rs). A file without its `mod` line in
+/// main.rs would never be compiled or run.
+#[test]
+fn sim_tests_are_all_in_main() {
+    let main = read("crates/sim/tests/main.rs");
+    let dir = root().join("crates/sim/tests");
+    let mut missing = Vec::new();
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        let Some(module) = name.strip_suffix(".rs") else { continue };
+        if module != "main" && !main.lines().any(|l| l.trim() == format!("mod {module};")) {
+            missing.push(name);
+        }
+    }
+    assert!(missing.is_empty(), "add `mod <name>;` to crates/sim/tests/main.rs for {missing:?}");
 }

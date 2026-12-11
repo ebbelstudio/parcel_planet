@@ -5,8 +5,11 @@
 # all worktrees, so a new or cleaned worktree does not compile them again.
 # It caches by the hash of all compiler inputs, so it can never hand out a
 # stale result (unlike the shared target dir that was dropped on 07.12.2026).
-# Our own crates build incrementally and are never cached; they stay in each
-# worktree's own target/. Cache: ~/Library/Caches/Mozilla.sccache, 10 GB.
-# Install: brew install sccache (absolute path, so scripts with a short PATH
-# find it too). Stats: sccache --show-stats.
-rustc-wrapper = "/opt/homebrew/bin/sccache"
+# Incremental builds are off (Cargo.toml), so sccache caches our own crates
+# too; their output still lives in each worktree's own target/.
+# Cache: ~/Library/Caches/Mozilla.sccache, 10 GB.
+# Install: brew install sccache. Stats: sccache --show-stats.
+# scripts/rustc-wrapper.pl hands every compiler run to sccache and lets at
+# most PP_BUILD_SLOTS (default 4) of them run on the Mac at the same time,
+# over all worktrees. The path is relative to the worktree.
+rustc-wrapper = "scripts/rustc-wrapper.pl"

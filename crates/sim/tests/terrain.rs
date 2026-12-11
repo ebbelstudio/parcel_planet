@@ -453,52 +453,6 @@ fn a_save_game_brings_its_planet_back() {
 }
 
 #[test]
-#[ignore = "prints a map for a look by eye"]
-fn print_world() {
-    let g = game(5);
-    let t = g.terrain();
-    for face in 0..g.state().cities.len() as u8 {
-        println!("chart of city {face}");
-        for gy in (-30..=30).rev() {
-            let row: String = (-30..=30)
-                .map(|gx| {
-                    let (x, y) = (gx * 250, gy * 250);
-                    if (x, y) == (0, 0) {
-                        'C'
-                    } else if g.state().ports.iter().any(|p| {
-                        p.pos.face == face
-                            && (i64::from(p.pos.x_m) - x).abs() < 125
-                            && (i64::from(p.pos.y_m) - y).abs() < 125
-                    }) {
-                        'P'
-                    } else if t.coast.is_sea(face, x, y) {
-                        '~'
-                    } else {
-                        t.sample(face, x, y).ground.letter()
-                    }
-                })
-                .collect();
-            println!("{row}");
-        }
-    }
-    println!("{}", serde_json::to_string(&g.state().ports).unwrap());
-}
-
-#[test]
-#[ignore = "prints a map for a look by eye"]
-fn print_map() {
-    let g = game(5);
-    let c = &g.state().cities[0];
-    let args = json!({"face": c.center.face, "x": c.center.x_m - 2000, "y": c.center.y_m - 1000,
-        "w": 4000, "h": 2000, "step": 40});
-    let p = g.query("terrain.patch", &args).unwrap();
-    for r in p["rows"].as_array().unwrap() {
-        println!("{}", r.as_str().unwrap());
-    }
-    println!("{}", g.query("country.list", &json!({})).unwrap());
-}
-
-#[test]
 fn countries_and_borders_can_be_drawn() {
     let g = game(5);
     let countries = g.query("world.countries", &json!({})).unwrap();
