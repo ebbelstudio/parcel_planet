@@ -9,6 +9,7 @@
 #![deny(clippy::float_arithmetic)]
 
 pub mod catalog;
+pub mod chain;
 pub mod command;
 pub mod event;
 pub mod hash;
@@ -17,9 +18,7 @@ pub mod reject;
 pub mod replay;
 pub mod units;
 
-pub use command::{
-    COMMAND_VERSION, Command, CommandEnvelope, CommandOutcome, LotRect, ServiceRef,
-};
+pub use command::{COMMAND_VERSION, Command, CommandEnvelope, CommandOutcome, LotRect, ServiceRef};
 pub use event::{
     Account, Cause, CitizenActivity, Event, EventEnvelope, EventId, LicenseIssue, MoneyReason,
     TravelMode,

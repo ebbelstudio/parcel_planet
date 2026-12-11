@@ -1,0 +1,7 @@
+// Spur E der Sendungskette: Behälter der Firmen, nie Kundengut (Spec, Abschnitt Behälter).
+// Maße in cm, Leergewicht in g. Platzhalterwerte bis Spur E sie einstellt.
+[
+    UnitKind(id: "letter_crate", name_key: "chain-e-unit-letter-crate-name", inner_cm: (60, 40, 30), empty_g: 1_500, footprint_cm: (64, 44), letters_only: true),
+    UnitKind(id: "roll_cage", name_key: "chain-e-unit-roll-cage-name", inner_cm: (95, 95, 160), empty_g: 40_000, footprint_cm: (100, 100)),
+    UnitKind(id: "container_20", name_key: "chain-e-unit-container-20-name", inner_cm: (590, 235, 239), empty_g: 2_200_000, footprint_cm: (606, 244)),
+]

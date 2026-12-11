@@ -30,6 +30,8 @@ pub struct Args {
     pub firms: u32,
     /// Animation gallery: this many walking figures instead of the clip grid (load test).
     pub crowd: Option<u32>,
+    /// World view: draw the shipment chain from this fixture instead of the game.
+    pub chain_fixture: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +64,7 @@ impl Default for Args {
             citizens: None,
             firms: 4,
             crowd: None,
+            chain_fixture: None,
         }
     }
 }
@@ -119,6 +122,7 @@ impl Args {
                     }
                 }
                 "--crowd" => a.crowd = Some(value()?.parse().map_err(|e| format!("--crowd: {e}"))?),
+                "--chain-fixture" => a.chain_fixture = Some(value()?.into()),
                 other => return Err(format!("unknown option {other}")),
             }
         }

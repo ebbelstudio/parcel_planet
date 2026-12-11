@@ -1,0 +1,10 @@
+// Spur H der Sendungskette: öffentliche Reederei, Bahn und Fluglinie mit Fahrplan und Preisen,
+// dazu die Windstärke, ab der Kräne in Häfen und Terminals stillstehen. Platzhalterwerte bis Spur H sie einstellt.
+ShippingBalance(
+    carriers: [
+        (mode: sea, departures_per_week: 2, cutoff_minutes: 240, slot_cents_per_100km: 20_000, handling_cents: 5_000),
+        (mode: rail, departures_per_week: 7, cutoff_minutes: 120, slot_cents_per_100km: 15_000, handling_cents: 3_000),
+        (mode: air, departures_per_week: 7, cutoff_minutes: 180, slot_cents_per_100km: 90_000, handling_cents: 8_000),
+    ],
+    crane_stop_wind_kmh: 72,
+)

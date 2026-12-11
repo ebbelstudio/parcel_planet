@@ -16,6 +16,7 @@ pub mod agents;
 pub mod anim;
 pub mod blocks;
 pub mod build_grid;
+pub mod chain;
 pub mod clouds;
 pub mod globe_view;
 pub mod planet_tiles;
@@ -316,6 +317,7 @@ impl Plugin for WorldPlugin {
                     (build_grid::keys, build_grid::pointer, build_grid::update).chain().after(camera::place),
                     globe_view::follow_distance.after(camera::place).after(daylight::update),
                     sky::update.after(globe_view::follow_distance),
+                    contact_shadows_by_distance,
                     (map_marks::build, map_marks::update).chain().after(camera::place).after(minimap::rebuild),
                     (clouds::keys, clouds::follow_weather, clouds::update).chain().after(camera::place).run_if(resource_exists::<clouds::Clouds>),
                     planet_tiles::update.after(camera::place),
@@ -486,6 +488,26 @@ fn grid_area(grid: &HeightGrid, frame: WorldFrame) -> (Vec2, Vec2) {
 /// Contact shadows of the world cameras, as the style sets them.
 fn contact_shadows(style: &WorldStyle) -> Option<bevy::pbr::ContactShadows> {
     style.contact_shadows.map(|(length, linear_steps, thickness)| bevy::pbr::ContactShadows { linear_steps, thickness, length })
+}
+
+/// Whether contact shadows are traced at a camera distance.
+fn contact_shadows_at(style: &WorldStyle, distance_m: f32) -> bool {
+    style.contact_shadows.is_some() && distance_m <= style.contact_shadows_until_m
+}
+
+/// Traces contact shadows only as far as they can be seen.
+fn contact_shadows_by_distance(
+    style: Res<WorldStyle>,
+    cams: Query<&camera::CityCamera>,
+    mut sun: Query<&mut DirectionalLight, With<daylight::Sun>>,
+) {
+    let Ok(cam) = cams.single() else { return };
+    let on = contact_shadows_at(&style, cam.distance_m);
+    for mut light in &mut sun {
+        if light.contact_shadows_enabled != on {
+            light.contact_shadows_enabled = on;
+        }
+    }
 }
 
 fn lens(
@@ -1929,6 +1951,15 @@ mod tests {
 
     fn row_plot() -> plots::Plot {
         plots::Plot { attached: true, house: Some(((0.0, 0.0), 8.0, 12.0)), ..Default::default() }
+    }
+
+    #[test]
+    fn contact_shadows_are_traced_only_near_the_ground() {
+        let mut style = WorldStyle::builtin().unwrap();
+        assert!(contact_shadows_at(&style, 40.0));
+        assert!(!contact_shadows_at(&style, style.contact_shadows_until_m + 1.0));
+        style.contact_shadows = None;
+        assert!(!contact_shadows_at(&style, 40.0));
     }
 
     #[test]

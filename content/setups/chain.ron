@@ -1,0 +1,12 @@
+// Testwelten der Sendungskette (docs/specs/sendungskette.md, Spur 0). Nur für Tests:
+// jede Welt ist das Paar aus Setup und festem Startwert. Die Startwerte stehen als
+// Konstanten in crates/sim/src/chain/testkit.rs (CITY_SEED, TWO_CITIES_SEED, TWO_STATES_SEED)
+// und hier als Kommentar. Größen sind VORSCHLAG der Abnahme (spur-0.md 0-62 bis 0-66).
+[
+    // Eine Stadt mit 300 Einwohnern (Spuren A, B, C, K). Startwert 3 (testkit.rs CITY_SEED).
+    Setup(id: "chain_city", name_key: "setup-chain-city-name", worldgen: "default", planet: "test", cities: 1, citizens: 300, start_capital_cents: 5_000_000, world_wealth: 0),
+    // Zwei Städte im selben Staat (Spuren G, O). Startwert 1 (TWO_CITIES_SEED).
+    Setup(id: "chain_two_cities", name_key: "setup-chain-two-cities-name", worldgen: "default", planet: "test", cities: 2, citizens: 600, start_capital_cents: 5_000_000, world_wealth: 0, countries: Some(1)),
+    // Zwei Staaten mit je zwei Städten und Häfen (Spuren H, I). Startwert 1 (TWO_STATES_SEED); Straße, Bahn, See und Luft zwischen den Staaten.
+    Setup(id: "chain_two_states", name_key: "setup-chain-two-states-name", worldgen: "default", planet: "test", cities: 4, citizens: 600, start_capital_cents: 5_000_000, world_wealth: 0),
+]
