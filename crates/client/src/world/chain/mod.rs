@@ -221,9 +221,12 @@ fn queue_spots(world: &World, style: &ChainStyle, fixture: &Fixture, real: impl 
         let (Some(id), Some(b)) = (site.site, site.building.and_then(|b| real(b.0))) else { continue };
         let Some(door) = door_frame(world, b) else { continue };
         let line = queue_line(site.queue.len(), q.first_m, q.spacing_m, q.max_straight);
-        for (place, (citizen, p)) in site.queue.iter().zip(line).enumerate() {
-            // everyone in the line faces the door
-            let at = Transform::from_translation(door.transform_point(p)).with_rotation(door.rotation * Quat::from_rotation_y(std::f32::consts::PI));
+        for (place, citizen) in site.queue.iter().enumerate() {
+            let p = line[place];
+            // the first faces the door, every next one the back of the one ahead
+            let ahead = if place == 0 { p - Vec3::Z } else { line[place - 1] };
+            let d = ahead - p;
+            let at = Transform::from_translation(door.transform_point(p)).with_rotation(door.rotation * Quat::from_rotation_y(d.x.atan2(d.z)));
             out.push(QueueSpot { site: id.0, building: b, place, citizen: u64::from(citizen.0), at, holds: false });
         }
     }
