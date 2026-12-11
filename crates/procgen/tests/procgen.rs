@@ -1672,3 +1672,14 @@ fn the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc() {
         assert!(d >= r - 1e-3, "{p:?}");
     }
 }
+
+#[test]
+fn parcel_locker_doors_carry_the_firm_colour() {
+    let slot = kit().slot("firm_primary");
+    for (name, m) in [("locker", procgen::street::parcel_locker(kit(), 5)), ("module", procgen::street::locker_module(kit(), false, 0))] {
+        let doors = m.colors.iter().filter(|c| **c == slot).count();
+        assert!(doors >= 36, "{name}: {doors} door vertices in the firm colour");
+        // frame, roof and plinth stay as they are
+        assert!(m.colors.iter().any(|c| *c == kit().color("streetkit.locker_frame")), "{name}");
+    }
+}

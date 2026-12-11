@@ -24,7 +24,7 @@
         "postkit.letters": "light",
         "container.inside": "shadow",
         "container.floor": "wood",
-        "streetkit.locker": "mustard",
+        "streetkit.locker": "firm_primary",
         "streetkit.locker_frame": "wood",
         "streetkit.locker_roof": "rock",
         "streetkit.locker_console": "concrete",
