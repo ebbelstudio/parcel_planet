@@ -214,7 +214,7 @@ pub(crate) fn find_connections(g: &Game) -> Vec<Connection> {
         if countries.last() != Some(&cb) {
             countries.push(cb);
         }
-        let minutes = net.seconds(e).div_ceil(60);
+        let minutes = (net.seconds(e).max(0) as u64).div_ceil(60);
         let mode = mode_of(e.mode);
         for (from, to, path) in [
             (a, b, countries.clone()),
