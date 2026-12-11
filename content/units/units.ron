@@ -5,13 +5,13 @@
 // Platz wie ein Paket M (Spec, Abschnitt Sortierung). Der Rollbehälter steht auf 1 × 1 m.
 // Kein Luftfrachtcontainer: der kommt laut Spec später.
 [
-    UnitKind(id: "letter_crate", name_key: "chain-e-unit-letter-crate-name",
+    UnitKind(id: "letter_crate", name_key: "chain-e-unit-letter-crate-name", desc_key: Some("chain-e-unit-letter-crate-desc"),
         inner_mm: (480, 230, 230), outer_mm: (500, 250, 250), empty_g: 1_500, footprint_mm: (500, 250),
         holds: [Letters], letters: 300),
-    UnitKind(id: "roll_cage", name_key: "chain-e-unit-roll-cage-name",
+    UnitKind(id: "roll_cage", name_key: "chain-e-unit-roll-cage-name", desc_key: Some("chain-e-unit-roll-cage-desc"),
         inner_mm: (1000, 1000, 1500), outer_mm: (1000, 1000, 1750), empty_g: 40_000, footprint_mm: (1000, 1000),
         holds: [Parcels, Unit("letter_crate")]),
-    UnitKind(id: "container_20", name_key: "chain-e-unit-container-20-name",
+    UnitKind(id: "container_20", name_key: "chain-e-unit-container-20-name", desc_key: Some("chain-e-unit-container-20-desc"),
         inner_mm: (5900, 2350, 2375), outer_mm: (6058, 2438, 2591), empty_g: 2_200_000, footprint_mm: (6058, 2438),
         holds: [Parcels, Unit("roll_cage")]),
 ]
