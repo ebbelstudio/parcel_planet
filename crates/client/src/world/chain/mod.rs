@@ -254,7 +254,7 @@ fn wants(world: &World, chain: &mut ChainView) -> (Vec<Want>, Vec<QueueSpot>) {
         }
     };
     let mut queues = match &fixture {
-        Some(f) => queue_spots(world, &chain.style, f, &real),
+        Some(f) => queue_spots(world, &chain.style, f, real),
         // lines of the game: the figures of the agents, once site.info has bodies
         None => Vec::new(),
     };
