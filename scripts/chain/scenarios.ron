@@ -67,9 +67,9 @@
         criteria: ["S-39"],
         waits_for: [Gate(track: 'H', name: "voyage.list"), Gate(track: 'G', name: "route.table")]),
     // Inselstaat
-    Scenario(name: "variant_04", world: "chain_island", seed: 0, start: "saves/variant_04.save", tracks: "0GH", stage: Integration, limit_s: 15, days: 3, state: Pending,
+    Scenario(name: "variant_04", world: "chain_island", seed: 2, start: "saves/variant_04.save", tracks: "0GH", stage: Integration, limit_s: 15, days: 3, state: Pending,
         criteria: ["S-40"],
-        waits_for: [Gate(track: '0', name: "setup:chain_island"), Gate(track: 'G', name: "route.table"), Gate(track: 'G', name: "line.set")]),
+        waits_for: [Gate(track: 'G', name: "route.table"), Gate(track: 'G', name: "line.set")]),
     // Online-Händler an Endkunde
     Scenario(name: "variant_05", world: "chain_city", seed: 3, start: "saves/variant_05.save", tracks: "AEI", stage: Integration, limit_s: 15, days: 1, state: Pending,
         criteria: ["S-41"],
@@ -119,9 +119,9 @@
         criteria: ["S-52"],
         waits_for: [Gate(track: 'C', name: "tour.info"), Gate(track: 'A', name: "citizen.parcels")]),
     // Zielstaat ohne Staatspost
-    Scenario(name: "incident_07", world: "chain_island", seed: 0, start: "saves/incident_07.save", tracks: "0AB", stage: Integration, limit_s: 15, days: 1, state: Pending,
+    Scenario(name: "incident_07", world: "chain_island", seed: 2, start: "saves/incident_07.save", tracks: "0AB", stage: Integration, limit_s: 15, days: 1, state: Pending,
         criteria: ["S-53"],
-        waits_for: [Gate(track: '0', name: "setup:chain_island"), Gate(track: 'A', name: "chain.stats")]),
+        waits_for: [Gate(track: 'A', name: "chain.stats")]),
     // Pleite der Staatspost mitten im Lauf
     Scenario(name: "incident_08", world: "chain_two_states", seed: 1, start: "saves/incident_08.save", tracks: "AGO", stage: Integration, limit_s: 15, days: 3, state: Pending,
         criteria: ["S-54"],
