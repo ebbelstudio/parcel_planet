@@ -56,6 +56,10 @@ const IMPLEMENTED: &[&str] = &[
     "build.plan",
     "template.list",
     "blueprint.site",
+    // track E
+    "sortplan.set",
+    "site.sortplan",
+    "unit.info",
 ];
 
 fn new_game() -> Game {

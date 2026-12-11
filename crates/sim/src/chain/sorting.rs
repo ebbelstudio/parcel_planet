@@ -48,7 +48,8 @@ use content::ContentSet;
 use content::types::{GridPart, GridRole};
 use flow::{ItemId, Move, Network, SegmentId, SegmentParams};
 use protocol::chain::{
-    ChuteAssignment, ChuteTarget, Conveyance, Label, Place, SortplanView, UnitStatus,
+    ChuteAssignment, ChuteRow, ChuteTarget, CompartmentRow, Conveyance, Dock, Label, Place, SetBy,
+    SortplanView, UnitStatus,
 };
 use protocol::ids::{GridPartId, UnitKindId};
 use protocol::{
@@ -528,6 +529,7 @@ impl Plant {
         Place::Part {
             site: self.site,
             part: self.segs[seg as usize].part,
+            offset_dm: 0,
         }
     }
 
@@ -536,6 +538,7 @@ impl Plant {
         Place::Part {
             site: self.site,
             part: self.gates.first().map_or(PartNo(0), |g| g.part),
+            offset_dm: 0,
         }
     }
 }
@@ -771,12 +774,12 @@ fn feed(plant: &mut Plant, units_state: &mut units::UnitsState, content: &Conten
             for u in w.units {
                 if let Some(unit) = units_state.units.get_mut(&u) {
                     unit.state = UnitStatus::Closed;
-                    unit.at = Place::Part { site, part };
+                    unit.at = Place::Part { site, part, offset_dm: 0 };
                     unit.site = site;
                 }
                 out.push((
                     rule("sorting.unload"),
-                    Event::UnitUnloaded { unit: u, site, from: Conveyance::Vehicle(w.vehicle) },
+                    Event::UnitUnloaded { unit: u, at: Dock::Site(site), from: Conveyance::Vehicle(w.vehicle) },
                 ));
                 plant.gates[gi].units.push_back(u);
             }
@@ -852,7 +855,7 @@ fn open_unit(plant: &mut Plant, units_state: &mut units::UnitsState, u: UnitId, 
     }
     for c in inner {
         if let Some(cu) = units_state.units.get_mut(&c) {
-            cu.at = Place::Part { site, part: plant.gates.get(gate.unwrap_or(0)).map_or(PartNo(0), |g| g.part) };
+            cu.at = Place::Part { site, part: plant.gates.get(gate.unwrap_or(0)).map_or(PartNo(0), |g| g.part), offset_dm: 0 };
             cu.site = site;
         }
         plant.crates.push_back(c);
@@ -1078,7 +1081,7 @@ pub fn load(g: &mut Game, site: SiteId, target: ChuteTarget, vehicle: VehicleId,
         u.state = UnitStatus::Loaded;
         u.at = Place::Vehicle(vehicle);
         taken.push(*id);
-        out.push((cause.clone(), Event::UnitLoaded { unit: *id, site, into: Conveyance::Vehicle(vehicle) }));
+        out.push((cause.clone(), Event::UnitLoaded { unit: *id, at: Dock::Site(site), into: Conveyance::Vehicle(vehicle) }));
         false
     });
     taken
@@ -1163,7 +1166,9 @@ pub(crate) fn cmd_sortplan_set(g: &mut Game, cx: &mut Cx, site: SiteId, chutes: 
 pub(crate) fn query_site_sortplan(g: &Game, args: &Value) -> Result<Value, QueryError> {
     let site = SiteId(crate::query::arg_u64(args, "site")? as u32);
     let Some(p) = g.state.chain.sorting.plants.get(&site) else {
-        return Err(QueryError::NotFound { kind: "site", id: u64::from(site.0) });
+        // a site without a sorting plant has an empty plan
+        let view = SortplanView { implemented: true, site: Some(site), chutes: Vec::new(), compartments: Vec::new() };
+        return Ok(serde_json::to_value(view).expect("views serialize"));
     };
     let view = SortplanView {
         implemented: true,
@@ -1172,7 +1177,19 @@ pub(crate) fn query_site_sortplan(g: &Game, args: &Value) -> Result<Value, Query
             .chutes
             .iter()
             .enumerate()
-            .filter_map(|(i, c)| c.target.map(|target| ChuteAssignment { chute: ChuteId(i as u16 + 1), target }))
+            .filter_map(|(i, c)| {
+                c.target.map(|target| ChuteRow {
+                    chute: ChuteId(i as u16 + 1),
+                    target,
+                    set_by: if c.by_player { SetBy::Player } else { SetBy::Dispatcher },
+                })
+            })
+            .collect(),
+        compartments: p
+            .compartments
+            .iter()
+            .enumerate()
+            .filter_map(|(i, c)| c.target.map(|target| CompartmentRow { compartment: i as u16 + 1, target }))
             .collect(),
     };
     Ok(serde_json::to_value(view).expect("views serialize"))
@@ -1181,5 +1198,4 @@ pub(crate) fn query_site_sortplan(g: &Game, args: &Value) -> Result<Value, Query
 // Events of this track: `parcel.scanned`, `parcel.missorted`, `parcel.sorted`, `sortplan.changed`.
 
 #[cfg(test)]
-#[path = "sorting_tests.rs"]
 mod tests;

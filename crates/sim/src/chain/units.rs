@@ -22,7 +22,7 @@
 //! vanish otherwise; empty ones travel back on return trips
 //! ([`plan_return`]).
 
-use super::{Out, stub};
+use super::Out;
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
@@ -356,16 +356,25 @@ pub(crate) fn check(g: &Game, out: &mut Vec<InvariantViolation>) {
 pub(crate) fn query_unit_info(g: &Game, args: &Value) -> Result<Value, QueryError> {
     let id = UnitId(crate::query::arg_u64(args, "unit")?);
     let Some(u) = g.state.chain.units.units.get(&id) else {
-        return stub::<UnitInfoView>(args, &["unit"]);
+        let view = UnitInfoView { implemented: true, ..UnitInfoView::default() };
+        return Ok(serde_json::to_value(view).expect("views serialize"));
     };
+    let data = &g.content.chain.units;
+    let cells_total = data.get(&u.kind).map_or(0, |k| cells_inside(k, data.sorting.cell_mm));
     let view = UnitInfoView {
         implemented: true,
         unit: Some(u.id),
+        firm: Some(u.firm),
         kind: Some(u.kind.clone()),
         state: Some(u.state),
         target: u.target,
         at: Some(u.at),
         parcels: u.parcels.clone(),
+        cells_used: u.cells_used,
+        cells_total,
+        letters: u.letters,
+        units: u.units.clone(),
+        sequenced: u.sequenced,
     };
     Ok(serde_json::to_value(view).expect("views serialize"))
 }
@@ -383,6 +392,7 @@ mod tests {
         UnitKind {
             id: UnitKindId(id.into()),
             name_key: String::new(),
+            desc_key: None,
             inner_mm: inner,
             outer_mm: outer,
             empty_g: 1,

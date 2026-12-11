@@ -465,7 +465,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Sortierung und Behälter (Spur E, erster Stand)
 - Thread: Spur E Sortierung und Behälter
 - Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-e.md`
-- Dateien: `crates/sim/src/chain/sorting.rs`, `crates/sim/src/chain/sorting_tests.rs`, `crates/sim/src/chain/units.rs`, `crates/content/src/chain/units.rs`, `content/units/units.ron`, `balance/sorting.ron`, Spur-E-Teile in `content/grid_parts/chain.ron`
+- Dateien: `crates/sim/src/chain/sorting.rs`, `crates/sim/src/chain/sorting/tests.rs`, `crates/sim/src/chain/units.rs`, `crates/content/src/chain/units.rs`, `content/units/units.ron`, `balance/sorting.ron`, Spur-E-Teile in `content/grid_parts/chain.ron`
 - Darf nicht kaputtgehen: jede Sendung wird am Scanner genau einmal gelesen, das Ergebnis folgt nur aus Sendung, Bauteil, Startwert und Etikett; nicht gelesene laufen über die Nachkontrolle und halten gelesene nicht auf; jede Sendung landet in genau einem Behälter ihres Ziels; Behälter entstehen und verschwinden nicht im Lauf; Entladen folgt Durchsatz und Personal; fehlende Behälter, fehlende Rutsche oder fehlendes Personal stauen, verlieren aber nichts; ein Standort ohne Arbeit rechnet nichts.
 - Wächter: `e14_e15_e18_every_parcel_is_scanned_once_by_the_pure_roll`, `e13_e32_e59_all_shipments_reach_their_own_chute`, `e07_e33_e38_e73_every_shipment_ends_in_one_container_of_its_destination`, `e10_e42_unloading_follows_throughput_and_staff`, `e19_e43_unstaffed_manual_check_holds_only_the_unread`, `e39_missing_cages_back_up_the_chutes`, `e04_room_is_counted_in_cells`, `e08_self_check_finds_broken_containers`
 

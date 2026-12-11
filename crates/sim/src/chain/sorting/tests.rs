@@ -271,6 +271,8 @@ fn e10_e42_unloading_follows_throughput_and_staff() {
     let tick_span = |half: bool| -> u64 {
         let c = content();
         let mut w = world();
+        // V1 alone: the other gates would share the scanner with it
+        w.plant.yard.truncate(1);
         if half {
             w.plant.set_staff(GATE1, 1);
         }
