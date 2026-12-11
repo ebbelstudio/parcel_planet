@@ -265,6 +265,33 @@ pub struct Game {
 }
 
 /// Collects events with running ids for one tick.
+/// Add a firm with default prices and its start capital from the mint.
+fn push_firm(
+    firms: &mut Vec<Firm>,
+    ledger: &mut Ledger,
+    content: &ContentSet,
+    services: &[ServiceRef],
+    default_tier: &PriceTierId,
+    name: String,
+    home_city: CityId,
+    capital: Cents,
+) -> FirmId {
+    let id = FirmId(firms.len() as u32);
+    firms.push(Firm {
+        id,
+        name,
+        home_city,
+        prices: services
+            .iter()
+            .map(|s| (s.clone(), default_tier.clone()))
+            .collect(),
+        vehicles: Vec::new(),
+        stats: FirmStats::new(content.balance.ranking.window_days),
+    });
+    ledger.transfer(&Account::Mint, &Account::Firm(id), capital);
+    id
+}
+
 struct Emitter<'a> {
     next_id: &'a mut u64,
     tick: Tick,
@@ -378,20 +405,19 @@ impl Game {
             .chain(content.add_ons.keys().cloned().map(ServiceRef::AddOn))
             .collect();
         for f in 0..settings.firms {
-            let id = FirmId(f);
             let home_city = CityId((f % u32::from(cities)) as u16);
             let name = world::generate_name(&mut name_rng, wg);
-            state.firms.push(Firm {
-                id,
-                name: name.clone(),
+            let capital = Cents(setup.start_capital_cents);
+            let id = push_firm(
+                &mut state.firms,
+                &mut state.ledger,
+                &content,
+                &services,
+                &default_tier,
+                name.clone(),
                 home_city,
-                prices: services
-                    .iter()
-                    .map(|s| (s.clone(), default_tier.clone()))
-                    .collect(),
-                vehicles: Vec::new(),
-                stats: FirmStats::new(content.balance.ranking.window_days),
-            });
+                capital,
+            );
             let founded = em.emit(
                 Cause::WorldGen,
                 Event::FirmFounded {
@@ -400,10 +426,6 @@ impl Game {
                     name,
                 },
             );
-            let capital = Cents(setup.start_capital_cents);
-            state
-                .ledger
-                .transfer(&Account::Mint, &Account::Firm(id), capital);
             em.emit(
                 Cause::Event { id: founded },
                 Event::MoneyTransferred {
@@ -431,7 +453,9 @@ impl Game {
             let day = game.local.day(city, Tick::ZERO);
             game.schedule_day(c, day, Tick::ZERO);
         }
-        crate::chain::world_generated(&mut game);
+        let mut chain_out = Vec::new();
+        crate::chain::world_generated(&mut game, &mut chain_out);
+        game.emit_chain(Tick::ZERO, chain_out, &mut events);
         Ok((game, events))
     }
 
@@ -716,6 +740,9 @@ impl Game {
         if firm.index() >= self.state.firms.len() {
             return Err(Reject::new(RejectCode::UnknownFirm).arg("firm", i64::from(firm.0)));
         }
+        if crate::chain::insolvency::is_liquidated(self, firm) {
+            return Err(Reject::new(RejectCode::CommandFirmLiquidated).arg("firm", i64::from(firm.0)));
+        }
         let cause = Cause::Command { firm, seq: env.seq };
         let mut events = Vec::new();
         let tick = self.state.tick;
@@ -907,6 +934,90 @@ impl Game {
             }
         }
         Ok(events)
+    }
+
+    /// Book money from one account to another and report it with
+    /// `money.transferred`. A citizen's money is their column
+    /// `Citizens::wealth_cents`, everything else the ledger. Checks nothing:
+    /// the caller has refused what the payer cannot afford.
+    #[allow(dead_code, reason = "the interface of the chain's tracks (B, H, I, K, O)")]
+    pub(crate) fn book(
+        &mut self,
+        from: Account,
+        to: Account,
+        amount: Cents,
+        reason: MoneyReason,
+        cause: Cause,
+        out: &mut crate::chain::Out,
+    ) {
+        for (account, sign) in [(&from, -1), (&to, 1)] {
+            match account {
+                Account::Citizen(c) => {
+                    self.state.citizens.wealth_cents[c.0 as usize] += sign * amount.0
+                }
+                other => self.state.ledger.add(other.clone(), Cents(sign * amount.0)),
+            }
+        }
+        out.push((
+            cause,
+            Event::MoneyTransferred {
+                from,
+                to,
+                amount,
+                reason,
+            },
+        ));
+    }
+
+    /// Found a new firm while the game runs (track O: a new state post);
+    /// start capital from the mint.
+    #[allow(dead_code, reason = "the interface of track O")]
+    pub(crate) fn found_firm(
+        &mut self,
+        name: String,
+        home_city: CityId,
+        capital: Cents,
+        cause: Cause,
+    ) -> (FirmId, crate::chain::Out) {
+        let content = self.content.clone();
+        let services: Vec<ServiceRef> = content
+            .parcel_tiers
+            .keys()
+            .cloned()
+            .map(ServiceRef::Parcel)
+            .chain(content.add_ons.keys().cloned().map(ServiceRef::AddOn))
+            .collect();
+        let default_tier = content.balance.prices.default_tier.clone();
+        let id = push_firm(
+            &mut self.state.firms,
+            &mut self.state.ledger,
+            &content,
+            &services,
+            &default_tier,
+            name.clone(),
+            home_city,
+            capital,
+        );
+        let out = vec![
+            (
+                cause.clone(),
+                Event::FirmFounded {
+                    firm: id,
+                    home_city,
+                    name,
+                },
+            ),
+            (
+                cause,
+                Event::MoneyTransferred {
+                    from: Account::Mint,
+                    to: Account::Firm(id),
+                    amount: capital,
+                    reason: MoneyReason::StartCapital,
+                },
+            ),
+        ];
+        (id, out)
     }
 
     /// Country of a firm's home city: its licence there is never at risk.
@@ -1486,6 +1597,17 @@ impl Game {
                             purpose,
                         },
                     );
+                }
+                let mut chain_out = Vec::new();
+                crate::chain::citizen_arrived(
+                    self,
+                    CitizenId(c),
+                    BuildingId(at),
+                    tick,
+                    &mut chain_out,
+                );
+                if !chain_out.is_empty() {
+                    self.emit_chain(tick, chain_out, events);
                 }
                 match purpose {
                     CitizenActivity::Work => {

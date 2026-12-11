@@ -10,8 +10,8 @@
 use crate::game::{Game, GameError};
 use content::ContentSet;
 use protocol::{
-    COMMAND_VERSION, CityId, Command, CommandEnvelope, CommandOutcome, Event, FirmId,
-    GameSettings, LotId, Reject, SetupId,
+    Account, COMMAND_VERSION, Cause, Cents, CityId, Command, CommandEnvelope, CommandOutcome,
+    Event, FirmId, GameSettings, LotId, MoneyReason, Reject, SetupId,
 };
 use serde_json::json;
 use std::sync::Arc;
@@ -101,4 +101,23 @@ pub fn with_lot(game: &mut Game, firm: FirmId, city: CityId, drag: [i64; 4]) -> 
             .expect("lot.buy reports lot.bought")),
         CommandOutcome::Rejected { reject } => Err(reject),
     }
+}
+
+/// Book money as a track would (`Game::book`); returns the events.
+pub fn book(game: &mut Game, from: Account, to: Account, amount: Cents, reason: MoneyReason) -> Vec<Event> {
+    let mut out = Vec::new();
+    game.book(from, to, amount, reason, Cause::WorldGen, &mut out);
+    out.into_iter().map(|(_, e)| e).collect()
+}
+
+/// Found a firm while the game runs (`Game::found_firm`); returns its id
+/// and the events.
+pub fn found_firm(game: &mut Game, name: &str, home_city: CityId, capital: Cents) -> (FirmId, Vec<Event>) {
+    let (id, out) = game.found_firm(name.to_string(), home_city, capital, Cause::WorldGen);
+    (id, out.into_iter().map(|(_, e)| e).collect())
+}
+
+/// Mark a firm as wound up (track O decides when; tests only).
+pub fn liquidate(game: &mut Game, firm: FirmId) {
+    game.state.chain.insolvency.liquidated.insert(firm);
 }

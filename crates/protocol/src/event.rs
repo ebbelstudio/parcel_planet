@@ -4,8 +4,11 @@
 //! to events only, never to internal state changes.
 
 use crate::chain::{
-    AcceptRefusal, BrandStyle, BuildOn, ChuteTarget, Condition, Conveyance, DeliveryKind, Label,
-    LoyaltyReason, Occasion, PaintScope, Party, Place, RentKind, Shift, TransportMode,
+    AcceptRefusal, AuctionAsset, BackReason, BrandStyle, BreachReason, BuildOn, ChuteTarget,
+    Condition, ContractEndReason, Conveyance, DeliveryKind, DismissReason, Dock, HandoverRefusal,
+    Label, LeftBehindReason, LineCancelReason, LoyaltyHolder, LoyaltyReason, Occasion, PaintScope,
+    Party, Place, RentKind, Shift, SiteRole, StopCounts, StopOutcome, TourEndReason,
+    TourHoldReason, TransportMode, TrustReason,
 };
 use crate::command::ServiceRef;
 use crate::ids::*;
@@ -48,6 +51,11 @@ pub enum Account {
     Mint,
     /// Treasury of a country: licence prices and fees.
     Country(CountryId),
+    /// A city as landlord of counter pitches and street pitches
+    /// (Entscheidungen 12 and 15).
+    Landlord(CityId),
+    /// A shop or business; may go negative until the economy is simulated.
+    Business(BuildingId),
 }
 
 /// What a money transfer was for.
@@ -74,6 +82,9 @@ pub enum MoneyReason {
     Penalty,
     Refund,
     Construction,
+    CarrierPenalty,
+    StateAid,
+    AuctionProceeds,
 }
 
 /// Why a postal licence was warned or revoked.
@@ -307,6 +318,7 @@ pub enum Event {
         at: Place,
         carrier: FirmId,
         thief: CitizenId,
+        service: FirmId,
     },
     #[serde(rename = "parcel.damaged")]
     ParcelDamaged {
@@ -337,13 +349,13 @@ pub enum Event {
     #[serde(rename = "unit.loaded")]
     UnitLoaded {
         unit: UnitId,
-        site: SiteId,
+        at: Dock,
         into: Conveyance,
     },
     #[serde(rename = "unit.unloaded")]
     UnitUnloaded {
         unit: UnitId,
-        site: SiteId,
+        at: Dock,
         from: Conveyance,
     },
     #[serde(rename = "tour.started")]
@@ -357,18 +369,34 @@ pub enum Event {
         tour: TourId,
         stop: u16,
         parcels: u32,
+        outcome: StopOutcome,
+        counts: StopCounts,
     },
     /// `left_over`: shipments that did not fit or were not reached.
     #[serde(rename = "tour.ended")]
-    TourEnded { tour: TourId, left_over: u32 },
+    TourEnded {
+        tour: TourId,
+        left_over: u32,
+        reason: TourEndReason,
+        missed_stops: u16,
+    },
     #[serde(rename = "line.departed")]
     LineDeparted {
         line: LineId,
         vehicle: VehicleId,
+        driver: CitizenId,
         units: u32,
+        late_ticks: u32,
+        left_behind: Vec<UnitId>,
     },
     #[serde(rename = "line.arrived")]
-    LineArrived { line: LineId, vehicle: VehicleId },
+    LineArrived {
+        line: LineId,
+        vehicle: VehicleId,
+        site: SiteId,
+        units: u32,
+        late_ticks: u32,
+    },
     #[serde(rename = "voyage.departed")]
     VoyageDeparted {
         voyage: VoyageId,
@@ -412,9 +440,11 @@ pub enum Event {
     },
     #[serde(rename = "loyalty.changed")]
     LoyaltyChanged {
-        citizen: CitizenId,
+        holder: LoyaltyHolder,
         firm: FirmId,
         change: i32,
+        old: i32,
+        new: i32,
         reason: LoyaltyReason,
     },
     // accepted commands of the chain
@@ -548,6 +578,208 @@ pub enum Event {
     BuildCancelled { firm: FirmId, on: BuildOn },
     #[serde(rename = "site.hours_set")]
     SiteHoursSet { site: SiteId, hours: Vec<Shift> },
+    // contract addendum 1
+    #[serde(rename = "staff.released")]
+    StaffReleased { site: SiteId, citizen: CitizenId },
+    /// A site will close for good at `closes`.
+    #[serde(rename = "site.closing")]
+    SiteClosing { site: SiteId, closes: Tick },
+    #[serde(rename = "site.roles_changed")]
+    SiteRolesChanged {
+        site: SiteId,
+        old: Vec<SiteRole>,
+        new: Vec<SiteRole>,
+    },
+    /// A customer waited too long and left the queue.
+    #[serde(rename = "counter.queue_left")]
+    CounterQueueLeft { site: SiteId, citizen: CitizenId },
+    /// A tour could not start.
+    #[serde(rename = "tour.held")]
+    TourHeld {
+        site: SiteId,
+        district: u16,
+        reason: TourHoldReason,
+    },
+    /// The recipient may pick the shipment up until `until`.
+    #[serde(rename = "parcel.ready_for_pickup")]
+    ParcelReadyForPickup {
+        parcel: ParcelId,
+        at: Place,
+        carrier: FirmId,
+        until: Tick,
+    },
+    /// A shipment came back from a tour into the store.
+    #[serde(rename = "parcel.back_in_store")]
+    ParcelBackInStore {
+        parcel: ParcelId,
+        at: Place,
+        carrier: FirmId,
+        reason: BackReason,
+    },
+    #[serde(rename = "unit.opened")]
+    UnitOpened { unit: UnitId, site: SiteId },
+    /// A trip of a line did not run.
+    #[serde(rename = "line.cancelled")]
+    LineCancelled { line: LineId, reason: LineCancelReason },
+    #[serde(rename = "line.relief_sent")]
+    LineReliefSent {
+        line: LineId,
+        vehicle: VehicleId,
+        broken_vehicle: VehicleId,
+    },
+    #[serde(rename = "line.removed")]
+    LineRemoved { line: LineId },
+    /// Few empty containers of a kind left at a site.
+    #[serde(rename = "unit.shortage")]
+    UnitShortage {
+        site: SiteId,
+        kind: UnitKindId,
+        empty: u16,
+    },
+    /// Shipments at a site have no route to their destination.
+    #[serde(rename = "route.unreachable")]
+    RouteUnreachable { site: SiteId, parcels: u32 },
+    #[serde(rename = "terminal.crane_stopped")]
+    TerminalCraneStopped {
+        city: CityId,
+        mode: TransportMode,
+        wind_bft: u8,
+    },
+    #[serde(rename = "terminal.crane_resumed")]
+    TerminalCraneResumed {
+        city: CityId,
+        mode: TransportMode,
+        wind_bft: u8,
+    },
+    #[serde(rename = "unit.left_behind")]
+    UnitLeftBehind {
+        unit: UnitId,
+        voyage: VoyageId,
+        reason: LeftBehindReason,
+    },
+    #[serde(rename = "contract.withdrawn")]
+    ContractWithdrawn { contract: ContractId },
+    /// Nobody accepted an offer in time.
+    #[serde(rename = "contract.expired")]
+    ContractExpired { contract: ContractId },
+    #[serde(rename = "contract.fulfilled")]
+    ContractFulfilled { contract: ContractId, day: u32 },
+    #[serde(rename = "contract.breached")]
+    ContractBreached {
+        contract: ContractId,
+        day: u32,
+        reason: BreachReason,
+    },
+    #[serde(rename = "contract.cancelled")]
+    ContractCancelled {
+        contract: ContractId,
+        reason: ContractEndReason,
+    },
+    #[serde(rename = "handover.proposed")]
+    HandoverProposed {
+        agreement: AgreementId,
+        firm: FirmId,
+        partner: FirmId,
+    },
+    /// Notice given; the agreement ends on `ends_day`.
+    #[serde(rename = "handover.cancelled")]
+    HandoverCancelled {
+        agreement: AgreementId,
+        ends_day: u32,
+    },
+    #[serde(rename = "handover.ended")]
+    HandoverEnded { agreement: AgreementId },
+    #[serde(rename = "handover.rejected")]
+    HandoverRejected {
+        parcel: ParcelId,
+        from: FirmId,
+        to: FirmId,
+        at: Place,
+        reason: HandoverRefusal,
+    },
+    #[serde(rename = "handover.postage_set")]
+    HandoverPostageSet {
+        firm: FirmId,
+        city: CityId,
+        enabled: bool,
+    },
+    #[serde(rename = "trust.changed")]
+    TrustChanged {
+        firm: FirmId,
+        country: CountryId,
+        change: i32,
+        reason: TrustReason,
+    },
+    /// A firm could not pay; the debt waits (Entscheidung 66).
+    #[serde(rename = "debt.opened")]
+    DebtOpened {
+        debt: DebtId,
+        debtor: Account,
+        creditor: Account,
+        amount: Cents,
+        reason: MoneyReason,
+    },
+    #[serde(rename = "debt.settled")]
+    DebtSettled {
+        debt: DebtId,
+        debtor: Account,
+        creditor: Account,
+        amount: Cents,
+        reason: MoneyReason,
+    },
+    #[serde(rename = "build.opening_removed")]
+    BuildOpeningRemoved { site: SiteId, opening: OpeningId },
+    #[serde(rename = "build.yard_removed")]
+    BuildYardRemoved { site: SiteId, yard: YardId },
+    #[serde(rename = "build.floor_removed")]
+    BuildFloorRemoved { site: SiteId, floor: FloorNo },
+    #[serde(rename = "template.deleted")]
+    TemplateDeleted { template: TemplateId },
+    #[serde(rename = "template.applied")]
+    TemplateApplied {
+        on: BuildOn,
+        template: TemplateId,
+        parts: u32,
+    },
+    #[serde(rename = "state_aid.granted")]
+    StateAidGranted {
+        country: CountryId,
+        firm: FirmId,
+        amount: Cents,
+        cash_before: Cents,
+    },
+    #[serde(rename = "firm.liquidated")]
+    FirmLiquidated { firm: FirmId, country: CountryId },
+    /// The state post of a country was wound up; its market is open.
+    #[serde(rename = "market.opened")]
+    MarketOpened { country: CountryId },
+    #[serde(rename = "auction.opened")]
+    AuctionOpened {
+        lot: AuctionLotId,
+        asset: AuctionAsset,
+        min_bid: Cents,
+        closes: Tick,
+    },
+    #[serde(rename = "auction.bid_placed")]
+    AuctionBidPlaced {
+        lot: AuctionLotId,
+        firm: FirmId,
+        amount: Cents,
+    },
+    #[serde(rename = "auction.sold")]
+    AuctionSold {
+        lot: AuctionLotId,
+        buyer: FirmId,
+        amount: Cents,
+    },
+    #[serde(rename = "auction.unsold")]
+    AuctionUnsold { lot: AuctionLotId },
+    #[serde(rename = "staff.dismissed")]
+    StaffDismissed {
+        citizen: CitizenId,
+        firm: FirmId,
+        reason: DismissReason,
+    },
 }
 
 impl Event {
@@ -625,6 +857,48 @@ impl Event {
             Event::BuildConfirmed { .. } => "build.confirmed",
             Event::BuildCancelled { .. } => "build.cancelled",
             Event::SiteHoursSet { .. } => "site.hours_set",
+            Event::StaffReleased { .. } => "staff.released",
+            Event::SiteClosing { .. } => "site.closing",
+            Event::SiteRolesChanged { .. } => "site.roles_changed",
+            Event::CounterQueueLeft { .. } => "counter.queue_left",
+            Event::TourHeld { .. } => "tour.held",
+            Event::ParcelReadyForPickup { .. } => "parcel.ready_for_pickup",
+            Event::ParcelBackInStore { .. } => "parcel.back_in_store",
+            Event::UnitOpened { .. } => "unit.opened",
+            Event::LineCancelled { .. } => "line.cancelled",
+            Event::LineReliefSent { .. } => "line.relief_sent",
+            Event::LineRemoved { .. } => "line.removed",
+            Event::UnitShortage { .. } => "unit.shortage",
+            Event::RouteUnreachable { .. } => "route.unreachable",
+            Event::TerminalCraneStopped { .. } => "terminal.crane_stopped",
+            Event::TerminalCraneResumed { .. } => "terminal.crane_resumed",
+            Event::UnitLeftBehind { .. } => "unit.left_behind",
+            Event::ContractWithdrawn { .. } => "contract.withdrawn",
+            Event::ContractExpired { .. } => "contract.expired",
+            Event::ContractFulfilled { .. } => "contract.fulfilled",
+            Event::ContractBreached { .. } => "contract.breached",
+            Event::ContractCancelled { .. } => "contract.cancelled",
+            Event::HandoverProposed { .. } => "handover.proposed",
+            Event::HandoverCancelled { .. } => "handover.cancelled",
+            Event::HandoverEnded { .. } => "handover.ended",
+            Event::HandoverRejected { .. } => "handover.rejected",
+            Event::HandoverPostageSet { .. } => "handover.postage_set",
+            Event::TrustChanged { .. } => "trust.changed",
+            Event::DebtOpened { .. } => "debt.opened",
+            Event::DebtSettled { .. } => "debt.settled",
+            Event::BuildOpeningRemoved { .. } => "build.opening_removed",
+            Event::BuildYardRemoved { .. } => "build.yard_removed",
+            Event::BuildFloorRemoved { .. } => "build.floor_removed",
+            Event::TemplateDeleted { .. } => "template.deleted",
+            Event::TemplateApplied { .. } => "template.applied",
+            Event::StateAidGranted { .. } => "state_aid.granted",
+            Event::FirmLiquidated { .. } => "firm.liquidated",
+            Event::MarketOpened { .. } => "market.opened",
+            Event::AuctionOpened { .. } => "auction.opened",
+            Event::AuctionBidPlaced { .. } => "auction.bid_placed",
+            Event::AuctionSold { .. } => "auction.sold",
+            Event::AuctionUnsold { .. } => "auction.unsold",
+            Event::StaffDismissed { .. } => "staff.dismissed",
         }
     }
 }

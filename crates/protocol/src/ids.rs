@@ -161,6 +161,16 @@ numeric_id!(
     TemplateId,
     u32
 );
+numeric_id!(
+    /// A lot of an auction after a liquidation.
+    AuctionLotId,
+    u32
+);
+numeric_id!(
+    /// A debt between two firms (Entscheidung 66).
+    DebtId,
+    u32
+);
 
 /// Error for a content id that breaks the naming rule.
 #[derive(Clone, Debug, PartialEq, Eq)]
