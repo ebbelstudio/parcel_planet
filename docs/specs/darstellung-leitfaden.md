@@ -47,6 +47,7 @@ Die Werte stehen in `crates/client/world-style.ron`, eingebaut von `crates/clien
 | `fill_rise_deg` | 15.0 | Fülllicht steigt um 15° an |
 | `tonemapping` | `"none"` | keine Tonkurve: sie machte Backstein und Putz grau und dunkel |
 | `contact_shadows` | `Some((0.6, 16, 0.25))` | Kontaktschatten der Kamera |
+| `contact_shadows_until_m` | 600.0 | Kontaktschatten nur bis 600 m Kameraabstand, etwa 6 ms je Bild [main, 1cc3ab3] |
 
 **Fülllicht.** `daylight::fill_rotation(sun_azimuth_deg, rise_deg)` stellt es gegenüber der Sonne auf (Azimut + 180°), von unten schräg nach oben und ohne Schatten. Das ist Absicht, kein Vorzeichenfehler: Es bildet das Licht nach, das das besonnte Pflaster zurückwirft. So hebt es Wände im Schatten und nimmt das Lila aus weißem Putz. Der Boden selbst bekommt davon nichts.
 
@@ -58,9 +59,9 @@ Gemessen auf 1024², als sRGB 0–255.
 
 | Fläche | Vorlage 05 | Client (Abnahme-Ansicht) | Blender-Szene |
 | --- | --- | --- | --- |
-| Gehweg in der Sonne | 227 201 187 (`#E3C9BB`) | 221 201 194 | 222 201 204 |
+| Gehweg in der Sonne | 227 200 191 (Feld `24:10:200:900`) | 221 201 194 | 222 201 204 |
 | Gehweg im Schatten | – | 104 95 128 | 104 96 129 |
-| weiße Wand im Schatten | 155 143 155 | – | 140 134 168 (mit Fülllicht) |
+| weiße Wand im Schatten | 155 143 155 | 155 142 161 (Messung des Zoom-Threads, sonnenabgewandte helle Fassade, focus 20/-10, yaw 20, 12 Uhr) | 140 134 168 (mit Fülllicht) |
 | Backstein im Schatten | nicht vermessen | – | 100 93 115 |
 
 ### Feste Abnahme-Ansicht des Clients [main]
@@ -103,7 +104,7 @@ Ergebnis in `tools/procgen-sheet/scenes/strasse-05.json`:
 
 **[main]** Häuser entstehen in `crates/procgen/src/building.rs` (ein Würfelwurf je Grundstück).
 
-**[Branch H]** Der Branch ersetzt das durch das Modul `crates/procgen/src/building/` mit `spec.rs`, `roll.rs`, `facade.rs`, `roof.rs` und `mod.rs`, dazu deklarative Hausbeschreibungen in `assets/pipeline/houses/haus_0N.ron`. Die Referenzhäuser haus_01 bis haus_05 stammen aus Referenz 05.
+**[Branch H]** Der Branch ersetzt das durch die Engine-Crate `engine/housekit/` (`spec.rs`, `roll.rs`, `facade.rs`, `roof.rs`, `lib.rs`; abhängig nur von meshkit, in procgen weitergereicht als `procgen::building`; welche Werte sie liest, steht in ihrer Crate-Doku), dazu deklarative Hausbeschreibungen in `assets/pipeline/houses/haus_0N.ron`. Die Referenzhäuser haus_01 bis haus_05 stammen aus Referenz 05.
 
 ### Beschreibung
 
@@ -345,7 +346,7 @@ In zsh werden Variablen nicht in Wörter zerlegt. Mehrere Felder für `measure_p
 - Häuserbaukasten, Vertex-AO der Häuser, `glazed`, Werkzeuge und Berichte liegen nur auf Branch H und warten auf Keiths Abnahme.
 - Pflaster B (`CobbleRowsLarge`, `paving.cobble` auf `pavement_warm`) liegt auf Branch P; in main ist `paving.cobble` noch `concrete`.
 - Pflaster im Spiel hat doppelt so viele dunkle Fugenpixel wie die Vorlage (12 % gegen 7 %), die dunkelsten Töne sind heller (105 gegen 84).
-- Weiße Wand im Schatten ist in der Szene kühler und dunkler als in der Vorlage (140 134 168 gegen 155 143 155). Es liegt am Licht, also beim Zoom-Thread.
+- Weiße Wand im Schatten: Der Client trifft die Vorlage (Messung des Zoom-Threads: 155 142 161 gegen 155 143 155, Ansicht focus 20/-10, yaw 20, 12 Uhr). Die Abweichung in der Blender-Vergleichsszene (140 134 168) liegt an deren Eichung (`street_compare.sh`), nicht am Client-Licht; die Szene ist an diesem Feld nachzueichen.
 - Abgerundete Gehwegecken an Parkbuchten fehlen als Bodenteil (Asset-Thread).
 - Baumkronen sind ein fremdes Modell. In Szene 05 stehen sie mit `scale` 0.72, das Modell selbst ist für die Vorlage zu groß.
 - Weiche Schattenkanten und die Auflösung der Schattenkarte im Straßenzoom sind offen (Zoom-Thread).
