@@ -481,3 +481,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/client/src/world/chain/`, `crates/client/chain-style.ron`, `crates/client/tests/fixtures/chain/`
 - Darf nicht kaputtgehen: die Darstellung liest das Spiel nur und sendet kein Kommando; keine Farbwerte im Code; Paketmaße aus procgen.ron; Pakete auf einer Schwelle überlappen nicht und das größere steht unten; jede Testdatei ist lesbar und stimmig.
 - Wächter: `chain_view_sends_no_commands`, `chain_view_has_no_colour_values`, `parcels_on_a_doorstep_stack_without_overlap`, `tier_sizes_come_from_the_kit_and_grow`, `every_fixture_reads_and_checks`
+
+## Güterzug und Portalhubwagen per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/freight.rs`
+- Darf nicht kaputtgehen: Lokomotive mit zwei gleichen Führerständen und Stromabnehmern über dem Dach, Räder aller Schienenfahrzeuge auf der Spurweite und auf Schienenoberkante; der Portalhubwagen fährt über eine Containerreihe und hebt einen Container über zwei gestapelte.
+- Wächter: `rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container`
