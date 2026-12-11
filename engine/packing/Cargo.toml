@@ -1,0 +1,13 @@
+[package]
+name = "packing"
+description = "Deterministic packing of boxes into a cell grid (cargo spaces, cages, containers): first fit with turning, no overlap, integers only, no game knowledge."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true

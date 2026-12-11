@@ -28,6 +28,7 @@ content.workspace = true
 planet.workspace = true
 grid.workspace = true
 blueprint.workspace = true
+packing.workspace = true
 flow.workspace = true
 timetable.workspace = true
 bots.workspace = true

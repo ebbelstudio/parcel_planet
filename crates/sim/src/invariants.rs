@@ -40,6 +40,10 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0013", "parcel.no_silent_change"),
     ("E-SIM-0014", "capacity.respected"),
     ("E-SIM-0015", "chain.money_booked"),
+    // track C
+    ("E-SIM-0140", "loyalty.in_range"),
+    ("E-SIM-0141", "tour.cargo_fits"),
+    ("E-SIM-0142", "tour.one_at_a_time"),
     // track E (sorting.rs)
     ("E-SIM-0160", "sorting.network_consistent"),
     // track H: long-distance transport and customs
