@@ -662,3 +662,147 @@ fn k67_k68_template_commands_and_queries() {
         serde_json::from_value(query_blueprint_site(&g, &serde_json::json!({"firm": 1, "site": site.0})).unwrap()).unwrap();
     assert!(bp.blueprint.is_some_and(|t| blueprint::Blueprint::from_text(&t, plan::CELL_M).is_ok()));
 }
+
+// ----- the register of track B and rented shops ---------------------------------
+
+/// A rented empty shop of firm 1 (TB in track B's words).
+fn t2() -> (Game, SiteId) {
+    let (mut g, _) = t1();
+    let v = g.query("city.buildings", &serde_json::json!({"city": 0})).unwrap();
+    let b = v["buildings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["type"].as_str().is_some_and(|t| t.starts_with("shop_") && t != "shop_kiosk"))
+        .map(|b| protocol::BuildingId(b["building"].as_u64().unwrap() as u32))
+        .expect("a shop in town 0");
+    crate::chain::site::testkit::with_vacant_shop(&mut g, b);
+    let ev = send(&mut g, 1, Command::SiteRent { building: b, kind: protocol::chain::RentKind::Shop }).unwrap();
+    let site = ev.iter().find_map(|e| match e { Event::SiteRented { site, .. } => Some(*site), _ => None }).unwrap();
+    (g, site)
+}
+
+#[test]
+fn k01_k37_the_register_gives_and_takes_the_site() {
+    let (mut g, lot) = t1();
+    let site = room_8x6(&mut g, lot);
+    assert!(crate::chain::site::site(&g, site).is_some(), "the first wall opens a site in the register");
+    send(&mut g, 1, Command::BuildCancel { on: BuildOn::Lot(lot) }).unwrap();
+    assert!(crate::chain::site::site(&g, site).is_none(), "a cancelled first session leaves no site");
+    assert!(g.check_invariants().is_empty());
+}
+
+#[test]
+fn k74_k76_a_rented_shop_keeps_its_hull() {
+    let (mut g, site) = t2();
+    let on = BuildOn::Site(site);
+    let sum = g.checksum();
+    let e = send(&mut g, 1, wall(on, (1, 1), (3, 1))).unwrap_err();
+    assert_eq!(e.code, RejectCode::BuildWallRentedHull);
+    assert!(send(&mut g, 1, Command::BuildFloor { site }).is_err());
+    assert!(send(&mut g, 1, Command::BuildFloorHeight { site, floor: FloorNo(0), height_m: 6 }).is_err());
+    assert!(send(&mut g, 1, yard(on, "yard", 0, 0, 1, 1)).is_err());
+    assert_eq!(g.checksum(), sum, "refusals change nothing");
+}
+
+#[test]
+fn k75_k77_k92_parts_in_a_rented_shop_cost_only_their_price() {
+    let (mut g, site) = t2();
+    fund(&mut g, 1, Cents(100_000_000));
+    let before = cash(&g, 1);
+    send(&mut g, 1, part_at(site, "counter", 1, 2, 0)).unwrap();
+    let e = send(&mut g, 1, part_at(site, "counter", 1, 2, 1)).unwrap_err();
+    assert_eq!(e.code, RejectCode::GridPlaceLevel);
+    let e = send(&mut g, 1, part_at(site, "counter", -1, 2, 0)).unwrap_err();
+    assert_eq!(e.code, RejectCode::GridPlaceOutside);
+    let price = g.content().grid_parts[&GridPartId::new("counter").unwrap()].price_cents;
+    assert_eq!(draft_cost(&g, site), Cents(price), "no walls, rooms or ground to pay");
+    send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+    assert_eq!(cash(&g, 1), Cents(before.0 - price));
+    let roles = crate::chain::site::roles(&g, site);
+    assert!(roles.contains(&protocol::chain::SiteRole::Acceptance), "{roles:?}");
+}
+
+#[test]
+fn k78_k81_k84_auto_fit_a_rented_shop() {
+    let run = || {
+        let (mut g, site) = t2();
+        fund(&mut g, 1, Cents(100_000_000));
+        let ev = send(&mut g, 1, Command::SiteAutoFit { site, room: None }).unwrap();
+        assert!(ev.iter().any(|e| matches!(e, Event::SiteFitted { parts, .. } if *parts >= 2)), "{ev:?}");
+        send(&mut g, 1, Command::BuildConfirm { on: BuildOn::Site(site) }).unwrap();
+        (g, site)
+    };
+    let (mut g, site) = run();
+    let s = &g.state.chain.build.sites[&site];
+    let kinds: Vec<&str> = s.parts.iter().map(|p| p.kind.as_str()).collect();
+    assert!(kinds.contains(&"counter") && kinds.contains(&"shelf"), "{kinds:?}");
+    assert!(findings(&g, s).is_empty(), "{:?}", findings(&g, s));
+    assert!(crate::chain::site::has_role(&g, site, protocol::chain::SiteRole::Acceptance));
+    // Deterministic (K-81).
+    let (g2, _) = run();
+    assert_eq!(g.checksum(), g2.checksum());
+    // Fitted again: refused (decision 91); by hand still changeable (K-84).
+    let e = send(&mut g, 1, Command::SiteAutoFit { site, room: None }).unwrap_err();
+    assert_eq!(e.code, RejectCode::SiteAutoFitNotEmpty);
+    let shelf = g.state.chain.build.sites[&site].parts.iter().find(|p| p.kind == "shelf").unwrap().id;
+    send(&mut g, 1, Command::GridRemove { site, part: PartNo(shelf.0) }).unwrap();
+}
+
+// ----- standard blueprints -----------------------------------------------------
+
+#[test]
+fn standard_plans_match_their_files() {
+    let c = content();
+    let kit = c.build_kit();
+    let write = std::env::var_os("PP_WRITE_PLANS").is_some();
+    let root = content::repo_root();
+    for (id, b) in &c.chain.blueprints {
+        let site = standard::build(&c, &kit, id.as_str()).unwrap_or_else(|| panic!("no plan for {id}"));
+        let text = plan::site_blueprint(&site, id.as_str()).to_text();
+        let file = root.join(content::chain::blueprints::PLANS_DIR).join(format!("{}.ron", id.as_str()));
+        if write {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, &text).unwrap();
+            continue;
+        }
+        let stored = b.plan.as_ref().unwrap_or_else(|| panic!("{id}: no file {}, run with PP_WRITE_PLANS=1", file.display()));
+        assert_eq!(stored.to_text(), text, "{id}: plan file is out of date, run with PP_WRITE_PLANS=1");
+    }
+}
+
+#[test]
+fn standard_plans_give_their_roles_without_findings() {
+    let (g, _) = t1();
+    let c = g.content();
+    let kit = c.build_kit();
+    for (id, b) in &c.chain.blueprints {
+        let site = standard::build(c, &kit, id.as_str()).unwrap();
+        let rows = findings(&g, &site);
+        // Gates have no road access until the lot knows its access points.
+        let real: Vec<_> = rows.iter().filter(|r| r.finding != BuildFinding::DockNoAccess).collect();
+        assert!(real.is_empty(), "{id}: {real:?}");
+        let mut contents = contents::tally(c, &kit, &site).into_contents();
+        contents.delivery_vehicles = 1; // the fleet brings the vans
+        let roles = crate::chain::site::roles_of(&g, &contents);
+        for r in &b.roles {
+            assert!(roles.contains(r), "{id}: {r:?} missing in {roles:?}");
+        }
+    }
+}
+
+#[test]
+fn k93_post_shop_from_blueprint_and_by_hand_alike() {
+    let (mut g, lot) = t1();
+    fund(&mut g, 1, Cents(100_000_000));
+    let on = BuildOn::Lot(lot);
+    // `grid.apply_blueprint` names a site; on a bare lot the body is called
+    // directly until the command takes a lot (wish to track 0).
+    let bp = g.content().chain.blueprints[&BlueprintId::new("post_shop").unwrap()].plan.clone().unwrap();
+    let mut c = cx(&g, 1);
+    let (site, applied) = apply_plan(&mut g, &mut c, on, &bp, (0, 0), 0, false).unwrap();
+    assert!(applied.parts >= 2);
+    send(&mut g, 1, Command::BuildConfirm { on }).unwrap();
+    assert!(findings(&g, &g.state.chain.build.sites[&site]).is_empty());
+    assert!(crate::chain::site::has_role(&g, site, protocol::chain::SiteRole::Acceptance));
+}

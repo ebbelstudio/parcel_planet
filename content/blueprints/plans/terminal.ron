@@ -1,0 +1,42 @@
+Blueprint(
+    version: 2,
+    name: "terminal",
+    anchor_row: None,
+    areas: [
+        Area(
+            id: 0,
+            parent: None,
+            band_cols: 1,
+            at: (0, 0),
+            size: (96, 64),
+        ),
+    ],
+    items: [],
+    shell: Some(ShellData(
+        version: 1,
+        site: [
+            Rect(x: 0, y: 0, w: 96, h: 64),
+        ],
+        locked: false,
+        max_floors: 4,
+        floors: [
+            FloorData(height_dm: 30, walls: [WallData(a: (0, 40), b: (0, 64), kind: "exterior"), WallData(a: (0, 40), b: (96, 40), kind: "exterior"), WallData(a: (0, 64), b: (96, 64), kind: "exterior"), WallData(a: (96, 40), b: (96, 64), kind: "exterior")]),
+        ],
+        openings: [
+            OpeningData(id: 0, kind: "roller_door", floor: 0, a: (4, 40), b: (8, 40)),
+            OpeningData(id: 1, kind: "roller_door", floor: 0, a: (88, 40), b: (92, 40)),
+        ],
+        rooms: [
+            RoomData(id: 0, floor: 0, kind: Some("hall"), seed: (8, 2561)),
+        ],
+        next_room: 1,
+        next_opening: 2,
+    )),
+    yards: [
+        YardItem(
+            kind: "container_area",
+            rect: RectM(x: 0, y: 0, w: 96, h: 40),
+        ),
+    ],
+    check: 972963270,
+)

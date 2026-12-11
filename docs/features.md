@@ -574,3 +574,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/sim/src/chain/delivery.rs`, `crates/sim/src/chain/delivery/rules.rs`
 - Darf nicht kaputtgehen: Treue ändert sich nur mit `loyalty.changed`, bleibt in ihrem Bereich, folgt Laufzeit gegen Erwartung und Art der Zustellung (übergeben ≥ hineingenommen ≥ beschädigt > gestohlen); der Ruf je Firma und Staat passt zu den Treuewerten.
 - Wächter: `loyalty_and_reputation`, `loyalty_follows_the_time`, `loyalty_follows_the_ending`, `loyalty_stays_in_range`
+
+## Bauen im Spiel (Spur K der Sendungskette)
+- Thread: Spur K Bauen im Spiel
+- Spec: `docs/specs/sendungskette-abnahme/spur-k.md`
+- Dateien: `crates/sim/src/chain/build.rs`, `crates/sim/src/chain/build/`, `engine/buildkit/src/parts.rs`, `content/yards/`, `content/blueprints/plans/`, `balance/build.ron`
+- Darf nicht kaputtgehen: jede Bauhandlung läuft in einer Bausitzung und kostet erst beim Bestätigen; Abbrechen stellt alles wieder her und kostet nichts; abgelehnte Kommandos ändern nichts; Bauteile überlappen nie und stehen nur, wo die Etage hoch genug ist; eine Blaupause oder Vorlage kostet genauso viel wie derselbe Bau von Hand, auch gedreht und gespiegelt; ein gemieteter Laden behält seine Hülle; nach dem Bestätigen kennt das Standort-Register den Inhalt und leitet daraus die Rollen ab; die Staatspost-Blaupausen geben ihre Rollen ohne Prüffund.
+- Wächter: `k09_k36_wall_cost_is_face_times_price_booked_on_confirm`, `k37_cancel_restores_and_pays_nothing`, `k96_save_load_mid_session_keeps_everything`, `k57_k60_k68_template_builds_the_same_for_the_same_money`, `k59_turned_and_mirrored_cost_the_same`, `k74_k76_a_rented_shop_keeps_its_hull`, `k78_k81_k84_auto_fit_a_rented_shop`, `k01_k37_the_register_gives_and_takes_the_site`, `standard_plans_match_their_files`, `standard_plans_give_their_roles_without_findings`, `overlap_is_refused_per_level`, `transform_matches_the_shell_transform`

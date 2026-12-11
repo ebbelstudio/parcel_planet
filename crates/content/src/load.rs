@@ -208,6 +208,17 @@ impl Ctx<'_> {
         self.issue(Severity::Error, src, None, Some(field), message.into());
     }
 
+    /// The text of an optional file below the root, counted in the
+    /// content checksum when it exists.
+    pub(crate) fn read_optional_text(&mut self, file: &str) -> Option<String> {
+        let path = self.root.join(file);
+        if !path.is_file() {
+            return None;
+        }
+        let src = self.add_source(&path)?;
+        Some(self.sources[src].text.clone())
+    }
+
     pub(crate) fn read_single<T: DeserializeOwned>(&mut self, file: &str) -> Option<(T, usize)> {
         let src = self.add_source(&self.root.join(file))?;
         match ron::from_str::<T>(&self.sources[src].text) {
