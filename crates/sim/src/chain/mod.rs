@@ -69,7 +69,7 @@ use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
 use protocol::chain::{
     AuctionListView, CitizenContactsView, ContractInfoView,
-    FirmProfileView, FirmTrustView, LineInfoView,
+    FirmProfileView, FirmTrustView,
 };
 use protocol::{
     BuildingId, Cause, Cents, CitizenId, Command, Event, EventId, FirmId, Reject, RejectCode, Tick,
@@ -247,6 +247,7 @@ pub(crate) fn apply(
             *vehicle,
             *driver,
         ),
+        Command::LineRemove { line } => line::cmd_line_remove(g, cx, *line),
         Command::SortplanSet { site, chutes } => sorting::cmd_sortplan_set(g, cx, *site, chutes),
         Command::SlotBook {
             mode,
@@ -338,7 +339,7 @@ pub(crate) fn apply(
             mirror,
         } => build::cmd_template_apply(g, cx, *on, *template, *at, *quarter_turns, *mirror),
         // addendum 1 without a body yet (contract.withdraw, handover.cancel,
-        // handover.allow_postage, line.remove, auction.bid); the four commands of the game itself
+        // handover.allow_postage, auction.bid); the four commands of the game itself
         // never come here
         _ => Err(not_implemented()),
     };
@@ -447,7 +448,7 @@ pub(crate) fn query(
         "site.check" => build::query_site_check(g, args),
         "build.preview" => build::query_build_preview(g, args),
         // addendum 1 without a body yet; the owner moves the line
-        "line.info" => stub::<LineInfoView>(args, &["line"]),
+        "line.info" => line::query_line_info(g, args),
         "citizen.contacts" => stub::<CitizenContactsView>(args, &["citizen"]),
         "contract.info" => stub::<ContractInfoView>(args, &["contract"]),
         "firm.trust" => stub::<FirmTrustView>(args, &["firm"]),

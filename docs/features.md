@@ -496,3 +496,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/railyard.rs`, `crates/procgen/src/freight.rs`
 - Darf nicht kaputtgehen: der Lokschuppen hat je Gleis ein Tor, durch das die Lokomotive passt; das Stellwerk ist rundum verglast; die Signalbrücke hat je Gleis ein Signal über der Lokomotive; das Binnenschiff liegt mit dem Drehpunkt auf der Wasserlinie.
 - Wächter: `goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline`
+
+## Sendungskette: Linien und Netz (Spur G, Teil 1)
+- Thread: Spur G der Sendungskette
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-g.md`
+- Dateien: `crates/sim/src/chain/line.rs`, `crates/sim/src/chain/network.rs`, `crates/sim/tests/chain_g.rs`, `balance/lines.ron`
+- Darf nicht kaputtgehen: line.set prüft jede Ablehnung mit eigenem Grund und Code, Abfahrten in Ortszeit werden Welt-Ticks an ihren Wochentagen, die Rückfahrt fährt nach Fahrt und Wendezeit, Express lädt zuerst und Leere nach Vollen über dem Eigenbedarf, Leitwege je Firma laufen auf Postbezirken und hängen nicht von der Reihenfolge ab, Netze sind abgeleitet und nicht in der Prüfsumme, unbekannte Linien und Standorte ändern nichts.
+- Wächter: `g08_to_g14_and_g49_every_refusal_has_its_reason`, `local_departures_become_world_ticks_on_their_weekdays`, `the_return_trip_leaves_after_drive_and_turn`, `g20_g25_g26_express_first_late_ones_stay_and_overflow_is_left_behind`, `g37_g38_g41_empties_after_full_ones_and_above_the_own_need`, `the_order_of_the_inputs_does_not_matter`, `tables_are_derived_and_never_compare_or_clone`, `line_commands_refuse_unknown_lines_and_sites_and_change_nothing`
