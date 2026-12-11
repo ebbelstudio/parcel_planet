@@ -1,0 +1,9 @@
+#!/bin/sh
+# A new worktree (or one whose target/ was removed) builds on the build volume
+# from the start: target/ becomes a link there (scripts/clean-targets.sh
+# --link). Does nothing when target/ already is a link or the disk is missing.
+# Installed by scripts/install-hooks.sh.
+[ -L target ] && exit 0
+script="$(cd "$(dirname "$0")/.." && pwd)/clean-targets.sh"
+[ -x "$script" ] && "$script" --link "$(pwd)" >/dev/null 2>&1
+exit 0
