@@ -33,4 +33,4 @@ pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &
 pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
 /// Once at world generation, after the citizens exist: contacts.
-pub(crate) fn world_generated(_g: &mut Game) {}
+pub(crate) fn world_generated(_g: &mut Game, _out: &mut Out) {}

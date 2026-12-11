@@ -20,7 +20,8 @@ use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use protocol::chain::{Departure, TransportMode};
 use protocol::{
-    CityId, EventId, FirmId, LineId, Reject, RejectCode, SiteId, Tick, UnitId,
+    CitizenId, CityId, EventId, FirmId, LineId, Reject, RejectCode, SiteId, Tick, UnitId,
+    VehicleId,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -52,6 +53,10 @@ pub struct Line {
     pub cutoff_minutes: u16,
     /// Planned travel time one way on a free road, in ticks.
     pub drive_ticks: u64,
+    /// Vehicle of the round (decision 51); none until one is assigned.
+    pub vehicle: Option<VehicleId>,
+    /// Driver of the round; none until one is assigned.
+    pub driver: Option<CitizenId>,
 }
 
 /// Game values of the lines. VORSCHLAG values until track 0 adds
@@ -216,21 +221,20 @@ pub enum LineError {
 }
 
 impl LineError {
-    /// The rejection of the command. Codes track 0 has not named yet stay
-    /// `command.not_implemented` until they exist (list in the report of
-    /// track G).
+    /// The rejection of the command.
     pub fn reject(self) -> Reject {
         Reject::new(match self {
             LineError::UnknownLine => RejectCode::UnknownLine,
-            LineError::NotOwnLine | LineError::NotOwnSite(_) => RejectCode::NotOwner,
+            LineError::NotOwnLine => RejectCode::NotOwner,
+            LineError::NotOwnSite(_) => RejectCode::LineSetNotOwnSite,
             LineError::SameSite => RejectCode::LineSetSameSite,
-            LineError::UnknownSite(_) => RejectCode::UnknownSite,
-            LineError::NoDock(_)
-            | LineError::NoDeparture
-            | LineError::BadTime
-            | LineError::ModeUnavailable
-            | LineError::NoRoad
-            | LineError::TimetableOverlap => RejectCode::NotImplemented,
+            LineError::UnknownSite(_) => RejectCode::LineSetUnknownSite,
+            LineError::NoDock(_) => RejectCode::LineSetNoDock,
+            LineError::NoDeparture => RejectCode::LineSetNoDeparture,
+            LineError::BadTime => RejectCode::LineSetBadTime,
+            LineError::ModeUnavailable => RejectCode::LineSetModeUnavailable,
+            LineError::NoRoad => RejectCode::LineSetNoRoad,
+            LineError::TimetableOverlap => RejectCode::LineSetTimetableOverlap,
         })
     }
 }
@@ -316,6 +320,8 @@ pub fn validate(r: &LineRequest, week: Week, turn: u64) -> Result<Line, LineErro
         departures,
         cutoff_minutes: r.cutoff_minutes,
         drive_ticks: drive,
+        vehicle: None,
+        driver: None,
     })
 }
 
@@ -404,6 +410,8 @@ pub(crate) fn cmd_line_set(
     mode: TransportMode,
     departures: &[Departure],
     cutoff_minutes: u16,
+    vehicle: Option<VehicleId>,
+    driver: Option<CitizenId>,
 ) -> Result<(), Reject> {
     let week = Week::of(g);
     let request = LineRequest {
@@ -418,8 +426,12 @@ pub(crate) fn cmd_line_set(
         cutoff_minutes,
         drive_ticks: drive_ticks(g, from, to),
     };
-    let new = validate(&request, week, rules(g).turn_ticks(week.seconds_per_tick))
+    let mut new = validate(&request, week, rules(g).turn_ticks(week.seconds_per_tick))
         .map_err(LineError::reject)?;
+    // Checks of vehicle and driver (line.set.unknown_vehicle, vehicle_unsuited,
+    // vehicle_busy, shift_too_short) follow with the fleet of track C.
+    new.vehicle = vehicle;
+    new.driver = driver;
     let lines = &mut g.state.chain.line;
     let id = line.unwrap_or_else(|| {
         let id = LineId(lines.next_id);
@@ -535,8 +547,9 @@ mod tests {
     fn refusals_map_to_rejection_codes() {
         assert_eq!(LineError::SameSite.reject().code, RejectCode::LineSetSameSite);
         assert_eq!(LineError::UnknownLine.reject().code, RejectCode::UnknownLine);
-        assert_eq!(LineError::NotOwnSite(SiteId(1)).reject().code, RejectCode::NotOwner);
-        assert_eq!(LineError::UnknownSite(SiteId(1)).reject().code, RejectCode::UnknownSite);
+        assert_eq!(LineError::NotOwnSite(SiteId(1)).reject().code, RejectCode::LineSetNotOwnSite);
+        assert_eq!(LineError::UnknownSite(SiteId(1)).reject().code, RejectCode::LineSetUnknownSite);
+        assert_eq!(LineError::NoRoad.reject().code, RejectCode::LineSetNoRoad);
     }
 
     #[test]

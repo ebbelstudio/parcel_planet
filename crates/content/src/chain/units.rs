@@ -17,6 +17,9 @@ pub type Units = BTreeMap<UnitKindId, UnitKind>;
 pub struct UnitKind {
     pub id: UnitKindId,
     pub name_key: String,
+    /// Short description for the player (tooltip).
+    #[serde(default)]
+    pub desc_key: Option<String>,
     /// Inside length, width and height.
     pub inner_cm: (u16, u16, u16),
     /// Weight when empty.
