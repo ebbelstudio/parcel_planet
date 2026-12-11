@@ -22,21 +22,17 @@ use super::Out;
 use super::voyage::{self, Phase};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
-use protocol::chain::{Conveyance, TransportMode};
+use protocol::chain::{Conveyance, Dock, TransportMode};
 use protocol::ids::{ParcelTierId, UnitKindId};
 use protocol::{
     Account, Cause, Cents, CityId, CountryId, Event, EventId, FirmId, MoneyReason, ParcelId,
-    SiteId, Tick, UnitId, VoyageId,
+    Tick, UnitId, VoyageId,
 };
 use serde::{Deserialize, Serialize};
 
 /// Save format of this track's state. Raise it by one whenever
 /// `TerminalState` changes shape; the save format of the game follows.
 pub const FORMAT: u16 = 1;
-
-/// Site named in `unit.loaded` and `unit.unloaded` at a public terminal,
-/// which is no site of a firm. Contract gap reported to track 0.
-pub const PUBLIC_SITE: SiteId = SiteId(u32::MAX);
 
 const RULE_CRANE: &str = "terminal.crane";
 
@@ -410,6 +406,10 @@ fn finish(g: &mut Game, y: usize, lift: Lift, tick: Tick, out: &mut Out) {
     let cause = Cause::Rule {
         rule: RULE_CRANE.into(),
     };
+    let dock = Dock::Terminal {
+        city: g.state.chain.terminal.yards[y].city,
+        mode: g.state.chain.terminal.yards[y].mode,
+    };
     match lift {
         Lift::In { unit } => {
             if let Some(u) = g.state.chain.terminal.yards[y].units.iter_mut().find(|u| u.unit == unit) {
@@ -419,7 +419,7 @@ fn finish(g: &mut Game, y: usize, lift: Lift, tick: Tick, out: &mut Out) {
                     cause,
                     Event::UnitUnloaded {
                         unit,
-                        site: PUBLIC_SITE,
+                        at: dock,
                         from: Conveyance::Vehicle(protocol::VehicleId(u32::MAX)),
                     },
                 ));
@@ -444,7 +444,7 @@ fn finish(g: &mut Game, y: usize, lift: Lift, tick: Tick, out: &mut Out) {
                     cause,
                     Event::UnitLoaded {
                         unit,
-                        site: PUBLIC_SITE,
+                        at: dock,
                         into: Conveyance::Voyage(voyage),
                     },
                 ));
@@ -469,7 +469,7 @@ fn finish(g: &mut Game, y: usize, lift: Lift, tick: Tick, out: &mut Out) {
                 cause.clone(),
                 Event::UnitUnloaded {
                     unit,
-                    site: PUBLIC_SITE,
+                    at: dock,
                     from: Conveyance::Voyage(voyage),
                 },
             ));

@@ -520,15 +520,12 @@ pub(crate) fn check(g: &Game, out: &mut Vec<InvariantViolation>) {
 }
 
 /// Book `amount` from one account to another with the event.
+/// Books one payment through `Game::book` and returns its event; the
+/// caller adds the cause.
 pub(crate) fn pay(g: &mut Game, from: Account, to: Account, amount: Cents, reason: MoneyReason) -> Event {
-    *g.state.ledger.balances.entry(from.clone()).or_insert(Cents::ZERO) -= amount;
-    *g.state.ledger.balances.entry(to.clone()).or_insert(Cents::ZERO) += amount;
-    Event::MoneyTransferred {
-        from,
-        to,
-        amount,
-        reason,
-    }
+    let mut out = Vec::new();
+    g.book(from, to, amount, reason, Cause::WorldGen, &mut out);
+    out.pop().expect("a booking has its event").1
 }
 
 /// Account of a public carrier: the treasury of the country it starts in,
@@ -628,6 +625,8 @@ pub(crate) fn query_voyage_list(g: &Game, args: &Value) -> Result<Value, QueryEr
     };
     let (from, to) = (city("from")?, city("to")?);
     let st = &g.state.chain.voyage;
+    let clock = &g.rules.clock;
+    let shipping = &g.content.chain.shipping;
     let voyages = st
         .voyages
         .iter()
@@ -636,7 +635,19 @@ pub(crate) fn query_voyage_list(g: &Game, args: &Value) -> Result<Value, QueryEr
             let keep = mode.is_none_or(|m| m == c.mode)
                 && from.is_none_or(|f| f == c.from)
                 && to.is_none_or(|t| t == c.to);
-            keep.then(|| VoyageRow {
+            if !keep {
+                return None;
+            }
+            let cutoff = shipping
+                .carrier(c.mode)
+                .map_or(v.departs, |carrier| v.cutoff(carrier, |m| clock.minutes_to_ticks(m)));
+            let need = (v.arrives.0 - v.departs.0).max(1) * FULL;
+            let (progress_permille, delay_ticks) = match v.phase {
+                Phase::Planned => (0, 0),
+                Phase::Underway { done, .. } => ((done.min(need) * 1000 / need) as u16, 0),
+                Phase::Arrived { at, .. } => (1000, at.0.saturating_sub(v.arrives.0) as u32),
+            };
+            Some(VoyageRow {
                 voyage: v.id,
                 mode: c.mode,
                 from_city: c.from,
@@ -646,7 +657,12 @@ pub(crate) fn query_voyage_list(g: &Game, args: &Value) -> Result<Value, QueryEr
                     Phase::Arrived { at, .. } => at,
                     _ => v.arrives,
                 },
+                cutoff,
+                slots_total: v.places,
                 free_slots: if v.phase == Phase::Planned { v.free() } else { 0 },
+                price: v.price,
+                progress_permille,
+                delay_ticks,
             })
         })
         .collect();
