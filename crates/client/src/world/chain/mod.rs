@@ -30,7 +30,7 @@ use super::select::Houses;
 use super::style::WorldStyle;
 use super::{CityView, GameLink};
 use fixture::Fixture;
-use place::{Look, doorstep_stack};
+use place::{Look, doorstep_stack, queue_line};
 use style::ChainStyle;
 
 /// The clip of the figure library with this name.
@@ -98,6 +98,19 @@ enum Holder {
     Stage { citizen: u64, at: Transform },
 }
 
+/// A citizen waiting in the line at a site's counter.
+#[derive(Clone, Debug, PartialEq)]
+struct QueueSpot {
+    site: u32,
+    building: u64,
+    /// 0 is the front of the line.
+    place: usize,
+    citizen: u64,
+    at: Transform,
+    /// The citizen holds a shipment (drawn with it, `Want::InHand`).
+    holds: bool,
+}
+
 /// An entity the view spawned for a shipment.
 #[derive(Clone, Copy, Debug)]
 struct Shown {
@@ -123,6 +136,9 @@ pub struct ChainView {
     pub source: Source,
     wants: Vec<Want>,
     shown: Vec<Shown>,
+    queues: Vec<QueueSpot>,
+    /// Figures of the view without a shipment (waiting in a line).
+    extras: Vec<Entity>,
     since_s: f32,
     dirty: bool,
     meshes: HashMap<(Look, u64), Handle<Mesh>>,
@@ -139,6 +155,8 @@ impl ChainView {
             source: Source::Game,
             wants: Vec::new(),
             shown: Vec::new(),
+            queues: Vec::new(),
+            extras: Vec::new(),
             since_s: 0.0,
             dirty: true,
             meshes: HashMap::default(),
@@ -195,7 +213,24 @@ fn door_buildings(world: &World) -> Vec<u64> {
 }
 
 /// What the view should show now.
-fn wants(world: &World, chain: &mut ChainView) -> Vec<Want> {
+/// Places in the lines of the fixture's sites, front first.
+fn queue_spots(world: &World, style: &ChainStyle, fixture: &Fixture, real: impl Fn(u32) -> Option<u64>) -> Vec<QueueSpot> {
+    let q = style.queue;
+    let mut out = Vec::new();
+    for site in &fixture.sites {
+        let (Some(id), Some(b)) = (site.site, site.building.and_then(|b| real(b.0))) else { continue };
+        let Some(door) = door_frame(world, b) else { continue };
+        let line = queue_line(site.queue.len(), q.first_m, q.spacing_m, q.max_straight);
+        for (place, (citizen, p)) in site.queue.iter().zip(line).enumerate() {
+            // everyone in the line faces the door
+            let at = Transform::from_translation(door.transform_point(p)).with_rotation(door.rotation * Quat::from_rotation_y(std::f32::consts::PI));
+            out.push(QueueSpot { site: id.0, building: b, place, citizen: u64::from(citizen.0), at, holds: false });
+        }
+    }
+    out
+}
+
+fn wants(world: &World, chain: &mut ChainView) -> (Vec<Want>, Vec<QueueSpot>) {
     let (rows, fixture) = match &chain.source {
         Source::Fixture { data, .. } => {
             chain.implemented = true;
@@ -218,6 +253,11 @@ fn wants(world: &World, chain: &mut ChainView) -> Vec<Want> {
             None => Some(u64::from(b)),
         }
     };
+    let mut queues = match &fixture {
+        Some(f) => queue_spots(world, &chain.style, f, &real),
+        // lines of the game: the figures of the agents, once site.info has bodies
+        None => Vec::new(),
+    };
     let mut out = Vec::with_capacity(rows.len());
     let mut steps: HashMap<u64, Vec<(ParcelRow, Look)>> = HashMap::default();
     for row in rows {
@@ -229,6 +269,10 @@ fn wants(world: &World, chain: &mut ChainView) -> Vec<Want> {
             Place::Citizen(c) => {
                 let c = u64::from(c.0);
                 let holder = match &fixture {
+                    Some(_) if queues.iter().any(|q| q.citizen == c) => queues.iter_mut().find(|q| q.citizen == c).map(|q| {
+                        q.holds = true;
+                        Holder::Stage { citizen: c, at: q.at }
+                    }),
                     Some(f) => f.stage.citizens.get(&(c as u32)).and_then(|spot| {
                         let door = door_frame(world, real(spot.building)?)?;
                         let local = Vec3::new(spot.side_m, 0.0, chain.style.figure.out_m);
@@ -270,7 +314,7 @@ fn wants(world: &World, chain: &mut ChainView) -> Vec<Want> {
         }
     }
     out.sort_by_key(parcel_of);
-    out
+    (out, queues)
 }
 
 fn parcel_of(w: &Want) -> u64 {
@@ -308,23 +352,30 @@ fn refresh(world: &mut World) {
     chain.since_s += dt;
     if chain.dirty || chain.since_s >= chain.style.refresh_s {
         chain.since_s = 0.0;
-        let next = wants(world, &mut chain);
-        if chain.dirty || next != chain.wants {
-            rebuild(world, &mut chain, next);
+        let (next, queues) = wants(world, &mut chain);
+        if chain.dirty || next != chain.wants || queues != chain.queues {
+            rebuild(world, &mut chain, next, queues);
         }
         chain.dirty = false;
     }
     world.insert_resource(chain);
 }
 
-fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
-    for s in chain.shown.drain(..) {
-        for e in [Some(s.mesh), s.figure].into_iter().flatten() {
-            if let Ok(e) = world.get_entity_mut(e) {
-                e.despawn();
-            }
+fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>, queues: Vec<QueueSpot>) {
+    let old: Vec<Entity> = chain.shown.drain(..).flat_map(|s| [Some(s.mesh), s.figure]).flatten().chain(chain.extras.drain(..)).collect();
+    for e in old {
+        if let Ok(e) = world.get_entity_mut(e) {
+            e.despawn();
         }
     }
+    let waiting = clip(&chain.style.clips.empty_stand).unwrap_or(anim::IDLE);
+    for q in queues.iter().filter(|q| !q.holds) {
+        let f = world
+            .spawn((Figure { model: citizen_model(q.citizen, 1, Role::Walk) }, Motion { clip: waiting, time: 0.0 }, q.at, Visibility::default(), ChainPiece { parcel: 0 }))
+            .id();
+        chain.extras.push(f);
+    }
+    chain.queues = queues;
     let kit = world.resource::<CityView>().kit.clone();
     let ranges = world.resource::<WorldStyle>().view_ranges.clone();
     let material = match &chain.material {
@@ -452,13 +503,31 @@ pub fn report(world: &mut World) -> Option<Value> {
             }
         }
     }
+    let sites: Vec<&protocol::chain::SiteInfoView> = match &chain.source {
+        Source::Fixture { data, .. } => data.sites.iter().collect(),
+        Source::Game => Vec::new(),
+    };
+    let queues: Vec<Value> = sites
+        .iter()
+        .map(|site| {
+            let id = site.site.map(|s| s.0);
+            let places: Vec<Value> = chain
+                .queues
+                .iter()
+                .filter(|q| Some(q.site) == id)
+                .map(|q| json!({"place": q.place, "citizen": q.citizen, "holds": q.holds, "pos": [q.at.translation.x, q.at.translation.y, q.at.translation.z]}))
+                .collect();
+            json!({"site": id, "building": chain.queues.iter().find(|q| Some(q.site) == id).map(|q| q.building), "open": site.open, "waiting": site.queue.len(), "drawn": places.len(), "places": places})
+        })
+        .collect();
     let drawn = |l: &[Value]| l.iter().filter(|v| v["drawn"] == true).count();
     let mut out = chain.source_json();
     merge(&mut out, json!({
         "implemented": chain.implemented,
         "parcels": chain.wants.len(),
         "drawn": drawn(&in_hand) + drawn(&on_threshold),
-        "entities": chain.shown.iter().map(|s| 1 + usize::from(s.figure.is_some())).sum::<usize>(),
+        "entities": chain.shown.iter().map(|s| 1 + usize::from(s.figure.is_some())).sum::<usize>() + chain.extras.len(),
+        "queues": queues,
         "in_hand": in_hand,
         "on_threshold": on_threshold,
         "undrawn": undrawn,

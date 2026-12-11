@@ -1,0 +1,126 @@
+{
+  "name": "t3_counter",
+  "setup": "chain_city",
+  "seed": 1,
+  "stage": {
+    "buildings": {
+      "1": 0,
+      "2": 1
+    }
+  },
+  "parcels": {
+    "implemented": true,
+    "at": null,
+    "state": null,
+    "service": null,
+    "parcels": [
+      {
+        "parcel": 21,
+        "tier": "letter",
+        "state": "created",
+        "at": {
+          "citizen": 201
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 22,
+        "tier": "s",
+        "state": "created",
+        "at": {
+          "citizen": 203
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 23,
+        "tier": "m",
+        "state": "created",
+        "at": {
+          "citizen": 206
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 24,
+        "tier": "xl",
+        "state": "created",
+        "at": {
+          "citizen": 210
+        },
+        "service": 1,
+        "carrier": 1
+      }
+    ]
+  },
+  "sites": [
+    {
+      "implemented": true,
+      "site": 1,
+      "firm": 1,
+      "rent": null,
+      "city": 1,
+      "building": 1,
+      "lot": null,
+      "roles": [],
+      "hours": [],
+      "open": true,
+      "queue": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206,
+        207,
+        208,
+        209,
+        210
+      ],
+      "pickups": 0,
+      "lockers": [],
+      "next_collection": null,
+      "closing": null,
+      "store_used": 0,
+      "store_capacity": 0,
+      "posts": [],
+      "gates": [],
+      "units_empty": [],
+      "throughput_per_hour": 0,
+      "backlog": 0,
+      "backlog_reason": null,
+      "brand": null,
+      "paint": null
+    },
+    {
+      "implemented": true,
+      "site": 2,
+      "firm": 1,
+      "rent": null,
+      "city": 1,
+      "building": 2,
+      "lot": null,
+      "roles": [],
+      "hours": [],
+      "open": false,
+      "queue": [],
+      "pickups": 0,
+      "lockers": [],
+      "next_collection": null,
+      "closing": null,
+      "store_used": 0,
+      "store_capacity": 0,
+      "posts": [],
+      "gates": [],
+      "units_empty": [],
+      "throughput_per_hour": 0,
+      "backlog": 0,
+      "backlog_reason": null,
+      "brand": null,
+      "paint": null
+    }
+  ]
+}
