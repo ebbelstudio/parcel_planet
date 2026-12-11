@@ -341,37 +341,10 @@ pub(crate) fn spendable(g: &Game, account: &Account) -> Option<Cents> {
         Account::Citizen(c) => Some(Cents(
             g.state.citizens.wealth_cents.get(c.index()).copied().unwrap_or(0),
         )),
-        Account::Firm(_) | Account::Mint => None,
+        // businesses may go negative until the economy is simulated
+        Account::Firm(_) | Account::Mint | Account::Business(_) => None,
         other => Some(g.state.ledger.balance(other)),
     }
-}
-
-/// Book money between two accounts (citizens keep theirs in
-/// `Citizens::wealth_cents`) and report `money.transferred` in `out`.
-pub(crate) fn book(
-    g: &mut Game,
-    out: &mut Out,
-    cause: Cause,
-    from: Account,
-    to: Account,
-    amount: Cents,
-    reason: MoneyReason,
-) {
-    for (account, delta) in [(&from, -amount), (&to, amount)] {
-        match account {
-            Account::Citizen(c) => g.state.citizens.wealth_cents[c.index()] += delta.0,
-            other => *g.state.ledger.balances.entry(other.clone()).or_insert(Cents::ZERO) += delta,
-        }
-    }
-    out.push((
-        cause,
-        Event::MoneyTransferred {
-            from,
-            to,
-            amount,
-            reason,
-        },
-    ));
 }
 
 /// State change `created` → `accepted` at an acceptance point of `site`:
@@ -426,14 +399,13 @@ pub fn accept(
         },
     )?;
     if amount > Cents::ZERO {
-        book(
-            g,
-            out,
-            Cause::Event { id: accepted },
+        g.book(
             from,
             Account::Firm(service),
             amount,
             MoneyReason::Postage,
+            Cause::Event { id: accepted },
+            out,
         );
     }
     if let Some(f) = g.state.firms.get_mut(service.index()) {

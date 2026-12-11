@@ -121,7 +121,7 @@ impl DemandState {
 // ----- contacts -----
 
 /// Once at world generation, after the citizens exist: contacts.
-pub(crate) fn world_generated(g: &mut Game) {
+pub(crate) fn world_generated(g: &mut Game, _out: &mut Out) {
     let lists = make_contacts(g);
     let s = &mut g.state.chain.demand;
     s.contact_start.clear();
@@ -261,18 +261,14 @@ fn citizen_party(g: &Game, c: CitizenId) -> Party {
 }
 
 /// Account that pays for a business (shop, online trader) at `building`.
-///
-/// Stand-in until the contract has an account per business (asked of track
-/// 0): `Account::Mint`, the source of money outside the simulated economy,
-/// so the money supply stays conserved.
-pub(crate) fn business_account(_g: &Game, _building: BuildingId) -> Account {
-    Account::Mint
+pub(crate) fn business_account(_g: &Game, building: BuildingId) -> Account {
+    Account::Business(building)
 }
 
 /// Account that pays for an authority at `building`: like a business until
 /// authorities pay from the treasury of their country.
-pub(crate) fn authority_account(_g: &Game, _building: BuildingId) -> Account {
-    Account::Mint
+pub(crate) fn authority_account(_g: &Game, building: BuildingId) -> Account {
+    Account::Business(building)
 }
 
 // ----- choice of the service -----

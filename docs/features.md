@@ -173,7 +173,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `assets/models/`, `crates/content/src/assets.rs`, `crates/client/src/world/models.rs`, `tools/asset-pipeline/`
 - Darf nicht kaputtgehen: die höchste Modellversion gewinnt; Modellnamen folgen dem Schema; fehlende Modelle sind im strengen Modus Fehler.
-- Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_follow_the_naming_scheme`
+- Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_fit_sex_and_role`
 
 ## Datendateien und Inhaltsprüfung
 - Thread: Fundament
@@ -481,3 +481,18 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/protocol/src/chain.rs`, `crates/sim/src/chain/mod.rs`, `crates/sim/src/chain/testkit.rs`, `crates/content/src/chain/mod.rs`, `content/setups/chain.ron`
 - Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
 - Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
+
+## Darstellung der Sendungskette (Spur N, Schritt 1)
+- Thread: Spur N der Sendungskette
+- Keith: Umsetzung der Masterplan-Spuren freigegeben, 10.12.2026
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-n.md`
+- Dateien: `crates/client/src/world/chain/`, `crates/client/chain-style.ron`, `crates/client/tests/fixtures/chain/`
+- Darf nicht kaputtgehen: die Darstellung liest das Spiel nur und sendet kein Kommando; keine Farbwerte im Code; Paketmaße aus procgen.ron; Pakete auf einer Schwelle überlappen nicht und das größere steht unten; jede Testdatei ist lesbar und stimmig.
+- Wächter: `chain_view_sends_no_commands`, `chain_view_has_no_colour_values`, `parcels_on_a_doorstep_stack_without_overlap`, `tier_sizes_come_from_the_kit_and_grow`, `every_fixture_reads_and_checks`
+
+## Güterzug und Portalhubwagen per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/freight.rs`
+- Darf nicht kaputtgehen: Lokomotive mit zwei gleichen Führerständen und Stromabnehmern über dem Dach, Räder aller Schienenfahrzeuge auf der Spurweite und auf Schienenoberkante; der Portalhubwagen fährt über eine Containerreihe und hebt einen Container über zwei gestapelte.
+- Wächter: `rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container`
