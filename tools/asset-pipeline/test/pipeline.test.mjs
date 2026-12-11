@@ -317,8 +317,11 @@ test('derived clips stand like their base clip and move only the arms they hold'
   assert.deepEqual(derived.map((c) => c.name), ['hold_box', 'hold_letter']);
   for (const clip of derived) {
     const made = first(anims.find((a) => a.getName() === clip.name)), base = first(anims.find((a) => a.getName() === clip.base));
+    const held = first(anims.find((a) => a.getName() === clip.hold_from));
     for (const [bone, q] of base) {
-      const same = made.get(bone).every((v, i) => Math.abs(v - q[i]) < 1e-4);
+      // a held bone keeps the first pose of hold_from, every other bone that of the base clip
+      const want = clip.hold.includes(bone) ? held.get(bone) : q;
+      const same = made.get(bone).every((v, i) => Math.abs(v - want[i]) < 1e-4);
       assert.equal(same, !(bone in clip.turn), `${clip.name}: ${bone}`);
     }
   }

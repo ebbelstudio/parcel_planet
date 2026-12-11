@@ -159,10 +159,183 @@ pub enum RejectCode {
     BuildConfirmInsufficientFunds,
     #[serde(rename = "site.set_hours.bad_hours")]
     SiteSetHoursBadHours,
+    // contract addendum 1
+    #[serde(rename = "command.firm_liquidated")]
+    CommandFirmLiquidated,
+    #[serde(rename = "command.unknown_agreement")]
+    CommandUnknownAgreement,
+    #[serde(rename = "command.unknown_template")]
+    CommandUnknownTemplate,
+    #[serde(rename = "command.unknown_opening")]
+    CommandUnknownOpening,
+    #[serde(rename = "command.unknown_yard")]
+    CommandUnknownYard,
+    #[serde(rename = "command.unknown_auction_lot")]
+    CommandUnknownAuctionLot,
+    #[serde(rename = "site.rent.taken")]
+    SiteRentTaken,
+    #[serde(rename = "site.rent.occupied")]
+    SiteRentOccupied,
+    #[serde(rename = "site.rent.unknown_building")]
+    SiteRentUnknownBuilding,
+    #[serde(rename = "site.rent.no_license")]
+    SiteRentNoLicense,
+    #[serde(rename = "site.close.not_your_site")]
+    SiteCloseNotYourSite,
+    #[serde(rename = "staff.hire.no_applicant")]
+    StaffHireNoApplicant,
+    #[serde(rename = "staff.hire.operator_post")]
+    StaffHireOperatorPost,
+    #[serde(rename = "staff.hire.not_your_site")]
+    StaffHireNotYourSite,
+    #[serde(rename = "site.set_hours.operator_hours")]
+    SiteSetHoursOperatorHours,
+    #[serde(rename = "site.set_hours.not_your_site")]
+    SiteSetHoursNotYourSite,
+    #[serde(rename = "route.set.unknown_stop")]
+    RouteSetUnknownStop,
+    #[serde(rename = "route.set.duplicate_stop")]
+    RouteSetDuplicateStop,
+    #[serde(rename = "route.set.unreachable_stop")]
+    RouteSetUnreachableStop,
+    #[serde(rename = "route.set.stop_done")]
+    RouteSetStopDone,
+    #[serde(rename = "sortplan.set.unknown_target")]
+    SortplanSetUnknownTarget,
+    #[serde(rename = "sortplan.set.no_sorting_role")]
+    SortplanSetNoSortingRole,
+    #[serde(rename = "line.set.unknown_site")]
+    LineSetUnknownSite,
+    #[serde(rename = "line.set.not_own_site")]
+    LineSetNotOwnSite,
+    #[serde(rename = "line.set.unknown_vehicle")]
+    LineSetUnknownVehicle,
+    #[serde(rename = "line.set.vehicle_unsuited")]
+    LineSetVehicleUnsuited,
+    #[serde(rename = "line.set.vehicle_busy")]
+    LineSetVehicleBusy,
+    #[serde(rename = "line.set.no_road")]
+    LineSetNoRoad,
+    #[serde(rename = "line.set.no_dock")]
+    LineSetNoDock,
+    #[serde(rename = "line.set.timetable_overlap")]
+    LineSetTimetableOverlap,
+    #[serde(rename = "line.set.bad_time")]
+    LineSetBadTime,
+    #[serde(rename = "line.set.no_departure")]
+    LineSetNoDeparture,
+    #[serde(rename = "line.set.mode_unavailable")]
+    LineSetModeUnavailable,
+    #[serde(rename = "line.set.shift_too_short")]
+    LineSetShiftTooShort,
+    #[serde(rename = "line.set.no_connection")]
+    LineSetNoConnection,
+    #[serde(rename = "slot.book.closed")]
+    SlotBookClosed,
+    #[serde(rename = "slot.book.invalid_count")]
+    SlotBookInvalidCount,
+    #[serde(rename = "slot.book.unit_not_allowed")]
+    SlotBookUnitNotAllowed,
+    #[serde(rename = "contract.offer.unknown_leg")]
+    ContractOfferUnknownLeg,
+    #[serde(rename = "contract.offer.invalid_amount")]
+    ContractOfferInvalidAmount,
+    #[serde(rename = "contract.offer.invalid_fee")]
+    ContractOfferInvalidFee,
+    #[serde(rename = "contract.offer.invalid_penalty")]
+    ContractOfferInvalidPenalty,
+    #[serde(rename = "contract.offer.window_passed")]
+    ContractOfferWindowPassed,
+    #[serde(rename = "contract.offer.cannot_pay")]
+    ContractOfferCannotPay,
+    #[serde(rename = "contract.accept.own_offer")]
+    ContractAcceptOwnOffer,
+    #[serde(rename = "contract.accept.already_taken")]
+    ContractAcceptAlreadyTaken,
+    #[serde(rename = "contract.accept.no_rights")]
+    ContractAcceptNoRights,
+    #[serde(rename = "contract.accept.limit_reached")]
+    ContractAcceptLimitReached,
+    #[serde(rename = "contract.accept.trust_too_low")]
+    ContractAcceptTrustTooLow,
+    #[serde(rename = "contract.withdraw.already_accepted")]
+    ContractWithdrawAlreadyAccepted,
+    #[serde(rename = "handover.agree.unknown_firm")]
+    HandoverAgreeUnknownFirm,
+    #[serde(rename = "handover.agree.invalid_rate")]
+    HandoverAgreeInvalidRate,
+    #[serde(rename = "handover.agree.invalid_penalty")]
+    HandoverAgreeInvalidPenalty,
+    #[serde(rename = "handover.agree.already_active")]
+    HandoverAgreeAlreadyActive,
+    #[serde(rename = "handover.cancel.unknown_agreement")]
+    HandoverCancelUnknownAgreement,
+    #[serde(rename = "build.wall.overlap")]
+    BuildWallOverlap,
+    #[serde(rename = "build.wall.unsupported")]
+    BuildWallUnsupported,
+    #[serde(rename = "build.remove_wall.room_in_use")]
+    BuildRemoveWallRoomInUse,
+    #[serde(rename = "build.remove_wall.supports_floor_above")]
+    BuildRemoveWallSupportsFloorAbove,
+    #[serde(rename = "build.floor.no_support")]
+    BuildFloorNoSupport,
+    #[serde(rename = "build.floor_height.rented_hull")]
+    BuildFloorHeightRentedHull,
+    #[serde(rename = "build.floor_height.parts_too_high")]
+    BuildFloorHeightPartsTooHigh,
+    #[serde(rename = "build.floor_height.insufficient_funds")]
+    BuildFloorHeightInsufficientFunds,
+    #[serde(rename = "build.opening.not_ground_floor")]
+    BuildOpeningNotGroundFloor,
+    #[serde(rename = "build.opening.on_diagonal")]
+    BuildOpeningOnDiagonal,
+    #[serde(rename = "build.opening.overlap")]
+    BuildOpeningOverlap,
+    #[serde(rename = "build.room_kind.rented_hull")]
+    BuildRoomKindRentedHull,
+    #[serde(rename = "build.yard.occupied")]
+    BuildYardOccupied,
+    #[serde(rename = "build.yard.rented_hull")]
+    BuildYardRentedHull,
+    #[serde(rename = "build.cancel.no_draft")]
+    BuildCancelNoDraft,
+    #[serde(rename = "grid.place.outside")]
+    GridPlaceOutside,
+    #[serde(rename = "grid.place.level")]
+    GridPlaceLevel,
+    #[serde(rename = "grid.apply_blueprint.checksum")]
+    GridApplyBlueprintChecksum,
+    #[serde(rename = "grid.apply_blueprint.version")]
+    GridApplyBlueprintVersion,
+    #[serde(rename = "grid.apply_blueprint.unknown_kind")]
+    GridApplyBlueprintUnknownKind,
+    #[serde(rename = "grid.apply_blueprint.conflict")]
+    GridApplyBlueprintConflict,
+    #[serde(rename = "site.auto_fit.not_empty")]
+    SiteAutoFitNotEmpty,
+    #[serde(rename = "site.auto_fit.too_small")]
+    SiteAutoFitTooSmall,
+    #[serde(rename = "site.auto_fit.room_kind")]
+    SiteAutoFitRoomKind,
+    #[serde(rename = "site.auto_fit.no_door")]
+    SiteAutoFitNoDoor,
+    #[serde(rename = "site.auto_fit.insufficient_funds")]
+    SiteAutoFitInsufficientFunds,
+    #[serde(rename = "site.save_template.empty")]
+    SiteSaveTemplateEmpty,
+    #[serde(rename = "auction.bid.insufficient_funds")]
+    AuctionBidInsufficientFunds,
+    #[serde(rename = "auction.bid.below_minimum")]
+    AuctionBidBelowMinimum,
+    #[serde(rename = "auction.bid.closed")]
+    AuctionBidClosed,
+    #[serde(rename = "auction.bid.unknown_lot")]
+    AuctionBidUnknownLot,
 }
 
 impl RejectCode {
-    pub const ALL: [RejectCode; 75] = [
+    pub const ALL: [RejectCode; 161] = [
         RejectCode::UnsupportedVersion,
         RejectCode::UnknownFirm,
         RejectCode::VehicleBuyUnknownModel,
@@ -238,6 +411,92 @@ impl RejectCode {
         RejectCode::BuildConfirmNoDraft,
         RejectCode::BuildConfirmInsufficientFunds,
         RejectCode::SiteSetHoursBadHours,
+        RejectCode::CommandFirmLiquidated,
+        RejectCode::CommandUnknownAgreement,
+        RejectCode::CommandUnknownTemplate,
+        RejectCode::CommandUnknownOpening,
+        RejectCode::CommandUnknownYard,
+        RejectCode::CommandUnknownAuctionLot,
+        RejectCode::SiteRentTaken,
+        RejectCode::SiteRentOccupied,
+        RejectCode::SiteRentUnknownBuilding,
+        RejectCode::SiteRentNoLicense,
+        RejectCode::SiteCloseNotYourSite,
+        RejectCode::StaffHireNoApplicant,
+        RejectCode::StaffHireOperatorPost,
+        RejectCode::StaffHireNotYourSite,
+        RejectCode::SiteSetHoursOperatorHours,
+        RejectCode::SiteSetHoursNotYourSite,
+        RejectCode::RouteSetUnknownStop,
+        RejectCode::RouteSetDuplicateStop,
+        RejectCode::RouteSetUnreachableStop,
+        RejectCode::RouteSetStopDone,
+        RejectCode::SortplanSetUnknownTarget,
+        RejectCode::SortplanSetNoSortingRole,
+        RejectCode::LineSetUnknownSite,
+        RejectCode::LineSetNotOwnSite,
+        RejectCode::LineSetUnknownVehicle,
+        RejectCode::LineSetVehicleUnsuited,
+        RejectCode::LineSetVehicleBusy,
+        RejectCode::LineSetNoRoad,
+        RejectCode::LineSetNoDock,
+        RejectCode::LineSetTimetableOverlap,
+        RejectCode::LineSetBadTime,
+        RejectCode::LineSetNoDeparture,
+        RejectCode::LineSetModeUnavailable,
+        RejectCode::LineSetShiftTooShort,
+        RejectCode::LineSetNoConnection,
+        RejectCode::SlotBookClosed,
+        RejectCode::SlotBookInvalidCount,
+        RejectCode::SlotBookUnitNotAllowed,
+        RejectCode::ContractOfferUnknownLeg,
+        RejectCode::ContractOfferInvalidAmount,
+        RejectCode::ContractOfferInvalidFee,
+        RejectCode::ContractOfferInvalidPenalty,
+        RejectCode::ContractOfferWindowPassed,
+        RejectCode::ContractOfferCannotPay,
+        RejectCode::ContractAcceptOwnOffer,
+        RejectCode::ContractAcceptAlreadyTaken,
+        RejectCode::ContractAcceptNoRights,
+        RejectCode::ContractAcceptLimitReached,
+        RejectCode::ContractAcceptTrustTooLow,
+        RejectCode::ContractWithdrawAlreadyAccepted,
+        RejectCode::HandoverAgreeUnknownFirm,
+        RejectCode::HandoverAgreeInvalidRate,
+        RejectCode::HandoverAgreeInvalidPenalty,
+        RejectCode::HandoverAgreeAlreadyActive,
+        RejectCode::HandoverCancelUnknownAgreement,
+        RejectCode::BuildWallOverlap,
+        RejectCode::BuildWallUnsupported,
+        RejectCode::BuildRemoveWallRoomInUse,
+        RejectCode::BuildRemoveWallSupportsFloorAbove,
+        RejectCode::BuildFloorNoSupport,
+        RejectCode::BuildFloorHeightRentedHull,
+        RejectCode::BuildFloorHeightPartsTooHigh,
+        RejectCode::BuildFloorHeightInsufficientFunds,
+        RejectCode::BuildOpeningNotGroundFloor,
+        RejectCode::BuildOpeningOnDiagonal,
+        RejectCode::BuildOpeningOverlap,
+        RejectCode::BuildRoomKindRentedHull,
+        RejectCode::BuildYardOccupied,
+        RejectCode::BuildYardRentedHull,
+        RejectCode::BuildCancelNoDraft,
+        RejectCode::GridPlaceOutside,
+        RejectCode::GridPlaceLevel,
+        RejectCode::GridApplyBlueprintChecksum,
+        RejectCode::GridApplyBlueprintVersion,
+        RejectCode::GridApplyBlueprintUnknownKind,
+        RejectCode::GridApplyBlueprintConflict,
+        RejectCode::SiteAutoFitNotEmpty,
+        RejectCode::SiteAutoFitTooSmall,
+        RejectCode::SiteAutoFitRoomKind,
+        RejectCode::SiteAutoFitNoDoor,
+        RejectCode::SiteAutoFitInsufficientFunds,
+        RejectCode::SiteSaveTemplateEmpty,
+        RejectCode::AuctionBidInsufficientFunds,
+        RejectCode::AuctionBidBelowMinimum,
+        RejectCode::AuctionBidClosed,
+        RejectCode::AuctionBidUnknownLot,
     ];
 
     /// The code text, e.g. `vehicle.buy.insufficient_funds`.
@@ -320,6 +579,92 @@ impl RejectCode {
             RejectCode::BuildConfirmNoDraft => "build.confirm.no_draft",
             RejectCode::BuildConfirmInsufficientFunds => "build.confirm.insufficient_funds",
             RejectCode::SiteSetHoursBadHours => "site.set_hours.bad_hours",
+            RejectCode::CommandFirmLiquidated => "command.firm_liquidated",
+            RejectCode::CommandUnknownAgreement => "command.unknown_agreement",
+            RejectCode::CommandUnknownTemplate => "command.unknown_template",
+            RejectCode::CommandUnknownOpening => "command.unknown_opening",
+            RejectCode::CommandUnknownYard => "command.unknown_yard",
+            RejectCode::CommandUnknownAuctionLot => "command.unknown_auction_lot",
+            RejectCode::SiteRentTaken => "site.rent.taken",
+            RejectCode::SiteRentOccupied => "site.rent.occupied",
+            RejectCode::SiteRentUnknownBuilding => "site.rent.unknown_building",
+            RejectCode::SiteRentNoLicense => "site.rent.no_license",
+            RejectCode::SiteCloseNotYourSite => "site.close.not_your_site",
+            RejectCode::StaffHireNoApplicant => "staff.hire.no_applicant",
+            RejectCode::StaffHireOperatorPost => "staff.hire.operator_post",
+            RejectCode::StaffHireNotYourSite => "staff.hire.not_your_site",
+            RejectCode::SiteSetHoursOperatorHours => "site.set_hours.operator_hours",
+            RejectCode::SiteSetHoursNotYourSite => "site.set_hours.not_your_site",
+            RejectCode::RouteSetUnknownStop => "route.set.unknown_stop",
+            RejectCode::RouteSetDuplicateStop => "route.set.duplicate_stop",
+            RejectCode::RouteSetUnreachableStop => "route.set.unreachable_stop",
+            RejectCode::RouteSetStopDone => "route.set.stop_done",
+            RejectCode::SortplanSetUnknownTarget => "sortplan.set.unknown_target",
+            RejectCode::SortplanSetNoSortingRole => "sortplan.set.no_sorting_role",
+            RejectCode::LineSetUnknownSite => "line.set.unknown_site",
+            RejectCode::LineSetNotOwnSite => "line.set.not_own_site",
+            RejectCode::LineSetUnknownVehicle => "line.set.unknown_vehicle",
+            RejectCode::LineSetVehicleUnsuited => "line.set.vehicle_unsuited",
+            RejectCode::LineSetVehicleBusy => "line.set.vehicle_busy",
+            RejectCode::LineSetNoRoad => "line.set.no_road",
+            RejectCode::LineSetNoDock => "line.set.no_dock",
+            RejectCode::LineSetTimetableOverlap => "line.set.timetable_overlap",
+            RejectCode::LineSetBadTime => "line.set.bad_time",
+            RejectCode::LineSetNoDeparture => "line.set.no_departure",
+            RejectCode::LineSetModeUnavailable => "line.set.mode_unavailable",
+            RejectCode::LineSetShiftTooShort => "line.set.shift_too_short",
+            RejectCode::LineSetNoConnection => "line.set.no_connection",
+            RejectCode::SlotBookClosed => "slot.book.closed",
+            RejectCode::SlotBookInvalidCount => "slot.book.invalid_count",
+            RejectCode::SlotBookUnitNotAllowed => "slot.book.unit_not_allowed",
+            RejectCode::ContractOfferUnknownLeg => "contract.offer.unknown_leg",
+            RejectCode::ContractOfferInvalidAmount => "contract.offer.invalid_amount",
+            RejectCode::ContractOfferInvalidFee => "contract.offer.invalid_fee",
+            RejectCode::ContractOfferInvalidPenalty => "contract.offer.invalid_penalty",
+            RejectCode::ContractOfferWindowPassed => "contract.offer.window_passed",
+            RejectCode::ContractOfferCannotPay => "contract.offer.cannot_pay",
+            RejectCode::ContractAcceptOwnOffer => "contract.accept.own_offer",
+            RejectCode::ContractAcceptAlreadyTaken => "contract.accept.already_taken",
+            RejectCode::ContractAcceptNoRights => "contract.accept.no_rights",
+            RejectCode::ContractAcceptLimitReached => "contract.accept.limit_reached",
+            RejectCode::ContractAcceptTrustTooLow => "contract.accept.trust_too_low",
+            RejectCode::ContractWithdrawAlreadyAccepted => "contract.withdraw.already_accepted",
+            RejectCode::HandoverAgreeUnknownFirm => "handover.agree.unknown_firm",
+            RejectCode::HandoverAgreeInvalidRate => "handover.agree.invalid_rate",
+            RejectCode::HandoverAgreeInvalidPenalty => "handover.agree.invalid_penalty",
+            RejectCode::HandoverAgreeAlreadyActive => "handover.agree.already_active",
+            RejectCode::HandoverCancelUnknownAgreement => "handover.cancel.unknown_agreement",
+            RejectCode::BuildWallOverlap => "build.wall.overlap",
+            RejectCode::BuildWallUnsupported => "build.wall.unsupported",
+            RejectCode::BuildRemoveWallRoomInUse => "build.remove_wall.room_in_use",
+            RejectCode::BuildRemoveWallSupportsFloorAbove => "build.remove_wall.supports_floor_above",
+            RejectCode::BuildFloorNoSupport => "build.floor.no_support",
+            RejectCode::BuildFloorHeightRentedHull => "build.floor_height.rented_hull",
+            RejectCode::BuildFloorHeightPartsTooHigh => "build.floor_height.parts_too_high",
+            RejectCode::BuildFloorHeightInsufficientFunds => "build.floor_height.insufficient_funds",
+            RejectCode::BuildOpeningNotGroundFloor => "build.opening.not_ground_floor",
+            RejectCode::BuildOpeningOnDiagonal => "build.opening.on_diagonal",
+            RejectCode::BuildOpeningOverlap => "build.opening.overlap",
+            RejectCode::BuildRoomKindRentedHull => "build.room_kind.rented_hull",
+            RejectCode::BuildYardOccupied => "build.yard.occupied",
+            RejectCode::BuildYardRentedHull => "build.yard.rented_hull",
+            RejectCode::BuildCancelNoDraft => "build.cancel.no_draft",
+            RejectCode::GridPlaceOutside => "grid.place.outside",
+            RejectCode::GridPlaceLevel => "grid.place.level",
+            RejectCode::GridApplyBlueprintChecksum => "grid.apply_blueprint.checksum",
+            RejectCode::GridApplyBlueprintVersion => "grid.apply_blueprint.version",
+            RejectCode::GridApplyBlueprintUnknownKind => "grid.apply_blueprint.unknown_kind",
+            RejectCode::GridApplyBlueprintConflict => "grid.apply_blueprint.conflict",
+            RejectCode::SiteAutoFitNotEmpty => "site.auto_fit.not_empty",
+            RejectCode::SiteAutoFitTooSmall => "site.auto_fit.too_small",
+            RejectCode::SiteAutoFitRoomKind => "site.auto_fit.room_kind",
+            RejectCode::SiteAutoFitNoDoor => "site.auto_fit.no_door",
+            RejectCode::SiteAutoFitInsufficientFunds => "site.auto_fit.insufficient_funds",
+            RejectCode::SiteSaveTemplateEmpty => "site.save_template.empty",
+            RejectCode::AuctionBidInsufficientFunds => "auction.bid.insufficient_funds",
+            RejectCode::AuctionBidBelowMinimum => "auction.bid.below_minimum",
+            RejectCode::AuctionBidClosed => "auction.bid.closed",
+            RejectCode::AuctionBidUnknownLot => "auction.bid.unknown_lot",
         }
     }
 

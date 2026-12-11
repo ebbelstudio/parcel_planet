@@ -10,8 +10,8 @@
 use crate::game::{Game, GameError};
 use content::ContentSet;
 use protocol::{
-    COMMAND_VERSION, CityId, Command, CommandEnvelope, CommandOutcome, Event, FirmId,
-    GameSettings, LotId, Reject, SetupId,
+    Account, COMMAND_VERSION, Cause, Cents, CityId, Command, CommandEnvelope, CommandOutcome,
+    Event, FirmId, GameSettings, LotId, MoneyReason, Reject, SetupId,
 };
 use serde_json::json;
 use std::sync::Arc;
@@ -23,6 +23,12 @@ pub const TWO_CITIES_SEED: u64 = 1;
 /// Seed of `chain_two_states`: two states with two towns each and ports
 /// (tracks H, I).
 pub const TWO_STATES_SEED: u64 = 1;
+/// Seed of `chain_island`: a mainland state and an island state with no
+/// land border, a port and an airport each (tracks H, S).
+pub const ISLAND_SEED: u64 = 2;
+/// Seed of `chain_three_states`: three states, the road between two of
+/// them runs through the third (tracks H, S).
+pub const THREE_STATES_SEED: u64 = 5;
 
 /// An empty 48 × 32 m lot at the edge of the town of `chain_city`
 /// (track K), as a drag `[x0, y0, x1, y1]` in metres for `lot.preview`.
@@ -34,16 +40,26 @@ pub enum World {
     City,
     TwoCities,
     TwoStates,
+    Island,
+    ThreeStates,
 }
 
 impl World {
-    pub const ALL: [World; 3] = [World::City, World::TwoCities, World::TwoStates];
+    pub const ALL: [World; 5] = [
+        World::City,
+        World::TwoCities,
+        World::TwoStates,
+        World::Island,
+        World::ThreeStates,
+    ];
 
     pub fn setup(self) -> &'static str {
         match self {
             World::City => "chain_city",
             World::TwoCities => "chain_two_cities",
             World::TwoStates => "chain_two_states",
+            World::Island => "chain_island",
+            World::ThreeStates => "chain_three_states",
         }
     }
 
@@ -52,6 +68,8 @@ impl World {
             World::City => CITY_SEED,
             World::TwoCities => TWO_CITIES_SEED,
             World::TwoStates => TWO_STATES_SEED,
+            World::Island => ISLAND_SEED,
+            World::ThreeStates => THREE_STATES_SEED,
         }
     }
 
@@ -75,7 +93,12 @@ impl World {
 
 /// An empty lot for `firm` in `city`, bought through `lot.preview` and
 /// `lot.buy` like a player would (track K builds on it).
-pub fn with_lot(game: &mut Game, firm: FirmId, city: CityId, drag: [i64; 4]) -> Result<LotId, Reject> {
+pub fn with_lot(
+    game: &mut Game,
+    firm: FirmId,
+    city: CityId,
+    drag: [i64; 4],
+) -> Result<LotId, Reject> {
     let preview = game
         .query(
             "lot.preview",
@@ -101,4 +124,34 @@ pub fn with_lot(game: &mut Game, firm: FirmId, city: CityId, drag: [i64; 4]) -> 
             .expect("lot.buy reports lot.bought")),
         CommandOutcome::Rejected { reject } => Err(reject),
     }
+}
+
+/// Book money as a track would (`Game::book`); returns the events.
+pub fn book(
+    game: &mut Game,
+    from: Account,
+    to: Account,
+    amount: Cents,
+    reason: MoneyReason,
+) -> Vec<Event> {
+    let mut out = Vec::new();
+    game.book(from, to, amount, reason, Cause::WorldGen, &mut out);
+    out.into_iter().map(|(_, e)| e).collect()
+}
+
+/// Found a firm while the game runs (`Game::found_firm`); returns its id
+/// and the events.
+pub fn found_firm(
+    game: &mut Game,
+    name: &str,
+    home_city: CityId,
+    capital: Cents,
+) -> (FirmId, Vec<Event>) {
+    let (id, out) = game.found_firm(name.to_string(), home_city, capital, Cause::WorldGen);
+    (id, out.into_iter().map(|(_, e)| e).collect())
+}
+
+/// Mark a firm as wound up (track O decides when; tests only).
+pub fn liquidate(game: &mut Game, firm: FirmId) {
+    game.state.chain.insolvency.liquidated.insert(firm);
 }

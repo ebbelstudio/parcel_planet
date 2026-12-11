@@ -42,3 +42,19 @@ pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
         }
     }
 }
+
+/// Values of free building for track K (walls, floors, yards, templates).
+/// Track K adds its fields and the file it reads.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildContent {}
+
+impl BuildContent {
+    /// Text keys the build values refer to.
+    pub fn text_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+pub(crate) fn load_build(_ctx: &mut Ctx<'_>) -> BuildContent {
+    BuildContent::default()
+}

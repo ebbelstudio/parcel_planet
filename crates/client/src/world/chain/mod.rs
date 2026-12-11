@@ -23,7 +23,7 @@ use bevy::prelude::*;
 use protocol::chain::{ParcelListView, ParcelRow, Place};
 use serde_json::{Value, json};
 
-use super::agents::{Travellers, citizen_model};
+use super::agents::{Role, Travellers, citizen_model};
 use super::anim::{self, Carried, Figure, Motion};
 use super::house_doors::HouseDoors;
 use super::select::Houses;
@@ -376,7 +376,7 @@ fn rebuild(world: &mut World, chain: &mut ChainView, next: Vec<Want>) {
                     Holder::Stage { citizen, at } => {
                         let f = world
                             .spawn((
-                                Figure { model: citizen_model(*citizen, 1) },
+                                Figure { model: citizen_model(*citizen, 1, Role::Carry) },
                                 Motion { clip: if look == Look::Letter { letter } else { carry }, time: 0.0 },
                                 *at,
                                 Visibility::default(),
