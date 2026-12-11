@@ -26,6 +26,7 @@ planet = { path = "engine/planet" }
 grid = { path = "engine/grid" }
 blueprint = { path = "engine/blueprint" }
 buildkit = { path = "engine/buildkit" }
+packing = { path = "engine/packing" }
 flow = { path = "engine/flow" }
 bots = { path = "crates/bots" }
 server = { path = "crates/server" }

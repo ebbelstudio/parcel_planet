@@ -65,6 +65,9 @@ const IMPLEMENTED: &[&str] = &[
     "build.plan",
     "template.list",
     "blueprint.site",
+    // track C
+    "route.set",
+    "tour.info",
     // track E
     "sortplan.set",
     "site.sortplan",
