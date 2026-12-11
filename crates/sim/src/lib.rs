@@ -11,6 +11,8 @@
 
 pub mod cars;
 pub mod chain;
+// the bots of the chain (track S) live in their own crate
+use bots as _;
 pub mod citizens;
 pub mod clock;
 pub mod customs;

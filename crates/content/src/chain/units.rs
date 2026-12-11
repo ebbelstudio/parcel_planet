@@ -45,6 +45,9 @@ pub enum Hold {
 pub struct UnitKind {
     pub id: UnitKindId,
     pub name_key: String,
+    /// Short description for the player (tooltip).
+    #[serde(default)]
+    pub desc_key: Option<String>,
     /// Inside length, width and height.
     pub inner_mm: (u32, u32, u32),
     /// Outside length, width and height: the room it takes in another

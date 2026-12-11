@@ -90,6 +90,12 @@
         details: "Die Weltansicht fragt weather.at am Hafen der Stadt ab, um die Wellen zu zeichnen. Die Abfrage ist fehlgeschlagen; die Wellen bleiben, wie sie waren. Fehlermeldung im Log ansehen und weather.at in pp-headless an derselben Stelle aufrufen.",
     ),
     (
+        code: "E-CLIENT-0020",
+        system: "client",
+        summary: "Testdaten der Sendungskette nicht lesbar.",
+        details: "Die Darstellung der Sendungskette (Spur N) sollte eine Datei mit Testdaten lesen (--chain-fixture oder chain.fixture). Die Datei fehlt, ist kein gültiges JSON oder nennt ein Gebäude oder einen Einwohner, der nicht auf der Bühne steht. Pfad und Meldung im Log ansehen; Format in crates/client/src/world/chain/fixture.rs.",
+    ),
+    (
         code: "E-HEADLESS-0001",
         system: "headless",
         summary: "Methode nur im Entwicklermodus.",

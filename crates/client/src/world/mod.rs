@@ -16,6 +16,7 @@ pub mod agents;
 pub mod anim;
 pub mod blocks;
 pub mod build_grid;
+pub mod chain;
 pub mod clouds;
 pub mod globe_view;
 pub mod planet_tiles;
@@ -644,7 +645,11 @@ fn spawn_lights_and_camera(world: &mut World, style: &WorldStyle, palette: &Pale
             ..default()
         },
         extension: TerrainExtension {
-            params: Vec4::new(style.terrain_tile_m, 0.0, 0.0, 0.0),
+            params: Vec4::new(style.terrain_tile_m, style.terrain_flat_m.0, style.terrain_flat_m.1, 0.0),
+            far: ["g", "d", "s", "r", "n", "w"].map(|letter| {
+                let colour = style.globe.grounds.get(letter).map_or(Color::WHITE, |name| palette.get(name));
+                Vec4::from_array(colour.to_linear().to_f32_array())
+            }),
             grass,
             soil,
             sand,

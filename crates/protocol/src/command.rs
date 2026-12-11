@@ -1,8 +1,8 @@
 //! Commands: the only way to change the game state.
 
 use crate::chain::{
-    BrandStyle, BuildOn, ChuteAssignment, ContractLeg, Departure, GridPoint, PaintScope, PartCell,
-    RentKind, Shift, TimeWindow, TourStop, TransportMode,
+    BrandStyle, BuildOn, ChuteAssignment, ContractLeg, ContractUnit, Departure, GridPoint,
+    PaintScope, PartCell, RentKind, Shift, TimeWindow, TourStop, TransportMode,
 };
 use crate::event::EventEnvelope;
 use crate::ids::*;
@@ -118,6 +118,8 @@ pub enum Command {
         mode: TransportMode,
         departures: Vec<Departure>,
         cutoff_minutes: u16,
+        vehicle: Option<VehicleId>,
+        driver: Option<CitizenId>,
     },
     #[serde(rename = "sortplan.set")]
     SortplanSet {
@@ -135,21 +137,28 @@ pub enum Command {
     ContractOffer {
         leg: ContractLeg,
         window: TimeWindow,
+        unit: ContractUnit,
         parcels: u32,
         payment: Cents,
-        penalty: Cents,
+        penalty_late: Cents,
+        penalty_lost: Cents,
+        penalty_damaged: Cents,
     },
     #[serde(rename = "contract.accept")]
     ContractAccept { contract: ContractId },
-    /// Fixed rate per shipment handed over to `partner`.
+    /// Fixed rate per shipment handed over to `partner`; one direction
+    /// only (this firm hands over to `partner`).
     #[serde(rename = "handover.agree")]
-    HandoverAgree { partner: FirmId, rate: Cents },
-    #[serde(rename = "staff.hire")]
-    StaffHire {
-        site: SiteId,
-        post: PostId,
-        shift: Shift,
+    HandoverAgree {
+        partner: FirmId,
+        rate: Cents,
+        penalty_lost: Cents,
+        penalty_late: Cents,
+        notice_days: u16,
     },
+    /// Hire staff for a site; the shift plan places them (Entscheidung 22).
+    #[serde(rename = "staff.hire")]
+    StaffHire { site: SiteId, count: u16 },
     #[serde(rename = "grid.place")]
     GridPlace {
         site: SiteId,
@@ -197,6 +206,38 @@ pub enum Command {
     /// Opening hours of a counter, shop or locker.
     #[serde(rename = "site.set_hours")]
     SiteSetHours { site: SiteId, hours: Vec<Shift> },
+    // contract addendum 1
+    /// Withdraw an own contract nobody has accepted yet.
+    #[serde(rename = "contract.withdraw")]
+    ContractWithdraw { contract: ContractId },
+    /// Give notice on a standing agreement; it ends after its notice days.
+    #[serde(rename = "handover.cancel")]
+    HandoverCancel { agreement: AgreementId },
+    /// Hand shipments for this city to the state post at postage (Entscheidung 73).
+    #[serde(rename = "handover.allow_postage")]
+    HandoverAllowPostage { city: CityId, enabled: bool },
+    #[serde(rename = "line.remove")]
+    LineRemove { line: LineId },
+    #[serde(rename = "build.remove_opening")]
+    BuildRemoveOpening { site: SiteId, opening: OpeningId },
+    #[serde(rename = "build.remove_yard")]
+    BuildRemoveYard { site: SiteId, yard: YardId },
+    /// Remove the top floor of a site.
+    #[serde(rename = "build.remove_floor")]
+    BuildRemoveFloor { site: SiteId },
+    #[serde(rename = "template.delete")]
+    TemplateDelete { template: TemplateId },
+    /// Put an own template on a site or lot (into the draft).
+    #[serde(rename = "template.apply")]
+    TemplateApply {
+        on: BuildOn,
+        template: TemplateId,
+        at: PartCell,
+        quarter_turns: u8,
+        mirror: bool,
+    },
+    #[serde(rename = "auction.bid")]
+    AuctionBid { lot: AuctionLotId, amount: Cents },
 }
 
 impl Command {
@@ -237,6 +278,16 @@ impl Command {
             Command::BuildConfirm { .. } => "build.confirm",
             Command::BuildCancel { .. } => "build.cancel",
             Command::SiteSetHours { .. } => "site.set_hours",
+            Command::ContractWithdraw { .. } => "contract.withdraw",
+            Command::HandoverCancel { .. } => "handover.cancel",
+            Command::HandoverAllowPostage { .. } => "handover.allow_postage",
+            Command::LineRemove { .. } => "line.remove",
+            Command::BuildRemoveOpening { .. } => "build.remove_opening",
+            Command::BuildRemoveYard { .. } => "build.remove_yard",
+            Command::BuildRemoveFloor { .. } => "build.remove_floor",
+            Command::TemplateDelete { .. } => "template.delete",
+            Command::TemplateApply { .. } => "template.apply",
+            Command::AuctionBid { .. } => "auction.bid",
         }
     }
 

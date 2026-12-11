@@ -1,0 +1,3 @@
+// Spur B der Sendungskette: Werte der Standorte, Schalter und des Personals.
+// Spur B trägt ihre Felder hier und in crates/content/src/chain/sites.rs ein.
+SitesBalance()
