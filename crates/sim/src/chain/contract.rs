@@ -4,11 +4,11 @@
 //! the track fills its bodies; names and fields are the contract of track 0
 //! (`protocol::chain::OWNERS`, `docs/katalog.md`).
 
-use super::{Cx, Out, not_implemented, stub};
+use super::{Cx, Out, Penalties, not_implemented, stub};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
-use protocol::chain::{ContractLeg, ContractListView, TimeWindow};
+use protocol::chain::{ContractLeg, ContractListView, ContractUnit, TimeWindow};
 use protocol::{Cents, ContractId, EventId, Reject, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -31,14 +31,16 @@ pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &
 pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
 /// `contract.offer`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn cmd_contract_offer(
     _g: &mut Game,
     _cx: &mut Cx,
     _leg: ContractLeg,
     _window: TimeWindow,
+    _unit: ContractUnit,
     _parcels: u32,
     _payment: Cents,
-    _penalty: Cents,
+    _penalties: Penalties,
 ) -> Result<(), Reject> {
     Err(not_implemented())
 }

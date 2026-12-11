@@ -1,0 +1,16 @@
+// Spur I der Sendungskette: Vertrauen und Aufträge zwischen Firmen (Entscheidungen 61 bis 75).
+// Startwerte: zwei offene Aufträge bei Vertrauen 0, je erfülltem Tag +1, je gebrochenem Tag -3.
+// Platzhalter, bis Spur I sie einstellt.
+ContractsBalance(
+    trust_per_fulfilled: 1,
+    trust_per_breached: 3,
+    start_open_limit: 2,
+    levels: [
+        (trust_from: 10, open_limit: 4),
+        (trust_from: 30, open_limit: 8),
+        (trust_from: 60, open_limit: 16),
+    ],
+    days_until_lost: 3,
+    offer_expiry_days: 7,
+    breached_days_until_cancel: 3,
+)

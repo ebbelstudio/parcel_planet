@@ -6,6 +6,7 @@ import bevy_pbr::render::{
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     forward_io::{VertexOutput, FragmentOutput},
+    mesh_view_bindings::view,
 };
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> params: vec4<f32>;
@@ -21,6 +22,7 @@ import bevy_pbr::render::{
 @group(constants::MATERIAL_BIND_GROUP) @binding(110) var s_snow: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var t_water: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(112) var s_water: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(113) var<uniform> far: array<vec4<f32>, 6>;
 
 // Smooth value noise in 0..1.
 fn hash2(p: vec2<f32>) -> f32 {
@@ -62,6 +64,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         + mix(textureSample(t_snow, s_snow, uv), textureSample(t_snow, s_snow, uv2), k) * w1.x
         + mix(textureSample(t_water, s_water, uv), textureSample(t_water, s_water, uv2), k) * w1.y;
     c = c / total;
+
+    // Far from the camera the ground is flat like the planet tiles around
+    // the city: their colours and no facets, so the city's ground has no
+    // visible edge and its small triangles do not flicker.
+    let flat = smoothstep(params.y, params.z, distance(in.world_position.xyz, view.world_position));
+    let plain = (far[0] * w0.x + far[1] * w0.y + far[2] * w0.z + far[3] * w0.w + far[4] * w1.x + far[5] * w1.y) / total;
+    c = mix(c, plain, flat);
+    pbr_input.N = normalize(mix(pbr_input.N, vec3<f32>(0.0, 1.0, 0.0), flat));
+    pbr_input.world_normal = pbr_input.N;
 
     pbr_input.material.base_color = vec4<f32>(c.rgb, 1.0);
 

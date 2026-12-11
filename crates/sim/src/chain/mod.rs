@@ -22,8 +22,16 @@
 //!   E, G, H, K, O).
 //! - Ask the route of a shipment at a site: next site, next departure
 //!   (G, `network.rs`; used by A, B, E, H).
-//! - Book money between two accounts: always through the ledger of the game
-//!   with `MoneyReason` and the event `money.transferred`.
+//! - Book money between two accounts: `crate::game::Game::book` (track 0;
+//!   ledger or citizens' wealth, event `money.transferred`).
+//! - Found a firm while the game runs: `Game::found_firm` (track 0; used by O).
+//! - A citizen arrived at a building: `citizen_arrived` below (track 0 calls
+//!   it from the daily plan; A, B and C fill it in their files).
+//! - A wound-up firm can no longer act: `insolvency::is_liquidated` (O);
+//!   `Game::try_apply` refuses its commands with `command.firm_liquidated`.
+//! - Names added in addendum 1 that have no body yet are dispatched to
+//!   `not_implemented` and `stub` here; the owner moves the line into its
+//!   own file when it fills the body.
 //! - Ask whether a post is staffed now (B, `staff.rs`; used by C, E, H).
 //! - Customs (`crate::customs`) and licences (`crate::license`) are joined by
 //!   H in `border.rs`.
@@ -41,6 +49,7 @@ pub mod counter;
 pub mod delivery;
 pub mod demand;
 pub mod handover;
+pub mod insolvency;
 pub mod line;
 pub mod network;
 pub mod parcel;
@@ -58,7 +67,13 @@ pub mod voyage;
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
-use protocol::{Cause, Command, Event, EventId, FirmId, Reject, RejectCode, Tick};
+use protocol::chain::{
+    AuctionListView, BlueprintSiteView, BuildPlanView, CitizenContactsView, ContractInfoView,
+    FirmProfileView, FirmTrustView, LineInfoView, TemplateListView,
+};
+use protocol::{
+    BuildingId, Cause, Cents, CitizenId, Command, Event, EventId, FirmId, Reject, RejectCode, Tick,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -100,6 +115,7 @@ pub const FORMAT_VERSION: u16 = parcel::FORMAT
     + border::FORMAT
     + contract::FORMAT
     + handover::FORMAT
+    + insolvency::FORMAT
     + build::FORMAT
     + state_post::FORMAT;
 
@@ -123,6 +139,7 @@ pub struct ChainState {
     pub border: border::BorderState,
     pub contract: contract::ContractState,
     pub handover: handover::HandoverState,
+    pub insolvency: insolvency::InsolvencyState,
     pub build: build::BuildState,
     pub state_post: state_post::StatePostState,
 }
@@ -144,10 +161,31 @@ pub(crate) fn stub<T: Default + Serialize>(
     Ok(serde_json::to_value(T::default()).expect("views serialize"))
 }
 
+pub(crate) use insolvency::is_liquidated;
+
+/// Penalties of a contract offer (`contract.offer`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Penalties {
+    pub late: Cents,
+    pub lost: Cents,
+    pub damaged: Cents,
+}
+
 /// Once when a new world is generated (contacts, state posts).
-pub(crate) fn world_generated(g: &mut Game) {
-    demand::world_generated(g);
-    state_post::world_generated(g);
+pub(crate) fn world_generated(g: &mut Game, out: &mut Out) {
+    demand::world_generated(g, out);
+    state_post::world_generated(g, out);
+}
+
+/// A citizen arrived at a building (home, work or a shop): pick up and
+/// hand in shipments, counter queue, delivery to a person at home.
+pub(crate) fn citizen_arrived(
+    _g: &mut Game,
+    _citizen: CitizenId,
+    _at: BuildingId,
+    _tick: Tick,
+    _out: &mut Out,
+) {
 }
 
 /// Execute a chain command. Returns the events with their causes.
@@ -195,7 +233,20 @@ pub(crate) fn apply(
             mode,
             departures,
             cutoff_minutes,
-        } => line::cmd_line_set(g, cx, *line, *from, *to, *mode, departures, *cutoff_minutes),
+            vehicle,
+            driver,
+        } => line::cmd_line_set(
+            g,
+            cx,
+            *line,
+            *from,
+            *to,
+            *mode,
+            departures,
+            *cutoff_minutes,
+            *vehicle,
+            *driver,
+        ),
         Command::SortplanSet { site, chutes } => sorting::cmd_sortplan_set(g, cx, *site, chutes),
         Command::SlotBook {
             mode,
@@ -205,17 +256,43 @@ pub(crate) fn apply(
         Command::ContractOffer {
             leg,
             window,
+            unit,
             parcels,
             payment,
-            penalty,
-        } => contract::cmd_contract_offer(g, cx, *leg, *window, *parcels, *payment, *penalty),
+            penalty_late,
+            penalty_lost,
+            penalty_damaged,
+        } => contract::cmd_contract_offer(
+            g,
+            cx,
+            *leg,
+            *window,
+            *unit,
+            *parcels,
+            *payment,
+            Penalties {
+                late: *penalty_late,
+                lost: *penalty_lost,
+                damaged: *penalty_damaged,
+            },
+        ),
         Command::ContractAccept { contract } => contract::cmd_contract_accept(g, cx, *contract),
-        Command::HandoverAgree { partner, rate } => {
-            handover::cmd_handover_agree(g, cx, *partner, *rate)
-        }
-        Command::StaffHire { site, post, shift } => {
-            staff::cmd_staff_hire(g, cx, *site, *post, *shift)
-        }
+        Command::HandoverAgree {
+            partner,
+            rate,
+            penalty_lost,
+            penalty_late,
+            notice_days,
+        } => handover::cmd_handover_agree(
+            g,
+            cx,
+            *partner,
+            *rate,
+            *penalty_lost,
+            *penalty_late,
+            *notice_days,
+        ),
+        Command::StaffHire { site, count } => staff::cmd_staff_hire(g, cx, *site, *count),
         Command::GridPlace {
             site,
             part,
@@ -247,7 +324,11 @@ pub(crate) fn apply(
         Command::BuildConfirm { on } => build::cmd_build_confirm(g, cx, *on),
         Command::BuildCancel { on } => build::cmd_build_cancel(g, cx, *on),
         Command::SiteSetHours { site, hours } => site::cmd_site_set_hours(g, cx, *site, hours),
-        // the four commands of the game itself never come here
+        // addendum 1 without a body yet (contract.withdraw, handover.cancel,
+        // handover.allow_postage, line.remove, build.remove_opening,
+        // build.remove_yard, build.remove_floor, template.delete,
+        // template.apply, auction.bid); the four commands of the game itself
+        // never come here
         _ => Err(not_implemented()),
     };
     done.map(|()| std::mem::take(&mut cx.out))
@@ -271,6 +352,7 @@ pub(crate) fn step(g: &mut Game, tick: Tick, out: &mut Out) {
     border::step(g, tick, out);
     contract::step(g, tick, out);
     handover::step(g, tick, out);
+    insolvency::step(g, tick, out);
     build::step(g, tick, out);
     state_post::step(g, tick, out);
 }
@@ -293,6 +375,7 @@ pub(crate) fn start_day(g: &mut Game, tick: Tick, day_event: EventId, out: &mut 
     border::start_day(g, tick, day_event, out);
     contract::start_day(g, tick, day_event, out);
     handover::start_day(g, tick, day_event, out);
+    insolvency::start_day(g, tick, day_event, out);
     build::start_day(g, tick, day_event, out);
     state_post::start_day(g, tick, day_event, out);
 }
@@ -315,6 +398,7 @@ pub(crate) fn invariants(g: &Game, out: &mut Vec<InvariantViolation>) {
     border::check(g, out);
     contract::check(g, out);
     handover::check(g, out);
+    insolvency::check(g, out);
     build::check(g, out);
     state_post::check(g, out);
 }
@@ -351,6 +435,16 @@ pub(crate) fn query(
         "firm.agreements" => handover::query_firm_agreements(g, args),
         "site.check" => build::query_site_check(g, args),
         "build.preview" => build::query_build_preview(g, args),
+        // addendum 1 without a body yet; the owner moves the line
+        "line.info" => stub::<LineInfoView>(args, &["line"]),
+        "citizen.contacts" => stub::<CitizenContactsView>(args, &["citizen"]),
+        "contract.info" => stub::<ContractInfoView>(args, &["contract"]),
+        "firm.trust" => stub::<FirmTrustView>(args, &["firm"]),
+        "build.plan" => stub::<BuildPlanView>(args, &["firm"]),
+        "template.list" => stub::<TemplateListView>(args, &["firm"]),
+        "blueprint.site" => stub::<BlueprintSiteView>(args, &["firm", "site"]),
+        "auction.list" => stub::<AuctionListView>(args, &[]),
+        "firm.profile" => stub::<FirmProfileView>(args, &["firm"]),
         other => Err(QueryError::Unknown(other.to_string())),
     }
 }

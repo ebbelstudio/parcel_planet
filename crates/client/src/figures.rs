@@ -15,8 +15,12 @@ use std::path::PathBuf;
 const HOLD: f32 = 0.35;
 /// Distance between figures in the grid.
 const STEP_M: f32 = 1.6;
-/// Figures shown, one per row: both sexes of every wealth class.
-const ROWS: [&str; 6] = ["chr_poor_f_a", "chr_poor_m_b", "chr_mid_f_a", "chr_mid_m_c", "chr_rich_f_d", "chr_rich_m_e"];
+/// Figures shown, one per row: the Tripo figures of series pops/03.
+const ROWS: [&str; 18] = [
+    "chr_pop_woman_a", "chr_pop_woman_dress_a", "chr_pop_elder_f_a", "chr_pop_girl_a", "chr_pop_man_a", "chr_pop_man_cap_a",
+    "chr_pop_man_coat_a", "chr_pop_man_suit_a", "chr_pop_man_track_a", "chr_pop_worker_a", "chr_pop_elder_m_a", "chr_pop_elder_m_b",
+    "chr_pop_teen_a", "chr_pop_boy_a", "chr_pop_staff_f_a", "chr_pop_staff_f_b", "chr_pop_staff_m_a", "chr_pop_customs_a",
+];
 
 pub struct FigureGalleryPlugin {
     pub root: PathBuf,

@@ -193,12 +193,67 @@ const WEALTH: [&str; 3] = ["poor", "mid", "rich"];
 /// Material that takes the paint colour on vehicle models.
 pub const PAINT: &str = "firm_primary";
 
-/// Model id of a citizen: `chr_<wealth>_<f|m>_<a–h>`, fixed by the citizen id.
-pub fn citizen_model(citizen: u64, class: u8) -> String {
-    let wealth = WEALTH[usize::from(class.min(2))];
-    let sex = if citizen.is_multiple_of(2) { "f" } else { "m" };
-    let variant = char::from(b'a' + ((citizen / 2) % 8) as u8);
-    format!("chr_{wealth}_{sex}_{variant}")
+/// What a figure does on its way, so it gets a model that can show it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Role {
+    /// Only walks, waits and stands.
+    Walk,
+    /// Carries a bag.
+    Carry,
+    /// Sits at the wheel (no children).
+    Drive,
+}
+
+/// The Tripo figures of the citizens (series pops/03), by sex and wealth
+/// class (poor, middle, wealthy); the first ones weigh most.
+const FEMALE: [&[&str]; 3] = [
+    &["chr_pop_woman_a", "chr_pop_elder_f_a", "chr_pop_girl_a"],
+    &["chr_pop_woman_a", "chr_pop_woman_dress_a", "chr_pop_elder_f_a", "chr_pop_girl_a"],
+    &["chr_pop_woman_dress_a", "chr_pop_woman_a", "chr_pop_elder_f_a", "chr_pop_girl_a"],
+];
+const MALE: [&[&str]; 3] = [
+    &["chr_pop_worker_a", "chr_pop_man_track_a", "chr_pop_man_cap_a", "chr_pop_man_coat_a", "chr_pop_elder_m_b", "chr_pop_teen_a", "chr_pop_boy_a"],
+    &["chr_pop_man_a", "chr_pop_man_cap_a", "chr_pop_man_coat_a", "chr_pop_elder_m_a", "chr_pop_elder_m_b", "chr_pop_teen_a", "chr_pop_boy_a"],
+    &["chr_pop_man_suit_a", "chr_pop_man_a", "chr_pop_man_coat_a", "chr_pop_elder_m_a", "chr_pop_teen_a", "chr_pop_boy_a"],
+];
+/// Children and teenagers: never at the wheel.
+const YOUNG: [&str; 3] = ["chr_pop_girl_a", "chr_pop_boy_a", "chr_pop_teen_a"];
+/// The parka is rigged for walking and standing only: no carrying, no
+/// sitting (asset thread, 10.12.2026).
+const WALK_ONLY: [&str; 1] = ["chr_pop_man_coat_a"];
+/// Staff of shops, depots and offices.
+// the views of shops, depots, customs and doorstep delivery take these up
+#[allow(dead_code)]
+pub const STAFF: [&str; 3] = ["chr_pop_staff_f_a", "chr_pop_staff_f_b", "chr_pop_staff_m_a"];
+/// The customs officer.
+// the views of shops, depots, customs and doorstep delivery take these up
+#[allow(dead_code)]
+pub const CUSTOMS: &str = "chr_pop_customs_a";
+/// The courier who brings parcels to the door.
+// the views of shops, depots, customs and doorstep delivery take these up
+#[allow(dead_code)]
+pub const COURIER: &str = "chr_pop_staff_m_a";
+
+/// Model of a citizen, fixed by its id, sex (as the game: even ids are
+/// women), wealth class and what it does on the way: the same citizen keeps
+/// its model unless a role rules it out, then the next fitting one.
+pub fn citizen_model(citizen: u64, class: u8, role: Role) -> String {
+    let pool = if citizen.is_multiple_of(2) { FEMALE } else { MALE }[usize::from(class.min(2))];
+    let fits = |m: &&str| match role {
+        Role::Walk => true,
+        Role::Carry => !WALK_ONLY.contains(m),
+        Role::Drive => !WALK_ONLY.contains(m) && !YOUNG.contains(m),
+    };
+    // spread neighbouring ids over the pool (splitmix64 finaliser)
+    let mut z = citizen.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    let start = ((z ^ (z >> 31)) % pool.len() as u64) as usize;
+    (0..pool.len())
+        .map(|k| pool[(start + k) % pool.len()])
+        .find(|m| fits(m))
+        .unwrap_or(pool[0])
+        .to_owned()
 }
 
 fn class_of(link: &GameLink, travellers: &mut Travellers, citizen: u64) -> u8 {
@@ -374,10 +429,11 @@ pub fn handle_events(
             travellers.bus_riders += 1;
             if let Some(walk) = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v)) {
                 let class = class_of(&link, &mut travellers, citizen);
+                let role = if walk.bag { Role::Carry } else { Role::Walk };
                 let w = commands
                     .spawn((
                         Walker { citizen, walk, arrival: arrival_at, vehicle: None },
-                        Figure { model: citizen_model(citizen, class) },
+                        Figure { model: citizen_model(citizen, class, role) },
                         Motion { clip: anim::WALK, time: (citizen % 97) as f32 * 0.37 },
                         Transform::default(),
                         Visibility::default(),
@@ -431,8 +487,13 @@ pub fn handle_events(
         let class = class_of(&link, &mut travellers, citizen);
         let arrival_tick = traveller.arrival;
         let walk = link.query("citizen.walk", &json!({"citizen": citizen})).ok().and_then(|v| Walk::read(&v));
+        let role = match mode {
+            TravelMode::Car => Role::Drive,
+            _ if walk.as_ref().is_some_and(|w| w.bag) => Role::Carry,
+            _ => Role::Walk,
+        };
         let (model, paint) = match mode {
-            TravelMode::Walk => (citizen_model(citizen, class), None),
+            TravelMode::Walk => (citizen_model(citizen, class, role), None),
             TravelMode::Bus => (bus_model(citizen).to_owned(), Some(&style.bus_color)),
             TravelMode::Car => (
                 car_model(citizen, class),
@@ -464,7 +525,7 @@ pub fn handle_events(
             let w = commands
                 .spawn((
                     Walker { citizen, walk, arrival: arrival_tick, vehicle },
-                    figure(citizen_model(citizen, class)),
+                    figure(citizen_model(citizen, class, role)),
                     Transform::default(),
                     Visibility::default(),
                 ))
@@ -605,11 +666,39 @@ mod tests {
     use super::*;
 
     #[test]
-    fn citizen_models_follow_the_naming_scheme() {
-        assert_eq!(citizen_model(0, 0), "chr_poor_f_a");
-        assert_eq!(citizen_model(3, 1), "chr_mid_m_b");
-        assert_eq!(citizen_model(17, 2), "chr_rich_m_a");
-        assert_eq!(citizen_model(15, 9), "chr_rich_m_h");
+    fn citizen_models_fit_sex_and_role() {
+        let lib: std::collections::HashSet<String> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/models/chr"))
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok()?.strip_suffix("_v01.glb").map(str::to_owned))
+            .collect();
+        let mut used = std::collections::HashSet::new();
+        for c in 0..2000u64 {
+            for class in 0..3 {
+                for role in [Role::Walk, Role::Carry, Role::Drive] {
+                    let m = citizen_model(c, class, role);
+                    assert!(lib.contains(&m), "{m} has no model");
+                    // women are even ids, as in the game
+                    let female = ["woman", "girl", "elder_f"].iter().any(|k| m.contains(k));
+                    assert_eq!(female, c % 2 == 0, "{c}: {m}");
+                    if role != Role::Walk {
+                        assert!(!WALK_ONLY.contains(&m.as_str()), "{m} cannot carry or sit");
+                    }
+                    if role == Role::Drive {
+                        assert!(!YOUNG.contains(&m.as_str()), "{m} at the wheel");
+                    }
+                    used.insert(m);
+                }
+                // a citizen keeps its model where the role allows it
+                let walking = citizen_model(c, class, Role::Walk);
+                if !WALK_ONLY.contains(&walking.as_str()) {
+                    assert_eq!(walking, citizen_model(c, class, Role::Carry));
+                }
+            }
+        }
+        for m in STAFF.iter().chain([&CUSTOMS, &COURIER]) {
+            assert!(lib.contains(*m), "{m} has no model");
+        }
+        assert_eq!(used.len(), 14, "every citizen figure is used: {used:?}");
     }
 
     #[test]
