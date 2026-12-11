@@ -7,12 +7,15 @@
 mod blueprints;
 mod chain_a;
 mod chain_contract;
+mod chain_g;
+mod chain_h;
 mod chain_manifest;
 mod chain_worlds;
 mod game;
 mod lots;
 mod parking;
 mod pedestrians;
+mod spur_b;
 mod terrain;
 mod town;
 mod town_net;

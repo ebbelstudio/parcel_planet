@@ -1,3 +1,70 @@
-// Spur B der Sendungskette: Werte der Standorte, Schalter und des Personals.
-// Spur B trägt ihre Felder hier und in crates/content/src/chain/sites.rs ein.
-SitesBalance()
+// Spur B der Sendungskette: Standorte, Mieten, Schalter, Lager und Personal
+// (docs/specs/sendungskette.md, Abschnitt „Annahme“; Abnahme docs/specs/sendungskette-abnahme/spur-b.md).
+// Geld in ganzen Hundertsteln Coins, Zeiten in Spielminuten oder Spielsekunden, Uhrzeiten in Minuten
+// nach Mitternacht Ortszeit. Wochentage als Bits: Bit 0 = erster Tag der Woche.
+// Startwerte für das Balancing.
+SitesBalance(
+    // Öffnungszeit eines Kiosks oder Ladens, in dem eine Firma einen Schalter mietet. Die Firma kann
+    // sie nicht ändern (Keith 10.12.2026, Rückfrage B 2).
+    operator_hours: [
+        (start_minute: 420, minutes: 720, weekdays: 0x3f),
+    ],
+    // Betriebszeit, mit der ein gemieteter Laden oder ein eigener Standort beginnt (änderbar mit site.set_hours).
+    default_hours: [
+        (start_minute: 480, minutes: 600, weekdays: 0x1f),
+    ],
+    // Lagerplätze in Zellen hinter einem gemieteten Schalter im Kiosk.
+    kiosk_store_cells: 12,
+    // Provision an den Betreiber je angenommener Sendung und je Abholung (Rückfrage B 5).
+    counter_commission_cents: 40,
+    pickup_commission_cents: 15,
+    // Miete eines leeren Ladens je Quadratmeter Grundfläche und Tag, an den Vermieter der Stadt.
+    shop_rent_cents_per_m2_day: 30,
+    // Lohn einer Kraft am Schalter je besetzter Stelle und Tag.
+    counter_wage_cents_per_day: 9_000,
+    // Bedienzeit am Schalter: Grundzeit je Stufe und Zuschlag je Zusatzleistung, in Spielsekunden.
+    service_seconds_by_tier: [
+        (tier: "letter", seconds: 30),
+        (tier: "xs", seconds: 60),
+        (tier: "s", seconds: 75),
+        (tier: "m", seconds: 90),
+        (tier: "l", seconds: 120),
+        (tier: "xl", seconds: 150),
+    ],
+    service_seconds_by_add_on: [
+        (add_on: "express", seconds: 30),
+        (add_on: "fragile", seconds: 45),
+        (add_on: "chilled", seconds: 45),
+        (add_on: "valuable", seconds: 90),
+    ],
+    // Wer länger in der Schlange steht, geht und verliert Treue.
+    queue_patience_minutes: 20,
+    queue_left_loyalty: 5,
+    // Tage, die eine Sendung zur Abholung liegt, bevor sie an den Absender zurückgeht (Rückfrage B 9).
+    pickup_days: 7,
+    // Lagerzellen je Paketstufe im Regal der Annahmestelle (ein Regalfach = eine Zelle). Briefe: letters_per_cell.
+    store_cells_by_tier: [
+        (tier: "xs", cells: 1),
+        (tier: "s", cells: 1),
+        (tier: "m", cells: 2),
+        (tier: "l", cells: 4),
+        (tier: "xl", cells: 8),
+    ],
+    // So viele Briefe passen in eine Zelle des Lagers.
+    letters_per_cell: 20,
+    // Fächer je Packstationsmodul und Stufe; Briefe gehen in die Fächer der Stufe XS.
+    locker_compartments: [
+        (tier: "xs", count: 8),
+        (tier: "s", count: 6),
+        (tier: "m", count: 4),
+        (tier: "l", count: 2),
+        (tier: "xl", count: 1),
+    ],
+    // So viele Briefe fasst ein Briefkasten.
+    mailbox_letters: 200,
+    // Tabelle „Rollen aus dem Inhalt“: was ein Standort mindestens braucht. Annahme: Schalter mit
+    // Kundentür, Packstation oder Briefkasten; Sortierung: Entladestelle, Scanner und so viele Ziele;
+    // Zustellung: Ladetor oder Stellplatz mit Beladestelle und so viele Zustellfahrzeuge; Briefbearbeitung:
+    // Brieflinie mit so vielen Sortierfächern.
+    roles: (sorting_min_targets: 2, letters_min_targets: 1, delivery_min_vehicles: 1),
+)

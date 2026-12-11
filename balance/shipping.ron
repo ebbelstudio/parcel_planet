@@ -1,10 +1,37 @@
-// Spur H der Sendungskette: öffentliche Reederei, Bahn und Fluglinie mit Fahrplan und Preisen,
-// dazu die Windstärke, ab der Kräne in Häfen und Terminals stillstehen. Platzhalterwerte bis Spur H sie einstellt.
+// Spur H der Sendungskette: öffentliche Reederei, Bahn und Fluglinie, öffentliche Abfertigung
+// und die Windstärken für Kräne und Schiffe. Startwerte für das Balancing.
+// Zeiten in Spielminuten, Beträge in Hundertsteln Coins, Wind in Beaufort.
+// Die Fahrzeit einer Fahrt ist die Zeit der Kante im Fernnetz (world.network); die Werte in
+// content/vehicles/ gelten erst für eigene Schiffe. Jede Fahrt ist ein eigenes Schiff, ein
+// eigener Zug oder ein eigenes Flugzeug (die öffentlichen Flotten sind groß genug).
 ShippingBalance(
     carriers: [
-        (mode: sea, departures_per_week: 2, cutoff_minutes: 240, slot_cents_per_100km: 20_000, handling_cents: 5_000),
-        (mode: rail, departures_per_week: 7, cutoff_minutes: 120, slot_cents_per_100km: 15_000, handling_cents: 3_000),
-        (mode: air, departures_per_week: 7, cutoff_minutes: 180, slot_cents_per_100km: 90_000, handling_cents: 8_000),
+        // Schiff mit 16 Containerplätzen (Deckbeladung von ship_container_a), zweimal je Woche.
+        (mode: sea, vessel: Some("ship_container_a"), units: ["container_20"],
+         weekdays: [0, 3], departure_minutes: [1080], cutoff_minutes: 240, berth_minutes: 720,
+         slot_base_cents: 40_000, slot_cents_per_100km: 2_000),
+        // Öffentlicher Güterzug, täglich; Plätze für Container und Rollbehälter (Rückfrage 59).
+        (mode: rail, slots: 24, units: ["container_20", "roll_cage"],
+         weekdays: [0, 1, 2, 3, 4, 5, 6], departure_minutes: [1320], cutoff_minutes: 120, berth_minutes: 180,
+         slot_base_cents: 30_000, slot_cents_per_100km: 3_000),
+        // Frachtflug, täglich, nur Rollbehälter (Luftfrachtcontainer später).
+        (mode: air, slots: 12, units: ["roll_cage"],
+         weekdays: [0, 1, 2, 3, 4, 5, 6], departure_minutes: [180], cutoff_minutes: 180, berth_minutes: 120,
+         slot_base_cents: 150_000, slot_cents_per_100km: 20_000),
     ],
-    crane_stop_wind_kmh: 72,
+    // Ohne eigenes Terminal: Wartezeit, Preis je Behälter, Hübe je Stunde der öffentlichen Kräne
+    // (reihum für alle Firmen) und Stellplätze je Hafen, Bahnhof oder Flughafen.
+    public_handling: (wait_minutes: 120, cents_per_unit: 8_000, lifts_per_hour: 20, yard_spots: 64),
+    // Ab dieser Windstärke beginnt kein Kran einen neuen Hub und kein Schiff läuft aus.
+    crane_stop_bft: 9,
+    // Ab dieser Windstärke fährt ein Schiff auf See nur noch mit diesem Anteil seiner Fahrt.
+    ship_slow_bft: 8,
+    ship_slow_permille: 500,
+    // So oft liest ein Schiff das Wetter, und so weit vor dem Hafen (erste Hälfte: Abfahrtshafen,
+    // zweite Hälfte: Zielhafen).
+    weather_every_minutes: 10,
+    sea_probe_m: 20_000,
+    // Fahrten werden so viele Tage im Voraus geplant und bleiben nach der Ankunft so lange sichtbar.
+    plan_days: 7,
+    keep_days: 2,
 )

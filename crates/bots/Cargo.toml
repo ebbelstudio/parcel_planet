@@ -9,3 +9,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+protocol.workspace = true
+content.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

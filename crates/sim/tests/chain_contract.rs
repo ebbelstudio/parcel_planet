@@ -28,6 +28,15 @@ fn content() -> Arc<ContentSet> {
 
 /// Commands and queries whose bodies are filled; their tracks test them.
 const IMPLEMENTED: &[&str] = &[
+    // track O
+    "firm.profile",
+    // track B
+    "site.rent",
+    "site.close",
+    "site.set_hours",
+    "staff.hire",
+    "firm.set_brand",
+    "site.info",
     // track K
     "build.wall",
     "build.remove_wall",
@@ -56,6 +65,19 @@ const IMPLEMENTED: &[&str] = &[
     "build.plan",
     "template.list",
     "blueprint.site",
+    // track E
+    "sortplan.set",
+    "site.sortplan",
+    "unit.info",
+    // track G
+    "line.set",
+    "line.remove",
+    "line.info",
+    "firm.network",
+    "route.table",
+    // track H
+    "slot.book",
+    "voyage.list",
 ];
 
 fn new_game() -> Game {
@@ -104,13 +126,14 @@ fn args(example: &str) -> Value {
 #[test]
 fn every_unfilled_chain_query_answers_empty() {
     let g = new_game();
+    // the count covers all chain queries: it must not fall as tracks fill theirs
+    assert!(QUERIES.iter().filter(|q| is_chain_query(q.name)).count() >= 15);
     let chain: Vec<_> = QUERIES
         .iter()
         .filter(|q| is_chain_query(q.name) && !IMPLEMENTED.contains(&q.name))
         .collect();
-    assert!(chain.len() >= 15);
     // tracks that filled their bodies answer for real (their own tests)
-    let filled = ['A'];
+    let filled = ['A', 'B'];
     for q in chain {
         if filled.contains(&owner(q.name).expect("owner").track) {
             continue;

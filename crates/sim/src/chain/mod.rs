@@ -69,7 +69,7 @@ use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
 use protocol::chain::{
     AuctionListView, CitizenContactsView, ContractInfoView,
-    FirmProfileView, FirmTrustView, LineInfoView,
+    FirmTrustView,
 };
 use protocol::{
     BuildingId, Cause, Cents, CitizenId, Command, Event, EventId, FirmId, Reject, RejectCode, Tick,
@@ -180,12 +180,13 @@ pub(crate) fn world_generated(g: &mut Game, out: &mut Out) {
 /// A citizen arrived at a building (home, work or a shop): pick up and
 /// hand in shipments, counter queue, delivery to a person at home.
 pub(crate) fn citizen_arrived(
-    _g: &mut Game,
-    _citizen: CitizenId,
-    _at: BuildingId,
+    g: &mut Game,
+    citizen: CitizenId,
+    at: BuildingId,
     _tick: Tick,
-    _out: &mut Out,
+    out: &mut Out,
 ) {
+    counter::citizen_arrived(g, citizen, at, out);
 }
 
 /// Execute a chain command. Returns the events with their causes.
@@ -247,6 +248,7 @@ pub(crate) fn apply(
             *vehicle,
             *driver,
         ),
+        Command::LineRemove { line } => line::cmd_line_remove(g, cx, *line),
         Command::SortplanSet { site, chutes } => sorting::cmd_sortplan_set(g, cx, *site, chutes),
         Command::SlotBook {
             mode,
@@ -338,7 +340,7 @@ pub(crate) fn apply(
             mirror,
         } => build::cmd_template_apply(g, cx, *on, *template, *at, *quarter_turns, *mirror),
         // addendum 1 without a body yet (contract.withdraw, handover.cancel,
-        // handover.allow_postage, line.remove, auction.bid); the four commands of the game itself
+        // handover.allow_postage, auction.bid); the four commands of the game itself
         // never come here
         _ => Err(not_implemented()),
     };
@@ -444,10 +446,11 @@ pub(crate) fn query(
         "voyage.list" => voyage::query_voyage_list(g, args),
         "contract.list" => contract::query_contract_list(g, args),
         "firm.agreements" => handover::query_firm_agreements(g, args),
+        "firm.profile" => state_post::query_firm_profile(g, args),
         "site.check" => build::query_site_check(g, args),
         "build.preview" => build::query_build_preview(g, args),
         // addendum 1 without a body yet; the owner moves the line
-        "line.info" => stub::<LineInfoView>(args, &["line"]),
+        "line.info" => line::query_line_info(g, args),
         "citizen.contacts" => stub::<CitizenContactsView>(args, &["citizen"]),
         "contract.info" => stub::<ContractInfoView>(args, &["contract"]),
         "firm.trust" => stub::<FirmTrustView>(args, &["firm"]),
@@ -455,7 +458,6 @@ pub(crate) fn query(
         "template.list" => build::query_template_list(g, args),
         "blueprint.site" => build::query_blueprint_site(g, args),
         "auction.list" => stub::<AuctionListView>(args, &[]),
-        "firm.profile" => stub::<FirmProfileView>(args, &["firm"]),
         other => Err(QueryError::Unknown(other.to_string())),
     }
 }

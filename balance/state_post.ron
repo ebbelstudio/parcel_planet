@@ -2,12 +2,13 @@
 // Startnetz: Sortierung ab 8000 Einwohnern, Postamt ab 4000, ein Schalter je rund 1500.
 // Fahrplan nach den sechs Zeilen der Spec; Minuten nach Mitternacht Ortszeit,
 // Wochentage als Bits mit Montag = Bit 0 (63 = Montag bis Samstag).
-// Startkapital, Briefkastendichte und Schwelle der Staatshilfe sind Platzhalter bis Spur O sie einstellt.
+// Startkapital ist der Kontostand nach dem Aufbau des Startnetzes (Entscheidung 75).
+// Staatshilfe aus der Staatskasse, höchstens zweimal im Abstand von 30 Tagen (Entscheidung 76).
+// Liquidation: 3 Tage Abwicklung, Lose laufen 3 Tage (Entscheidungen 78, 79).
 StatePostBalance(
     start_capital_cents: 50_000_000,
     citizens_per_counter: 1500,
     citizens_per_mailbox: 500,
-    aid_below_cents: 500_000,
     start_network: (
         sorting_from_citizens: 8000,
         post_office_from_citizens: 4000,
@@ -22,5 +23,23 @@ StatePostBalance(
         delivery_start_minute: 480,
         delivery_weekdays: 63,
         price_tier: "expensive",
+    ),
+    aid: (
+        below_cents: 500_000,
+        amount_cents: 20_000_000,
+        max_grants: 2,
+        min_days_between: 30,
+    ),
+    profile: (
+        reaction_days: 3,
+        vehicle_reserve_permille: 100,
+        tender_share_permille: 200,
+        tender_pay_permille: 900,
+        decide_every_minutes: 60,
+    ),
+    liquidation: (
+        wind_down_days: 3,
+        auction_days: 3,
+        min_bid_permille: 300,
     ),
 )

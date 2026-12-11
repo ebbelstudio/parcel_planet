@@ -28,6 +28,8 @@ content.workspace = true
 planet.workspace = true
 grid.workspace = true
 blueprint.workspace = true
+flow.workspace = true
+timetable.workspace = true
 bots.workspace = true
 buildkit.workspace = true
 serde.workspace = true
@@ -36,6 +38,7 @@ postcard.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 memory-stats.workspace = true
+ron.workspace = true
 
 [features]
 # Test worlds and test states of the shipment chain (`chain::testkit`). For
