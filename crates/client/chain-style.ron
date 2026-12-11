@@ -4,11 +4,10 @@
 // (parcel.<stufe>.w/h/d), Sichtweiten aus view_ranges in world-style.ron.
 (
     // Klassen der Sichtweiten-Tabelle (world-style.ron, Zoom-Thread) für die
-    // Bilder der Kette. Pakete 250 m wie small_props, bis der Zoom-Thread die
-    // eigene Klasse "parcels" einträgt.
+    // Bilder der Kette: Pakete und Briefe 250 m.
     classes: (
-        parcels: "small_props",
-        letters: "small_props",
+        parcels: "parcels",
+        letters: "parcels",
     ),
     // Wie oft die Darstellung die Abfragen der Kette liest, Sekunden Echtzeit.
     refresh_s: 0.5,
