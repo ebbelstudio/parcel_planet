@@ -8,7 +8,7 @@ description: Nutzen, wenn eine Aufgabe in Parcel Planet abgeschlossen wird und d
 Jede Abschlussmeldung enthält:
 
 1. **Ergebnis** in einem Satz, ohne Chat verständlich.
-2. **Geprüft** als Liste aus Befehl und Ergebnis, z. B. `cargo test --workspace`: 60 Tests grün. Einen Teillauf nie als vollen Lauf ausgeben. (nur Absprache)
+2. **Geprüft** als Liste aus Befehl und Ergebnis, z. B. `scripts/test-changed.sh`: 60 Tests grün (Crates sim, server, guards). Einen Teillauf nie als vollen Lauf ausgeben. (nur Absprache)
 3. **Nicht geprüft** mit Grund, z. B. zweites Betriebssystem nicht verfügbar. (nur Absprache)
 4. **Pflicht-Prüfung aus `CLAUDE.md`:** Worktree, bestehender Code, Tests, Performance und Speicher (Zahlen aus `pp-loadtest` oder `perf.stats` vorher/nachher), Spielmechanik. (nur Absprache)
 5. **Neue Entscheidungen**, die ins Design-Dokument gehören. (nur Absprache)
