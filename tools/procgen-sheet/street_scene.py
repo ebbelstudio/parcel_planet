@@ -314,6 +314,26 @@ for o in S.get("objects", []):
         target = Vector((chest.x, chest.y, 0.0)) + d * (depth + 0.08)
         root_obj.location += Vector((target.x - mid.x, target.y - mid.y, (c.z - 0.06 + half.z) - mid.z))
         bpy.context.view_layer.update()
+    # `hold: {"bone": "RightHand", "offset": [side, up, front]}` puts a
+    # handheld piece (cup, courier bag) with its middle at that bone of the
+    # figure posed just before; the offset is metres in the figure's own
+    # frame (side +x = towards its left hand, front = where it looks)
+    if o.get("hold") and posed and posed[-1][1] is not None:
+        arm = posed[-1][1]
+        h = o["hold"]
+        at = arm.matrix_world @ arm.pose.bones[f"mixamorig:{h['bone']}"].head
+        yaw = math.radians(posed[-1][0].get("yaw", 0.0))
+        side, up, front = h.get("offset", [0.0, 0.0, 0.0])
+        # figure front is scene +z turned by yaw; scene z is Blender -y
+        fx, fz = math.sin(yaw), math.cos(yaw)
+        sx, sz = fz, -fx
+        target = at + Vector((side * sx + front * fx, -(side * sz + front * fz), up))
+        root_obj = meshes[0]
+        while root_obj.parent:
+            root_obj = root_obj.parent
+        lo, hi = bbox(meshes)
+        root_obj.location += target - (lo + hi) / 2.0
+        bpy.context.view_layer.update()
     # `doors: "open"` swings the doors of assets/pipeline/doors.json as the
     # game does: rotation about the node's up axis = -side x open_deg
     if o.get("doors") == "open":

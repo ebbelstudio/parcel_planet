@@ -428,12 +428,12 @@
    "y": -0.15
   },
   {
-   "model": "asset:veh/veh_tram_a_v04.glb",
-   "x": 20.4,
+   "model": "props:pg_tram",
+   "x": 23.0,
    "z": 15.4,
    "yaw": 270,
-   "firm": "#F2C230",
-   "_": "tram v04"
+   "y": -0.15,
+   "_": "city tram built by code (procgen::transit::tram, referenzen/fahrzeuge/01)"
   },
   {
    "model": "asset:veh/veh_van_a_v02.glb",
@@ -446,7 +446,7 @@
   },
   {
    "model": "asset:veh/veh_van_b_v01.glb",
-   "x": 30.8,
+   "x": 29.3,
    "z": 8.8,
    "yaw": 290,
    "firm": "#5C86B8",
@@ -454,7 +454,7 @@
   },
   {
    "model": "asset:veh/veh_car_poor_a_v03.glb",
-   "x": 35.2,
+   "x": 33.7,
    "z": 8.8,
    "yaw": 290,
    "firm": "#F4F1EA",
@@ -746,6 +746,22 @@
    }
   },
   {
+   "model": "props:pg_courier_bag",
+   "x": 26.86,
+   "z": 1.74,
+   "yaw": 300,
+   "hold": {
+    "bone": "Hips",
+    "offset": [
+     -0.18,
+     -0.05,
+     0.0
+    ]
+   },
+   "_": "courier bag on the right hip of the courier before it (procgen::handheld::courier_bag)",
+   "firm": "#EE6C4D"
+  },
+  {
    "model": "asset:chr/chr_pop_worker_a_v01.glb",
    "x": 31.0,
    "z": 2.9,
@@ -755,6 +771,21 @@
     "t": 0.3
    },
    "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
+  },
+  {
+   "model": "props:pg_cup",
+   "x": 31.0,
+   "z": 2.9,
+   "yaw": 270,
+   "hold": {
+    "bone": "RightHand",
+    "offset": [
+     0.0,
+     -0.11,
+     0.04
+    ]
+   },
+   "_": "takeaway cup in the right hand of the figure before it (procgen::handheld::cup)"
   },
   {
    "model": "asset:chr/chr_pop_elder_m_b_v01.glb",
@@ -776,6 +807,21 @@
     "t": 0.0
    },
    "_": "game figure of the asset thread (worktree assets-tripo until the merge, 10.12.2026), lifted by lift_m of its clips.json"
+  },
+  {
+   "model": "props:pg_cup",
+   "x": 3.4,
+   "z": 12.0,
+   "yaw": 0,
+   "hold": {
+    "bone": "RightHand",
+    "offset": [
+     0.0,
+     -0.11,
+     0.04
+    ]
+   },
+   "_": "takeaway cup in the right hand of the figure before it (procgen::handheld::cup)"
   },
   {
    "model": "asset:chr/chr_pop_staff_f_a_v01.glb",
