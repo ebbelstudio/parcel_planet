@@ -452,14 +452,6 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Flächen in Firmenfarbe hängen am Slot `firm_primary` und heißen im GLB so, eine zweite Firmenfarbe ändert nur sie; Aufkleberflächen sind eben und einfarbig; Öffnungen haben ihre Datenmaße, ein offenes Rolltor gibt Breite und 90 Prozent der Höhe frei, Ladetore liegen auf Lkw-Höhe mit Andockpunkten; Galerie-IDs sind eindeutig; jede Staatspost hat einen eigenen Gelbton.
 - Wächter: `firm_faces_use_the_slot_and_the_glb_names_it_firm_primary`, `a_second_firm_colour_changes_only_the_firm_faces`, `decal_places_are_flat_single_coloured_and_large_enough`, `openings_have_their_data_sizes_and_places_for_people_and_trucks`, `gallery_ids_are_unique_and_the_chain_pieces_are_there`, `every_state_post_gets_its_own_yellow`
 
-## Sendungskette: Vertrag
-- Thread: Spur 0 der Sendungskette
-- Keith: „starte spur 0“, 10.12.2026
-- Spec: `docs/specs/sendungskette.md`
-- Dateien: `crates/protocol/src/chain.rs`, `crates/sim/src/chain/mod.rs`, `crates/sim/src/chain/testkit.rs`, `crates/content/src/chain/mod.rs`, `content/setups/chain.ron`
-- Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
-- Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
-
 ## Fahrpläne und Leitwege (engine/timetable)
 - Thread: Spur F Fahrpläne und Leitwege
 - Spec: `docs/specs/sendungskette.md`
@@ -473,3 +465,11 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/transit.rs`, `crates/procgen/src/handheld.rs`, `crates/procgen/src/street.rs`
 - Darf nicht kaputtgehen: die Straßenbahn hat zwei gleiche Wagenteile, Glas auf beiden Seiten und den Stromabnehmer über den Dachkästen; Requisiten hängen am Griff im Ursprung, die Botentasche trägt die Firmenfarbe; die Innenecke ragt nicht in die Fahrbahn.
 - Wächter: `the_tram_has_two_mirrored_sections_and_a_pantograph_above_the_roof`, `handheld_pieces_hang_from_their_grip_and_the_courier_bag_takes_the_firm_colour`, `the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc`
+
+## Sendungskette: Vertrag
+- Thread: Spur 0 der Sendungskette
+- Keith: „starte spur 0“, 10.12.2026
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `crates/protocol/src/chain.rs`, `crates/sim/src/chain/mod.rs`, `crates/sim/src/chain/testkit.rs`, `crates/content/src/chain/mod.rs`, `content/setups/chain.ron`
+- Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
+- Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
