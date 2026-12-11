@@ -29,6 +29,7 @@ planet.workspace = true
 grid.workspace = true
 blueprint.workspace = true
 flow.workspace = true
+timetable.workspace = true
 bots.workspace = true
 buildkit.workspace = true
 serde.workspace = true

@@ -5354,6 +5354,7 @@ dependencies = [
  "serde_json",
  "sim",
  "thiserror 2.0.21",
+ "timetable",
  "townkit",
  "tracing",
 ]

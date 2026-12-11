@@ -518,6 +518,8 @@ struct ChainFixtureParams {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SelectParams {
+    /// A shipment of the chain view (`world.chain`).
+    parcel: Option<u64>,
     citizen: Option<u64>,
     car: Option<u64>,
     building: Option<u64>,
@@ -738,8 +740,12 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
         )
         .typed(
             "world.select",
-            "Select a citizen or a building as if clicked in the world: {citizen?} or {car?} (its owner, the car marked), {follow?} keeps the camera on them; or {building?}: the house is outlined and the building panel lists who lives or works there. Without any it clears the selection. Answers the selection and citizen.profile or building.profile; world.stats.selection says whether a marker or outline is drawn and the camera is on it.",
+            "Select a shipment, a citizen or a building as if clicked in the world: {parcel?} marks a shipment of world.chain with a ring, {follow?} keeps the camera on it at the distance of its kind of place (world.chain.selection); {citizen?} or {car?} (its owner, the car marked), {follow?} keeps the camera on them; or {building?}: the house is outlined and the building panel lists who lives or works there. Without any it clears the selection. Answers the selection and citizen.profile or building.profile; world.stats.selection says whether a marker or outline is drawn and the camera is on it.",
             |world: &mut World, p: SelectParams| {
+                if let Some(parcel) = p.parcel {
+                    return crate::world::chain::follow::select(world, parcel, p.follow).map_err(|e| RpcError::game("E-CLIENT-0003", e));
+                }
+                crate::world::chain::follow::clear(world);
                 crate::world::select::select(world, p.citizen, p.car, p.building, p.follow)
                     .map_err(|e| RpcError::game("E-CLIENT-0003", e))
             },

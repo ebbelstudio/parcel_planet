@@ -60,6 +60,12 @@ const IMPLEMENTED: &[&str] = &[
     "sortplan.set",
     "site.sortplan",
     "unit.info",
+    // track G
+    "line.set",
+    "line.remove",
+    "line.info",
+    "firm.network",
+    "route.table",
 ];
 
 fn new_game() -> Game {
@@ -108,11 +114,12 @@ fn args(example: &str) -> Value {
 #[test]
 fn every_chain_query_answers_empty() {
     let g = new_game();
+    // the count covers all chain queries: it must not fall as tracks fill theirs
+    assert!(QUERIES.iter().filter(|q| is_chain_query(q.name)).count() >= 15);
     let chain: Vec<_> = QUERIES
         .iter()
         .filter(|q| is_chain_query(q.name) && !IMPLEMENTED.contains(&q.name))
         .collect();
-    assert!(chain.len() >= 15);
     for q in chain {
         let answer = g
             .query(q.name, &args(q.example_args))

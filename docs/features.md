@@ -485,13 +485,13 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
 - Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
 
-## Darstellung der Sendungskette (Spur N, Schritt 1)
+## Darstellung der Sendungskette (Spur N)
 - Thread: Spur N der Sendungskette
 - Keith: Umsetzung der Masterplan-Spuren freigegeben, 10.12.2026
 - Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-n.md`
 - Dateien: `crates/client/src/world/chain/`, `crates/client/chain-style.ron`, `crates/client/tests/fixtures/chain/`
-- Darf nicht kaputtgehen: die Darstellung liest das Spiel nur und sendet kein Kommando; keine Farbwerte im Code; Paketmaße aus procgen.ron; Pakete auf einer Schwelle überlappen nicht und das größere steht unten; jede Testdatei ist lesbar und stimmig.
-- Wächter: `chain_view_sends_no_commands`, `chain_view_has_no_colour_values`, `parcels_on_a_doorstep_stack_without_overlap`, `tier_sizes_come_from_the_kit_and_grow`, `every_fixture_reads_and_checks`
+- Darf nicht kaputtgehen: die Darstellung liest das Spiel nur und sendet kein Kommando; keine Farbwerte im Code; Paketmaße aus procgen.ron; Pakete auf einer Schwelle überlappen nicht und das größere steht unten; jede Testdatei ist lesbar und stimmig; die Schlange am Schalter hält ihre Abstände und bleibt vor der Tür; beim Folgen richtet sich der Kameraabstand nach der Ortsart (80 m, 600 m, 8 km).
+- Wächter: `chain_view_sends_no_commands`, `chain_view_has_no_colour_values`, `parcels_on_a_doorstep_stack_without_overlap`, `tier_sizes_come_from_the_kit_and_grow`, `every_fixture_reads_and_checks`, `a_queue_keeps_its_spacing_and_stays_in_front_of_the_door`, `a_site_outside_the_stage_is_refused`, `the_follow_distance_comes_from_the_kind_of_place`
 
 ## Güterzug und Portalhubwagen per Code
 - Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
@@ -513,3 +513,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/railyard.rs`, `crates/procgen/src/freight.rs`
 - Darf nicht kaputtgehen: der Lokschuppen hat je Gleis ein Tor, durch das die Lokomotive passt; das Stellwerk ist rundum verglast; die Signalbrücke hat je Gleis ein Signal über der Lokomotive; das Binnenschiff liegt mit dem Drehpunkt auf der Wasserlinie.
 - Wächter: `goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline`
+
+## Sendungskette: Linien und Netz (Spur G, Teil 1)
+- Thread: Spur G der Sendungskette
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-g.md`
+- Dateien: `crates/sim/src/chain/line.rs`, `crates/sim/src/chain/network.rs`, `crates/sim/tests/chain_g.rs`, `balance/lines.ron`
+- Darf nicht kaputtgehen: line.set prüft jede Ablehnung mit eigenem Grund und Code, Abfahrten in Ortszeit werden Welt-Ticks an ihren Wochentagen, die Rückfahrt fährt nach Fahrt und Wendezeit, Express lädt zuerst und Leere nach Vollen über dem Eigenbedarf, Leitwege je Firma laufen auf Postbezirken und hängen nicht von der Reihenfolge ab, Netze sind abgeleitet und nicht in der Prüfsumme, unbekannte Linien und Standorte ändern nichts.
+- Wächter: `g08_to_g14_and_g49_every_refusal_has_its_reason`, `local_departures_become_world_ticks_on_their_weekdays`, `the_return_trip_leaves_after_drive_and_turn`, `g20_g25_g26_express_first_late_ones_stay_and_overflow_is_left_behind`, `g37_g38_g41_empties_after_full_ones_and_above_the_own_need`, `the_order_of_the_inputs_does_not_matter`, `tables_are_derived_and_never_compare_or_clone`, `line_commands_refuse_unknown_lines_and_sites_and_change_nothing`
