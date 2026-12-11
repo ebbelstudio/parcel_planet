@@ -1672,3 +1672,47 @@ fn the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc() {
         assert!(d >= r - 1e-3, "{p:?}");
     }
 }
+
+#[test]
+fn parcel_locker_doors_carry_the_firm_colour() {
+    let slot = kit().slot("firm_primary");
+    for (name, m) in [("locker", procgen::street::parcel_locker(kit(), 5)), ("module", procgen::street::locker_module(kit(), false, 0))] {
+        let doors = m.colors.iter().filter(|c| **c == slot).count();
+        assert!(doors >= 36, "{name}: {doors} door vertices in the firm colour");
+        // frame, roof and plinth stay as they are
+        assert!(m.colors.iter().any(|c| *c == kit().color("streetkit.locker_frame")), "{name}");
+    }
+}
+
+#[test]
+fn rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container() {
+    use procgen::freight::{box_wagon, flat_wagon, locomotive, straddle_carrier};
+    let k = kit();
+    let loco = locomotive(k, None);
+    let [w, h, l] = size(&loco);
+    assert!((l - k.num("rail.loco.length")).abs() < 0.3 && w < k.num("rail.loco.width") + 0.2, "{w} x {l}");
+    assert!(h > k.num("rail.loco.height") + 1.0, "pantographs stand above the roof: {h}");
+    // both ends are alike and a rail operator's colour replaces the body colour
+    let body = k.color("rail.loco.body");
+    let count = |end: f32| loco.positions.iter().zip(&loco.colors).filter(|(p, c)| **c == body && p[2] * end > 0.1).count();
+    assert_eq!(count(1.0), count(-1.0));
+    assert!(!locomotive(k, Some(k.color("rail.loco.glass"))).colors.contains(&body));
+    // wheels touch the rail head and sit on the gauge
+    let tyre = k.color("rail.wheel");
+    for (name, m) in [("locomotive", &loco), ("box wagon", &box_wagon(k, None)), ("flat wagon", &flat_wagon(k))] {
+        let b = m.bounds().expect(name);
+        assert!(b.min[1].abs() < 0.01, "{name} stands at {}", b.min[1]);
+        let reach = m.positions.iter().zip(&m.colors).filter(|(_, c)| **c == tyre).map(|(p, _)| p[0].abs()).fold(0.0f32, f32::max);
+        assert!((reach - k.num("track.gauge") / 2.0).abs() < 0.1, "{name}: wheels reach {reach}");
+        assert!(m.triangle_count() <= 1500, "{name}: {} triangles", m.triangle_count());
+    }
+    assert!(size(&flat_wagon(k))[1] < 1.8);
+    // the carrier straddles a container row and lifts one container over another
+    let (low, high) = (straddle_carrier(k, 0.0), straddle_carrier(k, 1.0));
+    let spreader = k.color("straddle.spreader");
+    let under = |m: &procgen::mesh::Mesh| m.positions.iter().zip(&m.colors).filter(|(_, c)| **c == spreader).map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+    assert!(under(&low) >= k.num("container.height") && under(&high) >= 2.0 * k.num("container.height") + k.num("container.height"), "{} {}", under(&low), under(&high));
+    let clear = k.num("straddle.width") - 2.0 * k.num("straddle.leg");
+    assert!(clear > k.num("container.width") + 1.0, "clear width {clear}");
+    assert!(low.bounds().unwrap().min[1].abs() < 0.01 && low.triangle_count() <= 1500);
+}

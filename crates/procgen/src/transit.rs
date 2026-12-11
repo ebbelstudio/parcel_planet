@@ -158,18 +158,23 @@ fn bellows(m: &mut Mesh, kit: &Kit, half: f32) {
     }
 }
 
-/// Single-arm pantograph on the roof box at `z`: base frame, lower and
-/// upper arm, contact strip with turned-down horns.
+/// The tram's pantograph on its roof box at `z`.
 fn pantograph(m: &mut Mesh, kit: &Kit, z: f32) {
-    let color = kit.color("tram.pantograph");
     let base = kit.num("tram.height") + kit.num("tram.roof_box");
-    let (reach, t) = (kit.num("tram.pantograph_height"), 0.05);
+    pantograph_on(m, [0.0, base, z], kit.num("tram.pantograph_height"), kit.color("tram.pantograph"), kit.color("tram.light"));
+}
+
+/// Single-arm pantograph standing on a roof at `at`, reaching `reach` up:
+/// base frame on four insulators, lower and upper arm, contact strip with
+/// turned-down horns.
+pub(crate) fn pantograph_on(m: &mut Mesh, at: V3, reach: f32, color: u8, insulator: u8) {
+    let (base, z, t) = (at[1], at[2], 0.05);
     let (half, foot) = (0.45, 0.75);
     // base frame on four insulators
     for x in [-half, half] {
         m.beam([x, base + 0.1, z - foot], [x, base + 0.1, z + foot], t, color);
         for dz in [-foot, foot] {
-            m.cuboid([x - 0.04, base, z + dz - 0.04], [x + 0.04, base + 0.1, z + dz + 0.04], kit.color("tram.light"), false);
+            m.cuboid([x - 0.04, base, z + dz - 0.04], [x + 0.04, base + 0.1, z + dz + 0.04], insulator, false);
         }
     }
     m.beam([-half, base + 0.1, z - foot], [half, base + 0.1, z - foot], t, color);
