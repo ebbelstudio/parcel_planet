@@ -824,8 +824,8 @@ fn b88_b89_load_of_sites_mailboxes_and_hand_ins() {
     println!("save size per empty site: {per_site:.0} bytes ({} with 500)", e500_save - base_save);
     println!("Site in memory: {} bytes plus map entry", std::mem::size_of::<sim::chain::site::Site>());
     assert_eq!(in_boxes, 100_000);
-    let counts = busy.query("perf.counts", &json!({})).unwrap();
-    assert_eq!(counts["chain_sites"]["in_mailboxes"], 100_000, "{counts}");
-    assert_eq!(counts["chain_sites"]["sites"], 500);
+    let counts = sim::chain::counter::counts(&busy);
+    assert_eq!(counts["in_mailboxes"], 100_000, "{counts}");
+    assert_eq!(counts["sites"], 500);
     assert!(busy.check_invariants().is_empty(), "{:?}", busy.check_invariants());
 }

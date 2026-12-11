@@ -30,4 +30,4 @@ Bei Lastspitzen des Macs (Lastmittel 60) streut der längste Tick bis 35 ms; das
 
 - Ein Standort ist 80 Byte im Speicher plus Eintrag in der Liste, im Spielstand 33 Byte. Mit Stellen, Öffnungszeiten (eine Schicht) und Inhalt liegt er unter 2 kB.
 - Eine Sendung im Lager, Briefkasten oder Fach kostet zusätzlich zur Sendung einen Eintrag von 4 Byte (Sendungsnummer) in der Liste des Standorts, in der Packstation 4 Byte plus Fachgröße.
-- `perf.counts` nennt unter `chain_sites` die Standorte, besetzten Stellen, Sendungen in Lagern, Briefkästen und Fächern, wartende Abholungen und Kunden in den Schlangen.
+- `sim::chain::counter::counts` zählt Standorte, besetzte Stellen, Sendungen in Lagern, Briefkästen und Fächern, wartende Abholungen und Kunden in den Schlangen. In `perf.counts` steht das noch nicht: Die Kette hat in `query.rs` nur ihren einen Abfrage-Haken (Wächter `chain_has_one_hook`); dafür braucht es einen Nachtrag von Spur 0.

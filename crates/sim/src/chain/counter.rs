@@ -200,7 +200,9 @@ pub fn locker_rows(g: &Game, id: SiteId) -> Vec<protocol::chain::LockerRow> {
         .collect()
 }
 
-/// Sites, posts and shipments kept at sites, for `perf.counts` (B-89).
+/// Sites, posts and shipments kept at sites (B-89). `perf.counts` may
+/// name them once the chain has a way into it besides its one query hook
+/// (guard `chain_has_one_hook`).
 pub fn counts(g: &Game) -> serde_json::Value {
     let c = &g.state.chain.counter;
     let kept = |m: &BTreeMap<SiteId, Vec<ParcelId>>| m.values().map(Vec::len).sum::<usize>();
