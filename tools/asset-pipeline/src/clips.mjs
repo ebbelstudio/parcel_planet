@@ -122,6 +122,66 @@ export function transferClip(doc, src, name, { inPlace = false } = {}) {
   return anim;
 }
 
+const quatMul = (a, b) => [
+  a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+  a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+  a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+  a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+];
+/** Quaternion of turns about the bone's own X, Y, Z axes in degrees, applied in that order. */
+function turnQuat([x, y, z]) {
+  const axis = (deg, i) => {
+    const h = (deg * Math.PI) / 360, q = [0, 0, 0, Math.cos(h)];
+    q[i] = Math.sin(h);
+    return q;
+  };
+  return quatMul(quatMul(axis(x, 0), axis(y, 1)), axis(z, 2));
+}
+
+/**
+ * A clip made from clips already on `doc` (animation.json, source "derived"): every bone
+ * moves as in clip `base`; the bones listed in `hold` freeze in the first pose of clip
+ * `hold_from`; `turn` then turns single bones about their own axes (degrees). Needs no
+ * library action, so a standing pose with a parcel or a letter costs nothing.
+ */
+export function deriveClip(doc, clip) {
+  const find = (name) => {
+    const a = doc.getRoot().listAnimations().find((a) => a.getName() === name);
+    if (!a) throw new Error(`clip ${clip.name}: clip ${name} must come before it in animation.json`);
+    return a;
+  };
+  const base = find(clip.base);
+  const held = new Map();
+  if (clip.hold_from) {
+    for (const ch of find(clip.hold_from).listChannels()) {
+      if (ch.getTargetPath() !== 'rotation') continue;
+      const bone = ch.getTargetNode().getName().replace('mixamorig:', '');
+      if ((clip.hold ?? []).includes(bone)) held.set(ch.getTargetNode(), Array.from(ch.getSampler().getOutput().getArray().slice(0, 4)));
+    }
+  }
+  const turns = new Map(Object.entries(clip.turn ?? {}).map(([bone, deg]) => [`mixamorig:${bone}`, turnQuat(deg)]));
+  const buffer = doc.getRoot().listBuffers()[0];
+  const anim = doc.createAnimation(clip.name);
+  const end = clipLength(base);
+  for (const ch of base.listChannels()) {
+    const target = ch.getTargetNode(), path = ch.getTargetPath(), s = ch.getSampler();
+    let input = s.getInput().getArray().slice(), output = s.getOutput().getArray().slice();
+    if (path === 'rotation' && held.has(target)) {
+      input = new Float32Array([0, end]);
+      output = new Float32Array([...held.get(target), ...held.get(target)]);
+    }
+    const turn = path === 'rotation' ? turns.get(target.getName()) : null;
+    if (turn) for (let k = 0; k < output.length; k += 4) output.set(quatMul(Array.from(output.slice(k, k + 4)), turn), k);
+    const sampler = doc
+      .createAnimationSampler()
+      .setInterpolation(s.getInterpolation())
+      .setInput(doc.createAccessor().setType('SCALAR').setArray(input).setBuffer(buffer))
+      .setOutput(doc.createAccessor().setType(s.getOutput().getType()).setArray(output).setBuffer(buffer));
+    anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(path).setSampler(sampler));
+  }
+  return anim;
+}
+
 /** The shared clip file: reference skeleton without mesh, every planned clip. */
 async function buildClipFile(plan, clips) {
   const doc = await io().read(join(RAW_DIR, plan.reference, 'rig', 'rigged.glb'));
@@ -129,6 +189,11 @@ async function buildClipFile(plan, clips) {
   for (const a of root.listAnimations()) a.dispose();
   const table = [];
   for (const clip of plan.clips) {
+    if (clip.source === 'derived') {
+      const made = deriveClip(doc, clip);
+      table.push({ name: clip.name, length_s: +clipLength(made).toFixed(4), loop: clip.loop, pose_frames: clip.pose_frames ?? 1 });
+      continue;
+    }
     const src = clips.get(keyOf(clip));
     if (!src) throw new Error(`clip ${clip.name} (${keyOf(clip)}) missing in the reference files`);
     const entry = { name: clip.name, length_s: +clipLength(src.anim).toFixed(4), loop: clip.loop, pose_frames: clip.pose_frames ?? 1 };
