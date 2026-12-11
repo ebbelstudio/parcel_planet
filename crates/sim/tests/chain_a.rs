@@ -349,3 +349,33 @@ fn move_several_all_or_nothing() {
         assert_eq!(g.state().chain.parcel.get(*id).unwrap().at, Place::Store(site));
     }
 }
+
+/// `chain.stats` counts the occasions per country (A-37): every row of a
+/// country carries the same counters, and they add up to the shipments.
+#[test]
+fn chain_stats_counts_occasions() {
+    let (g, events) = three_days();
+    let v = g.query("chain.stats", &json!({})).expect("chain.stats");
+    let rows = v["rows"].as_array().expect("rows");
+    let mut per_country = std::collections::BTreeMap::new();
+    for r in rows {
+        let prev = per_country.insert(r["country"].clone().to_string(), r["occasions"].clone());
+        if let Some(p) = prev {
+            assert_eq!(p, r["occasions"], "rows of one country differ");
+        }
+    }
+    let created: u64 = per_country
+        .values()
+        .flat_map(|o| o.as_array().unwrap().iter())
+        .map(|o| o["created"].as_u64().unwrap())
+        .sum();
+    let events_created = events
+        .iter()
+        .filter(|e| e.event.name() == "parcel.created")
+        .count() as u64;
+    assert!(created > 0);
+    assert_eq!(created, events_created);
+    for o in per_country.values().flat_map(|o| o.as_array().unwrap().iter()) {
+        assert!(Occasion::KINDS.contains(&o["occasion"].as_str().unwrap()));
+    }
+}

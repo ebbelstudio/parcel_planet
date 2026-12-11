@@ -669,6 +669,7 @@ pub(crate) fn query_chain_stats(g: &Game, _args: &Value) -> Result<Value, QueryE
                     transit_ticks_avg: 0,
                     backlog: 0,
                     lost: 0,
+                    occasions: Vec::new(),
                 },
                 0,
             )
@@ -684,10 +685,43 @@ pub(crate) fn query_chain_stats(g: &Game, _args: &Value) -> Result<Value, QueryE
             _ => row.backlog += 1,
         }
     }
+    // Occasions count per country (an occasion without a route has no
+    // firm): every row of the country carries them, and a country with
+    // occasions but no shipment gets a row for firm 0 (A-37).
+    let demand = &g.state.chain.demand.counts;
+    for country in demand.keys().map(|(c, _)| *c) {
+        if !rows.keys().any(|(_, c)| *c == country) {
+            rows.insert(
+                (FirmId(0), country),
+                (
+                    protocol::chain::ChainStatsRow {
+                        firm: FirmId(0),
+                        country,
+                        delivered: 0,
+                        transit_ticks_avg: 0,
+                        backlog: 0,
+                        lost: 0,
+                        occasions: Vec::new(),
+                    },
+                    0,
+                ),
+            );
+        }
+    }
     let rows = rows
         .into_values()
         .map(|(mut r, sum)| {
             r.transit_ticks_avg = sum / u64::from(r.delivered.max(1));
+            r.occasions = demand
+                .iter()
+                .filter(|((c, _), _)| *c == r.country)
+                .map(|((_, kind), n)| protocol::chain::OccasionCounts {
+                    occasion: kind.name().to_string(),
+                    created: n.created,
+                    no_route: n.no_route,
+                    no_money: n.no_money,
+                })
+                .collect();
             r
         })
         .collect();

@@ -65,6 +65,18 @@ impl Kind {
         }
     }
 
+    /// Name of the occasion (`Occasion::KINDS`), as `chain.stats` shows it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Gift => "gift",
+            Kind::PrivateMail => "private_mail",
+            Kind::Order => "order",
+            Kind::Invoice => "invoice",
+            Kind::Notice => "notice",
+            Kind::Return => "return",
+        }
+    }
+
     fn salt(self) -> u64 {
         0xD3_4A_00 + self as u64
     }
