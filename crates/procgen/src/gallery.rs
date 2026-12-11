@@ -150,6 +150,10 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_baggage_train".into(), &|| crate::apron::baggage_train(kit, 3));
     add("pg_cargo_loader".into(), &|| crate::apron::cargo_loader(kit, 0.8));
     add("pg_turboprop".into(), &|| crate::apron::turboprop(kit));
+    add("pg_signal_box".into(), &|| crate::railyard::signal_box(kit));
+    add("pg_engine_shed".into(), &|| crate::railyard::engine_shed(kit, 3));
+    add("pg_signal_gantry".into(), &|| crate::railyard::signal_gantry(kit, 4));
+    add("pg_barge".into(), &|| crate::freight::barge(kit, None));
     add("pg_courier_bag".into(), &|| crate::handheld::courier_bag(kit));
     add("pg_scanner".into(), &|| crate::handheld::scanner(kit));
     add("pg_cup".into(), &|| crate::handheld::cup(kit));

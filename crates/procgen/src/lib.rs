@@ -52,6 +52,7 @@ pub mod handheld;
 pub mod industry;
 pub mod post;
 pub mod paving_ring;
+pub mod railyard;
 pub mod street;
 pub mod transit;
 

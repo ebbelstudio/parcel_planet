@@ -489,3 +489,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/procgen/src/apron.rs`
 - Darf nicht kaputtgehen: Schlepper, Wagen, Luftfrachtbehälter, Hubbühne und Leitwerk tragen die Firmenfarbe; der Behälter passt auf den Wagen; die Hubbühne hebt bis zur Ladeluke; das Flugzeug steht auf seinen Rädern.
 - Wächter: `apron_equipment_carries_the_firm_colour_and_the_turboprop_stands_on_its_wheels`
+
+## Bauten des Güterbahnhofs und Binnenschiff per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/railyard.rs`, `crates/procgen/src/freight.rs`
+- Darf nicht kaputtgehen: der Lokschuppen hat je Gleis ein Tor, durch das die Lokomotive passt; das Stellwerk ist rundum verglast; die Signalbrücke hat je Gleis ein Signal über der Lokomotive; das Binnenschiff liegt mit dem Drehpunkt auf der Wasserlinie.
+- Wächter: `goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline`
