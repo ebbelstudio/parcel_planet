@@ -17,6 +17,9 @@ pub struct LinesBalance {
     pub units_low_threshold: u16,
     /// Time at a site between arrival and the shipments being ready.
     pub site_handling_minutes: u16,
+    /// Roll cages unloaded and loaded at the far site of a round; sets the
+    /// turn-round time of a line vehicle.
+    pub turn_rollcages: u16,
 }
 
 pub(crate) fn load(ctx: &mut Ctx<'_>) -> LinesBalance {
@@ -30,5 +33,8 @@ pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
     }
     if b.rollcage_load_seconds == 0 {
         ctx.file_error(FILE, "rollcage_load_seconds", "greater than 0");
+    }
+    if b.turn_rollcages == 0 {
+        ctx.file_error(FILE, "turn_rollcages", "greater than 0");
     }
 }

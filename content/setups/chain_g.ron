@@ -1,8 +1,0 @@
-// Testwelten der Spur G (Linien und Netz, docs/specs/sendungskette-abnahme/spur-g.md).
-// Nur für Tests. Die Spielstände chain_g_ready, chain_g_on_road und chain_g_three_sites
-// bauen die Tests von Spur G aus diesen Welten und aus chain_two_cities (Spur 0) auf.
-[
-    // Drei Städte im selben Staat, damit ein Leitweg über einen Zwischenstandort möglich ist
-    // (G-44, G-50). Startwert 1 wie chain_two_cities.
-    Setup(id: "chain_g_three_cities", name_key: "chain-g-setup-three-cities-name", worldgen: "default", planet: "test", cities: 3, citizens: 600, start_capital_cents: 5_000_000, world_wealth: 0, countries: Some(1)),
-]

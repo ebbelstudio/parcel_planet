@@ -18,12 +18,14 @@ use super::network::{self, LinkSpec};
 use super::{Cx, Out};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
-use protocol::chain::{Departure, TransportMode};
+use protocol::chain::{Departure, LineInfoView, LineRow, LineState as RunState, TransportMode};
 use protocol::{
     CitizenId, CityId, EventId, FirmId, LineId, Reject, RejectCode, SiteId, Tick, UnitId,
     VehicleId,
 };
+use crate::query::QueryError;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 /// Save format of this track's state. Raise it by one whenever
@@ -59,8 +61,7 @@ pub struct Line {
     pub driver: Option<CitizenId>,
 }
 
-/// Game values of the lines. VORSCHLAG values until track 0 adds
-/// `balance/lines.ron` (G-66); then `rules` reads them from there.
+/// Game values of the lines, from `balance/lines.ron` (G-66).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LineRules {
     /// Time to load or unload one roll cage, in seconds.
@@ -72,7 +73,8 @@ pub struct LineRules {
 }
 
 impl LineRules {
-    /// The values of the acceptance criteria until `balance/lines.ron`.
+    /// The values of the acceptance criteria, for tests without content.
+    #[cfg(test)]
     const INTERIM: LineRules = LineRules {
         rollcage_load_seconds: 60,
         vehicle_slots: 18,
@@ -87,8 +89,13 @@ impl LineRules {
 }
 
 /// The rules of the game's lines.
-pub(crate) fn rules(_g: &Game) -> LineRules {
-    LineRules::INTERIM
+pub(crate) fn rules(g: &Game) -> LineRules {
+    let b = &g.content().chain.lines;
+    LineRules {
+        rollcage_load_seconds: u64::from(b.rollcage_load_seconds),
+        vehicle_slots: u64::from(b.turn_rollcages),
+        site_handling_minutes: u64::from(b.site_handling_minutes),
+    }
 }
 
 // ----- time -----
@@ -444,7 +451,66 @@ pub(crate) fn cmd_line_set(
     Ok(())
 }
 
-// Events of this track: `line.departed`, `line.arrived`, `line.changed`.
+/// `line.remove`: the line ends at once; shipments waiting for it are
+/// routed anew with the next lookup.
+pub(crate) fn cmd_line_remove(g: &mut Game, cx: &mut Cx, line: LineId) -> Result<(), Reject> {
+    match g.state.chain.line.lines.get(&line) {
+        None => return Err(LineError::UnknownLine.reject()),
+        Some(l) if l.firm != cx.firm => return Err(LineError::NotOwnLine.reject()),
+        Some(_) => {}
+    }
+    g.state.chain.line.lines.remove(&line);
+    network::invalidate(g);
+    cx.emit(protocol::Event::LineRemoved { line });
+    Ok(())
+}
+
+/// A line as `firm.network` and `line.info` show it. Arrivals are local
+/// minutes of the far site.
+pub(crate) fn row(g: &Game, id: LineId, l: &Line) -> LineRow {
+    let week = Week::of(g);
+    let to_city = site_ref(g, l.to).map_or(l.from_city, |s| s.city);
+    let shift = i64::from(g.local.offset_minutes(to_city.index()))
+        - i64::from(g.local.offset_minutes(l.from_city.index()));
+    let drive_minutes = (l.drive_ticks * week.seconds_per_tick / 60) as i64;
+    let arrivals = l
+        .departures
+        .iter()
+        .map(|d| (i64::from(d.minute) + drive_minutes + shift).rem_euclid(24 * 60) as u16)
+        .collect();
+    let (state, reason) = match (l.vehicle, l.driver) {
+        (None, _) => (RunState::Inactive, Some(protocol::chain::LineCancelReason::NoVehicle)),
+        (_, None) => (RunState::Inactive, Some(protocol::chain::LineCancelReason::NoDriver)),
+        _ => (RunState::Active, None),
+    };
+    LineRow {
+        line: id,
+        from: l.from,
+        to: l.to,
+        mode: l.mode,
+        departures: l.departures.clone(),
+        arrivals,
+        cutoff_minutes: l.cutoff_minutes,
+        vehicle: l.vehicle,
+        driver: l.driver,
+        state,
+        reason,
+    }
+}
+
+/// `query.line.info`: one line; `line: null` when there is no such line.
+/// The trip under way follows with the line run in `step`.
+pub(crate) fn query_line_info(g: &Game, args: &Value) -> Result<Value, QueryError> {
+    let id = LineId(crate::query::arg_u64(args, "line")? as u32);
+    let view = LineInfoView {
+        implemented: true,
+        line: g.state.chain.line.lines.get(&id).map(|l| row(g, id, l)),
+        trip: None,
+    };
+    Ok(serde_json::to_value(view).expect("views serialize"))
+}
+
+// Events of this track: `line.departed`, `line.arrived`, `line.changed`, `line.removed`.
 
 #[cfg(test)]
 mod tests {
@@ -466,7 +532,7 @@ mod tests {
     }
 
     fn at(minute: u16) -> Departure {
-        Departure { minute, weekdays: 0 }
+        Departure { minute, weekdays: 0, cutoff_minutes: None }
     }
 
     fn request(deps: &[Departure]) -> LineRequest<'_> {
@@ -519,7 +585,7 @@ mod tests {
         assert_eq!(check(&r), Err(LineError::ModeUnavailable));
         assert_eq!(check(&request(&[])), Err(LineError::NoDeparture));
         assert_eq!(check(&request(&[at(24 * 60)])), Err(LineError::BadTime));
-        let bad_days = [Departure { minute: 0, weekdays: 0x80 }];
+        let bad_days = [Departure { minute: 0, weekdays: 0x80, cutoff_minutes: None }];
         assert_eq!(check(&request(&bad_days)), Err(LineError::BadTime));
         let mut r = request(&deps);
         r.cutoff_minutes = 24 * 60;
@@ -560,10 +626,10 @@ mod tests {
         assert_eq!(daily[0], 20 * HOUR);
         // 01:00 local, two hours ahead: 23:00 world the day before; the
         // first day's departure wraps to the end of the week.
-        let early = WEEK.world_departures(&[Departure { minute: 60, weekdays: 1 }], 120);
+        let early = WEEK.world_departures(&[Departure { minute: 60, weekdays: 1, cutoff_minutes: None }], 120);
         assert_eq!(early, vec![WEEK.period() - HOUR]);
         // Workdays only (bits 0..=4).
-        assert_eq!(WEEK.world_departures(&[Departure { minute: 0, weekdays: 0x1f }], 0).len(), 5);
+        assert_eq!(WEEK.world_departures(&[Departure { minute: 0, weekdays: 0x1f, cutoff_minutes: None }], 0).len(), 5);
     }
 
     #[test]

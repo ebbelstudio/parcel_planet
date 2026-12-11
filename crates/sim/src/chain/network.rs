@@ -20,7 +20,9 @@ use super::Out;
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
-use protocol::chain::{FirmNetworkView, LineRow, PostCode, RouteRow, RouteTableView, TransportMode};
+use protocol::chain::{
+    FirmNetworkView, LineRow, NetworkSiteRow, PostCode, RouteRow, RouteTableView, TransportMode,
+};
 use protocol::{CityId, EventId, FirmId, LineId, SiteId, Tick};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -102,8 +104,10 @@ pub struct SiteNode {
     pub city: CityId,
     /// Planned handling time after an arrival in ticks (decision 56).
     pub handling_ticks: u64,
-    /// Postal codes this site delivers to itself.
+    /// Postal codes this site delivers to itself; the first is its own.
     pub serves: Vec<PostCode>,
+    /// Roles of the site (track B, derived from its contents).
+    pub roles: Vec<protocol::chain::SiteRole>,
 }
 
 /// One direction of a line as the network sees it.
@@ -366,7 +370,19 @@ pub(crate) fn query_firm_network(g: &Game, args: &Value) -> Result<Value, QueryE
     if firm.index() >= g.state.firms.len() {
         return Err(QueryError::NotFound { kind: "firm", id: u64::from(firm.0) });
     }
-    let mut sites: Vec<SiteId> = site_nodes(g, firm).iter().map(|s| s.site).collect();
+    // A site row needs the site's own postal code; sites without one
+    // (none until track A gives addresses) are left out.
+    let sites: Vec<NetworkSiteRow> = site_nodes(g, firm)
+        .into_iter()
+        .filter_map(|n| {
+            Some(NetworkSiteRow {
+                site: n.site,
+                city: n.city,
+                post_code: *n.serves.first()?,
+                roles: n.roles,
+            })
+        })
+        .collect();
     let lines: Vec<LineRow> = g
         .state
         .chain
@@ -374,23 +390,14 @@ pub(crate) fn query_firm_network(g: &Game, args: &Value) -> Result<Value, QueryE
         .lines
         .iter()
         .filter(|(_, l)| l.firm == firm)
-        .map(|(&line, l)| {
-            sites.extend([l.from, l.to]);
-            LineRow {
-                line,
-                from: l.from,
-                to: l.to,
-                mode: l.mode,
-                departures: l.departures.clone(),
-                cutoff_minutes: l.cutoff_minutes,
-            }
-        })
+        .map(|(&id, l)| super::line::row(g, id, l))
         .collect();
-    sites.sort_unstable();
-    sites.dedup();
     let view = FirmNetworkView {
         implemented: true,
         firm: Some(firm),
+        // The brand belongs to track B (`firm.set_brand`).
+        brand: None,
+        color_rgb: None,
         sites,
         lines,
     };
@@ -400,7 +407,7 @@ pub(crate) fn query_firm_network(g: &Game, args: &Value) -> Result<Value, QueryE
 /// `query.route.table`: per postal code of the firm's network the next
 /// site and departure from `site` for a shipment ready at `tick` (default
 /// now). Codes the site delivers itself name the site; unreachable codes
-/// are left out until the contract carries `reachable` (G-43).
+/// stay in the table with `reachable: false` (G-43).
 pub(crate) fn query_route_table(g: &Game, args: &Value) -> Result<Value, QueryError> {
     let site = SiteId(crate::query::arg_u64(args, "site")? as u32);
     let ready = match args.get("tick") {
@@ -422,16 +429,33 @@ pub(crate) fn query_route_table(g: &Game, args: &Value) -> Result<Value, QueryEr
                 message: format!("{e:?}"),
             })?;
         for row in table.value {
-            let (next_site, next_departure) = match row.step {
-                Step::Here => (site, None),
-                Step::Next(h) => (site_of(h.next_node), Some(Tick(h.departure))),
-                Step::Unreachable => continue,
+            let r = match row.step {
+                Step::Here => RouteRow {
+                    post_code: post_code(row.key),
+                    next_site: Some(site),
+                    line: None,
+                    next_departure: None,
+                    next_cutoff: None,
+                    reachable: true,
+                },
+                Step::Next(h) => RouteRow {
+                    post_code: post_code(row.key),
+                    next_site: Some(site_of(h.next_node)),
+                    line: Some(line_of(h.link).0),
+                    next_departure: Some(Tick(h.departure)),
+                    next_cutoff: Some(Tick(h.cutoff)),
+                    reachable: true,
+                },
+                Step::Unreachable => RouteRow {
+                    post_code: post_code(row.key),
+                    next_site: None,
+                    line: None,
+                    next_departure: None,
+                    next_cutoff: None,
+                    reachable: false,
+                },
             };
-            rows.push(RouteRow {
-                post_code: post_code(row.key),
-                next_site,
-                next_departure,
-            });
+            rows.push(r);
         }
     }
     let view = RouteTableView {
@@ -465,6 +489,7 @@ mod tests {
             city: CityId(id as u16),
             handling_ticks: HOUR,
             serves: vec![pc(district)],
+            roles: Vec::new(),
         }
     }
 
