@@ -1299,3 +1299,95 @@ fn rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container(
     assert!(clear > k.num("container.width") + 1.0, "clear width {clear}");
     assert!(low.bounds().unwrap().min[1].abs() < 0.01 && low.triangle_count() <= 1500);
 }
+
+#[test]
+fn apron_equipment_carries_the_firm_colour_and_the_turboprop_stands_on_its_wheels() {
+    use procgen::apron::{air_container, baggage_train, cargo_loader, dolly, tug, turboprop};
+    let k = kit();
+    let firm = k.slot("firm_primary");
+    for (name, m) in [("tug", tug(k)), ("dolly", dolly(k)), ("container", air_container(k)), ("loader", cargo_loader(k, 0.5)), ("turboprop", turboprop(k))] {
+        assert!(m.colors.contains(&firm), "{name} carries the firm colour");
+        assert!(m.bounds().expect(name).min[1].abs() < 0.01, "{name} stands on the ground");
+        assert!(m.triangle_count() <= 1200, "{name}: {} triangles", m.triangle_count());
+    }
+    // the container fits the dolly and the train is the tug plus loaded dollies
+    assert!(size(&air_container(k))[0] <= k.num("apron.dolly.width") && size(&air_container(k))[2] <= k.num("apron.dolly.length"));
+    let train = baggage_train(k, 3);
+    assert_eq!(train.triangle_count(), tug(k).triangle_count() + 3 * (dolly(k).triangle_count() + air_container(k).triangle_count()));
+    assert!(size(&train)[2] > 3.0 * k.num("apron.dolly.length"));
+    // the platform rises with the lift
+    let (low, high) = (size(&cargo_loader(k, 0.0))[1], size(&cargo_loader(k, 1.0))[1]);
+    // lowered, the railing of the stand is the highest point; raised, the platform rails are
+    assert!(low < 3.0 && (high - k.num("apron.loader.lift") - 0.25).abs() < 0.01, "{low} {high}");
+    // wing span and length from the data, windscreen behind the nose, fin above the wing
+    let plane = turboprop(k);
+    let [w, h, l] = size(&plane);
+    assert!((w - k.num("plane.turboprop.span")).abs() < 0.1 && (l - k.num("plane.turboprop.length")).abs() < 1.0, "{w} x {l}");
+    assert!(h > 2.0 * k.num("plane.turboprop.radius") + k.num("plane.turboprop.fin"));
+    let glass = k.color("plane.glass");
+    assert!(plane.positions.iter().zip(&plane.colors).any(|(p, c)| *c == glass && p[2] > l / 2.0 - 3.0));
+}
+
+#[test]
+fn goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline() {
+    use procgen::railyard::{engine_shed, signal_box, signal_gantry};
+    let k = kit();
+    let pitch = k.num("railyard.track_pitch");
+    // one door, one socket and one roof ridge per stall; a locomotive fits the door
+    let shed = engine_shed(k, 3);
+    let [w, h, _] = size(&shed);
+    assert!((w - 3.0 * k.num("railyard.shed.stall")).abs() < 0.2 && h > k.num("railyard.shed.eave") + 1.0, "{w} {h}");
+    for i in 0..3 {
+        assert!(shed.socket_named(&format!("socket_track_{i}")).is_some());
+    }
+    assert!(k.num("railyard.shed.door_width") > k.num("rail.loco.width") + 0.6);
+    assert!(k.num("railyard.shed.door_height") > k.num("rail.loco.height") + 0.4);
+    assert!(size(&engine_shed(k, 5))[0] > w + pitch);
+    // the cabin overhangs the base and is glazed on all four sides
+    let tower = signal_box(k);
+    let glass = k.color("railyard.glass");
+    let base = k.num("railyard.box.base") / 2.0;
+    for (axis, sign) in [(0usize, 1.0f32), (0, -1.0), (2, 1.0), (2, -1.0)] {
+        assert!(tower.positions.iter().zip(&tower.colors).any(|(p, c)| *c == glass && p[axis] * sign > base && p[1] > k.num("railyard.box.height")));
+    }
+    // the gantry clears a locomotive with its pantograph down and has a head per track
+    let gantry = signal_gantry(k, 4);
+    assert!((size(&gantry)[0] - 4.0 * pitch).abs() < 1.0);
+    let stop = k.color("railyard.lamp_stop");
+    let lamps: std::collections::BTreeSet<i32> = gantry.positions.iter().zip(&gantry.colors).filter(|(_, c)| **c == stop).map(|(p, _)| (p[0] / pitch).floor() as i32).collect();
+    assert_eq!(lamps.len(), 4);
+    let low = gantry.positions.iter().zip(&gantry.colors).filter(|(_, c)| **c == k.color("railyard.signal")).map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+    assert!(low > k.num("rail.loco.height") + 1.0, "signal heads hang at {low}");
+    for (name, m) in [("shed", &shed), ("tower", &tower), ("gantry", &gantry)] {
+        assert!(m.bounds().unwrap().min[1].abs() < 0.01 && m.triangle_count() <= 1500, "{name}: {}", m.triangle_count());
+    }
+    // the barge: pivot at the waterline, draught below, wheelhouse at the stern
+    let barge = procgen::freight::barge(k, None);
+    let b = barge.bounds().unwrap();
+    assert!((b.min[1] + k.num("barge.draught")).abs() < 0.01 && (size(&barge)[2] - k.num("barge.length")).abs() < 0.1);
+    let house = barge.positions.iter().zip(&barge.colors).filter(|(_, c)| **c == k.color("barge.glass")).all(|(p, _)| p[2] < 0.0);
+    assert!(house && barge.triangle_count() <= 600);
+    assert!(!procgen::freight::barge(k, Some(glass)).colors.contains(&k.color("barge.hull")));
+}
+
+#[test]
+fn the_van_load_fills_the_side_walls_and_leaves_the_aisle_free() {
+    let k = kit();
+    let space = [1.7f32, 1.75, 2.9];
+    let m = procgen::cargo::van_load(k, 7, space);
+    let b = m.bounds().unwrap();
+    for axis in 0..3 {
+        let half = if axis == 1 { space[1] } else { space[axis] / 2.0 };
+        assert!(b.max[axis] <= half + 0.01 && b.min[axis] >= if axis == 1 { 0.0 } else { -half - 0.01 }, "axis {axis}: {:?}", b);
+    }
+    // nothing but the floor mat and the parcels at the bulkhead stands in the aisle
+    let aisle = k.num("van_load.aisle") / 2.0 - 0.05;
+    let blocked = m.positions.iter().filter(|p| p[0].abs() < aisle && p[1] > 0.05 && p[2] < space[2] / 2.0 - 0.7).count();
+    assert_eq!(blocked, 0);
+    let card = k.colors("parcel.card")[0];
+    for side in [-1.0f32, 1.0] {
+        assert!(m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == card && p[0] * side > aisle).count() > 100);
+    }
+    assert_eq!(m.positions, procgen::cargo::van_load(k, 7, space).positions);
+    assert!(m.triangle_count() <= 3000, "{} triangles", m.triangle_count());
+}
