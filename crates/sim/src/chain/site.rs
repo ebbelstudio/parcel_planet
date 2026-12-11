@@ -66,6 +66,14 @@ pub struct SiteState {
     /// Empty shops a firm may rent. Until track P marks shops in
     /// `city.plots`, the test worlds set them (`testkit`).
     pub vacant: BTreeSet<BuildingId>,
+    /// Sites that close once they are empty, so that the tick looks at
+    /// these only and not at every site (B-88).
+    #[serde(default)]
+    pub closing: BTreeSet<SiteId>,
+    /// The site in a rented building, so that an arriving citizen finds it
+    /// without looking at every site (B-88).
+    #[serde(default)]
+    pub by_building: BTreeMap<BuildingId, SiteId>,
 }
 
 /// Brand of a firm: colour only or colour with logo, colour as 0xRRGGBB.
@@ -207,6 +215,11 @@ pub fn city_of(g: &Game, id: SiteId) -> Option<CityId> {
 }
 
 /// The building a rented site stands in.
+/// The site of any firm in a building, if one rents it.
+pub fn in_building(g: &Game, building: BuildingId) -> Option<SiteId> {
+    g.state.chain.site.by_building.get(&building).copied()
+}
+
 pub fn building_of(g: &Game, id: SiteId) -> Option<BuildingId> {
     site(g, id).and_then(|s| match s.ground {
         Ground::RentedCounter { building } | Ground::RentedShop { building, .. } => {
@@ -385,6 +398,9 @@ fn add_site(g: &mut Game, firm: FirmId, city: CityId, ground: Ground, hours: Vec
             opened: g.state.tick,
         },
     );
+    if let Ground::RentedCounter { building } | Ground::RentedShop { building, .. } = ground {
+        st.by_building.insert(building, id);
+    }
     id
 }
 
@@ -419,18 +435,12 @@ fn shop_rent(g: &Game, area_m2: u32) -> Cents {
 
 /// Every tick: sites that are closing close once they are empty.
 pub(crate) fn step(g: &mut Game, _tick: Tick, out: &mut Out) {
-    let closing: Vec<SiteId> = g
-        .state
-        .chain
-        .site
-        .sites
-        .values()
-        .filter(|s| s.closing)
-        .map(|s| s.id)
-        .collect();
+    if g.state.chain.site.closing.is_empty() {
+        return;
+    }
+    let closing: Vec<SiteId> = g.state.chain.site.closing.iter().copied().collect();
     for id in closing {
         if is_empty(g, id) {
-            let firm = g.state.chain.site.sites[&id].firm;
             finish_close(
                 g,
                 id,
@@ -439,7 +449,6 @@ pub(crate) fn step(g: &mut Game, _tick: Tick, out: &mut Out) {
                 },
                 out,
             );
-            let _ = firm;
         }
     }
 }
@@ -474,6 +483,23 @@ pub(crate) fn start_day(g: &mut Game, _tick: Tick, day_event: EventId, out: &mut
 /// Self-checks of this track (codes in `crate::invariants::RULES`).
 pub(crate) fn check(g: &Game, out: &mut Vec<InvariantViolation>) {
     let st = &g.state.chain.site;
+    let closing: BTreeSet<SiteId> = st.sites.values().filter(|s| s.closing).map(|s| s.id).collect();
+    let rented: BTreeMap<BuildingId, SiteId> = st
+        .sites
+        .values()
+        .filter_map(|s| match s.ground {
+            Ground::RentedCounter { building } | Ground::RentedShop { building, .. } => Some((building, s.id)),
+            Ground::OwnLot { .. } => None,
+        })
+        .collect();
+    if closing != st.closing || rented != st.by_building {
+        g.violation(
+            out,
+            "E-SIM-0014",
+            "capacity.respected",
+            "the lists of closing and rented sites do not match the sites".to_string(),
+        );
+    }
     let mut buildings = BTreeSet::new();
     for s in st.sites.values() {
         if s.id.0 >= st.next_site || s.firm.index() >= g.state.firms.len() {
@@ -600,6 +626,7 @@ pub(crate) fn cmd_site_close(g: &mut Game, cx: &mut Cx, id: SiteId) -> Result<()
         finish_close(g, id, cause, &mut cx.out);
     } else if let Some(s) = g.state.chain.site.sites.get_mut(&id) {
         s.closing = true;
+        g.state.chain.site.closing.insert(id);
         // it closes when the last shipment and customer are out; the
         // earliest is now
         cx.emit(Event::SiteClosing {
@@ -676,10 +703,14 @@ fn is_empty(g: &Game, id: SiteId) -> bool {
 }
 
 fn finish_close(g: &mut Game, id: SiteId, cause: Cause, out: &mut Out) {
+    g.state.chain.site.closing.remove(&id);
     super::staff::release_site(g, id, &cause, out);
     let Some(s) = g.state.chain.site.sites.remove(&id) else {
         return;
     };
+    if let Ground::RentedCounter { building } | Ground::RentedShop { building, .. } = s.ground {
+        g.state.chain.site.by_building.remove(&building);
+    }
     if let Ground::RentedShop { building, .. } = s.ground {
         g.state.chain.site.vacant.insert(building);
     }
@@ -876,6 +907,20 @@ pub mod testkit {
     /// Open a site on a lot of the firm (what track K does first).
     pub fn with_lot_site(g: &mut Game, firm: FirmId, lot: LotId) -> Option<SiteId> {
         open_on_lot(g, firm, lot)
+    }
+
+    /// `n` sites of `firm` in the first town on lots that are only numbers
+    /// (load test B-88: what a site costs in the tick, not where it stands).
+    pub fn with_many_sites(g: &mut Game, firm: FirmId, n: u32, contents: Contents) -> Vec<SiteId> {
+        let city = CityId(0);
+        let hours = rules(g).default_hours.clone();
+        (0..n)
+            .map(|i| {
+                let id = add_site(g, firm, city, Ground::OwnLot { lot: LotId(u32::MAX - i) }, hours.clone());
+                set_contents(g, id, contents.clone(), &Cause::WorldGen, &mut Vec::new());
+                id
+            })
+            .collect()
     }
 
     /// Break the staff register on purpose (self-check test B-66).

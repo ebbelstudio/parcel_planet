@@ -756,3 +756,76 @@ fn c18_delivery_vehicles_give_driver_posts() {
     // a driver does not staff a counter
     assert_eq!(info(&g, site)["staffed_now"], 0);
 }
+
+// ----- load (B-88, B-89): stage Lang, run by hand in release -----
+
+/// Mean and longest tick in microseconds over `ticks` ticks; `work` runs
+/// before each tick and counts as part of it (the arrivals of the hook).
+fn tick_times(g: &mut Game, ticks: u64, mut work: impl FnMut(&mut Game, u64)) -> (f64, f64) {
+    let mut all = Vec::with_capacity(ticks as usize);
+    for t in 0..ticks {
+        let start = std::time::Instant::now();
+        work(g, t);
+        g.step();
+        all.push(start.elapsed().as_secs_f64() * 1e6);
+    }
+    let mean = all.iter().sum::<f64>() / ticks as f64;
+    all.sort_by(f64::total_cmp);
+    let top: f64 = all.iter().rev().take(10).sum();
+    println!(
+        "  median {:.1} us, p99 {:.1} us, ten longest {:.0} us together",
+        all[all.len() / 2],
+        all[all.len() * 99 / 100],
+        top
+    );
+    (mean, *all.last().unwrap())
+}
+
+/// `cargo nextest run --release -p sim --features testkit --run-ignored only -E 'test(b88)' --no-capture`
+#[test]
+#[ignore = "load test, stage Lang"]
+fn b88_b89_load_of_sites_mailboxes_and_hand_ins() {
+    use sim::chain::site::Contents;
+    let days = 5;
+    let ticks = days * tb().clock().ticks_per_day;
+    let empty = Contents { counters: 1, customer_door: true, store_cells: 40, mailboxes: 2, ..Default::default() };
+    let run = |sites: u32, hand_ins_per_day: u64| {
+        let mut g = tb();
+        let ids = tk::with_many_sites(&mut g, F1, sites, empty.clone());
+        let save_before = g.save().len();
+        let per_day = g.clock().ticks_per_day;
+        let citizens = g.state().citizens.work.len() as u32;
+        let mut n = 0u64;
+        let (mean, max) = tick_times(&mut g, ticks, |g, t| {
+            // spread the hand-ins evenly over the ticks of a day
+            let due = (t + 1) * hand_ins_per_day / per_day - t * hand_ins_per_day / per_day;
+            for _ in 0..due {
+                let c = CitizenId((n % u64::from(citizens)) as u32);
+                let site = ids[(n % ids.len() as u64) as usize];
+                ck::with_wealth(g, c, 1_000_000);
+                let p = ck::parcel(g, c, F1, "letter", &[]);
+                let _ = ck::drop_in(g, c, site, p);
+                n += 1;
+            }
+        });
+        (mean, max, save_before, g)
+    };
+    let (base_mean, base_max, base_save, _) = run(0, 0);
+    let (e500_mean, e500_max, e500_save, _) = run(500, 0);
+    let (e5000_mean, e5000_max, e5000_save, _) = run(5000, 0);
+    let (busy_mean, busy_max, _, busy) = run(500, 20_000);
+    let in_boxes: usize = busy.state().chain.counter.mailboxes.values().map(Vec::len).sum();
+    let per_site = (e5000_save - base_save) as f64 / 5000.0;
+    println!("ticks {ticks} (days {days}), TB world");
+    println!("no sites:            mean {base_mean:.1} us, max {base_max:.0} us");
+    println!("500 empty sites:     mean {e500_mean:.1} us, max {e500_max:.0} us");
+    println!("5000 empty sites:    mean {e5000_mean:.1} us, max {e5000_max:.0} us");
+    println!("500 sites, 20000/d:  mean {busy_mean:.1} us, max {busy_max:.0} us, in mailboxes {in_boxes}");
+    println!("save size per empty site: {per_site:.0} bytes ({} with 500)", e500_save - base_save);
+    println!("Site in memory: {} bytes plus map entry", std::mem::size_of::<sim::chain::site::Site>());
+    assert_eq!(in_boxes, 100_000);
+    let counts = busy.query("perf.counts", &json!({})).unwrap();
+    assert_eq!(counts["chain_sites"]["in_mailboxes"], 100_000, "{counts}");
+    assert_eq!(counts["chain_sites"]["sites"], 500);
+    assert!(busy.check_invariants().is_empty(), "{:?}", busy.check_invariants());
+}

@@ -200,6 +200,21 @@ pub fn locker_rows(g: &Game, id: SiteId) -> Vec<protocol::chain::LockerRow> {
         .collect()
 }
 
+/// Sites, posts and shipments kept at sites, for `perf.counts` (B-89).
+pub fn counts(g: &Game) -> serde_json::Value {
+    let c = &g.state.chain.counter;
+    let kept = |m: &BTreeMap<SiteId, Vec<ParcelId>>| m.values().map(Vec::len).sum::<usize>();
+    serde_json::json!({
+        "sites": g.state.chain.site.sites.len(),
+        "posts_filled": g.state.chain.staff.jobs.len(),
+        "in_stores": kept(&c.stores),
+        "in_mailboxes": kept(&c.mailboxes),
+        "in_lockers": c.lockers.values().map(Vec::len).sum::<usize>(),
+        "pickups": c.pickups.len(),
+        "queued": c.queues.values().map(|q| q.waiting.len() + q.serving.len()).sum::<usize>(),
+    })
+}
+
 /// Customers waiting at a site, in order.
 pub fn queue(g: &Game, id: SiteId) -> Vec<CitizenId> {
     g.state
@@ -588,19 +603,12 @@ pub fn is_empty(g: &Game, id: SiteId) -> bool {
 /// for its firm (counter queue, else mailbox or locker) and take what waits
 /// for them in the locker; pickups in the store go through the counter.
 pub(crate) fn citizen_arrived(g: &mut Game, citizen: CitizenId, at: protocol::BuildingId, out: &mut Out) {
-    if g.state.chain.site.sites.is_empty() {
+    // one firm per building (question B 3); own lots get their buildings
+    // with track K
+    let Some((id, firm)) = site::in_building(g, at).and_then(|id| site::site(g, id)).map(|s| (s.id, s.firm)) else {
         return;
-    }
-    let here: Vec<(SiteId, FirmId)> = g
-        .state
-        .chain
-        .site
-        .sites
-        .values()
-        .filter(|s| site::building_of(g, s.id) == Some(at))
-        .map(|s| (s.id, s.firm))
-        .collect();
-    for (id, firm) in here {
+    };
+    {
         let carried: Vec<ParcelId> = g
             .state
             .chain

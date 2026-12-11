@@ -284,6 +284,7 @@ impl Game {
                 "queued_citizen_events": self.queued_events(),
                 "handled_citizen_events": self.handled_citizen_events(),
                 "sim_memory_bytes": self.memory_estimate(),
+                "chain_sites": crate::chain::counter::counts(self),
             })),
             chain if protocol::chain::is_chain_query(chain) => {
                 crate::chain::query(self, chain, viewer, args)
