@@ -463,6 +463,15 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
 
 
+## Fernverkehr und Zoll
+- Thread: Spur H der Sendungskette
+- Keith: Umsetzung der Masterplan-Spuren freigegeben, 10.12.2026
+- Spec: `docs/specs/sendungskette-abnahme/spur-h.md`
+- Dateien: `crates/sim/src/chain/terminal.rs`, `crates/sim/src/chain/voyage.rs`, `crates/sim/src/chain/border.rs`, `crates/content/src/chain/shipping.rs`, `balance/shipping.ron`, `crates/sim/tests/chain_h.rs`, `crates/guards/tests/chain_h.rs`
+- Darf nicht kaputtgehen: einmal Zoll je Sendung und nur am fernen Ende, nie Zoll im Inland; kein Container ohne Stellplatz, keine Fahrt überbucht; ein Container ist an genau einem Ort; Stellplatz, Umschlag und Zoll sind je eine Buchung zwischen zwei Konten, die Geldmenge bleibt erhalten; Sturm hält Kräne an und bremst Schiffe nur nach Daten.
+- Wächter: `containers_go_by_sea_and_are_cleared_once_at_the_far_end`, `booking_places_pays_the_carrier_and_never_overbooks`, `only_shipments_for_this_country_are_cleared`, `the_crane_serves_the_firms_in_turn`, `storms_slow_ships_and_keep_them_in_port`, `track_h_has_no_game_values_in_code`, `track_h_has_no_floats`
+
+
 ## Fahrpläne und Leitwege (engine/timetable)
 - Thread: Spur F Fahrpläne und Leitwege
 - Spec: `docs/specs/sendungskette.md`

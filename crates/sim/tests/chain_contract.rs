@@ -75,6 +75,9 @@ const IMPLEMENTED: &[&str] = &[
     "line.info",
     "firm.network",
     "route.table",
+    // track H
+    "slot.book",
+    "voyage.list",
 ];
 
 fn new_game() -> Game {
