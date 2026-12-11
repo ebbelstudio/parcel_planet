@@ -260,11 +260,11 @@ fn junction_plate(kit: &Kit, arms: &[Arm], t: f32, curb_radius: f32) -> (procgen
                 // facing up whatever way the corner turns
                 let up = (p1[2] - p0[2]) * (p2[0] - p0[0]) - (p1[0] - p0[0]) * (p2[2] - p0[2]) >= 0.0;
                 if up {
-                    m.tri_patterned([p0, p1, p2], strip_color, Pattern::CobbleRows, [uv0, uv1, uv2]);
-                    m.tri_patterned([p0, p2, p3], strip_color, Pattern::CobbleRows, [uv0, uv2, uv3]);
+                    m.tri_patterned([p0, p1, p2], strip_color, Pattern::CobbleRowsLarge, [uv0, uv1, uv2]);
+                    m.tri_patterned([p0, p2, p3], strip_color, Pattern::CobbleRowsLarge, [uv0, uv2, uv3]);
                 } else {
-                    m.tri_patterned([p0, p2, p1], strip_color, Pattern::CobbleRows, [uv0, uv2, uv1]);
-                    m.tri_patterned([p0, p3, p2], strip_color, Pattern::CobbleRows, [uv0, uv3, uv2]);
+                    m.tri_patterned([p0, p2, p1], strip_color, Pattern::CobbleRowsLarge, [uv0, uv2, uv1]);
+                    m.tri_patterned([p0, p3, p2], strip_color, Pattern::CobbleRowsLarge, [uv0, uv3, uv2]);
                 }
                 u += len;
             }

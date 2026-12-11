@@ -56,6 +56,9 @@ all = { level = "warn", priority = -1 }
 # tables, so backtraces still show file and line.
 [profile.dev]
 debug = "line-tables-only"
+# No incremental builds: sccache can only cache non-incremental runs, and the
+# incremental folders took gigabytes per worktree (Keith, 10.12.2026).
+incremental = false
 
 # Dependencies: no debug info (keeps the build folder small) but optimized,
 # because Bevy is very slow in unoptimized builds.
