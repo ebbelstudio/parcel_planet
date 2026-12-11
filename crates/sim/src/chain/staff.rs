@@ -7,8 +7,7 @@
 use super::{Cx, Out, not_implemented};
 use crate::game::Game;
 use crate::invariants::InvariantViolation;
-use protocol::chain::Shift;
-use protocol::{EventId, PostId, Reject, SiteId, Tick};
+use protocol::{EventId, Reject, SiteId, Tick};
 use serde::{Deserialize, Serialize};
 
 /// Save format of this track's state. Raise it by one whenever
@@ -33,8 +32,7 @@ pub(crate) fn cmd_staff_hire(
     _g: &mut Game,
     _cx: &mut Cx,
     _site: SiteId,
-    _post: PostId,
-    _shift: Shift,
+    _count: u16,
 ) -> Result<(), Reject> {
     Err(not_implemented())
 }

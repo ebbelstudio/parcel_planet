@@ -121,6 +121,7 @@ fn main() -> AppExit {
                     firms: args.firms,
                 },
             });
+            app.add_plugins(world::chain::ChainPlugin { root: root.clone(), fixture: args.chain_fixture.clone() });
         }
     }
     if let Some(port) = args.control_port {

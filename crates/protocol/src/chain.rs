@@ -56,8 +56,14 @@ pub enum Place {
     Citizen(CitizenId),
     /// In the store (shelves, locker, mailbox) of a site.
     Store(SiteId),
-    /// On a part of a site's facilities (counter, belt, chute).
-    Part { site: SiteId, part: PartNo },
+    /// On a part of a site's facilities (counter, belt, chute);
+    /// `offset_dm` along a belt from its start, 0 for other parts.
+    Part {
+        site: SiteId,
+        part: PartNo,
+        #[serde(default)]
+        offset_dm: u16,
+    },
     /// In a container.
     Unit(UnitId),
     /// In the cargo space of a vehicle.
@@ -351,15 +357,27 @@ pub enum AcceptRefusal {
     LockerFull,
     /// A mailbox takes letters only.
     LettersOnly,
+    /// The acceptance point is closed now.
+    Closed,
+    /// The sender cannot pay the postage.
+    CannotPay,
+    /// The customer waited too long and left the queue.
+    QueueLeft,
+    /// This shipment can only be handed in at a staffed counter.
+    CounterOnly,
 }
 
 impl AcceptRefusal {
-    pub const ALL: [AcceptRefusal; 5] = [
+    pub const ALL: [AcceptRefusal; 9] = [
         AcceptRefusal::StoreFull,
         AcceptRefusal::NoRoute,
         AcceptRefusal::MailboxFull,
         AcceptRefusal::LockerFull,
         AcceptRefusal::LettersOnly,
+        AcceptRefusal::Closed,
+        AcceptRefusal::CannotPay,
+        AcceptRefusal::QueueLeft,
+        AcceptRefusal::CounterOnly,
     ];
 
     /// Text key, e.g. `chain-b-refusal-store-full`.
@@ -480,6 +498,9 @@ pub enum RentKind {
     Counter,
     /// A whole empty shop (ground floor only) as an own post shop.
     Shop,
+    /// A pitch in the street for a mailbox or a locker, rented from the
+    /// city (Entscheidung 12).
+    Pitch,
 }
 
 /// A shift of a post: start in local minutes after midnight, length in
@@ -497,6 +518,10 @@ pub struct Shift {
 pub struct Departure {
     pub minute: u16,
     pub weekdays: u8,
+    /// Cut-off of this departure in minutes before it; none takes the
+    /// line's (Entscheidung 45).
+    #[serde(default)]
+    pub cutoff_minutes: Option<u16>,
 }
 
 /// A stop of a tour.
@@ -534,6 +559,9 @@ pub struct TimeWindow {
     pub last_day: u32,
     pub start_minute: u16,
     pub end_minute: u16,
+    /// Latest local minute the carrier may pick up.
+    #[serde(default)]
+    pub latest_pickup_minute: Option<u16>,
 }
 
 /// How a firm shows itself: colour only, or colour and logo.
@@ -552,6 +580,393 @@ pub enum PaintScope {
     Band,
     Roof,
     WholeBuilding,
+}
+
+// ----- values of contract addendum 1 (wishes of the tracks, 10./11.12.2026) -----
+
+/// What a contract moves (Entscheidung 65).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractUnit {
+    Parcels,
+    RollCage,
+    Container,
+}
+
+impl ContractUnit {
+    pub const ALL: [ContractUnit; 3] = [
+        ContractUnit::Parcels,
+        ContractUnit::RollCage,
+        ContractUnit::Container,
+    ];
+}
+
+/// Why a contract day counts as broken (`contract.breached`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BreachReason {
+    NotPickedUp,
+    Late,
+    Lost,
+    Damaged,
+}
+
+impl BreachReason {
+    pub const ALL: [BreachReason; 4] = [
+        BreachReason::NotPickedUp,
+        BreachReason::Late,
+        BreachReason::Lost,
+        BreachReason::Damaged,
+    ];
+}
+
+/// Why a running contract ended early (`contract.cancelled`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractEndReason {
+    PrincipalLiquidated,
+    TooManyBreaches,
+}
+
+impl ContractEndReason {
+    pub const ALL: [ContractEndReason; 2] = [
+        ContractEndReason::PrincipalLiquidated,
+        ContractEndReason::TooManyBreaches,
+    ];
+}
+
+/// Why a handover to a partner did not happen (`handover.rejected`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HandoverRefusal {
+    StoreFull,
+    InsufficientFunds,
+    NoRoute,
+    AlreadyCarried,
+}
+
+impl HandoverRefusal {
+    pub const ALL: [HandoverRefusal; 4] = [
+        HandoverRefusal::StoreFull,
+        HandoverRefusal::InsufficientFunds,
+        HandoverRefusal::NoRoute,
+        HandoverRefusal::AlreadyCarried,
+    ];
+}
+
+/// Direction of a standing agreement as seen by the asking firm.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AgreementDirection {
+    Outgoing,
+    Incoming,
+}
+
+impl AgreementDirection {
+    pub const ALL: [AgreementDirection; 2] = [
+        AgreementDirection::Outgoing,
+        AgreementDirection::Incoming,
+    ];
+}
+
+/// State of a contract or an agreement.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DealState {
+    Open,
+    Running,
+    Ending,
+    Ended,
+}
+
+impl DealState {
+    pub const ALL: [DealState; 4] = [
+        DealState::Open,
+        DealState::Running,
+        DealState::Ending,
+        DealState::Ended,
+    ];
+}
+
+/// Why the trust of a firm in a country changed (`trust.changed`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrustReason {
+    Fulfilled,
+    Breached,
+}
+
+impl TrustReason {
+    pub const ALL: [TrustReason; 2] = [
+        TrustReason::Fulfilled,
+        TrustReason::Breached,
+    ];
+}
+
+/// Outcome of a tour stop (`tour.stop_done`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StopOutcome {
+    Served,
+    Closed,
+    OutsideWindow,
+    ShiftEnd,
+}
+
+impl StopOutcome {
+    pub const ALL: [StopOutcome; 4] = [
+        StopOutcome::Served,
+        StopOutcome::Closed,
+        StopOutcome::OutsideWindow,
+        StopOutcome::ShiftEnd,
+    ];
+
+    /// Text key, e.g. `chain-c-tour-outcome-served`.
+    pub fn text_key(self) -> String {
+        text_key("chain-c-tour-outcome-", self)
+    }
+}
+
+/// Why a tour ended (`tour.ended`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TourEndReason {
+    Done,
+    ShiftEnd,
+}
+
+impl TourEndReason {
+    pub const ALL: [TourEndReason; 2] = [
+        TourEndReason::Done,
+        TourEndReason::ShiftEnd,
+    ];
+
+    /// Text key, e.g. `chain-c-tour-end-done`.
+    pub fn text_key(self) -> String {
+        text_key("chain-c-tour-end-", self)
+    }
+}
+
+/// Why a tour did not start (`tour.held`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TourHoldReason {
+    NoDriver,
+    NoVehicle,
+    Unreachable,
+}
+
+impl TourHoldReason {
+    pub const ALL: [TourHoldReason; 3] = [
+        TourHoldReason::NoDriver,
+        TourHoldReason::NoVehicle,
+        TourHoldReason::Unreachable,
+    ];
+
+    /// Text key, e.g. `chain-c-tour-held-no-driver`.
+    pub fn text_key(self) -> String {
+        text_key("chain-c-tour-held-", self)
+    }
+}
+
+/// Kind of tour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TourKind {
+    Pickup,
+    Delivery,
+}
+
+impl TourKind {
+    pub const ALL: [TourKind; 2] = [
+        TourKind::Pickup,
+        TourKind::Delivery,
+    ];
+
+    /// Text key, e.g. `chain-c-tour-kind-pickup`.
+    pub fn text_key(self) -> String {
+        text_key("chain-c-tour-kind-", self)
+    }
+}
+
+/// One step at a tour stop, in the order they happen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StopStep {
+    Park,
+    Alight,
+    DoorOpen,
+    Walk,
+    Ring,
+    Wait,
+    HandOver,
+    Drop,
+    Mailbox,
+    DoorClose,
+    Board,
+}
+
+impl StopStep {
+    pub const ALL: [StopStep; 11] = [
+        StopStep::Park,
+        StopStep::Alight,
+        StopStep::DoorOpen,
+        StopStep::Walk,
+        StopStep::Ring,
+        StopStep::Wait,
+        StopStep::HandOver,
+        StopStep::Drop,
+        StopStep::Mailbox,
+        StopStep::DoorClose,
+        StopStep::Board,
+    ];
+
+    /// Text key, e.g. `chain-c-step-park`.
+    pub fn text_key(self) -> String {
+        text_key("chain-c-step-", self)
+    }
+}
+
+/// Why a shipment went back from a tour into the store (`parcel.back_in_store`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BackReason {
+    ShiftEnd,
+    Closed,
+    LockerFull,
+    NotTaken,
+}
+
+impl BackReason {
+    pub const ALL: [BackReason; 4] = [
+        BackReason::ShiftEnd,
+        BackReason::Closed,
+        BackReason::LockerFull,
+        BackReason::NotTaken,
+    ];
+}
+
+/// Why a line trip did not run (`line.cancelled`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineCancelReason {
+    NoDriver,
+    NoVehicle,
+    SiteClosed,
+}
+
+impl LineCancelReason {
+    pub const ALL: [LineCancelReason; 3] = [
+        LineCancelReason::NoDriver,
+        LineCancelReason::NoVehicle,
+        LineCancelReason::SiteClosed,
+    ];
+}
+
+/// Whether a line runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LineState {
+    Active,
+    Inactive,
+}
+
+impl LineState {
+    pub const ALL: [LineState; 2] = [
+        LineState::Active,
+        LineState::Inactive,
+    ];
+}
+
+/// Who set a chute of a sorting plan.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SetBy {
+    Dispatcher,
+    Player,
+}
+
+impl SetBy {
+    pub const ALL: [SetBy; 2] = [
+        SetBy::Dispatcher,
+        SetBy::Player,
+    ];
+}
+
+/// Why a container missed its trip (`unit.left_behind`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeftBehindReason {
+    NoSlot,
+    Cutoff,
+    CraneStopped,
+}
+
+impl LeftBehindReason {
+    pub const ALL: [LeftBehindReason; 3] = [
+        LeftBehindReason::NoSlot,
+        LeftBehindReason::Cutoff,
+        LeftBehindReason::CraneStopped,
+    ];
+}
+
+/// Why a firm let a citizen go (`staff.dismissed`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DismissReason {
+    Liquidation,
+    Released,
+}
+
+impl DismissReason {
+    pub const ALL: [DismissReason; 2] = [
+        DismissReason::Liquidation,
+        DismissReason::Released,
+    ];
+}
+
+/// State of a firm (`firm.profile`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirmStatus {
+    Active,
+    Liquidated,
+}
+
+impl FirmStatus {
+    pub const ALL: [FirmStatus; 2] = [
+        FirmStatus::Active,
+        FirmStatus::Liquidated,
+    ];
+}
+
+/// Who holds a loyalty: a citizen or a business.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoyaltyHolder {
+    Citizen(CitizenId),
+    Business(BuildingId),
+}
+
+/// Where a container is handled: at a firm's site, or at the public
+/// terminal of a port, station or airport.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dock {
+    Site(SiteId),
+    Terminal { city: CityId, mode: TransportMode },
+}
+
+/// What happened to the shipments of one tour stop (`tour.stop_done`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StopCounts {
+    pub handed_over: u16,
+    pub mailbox: u16,
+    pub doorstep: u16,
+    pub back_to_counter: u16,
+    pub returned_to_store: u16,
+    pub collected: u16,
+    pub left_behind: u16,
 }
 
 // ----- answers of the queries -----
@@ -604,12 +1019,56 @@ pub struct SiteInfoView {
     pub implemented: bool,
     pub site: Option<SiteId>,
     pub firm: Option<FirmId>,
+    /// None for a site the firm built itself.
+    pub rent: Option<RentKind>,
+    pub city: Option<CityId>,
+    pub building: Option<BuildingId>,
+    pub lot: Option<LotId>,
     pub roles: Vec<SiteRole>,
+    pub hours: Vec<Shift>,
+    pub open: bool,
+    /// Citizens waiting at the counter, first in front.
+    pub queue: Vec<CitizenId>,
+    /// Shipments waiting for their recipients.
+    pub pickups: u32,
+    pub lockers: Vec<LockerRow>,
+    pub next_collection: Option<Tick>,
+    /// When the site closes for good (`site.closing`).
+    pub closing: Option<Tick>,
     pub store_used: u32,
     pub store_capacity: u32,
     pub posts: Vec<PostRow>,
+    pub gates: Vec<GateRow>,
+    pub units_empty: Vec<UnitStock>,
     pub throughput_per_hour: u32,
     pub backlog: u32,
+    /// Text key of the main reason of the backlog.
+    pub backlog_reason: Option<String>,
+    pub brand: Option<BrandStyle>,
+    pub paint: Option<PaintScope>,
+}
+
+/// Compartments of one size of a site's lockers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LockerRow {
+    pub tier: ParcelTierId,
+    pub used: u16,
+    pub total: u16,
+}
+
+/// A dock gate of a site with the vehicle at it and those waiting.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GateRow {
+    pub part: PartNo,
+    pub vehicle: Option<VehicleId>,
+    pub waiting: u16,
+}
+
+/// Empty containers of one kind at a site.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnitStock {
+    pub kind: UnitKindId,
+    pub empty: u16,
 }
 
 /// `site.sortplan`: chutes and their destinations.
@@ -617,7 +1076,24 @@ pub struct SiteInfoView {
 pub struct SortplanView {
     pub implemented: bool,
     pub site: Option<SiteId>,
-    pub chutes: Vec<ChuteAssignment>,
+    pub chutes: Vec<ChuteRow>,
+    /// Compartments of the letter line.
+    pub compartments: Vec<CompartmentRow>,
+}
+
+/// A chute of a sorting plan and who set it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChuteRow {
+    pub chute: ChuteId,
+    pub target: ChuteTarget,
+    pub set_by: SetBy,
+}
+
+/// A compartment of the letter line and its destination.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompartmentRow {
+    pub compartment: u16,
+    pub target: ChuteTarget,
 }
 
 /// A line of a firm's network with its timetable.
@@ -628,7 +1104,13 @@ pub struct LineRow {
     pub to: SiteId,
     pub mode: TransportMode,
     pub departures: Vec<Departure>,
+    /// Planned local arrival minute of each departure, in the same order.
+    pub arrivals: Vec<u16>,
     pub cutoff_minutes: u16,
+    pub vehicle: Option<VehicleId>,
+    pub driver: Option<CitizenId>,
+    pub state: LineState,
+    pub reason: Option<LineCancelReason>,
 }
 
 /// `firm.network`: sites, lines and their timetables.
@@ -636,16 +1118,48 @@ pub struct LineRow {
 pub struct FirmNetworkView {
     pub implemented: bool,
     pub firm: Option<FirmId>,
-    pub sites: Vec<SiteId>,
+    pub brand: Option<BrandStyle>,
+    pub color_rgb: Option<u32>,
+    pub sites: Vec<NetworkSiteRow>,
     pub lines: Vec<LineRow>,
+}
+
+/// A site in `firm.network`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetworkSiteRow {
+    pub site: SiteId,
+    pub city: CityId,
+    pub post_code: PostCode,
+    pub roles: Vec<SiteRole>,
+}
+
+/// A trip of a line under way.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineTrip {
+    pub vehicle: VehicleId,
+    pub driver: Option<CitizenId>,
+    pub departed: Tick,
+    pub arrives: Tick,
+    pub progress_permille: u16,
+}
+
+/// `line.info`: one line with its current trip.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LineInfoView {
+    pub implemented: bool,
+    pub line: Option<LineRow>,
+    pub trip: Option<LineTrip>,
 }
 
 /// One row of a site's routing table.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RouteRow {
     pub post_code: PostCode,
-    pub next_site: SiteId,
+    pub next_site: Option<SiteId>,
+    pub line: Option<LineId>,
     pub next_departure: Option<Tick>,
+    pub next_cutoff: Option<Tick>,
+    pub reachable: bool,
 }
 
 /// `route.table`: per destination postal code the next site and departure.
@@ -661,11 +1175,37 @@ pub struct RouteTableView {
 pub struct TourInfoView {
     pub implemented: bool,
     pub tour: Option<TourId>,
+    pub site: Option<SiteId>,
+    pub district: Option<u16>,
+    pub kind: Option<TourKind>,
     pub vehicle: Option<VehicleId>,
     pub driver: Option<CitizenId>,
     pub stops: Vec<TourStop>,
     pub next_stop: u16,
+    /// The step the driver is at now (another firm sees only this, the
+    /// vehicle and `next_stop`, C-93).
+    pub step: Option<StopStep>,
     pub parcels: u32,
+    pub left_behind: Vec<ParcelId>,
+    pub rows: Vec<TourStopRow>,
+}
+
+/// One stop of a tour with its steps.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TourStopRow {
+    pub stop: u16,
+    pub parcels: Vec<ParcelId>,
+    pub begin: Tick,
+    pub end: Tick,
+    pub steps: Vec<StepRow>,
+}
+
+/// One step of a tour stop.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StepRow {
+    pub step: StopStep,
+    pub begin: Tick,
+    pub end: Tick,
 }
 
 /// `unit.info`: kind, state, destination, holder and content of a container.
@@ -673,11 +1213,19 @@ pub struct TourInfoView {
 pub struct UnitInfoView {
     pub implemented: bool,
     pub unit: Option<UnitId>,
+    pub firm: Option<FirmId>,
     pub kind: Option<UnitKindId>,
     pub state: Option<UnitStatus>,
     pub target: Option<ChuteTarget>,
     pub at: Option<Place>,
+    pub cells_used: u32,
+    pub cells_total: u32,
+    pub letters: u32,
     pub parcels: Vec<ParcelId>,
+    /// Containers inside this one.
+    pub units: Vec<UnitId>,
+    /// Letters in delivery order.
+    pub sequenced: bool,
 }
 
 /// One trip of a public ship, train or plane.
@@ -689,7 +1237,12 @@ pub struct VoyageRow {
     pub to_city: CityId,
     pub departs: Tick,
     pub arrives: Tick,
+    pub cutoff: Tick,
+    pub slots_total: u16,
     pub free_slots: u16,
+    pub price: Cents,
+    pub progress_permille: u16,
+    pub delay_ticks: u32,
 }
 
 /// `voyage.list`: public trips with free places.
@@ -718,6 +1271,26 @@ pub struct ChainStatsRow {
     pub transit_ticks_avg: u64,
     pub backlog: u32,
     pub lost: u32,
+    /// Shipments created, without a route and not paid for, per occasion
+    /// (A-37).
+    pub occasions: Vec<OccasionCounts>,
+}
+
+/// Counters of one occasion (`Occasion::KINDS`) in `chain.stats`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OccasionCounts {
+    pub occasion: String,
+    pub created: u32,
+    pub no_route: u32,
+    pub no_money: u32,
+}
+
+/// `citizen.contacts`: the people a citizen writes to and sends gifts to.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CitizenContactsView {
+    pub implemented: bool,
+    pub citizen: Option<CitizenId>,
+    pub contacts: Vec<CitizenId>,
 }
 
 /// `chain.stats`: transit times, backlogs and losses per firm and country.
@@ -735,9 +1308,41 @@ pub struct ContractRow {
     pub carrier: Option<FirmId>,
     pub leg: ContractLeg,
     pub window: TimeWindow,
+    pub unit: ContractUnit,
     pub parcels: u32,
-    pub payment: Cents,
-    pub penalty: Cents,
+    pub state: DealState,
+    /// Amounts only for the two firms of the contract (Entscheidung 74).
+    pub payment: Option<Cents>,
+    pub penalty_late: Option<Cents>,
+    pub penalty_lost: Option<Cents>,
+    pub penalty_damaged: Option<Cents>,
+}
+
+/// `contract.info`: one contract with its days.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContractInfoView {
+    pub implemented: bool,
+    pub contract: Option<ContractRow>,
+    pub fulfilled_days: u32,
+    pub breached_days: u32,
+}
+
+/// Trust of a firm in one country.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrustRow {
+    pub country: CountryId,
+    pub trust: i32,
+    pub level: u8,
+    /// Open contracts the firm may hold there.
+    pub open_limit: u16,
+}
+
+/// `firm.trust`: trust of a firm per country.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirmTrustView {
+    pub implemented: bool,
+    pub firm: Option<FirmId>,
+    pub rows: Vec<TrustRow>,
 }
 
 /// `contract.list`: open and running contracts.
@@ -752,6 +1357,8 @@ pub struct ContractListView {
 pub struct FindingRow {
     pub finding: BuildFinding,
     pub text_key: String,
+    pub floor: Option<FloorNo>,
+    pub at: Option<GridPoint>,
     pub room: Option<RoomId>,
     pub wall: Option<WallId>,
     pub part: Option<PartNo>,
@@ -781,7 +1388,13 @@ pub struct BuildPreviewView {
 pub struct AgreementRow {
     pub agreement: AgreementId,
     pub partner: FirmId,
-    pub rate: Cents,
+    pub direction: AgreementDirection,
+    pub state: DealState,
+    pub ends_day: Option<u32>,
+    /// Amounts only for the two firms of the agreement (Entscheidung 74).
+    pub rate: Option<Cents>,
+    pub penalty_lost: Option<Cents>,
+    pub penalty_late: Option<Cents>,
 }
 
 /// `firm.agreements`: standing agreements of a firm with other firms.
@@ -790,6 +1403,135 @@ pub struct FirmAgreementsView {
     pub implemented: bool,
     pub firm: Option<FirmId>,
     pub agreements: Vec<AgreementRow>,
+}
+
+/// `build.plan`: the shell and draft of a site or lot with the ids of its
+/// walls, rooms, openings, yards and parts (shared by tracks K and L).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildPlanView {
+    pub implemented: bool,
+    pub on: Option<BuildOn>,
+    pub site: Option<SiteId>,
+    pub lot: Option<LotId>,
+    /// The hull is rented and cannot be changed.
+    pub shell_fixed: bool,
+    pub shell: Option<buildkit::ShellData>,
+    pub walls: Vec<PlanWall>,
+    pub rooms: Vec<PlanRoom>,
+    pub openings: Vec<PlanOpening>,
+    pub yards: Vec<PlanYard>,
+    pub parts: Vec<PlanPart>,
+    pub roles: Vec<SiteRole>,
+    /// Cost of everything still in the draft (`build.confirm`).
+    pub draft_cost: Cents,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanWall {
+    pub wall: WallId,
+    pub floor: FloorNo,
+    pub from: GridPoint,
+    pub to: GridPoint,
+    pub draft: bool,
+}
+
+/// A room with its number inside the shell (`local`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanRoom {
+    pub room: RoomId,
+    pub local: u32,
+    pub kind: Option<RoomKindId>,
+    pub area_m2: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanOpening {
+    pub opening: OpeningId,
+    pub wall: WallId,
+    pub at_m: u16,
+    pub kind: OpeningKindId,
+    pub local: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanYard {
+    pub yard: YardId,
+    pub kind: YardKindId,
+    pub rect: crate::command::LotRect,
+    /// Joined to a street.
+    pub connected: bool,
+    pub draft: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanPart {
+    pub part: PartNo,
+    pub kind: GridPartId,
+    pub at: PartCell,
+    pub quarter_turns: u8,
+    pub draft: bool,
+}
+
+/// A saved template of a firm.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TemplateRow {
+    pub template: TemplateId,
+    pub name: String,
+    pub parts: u32,
+}
+
+/// `template.list`: the templates of a firm.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TemplateListView {
+    pub implemented: bool,
+    pub firm: Option<FirmId>,
+    pub templates: Vec<TemplateRow>,
+}
+
+/// `blueprint.site`: a site written as a blueprint (to copy or save).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BlueprintSiteView {
+    pub implemented: bool,
+    pub site: Option<SiteId>,
+    /// The blueprint text (`engine/blueprint`).
+    pub blueprint: Option<String>,
+}
+
+/// What an auction lot sells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuctionAsset {
+    Site(SiteId),
+    Vehicle(VehicleId),
+}
+
+/// One lot of an auction.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuctionRow {
+    pub lot: AuctionLotId,
+    pub asset: AuctionAsset,
+    pub min_bid: Cents,
+    pub best_bid: Option<Cents>,
+    pub closes: Tick,
+}
+
+/// `auction.list`: lots for sale after a liquidation.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuctionListView {
+    pub implemented: bool,
+    pub lots: Vec<AuctionRow>,
+}
+
+/// `firm.profile`: how a firm appears and whether it is still in business.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirmProfileView {
+    pub implemented: bool,
+    pub firm: Option<FirmId>,
+    pub brand: Option<BrandStyle>,
+    pub color_rgb: Option<u32>,
+    pub status: Option<FirmStatus>,
+    /// The country whose state post this firm is.
+    pub state_post_of: Option<CountryId>,
 }
 
 // ----- states and owners -----
@@ -805,6 +1547,7 @@ pub const STATE_EVENTS: &[(ParcelStatus, &[&str])] = &[
             "line.departed",
             "voyage.departed",
             "handover.done",
+            "parcel.back_in_store",
         ],
     ),
     (ParcelStatus::AtCustoms, &["customs.arrived"]),
@@ -891,6 +1634,16 @@ pub const OWNERS: &[Owner] = &[
     own(C, "build.confirm", 'K', "build.rs", true),
     own(C, "build.cancel", 'K', "build.rs", true),
     own(C, "site.set_hours", 'B', "site.rs", true),
+    own(C, "contract.withdraw", 'I', "contract.rs", true),
+    own(C, "handover.cancel", 'I', "handover.rs", true),
+    own(C, "handover.allow_postage", 'I', "handover.rs", true),
+    own(C, "line.remove", 'G', "line.rs", true),
+    own(C, "build.remove_opening", 'K', "build.rs", true),
+    own(C, "build.remove_yard", 'K', "build.rs", true),
+    own(C, "build.remove_floor", 'K', "build.rs", true),
+    own(C, "template.delete", 'K', "build.rs", true),
+    own(C, "template.apply", 'K', "build.rs", true),
+    own(C, "auction.bid", 'O', "state_post.rs", true),
     // events: stations of the chain
     own(E, "parcel.created", 'A', "parcel.rs", true),
     own(E, "parcel.accepted", 'B', "counter.rs", true),
@@ -951,6 +1704,48 @@ pub const OWNERS: &[Owner] = &[
     own(E, "build.confirmed", 'K', "build.rs", true),
     own(E, "build.cancelled", 'K', "build.rs", true),
     own(E, "site.hours_set", 'B', "site.rs", true),
+    own(E, "staff.released", 'B', "staff.rs", true),
+    own(E, "site.closing", 'B', "site.rs", true),
+    own(E, "site.roles_changed", 'B', "site.rs", true),
+    own(E, "counter.queue_left", 'B', "counter.rs", true),
+    own(E, "tour.held", 'C', "tour.rs", true),
+    own(E, "parcel.ready_for_pickup", 'C', "delivery.rs", true),
+    own(E, "parcel.back_in_store", 'C', "tour.rs", true),
+    own(E, "unit.opened", 'E', "units.rs", true),
+    own(E, "line.cancelled", 'G', "line.rs", true),
+    own(E, "line.relief_sent", 'G', "line.rs", true),
+    own(E, "line.removed", 'G', "line.rs", true),
+    own(E, "unit.shortage", 'G', "line.rs", true),
+    own(E, "route.unreachable", 'G', "network.rs", true),
+    own(E, "terminal.crane_stopped", 'H', "terminal.rs", true),
+    own(E, "terminal.crane_resumed", 'H', "terminal.rs", true),
+    own(E, "unit.left_behind", 'H', "voyage.rs", true),
+    own(E, "contract.withdrawn", 'I', "contract.rs", true),
+    own(E, "contract.expired", 'I', "contract.rs", true),
+    own(E, "contract.fulfilled", 'I', "contract.rs", true),
+    own(E, "contract.breached", 'I', "contract.rs", true),
+    own(E, "contract.cancelled", 'I', "contract.rs", true),
+    own(E, "handover.proposed", 'I', "handover.rs", true),
+    own(E, "handover.cancelled", 'I', "handover.rs", true),
+    own(E, "handover.ended", 'I', "handover.rs", true),
+    own(E, "handover.rejected", 'I', "handover.rs", true),
+    own(E, "handover.postage_set", 'I', "handover.rs", true),
+    own(E, "trust.changed", 'I', "contract.rs", true),
+    own(E, "debt.opened", 'I', "contract.rs", true),
+    own(E, "debt.settled", 'I', "contract.rs", true),
+    own(E, "build.opening_removed", 'K', "build.rs", true),
+    own(E, "build.yard_removed", 'K', "build.rs", true),
+    own(E, "build.floor_removed", 'K', "build.rs", true),
+    own(E, "template.deleted", 'K', "build.rs", true),
+    own(E, "template.applied", 'K', "build.rs", true),
+    own(E, "state_aid.granted", 'O', "state_post.rs", true),
+    own(E, "firm.liquidated", 'O', "state_post.rs", true),
+    own(E, "market.opened", 'O', "state_post.rs", true),
+    own(E, "auction.opened", 'O', "state_post.rs", true),
+    own(E, "auction.bid_placed", 'O', "state_post.rs", true),
+    own(E, "auction.sold", 'O', "state_post.rs", true),
+    own(E, "auction.unsold", 'O', "state_post.rs", true),
+    own(E, "staff.dismissed", 'O', "state_post.rs", true),
     // queries
     own(Q, "parcel.trace", 'A', "parcel.rs", true),
     own(Q, "parcel.list", 'A', "parcel.rs", true),
@@ -964,9 +1759,18 @@ pub const OWNERS: &[Owner] = &[
     own(Q, "unit.info", 'E', "units.rs", false),
     own(Q, "voyage.list", 'H', "voyage.rs", true),
     own(Q, "contract.list", 'I', "contract.rs", true),
-    own(Q, "firm.agreements", 'I', "handover.rs", false),
+    own(Q, "firm.agreements", 'I', "handover.rs", true),
     own(Q, "site.check", 'K', "build.rs", false),
     own(Q, "build.preview", 'K', "build.rs", false),
+    own(Q, "line.info", 'G', "network.rs", false),
+    own(Q, "citizen.contacts", 'A', "parcel.rs", true),
+    own(Q, "contract.info", 'I', "contract.rs", true),
+    own(Q, "firm.trust", 'I', "contract.rs", true),
+    own(Q, "build.plan", 'K', "build.rs", false),
+    own(Q, "template.list", 'K', "build.rs", false),
+    own(Q, "blueprint.site", 'K', "build.rs", false),
+    own(Q, "auction.list", 'O', "state_post.rs", true),
+    own(Q, "firm.profile", 'O', "state_post.rs", true),
 ];
 
 /// Actions the spec gives the player without a name yet. The owning track
@@ -974,9 +1778,6 @@ pub const OWNERS: &[Owner] = &[
 pub const OPEN_NAMES: &[(&str, char)] = &[
     ("staff: dismiss, change shift", 'B'),
     ("delivery districts by hand", 'C'),
-    ("contract: withdraw", 'I'),
-    ("agreement: cancel", 'I'),
-    ("auction bid after the state post's liquidation", 'O'),
 ];
 
 /// Owner of a command, event or query name of the chain.
@@ -999,11 +1800,17 @@ fn snake<T: Serialize>(v: T) -> String {
 }
 
 /// Every text key the chain's value lists name (refusals, findings,
-/// loyalty reasons); `content-check` requires them in every language.
+/// loyalty reasons, tour outcomes and steps); `content-check` requires them
+/// in every language.
 pub fn text_keys() -> Vec<String> {
     let mut keys: Vec<String> = AcceptRefusal::ALL.iter().map(|r| r.text_key()).collect();
     keys.extend(BuildFinding::ALL.iter().map(|f| f.text_key()));
     keys.extend(LoyaltyReason::ALL.iter().map(|r| r.text_key()));
+    keys.extend(StopOutcome::ALL.iter().map(|v| v.text_key()));
+    keys.extend(TourEndReason::ALL.iter().map(|v| v.text_key()));
+    keys.extend(TourHoldReason::ALL.iter().map(|v| v.text_key()));
+    keys.extend(TourKind::ALL.iter().map(|v| v.text_key()));
+    keys.extend(StopStep::ALL.iter().map(|v| v.text_key()));
     keys
 }
 
@@ -1169,6 +1976,7 @@ mod tests {
             Place::Part {
                 site: SiteId(1),
                 part: PartNo(2),
+                offset_dm: 0,
             },
             Place::Unit(UnitId(1)),
             Place::Vehicle(VehicleId(1)),

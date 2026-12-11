@@ -511,6 +511,12 @@ struct PauseParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ChainFixtureParams {
+    path: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SelectParams {
     citizen: Option<u64>,
     car: Option<u64>,
@@ -736,6 +742,20 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
             |world: &mut World, p: SelectParams| {
                 crate::world::select::select(world, p.citizen, p.car, p.building, p.follow)
                     .map_err(|e| RpcError::game("E-CLIENT-0003", e))
+            },
+        )
+        .typed(
+            "world.chain",
+            "Shipment chain view: its source (game or fixture), and per shipment where it is drawn: in_hand (figure, clip), on_threshold (building), undrawn (reason); each with tier, state, place (at), scene position, distance to the camera and whether it is drawn this frame.",
+            |world: &mut World, _: Empty| {
+                crate::world::chain::report(world).ok_or_else(|| RpcError::game("E-CLIENT-0003", "world.chain needs the world view"))
+            },
+        )
+        .typed(
+            "chain.fixture",
+            "Shipment chain view: draw the chain from a fixture with the answers of the chain queries instead of the game: {path} (relative to the repository, e.g. crates/client/tests/fixtures/chain/t1_street.json); {path: null} goes back to the game.",
+            |world: &mut World, p: ChainFixtureParams| {
+                crate::world::chain::set_fixture(world, p.path).map_err(|e| RpcError::game("E-CLIENT-0020", e))
             },
         )
         .typed(

@@ -1,0 +1,112 @@
+{
+  "name": "t1_street",
+  "setup": "chain_city",
+  "seed": 1,
+  "stage": {
+    "buildings": {
+      "1": 0,
+      "2": 1,
+      "3": 2
+    },
+    "citizens": {
+      "101": {
+        "building": 1,
+        "side_m": -1.2,
+        "turn_deg": 0.0
+      },
+      "102": {
+        "building": 1,
+        "side_m": 1.2,
+        "turn_deg": 0.0
+      },
+      "103": {
+        "building": 2,
+        "side_m": -1.2,
+        "turn_deg": 0.0
+      },
+      "104": {
+        "building": 2,
+        "side_m": 1.2,
+        "turn_deg": 0.0
+      },
+      "105": {
+        "building": 3,
+        "side_m": -1.2,
+        "turn_deg": 0.0
+      },
+      "106": {
+        "building": 3,
+        "side_m": 1.2,
+        "turn_deg": 0.0
+      }
+    }
+  },
+  "parcels": {
+    "implemented": true,
+    "at": null,
+    "state": null,
+    "service": null,
+    "parcels": [
+      {
+        "parcel": 1,
+        "tier": "letter",
+        "state": "created",
+        "at": {
+          "citizen": 101
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 2,
+        "tier": "xs",
+        "state": "created",
+        "at": {
+          "citizen": 102
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 3,
+        "tier": "s",
+        "state": "created",
+        "at": {
+          "citizen": 103
+        },
+        "service": 1,
+        "carrier": 1
+      },
+      {
+        "parcel": 4,
+        "tier": "m",
+        "state": "created",
+        "at": {
+          "citizen": 104
+        },
+        "service": 2,
+        "carrier": 2
+      },
+      {
+        "parcel": 5,
+        "tier": "l",
+        "state": "created",
+        "at": {
+          "citizen": 105
+        },
+        "service": 2,
+        "carrier": 2
+      },
+      {
+        "parcel": 6,
+        "tier": "xl",
+        "state": "created",
+        "at": {
+          "citizen": 106
+        },
+        "service": 2,
+        "carrier": 2
+      }
+    ]
+  }
+}

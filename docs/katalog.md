@@ -242,7 +242,7 @@ Override the stop list of a tour.
 
 ### `line.set`
 
-Create a line (line: null) or change one: sites at both ends, mode of transport, departures and cut-off before each departure.
+Create a line (line: null) or change one: sites at both ends, mode of transport, departures with an own cut-off or the line's, vehicle and driver.
 
 ```json
 {
@@ -254,10 +254,13 @@ Create a line (line: null) or change one: sites at both ends, mode of transport,
     "departures": [
       {
         "minute": 1320,
-        "weekdays": 127
+        "weekdays": 127,
+        "cutoff_minutes": null
       }
     ],
-    "cutoff_minutes": 30
+    "cutoff_minutes": 30,
+    "vehicle": 8,
+    "driver": 12
   }
 }
 ```
@@ -302,7 +305,7 @@ Book places on a public ship, train or plane.
 
 ### `contract.offer`
 
-Offer one leg of the chain as a contract to other firms: leg, time window, quantity, payment and penalty.
+Offer one leg of the chain as a contract to other firms: leg, time window, unit, quantity, payment and the three penalties.
 
 ```json
 {
@@ -316,11 +319,15 @@ Offer one leg of the chain as a contract to other firms: leg, time window, quant
       "first_day": 3,
       "last_day": 30,
       "start_minute": 360,
-      "end_minute": 600
+      "end_minute": 600,
+      "latest_pickup_minute": 540
     },
+    "unit": "roll_cage",
     "parcels": 400,
     "payment": 120000,
-    "penalty": 40000
+    "penalty_late": 10000,
+    "penalty_lost": 2000,
+    "penalty_damaged": 1000
   }
 }
 ```
@@ -339,31 +346,29 @@ Take an offered contract; the firm becomes the carrier of that leg.
 
 ### `handover.agree`
 
-Agree a fixed rate per shipment handed over to another firm.
+Agree a fixed rate per shipment this firm hands over to another firm, with penalties and notice days.
 
 ```json
 {
   "handover.agree": {
     "partner": 1,
-    "rate": 350
+    "rate": 350,
+    "penalty_lost": 2000,
+    "penalty_late": 100,
+    "notice_days": 7
   }
 }
 ```
 
 ### `staff.hire`
 
-Fill a post of a site for a shift; a citizen of the town takes the job.
+Hire staff for a site; citizens of the town take the jobs and the shift plan places them.
 
 ```json
 {
   "staff.hire": {
     "site": 1,
-    "post": 3,
-    "shift": {
-      "start_minute": 1320,
-      "minutes": 480,
-      "weekdays": 63
-    }
+    "count": 3
   }
 }
 ```
@@ -564,6 +569,141 @@ Open a counter Monday to Saturday from 8:00 to 18:00.
 }
 ```
 
+### `contract.withdraw`
+
+Withdraw an own contract offer nobody has accepted yet.
+
+```json
+{
+  "contract.withdraw": {
+    "contract": 0
+  }
+}
+```
+
+### `handover.cancel`
+
+Give notice on a standing agreement; it ends after its notice days.
+
+```json
+{
+  "handover.cancel": {
+    "agreement": 0
+  }
+}
+```
+
+### `handover.allow_postage`
+
+Hand shipments for a city to the state post at postage when no other way exists.
+
+```json
+{
+  "handover.allow_postage": {
+    "city": 3,
+    "enabled": true
+  }
+}
+```
+
+### `line.remove`
+
+Remove a line; trips under way still arrive.
+
+```json
+{
+  "line.remove": {
+    "line": 0
+  }
+}
+```
+
+### `build.remove_opening`
+
+Remove a door, gate or window from a wall.
+
+```json
+{
+  "build.remove_opening": {
+    "site": 1,
+    "opening": 2
+  }
+}
+```
+
+### `build.remove_yard`
+
+Remove a yard of a site.
+
+```json
+{
+  "build.remove_yard": {
+    "site": 1,
+    "yard": 0
+  }
+}
+```
+
+### `build.remove_floor`
+
+Remove the top floor of a site.
+
+```json
+{
+  "build.remove_floor": {
+    "site": 1
+  }
+}
+```
+
+### `template.delete`
+
+Delete an own template.
+
+```json
+{
+  "template.delete": {
+    "template": 0
+  }
+}
+```
+
+### `template.apply`
+
+Put an own template on a site or lot, turned and mirrored; it goes into the draft.
+
+```json
+{
+  "template.apply": {
+    "on": {
+      "lot": 0
+    },
+    "template": 0,
+    "at": {
+      "x_m": 0,
+      "y_m": 0,
+      "floor": 0,
+      "level": 0
+    },
+    "quarter_turns": 1,
+    "mirror": false
+  }
+}
+```
+
+### `auction.bid`
+
+Bid on a lot of the auction after a liquidation.
+
+```json
+{
+  "auction.bid": {
+    "lot": 0,
+    "amount": 5000000
+  }
+}
+```
+
 ## Ablehnungen
 
 | Code | Text-Schlüssel |
@@ -643,6 +783,92 @@ Open a counter Monday to Saturday from 8:00 to 18:00.
 | `build.confirm.no_draft` | `reject-build-confirm-no-draft` |
 | `build.confirm.insufficient_funds` | `reject-build-confirm-insufficient-funds` |
 | `site.set_hours.bad_hours` | `reject-site-set-hours-bad-hours` |
+| `command.firm_liquidated` | `reject-command-firm-liquidated` |
+| `command.unknown_agreement` | `reject-command-unknown-agreement` |
+| `command.unknown_template` | `reject-command-unknown-template` |
+| `command.unknown_opening` | `reject-command-unknown-opening` |
+| `command.unknown_yard` | `reject-command-unknown-yard` |
+| `command.unknown_auction_lot` | `reject-command-unknown-auction-lot` |
+| `site.rent.taken` | `reject-site-rent-taken` |
+| `site.rent.occupied` | `reject-site-rent-occupied` |
+| `site.rent.unknown_building` | `reject-site-rent-unknown-building` |
+| `site.rent.no_license` | `reject-site-rent-no-license` |
+| `site.close.not_your_site` | `reject-site-close-not-your-site` |
+| `staff.hire.no_applicant` | `reject-staff-hire-no-applicant` |
+| `staff.hire.operator_post` | `reject-staff-hire-operator-post` |
+| `staff.hire.not_your_site` | `reject-staff-hire-not-your-site` |
+| `site.set_hours.operator_hours` | `reject-site-set-hours-operator-hours` |
+| `site.set_hours.not_your_site` | `reject-site-set-hours-not-your-site` |
+| `route.set.unknown_stop` | `reject-route-set-unknown-stop` |
+| `route.set.duplicate_stop` | `reject-route-set-duplicate-stop` |
+| `route.set.unreachable_stop` | `reject-route-set-unreachable-stop` |
+| `route.set.stop_done` | `reject-route-set-stop-done` |
+| `sortplan.set.unknown_target` | `reject-sortplan-set-unknown-target` |
+| `sortplan.set.no_sorting_role` | `reject-sortplan-set-no-sorting-role` |
+| `line.set.unknown_site` | `reject-line-set-unknown-site` |
+| `line.set.not_own_site` | `reject-line-set-not-own-site` |
+| `line.set.unknown_vehicle` | `reject-line-set-unknown-vehicle` |
+| `line.set.vehicle_unsuited` | `reject-line-set-vehicle-unsuited` |
+| `line.set.vehicle_busy` | `reject-line-set-vehicle-busy` |
+| `line.set.no_road` | `reject-line-set-no-road` |
+| `line.set.no_dock` | `reject-line-set-no-dock` |
+| `line.set.timetable_overlap` | `reject-line-set-timetable-overlap` |
+| `line.set.bad_time` | `reject-line-set-bad-time` |
+| `line.set.no_departure` | `reject-line-set-no-departure` |
+| `line.set.mode_unavailable` | `reject-line-set-mode-unavailable` |
+| `line.set.shift_too_short` | `reject-line-set-shift-too-short` |
+| `line.set.no_connection` | `reject-line-set-no-connection` |
+| `slot.book.closed` | `reject-slot-book-closed` |
+| `slot.book.invalid_count` | `reject-slot-book-invalid-count` |
+| `slot.book.unit_not_allowed` | `reject-slot-book-unit-not-allowed` |
+| `contract.offer.unknown_leg` | `reject-contract-offer-unknown-leg` |
+| `contract.offer.invalid_amount` | `reject-contract-offer-invalid-amount` |
+| `contract.offer.invalid_fee` | `reject-contract-offer-invalid-fee` |
+| `contract.offer.invalid_penalty` | `reject-contract-offer-invalid-penalty` |
+| `contract.offer.window_passed` | `reject-contract-offer-window-passed` |
+| `contract.offer.cannot_pay` | `reject-contract-offer-cannot-pay` |
+| `contract.accept.own_offer` | `reject-contract-accept-own-offer` |
+| `contract.accept.already_taken` | `reject-contract-accept-already-taken` |
+| `contract.accept.no_rights` | `reject-contract-accept-no-rights` |
+| `contract.accept.limit_reached` | `reject-contract-accept-limit-reached` |
+| `contract.accept.trust_too_low` | `reject-contract-accept-trust-too-low` |
+| `contract.withdraw.already_accepted` | `reject-contract-withdraw-already-accepted` |
+| `handover.agree.unknown_firm` | `reject-handover-agree-unknown-firm` |
+| `handover.agree.invalid_rate` | `reject-handover-agree-invalid-rate` |
+| `handover.agree.invalid_penalty` | `reject-handover-agree-invalid-penalty` |
+| `handover.agree.already_active` | `reject-handover-agree-already-active` |
+| `handover.cancel.unknown_agreement` | `reject-handover-cancel-unknown-agreement` |
+| `build.wall.overlap` | `reject-build-wall-overlap` |
+| `build.wall.unsupported` | `reject-build-wall-unsupported` |
+| `build.remove_wall.room_in_use` | `reject-build-remove-wall-room-in-use` |
+| `build.remove_wall.supports_floor_above` | `reject-build-remove-wall-supports-floor-above` |
+| `build.floor.no_support` | `reject-build-floor-no-support` |
+| `build.floor_height.rented_hull` | `reject-build-floor-height-rented-hull` |
+| `build.floor_height.parts_too_high` | `reject-build-floor-height-parts-too-high` |
+| `build.floor_height.insufficient_funds` | `reject-build-floor-height-insufficient-funds` |
+| `build.opening.not_ground_floor` | `reject-build-opening-not-ground-floor` |
+| `build.opening.on_diagonal` | `reject-build-opening-on-diagonal` |
+| `build.opening.overlap` | `reject-build-opening-overlap` |
+| `build.room_kind.rented_hull` | `reject-build-room-kind-rented-hull` |
+| `build.yard.occupied` | `reject-build-yard-occupied` |
+| `build.yard.rented_hull` | `reject-build-yard-rented-hull` |
+| `build.cancel.no_draft` | `reject-build-cancel-no-draft` |
+| `grid.place.outside` | `reject-grid-place-outside` |
+| `grid.place.level` | `reject-grid-place-level` |
+| `grid.apply_blueprint.checksum` | `reject-grid-apply-blueprint-checksum` |
+| `grid.apply_blueprint.version` | `reject-grid-apply-blueprint-version` |
+| `grid.apply_blueprint.unknown_kind` | `reject-grid-apply-blueprint-unknown-kind` |
+| `grid.apply_blueprint.conflict` | `reject-grid-apply-blueprint-conflict` |
+| `site.auto_fit.not_empty` | `reject-site-auto-fit-not-empty` |
+| `site.auto_fit.too_small` | `reject-site-auto-fit-too-small` |
+| `site.auto_fit.room_kind` | `reject-site-auto-fit-room-kind` |
+| `site.auto_fit.no_door` | `reject-site-auto-fit-no-door` |
+| `site.auto_fit.insufficient_funds` | `reject-site-auto-fit-insufficient-funds` |
+| `site.save_template.empty` | `reject-site-save-template-empty` |
+| `auction.bid.insufficient_funds` | `reject-auction-bid-insufficient-funds` |
+| `auction.bid.below_minimum` | `reject-auction-bid-below-minimum` |
+| `auction.bid.closed` | `reject-auction-bid-closed` |
+| `auction.bid.unknown_lot` | `reject-auction-bid-unknown-lot` |
 
 ## Events
 
@@ -920,7 +1146,8 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
     "at": {
       "part": {
         "site": 1,
-        "part": 12
+        "part": 12,
+        "offset_dm": 35
       }
     },
     "carrier": 0,
@@ -998,11 +1225,10 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 {
   "parcel.stolen": {
     "parcel": 77,
-    "at": {
-      "citizen": 14
-    },
+    "at": "thief",
     "carrier": 0,
-    "thief": 14
+    "thief": 14,
+    "service": 0
   }
 }
 ```
@@ -1071,7 +1297,9 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 {
   "unit.loaded": {
     "unit": 31,
-    "site": 1,
+    "at": {
+      "site": 1
+    },
     "into": {
       "vehicle": 8
     }
@@ -1085,7 +1313,12 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 {
   "unit.unloaded": {
     "unit": 31,
-    "site": 4,
+    "at": {
+      "terminal": {
+        "city": 3,
+        "mode": "sea"
+      }
+    },
     "from": {
       "vehicle": 8
     }
@@ -1112,7 +1345,17 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
   "tour.stop_done": {
     "tour": 1,
     "stop": 4,
-    "parcels": 3
+    "parcels": 3,
+    "outcome": "served",
+    "counts": {
+      "handed_over": 2,
+      "mailbox": 0,
+      "doorstep": 1,
+      "back_to_counter": 0,
+      "returned_to_store": 0,
+      "collected": 0,
+      "left_behind": 0
+    }
   }
 }
 ```
@@ -1123,7 +1366,9 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 {
   "tour.ended": {
     "tour": 1,
-    "left_over": 0
+    "left_over": 0,
+    "reason": "done",
+    "missed_stops": 0
   }
 }
 ```
@@ -1135,7 +1380,12 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
   "line.departed": {
     "line": 0,
     "vehicle": 8,
-    "units": 6
+    "driver": 12,
+    "units": 6,
+    "late_ticks": 0,
+    "left_behind": [
+      40
+    ]
   }
 }
 ```
@@ -1146,7 +1396,10 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 {
   "line.arrived": {
     "line": 0,
-    "vehicle": 8
+    "vehicle": 8,
+    "site": 4,
+    "units": 6,
+    "late_ticks": 3
   }
 }
 ```
@@ -1235,9 +1488,13 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
 ```json
 {
   "loyalty.changed": {
-    "citizen": 9,
+    "holder": {
+      "citizen": 9
+    },
     "firm": 0,
     "change": -3,
+    "old": 10,
+    "new": 7,
     "reason": "late"
   }
 }
@@ -1599,6 +1856,517 @@ Ausgeliefert als `EventEnvelope` mit `id`, `tick`, `cause` und `event`.
         "weekdays": 63
       }
     ]
+  }
+}
+```
+
+### `staff.released`
+
+```json
+{
+  "staff.released": {
+    "site": 1,
+    "citizen": 12
+  }
+}
+```
+
+### `site.closing`
+
+```json
+{
+  "site.closing": {
+    "site": 1,
+    "closes": 864000
+  }
+}
+```
+
+### `site.roles_changed`
+
+```json
+{
+  "site.roles_changed": {
+    "site": 1,
+    "old": [
+      "acceptance"
+    ],
+    "new": [
+      "acceptance",
+      "sorting"
+    ]
+  }
+}
+```
+
+### `counter.queue_left`
+
+```json
+{
+  "counter.queue_left": {
+    "site": 1,
+    "citizen": 9
+  }
+}
+```
+
+### `tour.held`
+
+```json
+{
+  "tour.held": {
+    "site": 1,
+    "district": 2,
+    "reason": "no_driver"
+  }
+}
+```
+
+### `parcel.ready_for_pickup`
+
+```json
+{
+  "parcel.ready_for_pickup": {
+    "parcel": 77,
+    "at": {
+      "store": 2
+    },
+    "carrier": 0,
+    "until": 1296000
+  }
+}
+```
+
+### `parcel.back_in_store`
+
+```json
+{
+  "parcel.back_in_store": {
+    "parcel": 77,
+    "at": {
+      "store": 1
+    },
+    "carrier": 0,
+    "reason": "shift_end"
+  }
+}
+```
+
+### `unit.opened`
+
+```json
+{
+  "unit.opened": {
+    "unit": 31,
+    "site": 1
+  }
+}
+```
+
+### `line.cancelled`
+
+```json
+{
+  "line.cancelled": {
+    "line": 0,
+    "reason": "no_driver"
+  }
+}
+```
+
+### `line.relief_sent`
+
+```json
+{
+  "line.relief_sent": {
+    "line": 0,
+    "vehicle": 9,
+    "broken_vehicle": 8
+  }
+}
+```
+
+### `line.removed`
+
+```json
+{
+  "line.removed": {
+    "line": 0
+  }
+}
+```
+
+### `unit.shortage`
+
+```json
+{
+  "unit.shortage": {
+    "site": 1,
+    "kind": "roll_cage",
+    "empty": 2
+  }
+}
+```
+
+### `route.unreachable`
+
+```json
+{
+  "route.unreachable": {
+    "site": 1,
+    "parcels": 14
+  }
+}
+```
+
+### `terminal.crane_stopped`
+
+```json
+{
+  "terminal.crane_stopped": {
+    "city": 3,
+    "mode": "sea",
+    "wind_bft": 9
+  }
+}
+```
+
+### `terminal.crane_resumed`
+
+```json
+{
+  "terminal.crane_resumed": {
+    "city": 3,
+    "mode": "sea",
+    "wind_bft": 7
+  }
+}
+```
+
+### `unit.left_behind`
+
+```json
+{
+  "unit.left_behind": {
+    "unit": 40,
+    "voyage": 7,
+    "reason": "cutoff"
+  }
+}
+```
+
+### `contract.withdrawn`
+
+```json
+{
+  "contract.withdrawn": {
+    "contract": 0
+  }
+}
+```
+
+### `contract.expired`
+
+```json
+{
+  "contract.expired": {
+    "contract": 0
+  }
+}
+```
+
+### `contract.fulfilled`
+
+```json
+{
+  "contract.fulfilled": {
+    "contract": 0,
+    "day": 5
+  }
+}
+```
+
+### `contract.breached`
+
+```json
+{
+  "contract.breached": {
+    "contract": 0,
+    "day": 6,
+    "reason": "late"
+  }
+}
+```
+
+### `contract.cancelled`
+
+```json
+{
+  "contract.cancelled": {
+    "contract": 0,
+    "reason": "too_many_breaches"
+  }
+}
+```
+
+### `handover.proposed`
+
+```json
+{
+  "handover.proposed": {
+    "agreement": 0,
+    "firm": 0,
+    "partner": 1
+  }
+}
+```
+
+### `handover.cancelled`
+
+```json
+{
+  "handover.cancelled": {
+    "agreement": 0,
+    "ends_day": 40
+  }
+}
+```
+
+### `handover.ended`
+
+```json
+{
+  "handover.ended": {
+    "agreement": 0
+  }
+}
+```
+
+### `handover.rejected`
+
+```json
+{
+  "handover.rejected": {
+    "parcel": 77,
+    "from": 0,
+    "to": 1,
+    "at": {
+      "store": 1
+    },
+    "reason": "store_full"
+  }
+}
+```
+
+### `handover.postage_set`
+
+```json
+{
+  "handover.postage_set": {
+    "firm": 0,
+    "city": 3,
+    "enabled": true
+  }
+}
+```
+
+### `trust.changed`
+
+```json
+{
+  "trust.changed": {
+    "firm": 1,
+    "country": 0,
+    "change": 2,
+    "reason": "fulfilled"
+  }
+}
+```
+
+### `debt.opened`
+
+```json
+{
+  "debt.opened": {
+    "debt": 0,
+    "debtor": {
+      "firm": 1
+    },
+    "creditor": {
+      "firm": 0
+    },
+    "amount": 40000,
+    "reason": "penalty"
+  }
+}
+```
+
+### `debt.settled`
+
+```json
+{
+  "debt.settled": {
+    "debt": 0,
+    "debtor": {
+      "firm": 1
+    },
+    "creditor": {
+      "firm": 0
+    },
+    "amount": 40000,
+    "reason": "penalty"
+  }
+}
+```
+
+### `build.opening_removed`
+
+```json
+{
+  "build.opening_removed": {
+    "site": 1,
+    "opening": 2
+  }
+}
+```
+
+### `build.yard_removed`
+
+```json
+{
+  "build.yard_removed": {
+    "site": 1,
+    "yard": 0
+  }
+}
+```
+
+### `build.floor_removed`
+
+```json
+{
+  "build.floor_removed": {
+    "site": 1,
+    "floor": 1
+  }
+}
+```
+
+### `template.deleted`
+
+```json
+{
+  "template.deleted": {
+    "template": 0
+  }
+}
+```
+
+### `template.applied`
+
+```json
+{
+  "template.applied": {
+    "on": {
+      "lot": 0
+    },
+    "template": 0,
+    "parts": 24
+  }
+}
+```
+
+### `state_aid.granted`
+
+```json
+{
+  "state_aid.granted": {
+    "country": 0,
+    "firm": 2,
+    "amount": 50000000,
+    "cash_before": -1200000
+  }
+}
+```
+
+### `firm.liquidated`
+
+```json
+{
+  "firm.liquidated": {
+    "firm": 2,
+    "country": 0
+  }
+}
+```
+
+### `market.opened`
+
+```json
+{
+  "market.opened": {
+    "country": 0
+  }
+}
+```
+
+### `auction.opened`
+
+```json
+{
+  "auction.opened": {
+    "lot": 0,
+    "asset": {
+      "site": 5
+    },
+    "min_bid": 2000000,
+    "closes": 2592000
+  }
+}
+```
+
+### `auction.bid_placed`
+
+```json
+{
+  "auction.bid_placed": {
+    "lot": 0,
+    "firm": 0,
+    "amount": 2500000
+  }
+}
+```
+
+### `auction.sold`
+
+```json
+{
+  "auction.sold": {
+    "lot": 0,
+    "buyer": 0,
+    "amount": 2500000
+  }
+}
+```
+
+### `auction.unsold`
+
+```json
+{
+  "auction.unsold": {
+    "lot": 1
+  }
+}
+```
+
+### `staff.dismissed`
+
+```json
+{
+  "staff.dismissed": {
+    "citizen": 12,
+    "firm": 2,
+    "reason": "liquidation"
   }
 }
 ```
@@ -2161,7 +2929,7 @@ Shipment chain: open and running contracts between firms (ContractListView); fir
 
 ### `query.firm.agreements`
 
-Shipment chain: standing agreements of a firm with fixed rates (FirmAgreementsView). Private to the firm.
+Shipment chain: standing agreements of a firm; rates and penalties only for its two firms (FirmAgreementsView). Public.
 
 ```json
 {"firm": 0}
@@ -2181,6 +2949,78 @@ Shipment chain: length, closed room area, cost and findings of a wall before bui
 
 ```json
 {"firm": 0, "on": {"lot": 0}, "floor": 0, "from": {"x_m": 0, "y_m": 0}, "to": {"x_m": 24, "y_m": 0}, "kind": "brick"}
+```
+
+### `query.line.info`
+
+Shipment chain: one line with its timetable and the trip under way (LineInfoView). Private to the firm.
+
+```json
+{"line": 0}
+```
+
+### `query.citizen.contacts`
+
+Shipment chain: the people a citizen writes to and sends gifts to (CitizenContactsView). Public.
+
+```json
+{"citizen": 9}
+```
+
+### `query.contract.info`
+
+Shipment chain: one contract with its fulfilled and broken days; amounts only for its two firms (ContractInfoView). Public.
+
+```json
+{"contract": 0}
+```
+
+### `query.firm.trust`
+
+Shipment chain: trust of a firm per country with its level and limit of open contracts (FirmTrustView). Public.
+
+```json
+{"firm": 0}
+```
+
+### `query.build.plan`
+
+Shipment chain: shell, draft and ids of walls, rooms, openings, yards and parts of a site or lot (BuildPlanView). Private to the firm.
+
+```json
+{"firm": 0, "on": {"lot": 0}}
+```
+
+### `query.template.list`
+
+Shipment chain: the saved templates of a firm (TemplateListView). Private to the firm.
+
+```json
+{"firm": 0}
+```
+
+### `query.blueprint.site`
+
+Shipment chain: a site written as a blueprint text (BlueprintSiteView). Private to the firm.
+
+```json
+{"firm": 0, "site": 1}
+```
+
+### `query.auction.list`
+
+Shipment chain: lots for sale after a liquidation (AuctionListView). Public.
+
+```json
+{}
+```
+
+### `query.firm.profile`
+
+Shipment chain: colour, brand, status and state post of a firm (FirmProfileView). Public.
+
+```json
+{"firm": 0}
 ```
 
 ## Sendungskette: Besitz der Namen
@@ -2219,6 +3059,16 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 | `build.confirm` | Kommando | K | `build.rs` |  |
 | `build.cancel` | Kommando | K | `build.rs` |  |
 | `site.set_hours` | Kommando | B | `site.rs` |  |
+| `contract.withdraw` | Kommando | I | `contract.rs` |  |
+| `handover.cancel` | Kommando | I | `handover.rs` |  |
+| `handover.allow_postage` | Kommando | I | `handover.rs` |  |
+| `line.remove` | Kommando | G | `line.rs` |  |
+| `build.remove_opening` | Kommando | K | `build.rs` |  |
+| `build.remove_yard` | Kommando | K | `build.rs` |  |
+| `build.remove_floor` | Kommando | K | `build.rs` |  |
+| `template.delete` | Kommando | K | `build.rs` |  |
+| `template.apply` | Kommando | K | `build.rs` |  |
+| `auction.bid` | Kommando | O | `state_post.rs` |  |
 | `parcel.created` | Event | A | `parcel.rs` |  |
 | `parcel.accepted` | Event | B | `counter.rs` |  |
 | `parcel.accept.rejected` | Event | B | `counter.rs` |  |
@@ -2277,6 +3127,48 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 | `build.confirmed` | Event | K | `build.rs` |  |
 | `build.cancelled` | Event | K | `build.rs` |  |
 | `site.hours_set` | Event | B | `site.rs` |  |
+| `staff.released` | Event | B | `staff.rs` |  |
+| `site.closing` | Event | B | `site.rs` |  |
+| `site.roles_changed` | Event | B | `site.rs` |  |
+| `counter.queue_left` | Event | B | `counter.rs` |  |
+| `tour.held` | Event | C | `tour.rs` |  |
+| `parcel.ready_for_pickup` | Event | C | `delivery.rs` |  |
+| `parcel.back_in_store` | Event | C | `tour.rs` |  |
+| `unit.opened` | Event | E | `units.rs` |  |
+| `line.cancelled` | Event | G | `line.rs` |  |
+| `line.relief_sent` | Event | G | `line.rs` |  |
+| `line.removed` | Event | G | `line.rs` |  |
+| `unit.shortage` | Event | G | `line.rs` |  |
+| `route.unreachable` | Event | G | `network.rs` |  |
+| `terminal.crane_stopped` | Event | H | `terminal.rs` |  |
+| `terminal.crane_resumed` | Event | H | `terminal.rs` |  |
+| `unit.left_behind` | Event | H | `voyage.rs` |  |
+| `contract.withdrawn` | Event | I | `contract.rs` |  |
+| `contract.expired` | Event | I | `contract.rs` |  |
+| `contract.fulfilled` | Event | I | `contract.rs` |  |
+| `contract.breached` | Event | I | `contract.rs` |  |
+| `contract.cancelled` | Event | I | `contract.rs` |  |
+| `handover.proposed` | Event | I | `handover.rs` |  |
+| `handover.cancelled` | Event | I | `handover.rs` |  |
+| `handover.ended` | Event | I | `handover.rs` |  |
+| `handover.rejected` | Event | I | `handover.rs` |  |
+| `handover.postage_set` | Event | I | `handover.rs` |  |
+| `trust.changed` | Event | I | `contract.rs` |  |
+| `debt.opened` | Event | I | `contract.rs` |  |
+| `debt.settled` | Event | I | `contract.rs` |  |
+| `build.opening_removed` | Event | K | `build.rs` |  |
+| `build.yard_removed` | Event | K | `build.rs` |  |
+| `build.floor_removed` | Event | K | `build.rs` |  |
+| `template.deleted` | Event | K | `build.rs` |  |
+| `template.applied` | Event | K | `build.rs` |  |
+| `state_aid.granted` | Event | O | `state_post.rs` |  |
+| `firm.liquidated` | Event | O | `state_post.rs` |  |
+| `market.opened` | Event | O | `state_post.rs` |  |
+| `auction.opened` | Event | O | `state_post.rs` |  |
+| `auction.bid_placed` | Event | O | `state_post.rs` |  |
+| `auction.sold` | Event | O | `state_post.rs` |  |
+| `auction.unsold` | Event | O | `state_post.rs` |  |
+| `staff.dismissed` | Event | O | `state_post.rs` |  |
 | `parcel.trace` | Abfrage | A | `parcel.rs` | öffentlich |
 | `parcel.list` | Abfrage | A | `parcel.rs` | öffentlich |
 | `citizen.parcels` | Abfrage | A | `parcel.rs` | öffentlich |
@@ -2289,9 +3181,18 @@ Jeder Name der Sendungskette gehört genau einer Spur und einer Datei unter `cra
 | `unit.info` | Abfrage | E | `units.rs` | eigene Firma |
 | `voyage.list` | Abfrage | H | `voyage.rs` | öffentlich |
 | `contract.list` | Abfrage | I | `contract.rs` | öffentlich |
-| `firm.agreements` | Abfrage | I | `handover.rs` | eigene Firma |
+| `firm.agreements` | Abfrage | I | `handover.rs` | öffentlich |
 | `site.check` | Abfrage | K | `build.rs` | eigene Firma |
 | `build.preview` | Abfrage | K | `build.rs` | eigene Firma |
+| `line.info` | Abfrage | G | `network.rs` | eigene Firma |
+| `citizen.contacts` | Abfrage | A | `parcel.rs` | öffentlich |
+| `contract.info` | Abfrage | I | `contract.rs` | öffentlich |
+| `firm.trust` | Abfrage | I | `contract.rs` | öffentlich |
+| `build.plan` | Abfrage | K | `build.rs` | eigene Firma |
+| `template.list` | Abfrage | K | `build.rs` | eigene Firma |
+| `blueprint.site` | Abfrage | K | `build.rs` | eigene Firma |
+| `auction.list` | Abfrage | O | `state_post.rs` | öffentlich |
+| `firm.profile` | Abfrage | O | `state_post.rs` | öffentlich |
 
 ### Offen: Handlungen ohne Namen
 
@@ -2299,6 +3200,3 @@ Der Thread der Spur 0 legt sie an, sobald die Spur sie braucht.
 
 - Spur B: staff: dismiss, change shift
 - Spur C: delivery districts by hand
-- Spur I: contract: withdraw
-- Spur I: agreement: cancel
-- Spur O: auction bid after the state post's liquidation
