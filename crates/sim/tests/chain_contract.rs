@@ -28,6 +28,8 @@ fn content() -> Arc<ContentSet> {
 
 /// Commands and queries whose bodies are filled; their tracks test them.
 const IMPLEMENTED: &[&str] = &[
+    // track O
+    "firm.profile",
     // track K
     "build.wall",
     "build.remove_wall",

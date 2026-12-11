@@ -69,7 +69,7 @@ use crate::invariants::InvariantViolation;
 use crate::query::QueryError;
 use protocol::chain::{
     AuctionListView, CitizenContactsView, ContractInfoView,
-    FirmProfileView, FirmTrustView,
+    FirmTrustView,
 };
 use protocol::{
     BuildingId, Cause, Cents, CitizenId, Command, Event, EventId, FirmId, Reject, RejectCode, Tick,
@@ -445,6 +445,7 @@ pub(crate) fn query(
         "voyage.list" => voyage::query_voyage_list(g, args),
         "contract.list" => contract::query_contract_list(g, args),
         "firm.agreements" => handover::query_firm_agreements(g, args),
+        "firm.profile" => state_post::query_firm_profile(g, args),
         "site.check" => build::query_site_check(g, args),
         "build.preview" => build::query_build_preview(g, args),
         // addendum 1 without a body yet; the owner moves the line
@@ -456,7 +457,6 @@ pub(crate) fn query(
         "template.list" => build::query_template_list(g, args),
         "blueprint.site" => build::query_blueprint_site(g, args),
         "auction.list" => stub::<AuctionListView>(args, &[]),
-        "firm.profile" => stub::<FirmProfileView>(args, &["firm"]),
         other => Err(QueryError::Unknown(other.to_string())),
     }
 }

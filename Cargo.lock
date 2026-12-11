@@ -2088,6 +2088,11 @@ dependencies = [
 [[package]]
 name = "bots"
 version = "0.1.0"
+dependencies = [
+ "content",
+ "protocol",
+ "serde_json",
+]
 
 [[package]]
 name = "buildkit"
