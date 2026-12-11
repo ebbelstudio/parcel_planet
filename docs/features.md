@@ -143,9 +143,10 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 ## Gebäudebaukasten
 - Thread: Gebäudebaukasten
 - Spec: `docs/specs/art-style-und-modell-pipeline.md`
-- Dateien: `crates/procgen/src/building.rs`, `tools/procgen-sheet/street.mjs`
-- Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild.
-- Wächter: `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`, `the_side_to_the_yard_is_dressed_too`, `houses_work_at_the_sizes_measured_in_real_towns`, `sheds_fill_their_footprint_and_stay_small`
+- Keith: „pbernimm von dem aktuellen hauscode code so viel wie du nötig hälst, alles andere wird gelöscht“, 10.12.2026; der Meshy/Tripo-Modulbaukasten (`modkit`) ist damit entfallen
+- Dateien: `engine/housekit/`, `crates/procgen/src/building.rs`, `assets/pipeline/houses/`, `tools/procgen-sheet/house_views.py`, `tools/procgen-sheet/house_compare.sh`, `tools/procgen-sheet/street.mjs`
+- Darf nicht kaputtgehen: Häuser und Läden entstehen aus Grundstück und Startwert immer gleich, Brandwände sind bündig auf der Grundstücksbreite, Fronten haben Relief, Dreiecksbudget, Andockpunkte für Tür, Briefkasten und Ladenschild. Jedes Haus ist eine Beschreibung (`Spec`), die drei Referenzhäuser liegen als RON-Dateien vor und bauen sich zu ganzen Häusern; Grundflächen rasten auf ganze Zellen des Kugelrasters ein.
+- Wächter: `the_reference_houses_build_from_their_descriptions`, `code_house_lots_snap_to_whole_grid_cells`, `houses_differ_by_key_and_repeat_by_seed`, `party_walls_are_flush_and_rows_stand_wall_to_wall`, `houses_stay_inside_the_building_budget_and_fronts_have_relief`, `houses_have_door_and_mailbox_and_shops_a_sign`, `corner_houses_dress_the_side_on_the_second_street`, `detached_homes_have_gabled_roofs_as_a_rule`, `door_leaves_are_parts_of_their_own_hinged_at_the_side`, `the_side_to_the_yard_is_dressed_too`, `houses_work_at_the_sizes_measured_in_real_towns`, `sheds_fill_their_footprint_and_stay_small`
 
 ## Hallen für Gewerbe und Industrie
 - Thread: Gebäudebaukasten
@@ -161,19 +162,12 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Hallengrundstücke sind Rechtecke rechtwinklig zur Straße und reichen bis zur Blockmitte, keine Keile; jedes Hallengrundstück (außer Supermarkt) hat einen Stabgitterzaun mit Tor oder Schranke an der Zufahrt, große Werke ein Pförtnerhaus, alle ein Firmenschild; Höfe mit Rampen haben mindestens einen Lkw, Höfe mit Toren oft einen Lieferwagen; Lkw, Auflieger, Container und Gitterboxen bleiben im Hof, aus der Zufahrt und von der Halle weg; vor der Halle ein Grünstreifen mit Baumreihe, unbebaute Reste im Gebiet sind Rasen mit Bäumen (`world.stats` → `view.estate`).
 - Wächter: `hall_plots_are_rectangles_square_to_the_street`, `estate_yards_hold_trucks_and_stock_inside_and_off_the_drive`, `estate_pieces_stay_small`, `estate_plots_are_fenced_with_a_gate_and_their_yards_are_in_use`, `leftover_estate_land_is_green_with_trees`, `halls_fill_their_footprint_and_stay_inside_the_budget`
 
-## Modularer Hausbaukasten: Zusammenbau und Platzhalter
-- Thread: Gebäudebaukasten
-- Spec: `docs/specs/art-style-und-modell-pipeline.md`
-- Dateien: `crates/procgen/src/modkit.rs`, `assets/pipeline/kit.json`, `tools/asset-pipeline/blender/kit_fit.py`, `assets/pipeline/models/bld_kit_window_plain.json` und elf weitere Vorlagen dieser Art
-- Darf nicht kaputtgehen: Ein Haus ist eine Liste von Modulen auf dem Raster (2 m breit, 3 m je Geschoss, 4 m im Erdgeschoss mit Gewerbe). Jede Zelle der Fassade ist genau einmal belegt, jedes Haus hat eine Tür, Laden, Kiosk und Werkstatt bekommen ihre Module und ein Schild. Platzhalter und Vorlagen haben dieselben Maße wie das Raster. Seit dem Kugelraster (09.12.2026): Grundflächen sind Rechtecke ganzer 2-m-Zellen (`KitLot` in Zellen, Code-Häuser rasten mit `Lot::on_grid` ein), `kit.grid` ist die Zelle jedes Planeten, und ein Haus wird mit der Ost-West-Breite seiner Rasterzeile als Ganzes gedehnt, ohne dass sich sein Plan ändert.
-- Wächter: `kit_modules_fill_their_grid_cell_and_stay_inside_the_budget`, `kit_houses_cover_every_cell_of_the_front_exactly_once`, `kit_ground_floors_hold_a_door_and_their_trade`, `kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget`, `kit_templates_match_the_grid`, `kit_plans_name_every_delivered_module_and_every_colour_role`, `kit_houses_stand_on_whole_cells_and_stretch_with_the_grid_row`, `code_house_lots_snap_to_whole_grid_cells`
-
 ## 3D-Modelle und Asset-Versionen
 - Thread: 3D-Assets
 - Spec: `docs/specs/art-style-und-modell-pipeline.md`
 - Dateien: `assets/models/`, `crates/content/src/assets.rs`, `crates/client/src/world/models.rs`, `tools/asset-pipeline/`
 - Darf nicht kaputtgehen: die höchste Modellversion gewinnt; Modellnamen folgen dem Schema; fehlende Modelle sind im strengen Modus Fehler.
-- Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_follow_the_naming_scheme`
+- Wächter: `highest_version_wins`, `strict_assets_turns_missing_models_into_errors`, `vehicle_models_follow_the_naming_scheme`, `citizen_models_fit_sex_and_role`
 
 ## Datendateien und Inhaltsprüfung
 - Thread: Fundament
@@ -410,7 +404,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Thread: Städte und Landschaft wie die Referenzbilder darstellen
 - Keith: „alles wie empfohlen“ (vier Entscheidungen zum Stadtbild), 10.12.2026
 - Spec: `docs/design-dokument.md`
-- Dateien: `crates/client/src/world/code_models.rs`, `crates/client/src/world/house_lod.rs`, `crates/client/src/world/furniture.rs`, `crates/client/src/world/blocks.rs` (market_stalls), `crates/client/src/world/mod.rs` (code_lot), `crates/client/world-style.ron` (code_houses, house_detail, model_swap, furniture), `crates/procgen/src/building.rs` (Design::simplified), `engine/meshkit/src/nature.rs` (tree), `engine/meshkit/src/town.rs` (market_stall, fountain, tree_grate), `assets/pipeline/procgen.ron` (house.plaster, house.brick, house.roof, hall.wall, hall.roof, tree.*, market.*)
+- Dateien: `crates/client/src/world/code_models.rs`, `crates/client/src/world/house_lod.rs`, `crates/client/src/world/furniture.rs`, `crates/client/src/world/blocks.rs` (market_stalls), `crates/client/src/world/mod.rs` (code_lot), `crates/client/world-style.ron` (code_houses, house_detail, model_swap, furniture), `engine/housekit/src/lib.rs` (Design::simplified), `engine/meshkit/src/nature.rs` (tree), `engine/meshkit/src/town.rs` (market_stall, fountain, tree_grate), `assets/pipeline/procgen.ron` (house.plaster, house.brick, house.roof, hall.wall, hall.roof, tree.*, market.*)
 - Darf nicht kaputtgehen: alle Häuser, Läden und Büros baut der Code, nur Wahrzeichen behalten ein Modell; Fassaden nur in Weiß, Creme, Ziegel und Ziegel dunkel; Bäume, Büsche und Straßenmöbel sind Code-Modelle mit Ids `code_*`, alte Natur-Ids werden ersetzt; Hauptstraßen sind Alleen mit Baumscheiben, auch kurze Straßen bekommen ihren Baum; der Markt hat Stände um den Brunnen; fern stehen vereinfachte Häuser, volle Häuser mit Tür nur nahe der Stadtkamera.
 - Wächter: `houses_differ_by_key_and_repeat_by_seed`, `a_simplified_house_keeps_its_shape_with_far_fewer_triangles`, `every_code_model_builds_and_stands_on_the_ground`, `near_chunks_get_detail_nearest_first_and_far_ones_lose_it`, `furniture_stands_on_the_sidewalk_clear_of_lamps_and_ends`, `a_code_house_opens_the_side_where_the_plot_has_no_neighbour`
 
@@ -460,12 +454,37 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Flächen in Firmenfarbe hängen am Slot `firm_primary` und heißen im GLB so, eine zweite Firmenfarbe ändert nur sie; Aufkleberflächen sind eben und einfarbig; Öffnungen haben ihre Datenmaße, ein offenes Rolltor gibt Breite und 90 Prozent der Höhe frei, Ladetore liegen auf Lkw-Höhe mit Andockpunkten; Galerie-IDs sind eindeutig; jede Staatspost hat einen eigenen Gelbton.
 - Wächter: `firm_faces_use_the_slot_and_the_glb_names_it_firm_primary`, `a_second_firm_colour_changes_only_the_firm_faces`, `decal_places_are_flat_single_coloured_and_large_enough`, `openings_have_their_data_sizes_and_places_for_people_and_trucks`, `gallery_ids_are_unique_and_the_chain_pieces_are_there`, `every_state_post_gets_its_own_yellow`
 
+## Sendungskette: Vertrag
+- Thread: Spur 0 der Sendungskette
+- Keith: „starte spur 0“, 10.12.2026
+- Spec: `docs/specs/sendungskette.md`
+- Dateien: `crates/protocol/src/chain.rs`, `crates/sim/src/chain/mod.rs`, `crates/sim/src/chain/testkit.rs`, `crates/content/src/chain/mod.rs`, `content/setups/chain.ron`
+- Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
+- Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
+
+
+## Fernverkehr und Zoll
+- Thread: Spur H der Sendungskette
+- Keith: Umsetzung der Masterplan-Spuren freigegeben, 10.12.2026
+- Spec: `docs/specs/sendungskette-abnahme/spur-h.md`
+- Dateien: `crates/sim/src/chain/terminal.rs`, `crates/sim/src/chain/voyage.rs`, `crates/sim/src/chain/border.rs`, `crates/content/src/chain/shipping.rs`, `balance/shipping.ron`, `crates/sim/tests/chain_h.rs`, `crates/guards/tests/chain_h.rs`
+- Darf nicht kaputtgehen: einmal Zoll je Sendung und nur am fernen Ende, nie Zoll im Inland; kein Container ohne Stellplatz, keine Fahrt überbucht; ein Container ist an genau einem Ort; Stellplatz, Umschlag und Zoll sind je eine Buchung zwischen zwei Konten, die Geldmenge bleibt erhalten; Sturm hält Kräne an und bremst Schiffe nur nach Daten.
+- Wächter: `containers_go_by_sea_and_are_cleared_once_at_the_far_end`, `booking_places_pays_the_carrier_and_never_overbooks`, `only_shipments_for_this_country_are_cleared`, `the_crane_serves_the_firms_in_turn`, `storms_slow_ships_and_keep_them_in_port`, `track_h_has_no_game_values_in_code`, `track_h_has_no_floats`
+
+
 ## Fahrpläne und Leitwege (engine/timetable)
 - Thread: Spur F Fahrpläne und Leitwege
 - Spec: `docs/specs/sendungskette.md`
 - Dateien: `engine/timetable/`
 - Darf nicht kaputtgehen: früheste Ankunft über Schluss und Umsteigezeit (verpasster Schluss kostet genau eine Periode), billigster Weg, Klassen mit erlaubten Verkehrsarten und Vorgaben je Knotenpaar ohne stilles Ausweichen, Gleichstand nach Ankunft, Zahl der Strecken, kleinerer ID der ersten Strecke und hängt nie von der Reihenfolge des Anlegens ab, Leitwegtabellen stimmen mit der Direktsuche überein und führen nie im Kreis, Neuberechnung nach einer Änderung gleich Neuaufbau, Prüfsumme der Tabellen fest.
 - Wächter: `f10_f11_missed_cutoff_costs_one_period`, `f23_f24_f41_search_and_tables_match_brute_force`, `f28_building_order_does_not_matter`, `f46_changes_equal_a_fresh_build`, `f29_f58_checksum_is_fixed`, `f53_no_game_words`
+
+## Sortierung und Behälter (Spur E, erster Stand)
+- Thread: Spur E Sortierung und Behälter
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-e.md`
+- Dateien: `crates/sim/src/chain/sorting.rs`, `crates/sim/src/chain/sorting/tests.rs`, `crates/sim/src/chain/units.rs`, `crates/content/src/chain/units.rs`, `content/units/units.ron`, `balance/sorting.ron`, Spur-E-Teile in `content/grid_parts/chain.ron`
+- Darf nicht kaputtgehen: jede Sendung wird am Scanner genau einmal gelesen, das Ergebnis folgt nur aus Sendung, Bauteil, Startwert und Etikett; nicht gelesene laufen über die Nachkontrolle und halten gelesene nicht auf; jede Sendung landet in genau einem Behälter ihres Ziels; Behälter entstehen und verschwinden nicht im Lauf; Entladen folgt Durchsatz und Personal; fehlende Behälter, fehlende Rutsche oder fehlendes Personal stauen, verlieren aber nichts; ein Standort ohne Arbeit rechnet nichts.
+- Wächter: `e14_e15_e18_every_parcel_is_scanned_once_by_the_pure_roll`, `e13_e32_e59_all_shipments_reach_their_own_chute`, `e07_e33_e38_e73_every_shipment_ends_in_one_container_of_its_destination`, `e10_e42_unloading_follows_throughput_and_staff`, `e19_e43_unstaffed_manual_check_holds_only_the_unread`, `e39_missing_cages_back_up_the_chutes`, `e04_room_is_counted_in_cells`, `e08_self_check_finds_broken_containers`
 
 ## Straßenbahn, Handrequisiten und Innenecke per Code
 - Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
@@ -474,6 +493,7 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: die Straßenbahn hat zwei gleiche Wagenteile, Glas auf beiden Seiten und den Stromabnehmer über den Dachkästen; Requisiten hängen am Griff im Ursprung, die Botentasche trägt die Firmenfarbe; die Innenecke ragt nicht in die Fahrbahn.
 - Wächter: `the_tram_has_two_mirrored_sections_and_a_pantograph_above_the_roof`, `handheld_pieces_hang_from_their_grip_and_the_courier_bag_takes_the_firm_colour`, `the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc`
 
+
 ## Sendungskette: Vertrag
 - Thread: Spur 0 der Sendungskette
 - Keith: „starte spur 0“, 10.12.2026
@@ -481,6 +501,42 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Dateien: `crates/protocol/src/chain.rs`, `crates/sim/src/chain/mod.rs`, `crates/sim/src/chain/testkit.rs`, `crates/content/src/chain/mod.rs`, `content/setups/chain.ron`
 - Darf nicht kaputtgehen: Namen und Felder der Kettenkommandos, -events und -abfragen bleiben stabil und haben je genau einen Besitzer; die Simulation ruft die Kette nur an ihren festen Einhängepunkten; die Testwelten halten mit ihren festen Startwerten, was den Spuren zugesagt ist.
 - Wächter: `chain_names_have_one_owner`, `chain_spec_names_are_in_the_catalog`, `chain_skeleton_is_complete`, `chain_has_one_hook`, `chain_worlds_are_as_promised`
+
+## Darstellung der Sendungskette (Spur N)
+- Thread: Spur N der Sendungskette
+- Keith: Umsetzung der Masterplan-Spuren freigegeben, 10.12.2026
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-n.md`
+- Dateien: `crates/client/src/world/chain/`, `crates/client/chain-style.ron`, `crates/client/tests/fixtures/chain/`
+- Darf nicht kaputtgehen: die Darstellung liest das Spiel nur und sendet kein Kommando; keine Farbwerte im Code; Paketmaße aus procgen.ron; Pakete auf einer Schwelle überlappen nicht und das größere steht unten; jede Testdatei ist lesbar und stimmig; die Schlange am Schalter hält ihre Abstände und bleibt vor der Tür; beim Folgen richtet sich der Kameraabstand nach der Ortsart (80 m, 600 m, 8 km).
+- Wächter: `chain_view_sends_no_commands`, `chain_view_has_no_colour_values`, `parcels_on_a_doorstep_stack_without_overlap`, `tier_sizes_come_from_the_kit_and_grow`, `every_fixture_reads_and_checks`, `a_queue_keeps_its_spacing_and_stays_in_front_of_the_door`, `a_site_outside_the_stage_is_refused`, `the_follow_distance_comes_from_the_kind_of_place`
+
+## Güterzug und Portalhubwagen per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/freight.rs`
+- Darf nicht kaputtgehen: Lokomotive mit zwei gleichen Führerständen und Stromabnehmern über dem Dach, Räder aller Schienenfahrzeuge auf der Spurweite und auf Schienenoberkante; der Portalhubwagen fährt über eine Containerreihe und hebt einen Container über zwei gestapelte.
+- Wächter: `rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container`
+
+## Vorfeldgeräte und Propellerflugzeug per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/apron.rs`
+- Darf nicht kaputtgehen: Schlepper, Wagen, Luftfrachtbehälter, Hubbühne und Leitwerk tragen die Firmenfarbe; der Behälter passt auf den Wagen; die Hubbühne hebt bis zur Ladeluke; das Flugzeug steht auf seinen Rädern.
+- Wächter: `apron_equipment_carries_the_firm_colour_and_the_turboprop_stands_on_its_wheels`
+
+## Bauten des Güterbahnhofs und Binnenschiff per Code
+- Thread: Tripo-Assetliste erstellen und Modelle ausmisten (W4 Modelle)
+- Spec: `docs/specs/art-style-und-modell-pipeline.md`
+- Dateien: `crates/procgen/src/railyard.rs`, `crates/procgen/src/freight.rs`
+- Darf nicht kaputtgehen: der Lokschuppen hat je Gleis ein Tor, durch das die Lokomotive passt; das Stellwerk ist rundum verglast; die Signalbrücke hat je Gleis ein Signal über der Lokomotive; das Binnenschiff liegt mit dem Drehpunkt auf der Wasserlinie.
+- Wächter: `goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline`
+
+## Sendungskette: Linien und Netz (Spur G, Teil 1)
+- Thread: Spur G der Sendungskette
+- Spec: `docs/specs/sendungskette.md`, Abnahme `docs/specs/sendungskette-abnahme/spur-g.md`
+- Dateien: `crates/sim/src/chain/line.rs`, `crates/sim/src/chain/network.rs`, `crates/sim/tests/chain_g.rs`, `balance/lines.ron`
+- Darf nicht kaputtgehen: line.set prüft jede Ablehnung mit eigenem Grund und Code, Abfahrten in Ortszeit werden Welt-Ticks an ihren Wochentagen, die Rückfahrt fährt nach Fahrt und Wendezeit, Express lädt zuerst und Leere nach Vollen über dem Eigenbedarf, Leitwege je Firma laufen auf Postbezirken und hängen nicht von der Reihenfolge ab, Netze sind abgeleitet und nicht in der Prüfsumme, unbekannte Linien und Standorte ändern nichts.
+- Wächter: `g08_to_g14_and_g49_every_refusal_has_its_reason`, `local_departures_become_world_ticks_on_their_weekdays`, `the_return_trip_leaves_after_drive_and_turn`, `g20_g25_g26_express_first_late_ones_stay_and_overflow_is_left_behind`, `g37_g38_g41_empties_after_full_ones_and_above_the_own_need`, `the_order_of_the_inputs_does_not_matter`, `tables_are_derived_and_never_compare_or_clone`, `line_commands_refuse_unknown_lines_and_sites_and_change_nothing`
 
 ## Sendungskette: Annahme und Standorte
 - Thread: Spur B der Sendungskette

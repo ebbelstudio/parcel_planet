@@ -1,0 +1,9 @@
+// Spur G der Sendungskette: Linien und Linien-Lkw.
+// Werte aus den Abnahmekriterien von Spur G.
+LinesBalance(
+    line_cutoff_minutes: 30,
+    rollcage_load_seconds: 60,
+    units_low_threshold: 4,
+    site_handling_minutes: 60,
+    turn_rollcages: 18,
+)

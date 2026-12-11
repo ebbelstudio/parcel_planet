@@ -48,6 +48,9 @@ pub struct WorldStyle {
     pub clear_color: String,
     pub fog_color: String,
     pub terrain_tile_m: f32,
+    /// Distance from the camera between which the city's ground loses its
+    /// textures and facets and takes the flat colours of the planet tiles.
+    pub terrain_flat_m: (f32, f32),
     pub terrain_step_m: i64,
     pub chunk_cells: usize,
     pub view_margin_m: i64,

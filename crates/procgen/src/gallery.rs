@@ -140,6 +140,22 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
     add("pg_locker_console".into(), &|| crate::street::locker_module(kit, true, 0));
     add("pg_kerb_corner_inner".into(), &|| crate::street::kerb_corner_inner(kit, 1.5));
     add("pg_tram".into(), &|| crate::transit::tram(kit, None));
+    add("pg_locomotive".into(), &|| crate::freight::locomotive(kit, None));
+    add("pg_box_wagon".into(), &|| crate::freight::box_wagon(kit, None));
+    add("pg_flat_wagon".into(), &|| crate::freight::flat_wagon(kit));
+    add("pg_straddle_carrier".into(), &|| crate::freight::straddle_carrier(kit, 0.6));
+    add("pg_apron_tug".into(), &|| crate::apron::tug(kit));
+    add("pg_apron_dolly".into(), &|| crate::apron::dolly(kit));
+    add("pg_air_container".into(), &|| crate::apron::air_container(kit));
+    add("pg_baggage_train".into(), &|| crate::apron::baggage_train(kit, 3));
+    add("pg_cargo_loader".into(), &|| crate::apron::cargo_loader(kit, 0.8));
+    add("pg_turboprop".into(), &|| crate::apron::turboprop(kit));
+    add("pg_signal_box".into(), &|| crate::railyard::signal_box(kit));
+    add("pg_engine_shed".into(), &|| crate::railyard::engine_shed(kit, 3));
+    add("pg_signal_gantry".into(), &|| crate::railyard::signal_gantry(kit, 4));
+    add("pg_barge".into(), &|| crate::freight::barge(kit, None));
+    add("pg_van_load".into(), &|| crate::cargo::van_load(kit, seed, [1.7, 1.75, 2.9]));
+    add("pg_hold_parcels".into(), &|| crate::cargo::hold_parcels(kit, seed, [1.36, 1.86, 2.86], 0.32, &[0.58, 1.17]));
     add("pg_courier_bag".into(), &|| crate::handheld::courier_bag(kit));
     add("pg_scanner".into(), &|| crate::handheld::scanner(kit));
     add("pg_cup".into(), &|| crate::handheld::cup(kit));
@@ -282,6 +298,9 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
             key += 1;
             add(format!("pg_house_{name}_corner"), &|| house(kit, seed, &Lot::new(12.0, 12.0, usage, 1, key).corner(true)));
         }
+        for (id, spec) in crate::building::templates(&crate::kit::default_root()) {
+            add(format!("pg_ref_{id}"), &|| crate::building::build(kit, seed, &crate::building::Design::of_spec(spec.clone(), Use::HomeShop, 1)));
+        }
         for (i, (w, d)) in [(2.5, 2.0), (3.5, 2.5), (4.0, 3.0)].into_iter().enumerate() {
             add(format!("pg_shed_{i}"), &|| crate::building::shed(kit, seed, w, d, 40 + i as u64));
         }
@@ -292,32 +311,6 @@ pub fn pieces(kit: &Kit, seed: u64, filter: &str) -> Vec<Piece> {
                         let k = 1000 + r * 100 + i;
                         let usage = if crate::rng::mix(seed ^ k).is_multiple_of(3) { Use::HomeShop } else { Use::Home };
                         Lot::new(6.0 + (crate::rng::mix(k) % 4) as f32 * 2.0, 12.0, usage, wealth, k)
-                    })
-                    .collect();
-                row(kit, seed, &lots)
-            });
-        }
-    }
-    // modular house kit: every module as its placeholder, houses and rows
-    {
-        use crate::modkit::{assemble, placeholder, plan, row, GroundUse, KitLot, Module};
-        let uses = [(GroundUse::Home, "home"), (GroundUse::Shop, "shop"), (GroundUse::Kiosk, "kiosk"), (GroundUse::Workshop, "workshop")];
-        let tint = plan(kit, seed, &KitLot::new(4, 5, 2, GroundUse::Home, 1)).tint;
-        for module in Module::ALL {
-            add(format!("pg_kit_{}", format!("{module:?}").to_lowercase()), &|| placeholder(kit, module, &tint));
-        }
-        for (i, (ground, name)) in uses.into_iter().enumerate() {
-            let lot = KitLot::new(3 + i as u16, 5, 2 + (i % 3) as u8, ground, 700 + i as u64).open(true, true);
-            add(format!("pg_kithouse_{name}"), &|| assemble(kit, &plan(kit, seed, &lot)));
-        }
-        for r in 0..6u64 {
-            add(format!("pg_kitrow_{r}"), &|| {
-                let lots: Vec<KitLot> = (0..3u64)
-                    .map(|i| {
-                        let k = 800 + r * 50 + i;
-                        let x = crate::rng::mix(seed ^ k);
-                        let ground = [GroundUse::Home, GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop][(x % 5) as usize];
-                        KitLot::new(3 + ((x >> 8) % 4) as u16, 6, 2 + ((x >> 16) % 3) as u8, ground, k)
                     })
                     .collect();
                 row(kit, seed, &lots)

@@ -7,7 +7,8 @@
 # stale result (unlike the shared target dir that was dropped on 07.12.2026).
 # Incremental builds are off (Cargo.toml), so sccache caches our own crates
 # too; their output still lives in each worktree's own target/.
-# Cache: ~/Library/Caches/Mozilla.sccache, 10 GB.
+# Cache: on the build volume (scripts/rustc-wrapper.pl sets SCCACHE_DIR,
+# 40 GB), without that disk ~/Library/Caches/Mozilla.sccache, 10 GB.
 # Install: brew install sccache. Stats: sccache --show-stats.
 # scripts/rustc-wrapper.pl hands every compiler run to sccache and lets at
 # most PP_BUILD_SLOTS (default 4) of them run on the Mac at the same time,

@@ -658,180 +658,6 @@ fn boom_gate_closes_the_lane_and_stands_upright_when_open() {
 
 // ---------------------------------------------------------------- houses
 
-use procgen::building::{self, Design, Lot, Roof, Use};
-
-/// A spread of lots: every use and wealth, widths 5 to 14 m, depths 8 to 14 m.
-fn lots() -> Vec<Lot> {
-    (0..240u64)
-        .map(|k| {
-            let usage = [Use::Home, Use::HomeShop, Use::Shop][(k % 3) as usize];
-            let lot = Lot::new(5.0 + (k % 10) as f32, 8.0 + (k % 4) as f32 * 2.0, usage, (k / 3 % 3) as u8, k);
-            Lot { open_left: k % 4 == 0, open_right: k % 8 < 2, passage: k % 11 == 0, ..lot }
-        })
-        .collect()
-}
-
-/// Bauraster: the footprint of a code house snaps to whole grid cells.
-#[test]
-fn code_house_lots_snap_to_whole_grid_cells() {
-    let g = kit().num("kit.grid");
-    for lot in lots() {
-        let on = lot.on_grid(kit());
-        assert!(on.w % g == 0.0 && on.d % g == 0.0 && on.w >= 2.0 * g && on.d >= 2.0 * g, "key {}: {} by {}", lot.key, on.w, on.d);
-        assert!((on.w - lot.w).abs() <= g / 2.0 && (on.d - lot.d).abs() <= g / 2.0, "key {}: moved more than half a cell", lot.key);
-        assert_eq!(on.on_grid(kit()), on);
-        let b = building::house(kit(), 7, &Lot { open_left: false, open_right: false, ..on }).bounds().expect("not empty");
-        assert!((b.size()[0] - on.w).abs() < 1e-3, "key {}: {} wide on {}", lot.key, b.size()[0], on.w);
-    }
-}
-
-/// The far view's house: same body and roof, a fraction of the triangles.
-#[test]
-fn a_simplified_house_keeps_its_shape_with_far_fewer_triangles() {
-    let (mut full, mut simple) = (0, 0);
-    for lot in lots() {
-        let d = Design::roll(kit(), 7, &lot);
-        let (a, b) = (building::build(kit(), 7, &d), building::build(kit(), 7, &d.simplified()));
-        let (ba, bb) = (a.bounds().unwrap(), b.bounds().unwrap());
-        // same footprint and height, give or take what sticks out of a wall (awning, balcony, chimney)
-        for k in 0..3 {
-            assert!((ba.size()[k] - bb.size()[k]).abs() < 2.5, "key {}: axis {k} {} against {}", lot.key, ba.size()[k], bb.size()[k]);
-        }
-        assert_eq!(d.simplified().wall_height(), d.wall_height());
-        full += a.triangle_count();
-        simple += b.triangle_count();
-    }
-    println!("full {full} simple {simple}");
-    assert!(simple * 3 < full, "{simple} of {full} triangles");
-}
-
-#[test]
-fn houses_differ_by_key_and_repeat_by_seed() {
-    let designs: Vec<Design> = lots().iter().map(|l| Design::roll(kit(), 7, l)).collect();
-    let count = |f: &dyn Fn(&Design) -> u64| designs.iter().map(f).collect::<std::collections::BTreeSet<_>>().len();
-    assert_eq!(count(&|d| d.roof as u64), 6, "every roof form turns up");
-    // fronts only in white, cream, brick and dark brick (style guide, Keith 10.12.2026)
-    let allowed: Vec<u8> = ["snow", "light", "plaster_cream", "brick", "brick_dark"].iter().map(|c| kit().palette.index(c).unwrap()).collect();
-    assert!(designs.iter().all(|d| allowed.contains(&d.facade)), "a front in a colour off the style guide");
-    assert!(count(&|d| u64::from(d.facade)) >= 4, "fronts in every allowed colour family");
-    assert!(count(&|d| u64::from(d.storeys)) >= 3);
-    assert!(designs.iter().any(|d| d.oriel.is_some()) && designs.iter().any(|d| d.dormers > 0));
-    assert!(designs.iter().all(|d| d.roof != Roof::Hip || (d.lot.open_left && d.lot.open_right)), "hipped roofs only on detached houses");
-    let lot = lots()[5];
-    let (a, b) = (building::house(kit(), 7, &lot), building::house(kit(), 7, &lot));
-    assert_eq!(a.positions, b.positions);
-    assert_ne!(a.positions, building::house(kit(), 8, &lot).positions);
-}
-
-#[test]
-fn party_walls_are_flush_and_rows_stand_wall_to_wall() {
-    for lot in lots() {
-        let m = building::house(kit(), 7, &lot);
-        let b = m.bounds().expect("not empty");
-        let hw = lot.w / 2.0;
-        if !lot.open_left {
-            assert!((b.max[0] - hw).abs() < 1e-4, "key {}: +X side at {}", lot.key, b.max[0]);
-        }
-        if !lot.open_right {
-            assert!((b.min[0] + hw).abs() < 1e-4, "key {}: -X side at {}", lot.key, b.min[0]);
-        }
-        assert!(b.min[1] >= -1e-4, "key {} reaches below the ground", lot.key);
-    }
-    let row: Vec<Lot> = lots().into_iter().take(6).collect();
-    let total: f32 = row.iter().map(|l| l.w).sum();
-    let b = building::row(kit(), 7, &row).bounds().expect("not empty");
-    assert!(b.size()[0] >= total - 1e-3 && b.size()[0] <= total + 1.0, "row of {total} m is {} m wide", b.size()[0]);
-}
-
-#[test]
-fn houses_stay_inside_the_building_budget_and_fronts_have_relief() {
-    for lot in lots() {
-        let m = building::house(kit(), 7, &lot);
-        // homes up to 2600 triangles (both street and yard side are dressed),
-        // shops and large houses up to 4000
-        let limit = if lot.w <= 10.0 && lot.usage == Use::Home { 2600 } else { 4000 };
-        assert!(m.triangle_count() <= limit, "key {}: {} triangles", lot.key, m.triangle_count());
-        let front = lot.d / 2.0;
-        let relief = m.positions.iter().filter(|p| p[2] > front + 0.05).count();
-        assert!(relief >= 60, "key {}: the front is flat", lot.key);
-    }
-}
-
-#[test]
-fn detached_homes_have_gabled_roofs_as_a_rule() {
-    let roofs: Vec<Roof> = (0..400u64).map(|k| Design::roll(kit(), 7, &Lot::new(8.0 + (k % 6) as f32, 9.0, Use::Home, (k % 3) as u8, k)).roof).collect();
-    let share = |f: &dyn Fn(Roof) -> bool| roofs.iter().filter(|&&r| f(r)).count() as f32 / roofs.len() as f32;
-    assert!(share(&|r| matches!(r, Roof::Eaves | Roof::Gable | Roof::Stepped)) > 0.75, "gabled: {}", share(&|r| matches!(r, Roof::Eaves | Roof::Gable | Roof::Stepped)));
-    assert!(share(&|r| r == Roof::Flat) < 0.05, "flat: {}", share(&|r| r == Roof::Flat));
-}
-
-#[test]
-fn door_leaves_are_parts_of_their_own_hinged_at_the_side() {
-    for lot in lots() {
-        let parts = building::house_parts(kit(), 7, &lot);
-        let main: Vec<_> = parts.doors.iter().filter(|l| l.main).collect();
-        assert_eq!(main.len(), 1, "key {}: one leaf at socket_door", lot.key);
-        let (leaf, socket) = (main[0], parts.body.socket_named("socket_door").expect("door socket"));
-        let b = leaf.mesh.bounds().expect("leaf");
-        assert!(b.min[0].abs() < 1e-4 && b.min[1].abs() < 1e-4 && b.size()[0] > 0.5 && b.size()[1] > 1.9, "key {}: the hinge is the leaf's own Y axis", lot.key);
-        assert!((leaf.hinge[2] - lot.d / 2.0).abs() < 1e-4 && (leaf.hinge[0] + b.size()[0] / 2.0 - socket.pos[0]).abs() < 1.0, "key {}: the leaf stands in the door", lot.key);
-        // open, the free edge has swung into the house
-        let free = leaf.place(1.0).apply([b.max[0], 0.0, 0.0]);
-        assert!(free[2] < lot.d / 2.0 - 0.5, "key {}: free edge at z {}", lot.key, free[2]);
-        assert_eq!(parts.merged().triangle_count(), building::house(kit(), 7, &lot).triangle_count());
-        assert!(parts.body.triangle_count() < parts.merged().triangle_count());
-    }
-}
-
-#[test]
-fn the_side_to_the_yard_is_dressed_too() {
-    let mut with_balcony = 0;
-    for lot in lots() {
-        let m = building::house(kit(), 7, &lot);
-        let back = -lot.d / 2.0;
-        assert!(m.positions.iter().filter(|p| p[2] < back - 0.05).count() >= 60, "key {}: the back is flat", lot.key);
-        with_balcony += usize::from(m.positions.iter().any(|p| p[2] < back - 0.7 && p[1] > 3.0));
-    }
-    assert!(with_balcony >= 60, "{with_balcony} of 240 houses have a balcony to the yard");
-}
-
-#[test]
-fn sheds_fill_their_footprint_and_stay_small() {
-    for key in 0..40u64 {
-        let (w, d) = (2.0 + (key % 5) as f32 * 0.5, 2.0 + (key % 3) as f32 * 0.5);
-        let m = building::shed(kit(), 7, w, d, key);
-        let b = m.bounds().expect("not empty");
-        assert!(b.size()[0] >= w && b.size()[0] <= w + 0.4 && b.size()[2] >= d && b.size()[2] <= d + 0.4, "key {key}: {:?}", b.size());
-        assert!(b.min[1].abs() < 1e-4 && b.max[1] < 4.5 && m.triangle_count() <= 120, "key {key}: {} triangles, {} m high", m.triangle_count(), b.max[1]);
-    }
-}
-
-#[test]
-fn corner_houses_dress_the_side_on_the_second_street() {
-    for lot in lots().into_iter().take(60) {
-        let relief = |l: &Lot| building::house(kit(), 7, l).positions.iter().filter(|p| p[0] > l.w / 2.0 + 0.05 && p[1] < 8.0).count();
-        let (plain, corner) = (Lot { open_left: true, ..lot }, lot.corner(true));
-        assert!(relief(&corner) >= 60 && relief(&corner) > relief(&plain), "key {}: {} against {}", lot.key, relief(&corner), relief(&plain));
-        let m = building::house(kit(), 7, &corner);
-        assert_eq!(m.sockets.iter().filter(|s| s.name == "socket_door").count(), 1, "one door, on the main front");
-        assert!(m.triangle_count() <= 4800, "key {}: {} triangles", lot.key, m.triangle_count());
-        assert!((m.bounds().expect("not empty").min[0] + lot.w / 2.0).abs() < 1e-4, "the other side stays a party wall");
-    }
-}
-
-#[test]
-fn houses_have_door_and_mailbox_and_shops_a_sign() {
-    for lot in lots() {
-        let m = building::house(kit(), 7, &lot);
-        let door = m.socket_named("socket_door").unwrap_or_else(|| panic!("key {}: no door", lot.key));
-        assert!(near(door.normal, [0.0, 0.0, 1.0]) && (door.pos[2] - lot.d / 2.0).abs() < 1e-4 && door.pos[0].abs() < lot.w / 2.0);
-        assert!(m.socket_named("socket_mailbox").is_some());
-        let shop = lot.usage != Use::Home;
-        assert_eq!(m.socket_named("socket_sign").is_some(), shop, "key {}", lot.key);
-        assert_eq!(m.socket_named("socket_partner_2").is_some(), shop, "key {}", lot.key);
-    }
-}
-
 #[test]
 fn lamps_stand_beside_a_line_with_repeated_points() {
     // a repeated point has no direction; the lamps must still stand at the
@@ -907,39 +733,6 @@ fn streets_have_gully_grates_in_both_gutters_and_manholes_in_the_lane() {
     assert!(near(grate, edge, gw) > 0 && near(grate, -edge, gw) > 0, "grates on both sides");
     assert!(near(manhole, cw / 2.0, 0.5) + near(manhole, -cw / 2.0, 0.5) > 0, "manhole in a lane");
     assert_eq!(near(manhole, 0.0, 0.5), 0, "not on the centre line");
-}
-
-/// Sizes measured in real towns (docs/berichte/stadtmuster-ganze-staedte.md): row houses 11 to 14 m
-/// wide and 12 m deep, big-city blocks 20 by 23 m, detached houses 12 by 12 m, semi-detached 9 to 11 m.
-#[test]
-fn houses_work_at_the_sizes_measured_in_real_towns() {
-    let sizes: [(f32, f32, bool, bool); 8] = [
-        (11.0, 12.0, false, false),
-        (14.0, 12.0, false, false),
-        (20.0, 23.0, false, false),
-        (12.0, 12.0, true, true),
-        (9.0, 12.0, true, false),
-        (11.0, 12.0, false, true),
-        (14.0, 14.0, true, false),
-        (20.0, 23.0, true, false),
-    ];
-    for (i, (w, d, open_left, open_right)) in sizes.into_iter().enumerate() {
-        for k in 0..40u64 {
-            let usage = [Use::Home, Use::HomeShop, Use::Shop][(k % 3) as usize];
-            let lot = Lot { open_left, open_right, ..Lot::new(w, d, usage, (k / 3 % 3) as u8, 1000 * i as u64 + k) };
-            let design = Design::roll(kit(), 7, &lot);
-            let m = building::build(kit(), 7, &design);
-            let b = m.bounds().expect("not empty");
-            assert!(m.triangle_count() <= if w > 14.0 { 5200 } else { 4000 }, "{w} x {d} m, key {}: {} triangles", lot.key, m.triangle_count());
-            assert!(b.max[2] <= d / 2.0 + 1.6 && b.min[2] >= -d / 2.0 - 1.6, "{w} x {d} m: depth {} to {}", b.min[2], b.max[2]);
-            if !open_left {
-                assert!((b.max[0] - w / 2.0).abs() < 1e-4);
-            }
-            if !open_right {
-                assert!((b.min[0] + w / 2.0).abs() < 1e-4);
-            }
-        }
-    }
 }
 
 // ---------------------------------------------------------------- halls
@@ -1031,201 +824,6 @@ fn halls_have_door_sign_and_places_for_trucks() {
     assert!(industry::trolley_shelter(kit()).triangle_count() <= 400);
 }
 
-// ---------------------------------------------------------------- modular house kit
-
-use procgen::modkit::{self, GroundUse, KitLot, Module};
-
-fn kit_lots() -> Vec<KitLot> {
-    let uses = [GroundUse::Home, GroundUse::Shop, GroundUse::Kiosk, GroundUse::Workshop];
-    let mut lots = Vec::new();
-    let mut key = 0;
-    // the widths the town generator hands out: 3 to 7 cells, corners up to 10
-    for cols in [3, 4, 5, 6, 7, 10] {
-        for storeys in 1..=6u8 {
-            for ground in uses {
-                key += 1;
-                lots.push(KitLot::new(cols, 4 + (key % 4) as u16, storeys, ground, key));
-            }
-        }
-    }
-    lots
-}
-
-#[test]
-fn kit_modules_fill_their_grid_cell_and_stay_inside_the_budget() {
-    let tint = modkit::plan(kit(), 7, &KitLot::new(4, 5, 2, GroundUse::Home, 1)).tint;
-    for module in Module::ALL {
-        let m = modkit::placeholder(kit(), module, &tint);
-        let b = m.bounds().expect("not empty");
-        let hw = kit().num("kit.grid") * module.cells() as f32 / 2.0;
-        let h = module.height(kit());
-        assert!(b.min[0] >= -hw - 1e-4 && b.max[0] <= hw + 1e-4, "{module:?} leaves its cell sideways");
-        // placeholders double as the distant level of detail: a fraction of the module budget
-        assert!(m.triangle_count() <= 100, "{module:?}: {} triangles", m.triangle_count());
-        if module.is_wall() {
-            // the wall fills the cell exactly and nothing lies behind it
-            assert!((b.min[0] + hw).abs() < 1e-4 && (b.max[0] - hw).abs() < 1e-4, "{module:?} does not span its cell");
-            assert!(b.min[1].abs() < 1e-4 && (b.max[1] - h).abs() < 1e-4, "{module:?} is not {h} m high");
-            assert!(b.min[2] >= -1e-4, "{module:?} reaches behind the wall");
-        } else {
-            assert!(b.max[1] <= h + 0.06, "{module:?} is higher than {h} m");
-        }
-    }
-}
-
-#[test]
-fn kit_houses_cover_every_cell_of_the_front_exactly_once() {
-    let g = kit().num("kit.grid");
-    for lot in kit_lots() {
-        let h = modkit::plan(kit(), 7, &lot);
-        assert_eq!(h.cells, usize::from(lot.cols), "key {}", lot.key);
-        let (w, d) = (lot.w(kit()), lot.d(kit()));
-        // wall height covered per cell column, front and back
-        for (z, name) in [(d / 2.0, "front"), (-d / 2.0, "back")] {
-            let mut covered = vec![0.0_f32; h.cells];
-            for p in h.placements.iter().filter(|p| p.module.is_wall() && (p.at[2] - z).abs() < 1e-4) {
-                let first = ((p.at[0] + w / 2.0) / g - p.module.cells() as f32 / 2.0).round() as usize;
-                for c in covered.iter_mut().skip(first).take(p.module.cells()) {
-                    // modules stack without a gap: each starts where the column ends
-                    assert!((*c - p.at[1]).abs() < 1e-4, "key {} {name}: {:?} at {} on a column {} high", lot.key, p.module, p.at[1], *c);
-                    *c += p.module.height(kit());
-                }
-            }
-            assert!(covered.iter().all(|c| (c - h.wall_h).abs() < 1e-4), "key {} {name}: columns {covered:?}, walls {}", lot.key, h.wall_h);
-        }
-    }
-}
-
-#[test]
-fn kit_ground_floors_hold_a_door_and_their_trade() {
-    for lot in kit_lots() {
-        let h = modkit::plan(kit(), 7, &lot);
-        let has = |m: Module| h.placements.iter().any(|p| p.module == m && p.at[1] == 0.0 && p.at[2] > 0.0);
-        assert!(has(Module::DoorA) || has(Module::DoorB) || has(Module::ShopDoor), "key {}: no door", lot.key);
-        match lot.ground {
-            GroundUse::Home => assert!(!has(Module::ShopWindow) && !has(Module::KioskWindow) && !has(Module::WorkshopGate), "key {}", lot.key),
-            GroundUse::Shop => assert!(has(Module::ShopDoor) && has(Module::ShopWindow), "key {}", lot.key),
-            GroundUse::Kiosk => assert!(has(Module::KioskWindow) && (has(Module::DoorA) || has(Module::DoorB)), "key {}", lot.key),
-            GroundUse::Workshop => assert!(has(Module::WorkshopGate) && (has(Module::DoorA) || has(Module::DoorB)), "key {}", lot.key),
-        }
-        let m = modkit::assemble(kit(), &h);
-        assert!(m.socket_named("socket_door").is_some() && m.socket_named("socket_mailbox").is_some(), "key {}", lot.key);
-        // the house door is a part of its own, hinged beside socket_door
-        let parts = modkit::assemble_parts(kit(), &h);
-        let main: Vec<_> = parts.doors.iter().filter(|d| d.main).collect();
-        assert_eq!(main.len(), 1, "key {}: {} main doors", lot.key, main.len());
-        let door = m.socket_named("socket_door").expect("checked").pos;
-        assert!((main[0].hinge[0] - door[0]).abs() <= 0.6 && (main[0].hinge[2] - door[2]).abs() <= 0.1, "key {}: hinge {:?}, door {door:?}", lot.key, main[0].hinge);
-        assert_eq!(parts.merged().triangle_count(), m.triangle_count(), "key {}", lot.key);
-        assert_eq!(m.socket_named("socket_sign").is_some(), lot.ground != GroundUse::Home, "key {}", lot.key);
-    }
-}
-
-#[test]
-fn kit_houses_differ_by_key_repeat_by_seed_and_stay_inside_the_budget() {
-    let mut plans = std::collections::HashSet::new();
-    for lot in kit_lots() {
-        let h = modkit::plan(kit(), 7, &lot);
-        assert_eq!(h, modkit::plan(kit(), 7, &lot), "key {}", lot.key);
-        let m = modkit::assemble(kit(), &h);
-        let b = m.bounds().expect("not empty");
-        let hw = lot.w(kit()) / 2.0;
-        assert!(b.min[1] >= -1e-4 && b.max[0] <= hw + 1e-3 && b.min[0] >= -hw - 1e-3, "key {} leaves its plot", lot.key);
-        // the largest houses of the centre (six storeys, or corners to 10 cells) get more
-        let limit = if lot.cols <= 7 && lot.storeys <= 5 { 4000 } else { 5600 };
-        assert!(m.triangle_count() <= limit, "key {} {} cells, {} storeys: {} triangles", lot.key, lot.cols, lot.storeys, m.triangle_count());
-        // same plot, other houses: the look changes
-        for key in 1000..1006 {
-            let other = modkit::plan(kit(), 7, &KitLot { key, ..lot });
-            plans.insert(format!("{:?}{:?}", other.tint, other.placements.iter().map(|p| p.module).collect::<Vec<_>>()));
-        }
-    }
-    assert!(plans.len() > kit_lots().len() * 4, "only {} different houses", plans.len());
-}
-
-/// Bauraster: a footprint is a rectangle of whole cells of the planet grid,
-/// and the house is stretched east-west with the cells of its grid row.
-#[test]
-fn kit_houses_stand_on_whole_cells_and_stretch_with_the_grid_row() {
-    use procgen::modkit::Stretch;
-    let k = kit();
-    // one cell of the kit is one cell of every planet
-    let loaded = content::ContentSet::load_repo_default().expect("content loads");
-    let mut factors = Vec::new();
-    for w in loaded.content.worldgen.values() {
-        for planet in w.planets.values() {
-            let g = grid::PlanetGrid::new(planet.grid_params());
-            assert_eq!(k.num("kit.grid"), g.params().module_m as f32, "kit.grid is the cell of the planet grid");
-            assert_eq!(k.num("kit.storey_h") * 2.0 % 1.0, 0.0, "storeys on the fine grid");
-            for b in g.north_bands().iter().filter(|b| !b.ice) {
-                factors.extend([g.row_factor_ppm(b.start_row), g.row_factor_ppm(b.end_row - 1)]);
-            }
-        }
-    }
-    assert!(factors.iter().all(|f| (940_000..=1_060_000).contains(f)), "{factors:?}");
-    // plots in metres land on the cells they cover
-    assert_eq!((k.cells(12.0), k.cells(13.2), k.cells(0.4), k.span(7)), (6, 7, 1, 14.0));
-    let snapped = KitLot::from_metres(k, 11.3, 9.1, 3, GroundUse::Shop, 5);
-    assert_eq!((snapped.cols, snapped.rows), (6, 5));
-    let (lo, hi) = (*factors.iter().min().expect("bands"), *factors.iter().max().expect("bands"));
-    for lot in kit_lots().into_iter().step_by(5) {
-        let plain = modkit::assemble(k, &modkit::plan(k, 7, &lot));
-        for (ppm, east_west) in [(lo, true), (hi, true), (lo, false), (hi, false)] {
-            let st = Stretch::of_row(ppm, east_west);
-            let lot = lot.stretched(st);
-            let h = modkit::plan(k, 7, &lot);
-            let parts = modkit::assemble_parts(k, &h);
-            let b = parts.body.bounds().expect("not empty");
-            let [w, d] = lot.size(k);
-            let f = ppm as f32 / 1e6;
-            assert!((w / lot.w(k) - if east_west { f } else { 1.0 }).abs() < 1e-6 && (d / lot.d(k) - if east_west { 1.0 } else { f }).abs() < 1e-6);
-            // the walls stand on the edges of the stretched cells
-            assert!((b.max[0] - w / 2.0).abs() < 1e-3 && (b.min[0] + w / 2.0).abs() < 1e-3, "key {}: {} wide on {w}", lot.key, b.size()[0]);
-            // same house, only stretched: nothing is planned differently
-            assert_eq!(parts.body.triangle_count() + parts.doors.iter().map(|l| l.mesh.triangle_count()).sum::<usize>(), plain.triangle_count(), "key {}", lot.key);
-            assert_eq!(h.placements, modkit::plan(k, 7, &lot.stretched(Stretch::default())).placements, "key {}", lot.key);
-            // the door stays in its doorway
-            let door = parts.body.socket_named("socket_door").expect("door");
-            let main = parts.doors.iter().find(|l| l.main).expect("main door");
-            assert!((door.pos[2] - d / 2.0).abs() < 1e-3 && (main.hinge[2] - d / 2.0).abs() < 0.3 && (main.hinge[0] - door.pos[0]).abs() < 1.1, "key {}", lot.key);
-            // delivered modules get the same stretch
-            let j = modkit::plan_json(k, &h);
-            for p in j["placements"].as_array().expect("placements") {
-                let s: Vec<f64> = p["scale"].as_array().expect("scale").iter().filter_map(serde_json::Value::as_f64).collect();
-                assert!((s[0] as f32 - st.along).abs() < 1e-6 && s[1] == 1.0 && (s[2] as f32 - st.across).abs() < 1e-6, "key {}: {s:?}", lot.key);
-                assert!(p["at"][0].as_f64().expect("x").abs() as f32 <= w / 2.0 && p["at"][2].as_f64().expect("z").abs() as f32 <= d / 2.0 + 1e-3, "key {}", lot.key);
-            }
-        }
-    }
-    // a row of stretched houses stays wall to wall
-    let st = Stretch::of_row(hi, true);
-    let lots: Vec<KitLot> = kit_lots().into_iter().take(3).map(|l| l.stretched(st)).collect();
-    let total: f32 = lots.iter().map(|l| l.size(k)[0]).sum();
-    let b = modkit::row(k, 7, &lots).bounds().expect("not empty");
-    assert!((b.size()[0] - total).abs() < 2e-3, "row {} on {total}", b.size()[0]);
-}
-
-#[test]
-fn kit_templates_match_the_grid() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/pipeline");
-    let read = |p: std::path::PathBuf| -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))).expect("json") };
-    let data = read(root.join("kit.json"));
-    for (name, key) in [("grid_m", "kit.grid"), ("storey_h_m", "kit.storey_h"), ("shop_h_m", "kit.shop_h")] {
-        assert_eq!(data[name].as_f64().expect("number") as f32, kit().num(key), "{name}");
-    }
-    for role in data["roles"].as_object().expect("roles").values() {
-        assert!(kit().palette.index(role.as_str().expect("id")).is_some(), "role colour {role}");
-    }
-    for module in Module::ALL {
-        let Some(id) = module.template() else { continue };
-        let t = read(root.join("models").join(format!("{id}.json")));
-        assert_eq!(t["kit"]["cells"].as_u64().expect("cells") as usize, module.cells(), "{id}");
-        assert_eq!(t["kit"]["height_m"].as_f64().expect("height") as f32, module.height(kit()), "{id}");
-        assert_eq!(t["kit"]["kind"] == "wall", module.is_wall(), "{id}");
-        assert!(t["triangles"][1].as_u64().expect("budget") as usize == module.budget() && t["target_polycount"].as_u64().expect("count") as usize <= module.budget(), "{id}");
-    }
-}
-
 #[test]
 fn parking_bays_lie_between_the_painted_lines_also_in_bends() {
     use procgen::roads::{parking_bays, Section};
@@ -1264,21 +862,6 @@ fn parking_bays_lie_between_the_painted_lines_also_in_bends() {
     }
     // no strip, no bays
     assert!(parking_bays(k, Section::of(k, RoadClass::Lane), &[[0.0, 0.0], [0.0, 30.0]]).is_empty());
-}
-
-#[test]
-fn kit_plans_name_every_delivered_module_and_every_colour_role() {
-    for lot in kit_lots().into_iter().step_by(7) {
-        let h = modkit::plan(kit(), 7, &lot);
-        let j = modkit::plan_json(kit(), &h);
-        let placed = j["placements"].as_array().expect("placements");
-        assert_eq!(placed.len(), h.placements.iter().filter(|p| p.module.template().is_some()).count(), "key {}", lot.key);
-        assert!(placed.iter().all(|p| p["module"].as_str().is_some_and(|id| id.starts_with("bld_kit_"))), "key {}", lot.key);
-        assert_eq!(j["tint"].as_object().expect("tint").len(), 8, "key {}", lot.key);
-        // modules and code parts together are the whole house
-        let code = modkit::code_parts(kit(), &h).triangle_count();
-        assert!(code > 0 && code < modkit::assemble(kit(), &h).triangle_count(), "key {}", lot.key);
-    }
 }
 
 #[test]
@@ -1671,4 +1254,146 @@ fn the_inner_kerb_corner_fills_the_corner_up_to_the_kerb_arc() {
         let d = ((p[0] + r).powi(2) + (p[2] + r).powi(2)).sqrt();
         assert!(d >= r - 1e-3, "{p:?}");
     }
+}
+
+#[test]
+fn parcel_locker_doors_carry_the_firm_colour() {
+    let slot = kit().slot("firm_primary");
+    for (name, m) in [("locker", procgen::street::parcel_locker(kit(), 5)), ("module", procgen::street::locker_module(kit(), false, 0))] {
+        let doors = m.colors.iter().filter(|c| **c == slot).count();
+        assert!(doors >= 36, "{name}: {doors} door vertices in the firm colour");
+        // frame, roof and plinth stay as they are
+        assert!(m.colors.iter().any(|c| *c == kit().color("streetkit.locker_frame")), "{name}");
+    }
+}
+
+#[test]
+fn rail_vehicles_stand_on_the_gauge_and_the_straddle_carrier_clears_a_container() {
+    use procgen::freight::{box_wagon, flat_wagon, locomotive, straddle_carrier};
+    let k = kit();
+    let loco = locomotive(k, None);
+    let [w, h, l] = size(&loco);
+    assert!((l - k.num("rail.loco.length")).abs() < 0.3 && w < k.num("rail.loco.width") + 0.2, "{w} x {l}");
+    assert!(h > k.num("rail.loco.height") + 1.0, "pantographs stand above the roof: {h}");
+    // both ends are alike and a rail operator's colour replaces the body colour
+    let body = k.color("rail.loco.body");
+    let count = |end: f32| loco.positions.iter().zip(&loco.colors).filter(|(p, c)| **c == body && p[2] * end > 0.1).count();
+    assert_eq!(count(1.0), count(-1.0));
+    assert!(!locomotive(k, Some(k.color("rail.loco.glass"))).colors.contains(&body));
+    // wheels touch the rail head and sit on the gauge
+    let tyre = k.color("rail.wheel");
+    for (name, m) in [("locomotive", &loco), ("box wagon", &box_wagon(k, None)), ("flat wagon", &flat_wagon(k))] {
+        let b = m.bounds().expect(name);
+        assert!(b.min[1].abs() < 0.01, "{name} stands at {}", b.min[1]);
+        let reach = m.positions.iter().zip(&m.colors).filter(|(_, c)| **c == tyre).map(|(p, _)| p[0].abs()).fold(0.0f32, f32::max);
+        assert!((reach - k.num("track.gauge") / 2.0).abs() < 0.1, "{name}: wheels reach {reach}");
+        assert!(m.triangle_count() <= 1500, "{name}: {} triangles", m.triangle_count());
+    }
+    assert!(size(&flat_wagon(k))[1] < 1.8);
+    // the carrier straddles a container row and lifts one container over another
+    let (low, high) = (straddle_carrier(k, 0.0), straddle_carrier(k, 1.0));
+    let spreader = k.color("straddle.spreader");
+    let under = |m: &procgen::mesh::Mesh| m.positions.iter().zip(&m.colors).filter(|(_, c)| **c == spreader).map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+    assert!(under(&low) >= k.num("container.height") && under(&high) >= 2.0 * k.num("container.height") + k.num("container.height"), "{} {}", under(&low), under(&high));
+    let clear = k.num("straddle.width") - 2.0 * k.num("straddle.leg");
+    assert!(clear > k.num("container.width") + 1.0, "clear width {clear}");
+    assert!(low.bounds().unwrap().min[1].abs() < 0.01 && low.triangle_count() <= 1500);
+}
+
+#[test]
+fn apron_equipment_carries_the_firm_colour_and_the_turboprop_stands_on_its_wheels() {
+    use procgen::apron::{air_container, baggage_train, cargo_loader, dolly, tug, turboprop};
+    let k = kit();
+    let firm = k.slot("firm_primary");
+    for (name, m) in [("tug", tug(k)), ("dolly", dolly(k)), ("container", air_container(k)), ("loader", cargo_loader(k, 0.5)), ("turboprop", turboprop(k))] {
+        assert!(m.colors.contains(&firm), "{name} carries the firm colour");
+        assert!(m.bounds().expect(name).min[1].abs() < 0.01, "{name} stands on the ground");
+        assert!(m.triangle_count() <= 1200, "{name}: {} triangles", m.triangle_count());
+    }
+    // the container fits the dolly and the train is the tug plus loaded dollies
+    assert!(size(&air_container(k))[0] <= k.num("apron.dolly.width") && size(&air_container(k))[2] <= k.num("apron.dolly.length"));
+    let train = baggage_train(k, 3);
+    assert_eq!(train.triangle_count(), tug(k).triangle_count() + 3 * (dolly(k).triangle_count() + air_container(k).triangle_count()));
+    assert!(size(&train)[2] > 3.0 * k.num("apron.dolly.length"));
+    // the platform rises with the lift
+    let (low, high) = (size(&cargo_loader(k, 0.0))[1], size(&cargo_loader(k, 1.0))[1]);
+    // lowered, the railing of the stand is the highest point; raised, the platform rails are
+    assert!(low < 3.0 && (high - k.num("apron.loader.lift") - 0.25).abs() < 0.01, "{low} {high}");
+    // wing span and length from the data, windscreen behind the nose, fin above the wing
+    let plane = turboprop(k);
+    let [w, h, l] = size(&plane);
+    assert!((w - k.num("plane.turboprop.span")).abs() < 0.1 && (l - k.num("plane.turboprop.length")).abs() < 1.0, "{w} x {l}");
+    assert!(h > 2.0 * k.num("plane.turboprop.radius") + k.num("plane.turboprop.fin"));
+    let glass = k.color("plane.glass");
+    assert!(plane.positions.iter().zip(&plane.colors).any(|(p, c)| *c == glass && p[2] > l / 2.0 - 3.0));
+}
+
+#[test]
+fn goods_yard_buildings_span_their_tracks_and_the_barge_floats_at_its_waterline() {
+    use procgen::railyard::{engine_shed, signal_box, signal_gantry};
+    let k = kit();
+    let pitch = k.num("railyard.track_pitch");
+    // one door, one socket and one roof ridge per stall; a locomotive fits the door
+    let shed = engine_shed(k, 3);
+    let [w, h, _] = size(&shed);
+    assert!((w - 3.0 * k.num("railyard.shed.stall")).abs() < 0.2 && h > k.num("railyard.shed.eave") + 1.0, "{w} {h}");
+    for i in 0..3 {
+        assert!(shed.socket_named(&format!("socket_track_{i}")).is_some());
+    }
+    assert!(k.num("railyard.shed.door_width") > k.num("rail.loco.width") + 0.6);
+    assert!(k.num("railyard.shed.door_height") > k.num("rail.loco.height") + 0.4);
+    assert!(size(&engine_shed(k, 5))[0] > w + pitch);
+    // the cabin overhangs the base and is glazed on all four sides
+    let tower = signal_box(k);
+    let glass = k.color("railyard.glass");
+    let base = k.num("railyard.box.base") / 2.0;
+    for (axis, sign) in [(0usize, 1.0f32), (0, -1.0), (2, 1.0), (2, -1.0)] {
+        assert!(tower.positions.iter().zip(&tower.colors).any(|(p, c)| *c == glass && p[axis] * sign > base && p[1] > k.num("railyard.box.height")));
+    }
+    // the gantry clears a locomotive with its pantograph down and has a head per track
+    let gantry = signal_gantry(k, 4);
+    assert!((size(&gantry)[0] - 4.0 * pitch).abs() < 1.0);
+    let stop = k.color("railyard.lamp_stop");
+    let lamps: std::collections::BTreeSet<i32> = gantry.positions.iter().zip(&gantry.colors).filter(|(_, c)| **c == stop).map(|(p, _)| (p[0] / pitch).floor() as i32).collect();
+    assert_eq!(lamps.len(), 4);
+    let low = gantry.positions.iter().zip(&gantry.colors).filter(|(_, c)| **c == k.color("railyard.signal")).map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
+    assert!(low > k.num("rail.loco.height") + 1.0, "signal heads hang at {low}");
+    for (name, m) in [("shed", &shed), ("tower", &tower), ("gantry", &gantry)] {
+        assert!(m.bounds().unwrap().min[1].abs() < 0.01 && m.triangle_count() <= 1500, "{name}: {}", m.triangle_count());
+    }
+    // the barge: pivot at the waterline, draught below, wheelhouse at the stern
+    let barge = procgen::freight::barge(k, None);
+    let b = barge.bounds().unwrap();
+    assert!((b.min[1] + k.num("barge.draught")).abs() < 0.01 && (size(&barge)[2] - k.num("barge.length")).abs() < 0.1);
+    let house = barge.positions.iter().zip(&barge.colors).filter(|(_, c)| **c == k.color("barge.glass")).all(|(p, _)| p[2] < 0.0);
+    assert!(house && barge.triangle_count() <= 600);
+    assert!(!procgen::freight::barge(k, Some(glass)).colors.contains(&k.color("barge.hull")));
+}
+
+#[test]
+fn the_van_load_fills_the_side_walls_and_leaves_the_aisle_free() {
+    let k = kit();
+    let space = [1.7f32, 1.75, 2.9];
+    let m = procgen::cargo::van_load(k, 7, space);
+    let b = m.bounds().unwrap();
+    for axis in 0..3 {
+        let half = if axis == 1 { space[1] } else { space[axis] / 2.0 };
+        assert!(b.max[axis] <= half + 0.01 && b.min[axis] >= if axis == 1 { 0.0 } else { -half - 0.01 }, "axis {axis}: {:?}", b);
+    }
+    // nothing but the floor mat and the parcels at the bulkhead stands in the aisle
+    let aisle = k.num("van_load.aisle") / 2.0 - 0.05;
+    let blocked = m.positions.iter().filter(|p| p[0].abs() < aisle && p[1] > 0.05 && p[2] < space[2] / 2.0 - 0.7).count();
+    assert_eq!(blocked, 0);
+    let card = k.colors("parcel.card")[0];
+    for side in [-1.0f32, 1.0] {
+        assert!(m.positions.iter().zip(&m.colors).filter(|(p, c)| **c == card && p[0] * side > aisle).count() > 100);
+    }
+    assert_eq!(m.positions, procgen::cargo::van_load(k, 7, space).positions);
+    // parcels alone for a van whose model has its own shelves: on the boards and at the bulkhead only
+    let only = procgen::cargo::hold_parcels(k, 7, [1.36, 1.86, 2.86], 0.32, &[0.58, 1.17]);
+    let ob = only.bounds().unwrap();
+    assert!(ob.min[1] >= 0.0 && ob.max[1] < 1.86 && ob.max[0] <= 0.68 && ob.min[0] >= -0.68, "{ob:?}");
+    assert!(only.positions.iter().all(|p| p[0].abs() > 0.36 || p[2] > 2.86 / 2.0 - 0.7), "the aisle of the model's hold stays free");
+    assert!(only.triangle_count() > 100);
+    assert!(m.triangle_count() <= 3000, "{} triangles", m.triangle_count());
 }

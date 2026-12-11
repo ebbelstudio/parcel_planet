@@ -1,6 +1,6 @@
 //! Public transport built by code, front +Z, pivot bottom centre: the city
 //! tram after `referenzen/fahrzeuge/01-fahrzeugblatt` (two body sections
-//! with a driver's cab each, a bellows joint between them, dark roof boxes
+//! with a driver's cab each, single light windows, a bellows joint, roof boxes
 //! and a single-arm pantograph). Sizes and colours are data (`tram.*` in
 //! `procgen.ron`); the tram runs on [`crate::paving::tram_track`].
 
@@ -129,9 +129,13 @@ fn tram_section(kit: &Kit, body: u8, z0: f32, z1: f32) -> Mesh {
     shell.side_panel(&mut m, [mid - door / 2.0, mid - gap / 4.0], [shell.skirt + 0.08, head], glass);
     shell.side_panel(&mut m, [mid + gap / 4.0, mid + door / 2.0], [shell.skirt + 0.08, head], glass);
     for (a, b) in [(from, mid - door / 2.0 - gap), (mid + door / 2.0 + gap, to)] {
-        let half = (a + b) / 2.0;
-        shell.side_panel(&mut m, [a, half - gap / 4.0], [sill, head], glass);
-        shell.side_panel(&mut m, [half + gap / 4.0, b], [sill, head], glass);
+        // single windows with body-coloured posts between them
+        let count = (((b - a) / kit.num("tram.window")).round() as usize).max(1);
+        let (pitch, post) = ((b - a) / count as f32, kit.num("tram.window_post") / 2.0);
+        for i in 0..count {
+            let z = a + pitch * i as f32;
+            shell.side_panel(&mut m, [z + post, z + pitch - post], [sill, head], glass);
+        }
     }
     // roof box with a darker lip towards the cab
     let (bx, by) = (w - edge - 0.22, kit.num("tram.roof_box"));
@@ -158,18 +162,23 @@ fn bellows(m: &mut Mesh, kit: &Kit, half: f32) {
     }
 }
 
-/// Single-arm pantograph on the roof box at `z`: base frame, lower and
-/// upper arm, contact strip with turned-down horns.
+/// The tram's pantograph on its roof box at `z`.
 fn pantograph(m: &mut Mesh, kit: &Kit, z: f32) {
-    let color = kit.color("tram.pantograph");
     let base = kit.num("tram.height") + kit.num("tram.roof_box");
-    let (reach, t) = (kit.num("tram.pantograph_height"), 0.05);
+    pantograph_on(m, [0.0, base, z], kit.num("tram.pantograph_height"), kit.color("tram.pantograph"), kit.color("tram.light"));
+}
+
+/// Single-arm pantograph standing on a roof at `at`, reaching `reach` up:
+/// base frame on four insulators, lower and upper arm, contact strip with
+/// turned-down horns.
+pub(crate) fn pantograph_on(m: &mut Mesh, at: V3, reach: f32, color: u8, insulator: u8) {
+    let (base, z, t) = (at[1], at[2], 0.05);
     let (half, foot) = (0.45, 0.75);
     // base frame on four insulators
     for x in [-half, half] {
         m.beam([x, base + 0.1, z - foot], [x, base + 0.1, z + foot], t, color);
         for dz in [-foot, foot] {
-            m.cuboid([x - 0.04, base, z + dz - 0.04], [x + 0.04, base + 0.1, z + dz + 0.04], kit.color("tram.light"), false);
+            m.cuboid([x - 0.04, base, z + dz - 0.04], [x + 0.04, base + 0.1, z + dz + 0.04], insulator, false);
         }
     }
     m.beam([-half, base + 0.1, z - foot], [half, base + 0.1, z - foot], t, color);

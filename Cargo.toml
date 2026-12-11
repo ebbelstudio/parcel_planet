@@ -10,7 +10,9 @@ publish = false
 
 [workspace.dependencies]
 det = { path = "engine/det" }
+timetable = { path = "engine/timetable" }
 meshkit = { path = "engine/meshkit" }
+housekit = { path = "engine/housekit" }
 orbitcam = { path = "engine/orbitcam" }
 viewrange = { path = "engine/viewrange" }
 townkit = { path = "engine/townkit" }
@@ -25,6 +27,8 @@ grid = { path = "engine/grid" }
 blueprint = { path = "engine/blueprint" }
 buildkit = { path = "engine/buildkit" }
 packing = { path = "engine/packing" }
+flow = { path = "engine/flow" }
+bots = { path = "crates/bots" }
 server = { path = "crates/server" }
 ui_kit = { path = "engine/ui_kit" }
 

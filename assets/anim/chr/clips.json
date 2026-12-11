@@ -3,10 +3,10 @@
   "crossfade_s": 0.2,
   "reference_hips_m": 0.9329,
   "lod": {
-    "skinned_m": 80.0,
-    "shadow_m": 40.0,
-    "still_m": 300.0,
-    "hysteresis_m": 5.0
+    "skinned_m": 80,
+    "shadow_m": 40,
+    "still_m": 300,
+    "hysteresis_m": 5
   },
   "clips": [
     {
@@ -19,8 +19,8 @@
       "name": "walk",
       "length_s": 4.1667,
       "loop": true,
-      "speed_m_s": 0.7048,
-      "pose_frames": 4
+      "pose_frames": 4,
+      "speed_m_s": 0.7048
     },
     {
       "name": "wait",
@@ -38,15 +38,15 @@
       "name": "walk_carry_bag",
       "length_s": 3.6667,
       "loop": true,
-      "speed_m_s": 0.9213,
-      "pose_frames": 4
+      "pose_frames": 4,
+      "speed_m_s": 0.9213
     },
     {
       "name": "walk_carry_box",
       "length_s": 6.5,
       "loop": true,
-      "speed_m_s": 0.3932,
-      "pose_frames": 4
+      "pose_frames": 4,
+      "speed_m_s": 0.3932
     },
     {
       "name": "sit",
@@ -71,6 +71,18 @@
       "length_s": 6.1667,
       "loop": false,
       "pose_frames": 2
+    },
+    {
+      "name": "hold_box",
+      "length_s": 7.8333,
+      "loop": true,
+      "pose_frames": 1
+    },
+    {
+      "name": "hold_letter",
+      "length_s": 7.8333,
+      "loop": true,
+      "pose_frames": 1
     }
   ],
   "lift_m": {

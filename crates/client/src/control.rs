@@ -511,7 +511,15 @@ struct PauseParams {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ChainFixtureParams {
+    path: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct SelectParams {
+    /// A shipment of the chain view (`world.chain`).
+    parcel: Option<u64>,
     citizen: Option<u64>,
     car: Option<u64>,
     building: Option<u64>,
@@ -732,10 +740,28 @@ fn router(telemetry: &Telemetry, reporter: Arc<CrashReporter>) -> Router<World> 
         )
         .typed(
             "world.select",
-            "Select a citizen or a building as if clicked in the world: {citizen?} or {car?} (its owner, the car marked), {follow?} keeps the camera on them; or {building?}: the house is outlined and the building panel lists who lives or works there. Without any it clears the selection. Answers the selection and citizen.profile or building.profile; world.stats.selection says whether a marker or outline is drawn and the camera is on it.",
+            "Select a shipment, a citizen or a building as if clicked in the world: {parcel?} marks a shipment of world.chain with a ring, {follow?} keeps the camera on it at the distance of its kind of place (world.chain.selection); {citizen?} or {car?} (its owner, the car marked), {follow?} keeps the camera on them; or {building?}: the house is outlined and the building panel lists who lives or works there. Without any it clears the selection. Answers the selection and citizen.profile or building.profile; world.stats.selection says whether a marker or outline is drawn and the camera is on it.",
             |world: &mut World, p: SelectParams| {
+                if let Some(parcel) = p.parcel {
+                    return crate::world::chain::follow::select(world, parcel, p.follow).map_err(|e| RpcError::game("E-CLIENT-0003", e));
+                }
+                crate::world::chain::follow::clear(world);
                 crate::world::select::select(world, p.citizen, p.car, p.building, p.follow)
                     .map_err(|e| RpcError::game("E-CLIENT-0003", e))
+            },
+        )
+        .typed(
+            "world.chain",
+            "Shipment chain view: its source (game or fixture), and per shipment where it is drawn: in_hand (figure, clip), on_threshold (building), undrawn (reason); each with tier, state, place (at), scene position, distance to the camera and whether it is drawn this frame.",
+            |world: &mut World, _: Empty| {
+                crate::world::chain::report(world).ok_or_else(|| RpcError::game("E-CLIENT-0003", "world.chain needs the world view"))
+            },
+        )
+        .typed(
+            "chain.fixture",
+            "Shipment chain view: draw the chain from a fixture with the answers of the chain queries instead of the game: {path} (relative to the repository, e.g. crates/client/tests/fixtures/chain/t1_street.json); {path: null} goes back to the game.",
+            |world: &mut World, p: ChainFixtureParams| {
+                crate::world::chain::set_fixture(world, p.path).map_err(|e| RpcError::game("E-CLIENT-0020", e))
             },
         )
         .typed(

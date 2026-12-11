@@ -46,6 +46,15 @@ pub const FORMAT: u16 = 1;
 pub const MAILBOX: PartNo = PartNo(0);
 pub const LOCKER: PartNo = PartNo(1);
 
+/// Place of a site's mailbox and locker.
+pub fn mailbox_place(site: SiteId) -> Place {
+    Place::Part { site, part: MAILBOX, offset_dm: 0 }
+}
+
+pub fn locker_place(site: SiteId) -> Place {
+    Place::Part { site, part: LOCKER, offset_dm: 0 }
+}
+
 /// Add-on that only a staffed counter takes (question B 8).
 const VALUABLE: &str = "valuable";
 
@@ -118,6 +127,19 @@ pub enum Why {
     CounterOnly,
 }
 
+impl Why {
+    /// Reason of `parcel.accept.rejected`.
+    pub fn refusal(self) -> AcceptRefusal {
+        match self {
+            Why::Closed => AcceptRefusal::Closed,
+            Why::Patience => AcceptRefusal::QueueLeft,
+            Why::CannotPay => AcceptRefusal::CannotPay,
+            Why::Refused(r) => r,
+            Why::CounterOnly => AcceptRefusal::CounterOnly,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnedAway {
     pub citizen: CitizenId,
@@ -160,6 +182,24 @@ pub fn locker(g: &Game, id: SiteId) -> Vec<ParcelId> {
         .map_or_else(Vec::new, |l| l.iter().map(|(p, _)| *p).collect())
 }
 
+/// Compartments of the locker of a site per tier: used and total.
+pub fn locker_rows(g: &Game, id: SiteId) -> Vec<protocol::chain::LockerRow> {
+    let modules = site::site(g, id).map_or(0, |s| s.contents.lockers);
+    if modules == 0 {
+        return Vec::new();
+    }
+    let used = g.state.chain.counter.lockers.get(&id);
+    rules(g)
+        .locker_compartments
+        .iter()
+        .map(|t| protocol::chain::LockerRow {
+            tier: t.tier.clone(),
+            used: used.map_or(0, |l| l.iter().filter(|(_, c)| *c == t.tier).count()) as u16,
+            total: (t.count * u32::from(modules)).min(u32::from(u16::MAX)) as u16,
+        })
+        .collect()
+}
+
 /// Customers waiting at a site, in order.
 pub fn queue(g: &Game, id: SiteId) -> Vec<CitizenId> {
     g.state
@@ -191,9 +231,9 @@ fn is_letter(g: &Game, tier: &protocol::ParcelTierId) -> bool {
 /// letters `letters_per_cell` to a cell.
 fn cells_for(g: &Game, tier: &protocol::ParcelTierId, letters: u32) -> u32 {
     if is_letter(g, tier) {
-        letters.div_ceil(rules().letters_per_cell.max(1))
+        letters.div_ceil(rules(g).letters_per_cell.max(1))
     } else {
-        rules()
+        rules(g)
             .store_cells_by_tier
             .iter()
             .find(|t| &t.tier == tier)
@@ -243,7 +283,7 @@ fn fits_store(g: &Game, id: SiteId, tier: &protocol::ParcelTierId) -> bool {
 /// Service time of one visit in ticks: per shipment the time of its tier
 /// plus each add-on (B-28, B-33).
 pub fn service_ticks(g: &Game, parcels: &[ParcelId]) -> u64 {
-    let r = rules();
+    let r = rules(g);
     let mut seconds = 0u64;
     for p in parcels.iter().filter_map(|&p| g.state.chain.parcel.get(p)) {
         seconds += r
@@ -311,7 +351,13 @@ fn counter_open(g: &Game, id: SiteId, tick: Tick) -> bool {
 
 /// A citizen reaches the counter of a site with shipments to hand in. They
 /// join the queue, or turn away at once when the counter is closed.
-pub fn arrive(g: &mut Game, citizen: CitizenId, id: SiteId, parcels: &[ParcelId]) -> Arrival {
+pub fn arrive(
+    g: &mut Game,
+    out: &mut Out,
+    citizen: CitizenId,
+    id: SiteId,
+    parcels: &[ParcelId],
+) -> Arrival {
     let tick = g.state.tick;
     let Some(firm) = site::site(g, id).map(|s| s.firm) else {
         return Arrival::Nothing;
@@ -329,7 +375,7 @@ pub fn arrive(g: &mut Game, citizen: CitizenId, id: SiteId, parcels: &[ParcelId]
         return Arrival::Nothing;
     }
     if !counter_open(g, id, tick) {
-        away(g, citizen, id, parcels, Why::Closed);
+        away(g, out, arrived_cause(), citizen, id, parcels, Why::Closed);
         return Arrival::Away(Why::Closed);
     }
     g.state
@@ -347,8 +393,44 @@ pub fn arrive(g: &mut Game, citizen: CitizenId, id: SiteId, parcels: &[ParcelId]
     Arrival::Queued
 }
 
-fn away(g: &mut Game, citizen: CitizenId, site: SiteId, parcels: Vec<ParcelId>, why: Why) {
+fn arrived_cause() -> Cause {
+    Cause::Rule {
+        rule: "counter.arrived".into(),
+    }
+}
+
+/// A citizen leaves with shipments in hand: `parcel.accept.rejected` for
+/// each shipment still to be handed in (not for pickups), and an entry in
+/// `turned_away` for the day plan.
+fn away(
+    g: &mut Game,
+    out: &mut Out,
+    cause: Cause,
+    citizen: CitizenId,
+    site: SiteId,
+    parcels: Vec<ParcelId>,
+    why: Why,
+) {
     let tick = g.state.tick;
+    for &p in &parcels {
+        let Some(x) = g.state.chain.parcel.get(p) else {
+            continue;
+        };
+        if x.state != ParcelStatus::Created {
+            continue;
+        }
+        out.push((
+            cause.clone(),
+            Event::ParcelAcceptRejected {
+                parcel: p,
+                at: x.at,
+                carrier: x.carrier,
+                reason: why.refusal(),
+                site,
+                service: x.service,
+            },
+        ));
+    }
     g.state.chain.counter.turned_away.push(TurnedAway {
         citizen,
         site,
@@ -382,15 +464,15 @@ pub fn drop_in(
     let why = if valuable {
         Err(Why::CounterOnly)
     } else if letter && contents.mailboxes > 0 {
-        let room = rules().mailbox_letters * u32::from(contents.mailboxes);
+        let room = rules(g).mailbox_letters * u32::from(contents.mailboxes);
         if mailbox(g, id).len() as u32 >= room {
             Err(Why::Refused(AcceptRefusal::MailboxFull))
         } else {
-            Ok(Place::Part { site: id, part: MAILBOX })
+            Ok(mailbox_place(id))
         }
     } else if contents.lockers > 0 {
         match free_compartment(g, id, &tier, contents.lockers) {
-            Some(_) => Ok(Place::Part { site: id, part: LOCKER }),
+            Some(_) => Ok(locker_place(id)),
             None => Err(Why::Refused(AcceptRefusal::LockerFull)),
         }
     } else if contents.mailboxes > 0 {
@@ -401,27 +483,14 @@ pub fn drop_in(
     let at = match why {
         Ok(at) => at,
         Err(why) => {
-            if let Why::Refused(reason) = why {
-                out.push((
-                    cause,
-                    Event::ParcelAcceptRejected {
-                        parcel: parcel_id,
-                        at: Place::Citizen(citizen),
-                        carrier: firm,
-                        reason,
-                        site: id,
-                        service: firm,
-                    },
-                ));
-            }
-            away(g, citizen, id, vec![parcel_id], why);
+            away(g, out, cause, citizen, id, vec![parcel_id], why);
             return Err(why);
         }
     };
-    match parcel::accept(g, out, cause, parcel_id, id, at) {
+    match parcel::accept(g, out, cause.clone(), parcel_id, id, at) {
         Ok(_) => {
             let c = &mut g.state.chain.counter;
-            if at == (Place::Part { site: id, part: MAILBOX }) {
+            if at == mailbox_place(id) {
                 c.mailboxes.entry(id).or_default().push(parcel_id);
             } else {
                 let comp = free_compartment(g, id, &tier, contents.lockers).expect("checked");
@@ -430,7 +499,7 @@ pub fn drop_in(
             Ok(())
         }
         Err(ParcelError::CannotPay { .. }) => {
-            away(g, citizen, id, vec![parcel_id], Why::CannotPay);
+            away(g, out, cause, citizen, id, vec![parcel_id], Why::CannotPay);
             Err(Why::CannotPay)
         }
         Err(_) => Err(Why::Closed),
@@ -448,7 +517,7 @@ fn free_compartment(
     let order = |t: &protocol::ParcelTierId| g.content.parcel_tiers.get(t).map_or(0, |x| x.order);
     let own = order(tier);
     let used = g.state.chain.counter.lockers.get(&id);
-    let mut tiers: Vec<_> = rules().locker_compartments.iter().collect();
+    let mut tiers: Vec<_> = rules(g).locker_compartments.iter().collect();
     tiers.sort_by_key(|t| order(&t.tier));
     tiers.into_iter().find_map(|t| {
         let taken = used.map_or(0, |l| l.iter().filter(|(_, c)| c == &t.tier).count()) as u32;
@@ -514,6 +583,47 @@ pub fn is_empty(g: &Game, id: SiteId) -> bool {
         && !c.lockers.contains_key(&id)
 }
 
+/// A citizen arrived at a building (track 0's hook, from the daily plan):
+/// at every acceptance site of the building they hand in what they carry
+/// for its firm (counter queue, else mailbox or locker) and take what waits
+/// for them in the locker; pickups in the store go through the counter.
+pub(crate) fn citizen_arrived(g: &mut Game, citizen: CitizenId, at: protocol::BuildingId, out: &mut Out) {
+    if g.state.chain.site.sites.is_empty() {
+        return;
+    }
+    let here: Vec<(SiteId, FirmId)> = g
+        .state
+        .chain
+        .site
+        .sites
+        .values()
+        .filter(|s| site::building_of(g, s.id) == Some(at))
+        .map(|s| (s.id, s.firm))
+        .collect();
+    for (id, firm) in here {
+        let carried: Vec<ParcelId> = g
+            .state
+            .chain
+            .parcel
+            .at(Place::Citizen(citizen))
+            .filter(|p| p.state == ParcelStatus::Created && p.service == firm)
+            .map(|p| p.id)
+            .collect();
+        let has_counter = site::site(g, id).is_some_and(|s| s.contents.counters > 0);
+        if has_counter && counter_open(g, id, g.state.tick) {
+            arrive(g, out, citizen, id, &carried);
+        } else {
+            for p in carried {
+                let _ = drop_in(g, out, arrived_cause(), citizen, id, p);
+            }
+            if has_counter && !waiting_in_store(g, citizen, id).is_empty() {
+                arrive(g, out, citizen, id, &[]);
+            }
+        }
+        collect(g, out, arrived_cause(), citizen, id);
+    }
+}
+
 // ----- pickups (interface for track C) -----
 
 /// Put a shipment of the carrier at site `id` for `recipient` to pick up:
@@ -551,7 +661,7 @@ pub(crate) fn put_for_pickup(
         free_compartment(g, id, &tier, lockers)
     };
     let at = match &compartment {
-        Some(_) => Place::Part { site: id, part: LOCKER },
+        Some(_) => locker_place(id),
         None if fits_store(g, id, &tier) => Place::Store(id),
         None => return Err(NoRoom::Full),
     };
@@ -625,7 +735,7 @@ pub fn collect(g: &mut Game, out: &mut Out, cause: Cause, citizen: CitizenId, id
                 .chain
                 .parcel
                 .get(*p)
-                .is_some_and(|x| x.at == Place::Part { site: id, part: LOCKER })
+                .is_some_and(|x| x.at == locker_place(id))
         })
         .collect();
     for &p in &in_locker {
@@ -676,7 +786,7 @@ fn remove_from_site(g: &mut Game, id: SiteId, p: ParcelId) {
 /// (question B 9): `parcel.returned`, still in the store or locker until a
 /// tour takes them (`take`).
 fn expire_pickups(g: &mut Game, tick: Tick, day_event: EventId, out: &mut Out) {
-    let days = u64::from(rules().pickup_days);
+    let days = u64::from(rules(g).pickup_days);
     let limit = days * g.rules.clock.minutes_to_ticks(1440);
     expire_older(g, tick, limit, day_event, out);
 }
@@ -724,19 +834,22 @@ pub(crate) fn step(g: &mut Game, tick: Tick, out: &mut Out) {
     let patience = g
         .rules
         .clock
-        .minutes_to_ticks(u64::from(rules().queue_patience_minutes));
+        .minutes_to_ticks(u64::from(rules(g).queue_patience_minutes));
     for id in sites {
         if site::site(g, id).is_none() {
             // the site is gone: everybody leaves with what they carry
             if let Some(q) = g.state.chain.counter.queues.remove(&id) {
                 for v in q.waiting.into_iter().chain(q.serving.into_iter().map(|(v, _)| v)) {
-                    away(g, v.citizen, id, v.parcels, Why::Closed);
+                    let cause = Cause::Rule {
+                        rule: "site.closed".into(),
+                    };
+                    away(g, out, cause, v.citizen, id, v.parcels, Why::Closed);
                 }
             }
             continue;
         }
         finish_services(g, id, tick, out);
-        leave_impatient(g, id, tick, patience);
+        leave_impatient(g, id, tick, patience, out);
         call_next(g, id, tick);
         if g.state.chain.counter.queues.get(&id).is_some_and(|q| q.waiting.is_empty() && q.serving.is_empty()) {
             g.state.chain.counter.queues.remove(&id);
@@ -754,8 +867,6 @@ fn finish_services(g: &mut Game, id: SiteId, tick: Tick, out: &mut Out) {
         done.into_iter().map(|(v, _)| v).collect()
     };
     for v in done {
-        let mut kept = Vec::new();
-        let mut why = None;
         for p in v.parcels {
             let cause = Cause::Rule {
                 rule: "counter.served".into(),
@@ -764,16 +875,9 @@ fn finish_services(g: &mut Game, id: SiteId, tick: Tick, out: &mut Out) {
                 hand_over(g, out, cause, v.citizen, p);
                 continue;
             }
-            match accept_at_counter(g, out, cause, v.citizen, id, p) {
-                Ok(()) => {}
-                Err(w) => {
-                    kept.push(p);
-                    why = Some(w);
-                }
+            if let Err(w) = accept_at_counter(g, out, cause.clone(), v.citizen, id, p) {
+                away(g, out, cause, v.citizen, id, vec![p], w);
             }
-        }
-        if let Some(w) = why {
-            away(g, v.citizen, id, kept, w);
         }
     }
 }
@@ -799,17 +903,6 @@ fn accept_at_counter(
     }
     let tier = parcel.tier.clone();
     if !fits_store(g, id, &tier) {
-        out.push((
-            cause,
-            Event::ParcelAcceptRejected {
-                parcel: p,
-                at: Place::Citizen(citizen),
-                carrier: firm,
-                reason: AcceptRefusal::StoreFull,
-                site: id,
-                service: firm,
-            },
-        ));
         return Err(Why::Refused(AcceptRefusal::StoreFull));
     }
     let accepted = parcel::next_event_id(g, out);
@@ -817,17 +910,16 @@ fn accept_at_counter(
         Ok(_) => {
             g.state.chain.counter.stores.entry(id).or_default().push(p);
             if let Ground::RentedCounter { building } = ground {
-                let fee = Cents(rules().counter_commission_cents);
+                let fee = Cents(rules(g).counter_commission_cents);
                 if fee > Cents::ZERO {
                     let to = site::operator(g, building);
-                    parcel::book(
-                        g,
-                        out,
-                        Cause::Event { id: accepted },
+                    g.book(
                         Account::Firm(firm),
                         to,
                         fee,
                         MoneyReason::Commission,
+                        Cause::Event { id: accepted },
+                        out,
                     );
                 }
             }
@@ -838,7 +930,7 @@ fn accept_at_counter(
     }
 }
 
-fn leave_impatient(g: &mut Game, id: SiteId, tick: Tick, patience: u64) {
+fn leave_impatient(g: &mut Game, id: SiteId, tick: Tick, patience: u64, out: &mut Out) {
     let gone: Vec<Visit> = {
         let Some(q) = g.state.chain.counter.queues.get_mut(&id) else {
             return;
@@ -853,7 +945,17 @@ fn leave_impatient(g: &mut Game, id: SiteId, tick: Tick, patience: u64) {
     // the loss of loyalty (`loyalty.changed`, reason queue_left) is booked
     // through track C's `change_loyalty` once it is in main
     for v in gone {
-        away(g, v.citizen, id, v.parcels, Why::Patience);
+        let left = parcel::next_event_id(g, out);
+        out.push((
+            Cause::Rule {
+                rule: "counter.patience".into(),
+            },
+            Event::CounterQueueLeft {
+                site: id,
+                citizen: v.citizen,
+            },
+        ));
+        away(g, out, Cause::Event { id: left }, v.citizen, id, v.parcels, Why::Patience);
     }
 }
 
@@ -929,14 +1031,14 @@ pub(crate) fn check(g: &Game, out: &mut Vec<InvariantViolation>) {
         check_places(g, out, list.iter().copied(), Place::Store(id));
     }
     for (&id, list) in &c.mailboxes {
-        check_places(g, out, list.iter().copied(), Place::Part { site: id, part: MAILBOX });
-        let room = rules().mailbox_letters * u32::from(site::site(g, id).map_or(0, |s| s.contents.mailboxes));
+        check_places(g, out, list.iter().copied(), mailbox_place(id));
+        let room = rules(g).mailbox_letters * u32::from(site::site(g, id).map_or(0, |s| s.contents.mailboxes));
         if list.len() as u32 > room {
             g.violation(out, "E-SIM-0014", "capacity.respected", format!("mailbox of site {} is over", id.0));
         }
     }
     for (&id, list) in &c.lockers {
-        check_places(g, out, list.iter().map(|(p, _)| *p), Place::Part { site: id, part: LOCKER });
+        check_places(g, out, list.iter().map(|(p, _)| *p), locker_place(id));
     }
     // every shipment whose place is the store of a site is listed there
     for p in g.state.chain.parcel.iter() {
@@ -1029,7 +1131,16 @@ pub mod testkit {
     /// The citizen reaches the counter of a site (until track 0's arrival
     /// hook calls `arrive` from the day plan).
     pub fn arrive(g: &mut Game, citizen: CitizenId, site: SiteId, parcels: &[ParcelId]) -> Arrival {
-        super::arrive(g, citizen, site, parcels)
+        let mut out = Vec::new();
+        super::arrive(g, &mut out, citizen, site, parcels)
+    }
+
+    /// Track 0's arrival hook for one citizen at one building; the events
+    /// come back.
+    pub fn citizen_arrived(g: &mut Game, citizen: CitizenId, at: BuildingId) -> Vec<Event> {
+        let mut out = Vec::new();
+        super::citizen_arrived(g, citizen, at, &mut out);
+        out.into_iter().map(|(_, e)| e).collect()
     }
 
     /// Drop a shipment into the mailbox or locker; the events come back.
@@ -1117,7 +1228,7 @@ pub mod testkit {
         } else {
             (Account::Citizen(citizen), Account::Mint, have - cents)
         };
-        parcel::book(g, &mut out, Cause::WorldGen, from, to, Cents(amount), MoneyReason::Wage);
+        g.book(from, to, Cents(amount), MoneyReason::Wage, Cause::WorldGen, &mut out);
     }
 
     /// Send back every waiting pickup now, as the day start does after

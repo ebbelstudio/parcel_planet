@@ -2079,6 +2079,7 @@ dependencies = [
 name = "blueprint"
 version = "0.1.0"
 dependencies = [
+ "buildkit",
  "grid",
  "ron",
  "serde",
@@ -2087,6 +2088,11 @@ dependencies = [
 [[package]]
 name = "bots"
 version = "0.1.0"
+dependencies = [
+ "content",
+ "protocol",
+ "serde_json",
+]
 
 [[package]]
 name = "buildkit"
@@ -2370,6 +2376,7 @@ dependencies = [
 name = "content"
 version = "0.1.0"
 dependencies = [
+ "blueprint",
  "buildkit",
  "grid",
  "l10n",
@@ -3333,6 +3340,15 @@ dependencies = [
  "constgebra",
  "glam",
  "tinyvec",
+]
+
+[[package]]
+name = "housekit"
+version = "0.1.0"
+dependencies = [
+ "meshkit",
+ "ron",
+ "serde",
 ]
 
 [[package]]
@@ -4924,6 +4940,7 @@ dependencies = [
  "content",
  "det",
  "grid",
+ "housekit",
  "meshkit",
  "ron",
  "serde",
@@ -4941,6 +4958,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 name = "protocol"
 version = "0.1.0"
 dependencies = [
+ "buildkit",
  "postcard",
  "serde",
  "serde_json",
@@ -5333,8 +5351,11 @@ name = "sim"
 version = "0.1.0"
 dependencies = [
  "blueprint",
+ "bots",
+ "buildkit",
  "content",
  "det",
+ "flow",
  "grid",
  "memory-stats",
  "packing",
@@ -5346,6 +5367,7 @@ dependencies = [
  "serde_json",
  "sim",
  "thiserror 2.0.21",
+ "timetable",
  "townkit",
  "tracing",
 ]

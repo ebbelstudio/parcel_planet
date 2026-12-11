@@ -37,7 +37,6 @@ use protocol::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::OnceLock;
 use townkit::params::GroundUse;
 
 /// Save format of this track's state. Raise it by one whenever
@@ -46,132 +45,11 @@ pub const FORMAT: u16 = 1;
 
 // ----- data -----
 
-/// Values of `balance/sites.ron`.
-///
-/// Until track 0 brings the file into `ContentSet::chain` (contract
-/// amendment of track B), the file is compiled in and read once; the values
-/// still live only in the data file.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SitesBalance {
-    /// Opening hours of a kiosk or shop that rents out a counter.
-    pub operator_hours: Vec<Shift>,
-    /// Hours a rented shop or own site starts with.
-    pub default_hours: Vec<Shift>,
-    /// Store cells behind a rented counter.
-    pub kiosk_store_cells: u32,
-    pub counter_commission_cents: i64,
-    pub pickup_commission_cents: i64,
-    pub shop_rent_cents_per_m2_day: i64,
-    pub counter_wage_cents_per_day: i64,
-    pub service_seconds_by_tier: Vec<TierSeconds>,
-    pub service_seconds_by_add_on: Vec<AddOnSeconds>,
-    pub queue_patience_minutes: u32,
-    pub queue_left_loyalty: u32,
-    pub pickup_days: u32,
-    /// Store cells per parcel tier; letters by `letters_per_cell`.
-    pub store_cells_by_tier: Vec<TierCells>,
-    pub letters_per_cell: u32,
-    /// Compartments of one locker module per tier.
-    pub locker_compartments: Vec<TierCount>,
-    /// Letters a mailbox holds.
-    pub mailbox_letters: u32,
-    /// What a site needs for each role (table "Rollen aus dem Inhalt").
-    pub roles: RoleNeeds,
-}
-
-/// Thresholds of the table "Rollen aus dem Inhalt" (K-55).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RoleNeeds {
-    /// Sorting: destinations of the sorter at least.
-    pub sorting_min_targets: u16,
-    /// Letters: compartments of the letter line at least.
-    pub letters_min_targets: u16,
-    /// Delivery: delivery vehicles at the site at least.
-    pub delivery_min_vehicles: u16,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TierSeconds {
-    pub tier: protocol::ParcelTierId,
-    pub seconds: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AddOnSeconds {
-    pub add_on: protocol::AddOnId,
-    pub seconds: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TierCells {
-    pub tier: protocol::ParcelTierId,
-    pub cells: u32,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TierCount {
-    pub tier: protocol::ParcelTierId,
-    pub count: u32,
-}
-
-const SITES_RON: &str = include_str!("../../../../balance/sites.ron");
-
-impl SitesBalance {
-    /// Parse the text of `balance/sites.ron`.
-    pub fn parse(text: &str) -> Result<SitesBalance, String> {
-        ron::from_str(text).map_err(|e| e.to_string())
-    }
-
-    /// Problems with the values (negative money, zero patience, bad hours).
-    pub fn problems(&self) -> Vec<String> {
-        let mut out = Vec::new();
-        for (name, v) in [
-            ("counter_commission_cents", self.counter_commission_cents),
-            ("pickup_commission_cents", self.pickup_commission_cents),
-            ("shop_rent_cents_per_m2_day", self.shop_rent_cents_per_m2_day),
-            ("counter_wage_cents_per_day", self.counter_wage_cents_per_day),
-        ] {
-            if v < 0 {
-                out.push(format!("{name} must not be negative"));
-            }
-        }
-        if self.queue_patience_minutes == 0 {
-            out.push("queue_patience_minutes must be at least 1".into());
-        }
-        if self.kiosk_store_cells == 0 {
-            out.push("kiosk_store_cells must be at least 1".into());
-        }
-        if self.letters_per_cell == 0 || self.mailbox_letters == 0 {
-            out.push("letters_per_cell and mailbox_letters must be at least 1".into());
-        }
-        if self.store_cells_by_tier.iter().any(|t| t.cells == 0) {
-            out.push("store_cells_by_tier must be at least 1".into());
-        }
-        if self.pickup_days == 0 {
-            out.push("pickup_days must be at least 1".into());
-        }
-        for (name, hours) in [
-            ("operator_hours", &self.operator_hours),
-            ("default_hours", &self.default_hours),
-        ] {
-            if hours.is_empty() || !hours_valid(hours) {
-                out.push(format!("{name} must be valid hours"));
-            }
-        }
-        out
-    }
-}
+pub use content::chain::sites::{SitesBalance, hours_valid};
 
 /// The values of `balance/sites.ron`.
-pub fn rules() -> &'static SitesBalance {
-    static RULES: OnceLock<SitesBalance> = OnceLock::new();
-    RULES.get_or_init(|| SitesBalance::parse(SITES_RON).expect("balance/sites.ron is valid"))
+pub fn rules(g: &Game) -> &SitesBalance {
+    &g.content.chain.sites
 }
 
 // ----- state -----
@@ -270,12 +148,12 @@ pub struct Contents {
 
 /// Roles from the table "Rollen aus dem Inhalt". Never stored: derived
 /// again whenever asked (B-11).
-pub fn roles_of(c: &Contents) -> Vec<SiteRole> {
-    roles_with(c, &rules().roles)
+pub fn roles_of(g: &Game, c: &Contents) -> Vec<SiteRole> {
+    roles_with(c, &rules(g).roles)
 }
 
 /// Roles of `c` with the given thresholds.
-pub fn roles_with(c: &Contents, need: &RoleNeeds) -> Vec<SiteRole> {
+pub fn roles_with(c: &Contents, need: &content::chain::sites::RoleNeeds) -> Vec<SiteRole> {
     let mut roles = Vec::new();
     if (c.counters > 0 && c.customer_door) || c.lockers > 0 || c.mailboxes > 0 {
         roles.push(SiteRole::Acceptance);
@@ -317,7 +195,7 @@ pub fn sites_of(g: &Game, firm: FirmId) -> impl Iterator<Item = &Site> {
 
 /// Roles of a site now (empty if it is not open).
 pub fn roles(g: &Game, id: SiteId) -> Vec<SiteRole> {
-    site(g, id).map_or_else(Vec::new, |s| roles_of(&s.contents))
+    site(g, id).map_or_else(Vec::new, |s| roles_of(g, &s.contents))
 }
 
 pub fn has_role(g: &Game, id: SiteId, role: SiteRole) -> bool {
@@ -381,14 +259,6 @@ fn days_per_week(g: &Game) -> u8 {
     g.rules.clock.days_per_week.clamp(1, 8) as u8
 }
 
-/// Hours are valid if each shift starts within the day, lasts 1 to 1440
-/// minutes and names at least one weekday.
-pub fn hours_valid(hours: &[Shift]) -> bool {
-    hours
-        .iter()
-        .all(|h| h.start_minute < 1440 && h.minutes > 0 && h.minutes <= 1440 && h.weekdays != 0)
-}
-
 // ----- opening sites for track K -----
 
 /// Open a site on a lot the firm owns (track K, before its first build).
@@ -399,29 +269,59 @@ pub(crate) fn open_on_lot(g: &mut Game, firm: FirmId, lot: LotId) -> Option<Site
         return None;
     }
     let city = l.city;
-    Some(add_site(g, firm, city, Ground::OwnLot { lot }, rules().default_hours.clone()))
+    Some(add_site(g, firm, city, Ground::OwnLot { lot }, rules(g).default_hours.clone()))
 }
 
 /// Track K reports what stands in a site after every change. The delivery
 /// vehicles stay as they are: they come from the fleet
 /// (`set_delivery_vehicles`), not from the build.
-pub(crate) fn set_contents(g: &mut Game, id: SiteId, contents: Contents) {
+///
+/// Reports `site.roles_changed` when the roles change and `staff.released`
+/// for posts that are gone, with `cause` (K's build event).
+pub(crate) fn set_contents(g: &mut Game, id: SiteId, contents: Contents, cause: &Cause, out: &mut Out) {
+    let Some(s) = g.state.chain.site.sites.get(&id) else {
+        return;
+    };
+    let new = Contents {
+        delivery_vehicles: s.contents.delivery_vehicles,
+        ..contents
+    };
+    change_contents(g, id, new, cause, out);
+}
+
+fn change_contents(g: &mut Game, id: SiteId, new: Contents, cause: &Cause, out: &mut Out) {
+    let Some(s) = g.state.chain.site.sites.get(&id) else {
+        return;
+    };
+    let old = roles_of(g, &s.contents);
+    let now = roles_of(g, &new);
     if let Some(s) = g.state.chain.site.sites.get_mut(&id) {
-        let vehicles = s.contents.delivery_vehicles;
-        s.contents = Contents {
-            delivery_vehicles: vehicles,
-            ..contents
-        };
+        s.contents = new;
     }
-    super::staff::fit_posts(g, id);
+    if old != now {
+        out.push((
+            cause.clone(),
+            Event::SiteRolesChanged {
+                site: id,
+                old,
+                new: now,
+            },
+        ));
+    }
+    super::staff::fit_posts(g, id, cause, out);
 }
 
 /// The fleet (track C) reports how many delivery vehicles a site has.
 #[allow(dead_code)] // called by track K
-pub(crate) fn set_delivery_vehicles(g: &mut Game, id: SiteId, vehicles: u16) {
-    if let Some(s) = g.state.chain.site.sites.get_mut(&id) {
-        s.contents.delivery_vehicles = vehicles;
-    }
+pub(crate) fn set_delivery_vehicles(g: &mut Game, id: SiteId, vehicles: u16, cause: &Cause, out: &mut Out) {
+    let Some(s) = g.state.chain.site.sites.get(&id) else {
+        return;
+    };
+    let new = Contents {
+        delivery_vehicles: vehicles,
+        ..s.contents.clone()
+    };
+    change_contents(g, id, new, cause, out);
 }
 
 /// Track K: the first build session on a lot was cancelled (K-37). A site
@@ -445,7 +345,7 @@ pub fn detour_m(g: &Game, citizen: protocol::CitizenId, firm: FirmId) -> Option<
     let city = c.city[citizen.index()];
     let home = g.state.buildings.get(c.home[citizen.index()] as usize)?.pos;
     sites_of(g, firm)
-        .filter(|s| s.city.0 == city && !s.closing && roles_of(&s.contents).contains(&SiteRole::Acceptance))
+        .filter(|s| s.city.0 == city && !s.closing && roles_of(g, &s.contents).contains(&SiteRole::Acceptance))
         .filter_map(|s| position(g, s.id))
         .filter(|p| p.face == home.face)
         .map(|p| 2 * (p.x_m.abs_diff(home.x_m) + p.y_m.abs_diff(home.y_m)))
@@ -459,6 +359,7 @@ pub fn position(g: &Game, id: SiteId) -> Option<crate::world::WorldPos> {
 }
 
 fn add_site(g: &mut Game, firm: FirmId, city: CityId, ground: Ground, hours: Vec<Shift>) -> SiteId {
+    let kiosk_cells = rules(g).kiosk_store_cells;
     let st = &mut g.state.chain.site;
     let id = SiteId(st.next_site);
     st.next_site += 1;
@@ -466,7 +367,7 @@ fn add_site(g: &mut Game, firm: FirmId, city: CityId, ground: Ground, hours: Vec
         Ground::RentedCounter { .. } => Contents {
             counters: 1,
             customer_door: true,
-            store_cells: rules().kiosk_store_cells,
+            store_cells: kiosk_cells,
             ..Contents::default()
         },
         _ => Contents::default(),
@@ -489,42 +390,15 @@ fn add_site(g: &mut Game, firm: FirmId, city: CityId, ground: Ground, hours: Vec
 
 // ----- money -----
 
-/// Book `amount` from one account to another and return the
-/// `money.transferred` event. Citizens keep their money in
-/// `Citizens::wealth_cents`; all other accounts in the ledger.
-pub(crate) fn book(g: &mut Game, from: Account, to: Account, amount: Cents, reason: MoneyReason) -> Event {
-    for (account, delta) in [(&from, -amount.0), (&to, amount.0)] {
-        match account {
-            Account::Citizen(c) => g.state.citizens.wealth_cents[c.index()] += delta,
-            other => {
-                *g.state
-                    .ledger
-                    .balances
-                    .entry(other.clone())
-                    .or_insert(Cents::ZERO) += Cents(delta);
-            }
-        }
-    }
-    Event::MoneyTransferred {
-        from,
-        to,
-        amount,
-        reason,
-    }
-}
-
 /// Account of the landlord of a city: the collective landlord account
-/// (Keith 10.12.2026, question B 4) comes with the contract amendment of
-/// track 0; until then rent goes to the state of the city.
-pub(crate) fn landlord(g: &Game, city: CityId) -> Account {
-    Account::Country(g.state.cities[city.index()].country)
+/// (Keith 10.12.2026, question B 4); it may go below zero like any daily cost.
+pub(crate) fn landlord(_g: &Game, city: CityId) -> Account {
+    Account::Landlord(city)
 }
 
 /// Account of the operator of a kiosk or shop that rents out a counter.
-/// Until the contract amendment of track 0 brings a business account, the
-/// commission goes to the operators outside the simulated economy.
-pub(crate) fn operator(_g: &Game, _building: BuildingId) -> Account {
-    Account::Upkeep
+pub(crate) fn operator(_g: &Game, building: BuildingId) -> Account {
+    Account::Business(building)
 }
 
 fn cash(g: &Game, firm: FirmId) -> Cents {
@@ -537,8 +411,8 @@ fn licensed(g: &Game, firm: FirmId, country: CountryId) -> bool {
 }
 
 /// Rent of a shop for one day.
-fn shop_rent(area_m2: u32) -> Cents {
-    Cents(rules().shop_rent_cents_per_m2_day * i64::from(area_m2))
+fn shop_rent(g: &Game, area_m2: u32) -> Cents {
+    Cents(rules(g).shop_rent_cents_per_m2_day * i64::from(area_m2))
 }
 
 // ----- tick and day -----
@@ -586,8 +460,14 @@ pub(crate) fn start_day(g: &mut Game, _tick: Tick, day_event: EventId, out: &mut
         .collect();
     for (firm, city, area) in due {
         let to = landlord(g, city);
-        let ev = book(g, Account::Firm(firm), to, shop_rent(area), MoneyReason::Rent);
-        out.push((Cause::Event { id: day_event }, ev));
+        g.book(
+            Account::Firm(firm),
+            to,
+            shop_rent(g, area),
+            MoneyReason::Rent,
+            Cause::Event { id: day_event },
+            out,
+        );
     }
 }
 
@@ -638,9 +518,8 @@ pub(crate) fn cmd_site_rent(
 ) -> Result<(), Reject> {
     let firm = cx.firm;
     let Some(b) = g.state.buildings.get(building.index()) else {
-        return Err(Reject::new(RejectCode::SiteRentNotForRent)
-            .arg("building", i64::from(building.0))
-            .arg("why", "unknown_building"));
+        return Err(Reject::new(RejectCode::SiteRentUnknownBuilding)
+            .arg("building", i64::from(building.0)));
     };
     let (city, kind_of, type_index) = (b.city, b.kind, b.type_index);
     let ty = g
@@ -654,15 +533,13 @@ pub(crate) fn cmd_site_rent(
         matches!(s.ground, Ground::RentedCounter { building: b } | Ground::RentedShop { building: b, .. } if b == building)
     });
     if taken {
-        return Err(Reject::new(RejectCode::SiteRentNotForRent)
-            .arg("building", i64::from(building.0))
-            .arg("why", "taken"));
+        return Err(Reject::new(RejectCode::SiteRentTaken)
+            .arg("building", i64::from(building.0)));
     }
     let country = g.state.cities[city.index()].country;
     if !licensed(g, firm, country) {
-        return Err(Reject::new(RejectCode::SiteRentNotForRent)
-            .arg("building", i64::from(building.0))
-            .arg("why", "no_license"));
+        return Err(Reject::new(RejectCode::SiteRentNoLicense)
+            .arg("building", i64::from(building.0)));
     }
     let ground = match kind {
         RentKind::Counter => {
@@ -672,19 +549,22 @@ pub(crate) fn cmd_site_rent(
                 && !g.state.chain.site.vacant.contains(&building);
             if !fits {
                 return Err(Reject::new(RejectCode::SiteRentNotForRent)
-                    .arg("building", i64::from(building.0))
-                    .arg("why", "not_rentable"));
+                    .arg("building", i64::from(building.0)));
             }
             Ground::RentedCounter { building }
         }
+        // pitches in the street need the plots of track P
+        RentKind::Pitch => {
+            return Err(Reject::new(RejectCode::SiteRentNotForRent)
+                .arg("building", i64::from(building.0)));
+        }
         RentKind::Shop => {
             if !g.state.chain.site.vacant.contains(&building) {
-                return Err(Reject::new(RejectCode::SiteRentNotForRent)
-                    .arg("building", i64::from(building.0))
-                    .arg("why", "occupied"));
+                return Err(Reject::new(RejectCode::SiteRentOccupied)
+                    .arg("building", i64::from(building.0)));
             }
             let area_m2 = footprint.0 * footprint.1;
-            let rent = shop_rent(area_m2);
+            let rent = shop_rent(g, area_m2);
             let have = cash(g, firm);
             if have < rent {
                 return Err(Reject::new(RejectCode::SiteRentInsufficientFunds)
@@ -695,14 +575,13 @@ pub(crate) fn cmd_site_rent(
         }
     };
     let hours = match ground {
-        Ground::RentedCounter { .. } => rules().operator_hours.clone(),
-        _ => rules().default_hours.clone(),
+        Ground::RentedCounter { .. } => rules(g).operator_hours.clone(),
+        _ => rules(g).default_hours.clone(),
     };
     if let Ground::RentedShop { .. } = ground {
         g.state.chain.site.vacant.remove(&building);
     }
     let site = add_site(g, firm, city, ground, hours);
-    super::staff::fit_posts(g, site);
     cx.emit(Event::SiteRented {
         firm,
         site,
@@ -715,12 +594,18 @@ pub(crate) fn cmd_site_rent(
 /// `site.close`: a site with shipments or customers in it takes nothing
 /// more in and closes by itself once it is empty (question B 10).
 pub(crate) fn cmd_site_close(g: &mut Game, cx: &mut Cx, id: SiteId) -> Result<(), Reject> {
-    own_site(g, cx.firm, id)?;
+    own_site(g, cx.firm, id, RejectCode::SiteCloseNotYourSite)?;
     if is_empty(g, id) {
         let cause = cx.cause.clone();
         finish_close(g, id, cause, &mut cx.out);
     } else if let Some(s) = g.state.chain.site.sites.get_mut(&id) {
         s.closing = true;
+        // it closes when the last shipment and customer are out; the
+        // earliest is now
+        cx.emit(Event::SiteClosing {
+            site: id,
+            closes: cx.tick,
+        });
     }
     Ok(())
 }
@@ -733,11 +618,9 @@ pub(crate) fn cmd_site_set_hours(
     id: SiteId,
     hours: &[Shift],
 ) -> Result<(), Reject> {
-    let s = own_site(g, cx.firm, id)?;
+    let s = own_site(g, cx.firm, id, RejectCode::SiteSetHoursNotYourSite)?;
     if matches!(s.ground, Ground::RentedCounter { .. }) {
-        return Err(Reject::new(RejectCode::SiteSetHoursBadHours)
-            .arg("site", i64::from(id.0))
-            .arg("why", "operator_hours"));
+        return Err(Reject::new(RejectCode::SiteSetHoursOperatorHours).arg("site", i64::from(id.0)));
     }
     if hours.is_empty() || !hours_valid(hours) {
         return Err(Reject::new(RejectCode::SiteSetHoursBadHours).arg("site", i64::from(id.0)));
@@ -747,7 +630,8 @@ pub(crate) fn cmd_site_set_hours(
     if let Some(s) = g.state.chain.site.sites.get_mut(&id) {
         s.hours = sorted.clone();
     }
-    super::staff::fit_posts(g, id);
+    let cause = cx.cause.clone();
+    super::staff::fit_posts(g, id, &cause, &mut cx.out);
     cx.emit(Event::SiteHoursSet {
         site: id,
         hours: sorted,
@@ -777,12 +661,11 @@ pub(crate) fn cmd_firm_set_brand(
 }
 
 /// The site if it exists and belongs to `firm`.
-fn own_site(g: &Game, firm: FirmId, id: SiteId) -> Result<&Site, Reject> {
+/// `not_yours` is the command's own code for another firm's site.
+fn own_site(g: &Game, firm: FirmId, id: SiteId, not_yours: RejectCode) -> Result<&Site, Reject> {
     match site(g, id) {
         None => Err(Reject::new(RejectCode::UnknownSite).arg("site", i64::from(id.0))),
-        Some(s) if s.firm != firm => Err(Reject::new(RejectCode::UnknownSite)
-            .arg("site", i64::from(id.0))
-            .arg("why", "not_your_site")),
+        Some(s) if s.firm != firm => Err(Reject::new(not_yours).arg("site", i64::from(id.0))),
         Some(s) => Ok(s),
     }
 }
@@ -815,42 +698,49 @@ pub(crate) fn query_site_info(g: &Game, args: &Value) -> Result<Value, QueryErro
     })?;
     let viewer = args.get("viewer").and_then(Value::as_u64);
     let own = viewer.is_none_or(|v| v == u64::from(s.firm.0));
+    use super::counter;
     let mut view = SiteInfoView {
         implemented: true,
         site: Some(s.id),
         firm: Some(s.firm),
-        roles: roles_of(&s.contents),
+        rent: match s.ground {
+            Ground::RentedCounter { .. } => Some(RentKind::Counter),
+            Ground::RentedShop { .. } => Some(RentKind::Shop),
+            Ground::OwnLot { .. } => None,
+        },
+        city: Some(s.city),
+        building: building_of(g, id),
+        lot: match s.ground {
+            Ground::OwnLot { lot } => Some(lot),
+            _ => None,
+        },
+        roles: roles_of(g, &s.contents),
+        hours: s.hours.clone(),
+        open: is_open(g, id, g.state.tick),
+        closing: s.closing.then_some(g.state.tick),
+        brand: g.state.chain.site.brands.get(&s.firm).map(|b| b.style),
         ..SiteInfoView::default()
     };
     if own {
-        use super::counter;
         view.store_capacity = s.contents.store_cells;
         view.store_used = counter::store_used(g, id);
         view.posts = super::staff::post_rows(g, id);
-        view.backlog = counter::queue(g, id).len() as u32;
+        view.queue = counter::queue(g, id);
+        view.backlog = view.queue.len() as u32;
+        view.pickups = g.state.chain.counter.pickups.values().filter(|w| w.site == id).count() as u32;
+        view.lockers = counter::locker_rows(g, id);
     }
     let mut v = serde_json::to_value(view).expect("views serialize");
-    // fields of the view that the contract amendment of track 0 adds to
-    // `SiteInfoView`; until then they ride along in the answer
+    // more detail than the contract's view, for tests and tools
     v["kind"] = serde_json::json!(s.ground.name());
-    v["city"] = serde_json::json!(s.city);
-    v["building"] = serde_json::json!(building_of(g, id));
-    v["hours"] = serde_json::json!(s.hours);
-    v["open_now"] = serde_json::json!(is_open(g, id, g.state.tick));
-    v["closing"] = serde_json::json!(s.closing);
     if let Ground::RentedShop { area_m2, .. } = s.ground {
         v["area_m2"] = serde_json::json!(area_m2);
     }
     if own {
-        use super::counter;
-        v["queue"] = serde_json::json!(counter::queue(g, id));
         v["staffed_now"] = serde_json::json!(super::staff::staffed_now(g, id, g.state.tick));
         v["serving"] = serde_json::json!(counter::serving(g, id));
         v["mailbox"] = serde_json::json!(counter::mailbox(g, id).len());
         v["locker"] = serde_json::json!(counter::locker(g, id).len());
-        v["pickups"] = serde_json::json!(
-            g.state.chain.counter.pickups.values().filter(|w| w.site == id).count()
-        );
     }
     Ok(v)
 }
@@ -861,17 +751,26 @@ pub(crate) fn query_site_info(g: &Game, args: &Value) -> Result<Value, QueryErro
 mod tests {
     use super::*;
 
+    fn data() -> SitesBalance {
+        content::ContentSet::load_repo_default()
+            .expect("valid content")
+            .content
+            .chain
+            .sites
+    }
+
     #[test]
     fn the_data_file_is_valid() {
-        assert!(rules().problems().is_empty(), "{:?}", rules().problems());
+        assert!(data().problems().is_empty(), "{:?}", data().problems());
     }
 
     #[test]
     fn b06_to_b10_roles_follow_from_the_contents() {
+        let need = data().roles;
         let c = |f: fn(&mut Contents)| {
             let mut c = Contents::default();
             f(&mut c);
-            roles_of(&c)
+            roles_with(&c, &need)
         };
         use SiteRole::*;
         assert_eq!(c(|c| { c.counters = 1; c.customer_door = true }), vec![Acceptance]);
@@ -901,7 +800,7 @@ mod tests {
 
     #[test]
     fn b81_bad_values_are_found() {
-        let mut b = rules().clone();
+        let mut b = data();
         b.queue_patience_minutes = 0;
         b.counter_wage_cents_per_day = -1;
         b.kiosk_store_cells = 0;
@@ -942,17 +841,25 @@ pub mod testkit {
     /// outside the economy, so the money supply stays whole).
     pub fn with_cash(g: &mut Game, firm: FirmId, cents: i64) {
         let have = g.state.ledger.balance(&Account::Firm(firm));
-        book(g, Account::Firm(firm), Account::Upkeep, Cents(have.0 - cents), MoneyReason::Rent);
+        let mut out = Vec::new();
+        g.book(
+            Account::Firm(firm),
+            Account::Upkeep,
+            Cents(have.0 - cents),
+            MoneyReason::Rent,
+            Cause::WorldGen,
+            &mut out,
+        );
     }
 
     /// Put what track K would build into a site (until `grid.place` works).
     pub fn with_contents(g: &mut Game, site: SiteId, contents: Contents) {
-        set_contents(g, site, contents);
+        set_contents(g, site, contents, &Cause::WorldGen, &mut Vec::new());
     }
 
     /// Delivery vehicles of a site, as track K sets them.
     pub fn with_vehicles(g: &mut Game, site: SiteId, vehicles: u16) {
-        set_delivery_vehicles(g, site, vehicles);
+        set_delivery_vehicles(g, site, vehicles, &Cause::WorldGen, &mut Vec::new());
     }
 
     /// A post shop: `counters` counters with a customer door and `cells`

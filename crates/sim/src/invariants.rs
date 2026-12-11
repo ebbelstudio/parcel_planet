@@ -44,6 +44,14 @@ pub const RULES: &[(&str, &str)] = &[
     ("E-SIM-0140", "loyalty.in_range"),
     ("E-SIM-0141", "tour.cargo_fits"),
     ("E-SIM-0142", "tour.one_at_a_time"),
+    // track E (sorting.rs)
+    ("E-SIM-0160", "sorting.network_consistent"),
+    // track H: long-distance transport and customs
+    ("E-SIM-0200", "voyage.places_respected"),
+    ("E-SIM-0201", "terminal.unit_in_one_place"),
+    ("E-SIM-0202", "terminal.yard_spots_respected"),
+    ("E-SIM-0203", "customs.unit_at_a_post"),
+    ("E-SIM-0204", "customs.lane_matches_units"),
 ];
 
 impl Game {
@@ -103,7 +111,13 @@ impl Game {
             );
         }
         for (account, amount) in &self.state.ledger.balances {
-            if amount.0 < 0 && !matches!(account, Account::Mint | Account::Firm(_)) {
+            // a business may go negative until the economy is simulated
+            if amount.0 < 0
+                && !matches!(
+                    account,
+                    Account::Mint | Account::Firm(_) | Account::Business(_)
+                )
+            {
                 self.violation(
                     out,
                     "E-SIM-0001",

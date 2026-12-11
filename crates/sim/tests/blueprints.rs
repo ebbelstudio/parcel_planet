@@ -98,6 +98,8 @@ fn a_lot_becomes_a_blueprint_that_fits_only_on_own_land() {
         rot: 0,
         mirror: false,
         path: Vec::new(),
+        floor: 0,
+        level: 0,
     });
     b.check = b.checksum();
     let text = b.to_text();

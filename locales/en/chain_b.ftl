@@ -14,3 +14,9 @@ chain-b-part-locker-module-name = Locker module
 chain-b-part-locker-module-desc = Compartments of different sizes for handing in and collecting at any hour.
 chain-b-part-mailbox-name = Mailbox
 chain-b-part-mailbox-desc = Takes letters only and is emptied at the collection time.
+
+# Addendum 1 to the contract (track 0)
+chain-b-refusal-cannot-pay = Not enough money for the postage.
+chain-b-refusal-closed = The counter is closed.
+chain-b-refusal-counter-only = This is only possible at a counter.
+chain-b-refusal-queue-left = Waited too long and left.

@@ -90,6 +90,12 @@
         details: "Die Weltansicht fragt weather.at am Hafen der Stadt ab, um die Wellen zu zeichnen. Die Abfrage ist fehlgeschlagen; die Wellen bleiben, wie sie waren. Fehlermeldung im Log ansehen und weather.at in pp-headless an derselben Stelle aufrufen.",
     ),
     (
+        code: "E-CLIENT-0020",
+        system: "client",
+        summary: "Testdaten der Sendungskette nicht lesbar.",
+        details: "Die Darstellung der Sendungskette (Spur N) sollte eine Datei mit Testdaten lesen (--chain-fixture oder chain.fixture). Die Datei fehlt, ist kein gültiges JSON oder nennt ein Gebäude oder einen Einwohner, der nicht auf der Bühne steht. Pfad und Meldung im Log ansehen; Format in crates/client/src/world/chain/fixture.rs.",
+    ),
+    (
         code: "E-HEADLESS-0001",
         system: "headless",
         summary: "Methode nur im Entwicklermodus.",
@@ -258,6 +264,43 @@
         system: "sim",
         summary: "Ein Fahrer oder ein Fahrzeug steht in zwei laufenden Touren zugleich (tour.one_at_a_time).",
         details: "Zwei nicht beendete Touren nennen denselben Fahrer oder dasselbe Fahrzeug. Der Tourbau in crates/sim/src/chain/tour.rs nimmt nur freie Fahrer und Fahrzeuge.",
+    ),
+    (
+        code: "E-SIM-0160",
+        system: "sim",
+        summary: "Bandrechnung eines Sortierstandorts inkonsistent (sorting.network_consistent).",
+        details: "Die Abschnitte der Sortieranlage (engine/flow) halten nicht mehr alle angenommenen Sendungen oder führen eine Sendung doppelt. Aufbau und Einspeisen in crates/sim/src/chain/sorting.rs (Plant::build, feed, refeed) prüfen.",
+    ),
+    // Spur H: Fernverkehr und Zoll (crates/sim/src/chain/voyage.rs, terminal.rs, border.rs).
+    (
+        code: "E-SIM-0200",
+        system: "sim",
+        summary: "Mehr Stellplätze gebucht oder belegt, als die Fahrt hat (voyage.places_respected).",
+        details: "Die Buchungen einer öffentlichen Fahrt übersteigen ihre Plätze, oder es sind mehr Behälter an Bord als gebuchte Plätze belegt. slot.book und voyage::board in crates/sim/src/chain/voyage.rs prüfen.",
+    ),
+    (
+        code: "E-SIM-0201",
+        system: "sim",
+        summary: "Behälter an zwei Orten im Terminal (terminal.unit_in_one_place).",
+        details: "Ein Behälter steht zugleich auf zwei Stellflächen oder an Bord einer Fahrt, die ihn nicht führt. Verladen und Entladen in crates/sim/src/chain/terminal.rs (finish) prüfen.",
+    ),
+    (
+        code: "E-SIM-0202",
+        system: "sim",
+        summary: "Stellfläche über ihren Plätzen (terminal.yard_spots_respected).",
+        details: "Auf der Stellfläche eines Terminals stehen mehr Behälter, als sie Plätze hat. Die Platzprüfung vor jedem Hub in crates/sim/src/chain/terminal.rs (choose) prüfen.",
+    ),
+    (
+        code: "E-SIM-0203",
+        system: "sim",
+        summary: "Behälter beim Zoll ohne Zollstelle (customs.unit_at_a_post).",
+        details: "Ein Behälter steht im Zustand Zoll, wartet aber an keiner Zollstelle. present und clear_unit in crates/sim/src/chain/border.rs prüfen.",
+    ),
+    (
+        code: "E-SIM-0204",
+        system: "sim",
+        summary: "Zollschlange passt nicht zu den Behältern (customs.lane_matches_units).",
+        details: "Die Zahl der Sendungen in der Schlange einer Zollstelle weicht von der Summe ab, die ihre wartenden Behälter noch haben. Verteilung der freigegebenen Sendungen in border::step prüfen.",
     ),
     (
         code: "E-UI-0001",
