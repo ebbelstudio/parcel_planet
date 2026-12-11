@@ -546,6 +546,35 @@ Format je Eintrag: Überschrift `## Name`, darunter die Zeilen `- Thread:`, `- S
 - Darf nicht kaputtgehen: Schalter im Kiosk ohne Miete mit Zeiten und Personal des Betreibers und Provision je Annahme; leerer Laden mit Tagesmiete; Rollen folgen dem Inhalt; Stellen je Schalter, Fahrzeug und Schicht mit arbeitslosen Einwohnern und Tageslohn; Schlange in Ankunftsreihenfolge mit Bedienzeit aus den Daten; Ablehnung bei vollem Lager je Sendung, ohne Geld oder bei geschlossenem Schalter; Briefkasten nur Briefe, Packstation kleinstes passendes Fach, beide rund um die Uhr, Wertsendungen nur am Schalter; Abholung nach 7 Tagen zurück; jede Sendung im Lager steht genau einmal in der Lagerliste.
 - Wächter: `b12_a_counter_in_a_kiosk_costs_nothing_and_accepts`, `b19_b20_b21_an_empty_shop_pays_rent_every_day`, `b65_b67_b70_staff_are_citizens_out_of_work_and_get_a_wage`, `b27_b29_b31_b33_the_counter_serves_in_order_of_arrival`, `b39_b40_a_full_store_refuses_per_shipment`, `b48_b49_b60_mailbox_takes_letters_only_at_any_hour`, `b55_b57_the_locker_takes_the_smallest_fitting_compartment`, `b58_b59_pickups_wait_in_the_locker_and_go_back_after_days`, `b42_b43_take_never_more_than_is_there_and_the_store_is_checked`, `c18_delivery_vehicles_give_driver_posts`
 
+## Laderaum im Raster (engine/packing)
+- Thread: Spur C Touren und Zustellung
+- Keith: engine/packing als Engine-Crate freigegeben, 10.12.2026
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `engine/packing/`, `crates/sim/src/chain/tour/cargo.rs`
+- Darf nicht kaputtgehen: Pakete liegen im 125-mm-Raster des Fahrzeugs, nie überlappend und nie über den Rand; was nicht passt, bleibt im Lager und steht in der Liste „nicht mitgenommen“; Briefe reisen in Briefkisten; gleiche Ladeliste ergibt dieselben Zellen.
+- Wächter: `exact_fill_leaves_no_gap_and_one_more_does_not_fit`, `too_many_boxes_never_overlap_or_stick_out`, `same_boxes_same_cells`, `overfull_lists_stay_inside_the_space`, `exactly_full_then_one_more_stays`, `letters_take_crates`, `a_broken_load_is_found`
+
+## Zustelltour und Zustellung an der Tür
+- Thread: Spur C Touren und Zustellung
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `crates/sim/src/chain/tour.rs`, `crates/sim/src/chain/tour/`, `balance/delivery.ron`, `crates/content/src/chain/delivery.rs`, `locales/de/chain_c.ftl`, `locales/en/chain_c.ftl`
+- Darf nicht kaputtgehen: Zum Schluss fährt je Bezirk genau eine Tour mit einem Stopp je Anschrift; Briefe kommen ohne Klingeln in den Hausbriefkasten, Pakete werden übergeben oder vor die Tür gelegt, Wertsendungen nie abgelegt; der Fahrer kehrt vor Schichtende um; was übrig ist, liegt danach wieder im Lager; keine Sendung entsteht oder verschwindet; gleicher Zustand ergibt dieselbe Tour; für alle Firmen gleich.
+- Wächter: `delivery_tour_runs_to_the_end`, `same_state_same_tour`, `no_tour_without_shipments_or_driver`, `shift_end_sends_the_tour_home`, `valuable_comes_back_and_waits`, `route_set_reorders_open_stops`, `self_checks_find_broken_tours`, `time_follows_the_amount`, `letters_need_no_ringing`, `delivery_is_the_same_for_every_firm`, `delivery_has_no_floats_and_no_free_randomness`
+
+## Paket vor der Tür mit Regenschaden
+- Thread: Spur C Touren und Zustellung
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `crates/sim/src/chain/delivery.rs`, `crates/sim/src/chain/delivery/rules.rs`
+- Darf nicht kaputtgehen: Ein abgelegtes Paket liegt ohne Rechenzeit je Tick, bis der Empfänger heimkommt und es hineinnimmt; Regen schadet erst nach der Liegezeit und höchstens einmal; ein beschädigtes Paket bringt genau eine Erstattung; der Diebstahlwurf ist je Einwohner und Paket fest.
+- Wächter: `doorstep_parcel_is_taken_in_and_soaked_one_refunded`, `rain_needs_time`, `refund_amounts`, `roll_is_fixed_per_pair`, `some_never_steal`
+
+## Treue nach Zustellung
+- Thread: Spur C Touren und Zustellung
+- Spec: `docs/specs/sendungskette-abnahme/spur-c.md`
+- Dateien: `crates/sim/src/chain/delivery.rs`, `crates/sim/src/chain/delivery/rules.rs`
+- Darf nicht kaputtgehen: Treue ändert sich nur mit `loyalty.changed`, bleibt in ihrem Bereich, folgt Laufzeit gegen Erwartung und Art der Zustellung (übergeben ≥ hineingenommen ≥ beschädigt > gestohlen); der Ruf je Firma und Staat passt zu den Treuewerten.
+- Wächter: `loyalty_and_reputation`, `loyalty_follows_the_time`, `loyalty_follows_the_ending`, `loyalty_stays_in_range`
+
 ## Bauen im Spiel (Spur K der Sendungskette)
 - Thread: Spur K Bauen im Spiel
 - Spec: `docs/specs/sendungskette-abnahme/spur-k.md`

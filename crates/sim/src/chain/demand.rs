@@ -65,6 +65,18 @@ impl Kind {
         }
     }
 
+    /// Name of the occasion (`Occasion::KINDS`), as `chain.stats` shows it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Gift => "gift",
+            Kind::PrivateMail => "private_mail",
+            Kind::Order => "order",
+            Kind::Invoice => "invoice",
+            Kind::Notice => "notice",
+            Kind::Return => "return",
+        }
+    }
+
     fn salt(self) -> u64 {
         0xD3_4A_00 + self as u64
     }
@@ -293,9 +305,11 @@ pub(crate) fn loyalty(g: &Game, _citizen: CitizenId, _firm: FirmId) -> u32 {
 }
 
 /// Detour in metres from the citizen's ways to the nearest acceptance point
-/// of the firm. 0 for every firm until track B answers.
-pub(crate) fn detour_m(_g: &Game, _citizen: CitizenId, _firm: FirmId) -> u32 {
-    0
+/// of the firm (track B, `site::detour_m`). A firm without an acceptance
+/// point in the citizen's city scores as infinitely far away: its detour
+/// share is about 0, the other three inputs still count.
+pub(crate) fn detour_m(g: &Game, citizen: CitizenId, firm: FirmId) -> u32 {
+    super::site::detour_m(g, citizen, firm).unwrap_or(u32::MAX)
 }
 
 /// The four inputs of the choice for one service.
