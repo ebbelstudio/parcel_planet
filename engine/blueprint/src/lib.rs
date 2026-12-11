@@ -21,8 +21,17 @@
 use grid::{GridPos, GridRect, PlanetGrid, RectProblem, Step};
 use serde::{Deserialize, Serialize};
 
-/// Format version written into every blueprint.
-pub const VERSION: u32 = 1;
+/// Format version written into every blueprint. Version 2 adds the hull
+/// of a building (`shell`), outdoor areas (`yards`) and the floor and level
+/// of a part; version 1 texts read and write unchanged.
+pub const VERSION: u32 = 2;
+
+/// Oldest version that still reads.
+pub const MIN_VERSION: u32 = 1;
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
+}
 
 /// A rectangle in whole metres: south-west corner and size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -80,6 +89,21 @@ pub struct Item {
     /// 1-m cells of a line (belts), south-west corners in metres.
     #[serde(default)]
     pub path: Vec<(i32, i32)>,
+    /// Floor of the building it stands on (version 2).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub floor: u8,
+    /// Level of parts inside the floor (version 2).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub level: u8,
+}
+
+/// An outdoor area: yard, parking, drive, fence (version 2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct YardItem {
+    /// Kind name, checked by the game.
+    pub kind: String,
+    /// Rectangle in metres from the anchor's corner.
+    pub rect: RectM,
 }
 
 impl Item {
@@ -107,6 +131,13 @@ pub struct Blueprint {
     pub areas: Vec<Area>,
     #[serde(default)]
     pub items: Vec<Item>,
+    /// Hull of the building: walls, floors, rooms, openings, in metres from
+    /// the anchor's corner (version 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shell: Option<buildkit::ShellData>,
+    /// Outdoor areas (version 2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub yards: Vec<YardItem>,
     /// FNV-1a over the text with `check: 0`.
     #[serde(default)]
     pub check: u32,
@@ -262,6 +293,8 @@ impl Blueprint {
                 size: (cols, rows),
             }],
             items: Vec::new(),
+            shell: None,
+            yards: Vec::new(),
             check: 0,
         };
         b.check = b.checksum();
@@ -289,7 +322,9 @@ impl Blueprint {
     /// `cell_m` metres.
     pub fn problems(&self, cell_m: i32) -> Vec<Problem> {
         let mut out = Vec::new();
-        if self.version != VERSION {
+        if !(MIN_VERSION..=VERSION).contains(&self.version)
+            || (self.version < 2 && (self.shell.is_some() || !self.yards.is_empty()))
+        {
             out.push(Problem::Version {
                 found: self.version,
             });
@@ -345,8 +380,10 @@ impl Blueprint {
             if !inside {
                 out.push(Problem::ItemOutside { item: i });
             }
+            // Parts on other floors or levels of a building stack above each other.
             for (j, o) in &placed {
-                if o.overlaps(&r) {
+                let other = &self.items[*j];
+                if (other.floor, other.level) == (it.floor, it.level) && o.overlaps(&r) {
                     out.push(Problem::ItemsOverlap { a: *j, b: i });
                 }
             }
@@ -395,6 +432,13 @@ impl Blueprint {
                 })
                 .collect();
         }
+        for (y, src) in b.yards.iter_mut().zip(&self.yards) {
+            y.rect = shift(turn_rect(src.rect, rot, mirror));
+        }
+        b.shell = self
+            .shell
+            .as_ref()
+            .map(|s| s.transformed(rot, mirror, (-anchor.x, -anchor.y)));
         b.check = b.checksum();
         Some(b)
     }

@@ -449,6 +449,7 @@ Das Spiel wird in Rust gebaut, mit einer gemeinsamen Simulations-Bibliothek für
 - **Netzwerk:** Clients erhalten nur, was sie sehen und was ihre Firma betrifft. Speichern und Laden über Zustandsabbilder plus Kommandoverlauf.
 - **Übersetzung:** Alle Texte liegen in Sprachdateien (Fluent). Zahlen, Währung und Datum werden je Sprache formatiert.
 - **3D-Modelle:** Low-Poly-Modelle werden mit Tripo erzeugt (bis 08.12.2026 mit Meshy) und als glTF eingebunden; Häuser und Hallen baut der Code.
+- **Hausbaukasten und Straßenbild (Keith, 10. und 11.12.2026):** Der Code zum Erzeugen von Häusern liegt in der Engine-Crate `engine/housekit`. Häuser sind als Daten beschrieben (`assets/pipeline/houses/`), die Spielwerte bleiben Daten des Spiels. Maßstab für Häuser ist das Referenzbild stadtbild/05-strasse-nah; die fünf Referenzhäuser daraus sind abgenommen (Runde 13). Das Kopfsteinpflaster hat große Steine (Muster `cobble_rows_large` auf `pavement_warm`). Das Umgebungslicht hat die Palettenfarbe `sky_lilac` #B4AEF0. Licht, Hauserzeugung und Techniken beschreibt der Leitfaden `docs/specs/darstellung-leitfaden.md`.
 
 ## Testschnittstelle, Logs und Balancing-KI
 
