@@ -36,6 +36,8 @@ setup-load-test-name = Lasttest
 setup-chain-city-name = Testwelt Kette: eine Stadt
 setup-chain-two-cities-name = Testwelt Kette: zwei Städte
 setup-chain-two-states-name = Testwelt Kette: zwei Staaten
+setup-chain-island-name = Testwelt Kette: Inselstaat
+setup-chain-three-states-name = Testwelt Kette: drei Staaten
 # Anlagentypen im Kaufdialog des Grundstücks (Eignung), höchstens 24 Zeichen.
 site-depot = Zustellbasis
 site-parcel-centre = Paketzentrum

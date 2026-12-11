@@ -266,6 +266,7 @@ pub struct Game {
 
 /// Collects events with running ids for one tick.
 /// Add a firm with default prices and its start capital from the mint.
+#[allow(clippy::too_many_arguments)]
 fn push_firm(
     firms: &mut Vec<Firm>,
     ledger: &mut Ledger,
@@ -740,7 +741,7 @@ impl Game {
         if firm.index() >= self.state.firms.len() {
             return Err(Reject::new(RejectCode::UnknownFirm).arg("firm", i64::from(firm.0)));
         }
-        if crate::chain::insolvency::is_liquidated(self, firm) {
+        if crate::chain::is_liquidated(self, firm) {
             return Err(Reject::new(RejectCode::CommandFirmLiquidated).arg("firm", i64::from(firm.0)));
         }
         let cause = Cause::Command { firm, seq: env.seq };

@@ -42,6 +42,7 @@ const TRACK_FILES: &[(&str, char)] = &[
     ("handover.rs", 'I'),
     ("build.rs", 'K'),
     ("state_post.rs", 'O'),
+    ("insolvency.rs", 'O'),
 ];
 
 #[test]
@@ -72,18 +73,34 @@ fn chain_calls(rel: &str) -> Vec<String> {
 }
 
 /// The simulation hands the chain its work at fixed places only (0-44):
-/// world generation, commands, tick and new day in `game.rs`, one branch in
-/// `query.rs`, one call in `invariants.rs`, nothing in the headless host.
+/// world generation, the refusal of a wound-up firm, commands, tick, new
+/// day and a citizen's arrival in `game.rs`, one branch in `query.rs`, one
+/// call in `invariants.rs`, nothing in the headless host.
 #[test]
 fn chain_has_one_hook() {
     let game: Vec<String> = chain_calls("crates/sim/src/game.rs")
         .iter()
         .filter_map(|l| {
             let at = l.find("crate::chain::")? + "crate::chain::".len();
-            Some(l[at..].split('(').next()?.to_string())
+            let call = l[at..].split('(').next()?;
+            // a type such as `crate::chain::Out` is no call
+            call.chars()
+                .all(|c| c.is_ascii_lowercase() || c == '_' || c == ':')
+                .then(|| call.to_string())
         })
         .collect();
-    assert_eq!(game, ["world_generated", "apply", "step", "start_day"], "{game:?}");
+    assert_eq!(
+        game,
+        [
+            "world_generated",
+            "is_liquidated",
+            "apply",
+            "step",
+            "start_day",
+            "citizen_arrived"
+        ],
+        "{game:?}"
+    );
     let query = chain_calls("crates/sim/src/query.rs");
     assert_eq!(query.len(), 1, "{query:?}");
     assert!(query[0].contains("crate::chain::query("), "{query:?}");
@@ -106,8 +123,16 @@ fn chain_spec_names_are_in_the_catalog() {
         .iter()
         .map(|(c, _)| c.name().to_string())
         .collect();
-    known.extend(protocol::catalog::event_examples().iter().map(|e| e.name().to_string()));
-    known.extend(protocol::catalog::QUERIES.iter().map(|q| q.name.to_string()));
+    known.extend(
+        protocol::catalog::event_examples()
+            .iter()
+            .map(|e| e.name().to_string()),
+    );
+    known.extend(
+        protocol::catalog::QUERIES
+            .iter()
+            .map(|q| q.name.to_string()),
+    );
     let mut missing = BTreeSet::new();
     for part in spec.split('`').skip(1).step_by(2) {
         let is_name = part.contains('.')
@@ -123,7 +148,10 @@ fn chain_spec_names_are_in_the_catalog() {
             missing.insert(part.to_string());
         }
     }
-    assert!(missing.is_empty(), "names of the spec without a catalog entry: {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "names of the spec without a catalog entry: {missing:?}"
+    );
 }
 
 /// Every track with game code has a language file in both languages, and
@@ -145,7 +173,11 @@ fn chain_locales_exist_per_track() {
         .collect();
     assert_eq!(de, expected);
     assert_eq!(en, expected);
-    for (lang, f) in de.iter().map(|f| ("de", f)).chain(en.iter().map(|f| ("en", f))) {
+    for (lang, f) in de
+        .iter()
+        .map(|f| ("de", f))
+        .chain(en.iter().map(|f| ("en", f)))
+    {
         let text = read(&format!("locales/{lang}/{f}"));
         let track = &f["chain_".len()..f.len() - ".ftl".len()];
         // track J's file came with engine/buildkit and names its keys
@@ -154,7 +186,10 @@ fn chain_locales_exist_per_track() {
             continue;
         }
         if lang == "de" {
-            assert!(text.starts_with(&format!("# Spur {}", track.to_uppercase())), "{f}");
+            assert!(
+                text.starts_with(&format!("# Spur {}", track.to_uppercase())),
+                "{f}"
+            );
         }
         let mut keys = BTreeSet::new();
         for line in text.lines().filter(|l| l.contains(" = ")) {
@@ -205,7 +240,10 @@ fn chain_fields_use_typed_ids() {
                 continue;
             };
             let ty = ty.trim_end_matches(',');
-            let refers = name.ends_with("_id") || things.iter().any(|t| name == *t || name.ends_with(&format!("_{t}")));
+            let refers = name.ends_with("_id")
+                || things
+                    .iter()
+                    .any(|t| name == *t || name.ends_with(&format!("_{t}")));
             if refers && bare.contains(&ty) {
                 found.push(format!("{rel}:{}: {l}", n + 1));
             }

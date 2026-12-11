@@ -161,6 +161,8 @@ pub(crate) fn stub<T: Default + Serialize>(
     Ok(serde_json::to_value(T::default()).expect("views serialize"))
 }
 
+pub(crate) use insolvency::is_liquidated;
+
 /// Penalties of a contract offer (`contract.offer`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Penalties {

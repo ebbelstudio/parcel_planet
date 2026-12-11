@@ -41,15 +41,24 @@ pub(crate) fn load(ctx: &mut Ctx<'_>) -> ContractsBalance {
 pub(crate) fn validate(ctx: &mut Ctx<'_>, c: &ContentSet) {
     let b = &c.chain.contracts;
     if b.trust_per_fulfilled <= 0 || b.trust_per_breached <= 0 {
-        ctx.file_error(FILE, "trust_per_fulfilled", "trust steps are greater than 0");
+        ctx.file_error(
+            FILE,
+            "trust_per_fulfilled",
+            "trust steps are greater than 0",
+        );
     }
     if b.start_open_limit == 0 {
         ctx.file_error(FILE, "start_open_limit", "at least one open contract");
     }
-    let rising = b.levels.windows(2).all(|w| {
-        w[0].trust_from < w[1].trust_from && w[0].open_limit < w[1].open_limit
-    });
-    if !rising || b.levels.first().is_some_and(|l| l.trust_from <= 0 || l.open_limit <= b.start_open_limit) {
+    let rising = b
+        .levels
+        .windows(2)
+        .all(|w| w[0].trust_from < w[1].trust_from && w[0].open_limit < w[1].open_limit);
+    if !rising
+        || b.levels
+            .first()
+            .is_some_and(|l| l.trust_from <= 0 || l.open_limit <= b.start_open_limit)
+    {
         ctx.file_error(FILE, "levels", "trust and limit rise from level to level");
     }
     if b.days_until_lost == 0 || b.offer_expiry_days == 0 || b.breached_days_until_cancel == 0 {

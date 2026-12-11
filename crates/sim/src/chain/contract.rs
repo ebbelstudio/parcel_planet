@@ -31,6 +31,7 @@ pub(crate) fn start_day(_g: &mut Game, _tick: Tick, _day_event: EventId, _out: &
 pub(crate) fn check(_g: &Game, _out: &mut Vec<InvariantViolation>) {}
 
 /// `contract.offer`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn cmd_contract_offer(
     _g: &mut Game,
     _cx: &mut Cx,

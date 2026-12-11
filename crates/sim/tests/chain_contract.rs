@@ -103,10 +103,31 @@ fn no_chain_event_happens() {
     let mut g = new_game();
     let days = 3 * g.clock().ticks_per_day;
     let prefixes = [
-        "parcel.", "unit.", "tour.", "line.", "voyage.", "handover.", "loyalty.", "build.",
-        "customs.", "contract.", "site.", "grid.", "staff.", "slot.", "sortplan.", "counter.",
-        "trust.", "debt.", "template.", "terminal.", "route.", "state_aid.", "market.",
-        "auction.", "firm.liquidated",
+        "parcel.",
+        "unit.",
+        "tour.",
+        "line.",
+        "voyage.",
+        "handover.",
+        "loyalty.",
+        "build.",
+        "customs.",
+        "contract.",
+        "site.",
+        "grid.",
+        "staff.",
+        "slot.",
+        "sortplan.",
+        "counter.",
+        "trust.",
+        "debt.",
+        "template.",
+        "terminal.",
+        "route.",
+        "state_aid.",
+        "market.",
+        "auction.",
+        "firm.liquidated",
     ];
     for _ in 0..days {
         for e in g.step() {
@@ -134,24 +155,50 @@ fn book_moves_money_and_creates_none() {
     let shop = Account::Business(BuildingId(0));
     let city = Account::Landlord(CityId(0));
     let citizen = Account::Citizen(CitizenId(0));
-    let ev = sim::chain::testkit::book(&mut g, firm.clone(), city.clone(), Cents(500), MoneyReason::Rent);
-    assert!(matches!(&ev[..], [Event::MoneyTransferred { amount: Cents(500), .. }]));
-    sim::chain::testkit::book(&mut g, firm, citizen.clone(), Cents(300), MoneyReason::Refund);
+    let ev = sim::chain::testkit::book(
+        &mut g,
+        firm.clone(),
+        city.clone(),
+        Cents(500),
+        MoneyReason::Rent,
+    );
+    assert!(matches!(
+        &ev[..],
+        [Event::MoneyTransferred {
+            amount: Cents(500),
+            ..
+        }]
+    ));
+    sim::chain::testkit::book(
+        &mut g,
+        firm,
+        citizen.clone(),
+        Cents(300),
+        MoneyReason::Refund,
+    );
     sim::chain::testkit::book(&mut g, citizen, shop, Cents(800), MoneyReason::Rent);
     let m = money_supply(&g);
     assert_eq!(m["landlords_cents"], 500);
     assert_eq!(m["businesses_cents"], 800);
     assert_eq!(m["balance_cents"], 0, "{m}");
-    assert!(g.check_invariants().is_empty(), "{:?}", g.check_invariants());
+    assert!(
+        g.check_invariants().is_empty(),
+        "{:?}",
+        g.check_invariants()
+    );
 }
 
 /// `Game::found_firm` adds a firm with its start capital from the mint.
 #[test]
 fn a_firm_founded_while_running_can_act() {
     let mut g = new_game();
-    let (id, ev) = sim::chain::testkit::found_firm(&mut g, "Staatspost", CityId(0), Cents(1_000_000));
+    let (id, ev) =
+        sim::chain::testkit::found_firm(&mut g, "Staatspost", CityId(0), Cents(1_000_000));
     assert_eq!(id, FirmId(2));
-    assert!(matches!(&ev[..], [Event::FirmFounded { .. }, Event::MoneyTransferred { .. }]));
+    assert!(matches!(
+        &ev[..],
+        [Event::FirmFounded { .. }, Event::MoneyTransferred { .. }]
+    ));
     assert_eq!(money_supply(&g)["balance_cents"], 0);
     assert!(g.check_invariants().is_empty());
 }
