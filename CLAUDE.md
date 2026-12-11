@@ -4,6 +4,7 @@ Parcel Planet ist ein nativer Desktop-Logistik-Tycoon (Rust + Bevy). Grundlage a
 
 - Design: `docs/design-dokument.md` (Quelle: https://claude.ai/artifact/By6nQLWzDBJVhGqsFFfasJ)
 - Specs und Frameworks: `docs/specs/` (Quelle: https://claude.ai/artifact/NxVzdGeqsVDApCaPMjJXWz)
+- Darstellung, Licht und Modellbau: `docs/specs/darstellung-leitfaden.md`
 
 Die Online-Dokumente sind führend. Neue Entscheidungen werden dort eingetragen und danach hier im Repo nachgezogen.
 

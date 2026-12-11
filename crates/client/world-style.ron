@@ -43,6 +43,8 @@ WorldStyle(
     // No tone curve by day: the curve greyed and darkened the colours (brick, plaster).
     tonemapping: "none",
     contact_shadows: Some((0.6, 16, 0.25)),
+    // measured 11.12.2026 in the street view: about 6 ms a frame
+    contact_shadows_until_m: 600.0,
     shadow_distance_m: 900.0,
     shadow_reach: 4.0,
     shadow_min_m: 120.0,
